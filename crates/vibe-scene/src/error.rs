@@ -26,10 +26,7 @@ pub enum SceneError {
 
     /// Invalid component data.
     #[error("Invalid component data for '{component}': {message}")]
-    InvalidComponentData {
-        component: String,
-        message: String,
-    },
+    InvalidComponentData { component: String, message: String },
 
     /// Circular parent reference detected.
     #[error("Circular parent reference detected for entity {0}")]

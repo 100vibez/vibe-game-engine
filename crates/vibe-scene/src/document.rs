@@ -281,17 +281,20 @@ impl SceneDocument {
             .get_entity(entity_id)
             .ok_or(SceneError::EntityNotFound(entity_id))?;
 
-        let data = entity.components.get(component_name).ok_or_else(|| {
-            SceneError::ComponentNotFound {
-                entity: entity_id,
-                component: component_name.to_string(),
-            }
-        })?;
+        let data =
+            entity
+                .components
+                .get(component_name)
+                .ok_or_else(|| SceneError::ComponentNotFound {
+                    entity: entity_id,
+                    component: component_name.to_string(),
+                })?;
 
-        data.to_value().map_err(|e| SceneError::InvalidComponentData {
-            component: component_name.to_string(),
-            message: e.to_string(),
-        })
+        data.to_value()
+            .map_err(|e| SceneError::InvalidComponentData {
+                component: component_name.to_string(),
+                message: e.to_string(),
+            })
     }
 
     /// Removes a component from an entity.
@@ -393,7 +396,9 @@ mod tests {
 
         // Set component
         let transform = Transform::from_xyz(1.0, 2.0, 3.0);
-        scene.set_component(entity_id, "Transform", &transform).unwrap();
+        scene
+            .set_component(entity_id, "Transform", &transform)
+            .unwrap();
 
         // Get component
         let loaded: Transform = scene.get_component(entity_id, "Transform").unwrap();

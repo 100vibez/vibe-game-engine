@@ -1,8 +1,8 @@
 //! Render pipeline for the Vibe renderer.
 
 use wgpu::{
-    BindGroupLayout, ColorTargetState, Device, FragmentState, MultisampleState,
-    PrimitiveState, RenderPipeline, Sampler, TextureFormat, TextureView, VertexState,
+    BindGroupLayout, ColorTargetState, Device, FragmentState, MultisampleState, PrimitiveState,
+    RenderPipeline, Sampler, TextureFormat, TextureView, VertexState,
 };
 
 use crate::{shader, vertex::Vertex};
@@ -57,7 +57,8 @@ impl UnlitPipeline {
         });
 
         // Load shader
-        let shader_module = shader::create_shader_module(device, shader::UNLIT_SHADER, "Unlit Shader");
+        let shader_module =
+            shader::create_shader_module(device, shader::UNLIT_SHADER, "Unlit Shader");
 
         // Create render pipeline
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

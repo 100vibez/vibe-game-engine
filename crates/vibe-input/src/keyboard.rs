@@ -373,22 +373,52 @@ mod tests {
         assert_eq!(KeyCode::from(winit::keyboard::KeyCode::KeyZ), KeyCode::Z);
 
         // Test number conversion
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::Digit0), KeyCode::Digit0);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::Digit9), KeyCode::Digit9);
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::Digit0),
+            KeyCode::Digit0
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::Digit9),
+            KeyCode::Digit9
+        );
 
         // Test arrow keys
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::ArrowUp), KeyCode::ArrowUp);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::ArrowDown), KeyCode::ArrowDown);
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::ArrowUp),
+            KeyCode::ArrowUp
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::ArrowDown),
+            KeyCode::ArrowDown
+        );
 
         // Test special keys
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::Space), KeyCode::Space);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::Enter), KeyCode::Enter);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::Escape), KeyCode::Escape);
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::Space),
+            KeyCode::Space
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::Enter),
+            KeyCode::Enter
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::Escape),
+            KeyCode::Escape
+        );
 
         // Test modifiers
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::ShiftLeft), KeyCode::ShiftLeft);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::ControlLeft), KeyCode::ControlLeft);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::AltLeft), KeyCode::AltLeft);
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::ShiftLeft),
+            KeyCode::ShiftLeft
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::ControlLeft),
+            KeyCode::ControlLeft
+        );
+        assert_eq!(
+            KeyCode::from(winit::keyboard::KeyCode::AltLeft),
+            KeyCode::AltLeft
+        );
 
         // Test function keys
         assert_eq!(KeyCode::from(winit::keyboard::KeyCode::F1), KeyCode::F1);

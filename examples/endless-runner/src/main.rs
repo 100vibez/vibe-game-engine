@@ -88,7 +88,7 @@ fn load_texture_from_file(
         address_mode_u: wgpu::AddressMode::Repeat,
         address_mode_v: wgpu::AddressMode::Repeat,
         address_mode_w: wgpu::AddressMode::Repeat,
-        mag_filter: wgpu::FilterMode::Linear,  // Smooth filtering
+        mag_filter: wgpu::FilterMode::Linear, // Smooth filtering
         min_filter: wgpu::FilterMode::Linear,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
@@ -137,51 +137,62 @@ fn main() {
 
                 // Create camera uniform buffer
                 let camera_uniform = CameraUniform::new();
-                let camera_buffer = context.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("Camera Buffer"),
-                    contents: bytemuck::cast_slice(&[camera_uniform]),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+                let camera_buffer =
+                    context
+                        .device
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("Camera Buffer"),
+                            contents: bytemuck::cast_slice(&[camera_uniform]),
+                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        });
 
                 // Create camera bind group
-                let camera_bind_group = context.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Camera Bind Group"),
-                    layout: &pipeline.camera_bind_group_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: camera_buffer.as_entire_binding(),
-                    }],
-                });
+                let camera_bind_group =
+                    context
+                        .device
+                        .create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("Camera Bind Group"),
+                            layout: &pipeline.camera_bind_group_layout,
+                            entries: &[wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: camera_buffer.as_entire_binding(),
+                            }],
+                        });
 
                 // Create model uniform buffer
                 let model_uniform = ModelUniform::new();
-                let model_buffer = context.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("Model Buffer"),
-                    contents: bytemuck::cast_slice(&[model_uniform]),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+                let model_buffer =
+                    context
+                        .device
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("Model Buffer"),
+                            contents: bytemuck::cast_slice(&[model_uniform]),
+                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        });
 
                 // Create model bind group
-                let model_bind_group = context.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Model Bind Group"),
-                    layout: &pipeline.model_bind_group_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: model_buffer.as_entire_binding(),
-                    }],
-                });
+                let model_bind_group =
+                    context
+                        .device
+                        .create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("Model Bind Group"),
+                            layout: &pipeline.model_bind_group_layout,
+                            entries: &[wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: model_buffer.as_entire_binding(),
+                            }],
+                        });
 
                 // Load wood texture from file
                 let texture_path = Path::new("assets/textures/Wood051_1K-PNG_Color.png");
                 log::info!("Loading texture from {:?}...", texture_path);
-                let (_texture, texture_view, sampler) = load_texture_from_file(
-                    &context.device,
-                    &context.queue,
-                    texture_path,
-                ).expect("Failed to load texture");
+                let (_texture, texture_view, sampler) =
+                    load_texture_from_file(&context.device, &context.queue, texture_path)
+                        .expect("Failed to load texture");
 
                 // Create texture bind group
-                let texture_bind_group = pipeline.create_texture_bind_group(&context.device, &texture_view, &sampler);
+                let texture_bind_group =
+                    pipeline.create_texture_bind_group(&context.device, &texture_view, &sampler);
 
                 // Create cube mesh
                 let cube_data = MeshData::cube();
@@ -210,7 +221,10 @@ fn main() {
             return;
         };
 
-        let rotation = world.get_resource::<RotationAngle>().map(|r| r.0).unwrap_or(0.0);
+        let rotation = world
+            .get_resource::<RotationAngle>()
+            .map(|r| r.0)
+            .unwrap_or(0.0);
 
         // Get the current frame
         let output = match render_state.context.get_current_texture() {
@@ -225,16 +239,18 @@ fn main() {
             }
         };
 
-        let view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
 
         // Update camera uniform (simple perspective looking at origin)
         let aspect = render_state.context.surface_config.width as f32
             / render_state.context.surface_config.height as f32;
         let projection = glam::Mat4::perspective_rh(60.0_f32.to_radians(), aspect, 0.1, 100.0);
         let view_matrix = glam::Mat4::look_at_rh(
-            Vec3::new(0.0, 2.0, 4.0),  // Camera position
-            Vec3::ZERO,                  // Look at origin
-            Vec3::Y,                     // Up vector
+            Vec3::new(0.0, 2.0, 4.0), // Camera position
+            Vec3::ZERO,               // Look at origin
+            Vec3::Y,                  // Up vector
         );
         let view_proj = projection * view_matrix;
 
@@ -253,7 +269,7 @@ fn main() {
 
         let model_uniform = ModelUniform {
             model: model_matrix.to_cols_array_2d(),
-            color: [1.0, 1.0, 1.0, 1.0],  // White (lets texture show through)
+            color: [1.0, 1.0, 1.0, 1.0], // White (lets texture show through)
         };
         render_state.context.queue.write_buffer(
             &render_state.model_buffer,
@@ -262,11 +278,13 @@ fn main() {
         );
 
         // Create command encoder and render pass
-        let mut encoder = render_state.context.device.create_command_encoder(
-            &wgpu::CommandEncoderDescriptor {
-                label: Some("Render Encoder"),
-            },
-        );
+        let mut encoder =
+            render_state
+                .context
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Render Encoder"),
+                });
 
         {
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -304,7 +322,10 @@ fn main() {
         }
 
         // Submit commands and present
-        render_state.context.queue.submit(std::iter::once(encoder.finish()));
+        render_state
+            .context
+            .queue
+            .submit(std::iter::once(encoder.finish()));
         output.present();
     });
 
@@ -313,11 +334,7 @@ fn main() {
 }
 
 /// System to rotate the cube based on keyboard input
-fn rotate_cube_system(
-    time: Res<Time>,
-    keyboard: Res<Keyboard>,
-    mut angle: ResMut<RotationAngle>,
-) {
+fn rotate_cube_system(time: Res<Time>, keyboard: Res<Keyboard>, mut angle: ResMut<RotationAngle>) {
     let rotation_speed = std::f32::consts::PI; // 180 degrees per second
 
     // Left/A rotates counter-clockwise

@@ -139,8 +139,8 @@ impl TextureLoader {
     /// Returns `TextureError::DecodeError` if the image cannot be decoded.
     pub fn load_from_bytes(bytes: &[u8]) -> Result<Texture, TextureError> {
         // Load and decode the image
-        let img = image::load_from_memory(bytes)
-            .map_err(|e| TextureError::DecodeError(e.to_string()))?;
+        let img =
+            image::load_from_memory(bytes).map_err(|e| TextureError::DecodeError(e.to_string()))?;
 
         // Convert to RGBA8
         let rgba = img.to_rgba8();
@@ -260,7 +260,9 @@ mod tests {
         let width = 2;
         let height = 2;
         let format = TextureFormat::Rgba8;
-        let data = vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
+        let data = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
 
         let texture = Texture::new(width, height, format, data);
         let cloned = texture.clone();

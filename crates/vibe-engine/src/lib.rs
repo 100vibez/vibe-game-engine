@@ -29,9 +29,21 @@ pub use vibe_scene as scene;
 pub mod prelude {
     // Core engine types
     pub use crate::core::{
-        App, CorePlugin, Plugin, Time, WindowConfig, WindowHandle,
+        App,
         // Components
-        Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
+        Children,
+        ChildrenIds,
+        CorePlugin,
+        EntityId,
+        GlobalTransform,
+        Name,
+        Parent,
+        ParentId,
+        Plugin,
+        Time,
+        Transform,
+        WindowConfig,
+        WindowHandle,
     };
 
     // Renderer types
@@ -43,21 +55,19 @@ pub mod prelude {
 
     // Input types
     pub use crate::input::{
-        ActionBindings, InputActions, InputBinding, KeyCode, Keyboard, Mouse, MouseButton,
-        Touch, TouchPhase, Touches,
+        ActionBindings, InputActions, InputBinding, KeyCode, Keyboard, Mouse, MouseButton, Touch,
+        TouchPhase, Touches,
     };
 
     // Asset types
     pub use crate::assets::{
         AssetId, AssetMeta, AssetPath, AssetType, Assets, GltfError, GltfLoader, GltfMaterial,
-        GltfMesh, GltfPrimitive, GltfScene, GltfTexture, Handle, HandleUntyped, LoadState,
-        Texture, TextureError, TextureFormat, TextureLoader,
+        GltfMesh, GltfPrimitive, GltfScene, GltfTexture, Handle, HandleUntyped, LoadState, Texture,
+        TextureError, TextureFormat, TextureLoader,
     };
 
     // Scene types
-    pub use crate::scene::{
-        ComponentData, EntityData, SceneDocument, SceneError, SceneSpawner,
-    };
+    pub use crate::scene::{ComponentData, EntityData, SceneDocument, SceneError, SceneSpawner};
 
     // Other module types
     pub use crate::audio::AudioEngine;

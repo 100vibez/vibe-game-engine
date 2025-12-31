@@ -225,8 +225,12 @@ mod tests {
             .with_touch();
 
         assert_eq!(bindings.bindings().len(), 3);
-        assert!(bindings.bindings().contains(&InputBinding::Key(KeyCode::Space)));
-        assert!(bindings.bindings().contains(&InputBinding::MouseButton(MouseButton::Left)));
+        assert!(bindings
+            .bindings()
+            .contains(&InputBinding::Key(KeyCode::Space)));
+        assert!(bindings
+            .bindings()
+            .contains(&InputBinding::MouseButton(MouseButton::Left)));
         assert!(bindings.bindings().contains(&InputBinding::Touch));
     }
 
@@ -261,7 +265,10 @@ mod tests {
     #[test]
     fn test_pressed_with_mouse() {
         let mut actions = InputActions::new();
-        actions.add_action("Fire", ActionBindings::new().with_mouse_button(MouseButton::Left));
+        actions.add_action(
+            "Fire",
+            ActionBindings::new().with_mouse_button(MouseButton::Left),
+        );
 
         let keyboard = Keyboard::new();
         let mut mouse = Mouse::default();

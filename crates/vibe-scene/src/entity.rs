@@ -225,8 +225,7 @@ mod tests {
 
     #[test]
     fn test_entity_data_serialization() {
-        let entity = EntityData::new("Test")
-            .with_transform(Transform::from_xyz(1.0, 2.0, 3.0));
+        let entity = EntityData::new("Test").with_transform(Transform::from_xyz(1.0, 2.0, 3.0));
 
         let json = serde_json::to_string_pretty(&entity).unwrap();
         let deserialized: EntityData = serde_json::from_str(&json).unwrap();

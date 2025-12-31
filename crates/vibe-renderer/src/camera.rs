@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Projection {
     Perspective {
-        fov: f32,      // Field of view in radians
-        aspect: f32,   // Aspect ratio (width/height)
-        near: f32,     // Near clipping plane
-        far: f32,      // Far clipping plane
+        fov: f32,    // Field of view in radians
+        aspect: f32, // Aspect ratio (width/height)
+        near: f32,   // Near clipping plane
+        far: f32,    // Far clipping plane
     },
     Orthographic {
         left: f32,
@@ -78,19 +78,30 @@ impl Camera {
         // Return projection matrix based on projection type
         // Use glam::Mat4::perspective_rh or orthographic_rh
         match self.projection {
-            Projection::Perspective { fov, aspect, near, far } => {
-                Mat4::perspective_rh(fov, aspect, near, far)
-            }
-            Projection::Orthographic { left, right, bottom, top, near, far } => {
-                Mat4::orthographic_rh(left, right, bottom, top, near, far)
-            }
+            Projection::Perspective {
+                fov,
+                aspect,
+                near,
+                far,
+            } => Mat4::perspective_rh(fov, aspect, near, far),
+            Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => Mat4::orthographic_rh(left, right, bottom, top, near, far),
         }
     }
 
     pub fn update_aspect(&mut self, aspect: f32) {
         // Update aspect ratio for perspective projection
         match &mut self.projection {
-            Projection::Perspective { aspect: current_aspect, .. } => {
+            Projection::Perspective {
+                aspect: current_aspect,
+                ..
+            } => {
                 *current_aspect = aspect;
             }
             Projection::Orthographic { left, right, .. } => {

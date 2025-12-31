@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use glam::Vec2;
 use uuid::Uuid;
@@ -14,14 +15,17 @@ use winit::{
     window::{Window, WindowId},
 };
 
-use vibe_ui::prelude::*;
 use vibe_ui::event::{ButtonState, MouseButton};
-use vibe_ui::render::{UiPipeline, TextRenderer};
+use vibe_ui::prelude::*;
+use vibe_ui::render::{TextRenderer, UiPipeline};
 
 use crate::entity_renderer::EntityRenderer;
+use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
+use crate::panels::{AssetBrowser, ConsolePanel, ConsolePanelEvent, LogLevel};
 use crate::picking;
-use crate::state::EditorState;
+use crate::state::{EditorState, PlayState};
+use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
 
 /// The main editor application.
@@ -76,6 +80,70 @@ pub struct EditorApp {
 
     /// Window scale factor (for HiDPI/Retina displays).
     scale_factor: f64,
+
+    /// Current gizmo mode (Select, Translate, Rotate, Scale).
+    gizmo_mode: GizmoMode,
+
+    /// Handle to the Select tool button widget.
+    select_tool_button: Option<WidgetHandle>,
+
+    /// Handle to the Move tool button widget.
+    move_tool_button: Option<WidgetHandle>,
+
+    /// Handle to the Rotate tool button widget.
+    rotate_tool_button: Option<WidgetHandle>,
+
+    /// Handle to the Scale tool button widget.
+    scale_tool_button: Option<WidgetHandle>,
+
+    /// Handle to the tool mode indicator text widget in the viewport.
+    tool_mode_text: Option<WidgetHandle>,
+
+    /// Handle to the console panel widget.
+    console_panel: Option<WidgetHandle>,
+
+    /// Handle to the console panel container (for visibility toggle).
+    console_panel_container: Option<WidgetHandle>,
+
+    /// Whether the console panel is visible.
+    show_console: bool,
+
+    /// Handle to the asset browser widget.
+    asset_browser: Option<WidgetHandle>,
+
+    /// Thumbnail cache for asset browser image previews.
+    thumbnail_cache: ThumbnailCache,
+
+    /// Handle to the play button widget.
+    play_button: Option<WidgetHandle>,
+
+    /// Handle to the pause button widget.
+    pause_button: Option<WidgetHandle>,
+
+    /// Handle to the stop button widget.
+    stop_button: Option<WidgetHandle>,
+
+    /// Handle to the play state indicator text widget.
+    play_state_text: Option<WidgetHandle>,
+
+    // Status bar widget handles
+    /// Handle to the status bar selection text widget.
+    status_selection_text: Option<WidgetHandle>,
+
+    /// Handle to the status bar entity count text widget.
+    status_entity_count_text: Option<WidgetHandle>,
+
+    /// Handle to the status bar camera position text widget.
+    status_camera_text: Option<WidgetHandle>,
+
+    /// Handle to the status bar frame time/FPS text widget.
+    status_fps_text: Option<WidgetHandle>,
+
+    /// Last frame time for FPS calculation.
+    last_frame_time: Option<Instant>,
+
+    /// Smoothed frame time in milliseconds (exponential moving average).
+    smoothed_frame_time_ms: f32,
 }
 
 /// GPU render state.
@@ -88,6 +156,7 @@ struct RenderState {
     text_renderer: TextRenderer,
     grid_renderer: GridRenderer,
     entity_renderer: EntityRenderer,
+    gizmo_renderer: GizmoRenderer,
     depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
 }
@@ -118,6 +187,27 @@ impl EditorApp {
             tree_node_to_entity: HashMap::new(),
             inspected_entity: None,
             scale_factor: 1.0,
+            gizmo_mode: GizmoMode::Translate, // Default to translate mode
+            select_tool_button: None,
+            move_tool_button: None,
+            rotate_tool_button: None,
+            scale_tool_button: None,
+            tool_mode_text: None,
+            console_panel: None,
+            console_panel_container: None,
+            show_console: true, // Console visible by default
+            asset_browser: None,
+            thumbnail_cache: ThumbnailCache::new(),
+            play_button: None,
+            pause_button: None,
+            stop_button: None,
+            play_state_text: None,
+            status_selection_text: None,
+            status_entity_count_text: None,
+            status_camera_text: None,
+            status_fps_text: None,
+            last_frame_time: None,
+            smoothed_frame_time_ms: 16.67, // Start with ~60 FPS estimate
         }
     }
 
@@ -140,26 +230,25 @@ impl EditorApp {
         let surface = self.instance.create_surface(window.clone()).unwrap();
 
         // Request adapter
-        let adapter = pollster::block_on(self.instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        }))
-        .expect("Failed to find GPU adapter");
+        let adapter =
+            pollster::block_on(self.instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+            }))
+            .expect("Failed to find GPU adapter");
 
         log::info!("Using GPU: {}", adapter.get_info().name);
 
         // Create device and queue
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("Editor Device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                memory_hints: Default::default(),
-                trace: Default::default(),
-                experimental_features: Default::default(),
-            },
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("Editor Device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::default(),
+            memory_hints: Default::default(),
+            trace: Default::default(),
+            experimental_features: Default::default(),
+        }))
         .expect("Failed to create device");
 
         let device = Arc::new(device);
@@ -175,7 +264,10 @@ impl EditorApp {
             .unwrap_or(surface_caps.formats[0]);
 
         // Prefer Opaque alpha mode - don't let desktop show through
-        let alpha_mode = if surface_caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
+        let alpha_mode = if surface_caps
+            .alpha_modes
+            .contains(&wgpu::CompositeAlphaMode::Opaque)
+        {
             wgpu::CompositeAlphaMode::Opaque
         } else {
             surface_caps.alpha_modes[0]
@@ -208,8 +300,12 @@ impl EditorApp {
         // Create entity renderer for scene entities
         let entity_renderer = EntityRenderer::new(&device, surface_format);
 
+        // Create gizmo renderer for transform gizmos
+        let gizmo_renderer = GizmoRenderer::new(&device, surface_format);
+
         // Create depth texture for 3D rendering
-        let (depth_texture, depth_view) = Self::create_depth_texture(&device, size.width, size.height);
+        let (depth_texture, depth_view) =
+            Self::create_depth_texture(&device, size.width, size.height);
 
         self.render_state = Some(RenderState {
             surface,
@@ -220,6 +316,7 @@ impl EditorApp {
             text_renderer,
             grid_renderer,
             entity_renderer,
+            gizmo_renderer,
             depth_texture,
             depth_view,
         });
@@ -230,7 +327,11 @@ impl EditorApp {
     }
 
     /// Creates a depth texture for 3D rendering.
-    fn create_depth_texture(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    fn create_depth_texture(
+        device: &wgpu::Device,
+        width: u32,
+        height: u32,
+    ) -> (wgpu::Texture, wgpu::TextureView) {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Editor Depth Texture"),
             size: wgpu::Extent3d {
@@ -258,7 +359,11 @@ impl EditorApp {
     }
 
     /// Recursively searches for a widget by name and returns its rect.
-    fn find_widget_by_name_recursive(&self, handle: vibe_ui::handle::WidgetHandle, name: &str) -> Option<vibe_ui::widget::Rect> {
+    fn find_widget_by_name_recursive(
+        &self,
+        handle: vibe_ui::handle::WidgetHandle,
+        name: &str,
+    ) -> Option<vibe_ui::widget::Rect> {
         if let Some(widget) = self.ui.widget(handle) {
             let base = widget.base();
             if base.name == name {
@@ -287,15 +392,13 @@ impl EditorApp {
 
         // Root container - full window
         let root = self.ui.add_widget(
-            Container::new()
-                .with_name("Root")
-                .with_layout(
-                    LayoutStyle::new()
-                        .flex()
-                        .column()
-                        .width(Dimension::Percent(1.0))
-                        .height(Dimension::Percent(1.0))
-                )
+            Container::new().with_name("Root").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .width(Dimension::Percent(1.0))
+                    .height(Dimension::Percent(1.0)),
+            ),
         );
         self.ui.set_root(root);
 
@@ -316,55 +419,191 @@ impl EditorApp {
                         .padding_horizontal_px(8.0)
                         .padding_vertical_px(4.0)
                         .gap_px(6.0)
-                        .items_center()
-                )
+                        .items_center(),
+                ),
         );
 
-        // Toolbar buttons - compact
-        self.ui.add_child(
+        // Consistent button styling for professional appearance
+        // All buttons share the same base colors, sizes, and text styling
+        let button_bg = Color::from_hex("#3c3c3c").unwrap(); // Standard button background
+        let button_text = Color::WHITE; // Consistent text color for all buttons
+        let tool_active_bg = Color::from_hex("#0078d4").unwrap(); // Accent blue for active tool
+        let button_height = 22.0; // Consistent height for all toolbar buttons
+
+        // File operations button group
+        let file_group = self.ui.add_child(
             toolbar,
+            Container::new().with_name("FileGroup").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .row()
+                    .gap_px(4.0)
+                    .items_center(),
+            ),
+        );
+
+        self.ui.add_child(
+            file_group,
             Button::new("New")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(22.0))
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
         );
 
         self.ui.add_child(
-            toolbar,
+            file_group,
             Button::new("Open")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(22.0))
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
         );
 
         self.ui.add_child(
-            toolbar,
+            file_group,
             Button::new("Save")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(22.0))
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
         );
 
         // Separator
-        self.ui.add_child(
-            toolbar,
-            Text::new("|")
-                .with_color(border_color)
-        );
+        self.ui
+            .add_child(toolbar, Text::new("|").with_color(border_color));
 
         // Scene name indicator
         self.ui.add_child(
             toolbar,
-            Text::new("Scene: (none)")
-                .with_color(Color::from_hex("#858585").unwrap())
+            Text::new("Scene: (none)").with_color(Color::from_hex("#858585").unwrap()),
         );
+
+        // Separator before tool mode buttons
+        self.ui
+            .add_child(toolbar, Text::new("|").with_color(border_color));
+
+        // Tool mode button group (Select, Move, Rotate, Scale)
+        // All use consistent base styling; only active tool is highlighted
+        let tool_group = self.ui.add_child(
+            toolbar,
+            Container::new().with_name("ToolGroup").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .row()
+                    .gap_px(4.0)
+                    .items_center(),
+            ),
+        );
+
+        // Select tool (Q) - Selection only, no gizmo
+        let select_tool_button = self.ui.add_child(
+            tool_group,
+            Button::new("Sel")
+                .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.select_tool_button = Some(select_tool_button);
+
+        // Move tool (W) - Translate gizmo (default active tool)
+        let move_tool_button = self.ui.add_child(
+            tool_group,
+            Button::new("Move")
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(tool_active_bg) // Active by default
+                .with_text_color(button_text),
+        );
+        self.move_tool_button = Some(move_tool_button);
+
+        // Rotate tool (E) - Rotation gizmo
+        let rotate_tool_button = self.ui.add_child(
+            tool_group,
+            Button::new("Rot")
+                .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.rotate_tool_button = Some(rotate_tool_button);
+
+        // Scale tool (R) - Scale gizmo
+        let scale_tool_button = self.ui.add_child(
+            tool_group,
+            Button::new("Scl")
+                .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.scale_tool_button = Some(scale_tool_button);
+
+        // Separator before play controls
+        self.ui
+            .add_child(toolbar, Text::new("|").with_color(border_color));
+
+        // Play mode button group
+        // All buttons use consistent styling; play button turns green when active
+        let play_group = self.ui.add_child(
+            toolbar,
+            Container::new().with_name("PlayGroup").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .row()
+                    .gap_px(4.0)
+                    .items_center(),
+            ),
+        );
+
+        let play_button = self.ui.add_child(
+            play_group,
+            Button::new("Play")
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.play_button = Some(play_button);
+
+        let pause_button = self.ui.add_child(
+            play_group,
+            Button::new("Pause")
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.pause_button = Some(pause_button);
+
+        let stop_button = self.ui.add_child(
+            play_group,
+            Button::new("Stop")
+                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
+                .with_background(button_bg)
+                .with_text_color(button_text),
+        );
+        self.stop_button = Some(stop_button);
+
+        // Separator before play state
+        self.ui
+            .add_child(toolbar, Text::new("|").with_color(border_color));
+
+        // Play state indicator - the key fix for E-002
+        let play_state_text = self.ui.add_child(
+            toolbar,
+            Text::new("[Edit Mode]")
+                .with_color(Color::from_hex("#858585").unwrap())
+                .with_layout(
+                    LayoutStyle::new()
+                        .width_px(80.0) // Wide enough for "[Edit Mode]"
+                        .height_px(22.0),
+                ),
+        );
+        self.play_state_text = Some(play_state_text);
 
         // Main content area
         let content = self.ui.add_child(
             root,
-            Container::new()
-                .with_name("Content")
-                .with_layout(
-                    LayoutStyle::new()
-                        .flex()
-                        .row()
-                        .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
-                )
+            Container::new().with_name("Content").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .row()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0)),
+            ),
         );
 
         // Left panel - Hierarchy (with header)
@@ -380,8 +619,8 @@ impl EditorApp {
                         .flex()
                         .column()
                         .width_px(220.0)
-                        .height(Dimension::Percent(1.0))
-                )
+                        .height(Dimension::Percent(1.0)),
+                ),
         );
 
         // Hierarchy header
@@ -398,28 +637,23 @@ impl EditorApp {
                         .width(Dimension::Percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
-                        .items_center()
-                )
+                        .items_center(),
+                ),
         );
 
-        self.ui.add_child(
-            _hierarchy_header,
-            Text::new("Hierarchy")
-        );
+        self.ui.add_child(_hierarchy_header, Text::new("Hierarchy"));
 
         // Hierarchy content area
         let hierarchy_content = self.ui.add_child(
             hierarchy,
-            Container::new()
-                .with_name("HierarchyContent")
-                .with_layout(
-                    LayoutStyle::new()
-                        .flex()
-                        .column()
-                        .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
-                        .padding_px(4.0)
-                )
+            Container::new().with_name("HierarchyContent").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0))
+                    .padding_px(4.0),
+            ),
         );
 
         // Hierarchy tree widget
@@ -431,29 +665,122 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::Percent(1.0)),
                 )
                 .with_row_height(20.0)
-                .with_indent(14.0)
+                .with_indent(14.0),
         );
         self.hierarchy_tree = Some(tree);
 
         // Sync tree with scene (if any)
         self.sync_hierarchy_tree();
 
-        // Center - Viewport (transparent container, 3D content is rendered behind)
-        let _viewport_panel = self.ui.add_child(
+        // Center area - contains Viewport and Console in vertical split
+        let center_area = self.ui.add_child(
             content,
-            Container::new()
-                .with_name("Viewport")
+            Container::new().with_name("CenterArea").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .height(Dimension::Percent(1.0)),
+            ),
+        );
+
+        // Viewport (upper portion, takes most space)
+        let viewport_panel = self.ui.add_child(
+            center_area,
+            Container::new().with_name("Viewport").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0)),
+            ),
+        );
+
+        // Tool mode indicator overlay in viewport (top-left corner)
+        // Note: This is placed as a simple text at the start of the viewport container
+        // since vibe_ui doesn't support absolute positioning with insets yet
+        let tool_mode_text = self.ui.add_child(
+            viewport_panel,
+            Text::new("Move (W)")
+                .with_color(Color::from_hex("#ffffff").unwrap())
+                .with_layout(LayoutStyle::new().padding_px(8.0)),
+        );
+        self.tool_mode_text = Some(tool_mode_text);
+
+        // Console panel container (lower portion, ~180px height)
+        let console_container = self.ui.add_child(
+            center_area,
+            Panel::new()
+                .with_name("ConsoleContainer")
+                .with_background(panel_bg)
+                .with_border(border_color)
+                .with_corner_radius(0.0)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .column()
+                        .width(Dimension::Percent(1.0))
+                        .height_px(180.0),
+                ),
+        );
+        self.console_panel_container = Some(console_container);
+
+        // Console header
+        let _console_header = self.ui.add_child(
+            console_container,
+            Panel::new()
+                .with_name("ConsoleHeader")
+                .with_background(header_bg)
+                .with_corner_radius(0.0)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .row()
+                        .width(Dimension::Percent(1.0))
+                        .height_px(24.0)
+                        .padding_horizontal_px(8.0)
+                        .items_center(),
+                ),
+        );
+
+        self.ui.add_child(_console_header, Text::new("Console"));
+
+        // Console content area
+        let console_content = self.ui.add_child(
+            console_container,
+            Container::new().with_name("ConsoleContent").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0)),
+            ),
+        );
+
+        // Console panel widget
+        let console_panel = self.ui.add_child(
+            console_content,
+            ConsolePanel::new()
                 .with_layout(
                     LayoutStyle::new()
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .height(Dimension::Percent(1.0))
+                        .width(Dimension::Percent(1.0)),
                 )
+                .with_row_height(18.0)
+                .with_max_messages(1000),
         );
+        self.console_panel = Some(console_panel);
+
+        // Add initial welcome message to console
+        if let Some(cp) = self.ui.get_mut::<ConsolePanel>(console_panel) {
+            cp.info("Vibe Editor initialized");
+            cp.debug("Console panel ready");
+        }
 
         // Right panel - Inspector (with header)
         let inspector = self.ui.add_child(
@@ -468,8 +795,8 @@ impl EditorApp {
                         .flex()
                         .column()
                         .width_px(280.0)
-                        .height(Dimension::Percent(1.0))
-                )
+                        .height(Dimension::Percent(1.0)),
+                ),
         );
 
         // Inspector header
@@ -486,28 +813,23 @@ impl EditorApp {
                         .width(Dimension::Percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
-                        .items_center()
-                )
+                        .items_center(),
+                ),
         );
 
-        self.ui.add_child(
-            _inspector_header,
-            Text::new("Inspector")
-        );
+        self.ui.add_child(_inspector_header, Text::new("Inspector"));
 
         // Inspector content area
         let inspector_content = self.ui.add_child(
             inspector,
-            Container::new()
-                .with_name("InspectorContent")
-                .with_layout(
-                    LayoutStyle::new()
-                        .flex()
-                        .column()
-                        .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
-                        .padding_px(4.0)
-                )
+            Container::new().with_name("InspectorContent").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0))
+                    .padding_px(4.0),
+            ),
         );
         self.inspector_content = Some(inspector_content);
 
@@ -521,7 +843,7 @@ impl EditorApp {
                         .column()
                         .flex_grow(1.0)
                         .width(Dimension::Percent(1.0))
-                        .min_height(Dimension::Length(100.0)) // Ensure minimum visibility
+                        .min_height(Dimension::Length(100.0)), // Ensure minimum visibility
                 )
                 .with_row_height(22.0)
                 .with_header_height(26.0)
@@ -530,19 +852,22 @@ impl EditorApp {
                     PropertySection::new("No Selection")
                         .with_expanded(true)
                         .with_property(
-                            Property::new("", PropertyValue::String("Select an entity to inspect".to_string()))
-                                .with_readonly(true)
-                        )
-                )
+                            Property::new(
+                                "",
+                                PropertyValue::String("Select an entity to inspect".to_string()),
+                            )
+                            .with_readonly(true),
+                        ),
+                ),
         );
         self.property_grid = Some(property_grid);
 
-        // Bottom panel - Status bar (thinner, professional)
+        // Bottom panel - Status bar (24px height with muted background)
         let status = self.ui.add_child(
             root,
             Panel::new()
                 .with_name("StatusBar")
-                .with_background(toolbar_bg)
+                .with_background(Color::from_hex("#1e1e1e").unwrap()) // Muted background
                 .with_border(border_color)
                 .with_corner_radius(0.0)
                 .with_layout(
@@ -550,18 +875,69 @@ impl EditorApp {
                         .flex()
                         .row()
                         .width(Dimension::Percent(1.0))
-                        .height_px(22.0)
+                        .height_px(24.0)
                         .padding_horizontal_px(8.0)
-                        .items_center()
-                )
+                        .gap_px(16.0)
+                        .items_center(),
+                ),
         );
 
-        // Status bar text
+        let status_text_color = Color::from_hex("#a0a0a0").unwrap(); // Muted text color
+        let separator_color = Color::from_hex("#505050").unwrap(); // Separator color
+
+        // Selection info text
+        let status_selection_text = self.ui.add_child(
+            status,
+            Text::new("No selection")
+                .with_color(status_text_color)
+                .with_layout(LayoutStyle::new().width_px(180.0)),
+        );
+        self.status_selection_text = Some(status_selection_text);
+
+        // Separator
         self.ui.add_child(
             status,
-            Text::new("Ready | Press T to load test scene, N for new scene")
-                .with_color(Color::from_hex("#858585").unwrap())
+            Text::new("|").with_color(separator_color),
         );
+
+        // Entity count text
+        let status_entity_count_text = self.ui.add_child(
+            status,
+            Text::new("Entities: 0")
+                .with_color(status_text_color)
+                .with_layout(LayoutStyle::new().width_px(100.0)),
+        );
+        self.status_entity_count_text = Some(status_entity_count_text);
+
+        // Separator
+        self.ui.add_child(
+            status,
+            Text::new("|").with_color(separator_color),
+        );
+
+        // Camera position text
+        let status_camera_text = self.ui.add_child(
+            status,
+            Text::new("Cam: (0.0, 0.0, 0.0)")
+                .with_color(status_text_color)
+                .with_layout(LayoutStyle::new().width_px(180.0)),
+        );
+        self.status_camera_text = Some(status_camera_text);
+
+        // Separator
+        self.ui.add_child(
+            status,
+            Text::new("|").with_color(separator_color),
+        );
+
+        // Frame time / FPS text
+        let status_fps_text = self.ui.add_child(
+            status,
+            Text::new("16.7ms (60 FPS)")
+                .with_color(status_text_color)
+                .with_layout(LayoutStyle::new().width_px(120.0)),
+        );
+        self.status_fps_text = Some(status_fps_text);
     }
 
     /// Synchronizes the hierarchy tree widget with the current scene.
@@ -662,7 +1038,9 @@ impl EditorApp {
         self.inspected_entity = selected_entity_id;
 
         // Build property sections based on selected entity
-        let sections = if let (Some(entity_id), Some(scene)) = (selected_entity_id, self.state.scene()) {
+        let sections = if let (Some(entity_id), Some(scene)) =
+            (selected_entity_id, self.state.scene())
+        {
             if let Some(entity) = scene.get_entity(entity_id) {
                 let transform = &entity.transform;
 
@@ -673,8 +1051,14 @@ impl EditorApp {
                 sections.push(
                     PropertySection::new("Entity")
                         .with_expanded(true)
-                        .with_property(Property::new("Name", PropertyValue::String(entity.name.clone())))
-                        .with_property(Property::new("Enabled", PropertyValue::Bool(entity.enabled)))
+                        .with_property(Property::new(
+                            "Name",
+                            PropertyValue::String(entity.name.clone()),
+                        ))
+                        .with_property(Property::new(
+                            "Enabled",
+                            PropertyValue::Bool(entity.enabled),
+                        )),
                 );
 
                 // Transform section - convert rotation quaternion to Euler angles (degrees)
@@ -707,7 +1091,7 @@ impl EditorApp {
                                 transform.scale.y,
                                 transform.scale.z,
                             ]),
-                        ))
+                        )),
                 );
 
                 // Components section - show each component
@@ -723,25 +1107,35 @@ impl EditorApp {
                                     serde_json::Value::Number(n) => {
                                         PropertyValue::Float(n.as_f64().unwrap_or(0.0) as f32)
                                     }
-                                    serde_json::Value::String(s) => PropertyValue::String(s.clone()),
+                                    serde_json::Value::String(s) => {
+                                        PropertyValue::String(s.clone())
+                                    }
                                     serde_json::Value::Array(arr) if arr.len() == 3 => {
                                         // Likely a Vec3
-                                        let x = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                                        let y = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                                        let z = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                                        let x = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
+                                        let y = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
+                                        let z = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
                                         PropertyValue::Vec3([x, y, z])
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 4 => {
                                         // Likely a Color
-                                        let r = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                                        let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                                        let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                                        let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
+                                        let r = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
+                                        let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
+                                        let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                            as f32;
+                                        let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0)
+                                            as f32;
                                         PropertyValue::Color([r, g, b, a])
                                     }
                                     _ => PropertyValue::String(value.to_string()),
                                 };
-                                comp_section = comp_section.with_property(Property::new(key, prop_value));
+                                comp_section =
+                                    comp_section.with_property(Property::new(key, prop_value));
                             }
                         }
 
@@ -752,31 +1146,220 @@ impl EditorApp {
                 sections
             } else {
                 // Entity not found - show placeholder
-                vec![
-                    PropertySection::new("No Selection")
-                        .with_expanded(true)
-                        .with_property(
-                            Property::new("", PropertyValue::String("Entity not found".to_string()))
-                                .with_readonly(true)
-                        )
-                ]
+                vec![PropertySection::new("No Selection")
+                    .with_expanded(true)
+                    .with_property(
+                        Property::new("", PropertyValue::String("Entity not found".to_string()))
+                            .with_readonly(true),
+                    )]
             }
         } else {
             // No entity selected - show placeholder
-            vec![
-                PropertySection::new("No Selection")
-                    .with_expanded(true)
-                    .with_property(
-                        Property::new("", PropertyValue::String("Select an entity to inspect".to_string()))
-                            .with_readonly(true)
+            vec![PropertySection::new("No Selection")
+                .with_expanded(true)
+                .with_property(
+                    Property::new(
+                        "",
+                        PropertyValue::String("Select an entity to inspect".to_string()),
                     )
-            ]
+                    .with_readonly(true),
+                )]
         };
 
         // Update the property grid
         if let Some(grid) = self.ui.get_mut::<PropertyGrid>(property_grid_handle) {
             grid.sections = sections;
         }
+    }
+
+    /// Creates a ray from viewport screen position.
+    fn create_viewport_ray(&self, screen_pos: Vec2) -> Option<(picking::Ray, f32)> {
+        let viewport_bounds = self.find_viewport_bounds()?;
+
+        // Check if position is inside viewport
+        if screen_pos.x < viewport_bounds.x
+            || screen_pos.x > viewport_bounds.x + viewport_bounds.width
+            || screen_pos.y < viewport_bounds.y
+            || screen_pos.y > viewport_bounds.y + viewport_bounds.height
+        {
+            return None;
+        }
+
+        // Calculate position relative to viewport
+        let viewport_x = screen_pos.x - viewport_bounds.x;
+        let viewport_y = screen_pos.y - viewport_bounds.y;
+
+        // Get view-projection matrix
+        let viewport = self.viewport.as_ref()?;
+        let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
+        let view_proj = viewport.camera().view_projection_matrix(aspect);
+        let camera_distance = viewport.camera().distance;
+
+        let ray = picking::screen_to_ray(
+            viewport_x,
+            viewport_y,
+            viewport_bounds.width,
+            viewport_bounds.height,
+            view_proj,
+        );
+
+        Some((ray, camera_distance))
+    }
+
+    /// Handles gizmo hover detection on mouse move.
+    fn handle_gizmo_hover(&mut self, screen_pos: Vec2) {
+        let (ray, camera_distance) = match self.create_viewport_ray(screen_pos) {
+            Some(r) => r,
+            None => return,
+        };
+
+        if let Some(render_state) = &mut self.render_state {
+            let (axis, _point) = render_state.gizmo_renderer.pick_axis(&ray, camera_distance);
+            render_state.gizmo_renderer.set_hovered_axis(axis);
+        }
+    }
+
+    /// Attempts to start a gizmo drag. Returns true if drag started.
+    fn try_start_gizmo_drag(&mut self, screen_pos: Vec2) -> bool {
+        if self.gizmo_mode == GizmoMode::Select {
+            return false;
+        }
+
+        let selection = self.state.selection();
+        if selection.is_empty() {
+            return false;
+        }
+
+        let (ray, camera_distance) = match self.create_viewport_ray(screen_pos) {
+            Some(r) => r,
+            None => return false,
+        };
+
+        // Get selected entity's transform
+        let entity_id = selection[0];
+        let scene = match self.state.scene() {
+            Some(s) => s,
+            None => return false,
+        };
+        let entity = match scene.get_entity(entity_id) {
+            Some(e) => e,
+            None => return false,
+        };
+        let entity_position = entity.transform.position;
+
+        if let Some(render_state) = &mut self.render_state {
+            let (axis, point) = render_state.gizmo_renderer.pick_axis(&ray, camera_distance);
+            if axis != crate::gizmo::GizmoAxis::None {
+                if let Some(hit_point) = point {
+                    render_state.gizmo_renderer.start_drag(
+                        axis,
+                        entity_position,
+                        entity.transform.rotation,
+                        entity.transform.scale,
+                        screen_pos,
+                        hit_point,
+                    );
+                    return true;
+                }
+            }
+        }
+
+        false
+    }
+
+    /// Handles gizmo drag during mouse move.
+    fn handle_gizmo_drag(&mut self, screen_pos: Vec2) {
+        let (ray, _camera_distance) = match self.create_viewport_ray(screen_pos) {
+            Some(r) => r,
+            None => return,
+        };
+
+        // Get camera position for delta calculations
+        let camera_pos = match &self.viewport {
+            Some(v) => v.camera().position(),
+            None => return,
+        };
+
+        // Get first selected entity ID
+        let selection = self.state.selection();
+        if selection.is_empty() {
+            return;
+        }
+        let entity_id = selection[0];
+
+        // Calculate transform delta based on gizmo mode
+        let render_state = match &mut self.render_state {
+            Some(rs) => rs,
+            None => return,
+        };
+
+        if !render_state.gizmo_renderer.is_dragging() {
+            return;
+        }
+
+        match self.gizmo_mode {
+            GizmoMode::Translate => {
+                if let Some(new_position) =
+                    render_state.gizmo_renderer.calculate_translate_delta(&ray, camera_pos)
+                {
+                    // Update entity position in scene
+                    if let Some(scene) = self.state.scene_mut() {
+                        if let Some(entity) = scene.get_entity_mut(entity_id) {
+                            entity.transform.position = new_position;
+                        }
+                    }
+                    // Update gizmo position to follow entity
+                    render_state
+                        .gizmo_renderer
+                        .set_transform(new_position, glam::Quat::IDENTITY);
+                }
+            }
+            GizmoMode::Rotate => {
+                if let Some(new_rotation) =
+                    render_state.gizmo_renderer.calculate_rotate_delta(&ray, camera_pos)
+                {
+                    // Update entity rotation in scene
+                    if let Some(scene) = self.state.scene_mut() {
+                        if let Some(entity) = scene.get_entity_mut(entity_id) {
+                            entity.transform.rotation = new_rotation;
+                        }
+                    }
+                }
+            }
+            GizmoMode::Scale => {
+                if let Some(new_scale) =
+                    render_state.gizmo_renderer.calculate_scale_delta(&ray, camera_pos)
+                {
+                    // Update entity scale in scene
+                    if let Some(scene) = self.state.scene_mut() {
+                        if let Some(entity) = scene.get_entity_mut(entity_id) {
+                            entity.transform.scale = new_scale;
+                        }
+                    }
+                }
+            }
+            GizmoMode::Select => {}
+        }
+    }
+
+    /// Ends gizmo drag operation.
+    fn end_gizmo_drag(&mut self) {
+        if let Some(render_state) = &mut self.render_state {
+            if render_state.gizmo_renderer.is_dragging() {
+                render_state.gizmo_renderer.end_drag();
+                log::debug!("Ended gizmo drag");
+                // Sync inspector to show updated values
+                self.sync_inspector_panel();
+            }
+        }
+    }
+
+    /// Checks if gizmo is currently being dragged.
+    fn is_gizmo_dragging(&self) -> bool {
+        self.render_state
+            .as_ref()
+            .map(|rs| rs.gizmo_renderer.is_dragging())
+            .unwrap_or(false)
     }
 
     /// Handles entity picking when the user clicks in the viewport.
@@ -924,7 +1507,11 @@ impl EditorApp {
         // Process events
         for event in events {
             match event {
-                PropertyEvent::Changed { section, name, value } => {
+                PropertyEvent::Changed {
+                    section,
+                    name,
+                    value,
+                } => {
                     log::info!("Property changed: {}.{} = {:?}", section, name, value);
 
                     // Update the scene based on which property changed
@@ -960,7 +1547,8 @@ impl EditorApp {
                                 if let PropertyValue::Vec3(pos) = value {
                                     if let Some(scene) = self.state.scene_mut() {
                                         if let Some(entity) = scene.get_entity_mut(entity_id) {
-                                            entity.transform.position = glam::Vec3::new(pos[0], pos[1], pos[2]);
+                                            entity.transform.position =
+                                                glam::Vec3::new(pos[0], pos[1], pos[2]);
                                             self.state.mark_dirty();
                                         }
                                     }
@@ -991,7 +1579,8 @@ impl EditorApp {
                                 if let PropertyValue::Vec3(scale) = value {
                                     if let Some(scene) = self.state.scene_mut() {
                                         if let Some(entity) = scene.get_entity_mut(entity_id) {
-                                            entity.transform.scale = glam::Vec3::new(scale[0], scale[1], scale[2]);
+                                            entity.transform.scale =
+                                                glam::Vec3::new(scale[0], scale[1], scale[2]);
                                             self.state.mark_dirty();
                                         }
                                     }
@@ -1009,6 +1598,312 @@ impl EditorApp {
                 }
                 PropertyEvent::Selected { section, name } => {
                     log::debug!("Property selected: {}.{}", section, name);
+                }
+            }
+        }
+    }
+
+    /// Handles tool button clicks from the toolbar.
+    fn handle_tool_button_events(&mut self) {
+        // Check Select button
+        if let Some(handle) = self.select_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    self.set_gizmo_mode(GizmoMode::Select);
+                }
+            }
+        }
+
+        // Check Move button
+        if let Some(handle) = self.move_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    self.set_gizmo_mode(GizmoMode::Translate);
+                }
+            }
+        }
+
+        // Check Rotate button
+        if let Some(handle) = self.rotate_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    self.set_gizmo_mode(GizmoMode::Rotate);
+                }
+            }
+        }
+
+        // Check Scale button
+        if let Some(handle) = self.scale_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    self.set_gizmo_mode(GizmoMode::Scale);
+                }
+            }
+        }
+    }
+
+    /// Handles console panel events.
+    fn handle_console_events(&mut self) {
+        let console_handle = match self.console_panel {
+            Some(handle) => handle,
+            None => return,
+        };
+
+        // Take events from the console panel
+        let events = if let Some(console) = self.ui.get_mut::<ConsolePanel>(console_handle) {
+            console.take_events()
+        } else {
+            return;
+        };
+
+        // Process events
+        for event in events {
+            match event {
+                ConsolePanelEvent::Clear => {
+                    log::info!("Console cleared");
+                }
+                ConsolePanelEvent::FilterChanged(filter) => {
+                    log::debug!("Console filter changed: {:?}", filter);
+                }
+                ConsolePanelEvent::MessageClicked(index) => {
+                    log::debug!("Console message clicked: {}", index);
+                }
+            }
+        }
+    }
+
+    /// Sets the current gizmo mode and updates the UI.
+    fn set_gizmo_mode(&mut self, mode: GizmoMode) {
+        if self.gizmo_mode == mode {
+            return; // No change needed
+        }
+
+        self.gizmo_mode = mode;
+        self.update_tool_button_highlighting();
+        self.update_tool_mode_text();
+
+        log::info!("Gizmo mode: {:?}", mode);
+    }
+
+    /// Updates the viewport overlay text to show the current tool mode.
+    fn update_tool_mode_text(&mut self) {
+        if let Some(handle) = self.tool_mode_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                let mode_text = format!(
+                    "{} ({})",
+                    self.gizmo_mode.display_name(),
+                    self.gizmo_mode.shortcut()
+                );
+                text.set_text(&mode_text);
+            }
+        }
+    }
+
+    /// Updates the tool button highlighting based on the current gizmo mode.
+    fn update_tool_button_highlighting(&mut self) {
+        use vibe_ui::theme::Color;
+
+        let active_bg = Color::from_hex("#0078d4").unwrap(); // Accent blue
+        let inactive_bg = Color::from_hex("#3c3c3c").unwrap(); // Dark gray
+
+        // Update Select button
+        if let Some(handle) = self.select_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                button.background = Some(if self.gizmo_mode == GizmoMode::Select {
+                    active_bg
+                } else {
+                    inactive_bg
+                });
+            }
+        }
+
+        // Update Move button
+        if let Some(handle) = self.move_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                button.background = Some(if self.gizmo_mode == GizmoMode::Translate {
+                    active_bg
+                } else {
+                    inactive_bg
+                });
+            }
+        }
+
+        // Update Rotate button
+        if let Some(handle) = self.rotate_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                button.background = Some(if self.gizmo_mode == GizmoMode::Rotate {
+                    active_bg
+                } else {
+                    inactive_bg
+                });
+            }
+        }
+
+        // Update Scale button
+        if let Some(handle) = self.scale_tool_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                button.background = Some(if self.gizmo_mode == GizmoMode::Scale {
+                    active_bg
+                } else {
+                    inactive_bg
+                });
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Play mode functions
+    // -------------------------------------------------------------------------
+
+    /// Starts play mode.
+    ///
+    /// This saves the current scene and camera state, then enters play mode
+    /// where game systems run but scene editing is disabled.
+    fn play_scene(&mut self) {
+        let camera = match &self.viewport {
+            Some(viewport) => viewport.camera().clone(),
+            None => return,
+        };
+
+        if self.state.play_scene(camera) {
+            self.update_play_mode_ui();
+            self.sync_hierarchy_tree();
+        }
+    }
+
+    /// Pauses play mode.
+    fn pause_scene(&mut self) {
+        if self.state.pause_scene() {
+            self.update_play_mode_ui();
+        }
+    }
+
+    /// Resumes play mode from paused state.
+    fn resume_scene(&mut self) {
+        if self.state.resume_scene() {
+            self.update_play_mode_ui();
+        }
+    }
+
+    /// Stops play mode and restores the saved scene/camera state.
+    fn stop_scene(&mut self) {
+        if let Some(camera) = self.state.stop_scene() {
+            // Restore camera state
+            if let Some(viewport) = &mut self.viewport {
+                *viewport.camera_mut() = camera;
+            }
+            self.update_play_mode_ui();
+            self.sync_hierarchy_tree();
+            self.inspected_entity = None; // Force inspector refresh
+        }
+    }
+
+    /// Toggles between play and edit modes.
+    fn toggle_play(&mut self) {
+        if self.state.is_editing() {
+            self.play_scene();
+        } else {
+            self.stop_scene();
+        }
+    }
+
+    /// Toggles between playing and paused states.
+    fn toggle_pause(&mut self) {
+        match self.state.play_state() {
+            PlayState::Playing => self.pause_scene(),
+            PlayState::Paused => self.resume_scene(),
+            PlayState::Editing => {}
+        }
+    }
+
+    /// Updates the UI to reflect the current play state.
+    ///
+    /// This updates the play state indicator text and button styling.
+    fn update_play_mode_ui(&mut self) {
+        use vibe_ui::theme::Color;
+        let play_state = self.state.play_state();
+
+        // Standard button colors
+        let button_bg = Color::from_hex("#3c3c3c").unwrap(); // Standard button background
+        let play_active_bg = Color::from_hex("#4CAF50").unwrap(); // Green when playing
+
+        // Update play state indicator text
+        if let Some(handle) = self.play_state_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                let (label, color) = match play_state {
+                    PlayState::Editing => (
+                        "[Edit Mode]",
+                        Color::from_hex("#858585").unwrap(), // Gray
+                    ),
+                    PlayState::Playing => (
+                        "[Playing]",
+                        Color::from_hex("#4CAF50").unwrap(), // Green
+                    ),
+                    PlayState::Paused => (
+                        "[Paused]",
+                        Color::from_hex("#FF9800").unwrap(), // Orange
+                    ),
+                };
+                text.set_text(label);
+                text.color = Some(color);
+            }
+        }
+
+        // Update play button background based on state
+        // Green highlight when playing/paused, standard otherwise
+        if let Some(handle) = self.play_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                button.background = Some(match play_state {
+                    PlayState::Playing | PlayState::Paused => play_active_bg,
+                    PlayState::Editing => button_bg,
+                });
+            }
+        }
+
+        // Update pause button text based on state
+        if let Some(handle) = self.pause_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                let label = match play_state {
+                    PlayState::Playing => "Pause",
+                    PlayState::Paused => "Resume",
+                    _ => "Pause",
+                };
+                button.set_label(label);
+            }
+        }
+
+        log::info!("Play mode UI updated: {:?}", self.state.play_state());
+    }
+
+    /// Handles play mode button clicks.
+    fn handle_play_mode_buttons(&mut self) {
+        // Check if play button was clicked
+        if let Some(handle) = self.play_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    if self.state.is_editing() {
+                        self.play_scene();
+                    }
+                }
+            }
+        }
+
+        // Check if pause button was clicked
+        if let Some(handle) = self.pause_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    self.toggle_pause();
+                }
+            }
+        }
+
+        // Check if stop button was clicked
+        if let Some(handle) = self.stop_button {
+            if let Some(button) = self.ui.get_mut::<Button>(handle) {
+                if button.was_clicked() {
+                    if self.state.is_play_mode() {
+                        self.stop_scene();
+                    }
                 }
             }
         }
@@ -1035,10 +1930,14 @@ impl EditorApp {
         if let Some(viewport) = &mut self.viewport {
             if self.right_mouse_held {
                 // Orbit: right mouse drag
-                viewport.camera_mut().orbit(delta.x, -delta.y, ORBIT_SENSITIVITY);
+                viewport
+                    .camera_mut()
+                    .orbit(delta.x, -delta.y, ORBIT_SENSITIVITY);
             } else if self.middle_mouse_held {
                 // Pan: middle mouse drag
-                viewport.camera_mut().pan(-delta.x, delta.y, PAN_SENSITIVITY);
+                viewport
+                    .camera_mut()
+                    .pan(-delta.x, delta.y, PAN_SENSITIVITY);
             }
         }
     }
@@ -1082,17 +1981,143 @@ impl EditorApp {
         }
     }
 
+    /// Toggles the console panel visibility.
+    fn toggle_console(&mut self) {
+        self.show_console = !self.show_console;
+        log::info!(
+            "Console {}",
+            if self.show_console { "shown" } else { "hidden" }
+        );
+
+        // Update console container visibility
+        if let Some(container) = self.console_panel_container {
+            if let Some(widget) = self.ui.widget_mut(container) {
+                widget.base_mut().visible = self.show_console;
+            }
+        }
+
+        // Request redraw
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+    }
+
+    /// Updates the status bar with current information.
+    ///
+    /// This should be called each frame to display:
+    /// - Selection info (number of selected entities)
+    /// - Total entity count in the scene
+    /// - Camera position
+    /// - Frame time and FPS
+    fn update_status_bar(&mut self) {
+        // Calculate frame time
+        let now = Instant::now();
+        if let Some(last_time) = self.last_frame_time {
+            let frame_time_ms = last_time.elapsed().as_secs_f32() * 1000.0;
+            // Exponential moving average for smooth FPS display
+            self.smoothed_frame_time_ms =
+                self.smoothed_frame_time_ms * 0.9 + frame_time_ms * 0.1;
+        }
+        self.last_frame_time = Some(now);
+
+        // Update selection info
+        if let Some(handle) = self.status_selection_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                let selection_count = self.state.selection().len();
+                let selection_text = if selection_count == 0 {
+                    "No selection".to_string()
+                } else if selection_count == 1 {
+                    // Get the name of the selected entity
+                    if let Some(scene) = self.state.scene() {
+                        if let Some(entity_id) = self.state.selection().first() {
+                            if let Some(entity) = scene.get_entity(*entity_id) {
+                                format!("Selected: {}", entity.name)
+                            } else {
+                                "1 entity selected".to_string()
+                            }
+                        } else {
+                            "1 entity selected".to_string()
+                        }
+                    } else {
+                        "1 entity selected".to_string()
+                    }
+                } else {
+                    format!("{} entities selected", selection_count)
+                };
+                text.set_text(&selection_text);
+            }
+        }
+
+        // Update entity count
+        if let Some(handle) = self.status_entity_count_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                let entity_count = self
+                    .state
+                    .scene()
+                    .map(|s| s.entities.len())
+                    .unwrap_or(0);
+                text.set_text(&format!("Entities: {}", entity_count));
+            }
+        }
+
+        // Update camera position
+        if let Some(handle) = self.status_camera_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                if let Some(viewport) = &self.viewport {
+                    let pos = viewport.camera().position();
+                    text.set_text(&format!(
+                        "Cam: ({:.1}, {:.1}, {:.1})",
+                        pos.x, pos.y, pos.z
+                    ));
+                }
+            }
+        }
+
+        // Update frame time / FPS
+        if let Some(handle) = self.status_fps_text {
+            if let Some(text) = self.ui.get_mut::<Text>(handle) {
+                let fps = if self.smoothed_frame_time_ms > 0.0 {
+                    1000.0 / self.smoothed_frame_time_ms
+                } else {
+                    0.0
+                };
+                text.set_text(&format!(
+                    "{:.1}ms ({:.0} FPS)",
+                    self.smoothed_frame_time_ms, fps
+                ));
+            }
+        }
+    }
+
+    /// Logs an info message to the console panel.
+    fn log_to_console(&mut self, level: LogLevel, message: &str) {
+        if let Some(console_handle) = self.console_panel {
+            if let Some(console) = self.ui.get_mut::<ConsolePanel>(console_handle) {
+                match level {
+                    LogLevel::Debug => console.debug(message),
+                    LogLevel::Info => console.info(message),
+                    LogLevel::Warn => console.warn(message),
+                    LogLevel::Error => console.error(message),
+                }
+            }
+        }
+    }
+
     /// Loads the test scene from assets/scenes/test_scene.json.
     fn load_test_scene(&mut self) {
         let path = "assets/scenes/test_scene.json";
         match self.state.open_scene(path) {
             Ok(()) => {
-                log::info!("Loaded test scene from {}", path);
+                let msg = format!("Loaded test scene from {}", path);
+                log::info!("{}", msg);
+                self.log_to_console(LogLevel::Info, &msg);
                 // Sync hierarchy tree with new scene
                 self.sync_hierarchy_tree();
             }
             Err(e) => {
-                log::error!("Failed to load test scene: {}", e);
+                let msg = format!("Failed to load test scene: {}", e);
+                log::error!("{}", msg);
+                self.log_to_console(LogLevel::Error, &msg);
             }
         }
     }
@@ -1101,6 +2126,7 @@ impl EditorApp {
     fn new_scene(&mut self) {
         self.state.new_scene();
         log::info!("Created new scene");
+        self.log_to_console(LogLevel::Info, "Created new scene");
         // Sync hierarchy tree with new scene
         self.sync_hierarchy_tree();
     }
@@ -1114,14 +2140,13 @@ impl EditorApp {
         if let Some(render_state) = &mut self.render_state {
             render_state.config.width = new_size.width;
             render_state.config.height = new_size.height;
-            render_state.surface.configure(&render_state.device, &render_state.config);
+            render_state
+                .surface
+                .configure(&render_state.device, &render_state.config);
 
             // Recreate depth texture
-            let (depth_texture, depth_view) = Self::create_depth_texture(
-                &render_state.device,
-                new_size.width,
-                new_size.height,
-            );
+            let (depth_texture, depth_view) =
+                Self::create_depth_texture(&render_state.device, new_size.width, new_size.height);
             render_state.depth_texture = depth_texture;
             render_state.depth_view = depth_view;
 
@@ -1140,8 +2165,20 @@ impl EditorApp {
         // Handle property grid events
         self.handle_property_events();
 
+        // Handle tool button events
+        self.handle_tool_button_events();
+
+        // Handle console panel events
+        self.handle_console_events();
+
+        // Handle play mode button events
+        self.handle_play_mode_buttons();
+
         // Sync inspector panel with selection
         self.sync_inspector_panel();
+
+        // Update status bar with current info (selection, entity count, camera, FPS)
+        self.update_status_bar();
 
         // Get screen size first (physical pixels)
         let (physical_width, physical_height) = if let Some(rs) = &self.render_state {
@@ -1190,7 +2227,9 @@ impl EditorApp {
             Ok(t) => t,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
                 // Reconfigure surface
-                render_state.surface.configure(&render_state.device, &render_state.config);
+                render_state
+                    .surface
+                    .configure(&render_state.device, &render_state.config);
                 return;
             }
             Err(e) => {
@@ -1199,11 +2238,17 @@ impl EditorApp {
             }
         };
 
-        let view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
 
         // Update UI pipeline screen size (logical pixels for coords, physical for scissor)
-        render_state.ui_pipeline.set_screen_size(logical_width, logical_height);
-        render_state.ui_pipeline.set_physical_size(physical_width, physical_height);
+        render_state
+            .ui_pipeline
+            .set_screen_size(logical_width, logical_height);
+        render_state
+            .ui_pipeline
+            .set_physical_size(physical_width, physical_height);
         render_state.ui_pipeline.prepare(
             &render_state.device,
             &render_state.queue,
@@ -1211,8 +2256,12 @@ impl EditorApp {
         );
 
         // Update text renderer screen size (physical pixels), scale factor, and prepare
-        render_state.text_renderer.set_screen_size(physical_width, physical_height);
-        render_state.text_renderer.set_scale_factor(self.scale_factor as f32);
+        render_state
+            .text_renderer
+            .set_screen_size(physical_width, physical_height);
+        render_state
+            .text_renderer
+            .set_scale_factor(self.scale_factor as f32);
         render_state.text_renderer.prepare(
             &render_state.device,
             &render_state.queue,
@@ -1220,20 +2269,62 @@ impl EditorApp {
         );
 
         // Update grid camera uniform
-        render_state.grid_renderer.update_camera(&render_state.queue, view_proj);
+        render_state
+            .grid_renderer
+            .update_camera(&render_state.queue, view_proj);
 
         // Update entity renderer camera uniform
-        render_state.entity_renderer.update_camera(&render_state.queue, view_proj);
+        render_state
+            .entity_renderer
+            .update_camera(&render_state.queue, view_proj);
 
         // Prepare entity data for rendering (must be done BEFORE the render pass)
         if let Some(ref scene) = scene_clone {
-            render_state.entity_renderer.prepare(&render_state.queue, scene, &selection);
+            render_state
+                .entity_renderer
+                .prepare(&render_state.queue, scene, &selection);
         }
 
+        // Prepare gizmo for rendering
+        let camera_distance = if let Some(viewport) = &self.viewport {
+            viewport.camera().distance
+        } else {
+            10.0
+        };
+
+        // Set gizmo mode and visibility based on selection
+        render_state.gizmo_renderer.set_mode(self.gizmo_mode);
+
+        if !selection.is_empty() && self.gizmo_mode != GizmoMode::Select {
+            // Get first selected entity's position
+            if let Some(ref scene) = scene_clone {
+                if let Some(entity) = scene.get_entity(selection[0]) {
+                    let position = entity.transform.position;
+                    let rotation = entity.transform.rotation;
+                    render_state.gizmo_renderer.set_transform(position, rotation);
+                    render_state.gizmo_renderer.set_visible(true);
+                } else {
+                    render_state.gizmo_renderer.set_visible(false);
+                }
+            } else {
+                render_state.gizmo_renderer.set_visible(false);
+            }
+        } else {
+            render_state.gizmo_renderer.set_visible(false);
+        }
+
+        // Prepare gizmo geometry (must be done BEFORE the render pass)
+        render_state
+            .gizmo_renderer
+            .prepare(&render_state.queue, view_proj, camera_distance);
+
         // Create encoder
-        let mut encoder = render_state.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Editor Render Encoder"),
-        });
+        let mut encoder =
+            render_state
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Editor Render Encoder"),
+                });
 
         // Clear pass - always clear the entire screen first
         {
@@ -1317,6 +2408,9 @@ impl EditorApp {
 
             // Render scene entities (data was prepared before the render pass)
             render_state.entity_renderer.render(&mut render_pass);
+
+            // Render gizmo (on top of entities)
+            render_state.gizmo_renderer.render(&mut render_pass);
         }
 
         // UI Render pass
@@ -1343,7 +2437,9 @@ impl EditorApp {
             render_state.ui_pipeline.render(&mut render_pass);
 
             // Render text
-            render_state.text_renderer.render(&mut render_pass)
+            render_state
+                .text_renderer
+                .render(&mut render_pass)
                 .expect("Failed to render text");
         }
 
@@ -1379,7 +2475,12 @@ impl ApplicationHandler for EditorApp {
         log::info!("Editor window created");
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
         match event {
             WindowEvent::CloseRequested => {
                 log::info!("Close requested");
@@ -1388,6 +2489,20 @@ impl ApplicationHandler for EditorApp {
 
             WindowEvent::Resized(size) => {
                 self.resize(size);
+            }
+
+            WindowEvent::ScaleFactorChanged {
+                scale_factor,
+                ..
+            } => {
+                log::info!("Scale factor changed: {} -> {}", self.scale_factor, scale_factor);
+                self.scale_factor = scale_factor;
+
+                // Get new physical size from the window
+                if let Some(window) = &self.window {
+                    let new_size = window.inner_size();
+                    self.resize(new_size);
+                }
             }
 
             WindowEvent::RedrawRequested => {
@@ -1402,10 +2517,7 @@ impl ApplicationHandler for EditorApp {
             WindowEvent::CursorMoved { position, .. } => {
                 // Convert from physical pixels to logical pixels for UI
                 let scale = self.scale_factor as f32;
-                let new_position = Vec2::new(
-                    position.x as f32 / scale,
-                    position.y as f32 / scale,
-                );
+                let new_position = Vec2::new(position.x as f32 / scale, position.y as f32 / scale);
                 let delta = new_position - self.last_mouse_position;
                 self.last_mouse_position = new_position;
                 self.mouse_position = new_position;
@@ -1413,9 +2525,17 @@ impl ApplicationHandler for EditorApp {
                 // Update whether mouse is in viewport
                 self.mouse_in_viewport = self.is_point_in_viewport(new_position);
 
-                // Handle camera controls if mouse is in viewport and a camera button is held
-                if self.mouse_in_viewport && (self.right_mouse_held || self.middle_mouse_held) {
-                    self.handle_camera_input(delta);
+                // Handle gizmo drag if active
+                if self.is_gizmo_dragging() {
+                    self.handle_gizmo_drag(new_position);
+                } else if self.mouse_in_viewport {
+                    // Handle camera controls if a camera button is held
+                    if self.right_mouse_held || self.middle_mouse_held {
+                        self.handle_camera_input(delta);
+                    } else {
+                        // Update gizmo hover state
+                        self.handle_gizmo_hover(new_position);
+                    }
                 }
 
                 let event = UiEvent::MouseMove {
@@ -1463,16 +2583,30 @@ impl ApplicationHandler for EditorApp {
                 };
                 self.ui.handle_event(&event);
 
-                // Handle viewport picking on left click press
-                if button == WinitMouseButton::Left && state == ElementState::Pressed {
-                    self.handle_viewport_pick(self.mouse_position);
+                // Handle gizmo and viewport interactions on left click
+                if button == WinitMouseButton::Left {
+                    if state == ElementState::Pressed {
+                        // Try to start gizmo drag first
+                        if self.mouse_in_viewport && !self.try_start_gizmo_drag(self.mouse_position)
+                        {
+                            // If gizmo drag didn't start, do entity picking
+                            self.handle_viewport_pick(self.mouse_position);
+                        }
+                    } else {
+                        // End gizmo drag on release
+                        self.end_gizmo_drag();
+                    }
                 }
             }
 
             WindowEvent::MouseWheel { delta, .. } => {
                 let scroll_delta = match delta {
-                    winit::event::MouseScrollDelta::LineDelta(x, y) => Vec2::new(x * 20.0, y * 20.0),
-                    winit::event::MouseScrollDelta::PixelDelta(p) => Vec2::new(p.x as f32, p.y as f32),
+                    winit::event::MouseScrollDelta::LineDelta(x, y) => {
+                        Vec2::new(x * 20.0, y * 20.0)
+                    }
+                    winit::event::MouseScrollDelta::PixelDelta(p) => {
+                        Vec2::new(p.x as f32, p.y as f32)
+                    }
                 };
 
                 // Handle camera zoom when mouse is in viewport
@@ -1500,11 +2634,24 @@ impl ApplicationHandler for EditorApp {
                     use winit::keyboard::KeyCode as WK;
                     if let PhysicalKey::Code(code) = event.physical_key {
                         match code {
+                            // Tool mode shortcuts (Q/W/E/R)
+                            WK::KeyQ if self.mouse_in_viewport => {
+                                self.set_gizmo_mode(GizmoMode::Select);
+                            }
+                            WK::KeyW if self.mouse_in_viewport => {
+                                self.set_gizmo_mode(GizmoMode::Translate);
+                            }
+                            WK::KeyE if self.mouse_in_viewport => {
+                                self.set_gizmo_mode(GizmoMode::Rotate);
+                            }
+                            WK::KeyR if self.mouse_in_viewport => {
+                                self.set_gizmo_mode(GizmoMode::Scale);
+                            }
                             WK::KeyF if self.mouse_in_viewport => {
                                 // Focus on selected entity or origin
                                 self.focus_camera_on_selection();
                             }
-                            WK::KeyR if self.mouse_in_viewport => {
+                            WK::Home if self.mouse_in_viewport => {
                                 // Reset camera to default position
                                 self.reset_camera();
                             }
@@ -1515,6 +2662,10 @@ impl ApplicationHandler for EditorApp {
                             WK::KeyN => {
                                 // Create new scene
                                 self.new_scene();
+                            }
+                            WK::Backquote => {
+                                // Toggle console visibility
+                                self.toggle_console();
                             }
                             _ => {}
                         }

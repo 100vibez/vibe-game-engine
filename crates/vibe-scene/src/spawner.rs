@@ -141,10 +141,7 @@ impl SceneSpawner {
     }
 
     /// Spawns components from component data onto an entity.
-    fn spawn_components(
-        entity: &mut EntityWorldMut,
-        components: &HashMap<String, ComponentData>,
-    ) {
+    fn spawn_components(entity: &mut EntityWorldMut, components: &HashMap<String, ComponentData>) {
         use vibe_renderer::{Camera, Material, Mesh};
 
         for (name, data) in components {

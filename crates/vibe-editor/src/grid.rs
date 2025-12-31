@@ -6,6 +6,16 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
+/// Grid boundary size (half-extent in each direction).
+const GRID_SIZE: i32 = 50;
+
+/// Distance from edge where fading begins (in grid units).
+const FADE_DISTANCE: f32 = 5.0;
+
+/// Margin inside the grid boundary to prevent edge artifacts.
+/// Lines will stop this many units before the grid boundary.
+const EDGE_MARGIN: f32 = 0.5;
+
 /// Vertex for line rendering (position + color).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -16,6 +26,33 @@ pub struct LineVertex {
 
 impl LineVertex {
     pub fn new(position: Vec3, color: [f32; 4]) -> Self {
+        Self {
+            position: position.to_array(),
+            color,
+        }
+    }
+
+    /// Creates a new vertex with alpha fading applied based on distance from grid edge.
+    ///
+    /// The `effective_boundary` is the actual visual boundary of the grid (grid_size - margin).
+    pub fn with_edge_fade(
+        position: Vec3,
+        mut color: [f32; 4],
+        effective_boundary: f32,
+    ) -> Self {
+        // Calculate distance from effective edge for both X and Z
+        let edge_dist_x = effective_boundary - position.x.abs();
+        let edge_dist_z = effective_boundary - position.z.abs();
+        let min_edge_dist = edge_dist_x.min(edge_dist_z);
+
+        // Apply fade when within FADE_DISTANCE of edge
+        if min_edge_dist < FADE_DISTANCE {
+            let fade_factor = (min_edge_dist / FADE_DISTANCE).clamp(0.0, 1.0);
+            // Smooth the fade using smoothstep-like curve
+            let fade_factor = fade_factor * fade_factor * (3.0 - 2.0 * fade_factor);
+            color[3] *= fade_factor;
+        }
+
         Self {
             position: position.to_array(),
             color,
@@ -182,13 +219,21 @@ impl GridRenderer {
         }
     }
 
-    /// Generates grid vertices for an XZ plane.
+    /// Generates grid vertices for an XZ plane with smooth edge fading.
+    ///
+    /// To achieve smooth fading at edges, lines are segmented with intermediate
+    /// vertices at the fade boundary. This allows proper linear interpolation
+    /// of alpha values along the line length.
     fn generate_grid_vertices() -> Vec<LineVertex> {
         let mut vertices = Vec::new();
 
         // Grid parameters
-        let grid_size = 50; // Half-size of the grid
+        let grid_size = GRID_SIZE;
+        let grid_size_f = grid_size as f32;
         let major_interval = 10; // Major lines every 10 units
+
+        // Effective boundary (where lines actually stop, inside the full grid size)
+        let effective_boundary = grid_size_f - EDGE_MARGIN;
 
         // Colors
         let minor_color = [0.3, 0.3, 0.3, 0.5]; // Gray for minor lines
@@ -197,81 +242,230 @@ impl GridRenderer {
         let z_axis_color = [0.2, 0.4, 0.9, 1.0]; // Blue for Z axis
 
         // Generate grid lines parallel to X axis (varying Z)
-        for z in -grid_size..=grid_size {
-            let color = if z == 0 {
-                x_axis_color // X axis in red
-            } else if z % major_interval == 0 {
+        // Skip outermost lines that would be at or beyond effective boundary
+        for z in (-grid_size + 1)..grid_size {
+            let z_f = z as f32;
+
+            // Skip lines too close to the Z boundary
+            if z_f.abs() >= effective_boundary {
+                continue;
+            }
+
+            // Skip the axis line for now, we'll draw it separately
+            if z == 0 {
+                continue;
+            }
+
+            let color = if z % major_interval == 0 {
                 major_color
             } else {
                 minor_color
             };
 
-            let z = z as f32;
-
-            // Skip the axis line for now, we'll draw it separately
-            if z == 0.0 {
-                continue;
-            }
-
-            vertices.push(LineVertex::new(
-                Vec3::new(-grid_size as f32, 0.0, z),
+            // Add line with intermediate fade points
+            Self::add_line_with_fade(
+                &mut vertices,
+                Vec3::new(-effective_boundary, 0.0, z_f),
+                Vec3::new(effective_boundary, 0.0, z_f),
                 color,
-            ));
-            vertices.push(LineVertex::new(Vec3::new(grid_size as f32, 0.0, z), color));
+                effective_boundary,
+            );
         }
 
         // Generate grid lines parallel to Z axis (varying X)
-        for x in -grid_size..=grid_size {
-            let color = if x == 0 {
-                z_axis_color // Z axis in blue
-            } else if x % major_interval == 0 {
+        // Skip outermost lines that would be at or beyond effective boundary
+        for x in (-grid_size + 1)..grid_size {
+            let x_f = x as f32;
+
+            // Skip lines too close to the X boundary
+            if x_f.abs() >= effective_boundary {
+                continue;
+            }
+
+            // Skip the axis line for now, we'll draw it separately
+            if x == 0 {
+                continue;
+            }
+
+            let color = if x % major_interval == 0 {
                 major_color
             } else {
                 minor_color
             };
 
-            let x = x as f32;
-
-            // Skip the axis line for now, we'll draw it separately
-            if x == 0.0 {
-                continue;
-            }
-
-            vertices.push(LineVertex::new(
-                Vec3::new(x, 0.0, -grid_size as f32),
+            // Add line with intermediate fade points
+            Self::add_line_with_fade(
+                &mut vertices,
+                Vec3::new(x_f, 0.0, -effective_boundary),
+                Vec3::new(x_f, 0.0, effective_boundary),
                 color,
-            ));
-            vertices.push(LineVertex::new(Vec3::new(x, 0.0, grid_size as f32), color));
+                effective_boundary,
+            );
         }
 
         // Draw axis lines last so they're on top
-        // X axis (red)
-        vertices.push(LineVertex::new(
-            Vec3::new(-grid_size as f32, 0.0, 0.0),
+        // X axis (red) - with fade points
+        Self::add_line_with_fade(
+            &mut vertices,
+            Vec3::new(-effective_boundary, 0.0, 0.0),
+            Vec3::new(effective_boundary, 0.0, 0.0),
             x_axis_color,
-        ));
-        vertices.push(LineVertex::new(
-            Vec3::new(grid_size as f32, 0.0, 0.0),
-            x_axis_color,
-        ));
+            effective_boundary,
+        );
 
-        // Z axis (blue)
-        vertices.push(LineVertex::new(
-            Vec3::new(0.0, 0.0, -grid_size as f32),
+        // Z axis (blue) - with fade points
+        Self::add_line_with_fade(
+            &mut vertices,
+            Vec3::new(0.0, 0.0, -effective_boundary),
+            Vec3::new(0.0, 0.0, effective_boundary),
             z_axis_color,
-        ));
-        vertices.push(LineVertex::new(
-            Vec3::new(0.0, 0.0, grid_size as f32),
-            z_axis_color,
-        ));
+            effective_boundary,
+        );
 
         vertices
+    }
+
+    /// Adds a line segment with intermediate vertices at fade boundaries.
+    ///
+    /// This creates multiple line segments to ensure smooth alpha fading:
+    /// - Outer segments (in fade zone) have faded endpoints
+    /// - Inner segment maintains full opacity
+    fn add_line_with_fade(
+        vertices: &mut Vec<LineVertex>,
+        start: Vec3,
+        end: Vec3,
+        color: [f32; 4],
+        effective_boundary: f32,
+    ) {
+        let direction = end - start;
+        let length = direction.length();
+        if length < 0.001 {
+            return;
+        }
+        let dir_normalized = direction / length;
+
+        // Determine the axis of the line (X or Z)
+        let is_x_axis = dir_normalized.x.abs() > dir_normalized.z.abs();
+
+        // Calculate inner boundary points (where fade begins)
+        let fade_boundary = effective_boundary - FADE_DISTANCE;
+
+        if is_x_axis {
+            // Line runs along X axis
+            let z = start.z;
+
+            // Check if Z is in fade zone
+            let z_in_fade = z.abs() > fade_boundary;
+
+            // Calculate X fade points
+            let inner_start_x = (-fade_boundary).max(start.x);
+            let inner_end_x = fade_boundary.min(end.x);
+
+            if z_in_fade || inner_start_x > start.x || inner_end_x < end.x {
+                // Need segmented line for fade
+                // Start -> fade_start -> fade_end -> End
+                let fade_start = Vec3::new(inner_start_x, 0.0, z);
+                let fade_end = Vec3::new(inner_end_x, 0.0, z);
+
+                // Outer start segment (if exists)
+                if start.x < inner_start_x {
+                    vertices.push(LineVertex::with_edge_fade(start, color, effective_boundary));
+                    vertices.push(LineVertex::with_edge_fade(
+                        fade_start,
+                        color,
+                        effective_boundary,
+                    ));
+                }
+
+                // Inner segment (full opacity, but may have Z fade)
+                vertices.push(LineVertex::with_edge_fade(
+                    fade_start,
+                    color,
+                    effective_boundary,
+                ));
+                vertices.push(LineVertex::with_edge_fade(
+                    fade_end,
+                    color,
+                    effective_boundary,
+                ));
+
+                // Outer end segment (if exists)
+                if end.x > inner_end_x {
+                    vertices.push(LineVertex::with_edge_fade(
+                        fade_end,
+                        color,
+                        effective_boundary,
+                    ));
+                    vertices.push(LineVertex::with_edge_fade(end, color, effective_boundary));
+                }
+            } else {
+                // Simple line, no fade needed
+                vertices.push(LineVertex::with_edge_fade(start, color, effective_boundary));
+                vertices.push(LineVertex::with_edge_fade(end, color, effective_boundary));
+            }
+        } else {
+            // Line runs along Z axis
+            let x = start.x;
+
+            // Check if X is in fade zone
+            let x_in_fade = x.abs() > fade_boundary;
+
+            // Calculate Z fade points
+            let inner_start_z = (-fade_boundary).max(start.z);
+            let inner_end_z = fade_boundary.min(end.z);
+
+            if x_in_fade || inner_start_z > start.z || inner_end_z < end.z {
+                // Need segmented line for fade
+                let fade_start = Vec3::new(x, 0.0, inner_start_z);
+                let fade_end = Vec3::new(x, 0.0, inner_end_z);
+
+                // Outer start segment (if exists)
+                if start.z < inner_start_z {
+                    vertices.push(LineVertex::with_edge_fade(start, color, effective_boundary));
+                    vertices.push(LineVertex::with_edge_fade(
+                        fade_start,
+                        color,
+                        effective_boundary,
+                    ));
+                }
+
+                // Inner segment (full opacity, but may have X fade)
+                vertices.push(LineVertex::with_edge_fade(
+                    fade_start,
+                    color,
+                    effective_boundary,
+                ));
+                vertices.push(LineVertex::with_edge_fade(
+                    fade_end,
+                    color,
+                    effective_boundary,
+                ));
+
+                // Outer end segment (if exists)
+                if end.z > inner_end_z {
+                    vertices.push(LineVertex::with_edge_fade(
+                        fade_end,
+                        color,
+                        effective_boundary,
+                    ));
+                    vertices.push(LineVertex::with_edge_fade(end, color, effective_boundary));
+                }
+            } else {
+                // Simple line, no fade needed
+                vertices.push(LineVertex::with_edge_fade(start, color, effective_boundary));
+                vertices.push(LineVertex::with_edge_fade(end, color, effective_boundary));
+            }
+        }
     }
 
     /// Updates the camera uniform buffer.
     pub fn update_camera(&self, queue: &wgpu::Queue, view_proj: Mat4) {
         let camera_uniform = GridCameraUniform::from_matrix(view_proj);
-        queue.write_buffer(&self.camera_buffer, 0, bytemuck::cast_slice(&[camera_uniform]));
+        queue.write_buffer(
+            &self.camera_buffer,
+            0,
+            bytemuck::cast_slice(&[camera_uniform]),
+        );
     }
 
     /// Renders the grid.

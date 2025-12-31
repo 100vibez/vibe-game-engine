@@ -43,7 +43,9 @@ pub mod components;
 
 // Re-export public API
 pub use app::App;
-pub use components::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform};
+pub use components::{
+    Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
+};
 pub use core_plugin::CorePlugin;
 pub use plugin::Plugin;
 pub use time::Time;

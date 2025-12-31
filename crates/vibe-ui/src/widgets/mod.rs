@@ -2,6 +2,7 @@
 
 pub mod button;
 pub mod container;
+pub mod menu;
 pub mod panel;
 pub mod propertygrid;
 pub mod scrollview;
@@ -11,6 +12,7 @@ pub mod tree;
 
 pub use button::Button;
 pub use container::Container;
+pub use menu::{Menu, MenuBar, MenuEvent, MenuItem, MenuItemKind};
 pub use panel::Panel;
 pub use propertygrid::{Property, PropertyEvent, PropertyGrid, PropertySection, PropertyValue};
 pub use scrollview::ScrollView;

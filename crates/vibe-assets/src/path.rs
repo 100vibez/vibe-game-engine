@@ -44,12 +44,17 @@ impl AssetPath {
 
     /// Gets the file name (last component of the path).
     pub fn file_name(&self) -> Option<&str> {
-        self.0.rsplit_once('/').map(|(_, name)| name).or(Some(&self.0))
+        self.0
+            .rsplit_once('/')
+            .map(|(_, name)| name)
+            .or(Some(&self.0))
     }
 
     /// Gets the parent directory path.
     pub fn parent(&self) -> Option<AssetPath> {
-        self.0.rsplit_once('/').map(|(parent, _)| AssetPath(parent.to_string()))
+        self.0
+            .rsplit_once('/')
+            .map(|(parent, _)| AssetPath(parent.to_string()))
     }
 
     /// Joins this path with another path segment.

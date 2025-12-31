@@ -3,8 +3,8 @@
 //! Renders scene entities as colored cubes based on their transforms.
 
 use glam::Mat4;
-use wgpu::util::DeviceExt;
 use vibe_scene::SceneDocument;
+use wgpu::util::DeviceExt;
 
 /// Maximum number of entities that can be rendered.
 const MAX_ENTITIES: usize = 256;
@@ -50,9 +50,9 @@ pub struct CameraUniform {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct ModelUniform {
-    pub model: [[f32; 4]; 4],  // 64 bytes
-    pub color: [f32; 4],        // 16 bytes
-    pub _padding: [f32; 44],    // 176 bytes (to reach 256 total)
+    pub model: [[f32; 4]; 4], // 64 bytes
+    pub color: [f32; 4],      // 16 bytes
+    pub _padding: [f32; 44],  // 176 bytes (to reach 256 total)
 }
 
 impl Default for ModelUniform {
@@ -160,7 +160,9 @@ impl EntityRenderer {
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<ModelUniform>() as u64),
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<ModelUniform>() as u64,
+                        ),
                     },
                     count: None,
                 }],
@@ -239,9 +241,8 @@ impl EntityRenderer {
 
         // Create model uniform buffer - large enough for MAX_ENTITIES
         // Each ModelUniform is 256 bytes (padded for alignment)
-        let model_uniforms: Vec<ModelUniform> = (0..MAX_ENTITIES)
-            .map(|_| ModelUniform::default())
-            .collect();
+        let model_uniforms: Vec<ModelUniform> =
+            (0..MAX_ENTITIES).map(|_| ModelUniform::default()).collect();
         let model_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Entity Model Buffer"),
             contents: bytemuck::cast_slice(&model_uniforms),
@@ -293,7 +294,11 @@ impl EntityRenderer {
         let camera_uniform = CameraUniform {
             view_proj: view_proj.to_cols_array_2d(),
         };
-        queue.write_buffer(&self.camera_buffer, 0, bytemuck::cast_slice(&[camera_uniform]));
+        queue.write_buffer(
+            &self.camera_buffer,
+            0,
+            bytemuck::cast_slice(&[camera_uniform]),
+        );
     }
 
     /// Prepares entity data for rendering. Must be called BEFORE the render pass.
@@ -400,40 +405,112 @@ fn create_cube_mesh() -> (Vec<EntityVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(24);
 
     // Front face (+Z)
-    vertices.push(EntityVertex { position: positions[4], normal: [0.0, 0.0, 1.0] });
-    vertices.push(EntityVertex { position: positions[5], normal: [0.0, 0.0, 1.0] });
-    vertices.push(EntityVertex { position: positions[6], normal: [0.0, 0.0, 1.0] });
-    vertices.push(EntityVertex { position: positions[7], normal: [0.0, 0.0, 1.0] });
+    vertices.push(EntityVertex {
+        position: positions[4],
+        normal: [0.0, 0.0, 1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[5],
+        normal: [0.0, 0.0, 1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[6],
+        normal: [0.0, 0.0, 1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[7],
+        normal: [0.0, 0.0, 1.0],
+    });
 
     // Back face (-Z)
-    vertices.push(EntityVertex { position: positions[1], normal: [0.0, 0.0, -1.0] });
-    vertices.push(EntityVertex { position: positions[0], normal: [0.0, 0.0, -1.0] });
-    vertices.push(EntityVertex { position: positions[3], normal: [0.0, 0.0, -1.0] });
-    vertices.push(EntityVertex { position: positions[2], normal: [0.0, 0.0, -1.0] });
+    vertices.push(EntityVertex {
+        position: positions[1],
+        normal: [0.0, 0.0, -1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[0],
+        normal: [0.0, 0.0, -1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[3],
+        normal: [0.0, 0.0, -1.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[2],
+        normal: [0.0, 0.0, -1.0],
+    });
 
     // Right face (+X)
-    vertices.push(EntityVertex { position: positions[5], normal: [1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[1], normal: [1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[2], normal: [1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[6], normal: [1.0, 0.0, 0.0] });
+    vertices.push(EntityVertex {
+        position: positions[5],
+        normal: [1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[1],
+        normal: [1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[2],
+        normal: [1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[6],
+        normal: [1.0, 0.0, 0.0],
+    });
 
     // Left face (-X)
-    vertices.push(EntityVertex { position: positions[0], normal: [-1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[4], normal: [-1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[7], normal: [-1.0, 0.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[3], normal: [-1.0, 0.0, 0.0] });
+    vertices.push(EntityVertex {
+        position: positions[0],
+        normal: [-1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[4],
+        normal: [-1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[7],
+        normal: [-1.0, 0.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[3],
+        normal: [-1.0, 0.0, 0.0],
+    });
 
     // Top face (+Y)
-    vertices.push(EntityVertex { position: positions[7], normal: [0.0, 1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[6], normal: [0.0, 1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[2], normal: [0.0, 1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[3], normal: [0.0, 1.0, 0.0] });
+    vertices.push(EntityVertex {
+        position: positions[7],
+        normal: [0.0, 1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[6],
+        normal: [0.0, 1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[2],
+        normal: [0.0, 1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[3],
+        normal: [0.0, 1.0, 0.0],
+    });
 
     // Bottom face (-Y)
-    vertices.push(EntityVertex { position: positions[0], normal: [0.0, -1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[1], normal: [0.0, -1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[5], normal: [0.0, -1.0, 0.0] });
-    vertices.push(EntityVertex { position: positions[4], normal: [0.0, -1.0, 0.0] });
+    vertices.push(EntityVertex {
+        position: positions[0],
+        normal: [0.0, -1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[1],
+        normal: [0.0, -1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[5],
+        normal: [0.0, -1.0, 0.0],
+    });
+    vertices.push(EntityVertex {
+        position: positions[4],
+        normal: [0.0, -1.0, 0.0],
+    });
 
     // Generate indices (6 faces * 2 triangles * 3 vertices = 36 indices)
     let mut indices = Vec::with_capacity(36);

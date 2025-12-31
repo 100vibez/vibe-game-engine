@@ -159,8 +159,8 @@ impl GltfLoader {
     ///
     /// A `GltfScene` containing all loaded meshes, materials, and textures.
     pub fn load_glb_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
-        let gltf = gltf::Gltf::from_slice(bytes)
-            .map_err(|e| GltfError::ParseError(e.to_string()))?;
+        let gltf =
+            gltf::Gltf::from_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
 
         // Import buffer data from the GLB
         let buffer_data = gltf::import_buffers(&gltf, None, Some(bytes.to_vec()))
@@ -171,8 +171,8 @@ impl GltfLoader {
 
     /// Load a JSON GLTF file from bytes (without external resources).
     fn load_gltf_json_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
-        let gltf = gltf::Gltf::from_slice(bytes)
-            .map_err(|e| GltfError::ParseError(e.to_string()))?;
+        let gltf =
+            gltf::Gltf::from_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
 
         // For JSON GLTF, we can't easily load external buffers without a base path
         // This will only work for GLTF files with embedded data URIs
@@ -207,12 +207,15 @@ impl GltfLoader {
             let mut primitives = Vec::new();
 
             for primitive in mesh.primitives() {
-                let reader = primitive.reader(|buffer| buffer_data.get(buffer.index()).map(|d| &d.0[..]));
+                let reader =
+                    primitive.reader(|buffer| buffer_data.get(buffer.index()).map(|d| &d.0[..]));
 
                 // Read positions (required)
                 let positions = reader
                     .read_positions()
-                    .ok_or_else(|| GltfError::MissingData("Mesh positions are required".to_string()))?
+                    .ok_or_else(|| {
+                        GltfError::MissingData("Mesh positions are required".to_string())
+                    })?
                     .collect::<Vec<[f32; 3]>>();
 
                 // Read normals (optional)
@@ -224,7 +227,9 @@ impl GltfLoader {
                     .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
 
                 // Read indices (optional)
-                let indices = reader.read_indices().map(|i| i.into_u32().collect::<Vec<u32>>());
+                let indices = reader
+                    .read_indices()
+                    .map(|i| i.into_u32().collect::<Vec<u32>>());
 
                 // Get material index
                 let material_index = primitive.material().index();
@@ -305,7 +310,10 @@ impl GltfLoader {
                             base64_decode(data_str).ok()?
                         } else {
                             // URL decode
-                            urlencoding::decode(data_str).ok()?.into_owned().into_bytes()
+                            urlencoding::decode(data_str)
+                                .ok()?
+                                .into_owned()
+                                .into_bytes()
                         };
 
                         return Some(GltfTexture {
@@ -339,7 +347,8 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, GltfError> {
 
         let value = BASE64_CHARS
             .find(ch)
-            .ok_or_else(|| GltfError::ParseError("Invalid base64 character".to_string()))? as u32;
+            .ok_or_else(|| GltfError::ParseError("Invalid base64 character".to_string()))?
+            as u32;
 
         buffer = (buffer << 6) | value;
         bits += 6;
@@ -419,15 +428,13 @@ mod tests {
     fn test_gltf_mesh_creation() {
         let mesh = GltfMesh {
             name: Some("test_mesh".to_string()),
-            primitives: vec![
-                GltfPrimitive {
-                    positions: vec![[0.0, 0.0, 0.0]],
-                    normals: None,
-                    uvs: None,
-                    indices: None,
-                    material_index: None,
-                },
-            ],
+            primitives: vec![GltfPrimitive {
+                positions: vec![[0.0, 0.0, 0.0]],
+                normals: None,
+                uvs: None,
+                indices: None,
+                material_index: None,
+            }],
         };
 
         assert_eq!(mesh.name, Some("test_mesh".to_string()));

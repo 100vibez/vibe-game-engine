@@ -9,11 +9,11 @@
 //! - Asset caching and hot-reloading
 
 // Module declarations
+pub mod gltf_loader;
 mod handle;
 mod load_state;
 mod path;
 mod storage;
-pub mod gltf_loader;
 pub mod texture;
 
 // Placeholder module declarations (to be implemented)

@@ -256,14 +256,12 @@ impl ApplicationHandler for AppRunner {
             self.last_update = Instant::now();
 
             // Store window handle as resource
-            self.app.world.insert_resource(WindowHandle::new_from_arc(Arc::clone(&window)));
+            self.app
+                .world
+                .insert_resource(WindowHandle::new_from_arc(Arc::clone(&window)));
             self.window_initialized = true;
 
-            log::info!(
-                "Window created: {}x{}",
-                config.width,
-                config.height
-            );
+            log::info!("Window created: {}x{}", config.width, config.height);
         }
     }
 

@@ -1,5 +1,5 @@
-use bevy_ecs::prelude::*;
 use crate::Camera;
+use bevy_ecs::prelude::*;
 use vibe_core::GlobalTransform;
 
 /// System to compute view-projection matrix from camera transform

@@ -1,10 +1,16 @@
 //! Vibe Editor - Visual scene editor for Vibe Game Engine.
 
 mod app;
+mod commands;
+mod context_menu;
 mod entity_renderer;
+mod gizmo;
 mod grid;
+mod panels;
 mod picking;
+pub mod preferences;
 mod state;
+pub mod thumbnails;
 mod viewport;
 
 use app::EditorApp;

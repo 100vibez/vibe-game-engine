@@ -1,7 +1,7 @@
 //! Transform propagation system for hierarchical transforms.
 
-use bevy_ecs::prelude::*;
 use crate::components::{Children, GlobalTransform, Parent, Transform};
+use bevy_ecs::prelude::*;
 
 /// System that propagates transforms through the hierarchy.
 ///

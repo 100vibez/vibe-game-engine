@@ -1,5 +1,5 @@
-use bevy_ecs::prelude::*;
 use crate::vertex::Vertex;
+use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// Mesh data containing vertices and indices
@@ -16,52 +16,148 @@ impl MeshData {
         // Define positions for cube corners
         let positions = [
             [-0.5, -0.5, -0.5], // 0: left-bottom-back
-            [ 0.5, -0.5, -0.5], // 1: right-bottom-back
-            [ 0.5,  0.5, -0.5], // 2: right-top-back
-            [-0.5,  0.5, -0.5], // 3: left-top-back
-            [-0.5, -0.5,  0.5], // 4: left-bottom-front
-            [ 0.5, -0.5,  0.5], // 5: right-bottom-front
-            [ 0.5,  0.5,  0.5], // 6: right-top-front
-            [-0.5,  0.5,  0.5], // 7: left-top-front
+            [0.5, -0.5, -0.5],  // 1: right-bottom-back
+            [0.5, 0.5, -0.5],   // 2: right-top-back
+            [-0.5, 0.5, -0.5],  // 3: left-top-back
+            [-0.5, -0.5, 0.5],  // 4: left-bottom-front
+            [0.5, -0.5, 0.5],   // 5: right-bottom-front
+            [0.5, 0.5, 0.5],    // 6: right-top-front
+            [-0.5, 0.5, 0.5],   // 7: left-top-front
         ];
 
         let mut vertices = Vec::with_capacity(24);
 
         // Front face (+Z)
-        vertices.push(Vertex { position: positions[4], normal: [0.0, 0.0, 1.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[5], normal: [0.0, 0.0, 1.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[6], normal: [0.0, 0.0, 1.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[7], normal: [0.0, 0.0, 1.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[4],
+            normal: [0.0, 0.0, 1.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[5],
+            normal: [0.0, 0.0, 1.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[6],
+            normal: [0.0, 0.0, 1.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[7],
+            normal: [0.0, 0.0, 1.0],
+            uv: [0.0, 0.0],
+        });
 
         // Back face (-Z)
-        vertices.push(Vertex { position: positions[1], normal: [0.0, 0.0, -1.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[0], normal: [0.0, 0.0, -1.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[3], normal: [0.0, 0.0, -1.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[2], normal: [0.0, 0.0, -1.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[1],
+            normal: [0.0, 0.0, -1.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[0],
+            normal: [0.0, 0.0, -1.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[3],
+            normal: [0.0, 0.0, -1.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[2],
+            normal: [0.0, 0.0, -1.0],
+            uv: [0.0, 0.0],
+        });
 
         // Right face (+X)
-        vertices.push(Vertex { position: positions[5], normal: [1.0, 0.0, 0.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[1], normal: [1.0, 0.0, 0.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[2], normal: [1.0, 0.0, 0.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[6], normal: [1.0, 0.0, 0.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[5],
+            normal: [1.0, 0.0, 0.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[1],
+            normal: [1.0, 0.0, 0.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[2],
+            normal: [1.0, 0.0, 0.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[6],
+            normal: [1.0, 0.0, 0.0],
+            uv: [0.0, 0.0],
+        });
 
         // Left face (-X)
-        vertices.push(Vertex { position: positions[0], normal: [-1.0, 0.0, 0.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[4], normal: [-1.0, 0.0, 0.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[7], normal: [-1.0, 0.0, 0.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[3], normal: [-1.0, 0.0, 0.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[0],
+            normal: [-1.0, 0.0, 0.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[4],
+            normal: [-1.0, 0.0, 0.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[7],
+            normal: [-1.0, 0.0, 0.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[3],
+            normal: [-1.0, 0.0, 0.0],
+            uv: [0.0, 0.0],
+        });
 
         // Top face (+Y)
-        vertices.push(Vertex { position: positions[7], normal: [0.0, 1.0, 0.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[6], normal: [0.0, 1.0, 0.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[2], normal: [0.0, 1.0, 0.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[3], normal: [0.0, 1.0, 0.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[7],
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[6],
+            normal: [0.0, 1.0, 0.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[2],
+            normal: [0.0, 1.0, 0.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[3],
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0, 0.0],
+        });
 
         // Bottom face (-Y)
-        vertices.push(Vertex { position: positions[0], normal: [0.0, -1.0, 0.0], uv: [0.0, 1.0] });
-        vertices.push(Vertex { position: positions[1], normal: [0.0, -1.0, 0.0], uv: [1.0, 1.0] });
-        vertices.push(Vertex { position: positions[5], normal: [0.0, -1.0, 0.0], uv: [1.0, 0.0] });
-        vertices.push(Vertex { position: positions[4], normal: [0.0, -1.0, 0.0], uv: [0.0, 0.0] });
+        vertices.push(Vertex {
+            position: positions[0],
+            normal: [0.0, -1.0, 0.0],
+            uv: [0.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[1],
+            normal: [0.0, -1.0, 0.0],
+            uv: [1.0, 1.0],
+        });
+        vertices.push(Vertex {
+            position: positions[5],
+            normal: [0.0, -1.0, 0.0],
+            uv: [1.0, 0.0],
+        });
+        vertices.push(Vertex {
+            position: positions[4],
+            normal: [0.0, -1.0, 0.0],
+            uv: [0.0, 0.0],
+        });
 
         // Generate indices (6 faces * 2 triangles * 3 vertices = 36 indices)
         let mut indices = Vec::with_capacity(36);
@@ -84,10 +180,26 @@ impl MeshData {
     /// The plane is centered at the origin and lies on the XZ plane (Y=0)
     pub fn plane() -> Self {
         let vertices = vec![
-            Vertex { position: [-0.5, 0.0, -0.5], normal: [0.0, 1.0, 0.0], uv: [0.0, 0.0] },
-            Vertex { position: [ 0.5, 0.0, -0.5], normal: [0.0, 1.0, 0.0], uv: [1.0, 0.0] },
-            Vertex { position: [ 0.5, 0.0,  0.5], normal: [0.0, 1.0, 0.0], uv: [1.0, 1.0] },
-            Vertex { position: [-0.5, 0.0,  0.5], normal: [0.0, 1.0, 0.0], uv: [0.0, 1.0] },
+            Vertex {
+                position: [-0.5, 0.0, -0.5],
+                normal: [0.0, 1.0, 0.0],
+                uv: [0.0, 0.0],
+            },
+            Vertex {
+                position: [0.5, 0.0, -0.5],
+                normal: [0.0, 1.0, 0.0],
+                uv: [1.0, 0.0],
+            },
+            Vertex {
+                position: [0.5, 0.0, 0.5],
+                normal: [0.0, 1.0, 0.0],
+                uv: [1.0, 1.0],
+            },
+            Vertex {
+                position: [-0.5, 0.0, 0.5],
+                normal: [0.0, 1.0, 0.0],
+                uv: [0.0, 1.0],
+            },
         ];
 
         // Two triangles forming a quad

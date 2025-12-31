@@ -1,7 +1,7 @@
 //! Core plugin that adds essential engine systems.
 
-use crate::{App, Plugin};
 use crate::systems::propagate_transforms;
+use crate::{App, Plugin};
 
 /// Core plugin that adds essential engine systems.
 ///
@@ -33,7 +33,7 @@ impl Plugin for CorePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::{Transform, GlobalTransform};
+    use crate::components::{GlobalTransform, Transform};
     use glam::Vec3;
 
     #[test]
