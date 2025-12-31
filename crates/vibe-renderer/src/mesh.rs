@@ -210,6 +210,69 @@ impl MeshData {
 
         Self { vertices, indices }
     }
+
+    /// Create a UV sphere mesh with radius 0.5 (diameter 1.0), centered at origin
+    ///
+    /// # Arguments
+    /// * `segments` - Number of horizontal segments (longitude)
+    /// * `rings` - Number of vertical rings (latitude)
+    pub fn sphere(segments: u32, rings: u32) -> Self {
+        use std::f32::consts::PI;
+
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+
+        // Generate vertices
+        for ring in 0..=rings {
+            let phi = PI * ring as f32 / rings as f32; // 0 to PI (top to bottom)
+            let y = 0.5 * phi.cos();
+            let ring_radius = 0.5 * phi.sin();
+
+            for segment in 0..=segments {
+                let theta = 2.0 * PI * segment as f32 / segments as f32; // 0 to 2*PI
+                let x = ring_radius * theta.cos();
+                let z = ring_radius * theta.sin();
+
+                // Normal points outward from center
+                let normal = [x * 2.0, y * 2.0, z * 2.0]; // Normalize by multiplying by 2 (since radius is 0.5)
+
+                // UV coordinates
+                let u = segment as f32 / segments as f32;
+                let v = ring as f32 / rings as f32;
+
+                vertices.push(Vertex {
+                    position: [x, y, z],
+                    normal,
+                    uv: [u, v],
+                });
+            }
+        }
+
+        // Generate indices
+        let verts_per_ring = segments + 1;
+        for ring in 0..rings {
+            for segment in 0..segments {
+                let current = ring * verts_per_ring + segment;
+                let next = current + verts_per_ring;
+
+                // Two triangles per quad
+                indices.push(current);
+                indices.push(next);
+                indices.push(current + 1);
+
+                indices.push(current + 1);
+                indices.push(next);
+                indices.push(next + 1);
+            }
+        }
+
+        Self { vertices, indices }
+    }
+
+    /// Create a sphere with default subdivisions (16 segments, 12 rings)
+    pub fn sphere_default() -> Self {
+        Self::sphere(16, 12)
+    }
 }
 
 /// GPU-side mesh with vertex and index buffers

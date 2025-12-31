@@ -13,6 +13,7 @@ members = [
     "crates/vibe-engine",
     "crates/vibe-editor",
     "examples/endless-runner",
+    "examples/physics-demo",
 ]
 
 # Workspace-wide dependency versions
@@ -46,6 +47,10 @@ log = "0.4"
 # UI Framework
 taffy = "0.6"
 glyphon = { git = "https://github.com/grovesNL/glyphon", branch = "main" }
+
+# Physics
+rapier2d = "0.29"
+rapier3d = "0.29"
 
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }

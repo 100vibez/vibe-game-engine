@@ -223,6 +223,38 @@ This document tracks implementation progress. **All agents must update this when
 
 ---
 
+## Phase P: Physics Integration
+
+### Status: 🟢 Completed
+
+| Task | Status | Agent/Notes |
+|------|--------|-------------|
+| Create physics architecture document | 🟢 Completed | docs/architecture/physics.md |
+| Add rapier2d + rapier3d to workspace | 🟢 Completed | Version 0.29 with feature flags |
+| Set up Cargo feature flags (2d/3d) | 🟢 Completed | default = ["3d"] |
+| Create glam <-> nalgebra conversions | 🟢 Completed | convert.rs (2D and 3D) |
+| Create PhysicsConfig resource | 🟢 Completed | Gravity, timestep, solver settings |
+| Create PhysicsWorld resource | 🟢 Completed | Wraps all Rapier state |
+| Implement RigidBodyType component | 🟢 Completed | Dynamic, Static, Kinematic |
+| Implement Collider2D shapes | 🟢 Completed | Box, Circle, Capsule, Polygon, Segment, Triangle |
+| Implement Collider3D shapes | 🟢 Completed | Box, Sphere, Capsule, Cylinder, Cone, ConvexHull, TriMesh |
+| Implement Velocity components | 🟢 Completed | 2D (Vec2+scalar) and 3D (Vec3+Vec3) |
+| Implement ExternalForce/Impulse | 🟢 Completed | Persistent forces and one-shot impulses |
+| Implement shared components | 🟢 Completed | Damping, GravityScale, CollisionGroups, Ccd, Sensor |
+| Create physics_step system | 🟢 Completed | Rapier physics pipeline integration |
+| Create transform sync systems | 🟢 Completed | Bidirectional ECS <-> Rapier sync |
+| Create body/collider sync systems | 🟢 Completed | Add/remove entities dynamically |
+| Implement collision events | 🟢 Completed | CollisionStarted, CollisionStopped, ContactForceEvent |
+| Implement scene queries | 🟢 Completed | ray_cast, point_intersections |
+| Create PhysicsPlugin | 🟢 Completed | Plugin and PhysicsPluginWithConfig |
+| Add serialization support | 🟢 Completed | Serde derive on all components |
+| Write unit tests | 🟢 Completed | 7 tests passing |
+| Update vibe-engine exports | 🟢 Completed | Physics types in prelude |
+
+**Phase P Completed: December 2025**
+
+---
+
 ## Phase 5-10
 
 *Tasks will be tracked as phases begin.*
@@ -248,7 +280,8 @@ This document tracks implementation progress. **All agents must update this when
 - **Tauri approach abandoned**: Mixing wgpu native rendering with Tauri webview proved problematic on macOS
 - **Decision**: Build custom native UI library (vibe-ui) based on vibe-renderer
 - **Dependencies**: Using taffy for layout, glyphon for text rendering
+- **Physics**: Using Rapier 0.29 with feature flags for 2D/3D support (default=3d)
 
 ---
 
-*Last Updated: December 2025 (Phase 11: Inspector panel integration complete)*
+*Last Updated: December 2025 (Phase P: Physics integration with Rapier 0.29 complete)*

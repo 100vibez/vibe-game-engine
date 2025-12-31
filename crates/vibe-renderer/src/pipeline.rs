@@ -15,8 +15,17 @@ pub struct UnlitPipeline {
 }
 
 impl UnlitPipeline {
-    /// Creates a new unlit render pipeline.
+    /// Creates a new unlit render pipeline without depth testing.
     pub fn new(device: &Device, surface_format: TextureFormat) -> Self {
+        Self::new_with_depth(device, surface_format, None)
+    }
+
+    /// Creates a new unlit render pipeline with optional depth testing.
+    pub fn new_with_depth(
+        device: &Device,
+        surface_format: TextureFormat,
+        depth_format: Option<TextureFormat>,
+    ) -> Self {
         // Create bind group layout for camera uniform (group 0)
         let camera_bind_group_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -60,6 +69,15 @@ impl UnlitPipeline {
         let shader_module =
             shader::create_shader_module(device, shader::UNLIT_SHADER, "Unlit Shader");
 
+        // Configure depth stencil state
+        let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
+            format,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        });
+
         // Create render pipeline
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Unlit Render Pipeline"),
@@ -89,7 +107,7 @@ impl UnlitPipeline {
                 unclipped_depth: false,
                 conservative: false,
             },
-            depth_stencil: None, // Will add depth buffer later
+            depth_stencil,
             multisample: MultisampleState {
                 count: 1,
                 mask: !0,

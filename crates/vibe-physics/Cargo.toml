@@ -3,7 +3,12 @@ name = "vibe-physics"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Physics simulation for Vibe game engine"
+description = "Physics simulation for Vibe game engine (2D and 3D via Rapier)"
+
+[features]
+default = ["3d"]
+2d = ["dep:rapier2d"]
+3d = ["dep:rapier3d"]
 
 [dependencies]
 vibe-core = { path = "../vibe-core" }
@@ -12,3 +17,7 @@ glam.workspace = true
 log.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+
+# Physics backends (feature-gated)
+rapier2d = { workspace = true, optional = true }
+rapier3d = { workspace = true, optional = true }

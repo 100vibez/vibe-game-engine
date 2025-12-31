@@ -69,9 +69,14 @@ pub mod prelude {
     // Scene types
     pub use crate::scene::{ComponentData, EntityData, SceneDocument, SceneError, SceneSpawner};
 
-    // Other module types
+    // Audio types
     pub use crate::audio::AudioEngine;
-    pub use crate::physics::PhysicsWorld;
+
+    // Physics types
+    pub use crate::physics::{
+        Collider, ColliderShape, Damping, ExternalForce, ExternalImpulse, GravityScale,
+        PhysicsConfig, PhysicsPlugin, PhysicsWorld, RayHit, RigidBodyType, Velocity,
+    };
 
     // Re-export bevy_ecs prelude for convenience
     pub use bevy_ecs::prelude::*;
