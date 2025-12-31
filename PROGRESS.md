@@ -215,7 +215,7 @@ This document tracks implementation progress. **All agents must update this when
 | Inspector panel | 🟢 Completed | PropertyGrid displays entity/transform/components |
 | Scene rendering in viewport | 🟢 Completed | EntityRenderer with colored cubes + lighting |
 | Test scene loading | 🟢 Completed | 'T' key loads test scene, 'N' creates new |
-| Transform gizmos | ⚪ Not Started | Translate/rotate/scale handles |
+| Transform gizmos | 🟢 Completed | Translate/rotate/scale with Q/W/E/R shortcuts |
 | Asset browser | ⚪ Not Started | File scanning, thumbnails |
 | Undo/redo implementation | ⚪ Not Started | Command pattern |
 
