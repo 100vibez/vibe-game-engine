@@ -1,4 +1,23 @@
 //! Editor application and main loop.
+//!
+//! This module contains the main `EditorApp` struct and its implementation.
+//! Helper modules are organized in submodules:
+//!
+//! - `event_handler`: Key code conversion and event helpers
+//! - `panel_sync`: Panel synchronization trait definitions
+//! - `render_state`: GPU render state management
+//! - `renderer`: 3D viewport rendering helpers
+//! - `ui_builder`: UI construction trait definitions
+
+// Submodules
+pub mod event_handler;
+pub mod panel_sync;
+pub mod render_state;
+pub mod renderer;
+pub mod ui_builder;
+
+// Re-export RenderState for use in this module
+use render_state::RenderState;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -146,21 +165,6 @@ pub struct EditorApp {
     smoothed_frame_time_ms: f32,
 }
 
-/// GPU render state.
-struct RenderState {
-    surface: wgpu::Surface<'static>,
-    device: Arc<wgpu::Device>,
-    queue: Arc<wgpu::Queue>,
-    config: wgpu::SurfaceConfiguration,
-    ui_pipeline: UiPipeline,
-    text_renderer: TextRenderer,
-    grid_renderer: GridRenderer,
-    entity_renderer: EntityRenderer,
-    gizmo_renderer: GizmoRenderer,
-    depth_texture: wgpu::Texture,
-    depth_view: wgpu::TextureView,
-}
-
 impl EditorApp {
     /// Creates a new editor application.
     pub fn new() -> Self {
@@ -305,7 +309,7 @@ impl EditorApp {
 
         // Create depth texture for 3D rendering
         let (depth_texture, depth_view) =
-            Self::create_depth_texture(&device, size.width, size.height);
+            RenderState::create_depth_texture(&device, size.width, size.height);
 
         self.render_state = Some(RenderState {
             surface,
@@ -324,30 +328,6 @@ impl EditorApp {
 
         // Build initial UI
         self.build_ui();
-    }
-
-    /// Creates a depth texture for 3D rendering.
-    fn create_depth_texture(
-        device: &wgpu::Device,
-        width: u32,
-        height: u32,
-    ) -> (wgpu::Texture, wgpu::TextureView) {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Editor Depth Texture"),
-            size: wgpu::Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        (texture, view)
     }
 
     /// Finds the viewport widget and returns its bounds.
@@ -2146,7 +2126,7 @@ impl EditorApp {
 
             // Recreate depth texture
             let (depth_texture, depth_view) =
-                Self::create_depth_texture(&render_state.device, new_size.width, new_size.height);
+                RenderState::create_depth_texture(&render_state.device, new_size.width, new_size.height);
             render_state.depth_texture = depth_texture;
             render_state.depth_view = depth_view;
 
@@ -2623,7 +2603,7 @@ impl ApplicationHandler for EditorApp {
 
             WindowEvent::KeyboardInput { event, .. } => {
                 let key = match event.physical_key {
-                    PhysicalKey::Code(code) => convert_key_code(code),
+                    PhysicalKey::Code(code) => event_handler::convert_key_code(code),
                     _ => vibe_ui::event::KeyCode::Unknown,
                 };
 
@@ -2682,61 +2662,5 @@ impl ApplicationHandler for EditorApp {
 
             _ => {}
         }
-    }
-}
-
-/// Converts winit key codes to vibe-ui key codes.
-fn convert_key_code(code: winit::keyboard::KeyCode) -> vibe_ui::event::KeyCode {
-    use vibe_ui::event::KeyCode;
-    use winit::keyboard::KeyCode as WK;
-
-    match code {
-        WK::KeyA => KeyCode::A,
-        WK::KeyB => KeyCode::B,
-        WK::KeyC => KeyCode::C,
-        WK::KeyD => KeyCode::D,
-        WK::KeyE => KeyCode::E,
-        WK::KeyF => KeyCode::F,
-        WK::KeyG => KeyCode::G,
-        WK::KeyH => KeyCode::H,
-        WK::KeyI => KeyCode::I,
-        WK::KeyJ => KeyCode::J,
-        WK::KeyK => KeyCode::K,
-        WK::KeyL => KeyCode::L,
-        WK::KeyM => KeyCode::M,
-        WK::KeyN => KeyCode::N,
-        WK::KeyO => KeyCode::O,
-        WK::KeyP => KeyCode::P,
-        WK::KeyQ => KeyCode::Q,
-        WK::KeyR => KeyCode::R,
-        WK::KeyS => KeyCode::S,
-        WK::KeyT => KeyCode::T,
-        WK::KeyU => KeyCode::U,
-        WK::KeyV => KeyCode::V,
-        WK::KeyW => KeyCode::W,
-        WK::KeyX => KeyCode::X,
-        WK::KeyY => KeyCode::Y,
-        WK::KeyZ => KeyCode::Z,
-        WK::Digit0 => KeyCode::Key0,
-        WK::Digit1 => KeyCode::Key1,
-        WK::Digit2 => KeyCode::Key2,
-        WK::Digit3 => KeyCode::Key3,
-        WK::Digit4 => KeyCode::Key4,
-        WK::Digit5 => KeyCode::Key5,
-        WK::Digit6 => KeyCode::Key6,
-        WK::Digit7 => KeyCode::Key7,
-        WK::Digit8 => KeyCode::Key8,
-        WK::Digit9 => KeyCode::Key9,
-        WK::ArrowUp => KeyCode::Up,
-        WK::ArrowDown => KeyCode::Down,
-        WK::ArrowLeft => KeyCode::Left,
-        WK::ArrowRight => KeyCode::Right,
-        WK::Escape => KeyCode::Escape,
-        WK::Enter => KeyCode::Enter,
-        WK::Tab => KeyCode::Tab,
-        WK::Space => KeyCode::Space,
-        WK::Backspace => KeyCode::Backspace,
-        WK::Delete => KeyCode::Delete,
-        _ => KeyCode::Unknown,
     }
 }
