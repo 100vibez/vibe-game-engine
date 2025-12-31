@@ -1,0 +1,30 @@
+[package]
+name = "vibe-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Retained-mode GUI framework for Vibe Game Engine"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+# Math
+glam.workspace = true
+
+# Graphics
+wgpu.workspace = true
+bytemuck.workspace = true
+
+# Layout
+taffy.workspace = true
+
+# Text rendering
+glyphon.workspace = true
+
+# Logging
+log.workspace = true
+
+# Internal crates
+vibe-renderer = { path = "../vibe-renderer" }
+vibe-input = { path = "../vibe-input" }
+
+[dev-dependencies]
+env_logger = "0.11"

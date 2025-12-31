@@ -1,0 +1,18 @@
+[package]
+name = "vibe-scene"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Scene format and loading for Vibe game engine"
+
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+vibe-assets = { path = "../vibe-assets" }
+vibe-renderer = { path = "../vibe-renderer" }
+bevy_ecs.workspace = true
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+log.workspace = true

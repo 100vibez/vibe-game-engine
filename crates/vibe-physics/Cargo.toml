@@ -1,0 +1,14 @@
+[package]
+name = "vibe-physics"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Physics simulation for Vibe game engine"
+
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+bevy_ecs.workspace = true
+glam.workspace = true
+log.workspace = true
+thiserror.workspace = true
+serde.workspace = true

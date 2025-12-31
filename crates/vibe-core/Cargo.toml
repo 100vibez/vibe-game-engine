@@ -1,0 +1,16 @@
+[package]
+name = "vibe-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Core engine functionality for Vibe game engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+glam.workspace = true
+log.workspace = true
+thiserror.workspace = true
+winit.workspace = true
+serde.workspace = true
+uuid.workspace = true
+vibe-input = { path = "../vibe-input" }

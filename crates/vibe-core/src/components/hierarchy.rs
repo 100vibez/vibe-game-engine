@@ -1,0 +1,155 @@
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Persistent entity identifier that survives save/load cycles.
+///
+/// Unlike bevy_ecs `Entity`, which is a runtime handle that changes between runs,
+/// `EntityId` provides a stable UUID that can be serialized and used to reference
+/// entities across sessions.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct EntityId(pub Uuid);
+
+impl EntityId {
+    /// Creates a new random entity ID.
+    pub fn new() -> Self {
+        Self(Uuid::new_v4())
+    }
+
+    /// Creates an entity ID from an existing UUID.
+    pub fn from_uuid(uuid: Uuid) -> Self {
+        Self(uuid)
+    }
+
+    /// Gets the underlying UUID.
+    pub fn uuid(&self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for EntityId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Marks an entity as having a parent.
+///
+/// For runtime use, stores the ECS `Entity` handle.
+/// For serialization, use `ParentId` which stores the persistent `EntityId`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Parent(pub Entity);
+
+/// Serializable parent reference using persistent EntityId.
+#[derive(Component, Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct ParentId(pub Option<Uuid>);
+
+impl ParentId {
+    /// Creates a new parent reference.
+    pub fn new(parent: Option<Uuid>) -> Self {
+        Self(parent)
+    }
+
+    /// Creates a root entity (no parent).
+    pub fn root() -> Self {
+        Self(None)
+    }
+
+    /// Gets the parent UUID if present.
+    pub fn get(&self) -> Option<Uuid> {
+        self.0
+    }
+
+    /// Returns true if this entity has no parent.
+    pub fn is_root(&self) -> bool {
+        self.0.is_none()
+    }
+}
+
+impl Default for ParentId {
+    fn default() -> Self {
+        Self::root()
+    }
+}
+
+/// Contains references to child entities.
+///
+/// For runtime use, stores ECS `Entity` handles.
+/// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Children(pub Vec<Entity>);
+
+/// Serializable children references using persistent EntityIds.
+#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ChildrenIds(pub Vec<Uuid>);
+
+impl Parent {
+    /// Creates a new parent relationship
+    pub fn new(entity: Entity) -> Self {
+        Self(entity)
+    }
+
+    /// Get the parent entity
+    pub fn get(&self) -> Entity {
+        self.0
+    }
+}
+
+impl Children {
+    /// Creates an empty children list
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// Adds a child to the list
+    pub fn push(&mut self, entity: Entity) {
+        self.0.push(entity);
+    }
+
+    /// Iterate over child entities
+    pub fn iter(&self) -> impl Iterator<Item = &Entity> {
+        self.0.iter()
+    }
+
+    /// Get the number of children
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Check if there are no children
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parent_get() {
+        let entity = Entity::from_raw(42);
+        let parent = Parent(entity);
+        assert_eq!(parent.get(), entity);
+    }
+
+    #[test]
+    fn test_children_default() {
+        let children = Children::default();
+        assert!(children.is_empty());
+        assert_eq!(children.len(), 0);
+    }
+
+    #[test]
+    fn test_children_iter() {
+        let e1 = Entity::from_raw(1);
+        let e2 = Entity::from_raw(2);
+        let children = Children(vec![e1, e2]);
+
+        let collected: Vec<_> = children.iter().copied().collect();
+        assert_eq!(collected, vec![e1, e2]);
+        assert_eq!(children.len(), 2);
+        assert!(!children.is_empty());
+    }
+}

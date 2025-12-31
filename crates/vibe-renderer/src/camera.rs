@@ -1,0 +1,139 @@
+use bevy_ecs::prelude::*;
+use glam::Mat4;
+use serde::{Deserialize, Serialize};
+
+/// Camera projection type
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum Projection {
+    Perspective {
+        fov: f32,      // Field of view in radians
+        aspect: f32,   // Aspect ratio (width/height)
+        near: f32,     // Near clipping plane
+        far: f32,      // Far clipping plane
+    },
+    Orthographic {
+        left: f32,
+        right: f32,
+        bottom: f32,
+        top: f32,
+        near: f32,
+        far: f32,
+    },
+}
+
+impl Default for Projection {
+    fn default() -> Self {
+        Self::Perspective {
+            fov: 60.0_f32.to_radians(),
+            aspect: 16.0 / 9.0,
+            near: 0.1,
+            far: 1000.0,
+        }
+    }
+}
+
+/// Camera component
+#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Camera {
+    pub projection: Projection,
+    pub is_active: bool,
+}
+
+impl Camera {
+    pub fn perspective(fov_degrees: f32, aspect: f32, near: f32, far: f32) -> Self {
+        // Convert fov to radians
+        let fov = fov_degrees.to_radians();
+        // Return Camera with Perspective projection
+        Self {
+            projection: Projection::Perspective {
+                fov,
+                aspect,
+                near,
+                far,
+            },
+            is_active: true,
+        }
+    }
+
+    pub fn orthographic(size: f32, aspect: f32, near: f32, far: f32) -> Self {
+        // Create orthographic projection
+        let half_width = size * aspect * 0.5;
+        let half_height = size * 0.5;
+
+        Self {
+            projection: Projection::Orthographic {
+                left: -half_width,
+                right: half_width,
+                bottom: -half_height,
+                top: half_height,
+                near,
+                far,
+            },
+            is_active: true,
+        }
+    }
+
+    pub fn projection_matrix(&self) -> Mat4 {
+        // Return projection matrix based on projection type
+        // Use glam::Mat4::perspective_rh or orthographic_rh
+        match self.projection {
+            Projection::Perspective { fov, aspect, near, far } => {
+                Mat4::perspective_rh(fov, aspect, near, far)
+            }
+            Projection::Orthographic { left, right, bottom, top, near, far } => {
+                Mat4::orthographic_rh(left, right, bottom, top, near, far)
+            }
+        }
+    }
+
+    pub fn update_aspect(&mut self, aspect: f32) {
+        // Update aspect ratio for perspective projection
+        match &mut self.projection {
+            Projection::Perspective { aspect: current_aspect, .. } => {
+                *current_aspect = aspect;
+            }
+            Projection::Orthographic { left, right, .. } => {
+                // For orthographic, maintain the height and adjust width
+                let height = *right - *left;
+                let half_width = (height / 2.0) * aspect;
+                *left = -half_width;
+                *right = half_width;
+            }
+        }
+    }
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self {
+            projection: Projection::default(),
+            is_active: true,
+        }
+    }
+}
+
+/// Camera uniform data for GPU
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct CameraUniform {
+    pub view_proj: [[f32; 4]; 4],
+}
+
+impl CameraUniform {
+    pub fn new() -> Self {
+        Self {
+            view_proj: Mat4::IDENTITY.to_cols_array_2d(),
+        }
+    }
+
+    pub fn update(&mut self, view: Mat4, projection: Mat4) {
+        self.view_proj = (projection * view).to_cols_array_2d();
+    }
+}
+
+impl Default for CameraUniform {
+    fn default() -> Self {
+        Self::new()
+    }
+}

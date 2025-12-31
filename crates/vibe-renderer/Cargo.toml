@@ -1,0 +1,17 @@
+[package]
+name = "vibe-renderer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "WebGPU-based 3D rendering for Vibe game engine"
+
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+bevy_ecs.workspace = true
+glam.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+winit.workspace = true
+log.workspace = true
+thiserror.workspace = true
+serde.workspace = true

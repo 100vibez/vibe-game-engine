@@ -1,0 +1,19 @@
+[package]
+name = "vibe-engine"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Vibe Game Engine - A cross-platform 3D game engine"
+
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+vibe-renderer = { path = "../vibe-renderer" }
+vibe-input = { path = "../vibe-input" }
+vibe-physics = { path = "../vibe-physics" }
+vibe-audio = { path = "../vibe-audio" }
+vibe-assets = { path = "../vibe-assets" }
+vibe-scene = { path = "../vibe-scene" }
+bevy_ecs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true

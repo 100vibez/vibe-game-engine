@@ -1,0 +1,35 @@
+# Cargo configuration for Vibe Game Engine
+
+[build]
+# Uncomment to set default target for wasm builds
+# target = "wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+runner = "wasm-bindgen-test-runner"
+
+[target.'cfg(all())']
+rustflags = [
+    # Enable strict warnings
+    "-W", "clippy::all",
+    # Additional lints
+    "-W", "clippy::pedantic",
+    # Allow some pedantic lints that are too noisy
+    "-A", "clippy::module_name_repetitions",
+    "-A", "clippy::missing_errors_doc",
+    "-A", "clippy::missing_panics_doc",
+]
+
+# Optimize for size in release builds (useful for wasm)
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+
+# Faster dev builds
+[profile.dev]
+opt-level = 1
+
+# Fast compile times for dev, good performance for testing
+[profile.dev.package."*"]
+opt-level = 2

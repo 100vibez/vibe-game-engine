@@ -1,0 +1,18 @@
+[package]
+name = "vibe-assets"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Asset loading and management for Vibe game engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+glam.workspace = true
+gltf.workspace = true
+image.workspace = true
+log.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+urlencoding = "2.1"

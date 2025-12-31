@@ -1,0 +1,273 @@
+//! Scene spawning into ECS world.
+
+use crate::{ComponentData, EntityData, SceneDocument, SceneError};
+use bevy_ecs::prelude::*;
+use std::collections::HashMap;
+use uuid::Uuid;
+use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
+
+/// Maps persistent entity IDs to runtime ECS entities.
+#[derive(Resource, Default, Debug)]
+pub struct EntityIdMap {
+    /// Maps persistent UUIDs to runtime Entity handles.
+    id_to_entity: HashMap<Uuid, Entity>,
+    /// Maps runtime Entity handles to persistent UUIDs.
+    entity_to_id: HashMap<Entity, Uuid>,
+}
+
+impl EntityIdMap {
+    /// Creates a new empty entity ID map.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Inserts a mapping between a UUID and an Entity.
+    pub fn insert(&mut self, id: Uuid, entity: Entity) {
+        self.id_to_entity.insert(id, entity);
+        self.entity_to_id.insert(entity, id);
+    }
+
+    /// Gets the Entity for a UUID.
+    pub fn get_entity(&self, id: Uuid) -> Option<Entity> {
+        self.id_to_entity.get(&id).copied()
+    }
+
+    /// Gets the UUID for an Entity.
+    pub fn get_id(&self, entity: Entity) -> Option<Uuid> {
+        self.entity_to_id.get(&entity).copied()
+    }
+
+    /// Removes a mapping by UUID.
+    pub fn remove_by_id(&mut self, id: Uuid) -> Option<Entity> {
+        if let Some(entity) = self.id_to_entity.remove(&id) {
+            self.entity_to_id.remove(&entity);
+            Some(entity)
+        } else {
+            None
+        }
+    }
+
+    /// Removes a mapping by Entity.
+    pub fn remove_by_entity(&mut self, entity: Entity) -> Option<Uuid> {
+        if let Some(id) = self.entity_to_id.remove(&entity) {
+            self.id_to_entity.remove(&id);
+            Some(id)
+        } else {
+            None
+        }
+    }
+
+    /// Clears all mappings.
+    pub fn clear(&mut self) {
+        self.id_to_entity.clear();
+        self.entity_to_id.clear();
+    }
+
+    /// Returns the number of mappings.
+    pub fn len(&self) -> usize {
+        self.id_to_entity.len()
+    }
+
+    /// Returns true if there are no mappings.
+    pub fn is_empty(&self) -> bool {
+        self.id_to_entity.is_empty()
+    }
+}
+
+/// Handles spawning scenes into an ECS world.
+pub struct SceneSpawner;
+
+impl SceneSpawner {
+    /// Spawns all entities from a scene document into the world.
+    ///
+    /// Returns an `EntityIdMap` that maps the persistent UUIDs to runtime Entity handles.
+    ///
+    /// # Arguments
+    ///
+    /// * `world` - The ECS world to spawn entities into
+    /// * `scene` - The scene document to spawn
+    ///
+    /// # Returns
+    ///
+    /// A map from persistent entity IDs to runtime Entity handles.
+    pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<EntityIdMap, SceneError> {
+        let mut id_map = EntityIdMap::new();
+
+        // First pass: spawn all entities without hierarchy
+        for entity_data in &scene.entities {
+            let entity = Self::spawn_entity_data(world, entity_data);
+            id_map.insert(entity_data.id, entity);
+        }
+
+        // Second pass: set up parent-child relationships
+        for entity_data in &scene.entities {
+            if let Some(parent_uuid) = entity_data.parent {
+                let entity = id_map.get_entity(entity_data.id).unwrap();
+                let parent_entity = id_map
+                    .get_entity(parent_uuid)
+                    .ok_or(SceneError::EntityNotFound(parent_uuid))?;
+
+                // Add Parent component to child
+                world.entity_mut(entity).insert(Parent(parent_entity));
+
+                // Add/update Children component on parent
+                let mut parent_entity_mut = world.entity_mut(parent_entity);
+                if let Some(mut children) = parent_entity_mut.get_mut::<Children>() {
+                    children.push(entity);
+                } else {
+                    parent_entity_mut.insert(Children(vec![entity]));
+                }
+            }
+        }
+
+        Ok(id_map)
+    }
+
+    /// Spawns a single entity from entity data.
+    fn spawn_entity_data(world: &mut World, entity_data: &EntityData) -> Entity {
+        let mut entity_commands = world.spawn((
+            EntityId::from_uuid(entity_data.id),
+            Name::new(&entity_data.name),
+            entity_data.transform,
+            GlobalTransform::default(),
+            ParentId::new(entity_data.parent),
+            ChildrenIds::default(),
+        ));
+
+        // Spawn built-in components based on component data
+        Self::spawn_components(&mut entity_commands, &entity_data.components);
+
+        entity_commands.id()
+    }
+
+    /// Spawns components from component data onto an entity.
+    fn spawn_components(
+        entity: &mut EntityWorldMut,
+        components: &HashMap<String, ComponentData>,
+    ) {
+        use vibe_renderer::{Camera, Material, Mesh};
+
+        for (name, data) in components {
+            match name.as_str() {
+                "Camera" => {
+                    if let Ok(camera) = data.to_value::<Camera>() {
+                        entity.insert(camera);
+                    } else {
+                        log::warn!("Failed to deserialize Camera component");
+                    }
+                }
+                "Material" => {
+                    if let Ok(material) = data.to_value::<Material>() {
+                        entity.insert(material);
+                    } else {
+                        log::warn!("Failed to deserialize Material component");
+                    }
+                }
+                "Mesh" => {
+                    if let Ok(mesh) = data.to_value::<Mesh>() {
+                        entity.insert(mesh);
+                    } else {
+                        log::warn!("Failed to deserialize Mesh component");
+                    }
+                }
+                _ => {
+                    log::debug!("Unknown component type: {}", name);
+                }
+            }
+        }
+    }
+
+    /// Despawns all entities that were spawned from a scene.
+    pub fn despawn(world: &mut World, id_map: &EntityIdMap) {
+        for (_, entity) in &id_map.id_to_entity {
+            if world.get_entity(*entity).is_ok() {
+                world.despawn(*entity);
+            }
+        }
+    }
+
+    /// Updates an existing entity from entity data.
+    ///
+    /// This is useful for editor operations where you want to update
+    /// an entity without despawning and respawning it.
+    pub fn update_entity(
+        world: &mut World,
+        entity: Entity,
+        entity_data: &EntityData,
+    ) -> Result<(), SceneError> {
+        let mut entity_mut = world.entity_mut(entity);
+
+        // Update basic components
+        entity_mut.insert((
+            Name::new(&entity_data.name),
+            entity_data.transform,
+            ParentId::new(entity_data.parent),
+        ));
+
+        // Update other components
+        Self::spawn_components(&mut entity_mut, &entity_data.components);
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_entity_id_map() {
+        let mut map = EntityIdMap::new();
+        let id = Uuid::new_v4();
+        let entity = Entity::from_raw(1);
+
+        map.insert(id, entity);
+        assert_eq!(map.get_entity(id), Some(entity));
+        assert_eq!(map.get_id(entity), Some(id));
+        assert_eq!(map.len(), 1);
+
+        map.remove_by_id(id);
+        assert!(map.is_empty());
+    }
+
+    #[test]
+    fn test_spawn_empty_scene() {
+        let mut world = World::new();
+        let scene = SceneDocument::new("Empty");
+
+        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+        assert!(id_map.is_empty());
+    }
+
+    #[test]
+    fn test_spawn_single_entity() {
+        let mut world = World::new();
+        let mut scene = SceneDocument::new("Test");
+        let entity_id = scene.create_entity("Player");
+
+        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+
+        let entity = id_map.get_entity(entity_id).unwrap();
+        let name = world.get::<Name>(entity).unwrap();
+        assert_eq!(name.as_str(), "Player");
+    }
+
+    #[test]
+    fn test_spawn_hierarchy() {
+        let mut world = World::new();
+        let mut scene = SceneDocument::new("Test");
+        let parent_id = scene.create_entity("Parent");
+        let child_id = scene.create_child_entity(parent_id, "Child").unwrap();
+
+        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+
+        let child_entity = id_map.get_entity(child_id).unwrap();
+        let parent = world.get::<Parent>(child_entity).unwrap();
+
+        let parent_entity = id_map.get_entity(parent_id).unwrap();
+        assert_eq!(parent.0, parent_entity);
+
+        let children = world.get::<Children>(parent_entity).unwrap();
+        assert_eq!(children.len(), 1);
+    }
+}

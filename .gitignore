@@ -1,0 +1,56 @@
+# Rust build artifacts
+/target/
+**/target/
+
+# Cargo.lock - keep for binary crates, ignore for libraries
+# Keep Cargo.lock for examples (they're binaries)
+Cargo.lock
+!/examples/**/Cargo.lock
+
+# WASM build artifacts
+pkg/
+wasm-pack.log
+*.wasm
+*.js
+*.d.ts
+!assets/**/*.js
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Log files
+*.log
+
+# Debug files
+*.pdb
+
+# Profiling data
+*.profraw
+*.profdata
+perf.data
+perf.data.old
+
+# Coverage reports
+*.profraw
+cobertura.xml
+lcov.info
+coverage/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Environment files
+.env
+.env.local

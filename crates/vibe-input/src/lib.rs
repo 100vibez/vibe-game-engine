@@ -1,0 +1,39 @@
+//! Input handling for Vibe.
+//!
+//! This crate provides unified input handling across platforms including:
+//! - Keyboard input
+//! - Mouse and pointer input
+//! - Touch input for mobile devices
+//! - Gamepad/controller support
+//! - Input action mapping and bindings
+
+// Module declarations
+pub mod action;
+pub mod keyboard;
+pub mod mouse;
+pub mod touch;
+
+// Re-export commonly used types
+pub use action::{ActionBindings, InputActions, InputBinding};
+pub use keyboard::{KeyCode, KeyState, Keyboard};
+pub use mouse::{ButtonState, Mouse, MouseButton};
+pub use touch::{Touch, TouchPhase, Touches};
+
+/// Version information for the input crate.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Placeholder struct to ensure the crate compiles.
+pub struct InputManager;
+
+impl InputManager {
+    /// Creates a new input manager instance.
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Default for InputManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}

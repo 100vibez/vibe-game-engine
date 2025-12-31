@@ -1,0 +1,196 @@
+//! GPU context and surface management.
+
+use bevy_ecs::prelude::Resource;
+use std::sync::Arc;
+use wgpu::{
+    Adapter, Device, Instance, Queue, Surface, SurfaceConfiguration, SurfaceTexture, TextureFormat,
+};
+use winit::window::Window;
+
+use crate::error::RenderError;
+
+/// Manages the GPU resources and rendering surface.
+///
+/// This struct holds the wgpu instance, adapter, device, queue, surface, and surface configuration.
+/// It provides methods for initialization, window resize handling, and accessing the surface for rendering.
+#[derive(Resource)]
+pub struct RenderContext {
+    /// The wgpu instance.
+    pub instance: Instance,
+    /// The graphics adapter.
+    pub adapter: Adapter,
+    /// The graphics device.
+    pub device: Device,
+    /// The command queue.
+    pub queue: Queue,
+    /// The window surface.
+    pub surface: Surface<'static>,
+    /// The surface configuration.
+    pub surface_config: SurfaceConfiguration,
+}
+
+impl RenderContext {
+    /// Creates a new render context for the given window.
+    ///
+    /// # Arguments
+    ///
+    /// * `window` - The window to create the rendering context for.
+    ///
+    /// # Returns
+    ///
+    /// A new `RenderContext` instance or a `RenderError` if initialization fails.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// use vibe_renderer::RenderContext;
+    /// use std::sync::Arc;
+    /// use winit::window::Window;
+    ///
+    /// async fn example(window: Arc<Window>) -> Result<(), vibe_renderer::RenderError> {
+    ///     let context = RenderContext::new_from_arc(window).await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    /// Creates a new render context from an Arc<Window>.
+    pub async fn new_from_arc(window: Arc<Window>) -> Result<Self, RenderError> {
+        Self::new(&window).await
+    }
+
+    pub async fn new(window: &Window) -> Result<Self, RenderError> {
+        // Create the wgpu instance with default backends
+        let instance = Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::all(),
+            ..Default::default()
+        });
+
+        // Create the surface from the window
+        // SAFETY: The surface must not outlive the window. In our case, the RenderContext
+        // is designed to be stored in the ECS World and will be dropped when the window closes.
+        let surface = unsafe {
+            instance
+                .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::from_window(window).unwrap())
+        }
+        .map_err(|_| RenderError::CreateSurfaceError)?;
+
+        // Request an adapter with high performance preference
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+            })
+            .await
+            .map_err(|_| RenderError::RequestAdapterError)?;
+
+        // Request a device and queue with default limits and features
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("Vibe Render Device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                memory_hints: Default::default(),
+                trace: Default::default(),
+                experimental_features: Default::default(),
+            })
+            .await?;
+
+        // Get the surface capabilities and choose the best format
+        let surface_caps = surface.get_capabilities(&adapter);
+        let surface_format = surface_caps
+            .formats
+            .iter()
+            .find(|f| **f == TextureFormat::Bgra8UnormSrgb)
+            .copied()
+            .unwrap_or(surface_caps.formats[0]);
+
+        // Get the window size
+        let size = window.inner_size();
+
+        // Configure the surface
+        let surface_config = SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: surface_format,
+            width: size.width,
+            height: size.height,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            alpha_mode: surface_caps.alpha_modes[0],
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+        };
+
+        surface.configure(&device, &surface_config);
+
+        Ok(Self {
+            instance,
+            adapter,
+            device,
+            queue,
+            surface,
+            surface_config,
+        })
+    }
+
+    /// Handles window resize by reconfiguring the surface.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The new width in pixels.
+    /// * `height` - The new height in pixels.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use vibe_renderer::RenderContext;
+    /// # async fn example(mut context: RenderContext) {
+    /// context.resize(1920, 1080);
+    /// # }
+    /// ```
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width > 0 && height > 0 {
+            self.surface_config.width = width;
+            self.surface_config.height = height;
+            self.surface.configure(&self.device, &self.surface_config);
+        }
+    }
+
+    /// Returns the surface texture format.
+    ///
+    /// # Returns
+    ///
+    /// The `TextureFormat` of the rendering surface.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use vibe_renderer::RenderContext;
+    /// # async fn example(context: RenderContext) {
+    /// let format = context.surface_format();
+    /// println!("Surface format: {:?}", format);
+    /// # }
+    /// ```
+    pub fn surface_format(&self) -> TextureFormat {
+        self.surface_config.format
+    }
+
+    /// Gets the current surface texture for rendering.
+    ///
+    /// # Returns
+    ///
+    /// The current `SurfaceTexture` or a `SurfaceError` if the texture cannot be acquired.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use vibe_renderer::RenderContext;
+    /// # async fn example(context: RenderContext) -> Result<(), wgpu::SurfaceError> {
+    /// let surface_texture = context.get_current_texture()?;
+    /// // Use the surface texture for rendering...
+    /// surface_texture.present();
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn get_current_texture(&self) -> Result<SurfaceTexture, wgpu::SurfaceError> {
+        self.surface.get_current_texture()
+    }
+}

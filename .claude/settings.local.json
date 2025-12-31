@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo build:*)",
+      "Bash(cargo --version:*)",
+      "Bash(rustc:*)",
+      "Bash(rustup show:*)",
+      "Bash(rustup update:*)",
+      "Bash(rustup component remove:*)",
+      "Bash(rustup self update:*)",
+      "Bash(git branch:*)",
+      "Bash(cargo test:*)",
+      "Bash(cargo doc:*)",
+      "Bash(RUST_LOG=info cargo run:*)",
+      "Bash(cargo install:*)",
+      "Bash(cargo llvm-cov:*)",
+      "Bash(cat:*)",
+      "Bash(cargo add:*)",
+      "Bash(cargo tauri:*)",
+      "Bash(node --version:*)",
+      "Bash(npm --version:*)",
+      "Bash(npm install:*)",
+      "WebFetch(domain:tauri.app)",
+      "WebSearch",
+      "Bash(screencapture:*)",
+      "Bash(find:*)",
+      "Bash(npm run check:*)",
+      "Bash(pkill:*)",
+      "Bash(cargo clean:*)",
+      "Bash(timeout 30s cargo tauri dev:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(timeout 5s cargo run:*)",
+      "Bash(cargo clippy:*)"
+    ]
+  }
+}

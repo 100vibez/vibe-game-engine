@@ -1,0 +1,21 @@
+[package]
+name = "endless-runner"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Endless runner demo game using Vibe engine"
+
+[[bin]]
+name = "endless-runner"
+path = "src/main.rs"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+bevy_ecs.workspace = true
+env_logger = "0.11"
+pollster.workspace = true
+log.workspace = true
+wgpu.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+image.workspace = true

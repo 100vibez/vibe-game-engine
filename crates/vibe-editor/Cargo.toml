@@ -1,0 +1,43 @@
+[package]
+name = "vibe-editor"
+version = "0.1.0"
+edition = "2021"
+description = "Visual editor for Vibe Game Engine"
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "vibe-editor"
+path = "src/main.rs"
+
+[dependencies]
+# Math
+glam.workspace = true
+
+# Graphics
+wgpu.workspace = true
+bytemuck.workspace = true
+
+# Windowing
+winit.workspace = true
+
+# Async
+pollster.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+# Logging
+log.workspace = true
+env_logger = "0.11"
+
+# File dialogs
+rfd = "0.15"
+
+# Internal crates
+vibe-core = { path = "../vibe-core" }
+vibe-renderer = { path = "../vibe-renderer" }
+vibe-input = { path = "../vibe-input" }
+vibe-scene = { path = "../vibe-scene" }
+vibe-ui = { path = "../vibe-ui" }
