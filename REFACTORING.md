@@ -4,11 +4,12 @@ This document tracks ongoing refactoring efforts to improve code quality, mainta
 
 ---
 
-## Current Status: Phase 3 Complete
+## Current Status: Phase 4 Complete
 
 **Start Date:** December 2025
 **Phase 1 Completed:** December 2025
 **Phase 3 Completed:** December 2025
+**Phase 4 Completed:** December 2025
 
 ---
 
@@ -136,37 +137,39 @@ Further splitting (scanner, filter, tree_view, etc.) could be done but adds comp
 
 ## Phase 4: Command Types Split
 
-**Goal:** Split `commands/types.rs` (1,353 lines) by domain
+**Status:** Complete
 
-### Target Structure
+**Goal:** Split `commands/types.rs` (1,352 lines) by domain
+
+### Final Structure
 ```
 crates/vibe-editor/src/commands/
-├── mod.rs                  - Re-exports
-├── history.rs              - CommandHistory (existing)
-├── traits.rs               (~50 lines) - Command trait
-├── transform.rs            (~200 lines) - TransformChangeCommand
-├── entity.rs               (~300 lines) - Create/Delete/Rename
-├── component.rs            (~200 lines) - Add/Remove component
-├── hierarchy.rs            (~150 lines) - Reparent, reorder
-├── asset.rs                (~200 lines) - Asset commands
-└── clipboard.rs            (~150 lines) - Copy/Paste
+├── mod.rs              (60 lines) - Module exports and re-exports
+├── trait_def.rs        (64 lines) - Command trait definition
+├── entity.rs           (247 lines) - CreateEntity, DeleteEntity, RenameEntity
+├── transform.rs        (215 lines) - TransformChangeCommand
+├── component.rs        (174 lines) - AddComponent, RemoveComponent
+├── hierarchy.rs        (178 lines) - ReparentEntity, PasteEntities
+├── asset.rs            (499 lines) - DroppedAssetKind, AddAssetToScene + tests
+└── history.rs          (359 lines) - CommandHistory (existing)
 ```
 
 ### Tasks
 | Task | Status | Notes |
 |------|--------|-------|
-| Create command submodules | Not Started | |
-| Extract Command trait | Not Started | |
-| Move TransformChangeCommand | Not Started | |
-| Move entity commands | Not Started | |
-| Move component commands | Not Started | |
-| Move hierarchy commands | Not Started | |
-| Move asset commands | Not Started | |
-| Move clipboard commands | Not Started | |
-| Update mod.rs exports | Not Started | |
+| Create command submodules | **Done** | 7 new files |
+| Extract Command trait | **Done** | trait_def.rs (64 lines) |
+| Move TransformChangeCommand | **Done** | transform.rs (215 lines) |
+| Move entity commands | **Done** | entity.rs (247 lines) |
+| Move component commands | **Done** | component.rs (174 lines) |
+| Move hierarchy commands | **Done** | hierarchy.rs (178 lines) |
+| Move asset commands | **Done** | asset.rs (499 lines) |
+| Update mod.rs exports | **Done** | Clean re-exports |
+| Fix test imports | **Done** | Added cross-module imports |
+| Verify build and tests pass | **Done** | 175 tests pass |
 
 ### Progress
-- [ ] Phase 4 Complete
+- [x] Phase 4 Complete
 
 ---
 
@@ -269,6 +272,21 @@ crates/vibe-editor/src/commands/
 - Types separated from implementation
 - Build passes, all 175 tests pass
 - Re-exports maintain API compatibility
+
+### December 2025 - Phase 4 Complete: Command Types Split
+
+**Created module structure:**
+- `trait_def.rs` (64 lines) - Command trait
+- `entity.rs` (247 lines) - Entity lifecycle commands
+- `transform.rs` (215 lines) - Transform change command
+- `component.rs` (174 lines) - Component add/remove
+- `hierarchy.rs` (178 lines) - Hierarchy commands
+- `asset.rs` (499 lines) - Asset commands + tests
+
+**Results:**
+- Single 1,352-line types.rs split into 7 focused modules
+- Commands organized by domain
+- Build passes, all 175 tests pass
 
 ---
 
