@@ -28,6 +28,7 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Asset browser scrolling | Jan 2026 | Vertical and horizontal scrolling with scrollbars |
 | Drag overlay feedback | Jan 2026 | Visual feedback during asset drag operations |
 | Double-click to open scenes | Jan 2026 | Scene files load on double-click in Asset Browser |
+| Context menus | Jan 2026 | Right-click menus for viewport and hierarchy |
 
 ---
 
@@ -44,7 +45,6 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Asset thumbnails 3D | Not started | Mesh preview generation (requires GPU render) |
-| Context menus | Stub exists | Right-click menus for entities |
 | File dialogs | Not started | Open/Save dialogs (rfd crate ready) |
 | Multi-selection | Not started | Select multiple entities |
 | Copy/paste entities | Not started | Clipboard operations |
@@ -157,7 +157,7 @@ crates/vibe-editor/
 │   ├── gizmo.rs             # Transform gizmos
 │   ├── picking.rs           # Entity picking
 │   ├── entity_renderer.rs   # Scene rendering
-│   ├── context_menu.rs      # Context menus (stub)
+│   ├── context_menu.rs      # Context menus - integrated
 │   ├── preferences.rs       # Editor preferences (stub)
 │   ├── thumbnails.rs        # Asset thumbnails (stub)
 │   ├── commands/            # Undo/redo commands
@@ -168,6 +168,24 @@ crates/vibe-editor/
 │       └── asset_browser/   # Asset browser
 ```
 
+### Phase C: Context Menus - COMPLETE ✓
+
+**Goal:** Right-click menus for viewport and hierarchy.
+
+**Completed:**
+- [x] Context menu state management (ContextMenuState, ContextMenuKind)
+- [x] Right-click detection (stationary click vs camera orbit)
+- [x] Menu widget integration with absolute positioning
+- [x] Viewport context menu (Create submenu, entity actions)
+- [x] Hierarchy context menu (Create, Delete, Copy, Paste)
+- [x] Event handling for menu actions
+
+**Files modified:**
+- `app/mod.rs` - Context menu state, open/close logic, event handling
+- `app/panel_sync.rs` - Menu event polling
+- `app/renderer.rs` - Event handler calls
+- `context_menu.rs` - Menu items and action processing
+
 ---
 
-*Last Updated: January 2026 - Phase A complete, Phase B complete*
+*Last Updated: January 2026 - Phase A, B, C complete*

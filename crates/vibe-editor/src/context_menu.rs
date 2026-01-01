@@ -201,8 +201,15 @@ fn build_hierarchy_menu_items(
 fn build_viewport_menu_items(target: &ViewportContextTarget) -> Vec<MenuItem> {
     match target {
         ViewportContextTarget::Empty => {
-            // No entity under cursor - minimal menu
-            Vec::new()
+            // No entity under cursor - show create menu
+            let create_items = vec![
+                MenuItem::action(action::CREATE_EMPTY, "Empty Entity"),
+                MenuItem::separator(),
+                MenuItem::action(action::CREATE_CUBE, "Cube"),
+                MenuItem::action(action::CREATE_PLANE, "Plane"),
+                MenuItem::action(action::CREATE_SPHERE, "Sphere"),
+            ];
+            vec![MenuItem::submenu("create", "Create", create_items)]
         }
         ViewportContextTarget::Entity(_) => {
             vec![

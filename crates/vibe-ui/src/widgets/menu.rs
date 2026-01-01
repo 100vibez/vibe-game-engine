@@ -604,10 +604,10 @@ impl Widget for Menu {
         );
         ctx.rounded_rect(shadow_rect_inner, shadow_color_inner, theme.border_radius);
 
-        // Menu background - slightly elevated from the bar for visual separation
+        // Menu background - use a visible dark color that contrasts with viewport
         let bg_color = self
             .background
-            .unwrap_or_else(|| Color::from_hex("#2d2d30").unwrap_or(theme.background_secondary));
+            .unwrap_or_else(|| Color::from_hex("#3c3c3c").unwrap_or(theme.background_secondary));
         ctx.rounded_rect(rect, bg_color, theme.border_radius);
 
         // Draw subtle highlight line at top edge for depth

@@ -840,4 +840,29 @@ impl EditorApp {
             }
         }
     }
+
+    /// Handles events from the context menu widget.
+    ///
+    /// This should be called each frame to process menu item selections.
+    pub(crate) fn handle_context_menu_events(&mut self) {
+        use vibe_ui::widgets::menu::Menu;
+
+        let menu_handle = match self.context_menu_widget {
+            Some(handle) => handle,
+            None => return,
+        };
+
+        // Take events from the menu widget
+        let events = if let Some(menu) = self.ui.get_mut::<Menu>(menu_handle) {
+            menu.take_events()
+        } else {
+            return;
+        };
+
+        // Process events
+        for event in events {
+            log::debug!("Context menu item selected: {}", event.item_id);
+            self.handle_context_menu_selection(&event.item_id);
+        }
+    }
 }

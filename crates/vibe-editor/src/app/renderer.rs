@@ -160,6 +160,9 @@ impl EditorApp {
         // Handle asset browser events
         self.handle_asset_browser_events();
 
+        // Handle context menu events
+        self.handle_context_menu_events();
+
         // Poll thumbnail cache for ready thumbnails
         self.poll_thumbnail_cache();
 
@@ -192,6 +195,9 @@ impl EditorApp {
 
         // Draw UI to draw list
         self.ui.draw();
+
+        // Draw drag overlay if asset is being dragged
+        self.draw_drag_overlay();
 
         // Get viewport camera matrices (before borrowing render_state)
         let view_proj = if let Some(viewport) = &self.viewport {

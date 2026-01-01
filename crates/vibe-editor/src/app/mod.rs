@@ -42,6 +42,10 @@ use crate::commands::{
     Command, CommandHistory, CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand,
     TransformChangeCommand,
 };
+use crate::context_menu::{
+    process_menu_action, ContextMenuEvent, ContextMenuKind, ContextMenuState,
+    HierarchyContextTarget, ViewportContextTarget,
+};
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
@@ -173,6 +177,12 @@ pub struct EditorApp {
 
     /// Current keyboard modifier state (Ctrl, Shift, Alt, etc.).
     keyboard_modifiers: WinitModifiers,
+
+    /// Context menu state.
+    context_menu: ContextMenuState,
+
+    /// Handle to the context menu widget (if open).
+    context_menu_widget: Option<WidgetHandle>,
 }
 
 impl EditorApp {
@@ -224,6 +234,8 @@ impl EditorApp {
             smoothed_frame_time_ms: 16.67, // Start with ~60 FPS estimate
             command_history: CommandHistory::new(100),
             keyboard_modifiers: WinitModifiers::default(),
+            context_menu: ContextMenuState::new(),
+            context_menu_widget: None,
         }
     }
 
@@ -737,6 +749,204 @@ impl EditorApp {
 
     // NOTE: handle_tree_events, handle_property_events, handle_tool_button_events,
     //       and handle_console_events have been moved to panel_sync.rs
+
+    /// Opens a context menu at the given screen position.
+    fn open_context_menu(&mut self, position: Vec2) {
+        // Close any existing context menu first
+        self.close_context_menu();
+
+        // Determine what we right-clicked on
+        let kind = if self.mouse_in_viewport {
+            // Right-click in viewport - check if there's an entity under cursor
+            if let Some(entity_id) = self.state.selection().first().copied() {
+                // Check if click is near the selected entity (simplified check)
+                ContextMenuKind::Viewport(ViewportContextTarget::Entity(entity_id))
+            } else {
+                ContextMenuKind::Viewport(ViewportContextTarget::Empty)
+            }
+        } else {
+            // Check if we're over the hierarchy panel
+            if let Some(tree_handle) = self.hierarchy_tree {
+                if let Some(tree) = self.ui.get::<Tree>(tree_handle) {
+                    let tree_rect = tree.base().rect;
+                    if tree_rect.contains(position) {
+                        // Right-click on hierarchy panel
+                        if let Some(entity_id) = self.state.selection().first().copied() {
+                            return self.open_context_menu_with_kind(
+                                position,
+                                ContextMenuKind::Hierarchy(HierarchyContextTarget::Entity(entity_id)),
+                            );
+                        } else {
+                            return self.open_context_menu_with_kind(
+                                position,
+                                ContextMenuKind::Hierarchy(HierarchyContextTarget::Empty),
+                            );
+                        }
+                    }
+                }
+            }
+            // Not over any special area
+            return;
+        };
+
+        self.open_context_menu_with_kind(position, kind);
+    }
+
+    /// Opens a context menu with the specified kind.
+    fn open_context_menu_with_kind(&mut self, position: Vec2, kind: ContextMenuKind) {
+        self.context_menu.open(position, kind);
+
+        // Create and add the menu widget
+        let items = self.context_menu.items().to_vec();
+        let item_count = items.len();
+        if items.is_empty() {
+            self.context_menu.close();
+            return;
+        }
+
+        // Create a Menu widget at the click position
+        use vibe_ui::layout::{Dimension, LayoutStyle, LengthPercentageAuto};
+        use vibe_ui::widgets::menu::Menu;
+
+        // Calculate menu size
+        let menu_width = 180.0;
+        let menu_height = item_count as f32 * 28.0 + 16.0;
+
+        // Use absolute positioning with fixed size
+        let layout = LayoutStyle::new()
+            .absolute()
+            .width(Dimension::Length(menu_width))
+            .height(Dimension::Length(menu_height))
+            .inset(
+                LengthPercentageAuto::Length(position.y),
+                LengthPercentageAuto::Auto,
+                LengthPercentageAuto::Auto,
+                LengthPercentageAuto::Length(position.x),
+            );
+
+        let mut menu = Menu::new().with_items(items).with_layout(layout);
+        menu.show();
+
+        // Add the menu as a child of the root so it renders
+        let root = self.ui.root();
+        let handle = self.ui.add_child(root, menu);
+        self.context_menu_widget = Some(handle);
+
+        log::info!("Context menu opened at {:?} with {} items", position, item_count);
+    }
+
+    /// Closes the current context menu if open.
+    fn close_context_menu(&mut self) {
+        if self.context_menu.is_open() {
+            self.context_menu.close();
+            if let Some(handle) = self.context_menu_widget.take() {
+                self.ui.remove_widget(handle);
+            }
+            log::debug!("Context menu closed");
+        }
+    }
+
+    /// Handles context menu item selection.
+    fn handle_context_menu_selection(&mut self, item_id: &str) {
+        let kind = self.context_menu.kind().clone();
+        if let Some(event) = process_menu_action(item_id, &kind) {
+            self.handle_context_menu_event(event);
+        }
+        self.close_context_menu();
+    }
+
+    /// Handles a context menu event.
+    fn handle_context_menu_event(&mut self, event: ContextMenuEvent) {
+        match event {
+            ContextMenuEvent::CreateEmptyEntity => {
+                log::info!("Creating empty entity");
+                self.create_entity("New Entity");
+            }
+            ContextMenuEvent::CreateCube => {
+                log::info!("Creating cube");
+                self.create_entity("Cube");
+            }
+            ContextMenuEvent::CreatePlane => {
+                log::info!("Creating plane");
+                self.create_entity("Plane");
+            }
+            ContextMenuEvent::CreateSphere => {
+                log::info!("Creating sphere");
+                self.create_entity("Sphere");
+            }
+            ContextMenuEvent::DuplicateEntity(id) => {
+                log::info!("Duplicating entity: {:?}", id);
+                // TODO: Implement duplicate
+            }
+            ContextMenuEvent::DeleteEntity(id) => {
+                log::info!("Deleting entity: {:?}", id);
+                self.delete_selected_entity();
+            }
+            ContextMenuEvent::CopyEntity(id) => {
+                log::info!("Copying entity: {:?}", id);
+                self.context_menu.set_copied_entity(Some(id));
+            }
+            ContextMenuEvent::PasteEntity => {
+                log::info!("Pasting entity");
+                // TODO: Implement paste
+            }
+            ContextMenuEvent::FocusOnEntity(id) => {
+                log::info!("Focusing on entity: {:?}", id);
+                self.focus_on_entity(id);
+            }
+            ContextMenuEvent::OpenInExplorer(path) => {
+                log::info!("Opening in explorer: {:?}", path);
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = std::process::Command::new("open")
+                        .arg("-R")
+                        .arg(&path)
+                        .spawn();
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    let _ = std::process::Command::new("explorer")
+                        .arg("/select,")
+                        .arg(&path)
+                        .spawn();
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = std::process::Command::new("xdg-open")
+                        .arg(path.parent().unwrap_or(&path))
+                        .spawn();
+                }
+            }
+            ContextMenuEvent::RenameAsset(_path) => {
+                log::info!("Rename asset not implemented yet");
+            }
+            ContextMenuEvent::DeleteAsset(_path) => {
+                log::info!("Delete asset not implemented yet");
+            }
+            ContextMenuEvent::RefreshAssets => {
+                log::info!("Refreshing assets");
+                if let Some(handle) = self.asset_browser {
+                    if let Some(browser) = self.ui.get_mut::<AssetBrowser>(handle) {
+                        browser.refresh();
+                    }
+                }
+            }
+        }
+    }
+
+    /// Focuses the viewport camera on the given entity.
+    fn focus_on_entity(&mut self, entity_id: Uuid) {
+        if let Some(scene) = self.state.scene() {
+            if let Some(entity) = scene.get_entity(entity_id) {
+                if let Some(viewport) = &mut self.viewport {
+                    // Get entity position from transform
+                    let position = entity.transform.position;
+                    viewport.camera_mut().focus_on(position);
+                    log::info!("Focused on entity at {:?}", position);
+                }
+            }
+        }
+    }
 
     /// Sets the current gizmo mode and updates the UI.
     fn set_gizmo_mode(&mut self, mode: GizmoMode) {
@@ -1482,11 +1692,18 @@ impl ApplicationHandler for EditorApp {
                 // Track right and middle mouse button state for camera controls
                 match button {
                     WinitMouseButton::Right => {
-                        self.right_mouse_held = state == ElementState::Pressed;
-                        // Reset last mouse position when starting camera control
-                        // to avoid jump on first movement
-                        if self.right_mouse_held {
+                        if state == ElementState::Pressed {
+                            self.right_mouse_held = true;
+                            // Reset last mouse position when starting camera control
                             self.last_mouse_position = self.mouse_position;
+                        } else {
+                            // On release, check if we should open context menu
+                            // (only if mouse didn't move much - wasn't used for camera orbit)
+                            let mouse_delta = (self.mouse_position - self.last_mouse_position).length();
+                            if mouse_delta < 5.0 {
+                                self.open_context_menu(self.mouse_position);
+                            }
+                            self.right_mouse_held = false;
                         }
                     }
                     WinitMouseButton::Middle => {
@@ -1494,6 +1711,10 @@ impl ApplicationHandler for EditorApp {
                         if self.middle_mouse_held {
                             self.last_mouse_position = self.mouse_position;
                         }
+                    }
+                    WinitMouseButton::Left if state == ElementState::Pressed => {
+                        // Close context menu on left click anywhere
+                        self.close_context_menu();
                     }
                     _ => {}
                 }
