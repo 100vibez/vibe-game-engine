@@ -1,0 +1,265 @@
+//! Simplified game builder for scene-driven development.
+//!
+//! This module provides a high-level API for creating games where most
+//! content is defined in scene files created by the editor.
+//!
+//! # Example
+//!
+//! ```rust,ignore
+//! use vibe_engine::prelude::*;
+//!
+//! fn main() {
+//!     Game::new()
+//!         .title("My Awesome Game")
+//!         .scene("assets/levels/main.scene")
+//!         .run();
+//! }
+//! ```
+//!
+//! # With Custom Behaviors
+//!
+//! ```rust,ignore
+//! use vibe_engine::prelude::*;
+//!
+//! fn main() {
+//!     Game::new()
+//!         .title("Platformer")
+//!         .plugin(MyGamePlugin)
+//!         .scene("assets/levels/world1.scene")
+//!         .run();
+//! }
+//! ```
+
+use crate::auto_render::setup_auto_render;
+use crate::convenience::DefaultPlugins;
+use crate::core::{App, Plugin, WindowConfig};
+use crate::scene::{SceneDocument, SceneSpawner};
+use bevy_ecs::prelude::*;
+use std::path::PathBuf;
+
+/// Source of scene data.
+#[derive(Clone)]
+pub enum SceneSource {
+    /// Load from a file path at runtime.
+    File(PathBuf),
+    /// Embedded JSON string (compiled into binary).
+    Embedded(&'static str),
+    /// Pre-parsed scene document.
+    Document(SceneDocument),
+}
+
+/// Resource to hold the initial scene to load.
+#[derive(Resource)]
+pub struct InitialScene(pub SceneSource);
+
+/// High-level game builder for scene-driven games.
+///
+/// This provides a simplified API compared to using `App` directly.
+/// Games built with `Game` are primarily data-driven, with scenes
+/// created in the editor defining most of the content.
+pub struct Game {
+    app: App,
+    title: String,
+    width: u32,
+    height: u32,
+    initial_scene: Option<SceneSource>,
+}
+
+impl Default for Game {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Game {
+    /// Creates a new game with default settings.
+    pub fn new() -> Self {
+        Self {
+            app: App::new(),
+            title: "Vibe Game".to_string(),
+            width: 1280,
+            height: 720,
+            initial_scene: None,
+        }
+    }
+
+    /// Sets the window title.
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = title.into();
+        self
+    }
+
+    /// Sets the window size.
+    pub fn window_size(mut self, width: u32, height: u32) -> Self {
+        self.width = width;
+        self.height = height;
+        self
+    }
+
+    /// Adds a plugin to the game.
+    ///
+    /// Use this to add custom behaviors and systems.
+    pub fn plugin<P: Plugin>(mut self, plugin: P) -> Self {
+        self.app.add_plugin(plugin);
+        self
+    }
+
+    /// Loads a scene from a file path.
+    ///
+    /// The scene will be loaded and spawned when the game starts.
+    pub fn scene(mut self, path: impl Into<PathBuf>) -> Self {
+        self.initial_scene = Some(SceneSource::File(path.into()));
+        self
+    }
+
+    /// Loads a scene from an embedded JSON string.
+    ///
+    /// Use this with `include_str!` for release builds:
+    /// ```rust,ignore
+    /// Game::new()
+    ///     .scene_embedded(include_str!("../assets/main.scene.json"))
+    ///     .run();
+    /// ```
+    pub fn scene_embedded(mut self, json: &'static str) -> Self {
+        self.initial_scene = Some(SceneSource::Embedded(json));
+        self
+    }
+
+    /// Loads a pre-parsed scene document.
+    pub fn scene_document(mut self, doc: SceneDocument) -> Self {
+        self.initial_scene = Some(SceneSource::Document(doc));
+        self
+    }
+
+    /// Adds a custom resource to the game.
+    pub fn resource<R: Resource>(mut self, resource: R) -> Self {
+        self.app.insert_resource(resource);
+        self
+    }
+
+    /// Runs the game.
+    ///
+    /// This method does not return until the game exits.
+    pub fn run(mut self) {
+        // Configure window
+        self.app.insert_resource(WindowConfig {
+            title: self.title,
+            width: self.width,
+            height: self.height,
+            resizable: true,
+            vsync: true,
+        });
+
+        // Add default plugins (Core, Render, Physics)
+        self.app.add_plugin(DefaultPlugins);
+
+        // Set up initial scene loading and spawning
+        if let Some(scene_source) = self.initial_scene {
+            self.app.insert_resource(InitialScene(scene_source));
+            self.app.add_system(load_and_spawn_scene_system);
+        }
+
+        // Set up auto-rendering
+        setup_auto_render(&mut self.app);
+
+        self.app.run();
+    }
+}
+
+/// System to load and spawn the initial scene into the ECS world.
+fn load_and_spawn_scene_system(world: &mut World) {
+    // Check if already loaded using a local resource
+    #[derive(Resource, Default)]
+    struct SceneSpawned(bool);
+
+    // Initialize resource if not present
+    if world.get_resource::<SceneSpawned>().is_none() {
+        world.insert_resource(SceneSpawned::default());
+    }
+
+    // Check if already spawned
+    if world
+        .get_resource::<SceneSpawned>()
+        .map(|s| s.0)
+        .unwrap_or(false)
+    {
+        return;
+    }
+
+    let Some(initial_scene) = world.get_resource::<InitialScene>() else {
+        return;
+    };
+
+    let scene_doc = match &initial_scene.0 {
+        SceneSource::File(path) => match SceneDocument::load(path) {
+            Ok(doc) => {
+                log::info!("Loaded scene from {:?}", path);
+                doc
+            }
+            Err(e) => {
+                log::error!("Failed to load scene {:?}: {}", path, e);
+                return;
+            }
+        },
+        SceneSource::Embedded(json) => match SceneDocument::from_json(json) {
+            Ok(doc) => {
+                log::info!("Loaded embedded scene: {}", doc.name);
+                doc
+            }
+            Err(e) => {
+                log::error!("Failed to parse embedded scene: {}", e);
+                return;
+            }
+        },
+        SceneSource::Document(doc) => {
+            log::info!("Using provided scene: {}", doc.name);
+            doc.clone()
+        }
+    };
+
+    // Spawn all entities from the scene into the ECS world
+    match SceneSpawner::spawn(world, &scene_doc) {
+        Ok(id_map) => {
+            log::info!(
+                "Spawned {} entities from scene '{}'",
+                id_map.len(),
+                scene_doc.name
+            );
+            // Store the ID map for later reference
+            world.insert_resource(id_map);
+        }
+        Err(e) => {
+            log::error!("Failed to spawn scene: {:?}", e);
+            return;
+        }
+    }
+
+    // Store scene document as resource for later access
+    world.insert_resource(scene_doc);
+
+    // Mark as spawned
+    if let Some(mut spawned) = world.get_resource_mut::<SceneSpawned>() {
+        spawned.0 = true;
+    }
+
+    log::info!("Initial scene spawned successfully");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_game_builder() {
+        // Just test that the builder compiles and chains correctly
+        let _game = Game::new().title("Test Game").window_size(800, 600);
+
+        // Don't actually run - would block
+    }
+
+    #[test]
+    fn test_scene_embedded() {
+        let json = r#"{"id":"00000000-0000-0000-0000-000000000000","name":"Test","entities":[]}"#;
+        let _game = Game::new().scene_embedded(json);
+    }
+}

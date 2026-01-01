@@ -96,10 +96,7 @@ impl Widget for Button {
         let text_width = self.label.len() as f32 * char_width;
         let padding = ctx.theme.spacing_md * 2.0;
 
-        Size::new(
-            text_width + padding * 2.0,
-            font_size + padding,
-        )
+        Size::new(text_width + padding * 2.0, font_size + padding)
     }
 
     fn handle_event(&mut self, _ctx: &mut EventContext, event: &UiEvent) -> EventResponse {
@@ -184,6 +181,11 @@ impl Widget for Button {
         let text_x = rect.x + (rect.width - text_width) * 0.5;
         let text_y = rect.y + (rect.height - font_size) * 0.5;
 
-        ctx.text(&self.label, Vec2::new(text_x, text_y), font_size, text_color);
+        ctx.text(
+            &self.label,
+            Vec2::new(text_x, text_y),
+            font_size,
+            text_color,
+        );
     }
 }

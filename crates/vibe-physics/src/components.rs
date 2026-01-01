@@ -67,7 +67,10 @@ mod dim2 {
 
         /// Creates a capsule collider.
         pub fn capsule(half_height: f32, radius: f32) -> Self {
-            Self::Capsule { half_height, radius }
+            Self::Capsule {
+                half_height,
+                radius,
+            }
         }
     }
 
@@ -164,7 +167,10 @@ mod dim2 {
 
         /// Creates a velocity with only linear component.
         pub fn linear(linear: Vec2) -> Self {
-            Self { linear, angular: 0.0 }
+            Self {
+                linear,
+                angular: 0.0,
+            }
         }
     }
 
@@ -196,12 +202,18 @@ mod dim2 {
     impl ExternalImpulse {
         /// Creates a new impulse.
         pub fn new(impulse: Vec2, torque_impulse: f32) -> Self {
-            Self { impulse, torque_impulse }
+            Self {
+                impulse,
+                torque_impulse,
+            }
         }
 
         /// Creates an impulse with only linear component.
         pub fn linear(impulse: Vec2) -> Self {
-            Self { impulse, torque_impulse: 0.0 }
+            Self {
+                impulse,
+                torque_impulse: 0.0,
+            }
         }
     }
 
@@ -281,12 +293,18 @@ mod dim3 {
 
         /// Creates a capsule collider.
         pub fn capsule(half_height: f32, radius: f32) -> Self {
-            Self::Capsule { half_height, radius }
+            Self::Capsule {
+                half_height,
+                radius,
+            }
         }
 
         /// Creates a cylinder collider.
         pub fn cylinder(half_height: f32, radius: f32) -> Self {
-            Self::Cylinder { half_height, radius }
+            Self::Cylinder {
+                half_height,
+                radius,
+            }
         }
     }
 
@@ -388,7 +406,10 @@ mod dim3 {
 
         /// Creates a velocity with only linear component.
         pub fn linear(linear: Vec3) -> Self {
-            Self { linear, angular: Vec3::ZERO }
+            Self {
+                linear,
+                angular: Vec3::ZERO,
+            }
         }
     }
 
@@ -420,12 +441,18 @@ mod dim3 {
     impl ExternalImpulse {
         /// Creates a new impulse.
         pub fn new(impulse: Vec3, torque_impulse: Vec3) -> Self {
-            Self { impulse, torque_impulse }
+            Self {
+                impulse,
+                torque_impulse,
+            }
         }
 
         /// Creates an impulse with only linear component.
         pub fn linear(impulse: Vec3) -> Self {
-            Self { impulse, torque_impulse: Vec3::ZERO }
+            Self {
+                impulse,
+                torque_impulse: Vec3::ZERO,
+            }
         }
     }
 
@@ -531,7 +558,10 @@ impl Default for CollisionGroups {
 impl CollisionGroups {
     /// Creates collision groups with specific membership and filter.
     pub fn new(memberships: u32, filters: u32) -> Self {
-        Self { memberships, filters }
+        Self {
+            memberships,
+            filters,
+        }
     }
 }
 

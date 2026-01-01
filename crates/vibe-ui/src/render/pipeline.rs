@@ -379,18 +379,13 @@ impl UiPipeline {
 
         // Four vertices for a quad
         let positions = [
-            [rect.x, rect.y],                               // Top-left
-            [rect.x + rect.width, rect.y],                  // Top-right
-            [rect.x + rect.width, rect.y + rect.height],    // Bottom-right
-            [rect.x, rect.y + rect.height],                 // Bottom-left
+            [rect.x, rect.y],                            // Top-left
+            [rect.x + rect.width, rect.y],               // Top-right
+            [rect.x + rect.width, rect.y + rect.height], // Bottom-right
+            [rect.x, rect.y + rect.height],              // Bottom-left
         ];
 
-        let uvs = [
-            [0.0, 0.0],
-            [1.0, 0.0],
-            [1.0, 1.0],
-            [0.0, 1.0],
-        ];
+        let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
 
         for i in 0..4 {
             self.vertices.push(UiVertex {
@@ -437,12 +432,7 @@ impl UiPipeline {
                 );
             } else {
                 // Reset scissor to full screen (using physical pixels for HiDPI)
-                pass.set_scissor_rect(
-                    0,
-                    0,
-                    self.physical_size[0],
-                    self.physical_size[1],
-                );
+                pass.set_scissor_rect(0, 0, self.physical_size[0], self.physical_size[1]);
             }
 
             pass.draw_indexed(

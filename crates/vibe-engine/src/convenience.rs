@@ -1,0 +1,81 @@
+//! Convenience types for quick game setup.
+//!
+//! This module provides helper types that bundle common functionality
+//! to reduce boilerplate when starting a new game.
+
+use vibe_core::{App, CorePlugin, Plugin};
+use vibe_physics::PhysicsPlugin;
+use vibe_renderer::RenderPlugin;
+
+/// A bundle of default plugins for most games.
+///
+/// This includes:
+/// - [`CorePlugin`] - Core engine functionality (transforms, game loop)
+/// - [`RenderPlugin`] - Rendering capabilities
+/// - [`PhysicsPlugin`] - Physics simulation
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use vibe_engine::prelude::*;
+///
+/// fn main() {
+///     App::new()
+///         .add_plugin(DefaultPlugins)
+///         .run();
+/// }
+/// ```
+pub struct DefaultPlugins;
+
+impl Plugin for DefaultPlugins {
+    fn build(&self, app: &mut App) {
+        app.add_plugin(CorePlugin);
+        app.add_plugin(RenderPlugin);
+        app.add_plugin(PhysicsPlugin);
+    }
+
+    fn name(&self) -> &str {
+        "DefaultPlugins"
+    }
+}
+
+/// Creates a new app with default plugins already added.
+///
+/// This is equivalent to:
+/// ```rust,ignore
+/// let mut app = App::new();
+/// app.add_plugin(DefaultPlugins);
+/// ```
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use vibe_engine::convenience::create_app;
+///
+/// fn main() {
+///     create_app()
+///         .add_system(my_system)
+///         .run();
+/// }
+/// ```
+#[allow(dead_code)]
+pub fn create_app() -> App {
+    let mut app = App::new();
+    app.add_plugin(DefaultPlugins);
+    app
+}
+
+/// Plugin bundle that includes only core functionality without rendering.
+///
+/// Useful for headless servers or tests.
+pub struct MinimalPlugins;
+
+impl Plugin for MinimalPlugins {
+    fn build(&self, app: &mut App) {
+        app.add_plugin(CorePlugin);
+    }
+
+    fn name(&self) -> &str {
+        "MinimalPlugins"
+    }
+}

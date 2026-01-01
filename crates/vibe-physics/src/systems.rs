@@ -121,9 +121,10 @@ pub fn sync_new_colliders(
                     SharedShape::cuboid(half_extents.x, half_extents.y)
                 }
                 ColliderShape::Circle { radius } => SharedShape::ball(*radius),
-                ColliderShape::Capsule { half_height, radius } => {
-                    SharedShape::capsule_y(*half_height, *radius)
-                }
+                ColliderShape::Capsule {
+                    half_height,
+                    radius,
+                } => SharedShape::capsule_y(*half_height, *radius),
                 ColliderShape::ConvexPolygon { points } => {
                     let pts: Vec<_> = points.iter().map(|p| point![p.x, p.y]).collect();
                     SharedShape::convex_hull(&pts).unwrap_or_else(|| SharedShape::ball(0.5))
@@ -172,15 +173,18 @@ pub fn sync_new_colliders(
                     SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z)
                 }
                 ColliderShape::Sphere { radius } => SharedShape::ball(*radius),
-                ColliderShape::Capsule { half_height, radius } => {
-                    SharedShape::capsule_y(*half_height, *radius)
-                }
-                ColliderShape::Cylinder { half_height, radius } => {
-                    SharedShape::cylinder(*half_height, *radius)
-                }
-                ColliderShape::Cone { half_height, radius } => {
-                    SharedShape::cone(*half_height, *radius)
-                }
+                ColliderShape::Capsule {
+                    half_height,
+                    radius,
+                } => SharedShape::capsule_y(*half_height, *radius),
+                ColliderShape::Cylinder {
+                    half_height,
+                    radius,
+                } => SharedShape::cylinder(*half_height, *radius),
+                ColliderShape::Cone {
+                    half_height,
+                    radius,
+                } => SharedShape::cone(*half_height, *radius),
                 ColliderShape::ConvexHull { points } => {
                     let pts: Vec<_> = points.iter().map(|p| point![p.x, p.y, p.z]).collect();
                     SharedShape::convex_hull(&pts).unwrap_or_else(|| SharedShape::ball(0.5))

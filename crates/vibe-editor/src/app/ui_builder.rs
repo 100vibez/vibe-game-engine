@@ -72,13 +72,9 @@ impl EditorApp {
         // File operations button group
         let file_group = self.ui.add_child(
             toolbar,
-            Container::new().with_name("FileGroup").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .row()
-                    .gap_px(4.0)
-                    .items_center(),
-            ),
+            Container::new()
+                .with_name("FileGroup")
+                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
         );
 
         self.ui.add_child(
@@ -123,13 +119,9 @@ impl EditorApp {
         // All use consistent base styling; only active tool is highlighted
         let tool_group = self.ui.add_child(
             toolbar,
-            Container::new().with_name("ToolGroup").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .row()
-                    .gap_px(4.0)
-                    .items_center(),
-            ),
+            Container::new()
+                .with_name("ToolGroup")
+                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
         );
 
         // Select tool (Q) - Selection only, no gizmo
@@ -180,13 +172,9 @@ impl EditorApp {
         // All buttons use consistent styling; play button turns green when active
         let play_group = self.ui.add_child(
             toolbar,
-            Container::new().with_name("PlayGroup").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .row()
-                    .gap_px(4.0)
-                    .items_center(),
-            ),
+            Container::new()
+                .with_name("PlayGroup")
+                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
         );
 
         let play_button = self.ui.add_child(
@@ -534,10 +522,8 @@ impl EditorApp {
         self.status_selection_text = Some(status_selection_text);
 
         // Separator
-        self.ui.add_child(
-            status,
-            Text::new("|").with_color(separator_color),
-        );
+        self.ui
+            .add_child(status, Text::new("|").with_color(separator_color));
 
         // Entity count text
         let status_entity_count_text = self.ui.add_child(
@@ -549,10 +535,8 @@ impl EditorApp {
         self.status_entity_count_text = Some(status_entity_count_text);
 
         // Separator
-        self.ui.add_child(
-            status,
-            Text::new("|").with_color(separator_color),
-        );
+        self.ui
+            .add_child(status, Text::new("|").with_color(separator_color));
 
         // Camera position text
         let status_camera_text = self.ui.add_child(
@@ -564,10 +548,8 @@ impl EditorApp {
         self.status_camera_text = Some(status_camera_text);
 
         // Separator
-        self.ui.add_child(
-            status,
-            Text::new("|").with_color(separator_color),
-        );
+        self.ui
+            .add_child(status, Text::new("|").with_color(separator_color));
 
         // Frame time / FPS text
         let status_fps_text = self.ui.add_child(

@@ -152,9 +152,10 @@ impl PhysicsWorld {
         let mut closest_hit: Option<(ColliderHandle, f32)> = None;
 
         for (handle, collider) in self.colliders.iter() {
-            if let Some(toi) = collider
-                .shape()
-                .cast_ray(collider.position(), &ray, max_distance, solid)
+            if let Some(toi) =
+                collider
+                    .shape()
+                    .cast_ray(collider.position(), &ray, max_distance, solid)
             {
                 if closest_hit.is_none() || toi < closest_hit.unwrap().1 {
                     closest_hit = Some((handle, toi));

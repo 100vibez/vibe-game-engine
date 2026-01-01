@@ -198,20 +198,20 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             // Backgrounds - Dark editor palette
-            background: Color::from_hex("#1e1e1e").unwrap(),           // Main background (like VSCode/Unity)
+            background: Color::from_hex("#1e1e1e").unwrap(), // Main background (like VSCode/Unity)
             background_secondary: Color::from_hex("#252526").unwrap(), // Panel backgrounds
-            background_hover: Color::from_hex("#3c3c3c").unwrap(),     // Hover state (more visible)
-            background_active: Color::from_hex("#094771").unwrap(),    // Selection/active (blue tint)
+            background_hover: Color::from_hex("#3c3c3c").unwrap(), // Hover state (more visible)
+            background_active: Color::from_hex("#094771").unwrap(), // Selection/active (blue tint)
 
             // Foreground - Bright, high-contrast text colors
-            foreground: Color::from_hex("#f0f0f0").unwrap(),           // Primary text (near white)
+            foreground: Color::from_hex("#f0f0f0").unwrap(), // Primary text (near white)
             foreground_secondary: Color::from_hex("#b0b0b0").unwrap(), // Secondary/label text
-            foreground_disabled: Color::from_hex("#707070").unwrap(),  // Disabled text
+            foreground_disabled: Color::from_hex("#707070").unwrap(), // Disabled text
 
             // Accent - Subdued button style (not bright blue)
-            accent: Color::from_hex("#3c3c3c").unwrap(),               // Button background (subdued gray)
-            accent_hover: Color::from_hex("#4a4a4a").unwrap(),         // Button hover
-            accent_active: Color::from_hex("#505050").unwrap(),        // Button pressed
+            accent: Color::from_hex("#3c3c3c").unwrap(), // Button background (subdued gray)
+            accent_hover: Color::from_hex("#4a4a4a").unwrap(), // Button hover
+            accent_active: Color::from_hex("#505050").unwrap(), // Button pressed
 
             // Semantic
             success: Color::from_hex("#4ec965").unwrap(),
@@ -219,15 +219,15 @@ impl Theme {
             error: Color::from_hex("#f14c4c").unwrap(),
 
             // Borders - Subtle separators
-            border: Color::from_hex("#3c3c3c").unwrap(),               // Panel borders
-            border_focus: Color::from_hex("#0078d4").unwrap(),         // Focus ring (blue)
+            border: Color::from_hex("#3c3c3c").unwrap(), // Panel borders
+            border_focus: Color::from_hex("#0078d4").unwrap(), // Focus ring (blue)
 
             // Typography - Match OS default sizing
             font_family: "System".to_string(), // Uses platform system font
-            font_size: 13.0,           // Default text (OS standard)
-            font_size_small: 11.0,     // Small labels
-            font_size_large: 15.0,     // Emphasized text
-            font_size_heading: 13.0,   // Panel headers
+            font_size: 13.0,                   // Default text (OS standard)
+            font_size_small: 11.0,             // Small labels
+            font_size_large: 15.0,             // Emphasized text
+            font_size_heading: 13.0,           // Panel headers
 
             // Spacing - Compact professional layout
             spacing_xs: 2.0,

@@ -187,7 +187,11 @@ impl LayoutStyle {
     }
 
     /// Sets horizontal and vertical margin.
-    pub fn margin_hv(mut self, horizontal: LengthPercentageAuto, vertical: LengthPercentageAuto) -> Self {
+    pub fn margin_hv(
+        mut self,
+        horizontal: LengthPercentageAuto,
+        vertical: LengthPercentageAuto,
+    ) -> Self {
         self.style.margin = Rect {
             left: horizontal,
             right: horizontal,
@@ -226,7 +230,10 @@ impl LayoutStyle {
 
     /// Sets horizontal and vertical padding in pixels.
     pub fn padding_hv_px(self, horizontal: f32, vertical: f32) -> Self {
-        self.padding_hv(LengthPercentage::Length(horizontal), LengthPercentage::Length(vertical))
+        self.padding_hv(
+            LengthPercentage::Length(horizontal),
+            LengthPercentage::Length(vertical),
+        )
     }
 
     /// Sets horizontal padding in pixels (left and right).
@@ -338,8 +345,19 @@ impl LayoutStyle {
     }
 
     /// Sets inset (position offsets for absolute positioning).
-    pub fn inset(mut self, top: LengthPercentageAuto, right: LengthPercentageAuto, bottom: LengthPercentageAuto, left: LengthPercentageAuto) -> Self {
-        self.style.inset = Rect { left, right, top, bottom };
+    pub fn inset(
+        mut self,
+        top: LengthPercentageAuto,
+        right: LengthPercentageAuto,
+        bottom: LengthPercentageAuto,
+        left: LengthPercentageAuto,
+    ) -> Self {
+        self.style.inset = Rect {
+            left,
+            right,
+            top,
+            bottom,
+        };
         self
     }
 
@@ -351,7 +369,6 @@ impl LayoutStyle {
 
 // Re-export taffy types for convenience
 pub use taffy::{
-    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display,
-    FlexDirection, FlexWrap, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    Position,
+    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection,
+    FlexWrap, JustifyContent, LengthPercentage, LengthPercentageAuto, Position,
 };

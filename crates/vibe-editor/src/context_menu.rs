@@ -154,16 +154,17 @@ pub mod action {
 fn build_menu_items(kind: &ContextMenuKind, has_copied_entity: bool) -> Vec<MenuItem> {
     match kind {
         ContextMenuKind::None => Vec::new(),
-        ContextMenuKind::Hierarchy(target) => {
-            build_hierarchy_menu_items(target, has_copied_entity)
-        }
+        ContextMenuKind::Hierarchy(target) => build_hierarchy_menu_items(target, has_copied_entity),
         ContextMenuKind::Viewport(target) => build_viewport_menu_items(target),
         ContextMenuKind::AssetBrowser(target) => build_asset_browser_menu_items(target),
     }
 }
 
 /// Builds menu items for the hierarchy panel context menu.
-fn build_hierarchy_menu_items(target: &HierarchyContextTarget, has_copied_entity: bool) -> Vec<MenuItem> {
+fn build_hierarchy_menu_items(
+    target: &HierarchyContextTarget,
+    has_copied_entity: bool,
+) -> Vec<MenuItem> {
     let mut items = Vec::new();
 
     // Create submenu - always available
@@ -220,9 +221,7 @@ fn build_viewport_menu_items(target: &ViewportContextTarget) -> Vec<MenuItem> {
 fn build_asset_browser_menu_items(target: &AssetBrowserContextTarget) -> Vec<MenuItem> {
     match target {
         AssetBrowserContextTarget::Empty => {
-            vec![
-                MenuItem::action(action::ASSET_REFRESH, "Refresh"),
-            ]
+            vec![MenuItem::action(action::ASSET_REFRESH, "Refresh")]
         }
         AssetBrowserContextTarget::Folder(_) => {
             vec![
@@ -275,10 +274,7 @@ pub enum ContextMenuEvent {
 }
 
 /// Processes a menu item selection and returns the corresponding event.
-pub fn process_menu_action(
-    item_id: &str,
-    kind: &ContextMenuKind,
-) -> Option<ContextMenuEvent> {
+pub fn process_menu_action(item_id: &str, kind: &ContextMenuKind) -> Option<ContextMenuEvent> {
     match item_id {
         // Hierarchy actions
         action::CREATE_EMPTY => Some(ContextMenuEvent::CreateEmptyEntity),
@@ -339,33 +335,27 @@ pub fn process_menu_action(
         }
 
         // Asset browser actions
-        action::ASSET_OPEN_EXPLORER => {
-            match kind {
-                ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-                | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                    Some(ContextMenuEvent::OpenInExplorer(path.clone()))
-                }
-                _ => None,
+        action::ASSET_OPEN_EXPLORER => match kind {
+            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
+            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
+                Some(ContextMenuEvent::OpenInExplorer(path.clone()))
             }
-        }
-        action::ASSET_RENAME => {
-            match kind {
-                ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-                | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                    Some(ContextMenuEvent::RenameAsset(path.clone()))
-                }
-                _ => None,
+            _ => None,
+        },
+        action::ASSET_RENAME => match kind {
+            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
+            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
+                Some(ContextMenuEvent::RenameAsset(path.clone()))
             }
-        }
-        action::ASSET_DELETE => {
-            match kind {
-                ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-                | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                    Some(ContextMenuEvent::DeleteAsset(path.clone()))
-                }
-                _ => None,
+            _ => None,
+        },
+        action::ASSET_DELETE => match kind {
+            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
+            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
+                Some(ContextMenuEvent::DeleteAsset(path.clone()))
             }
-        }
+            _ => None,
+        },
         action::ASSET_REFRESH => Some(ContextMenuEvent::RefreshAssets),
 
         _ => None,
@@ -442,7 +432,9 @@ mod tests {
         let items = build_asset_browser_menu_items(&AssetBrowserContextTarget::File(path));
         assert!(!items.is_empty());
         // Should have Open in Explorer action
-        let has_open = items.iter().any(|item| item.id == action::ASSET_OPEN_EXPLORER);
+        let has_open = items
+            .iter()
+            .any(|item| item.id == action::ASSET_OPEN_EXPLORER);
         assert!(has_open);
     }
 

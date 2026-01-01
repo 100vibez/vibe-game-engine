@@ -244,4 +244,3 @@ impl Command for RenameEntityCommand {
         self
     }
 }
-

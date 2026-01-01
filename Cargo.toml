@@ -14,6 +14,8 @@ members = [
     "crates/vibe-editor",
     "examples/endless-runner",
     "examples/physics-demo",
+    "examples/simple-scene",
+    "examples/game-from-scene",
 ]
 
 # Workspace-wide dependency versions

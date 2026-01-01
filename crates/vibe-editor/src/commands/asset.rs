@@ -141,8 +141,8 @@ impl AddAssetToSceneCommand {
             .map_err(|e| format!("Failed to read scene file: {}", e))?;
 
         // Parse the scene document
-        let imported_scene: SceneDocument = serde_json::from_str(&content)
-            .map_err(|e| format!("Failed to parse scene: {}", e))?;
+        let imported_scene: SceneDocument =
+            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {}", e))?;
 
         if imported_scene.entities.is_empty() {
             return Err("Scene file contains no entities".to_string());
@@ -157,12 +157,13 @@ impl AddAssetToSceneCommand {
 
         // Clone entities with new UUIDs and updated parent references
         let mut new_entities: Vec<EntityData> = Vec::new();
-        let position_offset =
-            glam::Vec3::new(self.position[0], self.position[1], self.position[2]);
+        let position_offset = glam::Vec3::new(self.position[0], self.position[1], self.position[2]);
 
         for entity in &imported_scene.entities {
             let new_id = uuid_mapping[&entity.id];
-            let new_parent = entity.parent.and_then(|old_parent| uuid_mapping.get(&old_parent).copied());
+            let new_parent = entity
+                .parent
+                .and_then(|old_parent| uuid_mapping.get(&old_parent).copied());
 
             let mut new_entity = EntityData::with_id(new_id, &entity.name);
             new_entity.parent = new_parent;

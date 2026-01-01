@@ -151,30 +151,87 @@ impl EventResponse {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeyCode {
     // Letters
-    A, B, C, D, E, F, G, H, I, J, K, L, M,
-    N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    L,
+    M,
+    N,
+    O,
+    P,
+    Q,
+    R,
+    S,
+    T,
+    U,
+    V,
+    W,
+    X,
+    Y,
+    Z,
 
     // Numbers
-    Key0, Key1, Key2, Key3, Key4, Key5, Key6, Key7, Key8, Key9,
+    Key0,
+    Key1,
+    Key2,
+    Key3,
+    Key4,
+    Key5,
+    Key6,
+    Key7,
+    Key8,
+    Key9,
 
     // Function keys
-    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
 
     // Navigation
-    Up, Down, Left, Right,
-    Home, End, PageUp, PageDown,
+    Up,
+    Down,
+    Left,
+    Right,
+    Home,
+    End,
+    PageUp,
+    PageDown,
 
     // Editing
-    Backspace, Delete, Insert,
-    Enter, Tab,
+    Backspace,
+    Delete,
+    Insert,
+    Enter,
+    Tab,
     Escape,
     Space,
 
     // Modifiers (for completeness)
-    ShiftLeft, ShiftRight,
-    ControlLeft, ControlRight,
-    AltLeft, AltRight,
-    SuperLeft, SuperRight,
+    ShiftLeft,
+    ShiftRight,
+    ControlLeft,
+    ControlRight,
+    AltLeft,
+    AltRight,
+    SuperLeft,
+    SuperRight,
 
     // Other
     Unknown,
@@ -185,14 +242,43 @@ impl KeyCode {
     pub fn is_printable(&self) -> bool {
         matches!(
             self,
-            KeyCode::A | KeyCode::B | KeyCode::C | KeyCode::D | KeyCode::E |
-            KeyCode::F | KeyCode::G | KeyCode::H | KeyCode::I | KeyCode::J |
-            KeyCode::K | KeyCode::L | KeyCode::M | KeyCode::N | KeyCode::O |
-            KeyCode::P | KeyCode::Q | KeyCode::R | KeyCode::S | KeyCode::T |
-            KeyCode::U | KeyCode::V | KeyCode::W | KeyCode::X | KeyCode::Y |
-            KeyCode::Z | KeyCode::Key0 | KeyCode::Key1 | KeyCode::Key2 |
-            KeyCode::Key3 | KeyCode::Key4 | KeyCode::Key5 | KeyCode::Key6 |
-            KeyCode::Key7 | KeyCode::Key8 | KeyCode::Key9 | KeyCode::Space
+            KeyCode::A
+                | KeyCode::B
+                | KeyCode::C
+                | KeyCode::D
+                | KeyCode::E
+                | KeyCode::F
+                | KeyCode::G
+                | KeyCode::H
+                | KeyCode::I
+                | KeyCode::J
+                | KeyCode::K
+                | KeyCode::L
+                | KeyCode::M
+                | KeyCode::N
+                | KeyCode::O
+                | KeyCode::P
+                | KeyCode::Q
+                | KeyCode::R
+                | KeyCode::S
+                | KeyCode::T
+                | KeyCode::U
+                | KeyCode::V
+                | KeyCode::W
+                | KeyCode::X
+                | KeyCode::Y
+                | KeyCode::Z
+                | KeyCode::Key0
+                | KeyCode::Key1
+                | KeyCode::Key2
+                | KeyCode::Key3
+                | KeyCode::Key4
+                | KeyCode::Key5
+                | KeyCode::Key6
+                | KeyCode::Key7
+                | KeyCode::Key8
+                | KeyCode::Key9
+                | KeyCode::Space
         )
     }
 }

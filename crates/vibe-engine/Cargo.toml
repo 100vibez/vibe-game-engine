@@ -14,6 +14,12 @@ vibe-audio = { path = "../vibe-audio" }
 vibe-assets = { path = "../vibe-assets" }
 vibe-scene = { path = "../vibe-scene" }
 bevy_ecs.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+log.workspace = true
+pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
+wgpu.workspace = true
+winit.workspace = true

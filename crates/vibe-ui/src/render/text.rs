@@ -124,7 +124,11 @@ impl TextRenderer {
                 let mut buffer = Buffer::new(&mut self.font_system, metrics);
 
                 // Set buffer size (width for wrapping, height doesn't matter much for single line)
-                buffer.set_size(&mut self.font_system, Some(2000.0 * self.scale_factor), Some(scaled_font_size * 2.0));
+                buffer.set_size(
+                    &mut self.font_system,
+                    Some(2000.0 * self.scale_factor),
+                    Some(scaled_font_size * 2.0),
+                );
 
                 // Set text with system UI font
                 // Use platform-specific system font for native look

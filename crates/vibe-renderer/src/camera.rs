@@ -1,12 +1,15 @@
 use bevy_ecs::prelude::*;
 use glam::Mat4;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Camera projection type
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+/// Camera projection type.
+///
+/// Note: FOV is stored internally in radians, but serialized as degrees
+/// for human-readable scene files.
+#[derive(Clone, Copy, Debug)]
 pub enum Projection {
     Perspective {
-        fov: f32,    // Field of view in radians
+        fov: f32,    // Field of view in radians (internally)
         aspect: f32, // Aspect ratio (width/height)
         near: f32,   // Near clipping plane
         far: f32,    // Far clipping plane
@@ -19,6 +22,107 @@ pub enum Projection {
         near: f32,
         far: f32,
     },
+}
+
+// Serde helper structs that use degrees for FOV (human-readable)
+mod serde_projection {
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Serialize, Deserialize)]
+    pub enum ProjectionHelper {
+        Perspective {
+            fov: f32, // In degrees for JSON
+            aspect: f32,
+            near: f32,
+            far: f32,
+        },
+        Orthographic {
+            left: f32,
+            right: f32,
+            bottom: f32,
+            top: f32,
+            near: f32,
+            far: f32,
+        },
+    }
+}
+
+impl Serialize for Projection {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        use serde_projection::ProjectionHelper;
+
+        let helper = match *self {
+            Projection::Perspective {
+                fov,
+                aspect,
+                near,
+                far,
+            } => ProjectionHelper::Perspective {
+                fov: fov.to_degrees(), // Convert radians -> degrees for output
+                aspect,
+                near,
+                far,
+            },
+            Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => ProjectionHelper::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            },
+        };
+        helper.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Projection {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        use serde_projection::ProjectionHelper;
+
+        let helper = ProjectionHelper::deserialize(deserializer)?;
+        Ok(match helper {
+            ProjectionHelper::Perspective {
+                fov,
+                aspect,
+                near,
+                far,
+            } => Projection::Perspective {
+                fov: fov.to_radians(), // Convert degrees -> radians on load
+                aspect,
+                near,
+                far,
+            },
+            ProjectionHelper::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            },
+        })
+    }
 }
 
 impl Default for Projection {

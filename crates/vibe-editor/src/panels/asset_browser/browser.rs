@@ -15,7 +15,9 @@ use vibe_ui::theme::Color;
 use vibe_ui::widget::{EventContext, MeasureContext, Rect, Size, Widget, WidgetBase};
 use vibe_ui::widgets::tree::TreeNode;
 
-use super::types::{AssetBrowserEvent, AssetDragState, AssetEntry, AssetFilter, AssetType, FlatAssetEntry};
+use super::types::{
+    AssetBrowserEvent, AssetDragState, AssetEntry, AssetFilter, AssetType, FlatAssetEntry,
+};
 
 /// Minimum distance (in pixels) mouse must move to start a drag.
 const DRAG_THRESHOLD: f32 = 5.0;
@@ -1344,18 +1346,14 @@ impl Widget for AssetBrowser {
                     let icon_y = row_y + (self.row_height - font_size) * 0.5;
 
                     // Check if we should draw a thumbnail for this image asset
-                    let is_image = matches!(
-                        asset.asset_type,
-                        AssetType::Png | AssetType::Jpg
-                    );
+                    let is_image = matches!(asset.asset_type, AssetType::Png | AssetType::Jpg);
                     let thumbnail_drawn = if self.show_thumbnails && is_image {
                         if let Some((width, height, data)) = self.thumbnail_data.get(&asset.path) {
                             // Draw a colored rectangle representing the thumbnail
                             let thumb_size = font_size;
                             let thumb_rect = Rect::new(icon_x, icon_y, thumb_size, thumb_size);
                             // Calculate average color from thumbnail data
-                            let avg_color =
-                                Self::average_color_from_rgba(data, *width, *height);
+                            let avg_color = Self::average_color_from_rgba(data, *width, *height);
                             ctx.rect(thumb_rect, avg_color);
                             // Draw a border around the thumbnail
                             ctx.rect_outline(thumb_rect, theme.border, 1.0);
@@ -1507,21 +1505,13 @@ impl Widget for AssetBrowser {
                     let label_y = row_rect.y + (browser.row_height - font_size) * 0.5;
 
                     // Check if we should draw a thumbnail for this image asset
-                    let is_image = matches!(
-                        entry.asset_type,
-                        AssetType::Png | AssetType::Jpg
-                    );
+                    let is_image = matches!(entry.asset_type, AssetType::Png | AssetType::Jpg);
                     let thumbnail_drawn = if browser.show_thumbnails && is_image {
                         if let Some((width, height, data)) = browser.thumbnail_data.get(&entry.path)
                         {
                             // Draw a colored rectangle representing the thumbnail
                             let thumb_size = font_size;
-                            let thumb_rect = Rect::new(
-                                label_x,
-                                label_y,
-                                thumb_size,
-                                thumb_size,
-                            );
+                            let thumb_rect = Rect::new(label_x, label_y, thumb_size, thumb_size);
                             // Calculate average color from thumbnail data
                             let avg_color =
                                 AssetBrowser::average_color_from_rgba(data, *width, *height);

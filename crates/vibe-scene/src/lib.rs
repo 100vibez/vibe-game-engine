@@ -5,16 +5,22 @@
 //! - Scene serialization and deserialization
 //! - Scene spawning into ECS world
 //! - Entity data structures for editor integration
+//! - High-level entity builder API
+//! - Extensible component registry
 
+mod builder;
 mod document;
 mod entity;
 mod error;
+mod registry;
 mod spawner;
 
+pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::SceneDocument;
 pub use entity::{ComponentData, EntityData};
 pub use error::SceneError;
-pub use spawner::SceneSpawner;
+pub use registry::ComponentRegistry;
+pub use spawner::{EntityIdMap, SceneSpawner};
 
 /// Version information for the scene crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

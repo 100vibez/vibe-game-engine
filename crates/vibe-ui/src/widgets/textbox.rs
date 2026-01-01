@@ -611,7 +611,12 @@ impl Widget for TextBox {
         if self.text.is_empty() {
             // Draw placeholder
             let placeholder_color = self.placeholder_color.unwrap_or(theme.foreground_disabled);
-            ctx.text(&self.placeholder, Vec2::new(text_x, text_y), font_size, placeholder_color);
+            ctx.text(
+                &self.placeholder,
+                Vec2::new(text_x, text_y),
+                font_size,
+                placeholder_color,
+            );
         } else {
             // Draw text content
             let text_color = if !self.base.enabled {

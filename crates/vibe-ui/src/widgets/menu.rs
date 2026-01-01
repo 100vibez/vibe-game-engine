@@ -587,7 +587,11 @@ impl Widget for Menu {
             rect.width,
             rect.height,
         );
-        ctx.rounded_rect(shadow_rect_outer, shadow_color_outer, theme.border_radius + 2.0);
+        ctx.rounded_rect(
+            shadow_rect_outer,
+            shadow_color_outer,
+            theme.border_radius + 2.0,
+        );
 
         // Inner shadow (sharper, closer)
         let shadow_color_inner = Color::new(0.0, 0.0, 0.0, 0.4);
@@ -601,9 +605,9 @@ impl Widget for Menu {
         ctx.rounded_rect(shadow_rect_inner, shadow_color_inner, theme.border_radius);
 
         // Menu background - slightly elevated from the bar for visual separation
-        let bg_color = self.background.unwrap_or_else(|| {
-            Color::from_hex("#2d2d30").unwrap_or(theme.background_secondary)
-        });
+        let bg_color = self
+            .background
+            .unwrap_or_else(|| Color::from_hex("#2d2d30").unwrap_or(theme.background_secondary));
         ctx.rounded_rect(rect, bg_color, theme.border_radius);
 
         // Draw subtle highlight line at top edge for depth
@@ -618,9 +622,9 @@ impl Widget for Menu {
         let text_color = self.text_color.unwrap_or(theme.foreground);
         let disabled_color = self.disabled_color.unwrap_or(theme.foreground_disabled);
         // Selection-style hover color (blue accent) for menu items
-        let hover_color = self.hover_color.unwrap_or_else(|| {
-            Color::from_hex("#094771").unwrap_or(theme.background_active)
-        });
+        let hover_color = self
+            .hover_color
+            .unwrap_or_else(|| Color::from_hex("#094771").unwrap_or(theme.background_active));
         let font_size = theme.font_size;
 
         let mut y_offset = 0.0;
@@ -1077,9 +1081,9 @@ impl Widget for MenuBar {
 
         // Menu bar background - darker to match toolbar style
         // Default to a dark toolbar-like color (#2d2d2d) if no custom background
-        let bg_color = self.background.unwrap_or_else(|| {
-            Color::from_hex("#2d2d2d").unwrap_or(theme.background_secondary)
-        });
+        let bg_color = self
+            .background
+            .unwrap_or_else(|| Color::from_hex("#2d2d2d").unwrap_or(theme.background_secondary));
         ctx.rect(rect, bg_color);
 
         // Draw subtle bottom border for separation from content below
@@ -1095,13 +1099,13 @@ impl Widget for MenuBar {
         // Text and highlight colors
         let text_color = self.text_color.unwrap_or(theme.foreground);
         // Hover color - visible lighter background for clear feedback
-        let hover_color = self.hover_color.unwrap_or_else(|| {
-            Color::from_hex("#3e3e42").unwrap_or(theme.background_hover)
-        });
+        let hover_color = self
+            .hover_color
+            .unwrap_or_else(|| Color::from_hex("#3e3e42").unwrap_or(theme.background_hover));
         // Active color - distinct blue highlight for open menu (selection color)
-        let active_color = self.active_color.unwrap_or_else(|| {
-            Color::from_hex("#094771").unwrap_or(theme.background_active)
-        });
+        let active_color = self
+            .active_color
+            .unwrap_or_else(|| Color::from_hex("#094771").unwrap_or(theme.background_active));
         let font_size = theme.font_size;
         let char_width = font_size * 0.6;
 

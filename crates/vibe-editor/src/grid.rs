@@ -35,11 +35,7 @@ impl LineVertex {
     /// Creates a new vertex with alpha fading applied based on distance from grid edge.
     ///
     /// The `effective_boundary` is the actual visual boundary of the grid (grid_size - margin).
-    pub fn with_edge_fade(
-        position: Vec3,
-        mut color: [f32; 4],
-        effective_boundary: f32,
-    ) -> Self {
+    pub fn with_edge_fade(position: Vec3, mut color: [f32; 4], effective_boundary: f32) -> Self {
         // Calculate distance from effective edge for both X and Z
         let edge_dist_x = effective_boundary - position.x.abs();
         let edge_dist_z = effective_boundary - position.z.abs();

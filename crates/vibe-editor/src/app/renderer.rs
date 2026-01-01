@@ -287,7 +287,9 @@ impl EditorApp {
                 if let Some(entity) = scene.get_entity(selection[0]) {
                     let position = entity.transform.position;
                     let rotation = entity.transform.rotation;
-                    render_state.gizmo_renderer.set_transform(position, rotation);
+                    render_state
+                        .gizmo_renderer
+                        .set_transform(position, rotation);
                     render_state.gizmo_renderer.set_visible(true);
                 } else {
                     render_state.gizmo_renderer.set_visible(false);
@@ -317,7 +319,13 @@ impl EditorApp {
 
         // 3D Viewport render pass (render grid and entities in viewport area)
         if let Some(bounds) = &viewport_bounds {
-            render_3d_viewport(render_state, &mut encoder, &view, bounds, self.scale_factor as f32);
+            render_3d_viewport(
+                render_state,
+                &mut encoder,
+                &view,
+                bounds,
+                self.scale_factor as f32,
+            );
         }
 
         // UI Render pass

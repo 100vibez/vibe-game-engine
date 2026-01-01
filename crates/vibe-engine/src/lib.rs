@@ -3,18 +3,50 @@
 //! This is the main entry point for the Vibe game engine. It re-exports all
 //! engine modules for convenient access.
 //!
-//! # Example
+//! # Quick Start
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use vibe_engine::prelude::*;
 //!
 //! fn main() {
-//!     let mut app = App::new();
-//!     app.add_plugin(CorePlugin)
-//!         .insert_resource(WindowConfig::default());
-//!     app.run();
+//!     App::new()
+//!         .add_plugin(DefaultPlugins)
+//!         .add_startup_system(setup)
+//!         .run();
+//! }
+//!
+//! fn setup(mut scene: ResMut<SceneDocument>) {
+//!     scene.spawn_camera()
+//!         .position(0.0, 2.0, 4.0)
+//!         .looking_at(Vec3::ZERO)
+//!         .build();
+//!
+//!     scene.spawn_cube()
+//!         .position(0.0, 1.0, 0.0)
+//!         .color(Color::RED)
+//!         .build();
 //! }
 //! ```
+//!
+//! # Module Structure
+//!
+//! - [`prelude`] - Common imports for most games
+//! - [`math`] - Math types (Vec3, Quat, Color, etc.)
+//! - [`advanced`] - Low-level access for power users
+
+// Math types under vibe namespace
+pub mod math;
+
+// Convenience module
+mod convenience;
+pub use convenience::DefaultPlugins;
+
+// Auto-render system for scene-driven games
+mod auto_render;
+
+// Game builder for scene-driven development
+mod game;
+pub use game::{Game, InitialScene, SceneSource};
 
 // Re-export all engine modules
 pub use vibe_assets as assets;
@@ -26,64 +58,112 @@ pub use vibe_renderer as renderer;
 pub use vibe_scene as scene;
 
 /// Prelude module for convenient imports.
+///
+/// Import everything you need with a single line:
+/// ```rust,ignore
+/// use vibe_engine::prelude::*;
+/// ```
 pub mod prelude {
-    // Core engine types
+    // ===== MATH =====
+    // Vibe-wrapped math types
+    pub use crate::math::{Color, Mat4, Quat, Vec2, Vec3, Vec4};
+
+    // ===== CORE =====
     pub use crate::core::{
-        App,
-        // Components
-        Children,
-        ChildrenIds,
-        CorePlugin,
-        EntityId,
-        GlobalTransform,
-        Name,
-        Parent,
-        ParentId,
-        Plugin,
-        Time,
-        Transform,
+        App, Children, CorePlugin, GlobalTransform, Name, Parent, Plugin, Time, Transform,
         WindowConfig,
-        WindowHandle,
     };
 
-    // Renderer types
+    // ===== RENDERER (High-level) =====
     pub use crate::renderer::{
-        Camera, CameraUniform, GpuMesh, Material, Mesh, MeshData, MeshSource, ModelUniform,
-        PrimitiveType, Projection, RenderContext, RenderError, RenderPlugin, Renderer,
-        TexturedPipeline, UnlitPipeline, Vertex,
+        Camera, Material, Mesh, MeshHandle, MeshSource, PrimitiveType, Projection, RenderPlugin,
+        RenderWorld, Renderable, TextureHandle,
     };
 
-    // Input types
-    pub use crate::input::{
-        ActionBindings, InputActions, InputBinding, KeyCode, Keyboard, Mouse, MouseButton, Touch,
-        TouchPhase, Touches,
-    };
+    // ===== INPUT =====
+    pub use crate::input::{InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches};
 
-    // Asset types
-    pub use crate::assets::{
-        AssetId, AssetMeta, AssetPath, AssetType, Assets, GltfError, GltfLoader, GltfMaterial,
-        GltfMesh, GltfPrimitive, GltfScene, GltfTexture, Handle, HandleUntyped, LoadState, Texture,
-        TextureError, TextureFormat, TextureLoader,
-    };
-
-    // Scene types
-    pub use crate::scene::{ComponentData, EntityData, SceneDocument, SceneError, SceneSpawner};
-
-    // Audio types
-    pub use crate::audio::AudioEngine;
-
-    // Physics types
+    // ===== PHYSICS =====
     pub use crate::physics::{
         Collider, ColliderShape, Damping, ExternalForce, ExternalImpulse, GravityScale,
-        PhysicsConfig, PhysicsPlugin, PhysicsWorld, RayHit, RigidBodyType, Velocity,
+        PhysicsConfig, PhysicsPlugin, RigidBodyType, Velocity,
     };
 
-    // Re-export bevy_ecs prelude for convenience
-    pub use bevy_ecs::prelude::*;
+    // ===== SCENE (High-level) =====
+    pub use crate::scene::{
+        ComponentRegistry, EntityBuilder, EntityData, SceneBuilderExt, SceneDocument, SceneSpawner,
+    };
+    // Scene builder types (for EntityBuilder API)
+    pub use crate::scene::{
+        ColliderShape as SceneColliderShape, RigidBodyType as SceneRigidBodyType,
+    };
 
-    // Re-export common types
-    pub use serde::{Deserialize, Serialize};
+    // ===== ASSETS =====
+    pub use crate::assets::{Handle, LoadState};
+
+    // ===== AUDIO =====
+    pub use crate::audio::AudioEngine;
+
+    // ===== CONVENIENCE =====
+    pub use crate::DefaultPlugins;
+
+    // ===== GAME BUILDER =====
+    pub use crate::{Game, SceneSource};
+
+    // ===== ECS (Limited subset) =====
+    // Only essential ECS types - no full bevy_ecs::prelude::*
+    pub use bevy_ecs::prelude::{
+        Commands, Component, Entity, IntoSystemConfigs, Query, Res, ResMut, Resource, With,
+        Without, World,
+    };
+}
+
+/// Advanced module for power users needing low-level access.
+///
+/// **Warning**: Types in this module may expose internal implementation
+/// details and are subject to change between minor versions.
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use vibe_engine::advanced::ecs::*;
+/// use vibe_engine::advanced::RenderContext;
+/// ```
+pub mod advanced {
+    //! Low-level access for advanced use cases.
+
+    /// Direct access to the wgpu render context.
+    pub use crate::renderer::RenderContext;
+
+    /// Direct access to the physics world.
+    pub use crate::physics::PhysicsWorld;
+
+    /// Full ECS access for complex systems.
+    pub mod ecs {
+        pub use bevy_ecs::prelude::*;
+    }
+
+    /// Full math library access.
+    pub mod math {
+        pub use glam::*;
+    }
+
+    /// Serialization traits for custom components.
+    pub mod serde {
+        pub use ::serde::{Deserialize, Serialize};
+    }
+
+    /// UUID type for entity identification.
     pub use uuid::Uuid;
+
+    /// Render pipelines for custom rendering.
+    pub use crate::renderer::{TexturedPipeline, UnlitPipeline, Vertex};
+
+    /// Low-level mesh types.
+    pub use crate::renderer::{GpuMesh, MeshData};
+
+    /// Camera uniform for shader binding.
+    pub use crate::renderer::CameraUniform;
 }
 
 /// Version information for the entire engine.

@@ -488,20 +488,15 @@ impl Widget for PropertyGrid {
                                     for s in 0..si {
                                         y_offset += self.header_height;
                                         if self.sections[s].expanded {
-                                            y_offset +=
-                                                self.sections[s].properties.len() as f32
-                                                    * self.row_height;
+                                            y_offset += self.sections[s].properties.len() as f32
+                                                * self.row_height;
                                         }
                                     }
                                     y_offset += self.header_height;
                                     y_offset += pi as f32 * self.row_height;
 
-                                    let row_rect = Rect::new(
-                                        0.0,
-                                        y_offset,
-                                        rect.width,
-                                        self.row_height,
-                                    );
+                                    let row_rect =
+                                        Rect::new(0.0, y_offset, rect.width, self.row_height);
 
                                     if self.is_checkbox_click(local_x, row_rect) {
                                         let new_value = PropertyValue::Bool(!current);
@@ -557,8 +552,7 @@ impl Widget for PropertyGrid {
 
         for (si, section) in self.sections.iter().enumerate() {
             // Draw section header
-            let header_rect =
-                Rect::new(rect.x, rect.y + y_offset, rect.width, self.header_height);
+            let header_rect = Rect::new(rect.x, rect.y + y_offset, rect.width, self.header_height);
 
             ctx.rect(header_rect, header_color);
 
@@ -612,12 +606,8 @@ impl Widget for PropertyGrid {
                     }
 
                     // Draw separator line
-                    let sep_rect = Rect::new(
-                        rect.x + label_width,
-                        row_rect.y,
-                        1.0,
-                        self.row_height,
-                    );
+                    let sep_rect =
+                        Rect::new(rect.x + label_width, row_rect.y, 1.0, self.row_height);
                     ctx.rect(sep_rect, theme.border.with_alpha(0.5));
 
                     // Draw property label
@@ -642,7 +632,12 @@ impl Widget for PropertyGrid {
                     self.draw_property_value(
                         ctx,
                         &property.value,
-                        Rect::new(rect.x + label_width, row_rect.y, value_width, self.row_height),
+                        Rect::new(
+                            rect.x + label_width,
+                            row_rect.y,
+                            value_width,
+                            self.row_height,
+                        ),
                         property.readonly,
                         value_x,
                         value_y,
@@ -651,12 +646,8 @@ impl Widget for PropertyGrid {
                     );
 
                     // Draw row bottom border
-                    let row_border = Rect::new(
-                        rect.x,
-                        row_rect.y + self.row_height - 1.0,
-                        rect.width,
-                        1.0,
-                    );
+                    let row_border =
+                        Rect::new(rect.x, row_rect.y + self.row_height - 1.0, rect.width, 1.0);
                     ctx.rect(row_border, theme.border.with_alpha(0.3));
 
                     y_offset += self.row_height;
@@ -692,8 +683,7 @@ impl PropertyGrid {
                 let checkbox_size = self.row_height - 10.0;
                 let checkbox_x = value_rect.x + 4.0;
                 let checkbox_y = value_rect.y + (self.row_height - checkbox_size) * 0.5;
-                let checkbox_rect =
-                    Rect::new(checkbox_x, checkbox_y, checkbox_size, checkbox_size);
+                let checkbox_rect = Rect::new(checkbox_x, checkbox_y, checkbox_size, checkbox_size);
 
                 // Checkbox background
                 ctx.rounded_rect(checkbox_rect, theme.background, theme.border_radius_small);
@@ -717,7 +707,12 @@ impl PropertyGrid {
             }
 
             PropertyValue::Float(f) => {
-                ctx.text(&format!("{:.3}", f), Vec2::new(value_x, value_y), font_size, dimmed_color);
+                ctx.text(
+                    &format!("{:.3}", f),
+                    Vec2::new(value_x, value_y),
+                    font_size,
+                    dimmed_color,
+                );
             }
 
             PropertyValue::Vec3(v) => {
@@ -725,9 +720,9 @@ impl PropertyGrid {
                 let component_width = (value_rect.width - theme.spacing_sm * 4.0) / 3.0;
                 let labels = ["X", "Y", "Z"];
                 let label_colors = [
-                    Color::from_hex("#ef4444").unwrap_or(Color::RED),   // Red for X
+                    Color::from_hex("#ef4444").unwrap_or(Color::RED), // Red for X
                     Color::from_hex("#22c55e").unwrap_or(Color::GREEN), // Green for Y
-                    Color::from_hex("#3b82f6").unwrap_or(Color::BLUE),  // Blue for Z
+                    Color::from_hex("#3b82f6").unwrap_or(Color::BLUE), // Blue for Z
                 ];
 
                 for (i, (component, label)) in v.iter().zip(labels.iter()).enumerate() {
@@ -754,14 +749,19 @@ impl PropertyGrid {
 
             PropertyValue::String(s) => {
                 // Truncate if too long
-                let max_chars = ((value_rect.width - theme.spacing_sm * 2.0) / (font_size * 0.6))
-                    as usize;
+                let max_chars =
+                    ((value_rect.width - theme.spacing_sm * 2.0) / (font_size * 0.6)) as usize;
                 let display = if s.len() > max_chars {
                     format!("{}...", &s[..max_chars.saturating_sub(3)])
                 } else {
                     s.clone()
                 };
-                ctx.text(&display, Vec2::new(value_x, value_y), font_size, dimmed_color);
+                ctx.text(
+                    &display,
+                    Vec2::new(value_x, value_y),
+                    font_size,
+                    dimmed_color,
+                );
             }
 
             PropertyValue::Color(c) => {
@@ -781,11 +781,21 @@ impl PropertyGrid {
                     light_checker,
                 );
                 ctx.rect(
-                    Rect::new(swatch_x + checker_size, swatch_y, checker_size, checker_size),
+                    Rect::new(
+                        swatch_x + checker_size,
+                        swatch_y,
+                        checker_size,
+                        checker_size,
+                    ),
                     dark_checker,
                 );
                 ctx.rect(
-                    Rect::new(swatch_x, swatch_y + checker_size, checker_size, checker_size),
+                    Rect::new(
+                        swatch_x,
+                        swatch_y + checker_size,
+                        checker_size,
+                        checker_size,
+                    ),
                     dark_checker,
                 );
                 ctx.rect(
@@ -812,7 +822,12 @@ impl PropertyGrid {
                     (c[1] * 255.0) as u8,
                     (c[2] * 255.0) as u8
                 );
-                ctx.text(&hex_str, Vec2::new(hex_x, value_y), font_size * 0.9, dimmed_color);
+                ctx.text(
+                    &hex_str,
+                    Vec2::new(hex_x, value_y),
+                    font_size * 0.9,
+                    dimmed_color,
+                );
             }
         }
     }
@@ -855,8 +870,14 @@ mod tests {
     fn section_creation() {
         let section = PropertySection::new("Transform")
             .with_expanded(true)
-            .with_property(Property::new("Position", PropertyValue::Vec3([0.0, 0.0, 0.0])))
-            .with_property(Property::new("Rotation", PropertyValue::Vec3([0.0, 0.0, 0.0])));
+            .with_property(Property::new(
+                "Position",
+                PropertyValue::Vec3([0.0, 0.0, 0.0]),
+            ))
+            .with_property(Property::new(
+                "Rotation",
+                PropertyValue::Vec3([0.0, 0.0, 0.0]),
+            ));
 
         assert_eq!(section.name, "Transform");
         assert!(section.expanded);
@@ -879,12 +900,16 @@ mod tests {
     fn property_grid_creation() {
         let grid = PropertyGrid::new()
             .with_section(
-                PropertySection::new("Transform")
-                    .with_property(Property::new("Position", PropertyValue::Vec3([0.0, 0.0, 0.0])))
+                PropertySection::new("Transform").with_property(Property::new(
+                    "Position",
+                    PropertyValue::Vec3([0.0, 0.0, 0.0]),
+                )),
             )
             .with_section(
-                PropertySection::new("Material")
-                    .with_property(Property::new("Color", PropertyValue::Color([1.0, 1.0, 1.0, 1.0])))
+                PropertySection::new("Material").with_property(Property::new(
+                    "Color",
+                    PropertyValue::Color([1.0, 1.0, 1.0, 1.0]),
+                )),
             );
 
         assert_eq!(grid.sections.len(), 2);
@@ -893,11 +918,10 @@ mod tests {
 
     #[test]
     fn property_grid_find_property() {
-        let grid = PropertyGrid::new()
-            .with_section(
-                PropertySection::new("Transform")
-                    .with_property(Property::new("Position", PropertyValue::Vec3([1.0, 2.0, 3.0])))
-            );
+        let grid =
+            PropertyGrid::new().with_section(PropertySection::new("Transform").with_property(
+                Property::new("Position", PropertyValue::Vec3([1.0, 2.0, 3.0])),
+            ));
 
         let prop = grid.find_property("Transform", "Position");
         assert!(prop.is_some());
@@ -911,11 +935,10 @@ mod tests {
 
     #[test]
     fn property_grid_set_value() {
-        let mut grid = PropertyGrid::new()
-            .with_section(
-                PropertySection::new("Transform")
-                    .with_property(Property::new("Visible", PropertyValue::Bool(true)))
-            );
+        let mut grid = PropertyGrid::new().with_section(
+            PropertySection::new("Transform")
+                .with_property(Property::new("Visible", PropertyValue::Bool(true))),
+        );
 
         grid.set_property_value("Transform", "Visible", PropertyValue::Bool(false));
 
@@ -925,8 +948,8 @@ mod tests {
 
     #[test]
     fn property_grid_section_operations() {
-        let mut grid = PropertyGrid::new()
-            .with_section(PropertySection::new("Test").with_expanded(true));
+        let mut grid =
+            PropertyGrid::new().with_section(PropertySection::new("Test").with_expanded(true));
 
         assert!(grid.sections[0].expanded);
 
@@ -947,12 +970,11 @@ mod tests {
 
     #[test]
     fn property_grid_selection() {
-        let mut grid = PropertyGrid::new()
-            .with_section(
-                PropertySection::new("Section1")
-                    .with_property(Property::new("Prop1", PropertyValue::Bool(true)))
-                    .with_property(Property::new("Prop2", PropertyValue::Float(0.0)))
-            );
+        let mut grid = PropertyGrid::new().with_section(
+            PropertySection::new("Section1")
+                .with_property(Property::new("Prop1", PropertyValue::Bool(true)))
+                .with_property(Property::new("Prop2", PropertyValue::Float(0.0))),
+        );
 
         grid.set_selected(Some((0, 1)));
         let selected = grid.selected();
@@ -974,12 +996,12 @@ mod tests {
                 PropertySection::new("Section1")
                     .with_expanded(true)
                     .with_property(Property::new("P1", PropertyValue::Bool(true)))
-                    .with_property(Property::new("P2", PropertyValue::Bool(false)))
+                    .with_property(Property::new("P2", PropertyValue::Bool(false))),
             )
             .with_section(
                 PropertySection::new("Section2")
                     .with_expanded(false)
-                    .with_property(Property::new("P3", PropertyValue::Float(0.0)))
+                    .with_property(Property::new("P3", PropertyValue::Float(0.0))),
             );
 
         // Section1: header (28) + 2 props (48) = 76

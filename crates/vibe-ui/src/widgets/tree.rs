@@ -468,12 +468,7 @@ impl Widget for Tree {
             hover_color: Color,
             font_size: f32,
         ) {
-            let row_rect = Rect::new(
-                rect.x,
-                rect.y + *y_offset,
-                rect.width,
-                tree.row_height,
-            );
+            let row_rect = Rect::new(rect.x, rect.y + *y_offset, rect.width, tree.row_height);
 
             // Draw selection background
             if tree.selected == Some(node.id) {
@@ -486,7 +481,11 @@ impl Widget for Tree {
 
             // Draw expand/collapse arrow if has children
             if node.has_children() {
-                let arrow = if node.expanded { "\u{25BC}" } else { "\u{25B6}" }; // Down/Right arrows
+                let arrow = if node.expanded {
+                    "\u{25BC}"
+                } else {
+                    "\u{25B6}"
+                }; // Down/Right arrows
                 let arrow_x = indent_x + tree.indent * 0.25;
                 let arrow_y = row_rect.y + (tree.row_height - font_size) * 0.5;
                 ctx.text(
@@ -500,7 +499,12 @@ impl Widget for Tree {
             // Draw label
             let label_x = indent_x + tree.indent;
             let label_y = row_rect.y + (tree.row_height - font_size) * 0.5;
-            ctx.text(&node.label, Vec2::new(label_x, label_y), font_size, text_color);
+            ctx.text(
+                &node.label,
+                Vec2::new(label_x, label_y),
+                font_size,
+                text_color,
+            );
 
             *y_offset += tree.row_height;
 
@@ -561,10 +565,7 @@ mod tests {
     #[test]
     fn tree_node_find() {
         let tree = TreeNode::new(1u64, "Root")
-            .with_child(
-                TreeNode::new(2u64, "Child")
-                    .with_child(TreeNode::new(3u64, "Grandchild"))
-            );
+            .with_child(TreeNode::new(2u64, "Child").with_child(TreeNode::new(3u64, "Grandchild")));
 
         assert!(tree.find(TreeNodeId::new(1)).is_some());
         assert!(tree.find(TreeNodeId::new(2)).is_some());
@@ -585,10 +586,7 @@ mod tests {
     #[test]
     fn tree_expand_collapse() {
         let mut tree = Tree::new()
-            .with_node(
-                TreeNode::new(1u64, "Root")
-                    .with_child(TreeNode::new(2u64, "Child"))
-            );
+            .with_node(TreeNode::new(1u64, "Root").with_child(TreeNode::new(2u64, "Child")));
 
         // Initially collapsed
         assert!(!tree.nodes[0].expanded);
@@ -631,7 +629,7 @@ mod tests {
                 TreeNode::new(1u64, "Root")
                     .with_expanded(true)
                     .with_child(TreeNode::new(2u64, "Child 1"))
-                    .with_child(TreeNode::new(3u64, "Child 2"))
+                    .with_child(TreeNode::new(3u64, "Child 2")),
             )
             .with_node(TreeNode::new(4u64, "Root 2"));
 

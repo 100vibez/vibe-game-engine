@@ -1,0 +1,107 @@
+{
+  "id": "00000000-0000-0000-0000-000000000001",
+  "name": "Main Scene",
+  "entities": [
+    {
+      "id": "10000000-0000-0000-0000-000000000001",
+      "name": "MainCamera",
+      "transform": {
+        "position": [0.0, 3.0, 6.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "Camera": {
+          "projection": {
+            "Perspective": {
+              "fov": 60.0,
+              "aspect": 1.777,
+              "near": 0.1,
+              "far": 1000.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "20000000-0000-0000-0000-000000000001",
+      "name": "RedCube",
+      "transform": {
+        "position": [0.0, 0.5, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "Mesh": {
+          "source": { "Primitive": "Cube" }
+        },
+        "Material": {
+          "color": [1.0, 0.2, 0.2, 1.0],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "emissive": [0.0, 0.0, 0.0]
+        }
+      }
+    },
+    {
+      "id": "20000000-0000-0000-0000-000000000002",
+      "name": "GreenSphere",
+      "transform": {
+        "position": [2.5, 0.5, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "Mesh": {
+          "source": { "Primitive": { "Sphere": { "subdivisions": 32 } } }
+        },
+        "Material": {
+          "color": [0.2, 1.0, 0.2, 1.0],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "emissive": [0.0, 0.0, 0.0]
+        }
+      }
+    },
+    {
+      "id": "20000000-0000-0000-0000-000000000003",
+      "name": "BlueCube",
+      "transform": {
+        "position": [-2.5, 0.5, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "Mesh": {
+          "source": { "Primitive": "Cube" }
+        },
+        "Material": {
+          "color": [0.2, 0.2, 1.0, 1.0],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "emissive": [0.0, 0.0, 0.0]
+        }
+      }
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000001",
+      "name": "Ground",
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [10.0, 0.1, 10.0]
+      },
+      "components": {
+        "Mesh": {
+          "source": { "Primitive": "Cube" }
+        },
+        "Material": {
+          "color": [0.4, 0.4, 0.4, 1.0],
+          "metallic": 0.0,
+          "roughness": 0.8,
+          "emissive": [0.0, 0.0, 0.0]
+        }
+      }
+    }
+  ]
+}

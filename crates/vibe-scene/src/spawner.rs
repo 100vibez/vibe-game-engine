@@ -144,29 +144,40 @@ impl SceneSpawner {
     fn spawn_components(entity: &mut EntityWorldMut, components: &HashMap<String, ComponentData>) {
         use vibe_renderer::{Camera, Material, Mesh};
 
+        log::debug!("Spawning {} components", components.len());
         for (name, data) in components {
+            log::debug!("  Processing component: {}", name);
             match name.as_str() {
-                "Camera" => {
-                    if let Ok(camera) = data.to_value::<Camera>() {
+                "Camera" => match data.to_value::<Camera>() {
+                    Ok(camera) => {
+                        log::debug!("    Camera deserialized successfully");
                         entity.insert(camera);
-                    } else {
-                        log::warn!("Failed to deserialize Camera component");
                     }
-                }
-                "Material" => {
-                    if let Ok(material) = data.to_value::<Material>() {
+                    Err(e) => {
+                        log::warn!("Failed to deserialize Camera component: {:?}", e);
+                    }
+                },
+                "Material" => match data.to_value::<Material>() {
+                    Ok(material) => {
+                        log::debug!(
+                            "    Material deserialized successfully: {:?}",
+                            material.color
+                        );
                         entity.insert(material);
-                    } else {
-                        log::warn!("Failed to deserialize Material component");
                     }
-                }
-                "Mesh" => {
-                    if let Ok(mesh) = data.to_value::<Mesh>() {
+                    Err(e) => {
+                        log::warn!("Failed to deserialize Material component: {:?}", e);
+                    }
+                },
+                "Mesh" => match data.to_value::<Mesh>() {
+                    Ok(mesh) => {
+                        log::debug!("    Mesh deserialized successfully: {:?}", mesh.source);
                         entity.insert(mesh);
-                    } else {
-                        log::warn!("Failed to deserialize Mesh component");
                     }
-                }
+                    Err(e) => {
+                        log::warn!("Failed to deserialize Mesh component: {:?}", e);
+                    }
+                },
                 _ => {
                     log::debug!("Unknown component type: {}", name);
                 }

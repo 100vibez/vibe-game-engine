@@ -233,7 +233,9 @@ impl UiContext {
         // Sync taffy styles from widgets
         for (handle, widget) in &self.widgets {
             if let Some(&node) = self.taffy_nodes.get(handle) {
-                let _ = self.layout_engine.set_style(node, widget.base().layout.style.clone());
+                let _ = self
+                    .layout_engine
+                    .set_style(node, widget.base().layout.style.clone());
             }
         }
 

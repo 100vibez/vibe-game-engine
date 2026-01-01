@@ -17,6 +17,7 @@ env_logger = "0.11"
 pollster.workspace = true
 log.workspace = true
 wgpu.workspace = true
+winit.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 rand = "0.8"

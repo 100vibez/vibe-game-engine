@@ -488,8 +488,9 @@ impl EditorApp {
 
         match self.gizmo_mode {
             GizmoMode::Translate => {
-                if let Some(new_position) =
-                    render_state.gizmo_renderer.calculate_translate_delta(&ray, camera_pos)
+                if let Some(new_position) = render_state
+                    .gizmo_renderer
+                    .calculate_translate_delta(&ray, camera_pos)
                 {
                     // Update entity position in scene
                     if let Some(scene) = self.state.scene_mut() {
@@ -504,8 +505,9 @@ impl EditorApp {
                 }
             }
             GizmoMode::Rotate => {
-                if let Some(new_rotation) =
-                    render_state.gizmo_renderer.calculate_rotate_delta(&ray, camera_pos)
+                if let Some(new_rotation) = render_state
+                    .gizmo_renderer
+                    .calculate_rotate_delta(&ray, camera_pos)
                 {
                     // Update entity rotation in scene
                     if let Some(scene) = self.state.scene_mut() {
@@ -516,8 +518,9 @@ impl EditorApp {
                 }
             }
             GizmoMode::Scale => {
-                if let Some(new_scale) =
-                    render_state.gizmo_renderer.calculate_scale_delta(&ray, camera_pos)
+                if let Some(new_scale) = render_state
+                    .gizmo_renderer
+                    .calculate_scale_delta(&ray, camera_pos)
                 {
                     // Update entity scale in scene
                     if let Some(scene) = self.state.scene_mut() {
@@ -981,8 +984,7 @@ impl EditorApp {
         if let Some(last_time) = self.last_frame_time {
             let frame_time_ms = last_time.elapsed().as_secs_f32() * 1000.0;
             // Exponential moving average for smooth FPS display
-            self.smoothed_frame_time_ms =
-                self.smoothed_frame_time_ms * 0.9 + frame_time_ms * 0.1;
+            self.smoothed_frame_time_ms = self.smoothed_frame_time_ms * 0.9 + frame_time_ms * 0.1;
         }
         self.last_frame_time = Some(now);
 
@@ -1017,11 +1019,7 @@ impl EditorApp {
         // Update entity count
         if let Some(handle) = self.status_entity_count_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                let entity_count = self
-                    .state
-                    .scene()
-                    .map(|s| s.entities.len())
-                    .unwrap_or(0);
+                let entity_count = self.state.scene().map(|s| s.entities.len()).unwrap_or(0);
                 text.set_text(&format!("Entities: {}", entity_count));
             }
         }
@@ -1031,10 +1029,7 @@ impl EditorApp {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
                 if let Some(viewport) = &self.viewport {
                     let pos = viewport.camera().position();
-                    text.set_text(&format!(
-                        "Cam: ({:.1}, {:.1}, {:.1})",
-                        pos.x, pos.y, pos.z
-                    ));
+                    text.set_text(&format!("Cam: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
                 }
             }
         }
@@ -1111,8 +1106,11 @@ impl EditorApp {
                 .configure(&render_state.device, &render_state.config);
 
             // Recreate depth texture
-            let (depth_texture, depth_view) =
-                RenderState::create_depth_texture(&render_state.device, new_size.width, new_size.height);
+            let (depth_texture, depth_view) = RenderState::create_depth_texture(
+                &render_state.device,
+                new_size.width,
+                new_size.height,
+            );
             render_state.depth_texture = depth_texture;
             render_state.depth_view = depth_view;
 
@@ -1166,11 +1164,12 @@ impl ApplicationHandler for EditorApp {
                 self.resize(size);
             }
 
-            WindowEvent::ScaleFactorChanged {
-                scale_factor,
-                ..
-            } => {
-                log::info!("Scale factor changed: {} -> {}", self.scale_factor, scale_factor);
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                log::info!(
+                    "Scale factor changed: {} -> {}",
+                    self.scale_factor,
+                    scale_factor
+                );
                 self.scale_factor = scale_factor;
 
                 // Get new physical size from the window

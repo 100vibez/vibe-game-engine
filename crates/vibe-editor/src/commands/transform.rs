@@ -212,4 +212,3 @@ impl Command for TransformChangeCommand {
         self
     }
 }
-

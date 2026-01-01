@@ -1,6 +1,7 @@
 //! Scene document format for serialization.
 
 use crate::{EntityData, SceneError};
+use bevy_ecs::prelude::Resource;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
@@ -31,7 +32,7 @@ use uuid::Uuid;
 ///   ]
 /// }
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Resource)]
 pub struct SceneDocument {
     /// Unique identifier for this scene.
     pub id: Uuid,

@@ -175,4 +175,3 @@ impl Command for PasteEntitiesCommand {
         self
     }
 }
-
