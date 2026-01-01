@@ -39,8 +39,8 @@ use vibe_ui::prelude::*;
 use vibe_ui::render::{TextRenderer, UiPipeline};
 
 use crate::commands::{
-    Command, CommandHistory, CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand,
-    TransformChangeCommand,
+    Command, CommandHistory, CreateEntityCommand, DeleteEntityCommand, PasteEntitiesCommand,
+    RenameEntityCommand, TransformChangeCommand,
 };
 use crate::context_menu::{
     process_menu_action, ContextMenuEvent, ContextMenuKind, ContextMenuState,
@@ -882,13 +882,12 @@ impl EditorApp {
                 log::info!("Deleting entity: {:?}", id);
                 self.delete_selected_entity();
             }
-            ContextMenuEvent::CopyEntity(id) => {
-                log::info!("Copying entity: {:?}", id);
-                self.context_menu.set_copied_entity(Some(id));
+            ContextMenuEvent::CopyEntity(_id) => {
+                // Copy all selected entities (not just the one right-clicked)
+                self.copy_selected_entities();
             }
             ContextMenuEvent::PasteEntity => {
-                log::info!("Pasting entity");
-                // TODO: Implement paste
+                self.paste_entities();
             }
             ContextMenuEvent::FocusOnEntity(id) => {
                 log::info!("Focusing on entity: {:?}", id);
@@ -1631,6 +1630,107 @@ impl EditorApp {
         }
     }
 
+    /// Copies the currently selected entities to the clipboard.
+    fn copy_selected_entities(&mut self) {
+        let selection = self.state.selection().to_vec();
+        if selection.is_empty() {
+            log::debug!("No entities selected to copy");
+            return;
+        }
+
+        // Get entity data for all selected entities
+        let Some(scene) = self.state.scene() else {
+            log::warn!("No scene to copy from");
+            return;
+        };
+
+        let entities: Vec<_> = selection
+            .iter()
+            .filter_map(|&id| scene.get_entity(id).cloned())
+            .collect();
+
+        if entities.is_empty() {
+            log::warn!("Selected entities not found in scene");
+            return;
+        }
+
+        // Store in clipboard
+        self.context_menu.set_clipboard(entities.clone());
+
+        if entities.len() == 1 {
+            log::info!("Copied entity '{}'", entities[0].name);
+        } else {
+            log::info!("Copied {} entities", entities.len());
+        }
+    }
+
+    /// Pastes entities from the clipboard.
+    ///
+    /// Creates new entities with new UUIDs and slightly offset positions.
+    fn paste_entities(&mut self) {
+        if !self.context_menu.has_clipboard() {
+            log::debug!("Nothing to paste");
+            return;
+        }
+
+        let clipboard = self.context_menu.clipboard().to_vec();
+
+        // Create new entities with new UUIDs and offset positions
+        let mut new_entities = Vec::new();
+        let mut old_to_new_id: std::collections::HashMap<Uuid, Uuid> = std::collections::HashMap::new();
+
+        // First pass: create new IDs for all entities
+        for entity in &clipboard {
+            let new_id = Uuid::new_v4();
+            old_to_new_id.insert(entity.id, new_id);
+        }
+
+        // Second pass: create new entities with updated IDs and parents
+        for entity in clipboard {
+            let new_id = old_to_new_id[&entity.id];
+
+            // Update parent reference if it was also copied
+            let new_parent = entity.parent.and_then(|old_parent| {
+                old_to_new_id.get(&old_parent).copied()
+            });
+
+            // Offset position slightly so the paste is visible
+            let mut new_transform = entity.transform;
+            new_transform.position.x += 1.0;
+            new_transform.position.z += 1.0;
+
+            let new_entity = vibe_scene::EntityData {
+                id: new_id,
+                name: format!("{} (Copy)", entity.name),
+                parent: new_parent,
+                transform: new_transform,
+                components: entity.components.clone(),
+                enabled: entity.enabled,
+                tags: entity.tags.clone(),
+            };
+
+            new_entities.push(new_entity);
+        }
+
+        // Execute paste command
+        let command = Box::new(PasteEntitiesCommand::new(new_entities.clone()));
+        if self.execute_command(command) {
+            // Select the pasted entities
+            let new_ids: Vec<Uuid> = new_entities.iter().map(|e| e.id).collect();
+            self.state.set_selection(new_ids.clone());
+
+            // Sync UI
+            self.sync_hierarchy_tree();
+            self.sync_inspector_panel();
+
+            if new_entities.len() == 1 {
+                log::info!("Pasted entity '{}'", new_entities[0].name);
+            } else {
+                log::info!("Pasted {} entities", new_entities.len());
+            }
+        }
+    }
+
     /// Handles window resize.
     fn resize(&mut self, new_size: PhysicalSize<u32>) {
         if new_size.width == 0 || new_size.height == 0 {
@@ -1923,6 +2023,16 @@ impl ApplicationHandler for EditorApp {
                             // New Scene: Ctrl+N / Cmd+N
                             WK::KeyN if cmd_or_ctrl => {
                                 self.new_scene();
+                                true
+                            }
+                            // Copy: Ctrl+C / Cmd+C
+                            WK::KeyC if cmd_or_ctrl => {
+                                self.copy_selected_entities();
+                                true
+                            }
+                            // Paste: Ctrl+V / Cmd+V
+                            WK::KeyV if cmd_or_ctrl => {
+                                self.paste_entities();
                                 true
                             }
                             _ => false,

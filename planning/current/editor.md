@@ -31,6 +31,7 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Context menus | Jan 2026 | Right-click menus for viewport and hierarchy |
 | File dialogs | Jan 2026 | Open/Save/Save As with native dialogs (rfd) |
 | Multi-selection | Jan 2026 | Ctrl+click to toggle, Shift+click for range |
+| Copy/paste entities | Jan 2026 | Cmd+C/V with multi-selection support, undo/redo |
 
 ---
 
@@ -47,7 +48,6 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Asset thumbnails 3D | Not started | Mesh preview generation (requires GPU render) |
-| Copy/paste entities | Not started | Clipboard operations |
 
 ### Low Priority
 
@@ -188,4 +188,4 @@ crates/vibe-editor/
 
 ---
 
-*Last Updated: January 2026 - Phase A, B, C complete, Multi-selection added*
+*Last Updated: January 2026 - Phase A, B, C complete, Multi-selection and Copy/Paste added*
