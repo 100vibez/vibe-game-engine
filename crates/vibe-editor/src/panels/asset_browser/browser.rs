@@ -96,6 +96,24 @@ pub struct AssetBrowser {
     /// Cached thumbnail pixel data for image assets (RGBA, 32x32 or 48x48).
     /// Keyed by absolute path. Data is (width, height, rgba_pixels).
     thumbnail_data: HashMap<PathBuf, (u32, u32, Vec<u8>)>,
+    /// Current vertical scroll offset in pixels.
+    scroll_offset: f32,
+    /// Whether the vertical scrollbar is being dragged.
+    dragging_scrollbar: bool,
+    /// Y position when vertical scrollbar drag started.
+    drag_start_y: f32,
+    /// Vertical scroll offset when drag started.
+    drag_start_scroll: f32,
+    /// Current horizontal scroll offset in pixels.
+    scroll_offset_x: f32,
+    /// Whether the horizontal scrollbar is being dragged.
+    dragging_hscrollbar: bool,
+    /// X position when horizontal scrollbar drag started.
+    drag_start_x: f32,
+    /// Horizontal scroll offset when drag started.
+    drag_start_hscroll: f32,
+    /// Estimated maximum content width (updated during drawing).
+    max_content_width: f32,
 }
 
 impl AssetBrowser {
@@ -105,6 +123,14 @@ impl AssetBrowser {
     const FILTER_ROW_HEIGHT: f32 = 26.0;
     /// Padding around UI elements.
     const PADDING: f32 = 4.0;
+    /// Scrollbar width/height in pixels.
+    const SCROLLBAR_SIZE: f32 = 12.0;
+    /// Minimum scrollbar thumb size.
+    const MIN_THUMB_SIZE: f32 = 20.0;
+    /// Scroll speed multiplier for mouse wheel.
+    const SCROLL_SPEED: f32 = 30.0;
+    /// Default content width estimate (for horizontal scroll).
+    const DEFAULT_CONTENT_WIDTH: f32 = 400.0;
 
     /// Creates a new asset browser with the given root path.
     pub fn new(root_path: impl Into<PathBuf>) -> Self {
@@ -146,6 +172,15 @@ impl AssetBrowser {
             mouse_down_asset: None,
             show_thumbnails: true,
             thumbnail_data: HashMap::new(),
+            scroll_offset: 0.0,
+            dragging_scrollbar: false,
+            drag_start_y: 0.0,
+            drag_start_scroll: 0.0,
+            scroll_offset_x: 0.0,
+            dragging_hscrollbar: false,
+            drag_start_x: 0.0,
+            drag_start_hscroll: 0.0,
+            max_content_width: Self::DEFAULT_CONTENT_WIDTH,
         };
 
         // Initial scan
@@ -236,6 +271,22 @@ impl AssetBrowser {
     /// Clears all cached thumbnail data.
     pub fn clear_thumbnails(&mut self) {
         self.thumbnail_data.clear();
+    }
+
+    /// Returns paths of image assets that need thumbnails.
+    ///
+    /// This returns all image assets (PNG, JPG, etc.) in the browser
+    /// that don't already have thumbnail data cached.
+    pub fn get_image_paths_needing_thumbnails(&self) -> Vec<PathBuf> {
+        self.flat_assets
+            .iter()
+            .filter(|asset| {
+                // Only image types need thumbnails
+                matches!(asset.asset_type, AssetType::Png | AssetType::Jpg)
+                    && !self.thumbnail_data.contains_key(&asset.path)
+            })
+            .map(|asset| asset.path.clone())
+            .collect()
     }
 
     /// Returns the currently selected asset path.
@@ -723,15 +774,261 @@ impl AssetBrowser {
         )
     }
 
-    /// Calculates the content area rectangle (below header).
+    /// Calculates the content area rectangle (below header, excluding scrollbars).
     fn content_rect(&self) -> Rect {
         let rect = self.base.rect;
+        // Use raw dimensions to avoid circular dependency
+        let (needs_vscroll, needs_hscroll) = self.scrollbar_visibility();
+        let vscroll_width = if needs_vscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        let hscroll_height = if needs_hscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
         Rect::new(
             rect.x,
             rect.y + self.header_height,
-            rect.width,
-            rect.height - self.header_height,
+            rect.width - vscroll_width,
+            rect.height - self.header_height - hscroll_height,
         )
+    }
+
+    /// Determines scrollbar visibility without circular dependency.
+    /// Returns (needs_vertical, needs_horizontal).
+    fn scrollbar_visibility(&self) -> (bool, bool) {
+        let rect = self.base.rect;
+        let available_height = rect.height - self.header_height;
+        let available_width = rect.width;
+
+        // Calculate content dimensions
+        let content_h = self.content_height();
+        let content_w = self.raw_content_width();
+
+        // First pass: check without any scrollbars
+        let needs_vscroll_base = content_h > available_height;
+        let needs_hscroll_base = content_w > available_width;
+
+        // Second pass: if one scrollbar is needed, check if the other is needed
+        let needs_vscroll = if needs_hscroll_base {
+            content_h > (available_height - Self::SCROLLBAR_SIZE)
+        } else {
+            needs_vscroll_base
+        };
+
+        let needs_hscroll = if needs_vscroll {
+            content_w > (available_width - Self::SCROLLBAR_SIZE)
+        } else {
+            needs_hscroll_base
+        };
+
+        (needs_vscroll, needs_hscroll)
+    }
+
+    /// Returns the visible height for content (excluding header and horizontal scrollbar).
+    fn visible_height(&self) -> f32 {
+        let (_, needs_hscroll) = self.scrollbar_visibility();
+        let hscroll_height = if needs_hscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        (self.base.rect.height - self.header_height - hscroll_height).max(0.0)
+    }
+
+    /// Returns the visible width for content (excluding vertical scrollbar).
+    fn visible_width(&self) -> f32 {
+        let (needs_vscroll, _) = self.scrollbar_visibility();
+        let vscroll_width = if needs_vscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        (self.base.rect.width - vscroll_width).max(0.0)
+    }
+
+    /// Returns the total content height based on visible rows.
+    fn content_height(&self) -> f32 {
+        let row_count = if self.is_filtering() {
+            self.filtered_results.len()
+        } else {
+            self.count_visible_rows()
+        };
+        row_count as f32 * self.row_height
+    }
+
+    /// Returns the maximum scroll offset.
+    fn max_scroll(&self) -> f32 {
+        (self.content_height() - self.visible_height()).max(0.0)
+    }
+
+    /// Clamps the scroll offset to valid range.
+    fn clamp_scroll(&mut self) {
+        self.scroll_offset = self.scroll_offset.clamp(0.0, self.max_scroll());
+    }
+
+    /// Returns whether a vertical scrollbar is needed.
+    fn needs_scrollbar(&self) -> bool {
+        self.scrollbar_visibility().0
+    }
+
+    /// Returns the scrollbar track rectangle.
+    fn scrollbar_track_rect(&self) -> Rect {
+        let rect = self.base.rect;
+        Rect::new(
+            rect.x + rect.width - Self::SCROLLBAR_SIZE,
+            rect.y + self.header_height,
+            Self::SCROLLBAR_SIZE,
+            self.visible_height(),
+        )
+    }
+
+    /// Returns the scrollbar thumb rectangle.
+    fn scrollbar_thumb_rect(&self) -> Rect {
+        let track = self.scrollbar_track_rect();
+        let visible_height = self.visible_height();
+        let content_height = self.content_height().max(1.0);
+
+        // Calculate thumb size proportional to visible/content ratio
+        let thumb_ratio = (visible_height / content_height).min(1.0);
+        let thumb_height = (thumb_ratio * track.height).max(Self::MIN_THUMB_SIZE);
+
+        // Calculate thumb position
+        let max_scroll = self.max_scroll();
+        let scroll_ratio = if max_scroll > 0.0 {
+            self.scroll_offset / max_scroll
+        } else {
+            0.0
+        };
+        let thumb_travel = track.height - thumb_height;
+        let thumb_y = track.y + scroll_ratio * thumb_travel;
+
+        Rect::new(track.x, thumb_y, track.width, thumb_height)
+    }
+
+    /// Handles vertical scrollbar thumb dragging.
+    fn handle_scrollbar_drag(&mut self, mouse_y: f32) {
+        let track = self.scrollbar_track_rect();
+        let thumb_height = self.scrollbar_thumb_rect().height;
+        let thumb_travel = track.height - thumb_height;
+
+        if thumb_travel > 0.0 {
+            let delta_y = mouse_y - self.drag_start_y;
+            let scroll_per_pixel = self.max_scroll() / thumb_travel;
+            self.scroll_offset = self.drag_start_scroll + delta_y * scroll_per_pixel;
+            self.clamp_scroll();
+        }
+    }
+
+    // =========================================================================
+    // Horizontal Scroll Methods
+    // =========================================================================
+
+    /// Returns the raw content width without considering scrollbar visibility.
+    /// Used by scrollbar_visibility to avoid circular dependency.
+    fn raw_content_width(&self) -> f32 {
+        // Estimate char width for font size 12
+        let char_width = 7.0;
+        let icon_space = 24.0; // icon + padding
+
+        if self.is_filtering() {
+            // For filtered view, use longest relative path
+            let max_len = self
+                .filtered_results
+                .iter()
+                .filter_map(|&idx| self.flat_assets.get(idx))
+                .map(|a| a.relative_path.len())
+                .max()
+                .unwrap_or(20);
+            icon_space + (max_len as f32 * char_width) + 20.0
+        } else {
+            // For tree view, calculate based on max depth and name length
+            fn calc_max_width(
+                entries: &[AssetEntry],
+                depth: usize,
+                indent: f32,
+                char_width: f32,
+            ) -> f32 {
+                let mut max_w = 0.0f32;
+                for entry in entries {
+                    let indent_width = depth as f32 * indent;
+                    let name_width = entry.name.len() as f32 * char_width;
+                    let row_width = indent_width + 24.0 + name_width + 20.0; // icon + padding
+                    max_w = max_w.max(row_width);
+
+                    if entry.expanded && !entry.children.is_empty() {
+                        let child_max =
+                            calc_max_width(&entry.children, depth + 1, indent, char_width);
+                        max_w = max_w.max(child_max);
+                    }
+                }
+                max_w
+            }
+            calc_max_width(&self.entries, 0, self.indent, char_width).max(100.0)
+        }
+    }
+
+    /// Returns the estimated content width based on actual content.
+    fn content_width(&self) -> f32 {
+        self.raw_content_width()
+    }
+
+    /// Returns the maximum horizontal scroll offset.
+    fn max_hscroll(&self) -> f32 {
+        (self.content_width() - self.visible_width()).max(0.0)
+    }
+
+    /// Clamps the horizontal scroll offset to valid range.
+    fn clamp_hscroll(&mut self) {
+        self.scroll_offset_x = self.scroll_offset_x.clamp(0.0, self.max_hscroll());
+    }
+
+    /// Returns whether a horizontal scrollbar is needed.
+    fn needs_hscrollbar(&self) -> bool {
+        self.scrollbar_visibility().1
+    }
+
+    /// Returns the horizontal scrollbar track rectangle.
+    fn hscrollbar_track_rect(&self) -> Rect {
+        let rect = self.base.rect;
+        let vscroll_width = if self.needs_scrollbar() { Self::SCROLLBAR_SIZE } else { 0.0 };
+        Rect::new(
+            rect.x,
+            rect.y + rect.height - Self::SCROLLBAR_SIZE,
+            rect.width - vscroll_width,
+            Self::SCROLLBAR_SIZE,
+        )
+    }
+
+    /// Returns the horizontal scrollbar thumb rectangle.
+    fn hscrollbar_thumb_rect(&self) -> Rect {
+        let track = self.hscrollbar_track_rect();
+        let visible_width = self.visible_width();
+        let content_width = self.content_width().max(1.0);
+
+        // Calculate thumb size proportional to visible/content ratio
+        let thumb_ratio = (visible_width / content_width).min(1.0);
+        let thumb_width = (thumb_ratio * track.width).max(Self::MIN_THUMB_SIZE);
+
+        // Calculate thumb position
+        let max_hscroll = self.max_hscroll();
+        let scroll_ratio = if max_hscroll > 0.0 {
+            self.scroll_offset_x / max_hscroll
+        } else {
+            0.0
+        };
+        let thumb_travel = track.width - thumb_width;
+        let thumb_x = track.x + scroll_ratio * thumb_travel;
+
+        Rect::new(thumb_x, track.y, thumb_width, track.height)
+    }
+
+    /// Handles horizontal scrollbar thumb dragging.
+    fn handle_hscrollbar_drag(&mut self, mouse_x: f32) {
+        let track = self.hscrollbar_track_rect();
+        let thumb_width = self.hscrollbar_thumb_rect().width;
+        let thumb_travel = track.width - thumb_width;
+
+        if thumb_travel > 0.0 {
+            let delta_x = mouse_x - self.drag_start_x;
+            let scroll_per_pixel = self.max_hscroll() / thumb_travel;
+            self.scroll_offset_x = self.drag_start_hscroll + delta_x * scroll_per_pixel;
+            self.clamp_hscroll();
+        }
+    }
+
+    /// Updates the estimated content width based on the widest content.
+    fn update_content_width(&mut self, width: f32) {
+        if width > self.max_content_width {
+            self.max_content_width = width;
+        }
     }
 
     /// Inserts a character into the search query at the cursor position.
@@ -947,6 +1244,18 @@ impl Widget for AssetBrowser {
                     }
                 }
 
+                // Handle vertical scrollbar drag
+                if self.dragging_scrollbar {
+                    self.handle_scrollbar_drag(position.y);
+                    return EventResponse::Handled;
+                }
+
+                // Handle horizontal scrollbar drag
+                if self.dragging_hscrollbar {
+                    self.handle_hscrollbar_drag(position.x);
+                    return EventResponse::Handled;
+                }
+
                 let rect = self.base.rect;
                 if !rect.contains(*position) {
                     self.hovered = None;
@@ -975,9 +1284,18 @@ impl Widget for AssetBrowser {
                 // Check content area hover
                 let content_rect = self.content_rect();
                 if content_rect.contains(*position) {
-                    let local_y = position.y - content_rect.y;
+                    let local_y = position.y - content_rect.y + self.scroll_offset;
                     let row = (local_y / self.row_height).floor() as usize;
-                    self.hovered = Some(row);
+                    let max_rows = if self.is_filtering() {
+                        self.filtered_results.len()
+                    } else {
+                        self.count_visible_rows()
+                    };
+                    if row < max_rows {
+                        self.hovered = Some(row);
+                    } else {
+                        self.hovered = None;
+                    }
                 } else {
                     self.hovered = None;
                 }
@@ -1018,6 +1336,56 @@ impl Widget for AssetBrowser {
                     }
                 }
 
+                // Check if clicked on vertical scrollbar
+                if self.needs_scrollbar() {
+                    let thumb = self.scrollbar_thumb_rect();
+                    if thumb.contains(*position) {
+                        // Start scrollbar drag
+                        self.dragging_scrollbar = true;
+                        self.drag_start_y = position.y;
+                        self.drag_start_scroll = self.scroll_offset;
+                        return EventResponse::Handled;
+                    }
+
+                    // Check track click (page scroll)
+                    let track = self.scrollbar_track_rect();
+                    if track.contains(*position) {
+                        let visible_height = self.visible_height();
+                        if position.y < thumb.y {
+                            self.scroll_offset -= visible_height;
+                        } else {
+                            self.scroll_offset += visible_height;
+                        }
+                        self.clamp_scroll();
+                        return EventResponse::Handled;
+                    }
+                }
+
+                // Check if clicked on horizontal scrollbar
+                if self.needs_hscrollbar() {
+                    let thumb = self.hscrollbar_thumb_rect();
+                    if thumb.contains(*position) {
+                        // Start horizontal scrollbar drag
+                        self.dragging_hscrollbar = true;
+                        self.drag_start_x = position.x;
+                        self.drag_start_hscroll = self.scroll_offset_x;
+                        return EventResponse::Handled;
+                    }
+
+                    // Check track click (page scroll)
+                    let track = self.hscrollbar_track_rect();
+                    if track.contains(*position) {
+                        let visible_width = self.visible_width();
+                        if position.x < thumb.x {
+                            self.scroll_offset_x -= visible_width;
+                        } else {
+                            self.scroll_offset_x += visible_width;
+                        }
+                        self.clamp_hscroll();
+                        return EventResponse::Handled;
+                    }
+                }
+
                 // Check if clicked in content area
                 let content_rect = self.content_rect();
                 if !content_rect.contains(*position) {
@@ -1025,7 +1393,7 @@ impl Widget for AssetBrowser {
                 }
 
                 let local_x = position.x - content_rect.x;
-                let local_y = position.y - content_rect.y;
+                let local_y = position.y - content_rect.y + self.scroll_offset;
 
                 if self.is_filtering() {
                     // Handle click in filtered flat list
@@ -1155,6 +1523,18 @@ impl Widget for AssetBrowser {
                 position,
                 ..
             } => {
+                // Handle vertical scrollbar release
+                if self.dragging_scrollbar {
+                    self.dragging_scrollbar = false;
+                    return EventResponse::Handled;
+                }
+
+                // Handle horizontal scrollbar release
+                if self.dragging_hscrollbar {
+                    self.dragging_hscrollbar = false;
+                    return EventResponse::Handled;
+                }
+
                 // Handle drag completion
                 if let Some(ref drag) = self.drag_state {
                     if drag.drag_active {
@@ -1174,12 +1554,54 @@ impl Widget for AssetBrowser {
                 EventResponse::Handled
             }
 
+            UiEvent::MouseWheel { delta, position } => {
+                let rect = self.base.rect;
+                if !rect.contains(*position) {
+                    return EventResponse::Ignored;
+                }
+
+                // Only scroll in content area or scrollbar tracks
+                let content_rect = self.content_rect();
+                let vscrollbar_area = if self.needs_scrollbar() {
+                    Some(self.scrollbar_track_rect())
+                } else {
+                    None
+                };
+                let hscrollbar_area = if self.needs_hscrollbar() {
+                    Some(self.hscrollbar_track_rect())
+                } else {
+                    None
+                };
+
+                let in_scroll_area = content_rect.contains(*position)
+                    || vscrollbar_area.map_or(false, |r| r.contains(*position))
+                    || hscrollbar_area.map_or(false, |r| r.contains(*position));
+
+                if in_scroll_area {
+                    // Vertical scroll
+                    if delta.y.abs() > 0.01 {
+                        self.scroll_offset -= delta.y * Self::SCROLL_SPEED;
+                        self.clamp_scroll();
+                    }
+                    // Horizontal scroll (shift+scroll or trackpad horizontal)
+                    if delta.x.abs() > 0.01 {
+                        self.scroll_offset_x -= delta.x * Self::SCROLL_SPEED;
+                        self.clamp_hscroll();
+                    }
+                    return EventResponse::Handled;
+                }
+
+                EventResponse::Ignored
+            }
+
             UiEvent::FocusLost => {
                 self.hovered = None;
                 self.filter_hovered = None;
                 self.search_hovered = false;
                 self.clear_hovered = false;
                 self.search_focused = false;
+                self.dragging_scrollbar = false;
+                self.dragging_hscrollbar = false;
                 self.cancel_drag();
                 EventResponse::Handled
             }
@@ -1326,11 +1748,24 @@ impl Widget for AssetBrowser {
         // =========================================================================
         let content_rect = self.content_rect();
 
+        // Clip content to prevent overflow
+        ctx.push_clip(content_rect);
+
+        // Horizontal scroll offset for content
+        let hscroll = self.scroll_offset_x;
+
         if self.is_filtering() {
-            // Draw flat filtered results
-            for (row_idx, &asset_idx) in self.filtered_results.iter().enumerate() {
+            // Calculate visible range for efficiency
+            let first_visible = (self.scroll_offset / self.row_height).floor() as usize;
+            let visible_count = ((content_rect.height / self.row_height).ceil() as usize) + 1;
+            let last_visible = (first_visible + visible_count).min(self.filtered_results.len());
+
+            // Draw flat filtered results (only visible rows)
+            for row_idx in first_visible..last_visible {
+                let asset_idx = self.filtered_results[row_idx];
                 if let Some(asset) = self.flat_assets.get(asset_idx) {
-                    let row_y = content_rect.y + (row_idx as f32 * self.row_height);
+                    let row_y =
+                        content_rect.y + (row_idx as f32 * self.row_height) - self.scroll_offset;
                     let row_rect =
                         Rect::new(content_rect.x, row_y, content_rect.width, self.row_height);
 
@@ -1341,8 +1776,8 @@ impl Widget for AssetBrowser {
                         ctx.rect(row_rect, hover_color);
                     }
 
-                    // Draw icon or thumbnail
-                    let icon_x = content_rect.x + Self::PADDING;
+                    // Draw icon or thumbnail (apply horizontal scroll)
+                    let icon_x = content_rect.x + Self::PADDING - hscroll;
                     let icon_y = row_y + (self.row_height - font_size) * 0.5;
 
                     // Check if we should draw a thumbnail for this image asset
@@ -1463,89 +1898,104 @@ impl Widget for AssetBrowser {
                 selection_color: Color,
                 hover_color: Color,
                 font_size: f32,
+                scroll_offset: f32,
+                hscroll_offset: f32,
             ) {
                 let theme = ctx.theme;
 
                 for entry in entries {
+                    // Calculate row position with scroll offset
+                    let row_y = content_rect.y + *y_offset - scroll_offset;
                     let row_rect = Rect::new(
                         content_rect.x,
-                        content_rect.y + *y_offset,
+                        row_y,
                         content_rect.width,
                         browser.row_height,
                     );
 
-                    // Draw selection/hover background
-                    if browser.selected.as_ref() == Some(&entry.path) {
-                        ctx.rect(row_rect, selection_color);
-                    } else if browser.hovered == Some(*visible_row) {
-                        ctx.rect(row_rect, hover_color);
-                    }
+                    // Only draw if row is visible (within content bounds)
+                    let is_visible = row_y + browser.row_height > content_rect.y
+                        && row_y < content_rect.y + content_rect.height;
 
-                    let indent_x = content_rect.x + (depth as f32 * browser.indent);
+                    if is_visible {
+                        // Draw selection/hover background
+                        if browser.selected.as_ref() == Some(&entry.path) {
+                            ctx.rect(row_rect, selection_color);
+                        } else if browser.hovered == Some(*visible_row) {
+                            ctx.rect(row_rect, hover_color);
+                        }
 
-                    // Draw expand/collapse arrow for folders with children
-                    if entry.is_folder() && entry.has_children() {
-                        let arrow = if entry.expanded {
-                            "\u{25BC}"
-                        } else {
-                            "\u{25B6}"
-                        };
-                        let arrow_x = indent_x + browser.indent * 0.25;
-                        let arrow_y = row_rect.y + (browser.row_height - font_size) * 0.5;
-                        ctx.text(
-                            arrow,
-                            Vec2::new(arrow_x, arrow_y),
-                            font_size * 0.8,
-                            theme.foreground_secondary,
-                        );
-                    }
+                        // Apply horizontal scroll to x positions
+                        let indent_x =
+                            content_rect.x + (depth as f32 * browser.indent) - hscroll_offset;
 
-                    // Draw icon and label
-                    let label_x = indent_x + browser.indent;
-                    let label_y = row_rect.y + (browser.row_height - font_size) * 0.5;
+                        // Draw expand/collapse arrow for folders with children
+                        if entry.is_folder() && entry.has_children() {
+                            let arrow = if entry.expanded {
+                                "\u{25BC}"
+                            } else {
+                                "\u{25B6}"
+                            };
+                            let arrow_x = indent_x + browser.indent * 0.25;
+                            let arrow_y = row_rect.y + (browser.row_height - font_size) * 0.5;
+                            ctx.text(
+                                arrow,
+                                Vec2::new(arrow_x, arrow_y),
+                                font_size * 0.8,
+                                theme.foreground_secondary,
+                            );
+                        }
 
-                    // Check if we should draw a thumbnail for this image asset
-                    let is_image = matches!(entry.asset_type, AssetType::Png | AssetType::Jpg);
-                    let thumbnail_drawn = if browser.show_thumbnails && is_image {
-                        if let Some((width, height, data)) = browser.thumbnail_data.get(&entry.path)
-                        {
-                            // Draw a colored rectangle representing the thumbnail
-                            let thumb_size = font_size;
-                            let thumb_rect = Rect::new(label_x, label_y, thumb_size, thumb_size);
-                            // Calculate average color from thumbnail data
-                            let avg_color =
-                                AssetBrowser::average_color_from_rgba(data, *width, *height);
-                            ctx.rect(thumb_rect, avg_color);
-                            // Draw a border around the thumbnail
-                            ctx.rect_outline(thumb_rect, theme.border, 1.0);
-                            true
+                        // Draw icon and label
+                        let label_x = indent_x + browser.indent;
+                        let label_y = row_rect.y + (browser.row_height - font_size) * 0.5;
+
+                        // Check if we should draw a thumbnail for this image asset
+                        let is_image = matches!(entry.asset_type, AssetType::Png | AssetType::Jpg);
+                        let thumbnail_drawn = if browser.show_thumbnails && is_image {
+                            if let Some((width, height, data)) =
+                                browser.thumbnail_data.get(&entry.path)
+                            {
+                                // Draw a colored rectangle representing the thumbnail
+                                let thumb_size = font_size;
+                                let thumb_rect =
+                                    Rect::new(label_x, label_y, thumb_size, thumb_size);
+                                // Calculate average color from thumbnail data
+                                let avg_color =
+                                    AssetBrowser::average_color_from_rgba(data, *width, *height);
+                                ctx.rect(thumb_rect, avg_color);
+                                // Draw a border around the thumbnail
+                                ctx.rect_outline(thumb_rect, theme.border, 1.0);
+                                true
+                            } else {
+                                false
+                            }
                         } else {
                             false
-                        }
-                    } else {
-                        false
-                    };
+                        };
 
-                    // Draw icon if thumbnail was not drawn
-                    if !thumbnail_drawn {
-                        let icon = entry.asset_type.icon();
+                        // Draw icon if thumbnail was not drawn
+                        if !thumbnail_drawn {
+                            let icon = entry.asset_type.icon();
+                            ctx.text(
+                                icon,
+                                Vec2::new(label_x, label_y),
+                                font_size,
+                                theme.foreground_secondary,
+                            );
+                        }
+
+                        // Draw name
+                        let name_x = label_x + font_size * 1.5;
                         ctx.text(
-                            icon,
-                            Vec2::new(label_x, label_y),
+                            &entry.name,
+                            Vec2::new(name_x, label_y),
                             font_size,
-                            theme.foreground_secondary,
+                            text_color,
                         );
                     }
 
-                    // Draw name
-                    let name_x = label_x + font_size * 1.5;
-                    ctx.text(
-                        &entry.name,
-                        Vec2::new(name_x, label_y),
-                        font_size,
-                        text_color,
-                    );
-
+                    // Always update row tracking (even for non-visible rows)
                     *y_offset += browser.row_height;
                     *visible_row += 1;
 
@@ -1563,6 +2013,8 @@ impl Widget for AssetBrowser {
                             selection_color,
                             hover_color,
                             font_size,
+                            scroll_offset,
+                            hscroll_offset,
                         );
                     }
                 }
@@ -1580,7 +2032,66 @@ impl Widget for AssetBrowser {
                 selection_color,
                 hover_color,
                 font_size,
+                self.scroll_offset,
+                hscroll,
             );
+        }
+
+        // End content clipping
+        ctx.pop_clip();
+
+        // =========================================================================
+        // Draw Vertical Scrollbar
+        // =========================================================================
+        if self.needs_scrollbar() {
+            let track = self.scrollbar_track_rect();
+            let thumb = self.scrollbar_thumb_rect();
+
+            // Track background
+            ctx.rounded_rect(track, theme.background, theme.border_radius_small);
+
+            // Thumb
+            let thumb_color = if self.dragging_scrollbar {
+                theme.foreground
+            } else {
+                theme.border
+            };
+
+            // Inset thumb slightly for visual appeal
+            let thumb_inset = Rect::new(
+                thumb.x + 2.0,
+                thumb.y + 2.0,
+                thumb.width - 4.0,
+                thumb.height - 4.0,
+            );
+            ctx.rounded_rect(thumb_inset, thumb_color, theme.border_radius_small);
+        }
+
+        // =========================================================================
+        // Draw Horizontal Scrollbar
+        // =========================================================================
+        if self.needs_hscrollbar() {
+            let track = self.hscrollbar_track_rect();
+            let thumb = self.hscrollbar_thumb_rect();
+
+            // Track background
+            ctx.rounded_rect(track, theme.background, theme.border_radius_small);
+
+            // Thumb
+            let thumb_color = if self.dragging_hscrollbar {
+                theme.foreground
+            } else {
+                theme.border
+            };
+
+            // Inset thumb slightly for visual appeal
+            let thumb_inset = Rect::new(
+                thumb.x + 2.0,
+                thumb.y + 2.0,
+                thumb.width - 4.0,
+                thumb.height - 4.0,
+            );
+            ctx.rounded_rect(thumb_inset, thumb_color, theme.border_radius_small);
         }
     }
 }

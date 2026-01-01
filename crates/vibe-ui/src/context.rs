@@ -469,6 +469,14 @@ impl UiContext {
         &self.draw_list
     }
 
+    /// Returns a mutable reference to the draw list.
+    ///
+    /// This can be used to add overlay draw commands after the main UI
+    /// has been drawn, such as drag-and-drop previews.
+    pub fn draw_list_mut(&mut self) -> &mut DrawList {
+        &mut self.draw_list
+    }
+
     /// Returns the current UI size.
     pub fn size(&self) -> Size {
         self.size

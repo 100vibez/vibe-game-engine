@@ -7,6 +7,7 @@ use glyphon::{
 use wgpu::{Device, MultisampleState, Queue, RenderPass, TextureFormat};
 
 use crate::draw::{DrawCommand, DrawList};
+use crate::widget::Rect;
 
 /// Text renderer using glyphon.
 pub struct TextRenderer {
@@ -45,6 +46,8 @@ struct TextBufferEntry {
     top: f32,
     scale: f32,
     color: Color,
+    /// Clip rectangle for this text (None = no clipping).
+    clip_rect: Option<Rect>,
 }
 
 impl TextRenderer {
@@ -104,15 +107,30 @@ impl TextRenderer {
             },
         );
 
+        // Track current clip rect
+        let mut clip_stack: Vec<Rect> = Vec::new();
+
         // Process text commands from draw list
         for command in &draw_list.commands {
-            if let DrawCommand::Text {
-                text,
-                position,
-                font_size,
-                color,
-            } = command
-            {
+            match command {
+                DrawCommand::PushClip(rect) => {
+                    // Intersect with current clip if any
+                    let clipped = if let Some(current) = clip_stack.last() {
+                        current.intersection(rect).unwrap_or(*rect)
+                    } else {
+                        *rect
+                    };
+                    clip_stack.push(clipped);
+                }
+                DrawCommand::PopClip => {
+                    clip_stack.pop();
+                }
+                DrawCommand::Text {
+                    text,
+                    position,
+                    font_size,
+                    color,
+                } => {
                 // Scale font size for HiDPI displays
                 let scaled_font_size = *font_size * self.scale_factor;
 
@@ -168,27 +186,46 @@ impl TextRenderer {
                     top: (position.y * self.scale_factor) - baseline_offset,
                     scale: 1.0,
                     color: glyphon_color,
+                    clip_rect: clip_stack.last().copied(),
                 });
+                }
+                // Ignore other draw commands
+                _ => {}
             }
         }
 
         // Build text areas from buffers
+        let scale = self.scale_factor;
+        let screen_size = self.screen_size;
         let text_areas: Vec<TextArea> = self
             .buffers
             .iter()
-            .map(|entry| TextArea {
-                buffer: &entry.buffer,
-                left: entry.left,
-                top: entry.top,
-                scale: entry.scale,
-                bounds: TextBounds {
-                    left: 0,
-                    top: 0,
-                    right: self.screen_size.0 as i32,
-                    bottom: self.screen_size.1 as i32,
-                },
-                default_color: entry.color,
-                custom_glyphs: &[],
+            .map(|entry| {
+                // Calculate bounds from clip rect or use full screen
+                let bounds = if let Some(clip) = &entry.clip_rect {
+                    TextBounds {
+                        left: (clip.x * scale) as i32,
+                        top: (clip.y * scale) as i32,
+                        right: ((clip.x + clip.width) * scale) as i32,
+                        bottom: ((clip.y + clip.height) * scale) as i32,
+                    }
+                } else {
+                    TextBounds {
+                        left: 0,
+                        top: 0,
+                        right: screen_size.0 as i32,
+                        bottom: screen_size.1 as i32,
+                    }
+                };
+                TextArea {
+                    buffer: &entry.buffer,
+                    left: entry.left,
+                    top: entry.top,
+                    scale: entry.scale,
+                    bounds,
+                    default_color: entry.color,
+                    custom_glyphs: &[],
+                }
             })
             .collect();
 

@@ -6,12 +6,17 @@
 //! - Event handling for panel widgets
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use uuid::Uuid;
 use vibe_ui::prelude::*;
+use vibe_ui::theme::Color;
+use vibe_ui::widget::Rect;
 use vibe_ui::widgets::{PropertyEvent, TreeEvent};
 
+use crate::commands::{AddAssetToSceneCommand, DroppedAssetKind};
 use crate::gizmo::GizmoMode;
-use crate::panels::{AssetBrowser, AssetBrowserEvent, ConsolePanel, ConsolePanelEvent};
+use crate::panels::{AssetBrowser, AssetBrowserEvent, AssetType, ConsolePanel, ConsolePanelEvent};
+use crate::picking;
 
 use super::EditorApp;
 
@@ -548,7 +553,8 @@ impl EditorApp {
                         asset_type,
                         position
                     );
-                    // TODO: Check if dropped on viewport and create entity
+                    // Check if dropped on viewport and create entity
+                    self.handle_asset_drop_on_viewport(path, asset_type, position);
                 }
                 AssetBrowserEvent::DragCancelled => {
                     log::debug!("Asset drag cancelled");
@@ -559,9 +565,269 @@ impl EditorApp {
 
     /// Polls the thumbnail cache for background thumbnail loading.
     ///
-    /// This should be called each frame to process completed thumbnail generations.
+    /// This should be called each frame to process completed thumbnail generations
+    /// and transfer ready thumbnails to the asset browser widget.
     pub(crate) fn poll_thumbnail_cache(&mut self) {
-        // Poll for ready thumbnails (updates internal cache)
-        self.thumbnail_cache.poll();
+        let asset_browser_handle = match self.asset_browser {
+            Some(handle) => handle,
+            None => return,
+        };
+
+        // First, request thumbnails for any images that need them
+        let paths_needing_thumbnails =
+            if let Some(browser) = self.ui.get::<AssetBrowser>(asset_browser_handle) {
+                browser.get_image_paths_needing_thumbnails()
+            } else {
+                Vec::new()
+            };
+
+        for path in paths_needing_thumbnails {
+            self.thumbnail_cache.request_thumbnail(&path);
+        }
+
+        // Poll for ready thumbnails and collect them
+        let ready_thumbnails = self.thumbnail_cache.poll();
+
+        // Transfer ready thumbnails to the asset browser widget
+        if !ready_thumbnails.is_empty() {
+            if let Some(browser) = self.ui.get_mut::<AssetBrowser>(asset_browser_handle) {
+                for (path, entry) in ready_thumbnails {
+                    if entry.status == crate::thumbnails::ThumbnailStatus::Ready {
+                        browser.set_thumbnail(path, entry.width, entry.height, entry.texture_data);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Handles an asset being dropped on the viewport.
+    ///
+    /// Behavior by asset type:
+    /// - Scene files: Loads the scene (replaces current scene)
+    /// - GLTF/GLB: Creates entity with Mesh component (placeholder until mesh loading)
+    /// - PNG/JPG: Not supported for 3D viewport drops
+    fn handle_asset_drop_on_viewport(
+        &mut self,
+        path: PathBuf,
+        asset_type: AssetType,
+        screen_position: glam::Vec2,
+    ) {
+        // Check if drop position is within the viewport
+        if !self.is_point_in_viewport(screen_position) {
+            log::debug!("Asset dropped outside viewport, ignoring");
+            return;
+        }
+
+        match asset_type {
+            // Scene files: Load the scene
+            AssetType::VibeScene => {
+                let path_str = path.to_string_lossy().to_string();
+                log::info!("Loading scene from drop: {}", path_str);
+                if let Err(e) = self.state.open_scene(&path_str) {
+                    log::error!("Failed to load scene: {}", e);
+                } else {
+                    log::info!("Scene loaded: {}", path_str);
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                }
+            }
+
+            // 3D meshes: Create entity (placeholder for now)
+            AssetType::Gltf | AssetType::Glb => {
+                // Check if we have an active scene
+                if self.state.scene().is_none() {
+                    log::warn!("Cannot drop mesh: no scene loaded. Press 'T' or drop a scene file first.");
+                    return;
+                }
+
+                let world_position = self.screen_to_world_position(screen_position);
+                log::info!("Dropping mesh {:?} at {:?}", path, world_position);
+
+                let command = Box::new(AddAssetToSceneCommand::new(
+                    path.clone(),
+                    DroppedAssetKind::Mesh,
+                    world_position,
+                ));
+
+                if self.execute_command(command) {
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                    log::info!("Created mesh entity from: {:?}", path);
+                } else {
+                    log::error!("Failed to create mesh entity from: {:?}", path);
+                }
+            }
+
+            // Textures: Not useful in 3D viewport
+            AssetType::Png | AssetType::Jpg => {
+                log::debug!("Texture drops not supported in 3D viewport");
+            }
+
+            // Other types: Not droppable
+            _ => {
+                log::debug!("Asset type {:?} cannot be dropped to viewport", asset_type);
+            }
+        }
+    }
+
+    /// Converts a screen position to a world position for entity placement.
+    ///
+    /// This casts a ray from the camera through the screen point and intersects it
+    /// with the ground plane (Y=0). If the ray doesn't hit the ground plane (camera
+    /// looking up), it places the entity at a fixed distance from the camera.
+    fn screen_to_world_position(&self, screen_pos: glam::Vec2) -> [f32; 3] {
+        // Get viewport bounds
+        let viewport_bounds = match self.find_viewport_bounds() {
+            Some(bounds) => bounds,
+            None => return [0.0, 0.0, 0.0],
+        };
+
+        // Calculate position relative to viewport
+        let viewport_x = screen_pos.x - viewport_bounds.x;
+        let viewport_y = screen_pos.y - viewport_bounds.y;
+
+        // Get view-projection matrix from camera
+        let (view_proj, camera_pos) = match &self.viewport {
+            Some(viewport) => {
+                let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
+                (
+                    viewport.camera().view_projection_matrix(aspect),
+                    viewport.camera().position(),
+                )
+            }
+            None => return [0.0, 0.0, 0.0],
+        };
+
+        // Create ray from screen position
+        let ray = picking::screen_to_ray(
+            viewport_x,
+            viewport_y,
+            viewport_bounds.width,
+            viewport_bounds.height,
+            view_proj,
+        );
+
+        // Try to intersect with the ground plane (Y = 0)
+        // Ray-plane intersection: t = (plane_d - dot(plane_n, ray_origin)) / dot(plane_n, ray_dir)
+        let plane_normal = glam::Vec3::Y;
+        let plane_d = 0.0; // Y = 0 plane
+
+        let denom = plane_normal.dot(ray.direction);
+        if denom.abs() > 1e-6 {
+            let t = (plane_d - plane_normal.dot(ray.origin)) / denom;
+            if t > 0.0 && t < 100.0 {
+                // Reasonable range
+                let hit_point = ray.origin + ray.direction * t;
+                return [hit_point.x, hit_point.y, hit_point.z];
+            }
+        }
+
+        // Fallback: place at a fixed distance in front of the camera
+        let default_distance = 5.0;
+        let position = camera_pos + ray.direction.normalize() * default_distance;
+        [position.x, position.y, position.z]
+    }
+
+    /// Draws the drag overlay when an asset is being dragged.
+    ///
+    /// This renders a visual preview of the dragged asset at the cursor position.
+    pub(crate) fn draw_drag_overlay(&mut self) {
+        // Get drag state from asset browser
+        let drag_info = if let Some(handle) = self.asset_browser {
+            if let Some(browser) = self.ui.get::<AssetBrowser>(handle) {
+                browser.drag_state().map(|state| {
+                    (
+                        state.name.clone(),
+                        state.asset_type,
+                        state.current_position,
+                    )
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        // If dragging, draw overlay
+        if let Some((name, asset_type, position)) = drag_info {
+            // Check viewport before borrowing draw_list mutably
+            let is_over_viewport = self.is_point_in_viewport(position);
+
+            let draw_list = self.ui.draw_list_mut();
+
+            // Draw semi-transparent background
+            let overlay_width = 150.0;
+            let overlay_height = 24.0;
+            let padding = 8.0;
+
+            // Position overlay to the right and below cursor
+            let overlay_x = position.x + 12.0;
+            let overlay_y = position.y + 12.0;
+
+            let overlay_rect = Rect::new(overlay_x, overlay_y, overlay_width, overlay_height);
+
+            // Background with shadow effect
+            let shadow_rect = Rect::new(
+                overlay_x + 2.0,
+                overlay_y + 2.0,
+                overlay_width,
+                overlay_height,
+            );
+            draw_list.rounded_rect(shadow_rect, Color::from_rgba8(0, 0, 0, 80), 4.0);
+
+            // Main background
+            draw_list.rounded_rect(overlay_rect, Color::from_rgba8(60, 60, 60, 230), 4.0);
+
+            // Border
+            draw_list.rounded_rect_outline(
+                overlay_rect,
+                Color::from_rgba8(100, 100, 100, 255),
+                1.0,
+                4.0,
+            );
+
+            // Icon
+            let icon = asset_type.icon();
+            draw_list.text(
+                icon,
+                glam::Vec2::new(overlay_x + padding, overlay_y + 4.0),
+                14.0,
+                Color::WHITE,
+            );
+
+            // Asset name (truncate if too long)
+            let display_name = if name.len() > 15 {
+                format!("{}...", &name[..12])
+            } else {
+                name
+            };
+            draw_list.text(
+                display_name,
+                glam::Vec2::new(overlay_x + padding + 20.0, overlay_y + 5.0),
+                12.0,
+                Color::WHITE,
+            );
+
+            // Draw drop indicator if over viewport
+            if is_over_viewport {
+                let indicator_size = 8.0;
+                let indicator_rect = Rect::new(
+                    overlay_x + overlay_width - indicator_size - 4.0,
+                    overlay_y + (overlay_height - indicator_size) / 2.0,
+                    indicator_size,
+                    indicator_size,
+                );
+
+                // Green for droppable types (scenes, meshes), red for non-droppable (textures)
+                let indicator_color = match asset_type {
+                    AssetType::VibeScene | AssetType::Gltf | AssetType::Glb => {
+                        Color::from_rgba8(80, 200, 80, 255) // Green
+                    }
+                    _ => Color::from_rgba8(200, 80, 80, 255), // Red
+                };
+                draw_list.rounded_rect(indicator_rect, indicator_color, 4.0);
+            }
+        }
     }
 }

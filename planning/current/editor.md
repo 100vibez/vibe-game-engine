@@ -2,7 +2,7 @@
 
 Native desktop visual scene editor built on vibe-ui.
 
-**Status:** In Progress - Core complete, undo/redo complete, asset browser pending
+**Status:** In Progress - Core complete, undo/redo complete, asset browser complete
 
 ---
 
@@ -23,6 +23,7 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Asset browser panel | Jan 2026 | Added to left panel below Hierarchy |
 | Asset browser events | Jan 2026 | Selection, open, drag events handled |
 | Thumbnail cache polling | Jan 2026 | Background thumbnail loading wired |
+| Drag-drop to viewport | Jan 2026 | Scene files load, GLTF/GLB create placeholder entities |
 
 ---
 
@@ -32,15 +33,13 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Asset browser thumbnails | In progress | Cache exists, needs display wiring |
-| Drag-drop to viewport | Not started | Drop zone detection needed |
+| Double-click to open scenes | Not started | Needs scene loading API wiring |
 
 ### Medium Priority
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Asset thumbnails | Not started | Mesh/texture preview generation |
-| Drag-drop to scene | Not started | Drop assets into viewport |
+| Asset thumbnails 3D | Not started | Mesh preview generation (requires GPU render) |
 | Context menus | Stub exists | Right-click menus for entities |
 | File dialogs | Not started | Open/Save dialogs (rfd crate ready) |
 | Multi-selection | Not started | Select multiple entities |
@@ -69,7 +68,7 @@ The command pattern for undo/redo is implemented and integrated into EditorApp:
 - RemoveComponentCommand  // Remove component from entity (not wired)
 - ReparentEntityCommand   // Change entity parent (not wired)
 - PasteEntitiesCommand    // Paste copied entities (not wired)
-- AddAssetToSceneCommand  // Add asset from browser (not wired)
+- AddAssetToSceneCommand  // Add asset from browser ✓
 
 // Command history - integrated into EditorApp
 - EditorApp::execute_command(cmd)  // Execute and push to undo stack
@@ -106,7 +105,7 @@ The command pattern for undo/redo is implemented and integrated into EditorApp:
 - Connect component add/remove to commands
 - Display undo/redo availability in toolbar
 
-### Phase B: Asset Browser Completion - IN PROGRESS
+### Phase B: Asset Browser Completion - COMPLETE ✓
 
 **Goal:** Browse and use project assets.
 
@@ -118,16 +117,20 @@ The command pattern for undo/redo is implemented and integrated into EditorApp:
 - [x] Search functionality
 - [x] Event handling wired (selection, open, drag)
 - [x] Thumbnail cache polling in render loop
+- [x] Thumbnail display in asset browser (Jan 2026)
+- [x] Drag-drop to viewport (Jan 2026) - creates entity at ground plane intersection
 
-**Remaining:**
-- [ ] Double-click to open scenes (needs scene loading API)
-- [ ] Drag-drop to viewport (needs drop zone detection)
-- [ ] Thumbnail display in asset browser (needs wiring)
+**Remaining (lower priority):**
+- [ ] Double-click to open scenes (needs scene loading API wiring)
+- [ ] 3D mesh thumbnails (requires GPU render-to-texture)
 
 **Files modified:**
 - `app/ui_builder.rs` - Added asset browser panel
-- `app/panel_sync.rs` - Added event handling
+- `app/panel_sync.rs` - Added event handling, thumbnail transfer, viewport drop handling
 - `app/renderer.rs` - Added event handler calls
+- `thumbnails.rs` - poll() now returns newly ready thumbnails
+- `panels/asset_browser/browser.rs` - Added get_image_paths_needing_thumbnails()
+- `commands/asset.rs` - AddAssetToSceneCommand with undo/redo support
 
 ---
 
@@ -163,4 +166,4 @@ crates/vibe-editor/
 
 ---
 
-*Last Updated: January 2026 - Phase A complete, Phase B in progress*
+*Last Updated: January 2026 - Phase A complete, Phase B complete*
