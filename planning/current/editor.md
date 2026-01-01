@@ -29,6 +29,7 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Drag overlay feedback | Jan 2026 | Visual feedback during asset drag operations |
 | Double-click to open scenes | Jan 2026 | Scene files load on double-click in Asset Browser |
 | Context menus | Jan 2026 | Right-click menus for viewport and hierarchy |
+| File dialogs | Jan 2026 | Open/Save/Save As with native dialogs (rfd) |
 
 ---
 
@@ -45,7 +46,6 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Asset thumbnails 3D | Not started | Mesh preview generation (requires GPU render) |
-| File dialogs | Not started | Open/Save dialogs (rfd crate ready) |
 | Multi-selection | Not started | Select multiple entities |
 | Copy/paste entities | Not started | Clipboard operations |
 

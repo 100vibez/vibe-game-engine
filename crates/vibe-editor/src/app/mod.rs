@@ -1419,6 +1419,75 @@ impl EditorApp {
         }
     }
 
+    /// Shows the Open Scene file dialog.
+    fn show_open_dialog(&mut self) {
+        use rfd::FileDialog;
+
+        let dialog = FileDialog::new()
+            .add_filter("Scene Files", &["json", "scene.json"])
+            .add_filter("All Files", &["*"])
+            .set_title("Open Scene");
+
+        if let Some(path) = dialog.pick_file() {
+            let path_str = path.to_string_lossy().to_string();
+            self.open_scene(&path_str);
+        }
+    }
+
+    /// Saves the current scene, showing Save As dialog if no path is set.
+    fn save_scene(&mut self) {
+        if self.state.scene_path().is_some() {
+            // Save to existing path
+            match self.state.save_scene() {
+                Ok(()) => {
+                    let path = self.state.scene_path().unwrap_or_default().to_string();
+                    let msg = format!("Saved scene: {}", path);
+                    log::info!("{}", msg);
+                    self.log_to_console(LogLevel::Info, &msg);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to save scene: {}", e);
+                    log::error!("{}", msg);
+                    self.log_to_console(LogLevel::Error, &msg);
+                }
+            }
+        } else {
+            // No path set, show Save As dialog
+            self.show_save_as_dialog();
+        }
+    }
+
+    /// Shows the Save As file dialog.
+    fn show_save_as_dialog(&mut self) {
+        use rfd::FileDialog;
+
+        if self.state.scene().is_none() {
+            self.log_to_console(LogLevel::Warn, "No scene to save");
+            return;
+        }
+
+        let dialog = FileDialog::new()
+            .add_filter("Scene Files", &["json"])
+            .set_title("Save Scene As")
+            .set_file_name("untitled.scene.json");
+
+        if let Some(path) = dialog.save_file() {
+            let path_str = path.to_string_lossy().to_string();
+            match self.state.save_scene_as(path_str.clone()) {
+                Ok(()) => {
+                    let msg = format!("Saved scene: {}", path_str);
+                    log::info!("{}", msg);
+                    self.log_to_console(LogLevel::Info, &msg);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to save scene: {}", e);
+                    log::error!("{}", msg);
+                    self.log_to_console(LogLevel::Error, &msg);
+                }
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Undo/Redo helper methods
     // -------------------------------------------------------------------------
@@ -1789,7 +1858,7 @@ impl ApplicationHandler for EditorApp {
                     let shift_held = self.keyboard_modifiers.state().shift_key();
 
                     if let PhysicalKey::Code(code) = event.physical_key {
-                        // Handle undo/redo shortcuts first (they work everywhere)
+                        // Handle global shortcuts first (they work everywhere)
                         let handled = match code {
                             // Undo: Ctrl+Z / Cmd+Z
                             WK::KeyZ if cmd_or_ctrl && !shift_held => {
@@ -1812,6 +1881,26 @@ impl ApplicationHandler for EditorApp {
                                     self.sync_hierarchy_tree();
                                     self.sync_inspector_panel();
                                 }
+                                true
+                            }
+                            // Open: Ctrl+O / Cmd+O
+                            WK::KeyO if cmd_or_ctrl => {
+                                self.show_open_dialog();
+                                true
+                            }
+                            // Save: Ctrl+S / Cmd+S
+                            WK::KeyS if cmd_or_ctrl && !shift_held => {
+                                self.save_scene();
+                                true
+                            }
+                            // Save As: Ctrl+Shift+S / Cmd+Shift+S
+                            WK::KeyS if cmd_or_ctrl && shift_held => {
+                                self.show_save_as_dialog();
+                                true
+                            }
+                            // New Scene: Ctrl+N / Cmd+N
+                            WK::KeyN if cmd_or_ctrl => {
+                                self.new_scene();
                                 true
                             }
                             _ => false,
