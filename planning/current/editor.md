@@ -24,6 +24,10 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | Asset browser events | Jan 2026 | Selection, open, drag events handled |
 | Thumbnail cache polling | Jan 2026 | Background thumbnail loading wired |
 | Drag-drop to viewport | Jan 2026 | Scene files load, GLTF/GLB create placeholder entities |
+| Panel content clipping | Jan 2026 | Text and UI elements clip to panel bounds |
+| Asset browser scrolling | Jan 2026 | Vertical and horizontal scrolling with scrollbars |
+| Drag overlay feedback | Jan 2026 | Visual feedback during asset drag operations |
+| Double-click to open scenes | Jan 2026 | Scene files load on double-click in Asset Browser |
 
 ---
 
@@ -33,7 +37,7 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Double-click to open scenes | Not started | Needs scene loading API wiring |
+| (none currently) | - | - |
 
 ### Medium Priority
 
@@ -121,7 +125,7 @@ The command pattern for undo/redo is implemented and integrated into EditorApp:
 - [x] Drag-drop to viewport (Jan 2026) - creates entity at ground plane intersection
 
 **Remaining (lower priority):**
-- [ ] Double-click to open scenes (needs scene loading API wiring)
+- [x] Double-click to open scenes (Jan 2026)
 - [ ] 3D mesh thumbnails (requires GPU render-to-texture)
 
 **Files modified:**

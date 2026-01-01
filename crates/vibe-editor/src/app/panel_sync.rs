@@ -506,11 +506,21 @@ impl EditorApp {
                 }
                 AssetBrowserEvent::Opened(path, asset_type) => {
                     log::info!("Asset opened: {:?} ({:?})", path, asset_type);
-                    // Check if it's a scene file and open it
-                    if let Some(ext) = path.extension() {
-                        if ext == "scene" || ext == "json" {
-                            log::info!("TODO: Load scene file: {:?}", path);
-                            // Scene loading would go here once implemented
+                    // Handle double-click based on asset type
+                    match asset_type {
+                        AssetType::VibeScene => {
+                            let path_str = path.to_string_lossy().to_string();
+                            log::info!("Loading scene from double-click: {}", path_str);
+                            if let Err(e) = self.state.open_scene(&path_str) {
+                                log::error!("Failed to load scene: {}", e);
+                            } else {
+                                log::info!("Scene loaded: {}", path_str);
+                                self.sync_hierarchy_tree();
+                                self.sync_inspector_panel();
+                            }
+                        }
+                        _ => {
+                            log::debug!("Double-click not handled for asset type: {:?}", asset_type);
                         }
                     }
                 }
