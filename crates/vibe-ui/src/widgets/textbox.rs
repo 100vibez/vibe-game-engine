@@ -455,6 +455,7 @@ impl Widget for TextBox {
                 button: MouseButton::Left,
                 state: ButtonState::Pressed,
                 position,
+                modifiers: _,
             } => {
                 let inside = self.base.rect.contains(*position);
 

@@ -114,6 +114,7 @@ impl Widget for Button {
                 button: MouseButton::Left,
                 state,
                 position,
+                modifiers: _,
             } => {
                 let inside = self.base.rect.contains(*position);
 

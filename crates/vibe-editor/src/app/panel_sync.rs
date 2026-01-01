@@ -102,26 +102,49 @@ impl EditorApp {
     /// Synchronizes the inspector panel with the currently selected entity.
     ///
     /// This method updates the PropertyGrid to show the selected entity's properties.
+    /// When multiple entities are selected, it shows a summary message instead.
     pub(crate) fn sync_inspector_panel(&mut self) {
         let property_grid_handle = match self.property_grid {
             Some(handle) => handle,
             None => return,
         };
 
-        // Get the first selected entity
-        let selected_entity_id = self.state.selection().first().copied();
+        let selection = self.state.selection();
+        let selection_count = selection.len();
 
-        // If no entity selected or same entity already displayed, skip
-        if selected_entity_id == self.inspected_entity && self.inspected_entity.is_some() {
+        // Get the first selected entity (for single selection display)
+        let selected_entity_id = selection.first().copied();
+
+        // If no entity selected or same entity already displayed (and single selection), skip
+        if selection_count == 1
+            && selected_entity_id == self.inspected_entity
+            && self.inspected_entity.is_some()
+        {
             return;
         }
 
         self.inspected_entity = selected_entity_id;
 
-        // Build property sections based on selected entity
-        let sections = if let (Some(entity_id), Some(scene)) =
-            (selected_entity_id, self.state.scene())
-        {
+        // Build property sections based on selection
+        let sections = if selection_count > 1 {
+            // Multiple entities selected - show summary
+            vec![PropertySection::new("Multiple Selection")
+                .with_expanded(true)
+                .with_property(
+                    Property::new(
+                        "Count",
+                        PropertyValue::String(format!("{} entities selected", selection_count)),
+                    )
+                    .with_readonly(true),
+                )
+                .with_property(
+                    Property::new(
+                        "",
+                        PropertyValue::String("Press Delete to remove all".to_string()),
+                    )
+                    .with_readonly(true),
+                )]
+        } else if let (Some(entity_id), Some(scene)) = (selected_entity_id, self.state.scene()) {
             if let Some(entity) = scene.get_entity(entity_id) {
                 let transform = &entity.transform;
 
@@ -273,10 +296,24 @@ impl EditorApp {
         for event in events {
             match event {
                 TreeEvent::Selected(node_id) => {
-                    // Look up the entity UUID from the node ID
+                    // Single selection (backwards compatibility)
                     if let Some(&entity_id) = self.tree_node_to_entity.get(&node_id.0) {
                         log::info!("Hierarchy selection changed: entity {:?}", entity_id);
                         self.state.set_selection(vec![entity_id]);
+                    }
+                }
+                TreeEvent::SelectionChanged(node_ids) => {
+                    // Multi-selection
+                    let entity_ids: Vec<Uuid> = node_ids
+                        .iter()
+                        .filter_map(|node_id| self.tree_node_to_entity.get(&node_id.0).copied())
+                        .collect();
+                    if !entity_ids.is_empty() {
+                        log::info!(
+                            "Hierarchy multi-selection changed: {} entities",
+                            entity_ids.len()
+                        );
+                        self.state.set_selection(entity_ids);
                     }
                 }
                 TreeEvent::Expanded(node_id) => {

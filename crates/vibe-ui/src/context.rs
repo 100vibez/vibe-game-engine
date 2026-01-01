@@ -319,6 +319,7 @@ impl UiContext {
                 button: _,
                 state,
                 position,
+                modifiers: _,
             } => {
                 self.mouse_position = *position;
 

@@ -3,7 +3,7 @@
 use glam::Vec2;
 
 use crate::draw::DrawContext;
-use crate::event::{ButtonState, EventResponse, MouseButton, UiEvent};
+use crate::event::{ButtonState, EventResponse, Modifiers, MouseButton, UiEvent};
 use crate::impl_widget_base;
 use crate::layout::LayoutStyle;
 use crate::theme::Color;
@@ -111,8 +111,10 @@ impl TreeNode {
 /// Event emitted when tree selection or expansion changes.
 #[derive(Debug, Clone)]
 pub enum TreeEvent {
-    /// A node was selected.
+    /// A node was selected (single selection - for backwards compatibility).
     Selected(TreeNodeId),
+    /// Selection changed (may contain multiple nodes).
+    SelectionChanged(Vec<TreeNodeId>),
     /// A node was expanded.
     Expanded(TreeNodeId),
     /// A node was collapsed.
@@ -121,13 +123,17 @@ pub enum TreeEvent {
 
 /// A tree widget for displaying hierarchical data.
 ///
-/// Supports expand/collapse functionality and single selection.
+/// Supports expand/collapse functionality and multi-selection.
 pub struct Tree {
     base: WidgetBase,
     /// Root nodes of the tree.
     pub nodes: Vec<TreeNode>,
-    /// Currently selected node ID.
-    selected: Option<TreeNodeId>,
+    /// Currently selected node IDs (supports multi-selection).
+    selected: Vec<TreeNodeId>,
+    /// Last selected node (for shift+click range selection).
+    last_selected: Option<TreeNodeId>,
+    /// Whether multi-selection is enabled.
+    pub multi_select: bool,
     /// Pending events to be consumed.
     pending_events: Vec<TreeEvent>,
     /// Indentation per level in pixels.
@@ -150,7 +156,9 @@ impl Tree {
         Self {
             base: WidgetBase::new("Tree").with_focusable(true),
             nodes: Vec::new(),
-            selected: None,
+            selected: Vec::new(),
+            last_selected: None,
+            multi_select: true,
             pending_events: Vec::new(),
             indent: 16.0,
             row_height: 24.0,
@@ -159,6 +167,12 @@ impl Tree {
             hover_color: None,
             hovered: None,
         }
+    }
+
+    /// Sets whether multi-selection is enabled.
+    pub fn with_multi_select(mut self, enabled: bool) -> Self {
+        self.multi_select = enabled;
+        self
     }
 
     /// Sets the layout style.
@@ -209,14 +223,59 @@ impl Tree {
         self
     }
 
-    /// Returns the currently selected node ID.
-    pub fn selected(&self) -> Option<TreeNodeId> {
-        self.selected
+    /// Returns the currently selected node IDs.
+    pub fn selected(&self) -> &[TreeNodeId] {
+        &self.selected
     }
 
-    /// Sets the selected node by ID.
-    pub fn set_selected(&mut self, id: Option<TreeNodeId>) {
-        self.selected = id;
+    /// Returns the first selected node ID (for backwards compatibility).
+    pub fn selected_single(&self) -> Option<TreeNodeId> {
+        self.selected.first().copied()
+    }
+
+    /// Sets the selected nodes by ID.
+    pub fn set_selected(&mut self, ids: Vec<TreeNodeId>) {
+        self.selected = ids;
+        self.last_selected = self.selected.last().copied();
+    }
+
+    /// Sets a single selected node (clears any multi-selection).
+    pub fn set_selected_single(&mut self, id: Option<TreeNodeId>) {
+        self.selected = id.into_iter().collect();
+        self.last_selected = id;
+    }
+
+    /// Returns true if the given node is selected.
+    pub fn is_selected(&self, id: TreeNodeId) -> bool {
+        self.selected.contains(&id)
+    }
+
+    /// Adds a node to the selection.
+    pub fn add_to_selection(&mut self, id: TreeNodeId) {
+        if !self.selected.contains(&id) {
+            self.selected.push(id);
+        }
+        self.last_selected = Some(id);
+    }
+
+    /// Removes a node from the selection.
+    pub fn remove_from_selection(&mut self, id: TreeNodeId) {
+        self.selected.retain(|&x| x != id);
+    }
+
+    /// Toggles a node's selection state.
+    pub fn toggle_selection(&mut self, id: TreeNodeId) {
+        if self.selected.contains(&id) {
+            self.remove_from_selection(id);
+        } else {
+            self.add_to_selection(id);
+        }
+    }
+
+    /// Clears all selections.
+    pub fn clear_selection(&mut self) {
+        self.selected.clear();
+        self.last_selected = None;
     }
 
     /// Drains and returns pending events.
@@ -365,6 +424,82 @@ impl Tree {
         let arrow_end = arrow_start + self.indent;
         x >= arrow_start && x < arrow_end
     }
+
+    /// Collects all visible node IDs in order (for shift+click range selection).
+    fn visible_node_ids(&self) -> Vec<TreeNodeId> {
+        fn collect_recursive(node: &TreeNode, out: &mut Vec<TreeNodeId>) {
+            out.push(node.id);
+            if node.expanded {
+                for child in &node.children {
+                    collect_recursive(child, out);
+                }
+            }
+        }
+        let mut result = Vec::new();
+        for node in &self.nodes {
+            collect_recursive(node, &mut result);
+        }
+        result
+    }
+
+    /// Selects a range of nodes from the last_selected to the given id.
+    fn select_range(&mut self, to_id: TreeNodeId) {
+        let visible = self.visible_node_ids();
+
+        let Some(from_id) = self.last_selected else {
+            // No previous selection, just select the target
+            self.selected = vec![to_id];
+            self.last_selected = Some(to_id);
+            return;
+        };
+
+        // Find indices of from and to
+        let from_idx = visible.iter().position(|&id| id == from_id);
+        let to_idx = visible.iter().position(|&id| id == to_id);
+
+        if let (Some(from), Some(to)) = (from_idx, to_idx) {
+            let start = from.min(to);
+            let end = from.max(to);
+            self.selected = visible[start..=end].to_vec();
+        } else {
+            // Fall back to single selection if we can't find the range
+            self.selected = vec![to_id];
+        }
+        // Keep last_selected as the original anchor point
+    }
+
+    /// Handles a click on a node with modifier keys.
+    fn handle_selection_click(&mut self, id: TreeNodeId, modifiers: &Modifiers) {
+        // Determine which modifier key to use for toggle selection
+        // On macOS, use Cmd (logo), on other platforms use Ctrl
+        #[cfg(target_os = "macos")]
+        let toggle_modifier = modifiers.logo;
+        #[cfg(not(target_os = "macos"))]
+        let toggle_modifier = modifiers.ctrl;
+
+        if self.multi_select && modifiers.shift && self.last_selected.is_some() {
+            // Shift+click: range selection
+            self.select_range(id);
+            self.pending_events
+                .push(TreeEvent::SelectionChanged(self.selected.clone()));
+        } else if self.multi_select && toggle_modifier {
+            // Ctrl/Cmd+click: toggle selection
+            self.toggle_selection(id);
+            self.pending_events
+                .push(TreeEvent::SelectionChanged(self.selected.clone()));
+        } else {
+            // Normal click: single selection (clears previous selection)
+            let changed = self.selected.len() != 1 || !self.selected.contains(&id);
+            if changed {
+                self.selected = vec![id];
+                self.last_selected = Some(id);
+                // Emit both events for backwards compatibility
+                self.pending_events.push(TreeEvent::Selected(id));
+                self.pending_events
+                    .push(TreeEvent::SelectionChanged(self.selected.clone()));
+            }
+        }
+    }
 }
 
 impl Default for Tree {
@@ -407,6 +542,7 @@ impl Widget for Tree {
                 button: MouseButton::Left,
                 state: ButtonState::Pressed,
                 position,
+                modifiers,
             } => {
                 let rect = self.base.rect;
                 if !rect.contains(*position) {
@@ -421,11 +557,8 @@ impl Widget for Tree {
                     if has_children && self.is_arrow_click(local_x, depth) {
                         self.toggle(id);
                     } else {
-                        // Select the node
-                        if self.selected != Some(id) {
-                            self.selected = Some(id);
-                            self.pending_events.push(TreeEvent::Selected(id));
-                        }
+                        // Handle selection based on modifiers
+                        self.handle_selection_click(id, modifiers);
                     }
                     EventResponse::Handled
                 } else {
@@ -471,7 +604,7 @@ impl Widget for Tree {
             let row_rect = Rect::new(rect.x, rect.y + *y_offset, rect.width, tree.row_height);
 
             // Draw selection background
-            if tree.selected == Some(node.id) {
+            if tree.is_selected(node.id) {
                 ctx.rect(row_rect, selection_color);
             } else if tree.hovered == Some(node.id) {
                 ctx.rect(row_rect, hover_color);
@@ -580,7 +713,7 @@ mod tests {
             .with_node(TreeNode::new(2u64, "Item 2"));
 
         assert_eq!(tree.nodes.len(), 2);
-        assert!(tree.selected().is_none());
+        assert!(tree.selected().is_empty());
     }
 
     #[test]
@@ -615,11 +748,27 @@ mod tests {
             .with_node(TreeNode::new(1u64, "Item 1"))
             .with_node(TreeNode::new(2u64, "Item 2"));
 
-        tree.set_selected(Some(TreeNodeId::new(1)));
-        assert_eq!(tree.selected(), Some(TreeNodeId::new(1)));
+        // Test single selection via set_selected_single (backwards compatibility)
+        tree.set_selected_single(Some(TreeNodeId::new(1)));
+        assert_eq!(tree.selected(), &[TreeNodeId::new(1)]);
 
-        tree.set_selected(None);
-        assert!(tree.selected().is_none());
+        tree.set_selected_single(None);
+        assert!(tree.selected().is_empty());
+
+        // Test multi-selection via set_selected
+        tree.set_selected(vec![TreeNodeId::new(1), TreeNodeId::new(2)]);
+        assert_eq!(tree.selected().len(), 2);
+        assert!(tree.is_selected(TreeNodeId::new(1)));
+        assert!(tree.is_selected(TreeNodeId::new(2)));
+
+        // Test toggle_selection
+        tree.toggle_selection(TreeNodeId::new(1));
+        assert!(!tree.is_selected(TreeNodeId::new(1)));
+        assert!(tree.is_selected(TreeNodeId::new(2)));
+
+        // Test clear_selection
+        tree.clear_selection();
+        assert!(tree.selected().is_empty());
     }
 
     #[test]

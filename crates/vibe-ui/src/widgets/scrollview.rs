@@ -451,6 +451,7 @@ impl Widget for ScrollView {
                 button: MouseButton::Left,
                 state,
                 position,
+                modifiers: _,
             } => {
                 match state {
                     ButtonState::Pressed => {

@@ -683,6 +683,7 @@ impl Widget for ConsolePanel {
                 button: MouseButton::Left,
                 state,
                 position,
+                modifiers: _,
             } => {
                 let rect = self.base.rect;
                 if !rect.contains(*position) {

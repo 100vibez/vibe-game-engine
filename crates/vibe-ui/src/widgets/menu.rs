@@ -491,6 +491,7 @@ impl Widget for Menu {
                 button: MouseButton::Left,
                 state: ButtonState::Pressed,
                 position,
+                modifiers: _,
             } => {
                 let rect = self.base.rect;
                 if !rect.contains(*position) {
@@ -1011,6 +1012,7 @@ impl Widget for MenuBar {
                 button: MouseButton::Left,
                 state: ButtonState::Pressed,
                 position,
+                modifiers: _,
             } => {
                 let rect = self.base.rect;
                 if !rect.contains(*position) {

@@ -19,6 +19,8 @@ pub enum UiEvent {
         state: ButtonState,
         /// Cursor position at event time.
         position: Vec2,
+        /// Active modifier keys.
+        modifiers: Modifiers,
     },
     /// Mouse wheel scrolled.
     MouseWheel {

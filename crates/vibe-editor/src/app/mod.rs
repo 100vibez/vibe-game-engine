@@ -34,7 +34,7 @@ use winit::{
     window::{Window, WindowId},
 };
 
-use vibe_ui::event::{ButtonState, MouseButton};
+use vibe_ui::event::{ButtonState, Modifiers as UiModifiers, MouseButton};
 use vibe_ui::prelude::*;
 use vibe_ui::render::{TextRenderer, UiPipeline};
 
@@ -1555,37 +1555,49 @@ impl EditorApp {
     // Entity operations (wired to commands for undo/redo)
     // -------------------------------------------------------------------------
 
-    /// Deletes the currently selected entity using the command system.
+    /// Deletes the currently selected entities using the command system.
     ///
-    /// This creates a `DeleteEntityCommand` and executes it through the command
-    /// history, allowing the deletion to be undone.
+    /// This creates a `DeleteEntityCommand` for each selected entity and executes
+    /// them through the command history, allowing the deletions to be undone.
     fn delete_selected_entity(&mut self) {
-        // Get the first selected entity
+        // Get all selected entities
         let selection = self.state.selection().to_vec();
         if selection.is_empty() {
             log::debug!("No entity selected to delete");
             return;
         }
 
-        let entity_id = selection[0];
+        let count = selection.len();
+        let mut deleted_count = 0;
 
-        // Get the entity name for the command description
-        let entity_name = self
-            .state
-            .scene()
-            .and_then(|s| s.get_entity(entity_id))
-            .map(|e| e.name.clone())
-            .unwrap_or_else(|| "Unknown".to_string());
+        // Delete each selected entity (in reverse order to handle parent-child relationships)
+        for entity_id in selection.into_iter().rev() {
+            // Get the entity name for the command description
+            let entity_name = self
+                .state
+                .scene()
+                .and_then(|s| s.get_entity(entity_id))
+                .map(|e| e.name.clone())
+                .unwrap_or_else(|| "Unknown".to_string());
 
-        // Create and execute the delete command
-        let command = Box::new(DeleteEntityCommand::new(entity_id, &entity_name));
-        if self.execute_command(command) {
-            // Clear selection since the entity is gone
+            // Create and execute the delete command
+            let command = Box::new(DeleteEntityCommand::new(entity_id, &entity_name));
+            if self.execute_command(command) {
+                deleted_count += 1;
+                log::info!("Deleted entity '{}' ({})", entity_name, entity_id);
+            }
+        }
+
+        if deleted_count > 0 {
+            // Clear selection since the entities are gone
             self.state.clear_selection();
             // Sync UI
             self.sync_hierarchy_tree();
             self.sync_inspector_panel();
-            log::info!("Deleted entity '{}' ({})", entity_name, entity_id);
+
+            if count > 1 {
+                log::info!("Deleted {} entities", deleted_count);
+            }
         }
     }
 
@@ -1788,10 +1800,20 @@ impl ApplicationHandler for EditorApp {
                     _ => {}
                 }
 
+                // Convert winit modifiers to vibe_ui modifiers
+                let mods = self.keyboard_modifiers.state();
+                let ui_modifiers = UiModifiers {
+                    shift: mods.shift_key(),
+                    ctrl: mods.control_key(),
+                    alt: mods.alt_key(),
+                    logo: mods.super_key(),
+                };
+
                 let event = UiEvent::MouseButton {
                     button: ui_button,
                     state: ui_state,
                     position: self.mouse_position,
+                    modifiers: ui_modifiers,
                 };
                 self.ui.handle_event(&event);
 
