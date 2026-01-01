@@ -9,7 +9,7 @@ use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
 
-use crate::panels::ConsolePanel;
+use crate::panels::{AssetBrowser, ConsolePanel};
 
 use super::EditorApp;
 
@@ -233,9 +233,21 @@ impl EditorApp {
             ),
         );
 
-        // Left panel - Hierarchy (with header)
-        let hierarchy = self.ui.add_child(
+        // Left panel - Split between Hierarchy (top) and Asset Browser (bottom)
+        let left_panel = self.ui.add_child(
             content,
+            Container::new().with_name("LeftPanel").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .width_px(220.0)
+                    .height(Dimension::Percent(1.0)),
+            ),
+        );
+
+        // Hierarchy panel (upper half)
+        let hierarchy = self.ui.add_child(
+            left_panel,
             Panel::new()
                 .with_name("HierarchyPanel")
                 .with_background(panel_bg)
@@ -245,8 +257,9 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width_px(220.0)
-                        .height(Dimension::Percent(1.0)),
+                        .width(Dimension::Percent(1.0))
+                        .flex_grow(1.0)
+                        .flex_basis(Dimension::Percent(0.5)),
                 ),
         );
 
@@ -301,6 +314,75 @@ impl EditorApp {
 
         // Sync tree with scene (if any)
         self.sync_hierarchy_tree();
+
+        // Asset Browser panel (lower half)
+        let asset_browser_panel = self.ui.add_child(
+            left_panel,
+            Panel::new()
+                .with_name("AssetBrowserPanel")
+                .with_background(panel_bg)
+                .with_border(border_color)
+                .with_corner_radius(0.0)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .column()
+                        .width(Dimension::Percent(1.0))
+                        .flex_grow(1.0)
+                        .flex_basis(Dimension::Percent(0.5)),
+                ),
+        );
+
+        // Asset Browser header
+        let _asset_browser_header = self.ui.add_child(
+            asset_browser_panel,
+            Panel::new()
+                .with_name("AssetBrowserHeader")
+                .with_background(header_bg)
+                .with_corner_radius(0.0)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .row()
+                        .width(Dimension::Percent(1.0))
+                        .height_px(24.0)
+                        .padding_horizontal_px(8.0)
+                        .items_center(),
+                ),
+        );
+
+        self.ui
+            .add_child(_asset_browser_header, Text::new("Assets"));
+
+        // Asset Browser content area
+        let asset_browser_content = self.ui.add_child(
+            asset_browser_panel,
+            Container::new()
+                .with_name("AssetBrowserContent")
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .column()
+                        .flex_grow(1.0)
+                        .width(Dimension::Percent(1.0))
+                        .padding_px(4.0),
+                ),
+        );
+
+        // Asset Browser widget - scan current directory as default
+        let asset_browser = self.ui.add_child(
+            asset_browser_content,
+            AssetBrowser::new(".")
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .column()
+                        .flex_grow(1.0)
+                        .width(Dimension::Percent(1.0)),
+                )
+                .with_row_height(20.0),
+        );
+        self.asset_browser = Some(asset_browser);
 
         // Center area - contains Viewport and Console in vertical split
         let center_area = self.ui.add_child(

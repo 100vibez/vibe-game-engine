@@ -212,3 +212,211 @@ impl Command for TransformChangeCommand {
         self
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::CreateEntityCommand;
+
+    fn create_entity_with_transform(
+        scene: &mut SceneDocument,
+        name: &str,
+        pos: [f32; 3],
+    ) -> Uuid {
+        let mut cmd = CreateEntityCommand::new(name.to_string());
+        cmd.execute(scene);
+        let id = cmd.created_entity_id().unwrap();
+
+        // Set initial position
+        if let Some(entity) = scene.get_entity_mut(id) {
+            entity.transform.position = glam::Vec3::new(pos[0], pos[1], pos[2]);
+        }
+        id
+    }
+
+    #[test]
+    fn test_transform_position_change() {
+        let mut scene = SceneDocument::new("Test");
+        let entity_id = create_entity_with_transform(&mut scene, "Player", [0.0, 0.0, 0.0]);
+
+        let mut cmd = TransformChangeCommand::position_change(
+            entity_id,
+            "Player",
+            [0.0, 0.0, 0.0],
+            [5.0, 10.0, 15.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        assert!(cmd.execute(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.transform.position.x, 5.0);
+        assert_eq!(entity.transform.position.y, 10.0);
+        assert_eq!(entity.transform.position.z, 15.0);
+    }
+
+    #[test]
+    fn test_transform_undo() {
+        let mut scene = SceneDocument::new("Test");
+        let entity_id = create_entity_with_transform(&mut scene, "Player", [1.0, 2.0, 3.0]);
+
+        let mut cmd = TransformChangeCommand::position_change(
+            entity_id,
+            "Player",
+            [1.0, 2.0, 3.0],
+            [10.0, 20.0, 30.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        cmd.execute(&mut scene);
+        assert!(cmd.undo(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.transform.position.x, 1.0);
+        assert_eq!(entity.transform.position.y, 2.0);
+        assert_eq!(entity.transform.position.z, 3.0);
+    }
+
+    #[test]
+    fn test_transform_scale_change() {
+        let mut scene = SceneDocument::new("Test");
+        let entity_id = create_entity_with_transform(&mut scene, "Box", [0.0, 0.0, 0.0]);
+
+        let mut cmd = TransformChangeCommand::scale_change(
+            entity_id,
+            "Box",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [2.0, 3.0, 4.0],
+        );
+
+        assert!(cmd.execute(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.transform.scale.x, 2.0);
+        assert_eq!(entity.transform.scale.y, 3.0);
+        assert_eq!(entity.transform.scale.z, 4.0);
+    }
+
+    #[test]
+    fn test_transform_merge() {
+        let entity_id = Uuid::new_v4();
+
+        let mut cmd1 = TransformChangeCommand::position_change(
+            entity_id,
+            "Player",
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        let cmd2 = TransformChangeCommand::position_change(
+            entity_id,
+            "Player",
+            [1.0, 0.0, 0.0],
+            [5.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        // Should be able to merge
+        assert!(cmd1.can_merge(&cmd2));
+
+        // Merge
+        cmd1.merge(Box::new(cmd2));
+
+        // After merge, cmd1 should keep old values but take new values from cmd2
+        assert_eq!(cmd1.old_position, [0.0, 0.0, 0.0]);
+        assert_eq!(cmd1.new_position, [5.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn test_transform_no_merge_different_entities() {
+        let entity1 = Uuid::new_v4();
+        let entity2 = Uuid::new_v4();
+
+        let cmd1 = TransformChangeCommand::position_change(
+            entity1,
+            "Player1",
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        let cmd2 = TransformChangeCommand::position_change(
+            entity2,
+            "Player2",
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        // Should NOT merge different entities
+        assert!(!cmd1.can_merge(&cmd2));
+    }
+
+    #[test]
+    fn test_transform_nonexistent_entity() {
+        let mut scene = SceneDocument::new("Test");
+        let fake_id = Uuid::new_v4();
+
+        let mut cmd = TransformChangeCommand::position_change(
+            fake_id,
+            "Fake",
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        assert!(!cmd.execute(&mut scene));
+    }
+
+    #[test]
+    fn test_transform_full_change() {
+        let mut scene = SceneDocument::new("Test");
+        let entity_id = create_entity_with_transform(&mut scene, "Object", [0.0, 0.0, 0.0]);
+
+        let mut cmd = TransformChangeCommand::new(
+            entity_id,
+            "Object",
+            [0.0, 0.0, 0.0],         // old position
+            [0.0, 0.0, 0.0, 1.0],    // old rotation
+            [1.0, 1.0, 1.0],         // old scale
+            [10.0, 20.0, 30.0],      // new position
+            [0.0, 0.707, 0.0, 0.707], // new rotation (90 deg around Y)
+            [2.0, 2.0, 2.0],         // new scale
+        );
+
+        assert!(cmd.execute(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.transform.position.x, 10.0);
+        assert_eq!(entity.transform.position.y, 20.0);
+        assert_eq!(entity.transform.position.z, 30.0);
+        assert_eq!(entity.transform.scale.x, 2.0);
+        assert_eq!(entity.transform.scale.y, 2.0);
+        assert_eq!(entity.transform.scale.z, 2.0);
+    }
+
+    #[test]
+    fn test_transform_description() {
+        let cmd = TransformChangeCommand::position_change(
+            Uuid::new_v4(),
+            "MyEntity",
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+        );
+
+        assert!(cmd.description().contains("MyEntity"));
+        assert!(cmd.description().contains("Transform"));
+    }
+}

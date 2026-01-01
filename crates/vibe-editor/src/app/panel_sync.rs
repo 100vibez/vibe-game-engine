@@ -11,7 +11,7 @@ use vibe_ui::prelude::*;
 use vibe_ui::widgets::{PropertyEvent, TreeEvent};
 
 use crate::gizmo::GizmoMode;
-use crate::panels::{ConsolePanel, ConsolePanelEvent};
+use crate::panels::{AssetBrowser, AssetBrowserEvent, ConsolePanel, ConsolePanelEvent};
 
 use super::EditorApp;
 
@@ -321,13 +321,16 @@ impl EditorApp {
                         match name.as_str() {
                             "Name" => {
                                 if let PropertyValue::String(new_name) = value {
-                                    if let Some(scene) = self.state.scene_mut() {
-                                        if let Some(entity) = scene.get_entity_mut(entity_id) {
-                                            entity.name = new_name;
-                                            self.state.mark_dirty();
-                                            // Re-sync hierarchy tree to update names
-                                            self.sync_hierarchy_tree();
-                                        }
+                                    // Get old name first for undo support
+                                    let old_name = self
+                                        .state
+                                        .scene()
+                                        .and_then(|s| s.get_entity(entity_id))
+                                        .map(|e| e.name.clone());
+
+                                    if let Some(old_name) = old_name {
+                                        // Use command-based rename for undo support
+                                        self.rename_entity(entity_id, old_name, new_name);
                                     }
                                 }
                             }
@@ -472,5 +475,93 @@ impl EditorApp {
                 }
             }
         }
+    }
+
+    /// Handles asset browser events.
+    ///
+    /// This should be called in the update loop to process asset browser interactions.
+    pub(crate) fn handle_asset_browser_events(&mut self) {
+        let asset_browser_handle = match self.asset_browser {
+            Some(handle) => handle,
+            None => return,
+        };
+
+        // Take events from the asset browser
+        let events = if let Some(browser) = self.ui.get_mut::<AssetBrowser>(asset_browser_handle) {
+            browser.take_events()
+        } else {
+            return;
+        };
+
+        // Process events
+        for event in events {
+            match event {
+                AssetBrowserEvent::Selected(path, asset_type) => {
+                    log::info!("Asset selected: {:?} ({:?})", path, asset_type);
+                }
+                AssetBrowserEvent::Opened(path, asset_type) => {
+                    log::info!("Asset opened: {:?} ({:?})", path, asset_type);
+                    // Check if it's a scene file and open it
+                    if let Some(ext) = path.extension() {
+                        if ext == "scene" || ext == "json" {
+                            log::info!("TODO: Load scene file: {:?}", path);
+                            // Scene loading would go here once implemented
+                        }
+                    }
+                }
+                AssetBrowserEvent::FolderExpanded(path) => {
+                    log::debug!("Folder expanded: {:?}", path);
+                }
+                AssetBrowserEvent::FolderCollapsed(path) => {
+                    log::debug!("Folder collapsed: {:?}", path);
+                }
+                AssetBrowserEvent::SearchChanged(query) => {
+                    log::debug!("Asset search: {}", query);
+                }
+                AssetBrowserEvent::FilterChanged(filter) => {
+                    log::debug!("Asset filter changed: {:?}", filter);
+                }
+                AssetBrowserEvent::DragStart { path, asset_type } => {
+                    log::debug!("Asset drag started: {:?} ({:?})", path, asset_type);
+                }
+                AssetBrowserEvent::DragMove {
+                    path,
+                    asset_type,
+                    position,
+                } => {
+                    // Could show drop zone feedback here
+                    log::trace!(
+                        "Asset drag move: {:?} ({:?}) at {:?}",
+                        path,
+                        asset_type,
+                        position
+                    );
+                }
+                AssetBrowserEvent::DragEnd {
+                    path,
+                    asset_type,
+                    position,
+                } => {
+                    log::info!(
+                        "Asset drag ended: {:?} ({:?}) at {:?}",
+                        path,
+                        asset_type,
+                        position
+                    );
+                    // TODO: Check if dropped on viewport and create entity
+                }
+                AssetBrowserEvent::DragCancelled => {
+                    log::debug!("Asset drag cancelled");
+                }
+            }
+        }
+    }
+
+    /// Polls the thumbnail cache for background thumbnail loading.
+    ///
+    /// This should be called each frame to process completed thumbnail generations.
+    pub(crate) fn poll_thumbnail_cache(&mut self) {
+        // Poll for ready thumbnails (updates internal cache)
+        self.thumbnail_cache.poll();
     }
 }

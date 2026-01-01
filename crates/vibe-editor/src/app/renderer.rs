@@ -157,6 +157,12 @@ impl EditorApp {
         // Handle console panel events
         self.handle_console_events();
 
+        // Handle asset browser events
+        self.handle_asset_browser_events();
+
+        // Poll thumbnail cache for ready thumbnails
+        self.poll_thumbnail_cache();
+
         // Handle play mode button events
         self.handle_play_mode_buttons();
 

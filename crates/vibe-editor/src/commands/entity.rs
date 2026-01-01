@@ -244,3 +244,168 @@ impl Command for RenameEntityCommand {
         self
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_create_entity_command() {
+        let mut scene = SceneDocument::new("Test");
+        let mut cmd = CreateEntityCommand::new("Player".to_string());
+
+        assert!(cmd.execute(&mut scene));
+        assert_eq!(scene.entity_count(), 1);
+
+        let entity_id = cmd.created_entity_id().expect("should have entity id");
+        let entity = scene.get_entity(entity_id).expect("should find entity");
+        assert_eq!(entity.name, "Player");
+    }
+
+    #[test]
+    fn test_create_entity_undo() {
+        let mut scene = SceneDocument::new("Test");
+        let mut cmd = CreateEntityCommand::new("Player".to_string());
+
+        cmd.execute(&mut scene);
+        assert_eq!(scene.entity_count(), 1);
+
+        assert!(cmd.undo(&mut scene));
+        assert_eq!(scene.entity_count(), 0);
+    }
+
+    #[test]
+    fn test_create_entity_redo() {
+        let mut scene = SceneDocument::new("Test");
+        let mut cmd = CreateEntityCommand::new("Player".to_string());
+
+        cmd.execute(&mut scene);
+        let _entity_id = cmd.created_entity_id().unwrap();
+        cmd.undo(&mut scene);
+        assert_eq!(scene.entity_count(), 0);
+
+        // Re-execute (redo)
+        assert!(cmd.execute(&mut scene));
+        assert_eq!(scene.entity_count(), 1);
+    }
+
+    #[test]
+    fn test_create_entity_with_parent() {
+        let mut scene = SceneDocument::new("Test");
+
+        // Create parent first
+        let mut parent_cmd = CreateEntityCommand::new("Parent".to_string());
+        parent_cmd.execute(&mut scene);
+        let parent_id = parent_cmd.created_entity_id().unwrap();
+
+        // Create child with parent
+        let mut child_cmd = CreateEntityCommand::with_parent("Child".to_string(), parent_id);
+        child_cmd.execute(&mut scene);
+
+        assert_eq!(scene.entity_count(), 2);
+        let child_id = child_cmd.created_entity_id().unwrap();
+        let child = scene.get_entity(child_id).unwrap();
+        assert_eq!(child.parent, Some(parent_id));
+    }
+
+    #[test]
+    fn test_delete_entity_command() {
+        let mut scene = SceneDocument::new("Test");
+
+        // Create an entity first
+        let mut create_cmd = CreateEntityCommand::new("Target".to_string());
+        create_cmd.execute(&mut scene);
+        let entity_id = create_cmd.created_entity_id().unwrap();
+
+        // Delete it
+        let mut delete_cmd = DeleteEntityCommand::new(entity_id, "Target");
+        assert!(delete_cmd.execute(&mut scene));
+        assert_eq!(scene.entity_count(), 0);
+    }
+
+    #[test]
+    fn test_delete_entity_undo() {
+        let mut scene = SceneDocument::new("Test");
+
+        let mut create_cmd = CreateEntityCommand::new("Target".to_string());
+        create_cmd.execute(&mut scene);
+        let entity_id = create_cmd.created_entity_id().unwrap();
+
+        let mut delete_cmd = DeleteEntityCommand::new(entity_id, "Target");
+        delete_cmd.execute(&mut scene);
+        assert_eq!(scene.entity_count(), 0);
+
+        // Undo the delete
+        assert!(delete_cmd.undo(&mut scene));
+        assert_eq!(scene.entity_count(), 1);
+
+        let restored = scene.get_entity(entity_id).expect("entity should be restored");
+        assert_eq!(restored.name, "Target");
+    }
+
+    #[test]
+    fn test_delete_nonexistent_entity() {
+        let mut scene = SceneDocument::new("Test");
+        let fake_id = Uuid::new_v4();
+
+        let mut delete_cmd = DeleteEntityCommand::new(fake_id, "Fake");
+        assert!(!delete_cmd.execute(&mut scene));
+    }
+
+    #[test]
+    fn test_rename_entity_command() {
+        let mut scene = SceneDocument::new("Test");
+
+        let mut create_cmd = CreateEntityCommand::new("OldName".to_string());
+        create_cmd.execute(&mut scene);
+        let entity_id = create_cmd.created_entity_id().unwrap();
+
+        let mut rename_cmd =
+            RenameEntityCommand::new(entity_id, "OldName".to_string(), "NewName".to_string());
+        assert!(rename_cmd.execute(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.name, "NewName");
+    }
+
+    #[test]
+    fn test_rename_entity_undo() {
+        let mut scene = SceneDocument::new("Test");
+
+        let mut create_cmd = CreateEntityCommand::new("OldName".to_string());
+        create_cmd.execute(&mut scene);
+        let entity_id = create_cmd.created_entity_id().unwrap();
+
+        let mut rename_cmd =
+            RenameEntityCommand::new(entity_id, "OldName".to_string(), "NewName".to_string());
+        rename_cmd.execute(&mut scene);
+        assert!(rename_cmd.undo(&mut scene));
+
+        let entity = scene.get_entity(entity_id).unwrap();
+        assert_eq!(entity.name, "OldName");
+    }
+
+    #[test]
+    fn test_rename_nonexistent_entity() {
+        let mut scene = SceneDocument::new("Test");
+        let fake_id = Uuid::new_v4();
+
+        let mut rename_cmd =
+            RenameEntityCommand::new(fake_id, "Old".to_string(), "New".to_string());
+        assert!(!rename_cmd.execute(&mut scene));
+    }
+
+    #[test]
+    fn test_command_descriptions() {
+        let create_cmd = CreateEntityCommand::new("Player".to_string());
+        assert!(create_cmd.description().contains("Player"));
+
+        let delete_cmd = DeleteEntityCommand::new(Uuid::new_v4(), "Enemy");
+        assert!(delete_cmd.description().contains("Enemy"));
+
+        let rename_cmd =
+            RenameEntityCommand::new(Uuid::new_v4(), "Old".to_string(), "New".to_string());
+        assert!(rename_cmd.description().contains("Old"));
+        assert!(rename_cmd.description().contains("New"));
+    }
+}

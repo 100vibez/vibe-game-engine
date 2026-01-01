@@ -50,7 +50,7 @@ pub struct SavedEditorState {
     pub selection: Vec<Uuid>,
 }
 
-/// The editor state, managing scenes, selection, and undo history.
+/// The editor state, managing scenes, selection, and play mode.
 pub struct EditorState {
     /// Current scene document.
     scene: Option<SceneDocument>,
@@ -63,12 +63,6 @@ pub struct EditorState {
 
     /// Path to the current scene file.
     scene_path: Option<String>,
-
-    /// Undo stack.
-    undo_stack: Vec<UndoAction>,
-
-    /// Redo stack.
-    redo_stack: Vec<UndoAction>,
 
     /// Current play state of the editor.
     play_state: PlayState,
@@ -85,8 +79,6 @@ impl EditorState {
             selection: Vec::new(),
             dirty: false,
             scene_path: None,
-            undo_stack: Vec::new(),
-            redo_stack: Vec::new(),
             play_state: PlayState::default(),
             saved_state: None,
         }
@@ -246,8 +238,6 @@ impl EditorState {
         self.selection.clear();
         self.dirty = false;
         self.scene_path = None;
-        self.undo_stack.clear();
-        self.redo_stack.clear();
     }
 
     /// Opens a scene from a file path.
@@ -262,8 +252,6 @@ impl EditorState {
         self.selection.clear();
         self.dirty = false;
         self.scene_path = Some(path.to_string());
-        self.undo_stack.clear();
-        self.redo_stack.clear();
 
         log::info!("Opened scene: {}", path);
         Ok(())
@@ -329,34 +317,3 @@ impl Default for EditorState {
     }
 }
 
-/// An undoable action.
-#[derive(Debug, Clone)]
-pub enum UndoAction {
-    /// Entity transform changed.
-    TransformChange {
-        entity_id: Uuid,
-        old_position: [f32; 3],
-        old_rotation: [f32; 4],
-        old_scale: [f32; 3],
-        new_position: [f32; 3],
-        new_rotation: [f32; 4],
-        new_scale: [f32; 3],
-    },
-
-    /// Entity created.
-    CreateEntity { entity_id: Uuid },
-
-    /// Entity deleted.
-    DeleteEntity {
-        entity_id: Uuid,
-        // Store serialized entity data for undo
-        entity_data: String,
-    },
-
-    /// Entity renamed.
-    RenameEntity {
-        entity_id: Uuid,
-        old_name: String,
-        new_name: String,
-    },
-}

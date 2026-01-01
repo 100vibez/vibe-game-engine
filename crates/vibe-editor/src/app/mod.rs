@@ -28,7 +28,7 @@ use uuid::Uuid;
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalSize},
-    event::{ElementState, MouseButton as WinitMouseButton, WindowEvent},
+    event::{ElementState, Modifiers as WinitModifiers, MouseButton as WinitMouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::PhysicalKey,
     window::{Window, WindowId},
@@ -38,6 +38,10 @@ use vibe_ui::event::{ButtonState, MouseButton};
 use vibe_ui::prelude::*;
 use vibe_ui::render::{TextRenderer, UiPipeline};
 
+use crate::commands::{
+    Command, CommandHistory, CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand,
+    TransformChangeCommand,
+};
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
@@ -163,6 +167,12 @@ pub struct EditorApp {
 
     /// Smoothed frame time in milliseconds (exponential moving average).
     smoothed_frame_time_ms: f32,
+
+    /// Command history for undo/redo support.
+    command_history: CommandHistory,
+
+    /// Current keyboard modifier state (Ctrl, Shift, Alt, etc.).
+    keyboard_modifiers: WinitModifiers,
 }
 
 impl EditorApp {
@@ -212,6 +222,8 @@ impl EditorApp {
             status_fps_text: None,
             last_frame_time: None,
             smoothed_frame_time_ms: 16.67, // Start with ~60 FPS estimate
+            command_history: CommandHistory::new(100),
+            keyboard_modifiers: WinitModifiers::default(),
         }
     }
 
@@ -534,16 +546,101 @@ impl EditorApp {
         }
     }
 
-    /// Ends gizmo drag operation.
+    /// Ends gizmo drag operation and creates an undo/redo command.
     fn end_gizmo_drag(&mut self) {
-        if let Some(render_state) = &mut self.render_state {
-            if render_state.gizmo_renderer.is_dragging() {
+        // Capture drag state before clearing it
+        let drag_state = self
+            .render_state
+            .as_ref()
+            .and_then(|rs| rs.gizmo_renderer.drag_state().cloned());
+
+        let drag_state = match drag_state {
+            Some(ds) => ds,
+            None => return,
+        };
+
+        // Get the selected entity ID
+        let selection = self.state.selection();
+        if selection.is_empty() {
+            if let Some(render_state) = &mut self.render_state {
                 render_state.gizmo_renderer.end_drag();
-                log::debug!("Ended gizmo drag");
-                // Sync inspector to show updated values
-                self.sync_inspector_panel();
             }
+            return;
         }
+        let entity_id = selection[0];
+
+        // Get current (final) transform values from the scene
+        let (entity_name, new_position, new_rotation, new_scale) = {
+            let scene = match self.state.scene() {
+                Some(s) => s,
+                None => {
+                    if let Some(render_state) = &mut self.render_state {
+                        render_state.gizmo_renderer.end_drag();
+                    }
+                    return;
+                }
+            };
+            let entity = match scene.get_entity(entity_id) {
+                Some(e) => e,
+                None => {
+                    if let Some(render_state) = &mut self.render_state {
+                        render_state.gizmo_renderer.end_drag();
+                    }
+                    return;
+                }
+            };
+            (
+                entity.name.clone(),
+                entity.transform.position,
+                entity.transform.rotation,
+                entity.transform.scale,
+            )
+        };
+
+        // End the drag in the renderer
+        if let Some(render_state) = &mut self.render_state {
+            render_state.gizmo_renderer.end_drag();
+        }
+
+        // Check if transform actually changed
+        let position_changed =
+            (drag_state.start_position - new_position).length_squared() > f32::EPSILON;
+        let rotation_changed = drag_state.start_rotation != new_rotation;
+        let scale_changed = (drag_state.start_scale - new_scale).length_squared() > f32::EPSILON;
+
+        if position_changed || rotation_changed || scale_changed {
+            // Create the transform change command
+            let cmd = TransformChangeCommand::new(
+                entity_id,
+                &entity_name,
+                drag_state.start_position.to_array(),
+                [
+                    drag_state.start_rotation.x,
+                    drag_state.start_rotation.y,
+                    drag_state.start_rotation.z,
+                    drag_state.start_rotation.w,
+                ],
+                drag_state.start_scale.to_array(),
+                new_position.to_array(),
+                [new_rotation.x, new_rotation.y, new_rotation.z, new_rotation.w],
+                new_scale.to_array(),
+            );
+
+            // Execute through command history (enables merging for rapid drags)
+            if let Some(scene) = self.state.scene_mut() {
+                self.command_history.execute(Box::new(cmd), scene);
+                log::debug!(
+                    "Created TransformChangeCommand for entity '{}' ({})",
+                    entity_name,
+                    entity_id
+                );
+            }
+        } else {
+            log::debug!("Gizmo drag ended with no transform change");
+        }
+
+        // Sync inspector to show updated values
+        self.sync_inspector_panel();
     }
 
     /// Checks if gizmo is currently being dragged.
@@ -1086,10 +1183,161 @@ impl EditorApp {
     /// Creates a new empty scene.
     fn new_scene(&mut self) {
         self.state.new_scene();
+        self.command_history.clear();
         log::info!("Created new scene");
         self.log_to_console(LogLevel::Info, "Created new scene");
         // Sync hierarchy tree with new scene
         self.sync_hierarchy_tree();
+    }
+
+    /// Opens a scene from a file path.
+    fn open_scene(&mut self, path: &str) {
+        match self.state.open_scene(path) {
+            Ok(()) => {
+                self.command_history.clear();
+                let msg = format!("Opened scene: {}", path);
+                log::info!("{}", msg);
+                self.log_to_console(LogLevel::Info, &msg);
+                // Sync hierarchy tree with new scene
+                self.sync_hierarchy_tree();
+            }
+            Err(e) => {
+                let msg = format!("Failed to open scene: {}", e);
+                log::error!("{}", msg);
+                self.log_to_console(LogLevel::Error, &msg);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Undo/Redo helper methods
+    // -------------------------------------------------------------------------
+
+    /// Undoes the last command.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a command was undone.
+    pub fn undo(&mut self) -> bool {
+        if let Some(scene) = self.state.scene_mut() {
+            if self.command_history.undo(scene) {
+                self.state.mark_dirty();
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Redoes the last undone command.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a command was redone.
+    pub fn redo(&mut self) -> bool {
+        if let Some(scene) = self.state.scene_mut() {
+            if self.command_history.redo(scene) {
+                self.state.mark_dirty();
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Executes a command and adds it to the history.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command to execute
+    ///
+    /// # Returns
+    ///
+    /// `true` if the command was executed successfully.
+    pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
+        if let Some(scene) = self.state.scene_mut() {
+            if self.command_history.execute(command, scene) {
+                self.state.mark_dirty();
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Returns whether there are commands that can be undone.
+    pub fn can_undo(&self) -> bool {
+        self.command_history.can_undo()
+    }
+
+    /// Returns whether there are commands that can be redone.
+    pub fn can_redo(&self) -> bool {
+        self.command_history.can_redo()
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity operations (wired to commands for undo/redo)
+    // -------------------------------------------------------------------------
+
+    /// Deletes the currently selected entity using the command system.
+    ///
+    /// This creates a `DeleteEntityCommand` and executes it through the command
+    /// history, allowing the deletion to be undone.
+    fn delete_selected_entity(&mut self) {
+        // Get the first selected entity
+        let selection = self.state.selection().to_vec();
+        if selection.is_empty() {
+            log::debug!("No entity selected to delete");
+            return;
+        }
+
+        let entity_id = selection[0];
+
+        // Get the entity name for the command description
+        let entity_name = self
+            .state
+            .scene()
+            .and_then(|s| s.get_entity(entity_id))
+            .map(|e| e.name.clone())
+            .unwrap_or_else(|| "Unknown".to_string());
+
+        // Create and execute the delete command
+        let command = Box::new(DeleteEntityCommand::new(entity_id, &entity_name));
+        if self.execute_command(command) {
+            // Clear selection since the entity is gone
+            self.state.clear_selection();
+            // Sync UI
+            self.sync_hierarchy_tree();
+            self.sync_inspector_panel();
+            log::info!("Deleted entity '{}' ({})", entity_name, entity_id);
+        }
+    }
+
+    /// Creates a new empty entity using the command system.
+    ///
+    /// This creates a `CreateEntityCommand` and executes it through the command
+    /// history, allowing the creation to be undone.
+    fn create_entity(&mut self, name: &str) {
+        let command = Box::new(CreateEntityCommand::new(name.to_string()));
+        if self.execute_command(command) {
+            // Sync UI
+            self.sync_hierarchy_tree();
+            log::info!("Created entity '{}'", name);
+        }
+    }
+
+    /// Renames an entity using the command system.
+    ///
+    /// This creates a `RenameEntityCommand` and executes it through the command
+    /// history, allowing the rename to be undone.
+    fn rename_entity(&mut self, entity_id: Uuid, old_name: String, new_name: String) {
+        if old_name == new_name {
+            return; // No change needed
+        }
+
+        let command = Box::new(RenameEntityCommand::new(entity_id, old_name.clone(), new_name.clone()));
+        if self.execute_command(command) {
+            // Sync UI
+            self.sync_hierarchy_tree();
+            log::info!("Renamed entity '{}' to '{}'", old_name, new_name);
+        }
     }
 
     /// Handles window resize.
@@ -1295,6 +1543,10 @@ impl ApplicationHandler for EditorApp {
                 self.ui.handle_event(&event);
             }
 
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.keyboard_modifiers = modifiers;
+            }
+
             WindowEvent::KeyboardInput { event, .. } => {
                 let key = match event.physical_key {
                     PhysicalKey::Code(code) => event_handler::convert_key_code(code),
@@ -1306,42 +1558,86 @@ impl ApplicationHandler for EditorApp {
                 // Handle keyboard shortcuts
                 if event.state == ElementState::Pressed {
                     use winit::keyboard::KeyCode as WK;
+
+                    // Check for modifier keys (Ctrl on Windows/Linux, Cmd on macOS)
+                    #[cfg(target_os = "macos")]
+                    let cmd_or_ctrl = self.keyboard_modifiers.state().super_key();
+                    #[cfg(not(target_os = "macos"))]
+                    let cmd_or_ctrl = self.keyboard_modifiers.state().control_key();
+
+                    let shift_held = self.keyboard_modifiers.state().shift_key();
+
                     if let PhysicalKey::Code(code) = event.physical_key {
-                        match code {
-                            // Tool mode shortcuts (Q/W/E/R)
-                            WK::KeyQ if self.mouse_in_viewport => {
-                                self.set_gizmo_mode(GizmoMode::Select);
+                        // Handle undo/redo shortcuts first (they work everywhere)
+                        let handled = match code {
+                            // Undo: Ctrl+Z / Cmd+Z
+                            WK::KeyZ if cmd_or_ctrl && !shift_held => {
+                                if self.undo() {
+                                    self.sync_hierarchy_tree();
+                                    self.sync_inspector_panel();
+                                }
+                                true
                             }
-                            WK::KeyW if self.mouse_in_viewport => {
-                                self.set_gizmo_mode(GizmoMode::Translate);
+                            // Redo: Ctrl+Y or Ctrl+Shift+Z / Cmd+Y or Cmd+Shift+Z
+                            WK::KeyY if cmd_or_ctrl => {
+                                if self.redo() {
+                                    self.sync_hierarchy_tree();
+                                    self.sync_inspector_panel();
+                                }
+                                true
                             }
-                            WK::KeyE if self.mouse_in_viewport => {
-                                self.set_gizmo_mode(GizmoMode::Rotate);
+                            WK::KeyZ if cmd_or_ctrl && shift_held => {
+                                if self.redo() {
+                                    self.sync_hierarchy_tree();
+                                    self.sync_inspector_panel();
+                                }
+                                true
                             }
-                            WK::KeyR if self.mouse_in_viewport => {
-                                self.set_gizmo_mode(GizmoMode::Scale);
+                            _ => false,
+                        };
+
+                        // If not handled by undo/redo, check other shortcuts
+                        if !handled {
+                            match code {
+                                // Tool mode shortcuts (Q/W/E/R)
+                                WK::KeyQ if self.mouse_in_viewport => {
+                                    self.set_gizmo_mode(GizmoMode::Select);
+                                }
+                                WK::KeyW if self.mouse_in_viewport => {
+                                    self.set_gizmo_mode(GizmoMode::Translate);
+                                }
+                                WK::KeyE if self.mouse_in_viewport => {
+                                    self.set_gizmo_mode(GizmoMode::Rotate);
+                                }
+                                WK::KeyR if self.mouse_in_viewport => {
+                                    self.set_gizmo_mode(GizmoMode::Scale);
+                                }
+                                WK::KeyF if self.mouse_in_viewport => {
+                                    // Focus on selected entity or origin
+                                    self.focus_camera_on_selection();
+                                }
+                                WK::Home if self.mouse_in_viewport => {
+                                    // Reset camera to default position
+                                    self.reset_camera();
+                                }
+                                WK::KeyT => {
+                                    // Load test scene
+                                    self.load_test_scene();
+                                }
+                                WK::KeyN => {
+                                    // Create new scene
+                                    self.new_scene();
+                                }
+                                WK::Backquote => {
+                                    // Toggle console visibility
+                                    self.toggle_console();
+                                }
+                                WK::Delete | WK::Backspace => {
+                                    // Delete selected entity
+                                    self.delete_selected_entity();
+                                }
+                                _ => {}
                             }
-                            WK::KeyF if self.mouse_in_viewport => {
-                                // Focus on selected entity or origin
-                                self.focus_camera_on_selection();
-                            }
-                            WK::Home if self.mouse_in_viewport => {
-                                // Reset camera to default position
-                                self.reset_camera();
-                            }
-                            WK::KeyT => {
-                                // Load test scene
-                                self.load_test_scene();
-                            }
-                            WK::KeyN => {
-                                // Create new scene
-                                self.new_scene();
-                            }
-                            WK::Backquote => {
-                                // Toggle console visibility
-                                self.toggle_console();
-                            }
-                            _ => {}
                         }
                     }
                 }

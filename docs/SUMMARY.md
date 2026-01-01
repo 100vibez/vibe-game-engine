@@ -12,6 +12,19 @@
 
 ---
 
+# Editor
+
+- [Overview](editor/overview.md)
+- [Getting Started](editor/getting-started.md)
+- [User Interface](editor/user-interface.md)
+- [Keyboard Shortcuts](editor/keyboard-shortcuts.md)
+- [Scene Management](editor/scene-management.md)
+- [Entity Operations](editor/entity-operations.md)
+- [Transform Tools](editor/transform-tools.md)
+- [Asset Browser](editor/asset-browser.md)
+
+---
+
 # Architecture
 
 - [Overview](architecture/overview.md)
