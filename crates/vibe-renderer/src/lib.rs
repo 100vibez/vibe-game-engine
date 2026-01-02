@@ -20,17 +20,34 @@
 //! - [`RenderContext`] - Direct wgpu state access
 
 // Module declarations
+mod bloom;
+mod brdf_lut;
 mod camera;
 mod context;
 mod error;
+mod fxaa;
+mod hdr_target;
+mod irradiance;
+mod light;
+mod light_uniform;
+mod pbr_pipeline;
 mod pipeline;
 mod plugin;
+mod prefilter;
 mod render_world;
+mod ssao;
+mod tonemapping;
+
+pub mod post_process;
 
 pub mod material;
 pub mod mesh;
+pub mod settings;
 pub mod shader;
+pub mod shadow;
+pub mod skybox;
 pub mod systems;
+pub mod texture_utils;
 pub mod vertex;
 
 // High-level exports (recommended)
@@ -39,14 +56,61 @@ pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::RenderError;
-pub use material::{Material, ModelUniform};
+pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+pub use light_uniform::{
+    DirectionalLightUniform, LightingUniform, PointLightUniform, SpotLightUniform,
+    MAX_DIRECTIONAL_LIGHTS, MAX_POINT_LIGHTS, MAX_SPOT_LIGHTS,
+};
+pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use plugin::RenderPlugin;
+pub use settings::{
+    AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
+    VsyncMode,
+};
+pub use shadow::{
+    calculate_light_view_proj, create_shadow_map, create_shadow_sampler, FrustumCorners,
+    PcfQuality, ShadowLightUniform, ShadowMap, ShadowMapArray, ShadowModelUniform,
+    ShadowPassDescriptor, ShadowPipeline, DEFAULT_SHADOW_MAP_SIZE,
+};
+pub use skybox::{
+    create_cube_map_from_faces, create_cube_map_texture, create_default_cube_map, CubeMapTexture,
+    CubeMapTextureHandle, Skybox, SkyboxPipeline, SkyboxUniform, SKYBOX_SHADER,
+};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
+pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LEVELS};
+pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
+pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use context::RenderContext;
+pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
+pub use pbr_pipeline::{
+    CameraUniformPbr, ModelUniformPbr, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER,
+};
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
+pub use prefilter::{
+    PrefilterMap, DEFAULT_PREFILTER_MIP_LEVELS, DEFAULT_PREFILTER_SAMPLE_COUNT,
+    DEFAULT_PREFILTER_SIZE,
+};
+pub use texture_utils::{
+    create_default_metallic_roughness_texture, create_default_normal_texture,
+    create_material_sampler, create_solid_color_texture, DefaultTextures,
+};
+
+// HDR and post-processing exports
+pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
+pub use post_process::{PostProcessPipeline, PostProcessSettings};
+pub use tonemapping::{
+    ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
+};
+
+// SSAO exports
+pub use ssao::{
+    generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
+    DEFAULT_BLUR_RADIUS, DEFAULT_SSAO_BIAS, DEFAULT_SSAO_INTENSITY, DEFAULT_SSAO_RADIUS,
+    DEFAULT_SSAO_SAMPLE_COUNT, MAX_SSAO_SAMPLES, NOISE_TEXTURE_SIZE,
+};
 
 /// Version information for the renderer crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

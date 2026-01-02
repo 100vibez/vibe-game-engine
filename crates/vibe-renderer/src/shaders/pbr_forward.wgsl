@@ -1,0 +1,1026 @@
+// PBR Forward Lighting Shader
+// Implements Cook-Torrance BRDF with support for directional, point, and spot lights
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+const PI: f32 = 3.14159265359;
+const MAX_DIRECTIONAL_LIGHTS: u32 = 4u;
+const MAX_POINT_LIGHTS: u32 = 64u;
+const MAX_SPOT_LIGHTS: u32 = 32u;
+
+// Minimum roughness to prevent divide-by-zero in specular calculations
+const MIN_ROUGHNESS: f32 = 0.04;
+
+// ============================================================================
+// Uniform Structures
+// ============================================================================
+
+// Group 0: Camera data
+struct CameraUniform {
+    view_proj: mat4x4<f32>,
+    camera_position: vec3<f32>,
+    _padding: f32,
+}
+
+// Light structures
+struct DirectionalLight {
+    direction: vec3<f32>,
+    _padding0: f32,
+    color: vec3<f32>,
+    intensity: f32,
+}
+
+struct PointLight {
+    position: vec3<f32>,
+    range: f32,
+    color: vec3<f32>,
+    intensity: f32,
+}
+
+struct SpotLight {
+    position: vec3<f32>,
+    range: f32,
+    direction: vec3<f32>,
+    inner_cone_cos: f32,
+    color: vec3<f32>,
+    outer_cone_cos: f32,
+    intensity: f32,
+    _padding0: f32,
+    _padding1: f32,
+    _padding2: f32,
+}
+
+// Group 1: Lighting data
+struct LightingUniform {
+    // Ambient light
+    ambient_color: vec3<f32>,
+    ambient_intensity: f32,
+
+    // Light counts
+    num_directional_lights: u32,
+    num_point_lights: u32,
+    num_spot_lights: u32,
+    _padding: u32,
+
+    // Light arrays
+    directional_lights: array<DirectionalLight, 4>,
+    point_lights: array<PointLight, 64>,
+    spot_lights: array<SpotLight, 32>,
+}
+
+// Group 2: Model/Material data
+struct ModelUniform {
+    model: mat4x4<f32>,
+    normal_matrix: mat4x4<f32>,  // Inverse transpose of model matrix for normals
+    base_color: vec4<f32>,
+    // metallic (x), roughness (y), emissive_strength (z), normal_scale (w)
+    metallic_roughness: vec4<f32>,
+    // Using vec4 for better alignment (xyz = emissive color, w = unused padding)
+    emissive_color: vec4<f32>,
+    // texture_flags (x as u32 bits), ao_strength (y), padding (z, w)
+    // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
+    //        bit 3 = emissive, bit 4 = occlusion
+    texture_params: vec4<f32>,
+}
+
+// Texture flag constants
+const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
+const HAS_METALLIC_ROUGHNESS_TEXTURE: u32 = 2u;
+const HAS_NORMAL_TEXTURE: u32 = 4u;
+const HAS_EMISSIVE_TEXTURE: u32 = 8u;
+const HAS_OCCLUSION_TEXTURE: u32 = 16u;
+
+// ============================================================================
+// Bind Groups
+// ============================================================================
+
+@group(0) @binding(0) var<uniform> camera: CameraUniform;
+@group(1) @binding(0) var<uniform> lighting: LightingUniform;
+@group(2) @binding(0) var<uniform> model: ModelUniform;
+
+// Group 3: Shadow data
+struct ShadowData {
+    light_view_proj: mat4x4<f32>,
+    shadow_map_size: f32,
+    shadow_bias: f32,
+    _padding0: f32,
+    _padding1: f32,
+}
+
+@group(3) @binding(0) var shadow_texture: texture_depth_2d;
+@group(3) @binding(1) var shadow_sampler: sampler_comparison;
+@group(3) @binding(2) var<uniform> shadow_data: ShadowData;
+
+// Group 4: Material textures
+// These are always bound (using fallback textures when material has none)
+// The texture_flags in ModelUniform indicate which textures have real data
+@group(4) @binding(0) var base_color_texture: texture_2d<f32>;
+@group(4) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
+@group(4) @binding(2) var normal_texture: texture_2d<f32>;
+@group(4) @binding(3) var material_sampler: sampler;
+
+// Group 5: Full IBL textures for physically-accurate environment lighting
+// - BRDF LUT: Pre-computed specular BRDF integration (split-sum approximation)
+// - Irradiance map: Pre-convolved diffuse environment lighting
+// - Prefilter map: Pre-filtered specular environment with roughness mip levels
+@group(5) @binding(0) var brdf_lut: texture_2d<f32>;
+@group(5) @binding(1) var brdf_lut_sampler: sampler;
+@group(5) @binding(2) var irradiance_map: texture_cube<f32>;
+@group(5) @binding(3) var ibl_sampler: sampler;
+@group(5) @binding(4) var prefilter_map: texture_cube<f32>;
+
+// ============================================================================
+// Vertex Shader
+// ============================================================================
+
+struct VertexInput {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    // Tangent for normal mapping: xyz = tangent direction, w = handedness (+1 or -1)
+    @location(3) tangent: vec4<f32>,
+}
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) world_position: vec3<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) view_direction: vec3<f32>,
+    // World-space tangent for TBN matrix construction
+    @location(4) world_tangent: vec3<f32>,
+    // Bitangent sign (handedness) for TBN matrix
+    @location(5) bitangent_sign: f32,
+}
+
+@vertex
+fn vs_main(in: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+
+    // Transform position to world space
+    let world_pos = model.model * vec4<f32>(in.position, 1.0);
+    out.world_position = world_pos.xyz;
+
+    // Transform to clip space
+    out.clip_position = camera.view_proj * world_pos;
+
+    // Transform normal to world space using normal matrix
+    // Normal matrix is the inverse transpose of the model matrix
+    out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+
+    // Transform tangent to world space using normal matrix
+    // Tangent is a direction vector, so we use 0.0 for the w component
+    out.world_tangent = normalize((model.normal_matrix * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+
+    // Pass through bitangent sign (handedness) for TBN matrix construction
+    out.bitangent_sign = in.tangent.w;
+
+    // Pass through UV coordinates
+    out.uv = in.uv;
+
+    // Calculate view direction (from surface to camera)
+    out.view_direction = normalize(camera.camera_position - out.world_position);
+
+    return out;
+}
+
+// ============================================================================
+// PBR Helper Functions
+// ============================================================================
+
+/// GGX/Trowbridge-Reitz Normal Distribution Function
+/// Describes the statistical distribution of microfacet normals
+///
+/// N: Surface normal
+/// H: Half-vector between view and light direction
+/// roughness: Material roughness (0 = smooth, 1 = rough)
+fn distribution_ggx(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
+    let a = roughness * roughness;
+    let a2 = a * a;
+    let NdotH = max(dot(N, H), 0.0);
+    let NdotH2 = NdotH * NdotH;
+
+    let num = a2;
+    var denom = (NdotH2 * (a2 - 1.0) + 1.0);
+    denom = PI * denom * denom;
+
+    return num / max(denom, 0.0001);
+}
+
+/// Schlick-GGX Geometry Function (single direction)
+/// Approximates geometry occlusion for a single direction
+///
+/// NdotV: Dot product of normal and view/light direction
+/// roughness: Material roughness
+fn geometry_schlick_ggx(NdotV: f32, roughness: f32) -> f32 {
+    // Remapping for direct lighting (different from IBL)
+    let r = roughness + 1.0;
+    let k = (r * r) / 8.0;
+
+    let num = NdotV;
+    let denom = NdotV * (1.0 - k) + k;
+
+    return num / max(denom, 0.0001);
+}
+
+/// Smith's Geometry Function
+/// Combines geometry occlusion from both view and light directions
+///
+/// N: Surface normal
+/// V: View direction
+/// L: Light direction
+/// roughness: Material roughness
+fn geometry_smith(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, roughness: f32) -> f32 {
+    let NdotV = max(dot(N, V), 0.0);
+    let NdotL = max(dot(N, L), 0.0);
+
+    let ggx_view = geometry_schlick_ggx(NdotV, roughness);
+    let ggx_light = geometry_schlick_ggx(NdotL, roughness);
+
+    return ggx_view * ggx_light;
+}
+
+/// Fresnel-Schlick Approximation
+/// Calculates the ratio of light reflected vs refracted at a surface
+///
+/// cos_theta: Cosine of angle between view direction and half-vector
+/// F0: Base reflectivity at normal incidence
+fn fresnel_schlick(cos_theta: f32, F0: vec3<f32>) -> vec3<f32> {
+    // Clamp to prevent artifacts at grazing angles
+    let clamped_cos = clamp(cos_theta, 0.0, 1.0);
+    return F0 + (1.0 - F0) * pow(1.0 - clamped_cos, 5.0);
+}
+
+/// Fresnel-Schlick Approximation with roughness for IBL
+/// Uses a modified Fresnel that accounts for roughness at grazing angles
+///
+/// cos_theta: Cosine of angle between normal and view direction (NdotV)
+/// F0: Base reflectivity at normal incidence
+/// roughness: Material roughness (0 = smooth, 1 = rough)
+fn fresnel_schlick_roughness(cos_theta: f32, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let clamped_cos = clamp(cos_theta, 0.0, 1.0);
+    // At grazing angles, rough surfaces have less Fresnel reflection
+    let one_minus_roughness = vec3<f32>(1.0 - roughness);
+    return F0 + (max(one_minus_roughness, F0) - F0) * pow(1.0 - clamped_cos, 5.0);
+}
+
+// ============================================================================
+// BRDF LUT Sampling (for IBL)
+// ============================================================================
+
+// Maximum mip level for the pre-filtered environment map
+// This should match the mip_levels used when generating the prefilter map
+const MAX_PREFILTER_MIP: f32 = 5.0;
+
+/// Samples the BRDF Look-Up Table for IBL specular calculations.
+///
+/// The BRDF LUT contains pre-integrated values for the split-sum approximation:
+/// - R channel: Scale factor for F0
+/// - G channel: Bias factor (added to scaled F0)
+///
+/// The final specular IBL is computed as:
+///   specular = (F0 * scale + bias) * prefiltered_environment
+///
+/// NdotV: Cosine of angle between normal and view direction
+/// roughness: Material roughness (0 = smooth, 1 = rough)
+/// brdf_lut: The pre-computed BRDF integration LUT
+/// brdf_sampler: Sampler for the LUT (should use clamp-to-edge, linear)
+///
+/// Returns: vec2(scale, bias)
+fn sample_brdf_lut(NdotV: f32, roughness: f32) -> vec2<f32> {
+    // The LUT is parameterized as:
+    //   u = NdotV (x-axis)
+    //   v = roughness (y-axis)
+    let uv = vec2<f32>(NdotV, roughness);
+    return textureSample(brdf_lut, brdf_lut_sampler, uv).rg;
+}
+
+/// Samples the pre-filtered environment map for specular IBL.
+///
+/// The pre-filtered map stores increasingly blurred environment reflections
+/// at each mip level:
+/// - Mip 0: Near-mirror reflection (roughness ~ 0)
+/// - Higher mips: Progressively blurred (higher roughness)
+///
+/// R: Reflection direction (reflect(-V, N))
+/// roughness: Material roughness (0 = smooth, 1 = rough)
+///
+/// Returns: Pre-filtered environment color at the appropriate blur level
+fn sample_prefiltered(R: vec3<f32>, roughness: f32) -> vec3<f32> {
+    // Map roughness to mip level
+    // roughness 0 -> mip 0 (sharp), roughness 1 -> max mip (blurry)
+    let mip = roughness * MAX_PREFILTER_MIP;
+    return textureSampleLevel(prefilter_map, ibl_sampler, R, mip).rgb;
+}
+
+/// Computes the specular IBL contribution using the split-sum approximation.
+///
+/// This implements the full specular IBL equation:
+///   specular = prefiltered_env * (F0 * brdf_lut.x + brdf_lut.y)
+///
+/// Where:
+/// - prefiltered_env is sampled from the pre-filtered environment map
+/// - brdf_lut.x is the scale factor for F0
+/// - brdf_lut.y is the bias factor
+///
+/// N: Surface normal
+/// V: View direction (from surface to camera)
+/// F0: Base reflectivity at normal incidence
+/// roughness: Material roughness (0 = smooth, 1 = rough)
+///
+/// Returns: Specular IBL contribution
+// fn compute_specular_ibl(N: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
+//     // Calculate reflection direction
+//     let R = reflect(-V, N);
+//
+//     // Sample pre-filtered environment at reflection direction and roughness-based mip
+//     let prefiltered = sample_prefiltered(R, roughness);
+//
+//     // Sample BRDF LUT for integration factors
+//     let NdotV = max(dot(N, V), 0.0);
+//     let env_brdf = sample_brdf_lut(NdotV, roughness);
+//
+//     // Apply split-sum approximation:
+//     // The BRDF LUT contains pre-integrated scale (x) and bias (y) for the Fresnel term
+//     // Final specular = prefiltered * (F0 * scale + bias)
+//     return prefiltered * (F0 * env_brdf.x + env_brdf.y);
+// }
+
+/// Computes the IBL specular contribution using the split-sum approximation.
+///
+/// This combines the BRDF LUT lookup with the Fresnel term and environment map.
+///
+/// F0: Base reflectivity at normal incidence
+/// NdotV: Cosine of angle between normal and view direction
+/// roughness: Material roughness
+/// brdf_scale_bias: Pre-sampled BRDF LUT values (scale, bias)
+/// prefiltered_color: Sampled prefiltered environment map color
+///
+/// Returns: Specular IBL contribution
+// fn compute_ibl_specular(
+//     F0: vec3<f32>,
+//     NdotV: f32,
+//     roughness: f32,
+//     brdf_scale_bias: vec2<f32>,
+//     prefiltered_color: vec3<f32>
+// ) -> vec3<f32> {
+//     // Use the roughness-aware Fresnel for IBL
+//     let F = fresnel_schlick_roughness(NdotV, F0, roughness);
+//
+//     // Apply the split-sum approximation:
+//     // specular = (F0 * scale + bias) * prefiltered_environment
+//     // However, we use F instead of F0 for better edge appearance
+//     return (F * brdf_scale_bias.x + brdf_scale_bias.y) * prefiltered_color;
+// }
+
+/// Point Light Attenuation
+/// Calculates light falloff based on distance
+/// Uses inverse square falloff with smooth range cutoff
+///
+/// distance: Distance from light to surface
+/// range: Maximum effective range of the light
+fn point_light_attenuation(distance: f32, range: f32) -> f32 {
+    // Avoid division by zero
+    if range <= 0.0 {
+        return 0.0;
+    }
+
+    // Smooth attenuation that reaches zero at range
+    let distance_ratio = distance / range;
+    let attenuation_factor = clamp(1.0 - distance_ratio * distance_ratio, 0.0, 1.0);
+
+    // Combine with inverse square falloff
+    // Add small epsilon to prevent division by zero
+    let inverse_square = 1.0 / (distance * distance + 0.0001);
+
+    return attenuation_factor * attenuation_factor * inverse_square;
+}
+
+/// Spot Light Falloff
+/// Calculates the cone falloff for spot lights
+///
+/// light_to_surface: Direction from light to surface point
+/// light_dir: Spot light's forward direction
+/// inner_cone_cos: Cosine of inner cone angle (full intensity)
+/// outer_cone_cos: Cosine of outer cone angle (zero intensity)
+fn spot_light_falloff(
+    light_to_surface: vec3<f32>,
+    light_dir: vec3<f32>,
+    inner_cone_cos: f32,
+    outer_cone_cos: f32
+) -> f32 {
+    let cos_angle = dot(normalize(light_to_surface), normalize(light_dir));
+
+    // Smooth interpolation between inner and outer cone
+    let cone_delta = inner_cone_cos - outer_cone_cos;
+
+    if cone_delta <= 0.0 {
+        // Fallback for invalid cone angles
+        return select(0.0, 1.0, cos_angle >= inner_cone_cos);
+    }
+
+    let spot_effect = clamp((cos_angle - outer_cone_cos) / cone_delta, 0.0, 1.0);
+
+    // Smooth the falloff
+    return spot_effect * spot_effect;
+}
+
+// ============================================================================
+// Shadow Sampling Functions
+// ============================================================================
+
+/// Sample shadow map with Percentage-Closer Filtering (PCF)
+/// Uses a 5x5 kernel for smooth shadow edges
+///
+/// world_pos: World-space position of the fragment
+/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
+fn sample_shadow_pcf(world_pos: vec3<f32>) -> f32 {
+    // Transform world position to light clip space
+    let light_pos = shadow_data.light_view_proj * vec4<f32>(world_pos, 1.0);
+
+    // Perform perspective divide to get NDC coordinates
+    let proj_coords = light_pos.xyz / light_pos.w;
+
+    // Convert from NDC [-1,1] to texture coordinates [0,1]
+    // Note: For wgpu with orthographic projection, NDC Z is already in [0,1]
+    let uv = vec2<f32>(
+        proj_coords.x * 0.5 + 0.5,
+        proj_coords.y * -0.5 + 0.5
+    );
+
+    // Get current depth (with small bias to reduce shadow acne)
+    let current_depth = proj_coords.z - shadow_data.shadow_bias;
+
+    // Check if fragment is outside the shadow map UV bounds
+    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 {
+        return 1.0; // Outside shadow map, fully lit
+    }
+
+    // For orthographic projection, depth should already be in [0,1] range
+    // But the projection might produce values outside this range
+    let clamped_depth = clamp(current_depth, 0.0, 1.0);
+
+    // PCF sampling with 5x5 kernel
+    var shadow = 0.0;
+    let texel_size = 1.0 / shadow_data.shadow_map_size;
+
+    // Sample in a 5x5 pattern around the fragment
+    for (var x = -2; x <= 2; x++) {
+        for (var y = -2; y <= 2; y++) {
+            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
+            shadow += textureSampleCompare(
+                shadow_texture,
+                shadow_sampler,
+                uv + offset,
+                clamped_depth
+            );
+        }
+    }
+
+    // Average the 25 samples
+    return shadow / 25.0;
+}
+
+/// Simpler 3x3 PCF sampling for better performance
+/// world_pos: World-space position of the fragment
+/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
+fn sample_shadow_pcf_3x3(world_pos: vec3<f32>) -> f32 {
+    // Transform world position to light clip space
+    let light_pos = shadow_data.light_view_proj * vec4<f32>(world_pos, 1.0);
+
+    // Perform perspective divide
+    let proj_coords = light_pos.xyz / light_pos.w;
+
+    // Convert to texture coordinates
+    let uv = vec2<f32>(
+        proj_coords.x * 0.5 + 0.5,
+        proj_coords.y * -0.5 + 0.5
+    );
+
+    let current_depth = proj_coords.z - shadow_data.shadow_bias;
+
+    // UV bounds check only
+    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 {
+        return 1.0;
+    }
+
+    // Clamp depth for comparison
+    let clamped_depth = clamp(current_depth, 0.0, 1.0);
+
+    // 3x3 PCF
+    var shadow = 0.0;
+    let texel_size = 1.0 / shadow_data.shadow_map_size;
+
+    for (var x = -1; x <= 1; x++) {
+        for (var y = -1; y <= 1; y++) {
+            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
+            shadow += textureSampleCompare(
+                shadow_texture,
+                shadow_sampler,
+                uv + offset,
+                clamped_depth
+            );
+        }
+    }
+
+    return shadow / 9.0;
+}
+
+// ============================================================================
+// Skybox/IBL Sampling Functions
+// ============================================================================
+
+/// Computes the reflection direction for environment sampling.
+///
+/// V: View direction (from surface to camera)
+/// N: Surface normal
+/// Returns: Reflection direction
+fn compute_reflection_direction(V: vec3<f32>, N: vec3<f32>) -> vec3<f32> {
+    return reflect(-V, N);
+}
+
+/// Generates a procedural sky color based on ray direction.
+/// Used for IBL when no environment map is available.
+///
+/// direction: Normalized world-space ray direction
+/// Returns: RGB sky color (in linear space)
+fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {
+    // Sky colors (in linear space)
+    let sky_zenith = vec3<f32>(0.15, 0.35, 0.65);     // Deep blue at top
+    let sky_horizon = vec3<f32>(0.55, 0.75, 0.95);    // Light blue at horizon
+    let ground_color = vec3<f32>(0.25, 0.22, 0.20);   // Brownish gray ground
+
+    let y = direction.y;
+
+    var color: vec3<f32>;
+    if y > 0.0 {
+        // Above horizon: blend from horizon to zenith
+        let t = pow(y, 0.5);
+        color = mix(sky_horizon, sky_zenith, t);
+    } else {
+        // Below horizon: blend from horizon to ground
+        let t = pow(-y, 0.5);
+        color = mix(sky_horizon, ground_color, t);
+    }
+
+    return color;
+}
+
+/// Samples environment for specular IBL reflection using the split-sum approximation.
+///
+/// Uses the pre-filtered environment map and BRDF LUT for physically accurate
+/// specular reflections with proper roughness-based blur.
+///
+/// N: Surface normal
+/// V: View direction
+/// F0: Base reflectivity
+/// roughness: Material roughness
+/// Returns: Specular IBL contribution
+fn sample_environment_specular(N: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
+    // Calculate reflection direction
+    let R = compute_reflection_direction(V, N);
+
+    // Sample pre-filtered environment at reflection direction
+    // Higher roughness = higher mip level = more blur
+    let prefiltered = sample_prefiltered(R, roughness);
+
+    // Sample BRDF LUT for integration factors
+    let NdotV = max(dot(N, V), 0.0);
+    let env_brdf = sample_brdf_lut(NdotV, roughness);
+
+    // Use roughness-aware Fresnel for better edge appearance
+    let F = fresnel_schlick_roughness(NdotV, F0, roughness);
+
+    // Apply split-sum approximation:
+    // specular = prefiltered * (F * scale + bias)
+    return prefiltered * (F * env_brdf.x + env_brdf.y);
+}
+
+/// Samples environment for diffuse IBL using the pre-convolved irradiance map.
+///
+/// The irradiance map contains the hemisphere-integrated incoming light,
+/// providing physically accurate diffuse ambient lighting.
+///
+/// N: Surface normal
+/// albedo: Surface albedo color
+/// metallic: Metallic factor (metals don't have diffuse IBL)
+/// Returns: Diffuse IBL contribution
+fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) -> vec3<f32> {
+    // Sample pre-convolved irradiance map in normal direction
+    let irradiance = sample_irradiance(N);
+
+    // Non-metallic surfaces have diffuse IBL
+    // Metals have no diffuse reflection (kD = 0 when metallic = 1)
+    let kD = (1.0 - metallic);
+
+    // Apply Lambertian diffuse: albedo / PI
+    // The PI factor is part of the Lambertian BRDF normalization
+    return kD * albedo * irradiance / PI;
+}
+
+// ============================================================================
+// Irradiance Map Sampling (for diffuse IBL)
+// ============================================================================
+// The following functions are for use with the irradiance map texture.
+// Uncomment when full IBL is enabled.
+
+/// Samples the pre-convolved irradiance map for diffuse IBL.
+///
+/// The irradiance map stores the integral of incoming radiance over the
+/// hemisphere weighted by cos(theta). This gives us the diffuse lighting
+/// contribution from the environment in a single texture lookup.
+///
+/// N: Surface normal direction
+/// Returns: Irradiance (RGB) from the environment in the normal direction
+fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
+    return textureSample(irradiance_map, ibl_sampler, N).rgb;
+}
+
+/// Computes the diffuse IBL contribution using the irradiance map.
+///
+/// This function samples the pre-convolved irradiance map and applies
+/// the diffuse BRDF (Lambertian) with energy conservation.
+///
+/// N: Surface normal
+/// albedo: Surface albedo (base color)
+/// metallic: Metallic factor (metals have no diffuse reflection)
+/// Returns: Diffuse IBL contribution
+// fn compute_diffuse_ibl(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) -> vec3<f32> {
+//     // Sample pre-convolved irradiance from the irradiance map
+//     let irradiance = sample_irradiance(N);
+//
+//     // Diffuse coefficient: non-metallic surfaces have diffuse reflection
+//     // Metals have no diffuse IBL (kD = 0 when metallic = 1)
+//     let kD = (1.0 - metallic);
+//
+//     // Apply Lambertian diffuse BRDF: albedo / PI
+//     // Note: The PI factor is sometimes baked into the irradiance map or
+//     // handled differently depending on convention. Here we apply it
+//     // explicitly for correctness.
+//     return kD * albedo * irradiance / PI;
+// }
+
+/// Computes the full diffuse IBL with Fresnel consideration.
+///
+/// This version accounts for the Fresnel effect at grazing angles,
+/// where more light is reflected specularly and less is available
+/// for diffuse. Use this for more physically accurate results.
+///
+/// N: Surface normal
+/// V: View direction (from surface to camera)
+/// albedo: Surface albedo (base color)
+/// metallic: Metallic factor
+/// F0: Base reflectivity at normal incidence
+/// roughness: Surface roughness
+/// Returns: Diffuse IBL contribution with Fresnel consideration
+// fn compute_diffuse_ibl_fresnel(
+//     N: vec3<f32>,
+//     V: vec3<f32>,
+//     albedo: vec3<f32>,
+//     metallic: f32,
+//     F0: vec3<f32>,
+//     roughness: f32
+// ) -> vec3<f32> {
+//     // Sample pre-convolved irradiance
+//     let irradiance = sample_irradiance(N);
+//
+//     // Calculate Fresnel term at the surface normal direction
+//     // This tells us how much light is reflected vs refracted
+//     let NdotV = max(dot(N, V), 0.0);
+//     let F = fresnel_schlick_roughness(NdotV, F0, roughness);
+//
+//     // kS is specular reflection ratio (Fresnel)
+//     // kD is diffuse ratio (energy conservation: what's not reflected)
+//     let kS = F;
+//     let kD = (vec3<f32>(1.0) - kS) * (1.0 - metallic);
+//
+//     // Lambertian diffuse with irradiance
+//     return kD * albedo * irradiance / PI;
+// }
+
+// ============================================================================
+// Lighting Calculation Functions
+// ============================================================================
+
+/// Calculate Cook-Torrance BRDF for a single light
+/// Returns the outgoing radiance contribution from this light
+fn calculate_brdf(
+    N: vec3<f32>,           // Surface normal
+    V: vec3<f32>,           // View direction
+    L: vec3<f32>,           // Light direction (towards light)
+    radiance: vec3<f32>,    // Incoming light radiance
+    albedo: vec3<f32>,      // Surface albedo
+    metallic: f32,          // Metallic factor
+    roughness: f32,         // Roughness factor
+    F0: vec3<f32>           // Base reflectivity
+) -> vec3<f32> {
+    // Half-vector between view and light
+    let H = normalize(V + L);
+
+    // Key dot products
+    let NdotL = max(dot(N, L), 0.0);
+    let NdotV = max(dot(N, V), 0.0);
+    let HdotV = max(dot(H, V), 0.0);
+
+    // Skip if light is behind surface
+    if NdotL <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+
+    // Cook-Torrance BRDF components
+    let D = distribution_ggx(N, H, roughness);
+    let G = geometry_smith(N, V, L, roughness);
+    let F = fresnel_schlick(HdotV, F0);
+
+    // Specular component (Cook-Torrance)
+    let numerator = D * G * F;
+    let denominator = 4.0 * NdotV * NdotL + 0.0001;
+    let specular = numerator / denominator;
+
+    // Diffuse component
+    // kS is the specular reflection ratio (from Fresnel)
+    let kS = F;
+    // kD is the diffuse ratio (energy conservation)
+    // Metallic surfaces have no diffuse reflection
+    var kD = (vec3<f32>(1.0) - kS) * (1.0 - metallic);
+
+    // Lambertian diffuse
+    let diffuse = kD * albedo / PI;
+
+    // Combine and scale by light
+    return (diffuse + specular) * radiance * NdotL;
+}
+
+/// Calculate contribution from directional lights
+/// shadow_factor: Shadow attenuation (0.0 = fully shadowed, 1.0 = fully lit)
+///                Applied to the first directional light (primary shadow caster)
+fn calculate_directional_lights(
+    N: vec3<f32>,
+    V: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    F0: vec3<f32>,
+    shadow_factor: f32
+) -> vec3<f32> {
+    var result = vec3<f32>(0.0);
+
+    let count = min(lighting.num_directional_lights, MAX_DIRECTIONAL_LIGHTS);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = lighting.directional_lights[i];
+
+        // Light direction points toward the light (opposite of light's direction)
+        let L = normalize(-light.direction);
+        let radiance = light.color * light.intensity;
+
+        var contribution = calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+
+        // Apply shadow only to the first directional light (primary sun/shadow caster)
+        if i == 0u {
+            contribution = contribution * shadow_factor;
+        }
+
+        result = result + contribution;
+    }
+
+    return result;
+}
+
+/// Calculate contribution from point lights
+fn calculate_point_lights(
+    world_pos: vec3<f32>,
+    N: vec3<f32>,
+    V: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    F0: vec3<f32>
+) -> vec3<f32> {
+    var result = vec3<f32>(0.0);
+
+    let count = min(lighting.num_point_lights, MAX_POINT_LIGHTS);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = lighting.point_lights[i];
+
+        // Calculate light direction and distance
+        let light_vec = light.position - world_pos;
+        let distance = length(light_vec);
+        let L = normalize(light_vec);
+
+        // Early out if beyond range
+        if distance > light.range {
+            continue;
+        }
+
+        // Calculate attenuation
+        let attenuation = point_light_attenuation(distance, light.range);
+        let radiance = light.color * light.intensity * attenuation;
+
+        result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+    }
+
+    return result;
+}
+
+/// Calculate contribution from spot lights
+fn calculate_spot_lights(
+    world_pos: vec3<f32>,
+    N: vec3<f32>,
+    V: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    F0: vec3<f32>
+) -> vec3<f32> {
+    var result = vec3<f32>(0.0);
+
+    let count = min(lighting.num_spot_lights, MAX_SPOT_LIGHTS);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = lighting.spot_lights[i];
+
+        // Calculate light direction and distance
+        let light_vec = light.position - world_pos;
+        let distance = length(light_vec);
+        let L = normalize(light_vec);
+
+        // Early out if beyond range
+        if distance > light.range {
+            continue;
+        }
+
+        // Calculate spot falloff
+        let spot_falloff = spot_light_falloff(-L, light.direction, light.inner_cone_cos, light.outer_cone_cos);
+
+        // Skip if outside cone
+        if spot_falloff <= 0.0 {
+            continue;
+        }
+
+        // Calculate distance attenuation
+        let distance_attenuation = point_light_attenuation(distance, light.range);
+
+        // Combined radiance
+        let radiance = light.color * light.intensity * distance_attenuation * spot_falloff;
+
+        result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+    }
+
+    return result;
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/// Check if a texture flag is set
+fn has_texture(flags: u32, flag: u32) -> bool {
+    return (flags & flag) != 0u;
+}
+
+/// Get texture flags from the uniform (stored as f32 bit pattern)
+fn get_texture_flags() -> u32 {
+    return bitcast<u32>(model.texture_params.x);
+}
+
+// ============================================================================
+// Normal Mapping Helper Functions
+// ============================================================================
+
+/// Construct TBN matrix and apply normal mapping
+/// Returns the world-space normal after applying the normal map
+///
+/// T: World-space tangent
+/// N: World-space vertex normal
+/// bitangent_sign: Handedness for bitangent calculation (+1 or -1)
+/// uv: Texture coordinates for sampling the normal map
+/// normal_scale: Strength of the normal map effect (0.0 = flat, 1.0 = full)
+fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec2<f32>, normal_scale: f32) -> vec3<f32> {
+    // Calculate bitangent from cross product of normal and tangent
+    // The sign accounts for mirrored UVs / handedness
+    let B = cross(N, T) * bitangent_sign;
+
+    // Construct TBN matrix (tangent-space to world-space transformation)
+    // Each column is a basis vector: tangent, bitangent, normal
+    let TBN = mat3x3<f32>(
+        normalize(T),
+        normalize(B),
+        normalize(N)
+    );
+
+    // Sample normal map and convert from [0, 1] to [-1, 1]
+    let sampled_normal = textureSample(normal_texture, material_sampler, uv).xyz;
+    var tangent_normal = sampled_normal * 2.0 - 1.0;
+
+    // Apply normal scale (strength)
+    tangent_normal = vec3<f32>(tangent_normal.xy * normal_scale, tangent_normal.z);
+
+    // Transform from tangent space to world space
+    let world_normal = TBN * tangent_normal;
+
+    return normalize(world_normal);
+}
+
+// ============================================================================
+// Fragment Shader
+// ============================================================================
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Get texture flags to determine which textures are available
+    let texture_flags = get_texture_flags();
+
+    // -------------------------------------------------------------------------
+    // Sample Base Color
+    // -------------------------------------------------------------------------
+    var base_color = model.base_color;
+    if has_texture(texture_flags, HAS_BASE_COLOR_TEXTURE) {
+        // Sample base color texture and multiply with uniform base color
+        let sampled_color = textureSample(base_color_texture, material_sampler, in.uv);
+        base_color = base_color * sampled_color;
+    }
+    let albedo = base_color.rgb;
+    let alpha = base_color.a;
+
+    // -------------------------------------------------------------------------
+    // Sample Metallic-Roughness
+    // -------------------------------------------------------------------------
+    // metallic_roughness: x = metallic, y = roughness, z = emissive_strength, w = normal_scale
+    var metallic = model.metallic_roughness.x;
+    var roughness = model.metallic_roughness.y;
+
+    if has_texture(texture_flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
+        // glTF convention: G channel = roughness, B channel = metallic
+        let mr_sample = textureSample(metallic_roughness_texture, material_sampler, in.uv);
+        roughness = roughness * mr_sample.g;
+        metallic = metallic * mr_sample.b;
+    }
+
+    // Clamp roughness to prevent numerical issues
+    roughness = clamp(roughness, MIN_ROUGHNESS, 1.0);
+
+    // Calculate surface normal
+    // Use normal mapping if normal texture is available, otherwise use vertex normal
+    var N: vec3<f32>;
+    if has_texture(texture_flags, HAS_NORMAL_TEXTURE) {
+        // Apply normal mapping using TBN matrix
+        // Normal scale is stored in metallic_roughness.w
+        let normal_scale = model.metallic_roughness.w;
+        N = apply_normal_mapping(
+            in.world_tangent,
+            in.world_normal,
+            in.bitangent_sign,
+            in.uv,
+            normal_scale
+        );
+    } else {
+        // Use interpolated vertex normal
+        N = normalize(in.world_normal);
+    }
+
+    // View direction (from surface to camera)
+    let V = normalize(in.view_direction);
+
+    // Calculate F0 (base reflectivity)
+    // Dielectrics have F0 of ~0.04, metals use albedo as F0
+    let dielectric_F0 = vec3<f32>(0.04);
+    let F0 = mix(dielectric_F0, albedo, metallic);
+
+    // Sample shadow map for directional light shadows
+    // Uses PCF (Percentage-Closer Filtering) for soft shadow edges
+    let shadow_factor = sample_shadow_pcf(in.world_position);
+
+    // Accumulate lighting contributions
+    var Lo = vec3<f32>(0.0);
+
+    // Directional lights (with shadow applied to primary light)
+    Lo = Lo + calculate_directional_lights(N, V, albedo, metallic, roughness, F0, shadow_factor);
+
+    // Point lights
+    Lo = Lo + calculate_point_lights(in.world_position, N, V, albedo, metallic, roughness, F0);
+
+    // Spot lights
+    Lo = Lo + calculate_spot_lights(in.world_position, N, V, albedo, metallic, roughness, F0);
+
+    // Ambient lighting (simple approximation)
+    // Note: Ambient is NOT affected by shadows (indirect lighting approximation)
+    let ambient = lighting.ambient_color * lighting.ambient_intensity * albedo;
+
+    // IBL (Image-Based Lighting) contribution
+    // Specular IBL: environment reflections on metallic surfaces
+    let ibl_specular = sample_environment_specular(N, V, F0, roughness);
+    // Diffuse IBL: ambient lighting from environment
+    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic);
+
+    // Emissive contribution
+    // emissive_strength is stored in metallic_roughness.z
+    let emissive_strength = model.metallic_roughness.z;
+    let emissive = model.emissive_color.xyz * emissive_strength;
+
+    // Final color: direct lighting + ambient + IBL + emissive
+    // Output raw linear HDR values - tonemapping and gamma are handled by post-processing
+    let color = ambient + Lo + ibl_specular + ibl_diffuse + emissive;
+
+    return vec4<f32>(color, alpha);
+}
