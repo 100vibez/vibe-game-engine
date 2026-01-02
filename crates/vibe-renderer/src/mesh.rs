@@ -12,6 +12,9 @@ pub struct MeshData {
 impl MeshData {
     /// Create a cube mesh with size 1.0, centered at origin
     /// Uses 24 vertices (4 per face * 6 faces) for proper normals
+    ///
+    /// Tangent vectors are calculated to be perpendicular to the normal
+    /// and aligned with the UV.x direction for each face.
     pub fn cube() -> Self {
         // Define positions for cube corners
         let positions = [
@@ -27,136 +30,166 @@ impl MeshData {
 
         let mut vertices = Vec::with_capacity(24);
 
-        // Front face (+Z)
+        // Front face (+Z): normal = +Z, tangent = +X (UV.x increases to the right)
+        let front_tangent = [1.0, 0.0, 0.0, 1.0];
         vertices.push(Vertex {
             position: positions[4],
             normal: [0.0, 0.0, 1.0],
             uv: [0.0, 1.0],
+            tangent: front_tangent,
         });
         vertices.push(Vertex {
             position: positions[5],
             normal: [0.0, 0.0, 1.0],
             uv: [1.0, 1.0],
+            tangent: front_tangent,
         });
         vertices.push(Vertex {
             position: positions[6],
             normal: [0.0, 0.0, 1.0],
             uv: [1.0, 0.0],
+            tangent: front_tangent,
         });
         vertices.push(Vertex {
             position: positions[7],
             normal: [0.0, 0.0, 1.0],
             uv: [0.0, 0.0],
+            tangent: front_tangent,
         });
 
-        // Back face (-Z)
+        // Back face (-Z): normal = -Z, tangent = -X (UV.x increases to the left when looking at back)
+        let back_tangent = [-1.0, 0.0, 0.0, 1.0];
         vertices.push(Vertex {
             position: positions[1],
             normal: [0.0, 0.0, -1.0],
             uv: [0.0, 1.0],
+            tangent: back_tangent,
         });
         vertices.push(Vertex {
             position: positions[0],
             normal: [0.0, 0.0, -1.0],
             uv: [1.0, 1.0],
+            tangent: back_tangent,
         });
         vertices.push(Vertex {
             position: positions[3],
             normal: [0.0, 0.0, -1.0],
             uv: [1.0, 0.0],
+            tangent: back_tangent,
         });
         vertices.push(Vertex {
             position: positions[2],
             normal: [0.0, 0.0, -1.0],
             uv: [0.0, 0.0],
+            tangent: back_tangent,
         });
 
-        // Right face (+X)
+        // Right face (+X): normal = +X, tangent = -Z (UV.x increases toward -Z)
+        let right_tangent = [0.0, 0.0, -1.0, 1.0];
         vertices.push(Vertex {
             position: positions[5],
             normal: [1.0, 0.0, 0.0],
             uv: [0.0, 1.0],
+            tangent: right_tangent,
         });
         vertices.push(Vertex {
             position: positions[1],
             normal: [1.0, 0.0, 0.0],
             uv: [1.0, 1.0],
+            tangent: right_tangent,
         });
         vertices.push(Vertex {
             position: positions[2],
             normal: [1.0, 0.0, 0.0],
             uv: [1.0, 0.0],
+            tangent: right_tangent,
         });
         vertices.push(Vertex {
             position: positions[6],
             normal: [1.0, 0.0, 0.0],
             uv: [0.0, 0.0],
+            tangent: right_tangent,
         });
 
-        // Left face (-X)
+        // Left face (-X): normal = -X, tangent = +Z (UV.x increases toward +Z)
+        let left_tangent = [0.0, 0.0, 1.0, 1.0];
         vertices.push(Vertex {
             position: positions[0],
             normal: [-1.0, 0.0, 0.0],
             uv: [0.0, 1.0],
+            tangent: left_tangent,
         });
         vertices.push(Vertex {
             position: positions[4],
             normal: [-1.0, 0.0, 0.0],
             uv: [1.0, 1.0],
+            tangent: left_tangent,
         });
         vertices.push(Vertex {
             position: positions[7],
             normal: [-1.0, 0.0, 0.0],
             uv: [1.0, 0.0],
+            tangent: left_tangent,
         });
         vertices.push(Vertex {
             position: positions[3],
             normal: [-1.0, 0.0, 0.0],
             uv: [0.0, 0.0],
+            tangent: left_tangent,
         });
 
-        // Top face (+Y)
+        // Top face (+Y): normal = +Y, tangent = +X (UV.x increases to the right)
+        let top_tangent = [1.0, 0.0, 0.0, 1.0];
         vertices.push(Vertex {
             position: positions[7],
             normal: [0.0, 1.0, 0.0],
             uv: [0.0, 1.0],
+            tangent: top_tangent,
         });
         vertices.push(Vertex {
             position: positions[6],
             normal: [0.0, 1.0, 0.0],
             uv: [1.0, 1.0],
+            tangent: top_tangent,
         });
         vertices.push(Vertex {
             position: positions[2],
             normal: [0.0, 1.0, 0.0],
             uv: [1.0, 0.0],
+            tangent: top_tangent,
         });
         vertices.push(Vertex {
             position: positions[3],
             normal: [0.0, 1.0, 0.0],
             uv: [0.0, 0.0],
+            tangent: top_tangent,
         });
 
-        // Bottom face (-Y)
+        // Bottom face (-Y): normal = -Y, tangent = +X (UV.x increases to the right)
+        let bottom_tangent = [1.0, 0.0, 0.0, 1.0];
         vertices.push(Vertex {
             position: positions[0],
             normal: [0.0, -1.0, 0.0],
             uv: [0.0, 1.0],
+            tangent: bottom_tangent,
         });
         vertices.push(Vertex {
             position: positions[1],
             normal: [0.0, -1.0, 0.0],
             uv: [1.0, 1.0],
+            tangent: bottom_tangent,
         });
         vertices.push(Vertex {
             position: positions[5],
             normal: [0.0, -1.0, 0.0],
             uv: [1.0, 0.0],
+            tangent: bottom_tangent,
         });
         vertices.push(Vertex {
             position: positions[4],
             normal: [0.0, -1.0, 0.0],
             uv: [0.0, 0.0],
+            tangent: bottom_tangent,
         });
 
         // Generate indices (6 faces * 2 triangles * 3 vertices = 36 indices)
@@ -178,27 +211,39 @@ impl MeshData {
 
     /// Create a plane mesh on XZ plane with size 1.0
     /// The plane is centered at the origin and lies on the XZ plane (Y=0)
+    ///
+    /// Tangent is aligned with +X direction (UV.x direction).
+    /// Bitangent is aligned with +Z direction (UV.y direction).
     pub fn plane() -> Self {
+        // For a plane with normal +Y, tangent should be +X (aligned with UV.x)
+        // Bitangent = cross(normal, tangent) * handedness = cross(+Y, +X) * 1 = -Z
+        // But UV.y increases toward +Z, so we use handedness -1 to flip bitangent
+        let tangent = [1.0, 0.0, 0.0, -1.0];
+
         let vertices = vec![
             Vertex {
                 position: [-0.5, 0.0, -0.5],
                 normal: [0.0, 1.0, 0.0],
                 uv: [0.0, 0.0],
+                tangent,
             },
             Vertex {
                 position: [0.5, 0.0, -0.5],
                 normal: [0.0, 1.0, 0.0],
                 uv: [1.0, 0.0],
+                tangent,
             },
             Vertex {
                 position: [0.5, 0.0, 0.5],
                 normal: [0.0, 1.0, 0.0],
                 uv: [1.0, 1.0],
+                tangent,
             },
             Vertex {
                 position: [-0.5, 0.0, 0.5],
                 normal: [0.0, 1.0, 0.0],
                 uv: [0.0, 1.0],
+                tangent,
             },
         ];
 
@@ -216,6 +261,10 @@ impl MeshData {
     /// # Arguments
     /// * `segments` - Number of horizontal segments (longitude)
     /// * `rings` - Number of vertical rings (latitude)
+    ///
+    /// Tangent vectors are calculated analytically for proper normal mapping.
+    /// The tangent is aligned with the direction of increasing theta (longitude),
+    /// which corresponds to the UV.x direction.
     pub fn sphere(segments: u32, rings: u32) -> Self {
         use std::f32::consts::PI;
 
@@ -234,35 +283,53 @@ impl MeshData {
                 let z = ring_radius * theta.sin();
 
                 // Normal points outward from center
-                let normal = [x * 2.0, y * 2.0, z * 2.0]; // Normalize by multiplying by 2 (since radius is 0.5)
+                // Normalize by multiplying by 2 (since radius is 0.5)
+                let normal = [x * 2.0, y * 2.0, z * 2.0];
 
                 // UV coordinates
                 let u = segment as f32 / segments as f32;
                 let v = ring as f32 / rings as f32;
 
+                // Tangent is the derivative of position with respect to theta (longitude)
+                // d(position)/d(theta) = ring_radius * (-sin(theta), 0, cos(theta))
+                // This points in the direction of increasing U (which maps to increasing theta)
+                // We normalize this vector
+                let tangent_x = -theta.sin();
+                let tangent_z = theta.cos();
+                // At the poles (ring_radius near 0), we need a fallback tangent
+                // Use +X direction as fallback, which is consistent with the equator at theta=0
+                let tangent = if ring_radius.abs() < 0.0001 {
+                    // At poles, use a consistent tangent
+                    [1.0, 0.0, 0.0, 1.0]
+                } else {
+                    // Normalized tangent (already unit length since sin^2 + cos^2 = 1)
+                    [tangent_x, 0.0, tangent_z, 1.0]
+                };
+
                 vertices.push(Vertex {
                     position: [x, y, z],
                     normal,
                     uv: [u, v],
+                    tangent,
                 });
             }
         }
 
-        // Generate indices
+        // Generate indices with CCW winding (for front-face when viewed from outside)
         let verts_per_ring = segments + 1;
         for ring in 0..rings {
             for segment in 0..segments {
                 let current = ring * verts_per_ring + segment;
                 let next = current + verts_per_ring;
 
-                // Two triangles per quad
+                // Two triangles per quad - CCW winding order
                 indices.push(current);
-                indices.push(next);
                 indices.push(current + 1);
+                indices.push(next);
 
                 indices.push(current + 1);
-                indices.push(next);
                 indices.push(next + 1);
+                indices.push(next);
             }
         }
 

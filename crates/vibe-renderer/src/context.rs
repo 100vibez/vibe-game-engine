@@ -82,12 +82,23 @@ impl RenderContext {
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
 
-        // Request a device and queue with default limits and features
+        // Request a device and queue with custom limits
+        // We need at least 5 bind groups for the PBR pipeline:
+        // - Group 0: Camera
+        // - Group 1: Lighting
+        // - Group 2: Model
+        // - Group 3: Shadow
+        // - Group 4: Material textures
+        let required_limits = wgpu::Limits {
+            max_bind_groups: 8, // Default is 4, we need at least 5
+            ..wgpu::Limits::default()
+        };
+
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Vibe Render Device"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
+                required_limits,
                 memory_hints: Default::default(),
                 trace: Default::default(),
                 experimental_features: Default::default(),
