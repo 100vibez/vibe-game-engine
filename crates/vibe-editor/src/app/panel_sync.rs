@@ -806,6 +806,122 @@ impl EditorApp {
         &self.overlay_draw_list
     }
 
+    /// Handles menu events directly (for dropdown interaction).
+    ///
+    /// Returns true if the event was handled by the menu system.
+    pub(crate) fn handle_menu_event(&mut self, event: &vibe_ui::event::UiEvent) -> bool {
+        use vibe_ui::event::{ButtonState, MouseButton, UiEvent};
+        use vibe_ui::widgets::menu::MenuBar;
+
+        let menu_bar_handle = match self.menu_bar {
+            Some(h) => h,
+            None => return false,
+        };
+
+        // Check if a menu is open
+        let is_menu_open = if let Some(menu_bar) = self.ui.get::<MenuBar>(menu_bar_handle) {
+            menu_bar.is_menu_open()
+        } else {
+            return false;
+        };
+
+        if !is_menu_open {
+            return false;
+        }
+
+        // Get theme and menu bar rect for calculations
+        let theme = self.ui.theme().clone();
+        let font_size = theme.font_size;
+
+        let (menu_bar_rect, active_idx, dropdown_pos, dropdown_rect) = {
+            if let Some(menu_bar) = self.ui.get::<MenuBar>(menu_bar_handle) {
+                let rect = menu_bar.base().rect;
+                let active_idx = menu_bar.active_menu();
+
+                if let Some(idx) = active_idx {
+                    // Calculate dropdown position
+                    let char_width = font_size * 0.6;
+                    let mut dropdown_x = menu_bar.title_spacing;
+                    for (i, (title, _)) in menu_bar.menus().iter().enumerate() {
+                        if i == idx {
+                            break;
+                        }
+                        let title_width =
+                            title.len() as f32 * char_width + menu_bar.title_padding * 2.0;
+                        dropdown_x += title_width + menu_bar.title_spacing;
+                    }
+                    let pos = glam::Vec2::new(rect.x + dropdown_x, rect.y + menu_bar.bar_height);
+
+                    // Get dropdown rect
+                    let dropdown_rect = menu_bar
+                        .menus()
+                        .get(idx)
+                        .map(|(_, menu)| menu.dropdown_rect_at(pos, font_size));
+
+                    (rect, Some(idx), Some(pos), dropdown_rect)
+                } else {
+                    (rect, None, None, None)
+                }
+            } else {
+                return false;
+            }
+        };
+
+        match event {
+            UiEvent::MouseMove { position } => {
+                // Forward hover to dropdown menu
+                if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
+                    if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+                        if let Some((_, menu)) = menu_bar.menus_mut().get_mut(idx) {
+                            menu.handle_event_at(event, pos, &theme);
+                        }
+                    }
+                }
+                false // Don't consume move events - let UI also handle them
+            }
+
+            UiEvent::MouseButton {
+                button: MouseButton::Left,
+                state: ButtonState::Pressed,
+                position,
+                modifiers: _,
+            } => {
+                // Check if click is in dropdown
+                if let Some(rect) = dropdown_rect {
+                    if rect.contains(*position) {
+                        // Click in dropdown - forward to menu
+                        if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
+                            if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+                                if let Some((_, menu)) = menu_bar.menus_mut().get_mut(idx) {
+                                    if menu.handle_event_at(event, pos, &theme) {
+                                        // Menu item clicked - close menu
+                                        menu_bar.close_menu();
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                        return true;
+                    }
+                }
+
+                // Check if click is in menu bar
+                if menu_bar_rect.contains(*position) {
+                    // Let the normal UI handle menu bar clicks
+                    return false;
+                }
+
+                // Click outside - close menu
+                if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+                    menu_bar.close_menu();
+                }
+                true // Consume the event
+            }
+
+            _ => false,
+        }
+    }
+
     /// Draws the drag overlay when an asset is being dragged.
     ///
     /// This renders a visual preview of the dragged asset at the cursor position.

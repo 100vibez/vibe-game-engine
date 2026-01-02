@@ -349,8 +349,20 @@ impl EditorApp {
         // UI Render pass
         render_ui(render_state, &mut encoder, &view);
 
+        // Submit main UI commands BEFORE preparing overlay
+        // (overlay prepare overwrites GPU buffers, so main UI must be submitted first)
+        render_state.queue.submit(std::iter::once(encoder.finish()));
+
         // Overlay render pass (menu dropdowns on top of everything)
         if !self.overlay_draw_list.is_empty() {
+            // Create new encoder for overlay
+            let mut overlay_encoder =
+                render_state
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("Overlay Render Encoder"),
+                    });
+
             // Prepare overlay
             render_state.ui_pipeline.prepare(
                 &render_state.device,
@@ -364,13 +376,17 @@ impl EditorApp {
             );
 
             // Render overlay
-            render_ui(render_state, &mut encoder, &view);
+            render_ui(render_state, &mut overlay_encoder, &view);
+
+            // Submit overlay commands
+            render_state
+                .queue
+                .submit(std::iter::once(overlay_encoder.finish()));
         }
 
         // Trim text atlas to free unused glyphs
         render_state.text_renderer.trim();
 
-        render_state.queue.submit(std::iter::once(encoder.finish()));
         output.present();
     }
 }

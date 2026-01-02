@@ -2031,6 +2031,9 @@ impl ApplicationHandler for EditorApp {
                 let event = UiEvent::MouseMove {
                     position: self.mouse_position,
                 };
+
+                // Handle menu events first (for hover effects on dropdown)
+                self.handle_menu_event(&event);
                 self.ui.handle_event(&event);
             }
 
@@ -2092,7 +2095,11 @@ impl ApplicationHandler for EditorApp {
                     position: self.mouse_position,
                     modifiers: ui_modifiers,
                 };
-                self.ui.handle_event(&event);
+
+                // Handle menu events first (menus need to capture clicks outside their widget rect)
+                if !self.handle_menu_event(&event) {
+                    self.ui.handle_event(&event);
+                }
 
                 // Handle gizmo and viewport interactions on left click
                 if button == WinitMouseButton::Left {

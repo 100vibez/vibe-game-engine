@@ -216,8 +216,13 @@ This document tracks implementation progress. **All agents must update this when
 | Scene rendering in viewport | 🟢 Completed | EntityRenderer with colored cubes + lighting |
 | Test scene loading | 🟢 Completed | 'T' key loads test scene, 'N' creates new |
 | Transform gizmos | 🟢 Completed | Translate/rotate/scale with Q/W/E/R shortcuts |
-| Asset browser | ⚪ Not Started | File scanning, thumbnails |
-| Undo/redo implementation | ⚪ Not Started | Command pattern |
+| Asset browser | 🟢 Completed | File scanning, thumbnails, drag-drop |
+| Undo/redo implementation | 🟢 Completed | Command pattern with undo stack |
+| Preferences persistence | 🟢 Completed | Window size, recent files (Jan 2026) |
+| Console panel | 🟢 Completed | Log display, clear, filters |
+| Context menu | 🟢 Completed | Right-click on entities, copy/paste |
+| Application menu bar | 🟢 Completed | File/Edit/Window/Help with overlay system (Jan 2026) |
+| PBR rendering pipeline | 🟡 In Progress | Lighting, shadows, materials |
 
 **Phase 11 Resumed: December 2025 (Native approach)**
 

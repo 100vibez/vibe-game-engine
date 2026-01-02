@@ -412,6 +412,108 @@ impl Menu {
         }
     }
 
+    /// Handles an event for the menu at a specific position (used by MenuBar).
+    ///
+    /// Returns true if the event was handled, false otherwise.
+    pub fn handle_event_at(&mut self, event: &UiEvent, dropdown_pos: Vec2, theme: &crate::theme::Theme) -> bool {
+        if !self.is_visible {
+            return false;
+        }
+
+        // Calculate menu size (same as draw_at)
+        let font_size = theme.font_size;
+        let char_width = font_size * 0.6;
+
+        let mut max_label_width = 0.0f32;
+        let mut max_shortcut_width = 0.0f32;
+
+        for item in &self.items {
+            if let Some(label) = item.label() {
+                let label_width = label.len() as f32 * char_width;
+                max_label_width = max_label_width.max(label_width);
+            }
+            if let Some(shortcut) = item.shortcut() {
+                let shortcut_width = shortcut.len() as f32 * char_width;
+                max_shortcut_width = max_shortcut_width.max(shortcut_width);
+            }
+        }
+
+        let arrow_space = 20.0;
+        let shortcut_gap = if max_shortcut_width > 0.0 { 24.0 } else { 0.0 };
+        let width = (max_label_width
+            + max_shortcut_width
+            + shortcut_gap
+            + arrow_space
+            + self.padding_h * 2.0)
+            .max(self.min_width);
+        let height = self.calculate_height();
+
+        let rect = Rect::new(dropdown_pos.x, dropdown_pos.y, width, height);
+
+        match event {
+            UiEvent::MouseMove { position } => {
+                if rect.contains(*position) {
+                    let local_y = position.y - rect.y;
+                    self.hovered_index = self.item_at_y(local_y);
+                    true
+                } else {
+                    self.hovered_index = None;
+                    false
+                }
+            }
+
+            UiEvent::MouseButton {
+                button: MouseButton::Left,
+                state: ButtonState::Pressed,
+                position,
+                modifiers: _,
+            } => {
+                if rect.contains(*position) {
+                    let local_y = position.y - rect.y;
+                    if let Some(index) = self.item_at_y(local_y) {
+                        self.activate_item(index);
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+
+            _ => false,
+        }
+    }
+
+    /// Returns the calculated dropdown rect at a given position.
+    pub fn dropdown_rect_at(&self, dropdown_pos: Vec2, font_size: f32) -> Rect {
+        let char_width = font_size * 0.6;
+
+        let mut max_label_width = 0.0f32;
+        let mut max_shortcut_width = 0.0f32;
+
+        for item in &self.items {
+            if let Some(label) = item.label() {
+                let label_width = label.len() as f32 * char_width;
+                max_label_width = max_label_width.max(label_width);
+            }
+            if let Some(shortcut) = item.shortcut() {
+                let shortcut_width = shortcut.len() as f32 * char_width;
+                max_shortcut_width = max_shortcut_width.max(shortcut_width);
+            }
+        }
+
+        let arrow_space = 20.0;
+        let shortcut_gap = if max_shortcut_width > 0.0 { 24.0 } else { 0.0 };
+        let width = (max_label_width
+            + max_shortcut_width
+            + shortcut_gap
+            + arrow_space
+            + self.padding_h * 2.0)
+            .max(self.min_width);
+        let height = self.calculate_height();
+
+        Rect::new(dropdown_pos.x, dropdown_pos.y, width, height)
+    }
+
     /// Draws the menu at a specific position (used by MenuBar).
     pub fn draw_at(&self, ctx: &mut DrawContext, position: Vec2) {
         if !self.is_visible {
@@ -1162,10 +1264,44 @@ impl Widget for MenuBar {
         }
 
         let font_size = ctx.theme.font_size;
+        let rect = self.base.rect;
+
+        // Calculate dropdown position if a menu is open
+        let dropdown_pos = if let Some(active_idx) = self.active_menu {
+            let char_width = font_size * 0.6;
+            let mut dropdown_x = self.title_spacing;
+            for (i, (title, _)) in self.menus.iter().enumerate() {
+                if i == active_idx {
+                    break;
+                }
+                let title_width = title.len() as f32 * char_width + self.title_padding * 2.0;
+                dropdown_x += title_width + self.title_spacing;
+            }
+            Some(Vec2::new(rect.x + dropdown_x, rect.y + self.bar_height))
+        } else {
+            None
+        };
+
+        // Get dropdown rect if menu is open
+        let dropdown_rect = if let (Some(active_idx), Some(pos)) = (self.active_menu, dropdown_pos) {
+            self.menus.get(active_idx).map(|(_, menu)| menu.dropdown_rect_at(pos, font_size))
+        } else {
+            None
+        };
 
         match event {
             UiEvent::MouseMove { position } => {
-                let rect = self.base.rect;
+                // First, forward to open dropdown menu
+                if let (Some(active_idx), Some(pos)) = (self.active_menu, dropdown_pos) {
+                    if let Some((_, menu)) = self.menus.get_mut(active_idx) {
+                        let theme = ctx.theme.clone();
+                        if menu.handle_event_at(event, pos, &theme) {
+                            return EventResponse::Handled;
+                        }
+                    }
+                }
+
+                // Then handle menu bar hover
                 if rect.contains(*position) {
                     let local_x = position.x - rect.x;
                     self.hovered_index = self.title_at_x(local_x, font_size);
@@ -1191,20 +1327,35 @@ impl Widget for MenuBar {
                 position,
                 modifiers: _,
             } => {
-                let rect = self.base.rect;
-                if !rect.contains(*position) {
-                    // Click outside - close menu
-                    if self.is_menu_mode {
+                // First, check if click is in the dropdown menu
+                if let (Some(active_idx), Some(pos)) = (self.active_menu, dropdown_pos) {
+                    if let Some((_, menu)) = self.menus.get_mut(active_idx) {
+                        let theme = ctx.theme.clone();
+                        if menu.handle_event_at(event, pos, &theme) {
+                            // Menu item was clicked - close menu after handling
+                            self.close_menu();
+                            return EventResponse::Handled;
+                        }
+                    }
+                }
+
+                // Check if click is in the menu bar
+                if rect.contains(*position) {
+                    let local_x = position.x - rect.x;
+                    if let Some(index) = self.title_at_x(local_x, font_size) {
+                        self.toggle_menu(index);
+                        return EventResponse::Handled;
+                    }
+                }
+
+                // Click outside both menu bar and dropdown - close menu
+                if self.is_menu_mode {
+                    // Check if click is in dropdown rect
+                    let in_dropdown = dropdown_rect.map(|r| r.contains(*position)).unwrap_or(false);
+                    if !in_dropdown {
                         self.close_menu();
                         return EventResponse::Handled;
                     }
-                    return EventResponse::Ignored;
-                }
-
-                let local_x = position.x - rect.x;
-                if let Some(index) = self.title_at_x(local_x, font_size) {
-                    self.toggle_menu(index);
-                    return EventResponse::Handled;
                 }
                 EventResponse::Ignored
             }
