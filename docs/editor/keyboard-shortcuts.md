@@ -10,13 +10,15 @@ This page provides a comprehensive reference of all keyboard shortcuts available
 ├─────────────────────────────────────────────────────────────────┤
 │  TOOLS           │  EDIT             │  VIEW                    │
 │  Q - Select      │  Ctrl+Z - Undo    │  F - Focus on selection  │
-│  W - Translate   │  Ctrl+Y - Redo    │  Right-drag - Orbit      │
-│  E - Rotate      │  Del - Delete     │  Middle-drag - Pan       │
-│  R - Scale       │                   │  Scroll - Zoom           │
+│  W - Translate   │  Ctrl+Y - Redo    │  Alt+LMB drag - Orbit    │
+│  E - Rotate      │  Del - Delete     │  Alt+MMB drag - Pan      │
+│  R - Scale       │                   │  Alt+RMB drag / Scroll   │
+│                  │                   │    - Zoom                │
 ├─────────────────────────────────────────────────────────────────┤
-│  PLAY MODE       │  SCENE            │  ENTITIES                │
-│  Space - Toggle  │  N - New scene    │  N - New entity          │
-│  P - Pause       │  T - Test scene   │  Delete - Delete entity  │
+│  FILE            │  SCENE            │  ENTITIES                │
+│  Ctrl+N - New    │  Ctrl+O - Open    │  Delete - Delete entity  │
+│  Ctrl+S - Save   │  Ctrl+Shift+S     │  Ctrl+C - Copy           │
+│                  │    - Save As      │  Ctrl+V - Paste          │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -68,20 +70,27 @@ Supported undo operations:
 
 ## Camera Navigation
 
-### Mouse Controls
+Camera controls follow Unity/Unreal conventions for familiarity.
 
-| Control | Action |
-|---------|--------|
-| **Right-click + drag** | Orbit camera around focus point |
-| **Middle-click + drag** | Pan camera |
-| **Scroll wheel** | Zoom in/out |
-| **Left-click** | Select entity / click UI |
+### Mouse Controls (Alt + Mouse)
+
+| Control | Action | Cursor |
+|---------|--------|--------|
+| **Alt + Left-drag** | Orbit camera around focus point | Grab |
+| **Alt + Middle-drag** | Pan camera | Grabbing |
+| **Alt + Right-drag** | Zoom in/out (vertical) | NS Resize |
+| **Scroll wheel** | Zoom in/out | Default |
+| **Left-click** | Select entity / click UI | Default |
+| **Right-click** | Open context menu | Default |
+
+> **Note:** The Alt modifier prevents accidental camera movement while selecting entities or using gizmos.
 
 ### Keyboard Controls
 
 | Shortcut | Action |
 |----------|--------|
 | **F** | Focus camera on selected entity |
+| **Home** | Reset camera to default position |
 
 ### Focus Behavior
 
@@ -125,20 +134,23 @@ Edit Mode ──Space──> Playing
 
 ---
 
-## Scene Operations
+## File Operations
 
-| Shortcut | Action |
-|----------|--------|
-| **N** | New scene (clears current) |
-| **T** | Load test scene (development) |
+| Shortcut | macOS | Action |
+|----------|-------|--------|
+| **Ctrl+N** | **Cmd+N** | New scene |
+| **Ctrl+O** | **Cmd+O** | Open scene |
+| **Ctrl+S** | **Cmd+S** | Save scene |
+| **Ctrl+Shift+S** | **Cmd+Shift+S** | Save scene as |
 
-### File Operations (Toolbar)
+### Menu Bar
 
-| Button | Shortcut | Action |
-|--------|----------|--------|
-| New | - | Create new empty scene |
-| Open | - | Open scene file dialog |
-| Save | - | Save current scene |
+File operations are also available from the **File** menu:
+- File → New
+- File → Open
+- File → Save
+- File → Save As
+- File → Recent (list of recently opened files)
 
 ---
 
@@ -231,12 +243,18 @@ Currently, keyboard shortcuts are fixed and cannot be customized. Custom keybind
 | | R | Scale mode |
 | **Edit** | Ctrl/Cmd+Z | Undo |
 | | Ctrl+Y / Cmd+Shift+Z | Redo |
+| | Ctrl/Cmd+C | Copy entities |
+| | Ctrl/Cmd+V | Paste entities |
 | | Delete | Delete entity |
-| **View** | F | Focus on selection |
-| **Scene** | N | New scene/entity |
-| | T | Test scene |
-| **Play** | Space | Toggle play mode |
-| | P | Pause/resume |
+| **View** | Alt+LMB drag | Orbit camera |
+| | Alt+MMB drag | Pan camera |
+| | Alt+RMB drag / Scroll | Zoom |
+| | F | Focus on selection |
+| | Home | Reset camera |
+| **File** | Ctrl/Cmd+N | New scene |
+| | Ctrl/Cmd+O | Open scene |
+| | Ctrl/Cmd+S | Save scene |
+| | Ctrl/Cmd+Shift+S | Save As |
 
 ---
 

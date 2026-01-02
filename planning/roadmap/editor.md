@@ -4,38 +4,51 @@ Future development phases for the visual editor.
 
 ---
 
-## Phase C: Context Menus & Popups
+## Completed Phases
 
-**Goal:** Right-click context menus throughout editor.
+### Phase A: Undo/Redo Integration ✅
+Completed January 2026. See [current/editor.md](../current/editor.md).
 
-| Task | Priority |
-|------|----------|
-| Complete Menu widget in vibe-ui | High |
-| Complete Popup widget in vibe-ui | High |
-| Hierarchy panel context menu (create, delete, rename, duplicate) | High |
-| Viewport context menu (create entity at position) | Medium |
-| Asset browser context menu (open, rename, delete) | Medium |
-| Entity creation submenu (cube, sphere, capsule, light, camera) | Medium |
+### Phase B: Asset Browser ✅
+Completed January 2026. Full asset browser with thumbnails, drag-drop, search.
 
-**Files to create/modify:**
-- `vibe-ui/src/widgets/menu.rs`
-- `vibe-ui/src/widgets/popup.rs`
-- `context_menu.rs` - Editor-specific menus
+### Phase C: Context Menus & Popups ✅
+Completed January 2026. Right-click context menus throughout editor.
+
+### Phase D: Application Menu Bar ✅
+Completed January 2026. File/Edit/Window/Help menus with shortcuts.
+
+### Phase E: Editor Polish ✅
+Completed January 2026:
+- File dialogs (Open/Save/Save As) via rfd crate
+- Dirty state indicator in window title
+- Recent files list in File menu
+- Autosave functionality
+- Multi-selection support (Shift+click, Ctrl+click)
+- Copy/paste entities (Ctrl+C, Ctrl+V)
+- Duplicate entity (Ctrl+D)
+- Preferences persistence
+- Unity/Unreal-style camera controls (Alt+LMB orbit, Alt+MMB pan, Alt+RMB zoom)
+- Cursor feedback during camera navigation and gizmo operations
+- Submenu support in menu bar (Edit → Create)
+- Improved no-scene UX (clear message, disabled context menu)
 
 ---
 
-## Phase D: Advanced Layout (DockPanel)
+## In Progress
+
+### Phase F: Advanced Layout (DockPanel)
 
 **Goal:** Dockable, rearrangeable editor panels.
 
-| Task | Priority |
-|------|----------|
-| Implement DockPanel widget in vibe-ui | High |
-| Implement SplitPanel for resizable dividers | High |
-| Allow panel drag/drop to dock zones | Medium |
-| Tab multiple panels together | Medium |
-| Save/restore panel layout in preferences | Low |
-| Default layouts (standard, wide viewport, debug) | Low |
+| Task | Priority | Status |
+|------|----------|--------|
+| Implement DockPanel widget in vibe-ui | High | Not started |
+| Implement SplitPanel for resizable dividers | High | Not started |
+| Allow panel drag/drop to dock zones | Medium | Not started |
+| Tab multiple panels together | Medium | Not started |
+| Save/restore panel layout in preferences | Low | Not started |
+| Default layouts (standard, wide viewport, debug) | Low | Not started |
 
 **Files to create:**
 - `vibe-ui/src/widgets/dock_panel.rs`
@@ -44,24 +57,9 @@ Future development phases for the visual editor.
 
 ---
 
-## Phase E: Editor Polish
+## Future Phases
 
-**Goal:** Production-quality editor experience.
-
-| Task | Priority |
-|------|----------|
-| File dialogs for Open/Save using rfd crate | High |
-| Dirty state indicator in window title | High |
-| Recent files list in File menu | Medium |
-| Autosave functionality (every N minutes) | Medium |
-| Multi-selection support (Shift+click, Ctrl+click) | Medium |
-| Copy/paste entities (Ctrl+C, Ctrl+V) | Medium |
-| Duplicate entity (Ctrl+D) | Medium |
-| Delete confirmation dialog | Low |
-
----
-
-## Phase F: Play Mode Enhancement
+### Phase G: Play Mode Enhancement
 
 **Goal:** Test gameplay in editor.
 
@@ -74,9 +72,17 @@ Future development phases for the visual editor.
 | Debug visualization (colliders, velocities) | Medium |
 | Console panel for logs during play | Low |
 
----
+### Phase H: 3D Asset Thumbnails
 
-## Phase G: Advanced Features (Future)
+**Goal:** Preview 3D assets in asset browser.
+
+| Task | Priority |
+|------|----------|
+| GPU render-to-texture for mesh preview | Medium |
+| Orbit camera for thumbnail generation | Medium |
+| Cache generated thumbnails to disk | Low |
+
+### Phase I: Advanced Features (Future)
 
 | Feature | Description |
 |---------|-------------|

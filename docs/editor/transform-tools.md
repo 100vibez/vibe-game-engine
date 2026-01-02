@@ -302,14 +302,17 @@ Values are in degrees.
 
 ## Camera Navigation
 
-While using transform tools, you can still navigate:
+While using transform tools, you can still navigate using Alt+mouse:
 
-| Control | Action |
-|---------|--------|
-| **Right-drag** | Orbit camera |
-| **Middle-drag** | Pan camera |
-| **Scroll** | Zoom |
-| **F** | Focus on selection |
+| Control | Action | Cursor |
+|---------|--------|--------|
+| **Alt + Left-drag** | Orbit camera | Grab |
+| **Alt + Middle-drag** | Pan camera | Grabbing |
+| **Alt + Right-drag** | Zoom | NS Resize |
+| **Scroll** | Zoom | Default |
+| **F** | Focus on selection | - |
+
+> **Tip:** The Alt modifier prevents accidental camera movement while manipulating gizmos.
 
 ---
 

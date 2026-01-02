@@ -44,7 +44,8 @@ The Vibe Editor is a **visual scene editor** that allows you to:
 
 | Feature | Description |
 |---------|-------------|
-| 3D Viewport | Real-time rendered view of your scene with orbit camera |
+| 3D Viewport | Real-time rendered view of your scene |
+| Camera Controls | Unity/Unreal-style navigation (Alt+LMB orbit, Alt+MMB pan, Alt+RMB zoom) |
 | Transform Gizmos | Visual handles for translate, rotate, and scale operations |
 | Entity Picking | Click to select entities directly in the viewport |
 | Grid Display | Reference grid on the XZ plane with colored axis lines |
