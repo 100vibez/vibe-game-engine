@@ -349,6 +349,24 @@ impl EditorApp {
         // UI Render pass
         render_ui(render_state, &mut encoder, &view);
 
+        // Overlay render pass (menu dropdowns on top of everything)
+        if !self.overlay_draw_list.is_empty() {
+            // Prepare overlay
+            render_state.ui_pipeline.prepare(
+                &render_state.device,
+                &render_state.queue,
+                &self.overlay_draw_list,
+            );
+            render_state.text_renderer.prepare(
+                &render_state.device,
+                &render_state.queue,
+                &self.overlay_draw_list,
+            );
+
+            // Render overlay
+            render_ui(render_state, &mut encoder, &view);
+        }
+
         // Trim text atlas to free unused glyphs
         render_state.text_renderer.trim();
 
