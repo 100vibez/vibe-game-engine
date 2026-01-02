@@ -52,12 +52,12 @@
 
 use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 
-/// Default resolution for the BRDF LUT texture (512x512 is standard).
-pub const DEFAULT_BRDF_LUT_SIZE: u32 = 512;
+/// Default resolution for the BRDF LUT texture.
+pub const DEFAULT_BRDF_LUT_SIZE: u32 = 256;
 
 /// Number of samples for importance sampling integration.
 /// Higher values give more accurate results but take longer to compute.
-pub const DEFAULT_SAMPLE_COUNT: u32 = 1024;
+pub const DEFAULT_SAMPLE_COUNT: u32 = 128;
 
 /// BRDF Look-Up Table for IBL specular calculations.
 ///

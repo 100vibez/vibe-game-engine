@@ -51,15 +51,15 @@ use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 use crate::skybox::CubeMapTexture;
 
 /// Default base resolution for the pre-filtered environment map (per face).
-pub const DEFAULT_PREFILTER_SIZE: u32 = 256;
+pub const DEFAULT_PREFILTER_SIZE: u32 = 128;
 
 /// Default number of mip levels for the pre-filtered environment map.
-/// 6 levels provides good coverage of roughness 0.0 to 1.0.
-pub const DEFAULT_PREFILTER_MIP_LEVELS: u32 = 6;
+/// 5 levels provides good coverage of roughness 0.0 to 1.0.
+pub const DEFAULT_PREFILTER_MIP_LEVELS: u32 = 5;
 
 /// Number of samples for importance sampling integration per pixel.
 /// Higher values give more accurate results but take longer to compute.
-pub const DEFAULT_PREFILTER_SAMPLE_COUNT: u32 = 512;
+pub const DEFAULT_PREFILTER_SAMPLE_COUNT: u32 = 64;
 
 /// Pre-filtered environment map for IBL specular calculations.
 ///

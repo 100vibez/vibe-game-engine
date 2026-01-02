@@ -51,7 +51,7 @@ pub const DEFAULT_IRRADIANCE_MAP_SIZE: u32 = 32;
 
 /// Number of samples per hemisphere for irradiance convolution.
 /// Higher values give smoother results but take longer to compute.
-pub const DEFAULT_SAMPLE_COUNT: u32 = 512;
+pub const DEFAULT_SAMPLE_COUNT: u32 = 64;
 
 /// Pre-convolved irradiance map for diffuse IBL.
 ///
