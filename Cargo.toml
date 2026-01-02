@@ -12,7 +12,6 @@ members = [
     "crates/vibe-ui",
     "crates/vibe-engine",
     "crates/vibe-editor",
-    "examples/endless-runner",
     "examples/physics-demo",
     "examples/simple-scene",
     "examples/game-from-scene",
