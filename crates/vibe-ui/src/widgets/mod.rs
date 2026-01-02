@@ -2,20 +2,24 @@
 
 pub mod button;
 pub mod container;
+pub mod dock_panel;
 pub mod menu;
 pub mod panel;
 pub mod propertygrid;
 pub mod scrollview;
+pub mod split_panel;
 pub mod text;
 pub mod textbox;
 pub mod tree;
 
 pub use button::Button;
 pub use container::Container;
+pub use dock_panel::{DockPanel, DockZone, DockZoneConfig, SplitDirection as DockSplitDirection};
 pub use menu::{Menu, MenuBar, MenuEvent, MenuItem, MenuItemKind};
 pub use panel::Panel;
 pub use propertygrid::{Property, PropertyEvent, PropertyGrid, PropertySection, PropertyValue};
 pub use scrollview::ScrollView;
+pub use split_panel::{SplitDirection, SplitPanel, SplitRatioChangedEvent};
 pub use text::Text;
 pub use textbox::TextBox;
 pub use tree::{Tree, TreeEvent, TreeNode, TreeNodeId};

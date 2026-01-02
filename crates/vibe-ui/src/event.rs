@@ -57,6 +57,12 @@ pub enum UiEvent {
     /// Widget lost focus.
     FocusLost,
 
+    // Hover events
+    /// Mouse cursor entered the widget.
+    HoverEnter,
+    /// Mouse cursor left the widget.
+    HoverLeave,
+
     // Touch events
     /// Touch started.
     TouchStart {
@@ -144,6 +150,32 @@ impl EventResponse {
     pub fn is_handled(&self) -> bool {
         matches!(self, Self::Handled | Self::PreventDefault)
     }
+}
+
+/// Cursor icon types for mouse cursor display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CursorIcon {
+    /// Default arrow cursor.
+    #[default]
+    Default,
+    /// Text selection cursor (I-beam).
+    Text,
+    /// Pointer/hand cursor for clickable items.
+    Pointer,
+    /// Horizontal resize cursor (left-right).
+    ResizeHorizontal,
+    /// Vertical resize cursor (up-down).
+    ResizeVertical,
+    /// Move/drag cursor (four-way arrow).
+    Move,
+    /// Crosshair cursor.
+    Crosshair,
+    /// Not allowed / forbidden cursor.
+    NotAllowed,
+    /// Grab (open hand) cursor.
+    Grab,
+    /// Grabbing (closed hand) cursor.
+    Grabbing,
 }
 
 /// Keyboard key codes.

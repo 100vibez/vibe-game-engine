@@ -5,7 +5,7 @@ use std::any::{Any, TypeId};
 use glam::Vec2;
 
 use crate::draw::DrawContext;
-use crate::event::{EventResponse, UiEvent};
+use crate::event::{CursorIcon, EventResponse, UiEvent};
 use crate::handle::WidgetHandle;
 use crate::layout::LayoutStyle;
 
@@ -302,6 +302,23 @@ pub trait Widget: Send + Sync + 'static {
 
     /// Returns this widget as mutable `Any` for downcasting.
     fn as_any_mut(&mut self) -> &mut dyn Any;
+
+    /// Returns custom layout bounds for a child widget.
+    ///
+    /// Container widgets like SplitPanel that manage their own child layout
+    /// can override this method to provide custom bounds for children.
+    /// Returns `None` by default, meaning taffy computes the child's layout.
+    fn child_bounds(&self, _child: WidgetHandle) -> Option<Rect> {
+        None
+    }
+
+    /// Returns the cursor icon this widget wants when hovered.
+    ///
+    /// Widgets can override this to request specific cursors (e.g., resize cursors).
+    /// Returns `CursorIcon::Default` by default.
+    fn cursor_icon(&self) -> CursorIcon {
+        CursorIcon::Default
+    }
 }
 
 /// Helper macro for implementing common Widget trait methods.

@@ -9,6 +9,7 @@ use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
 use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
+use vibe_ui::widgets::split_panel::SplitPanel;
 
 use crate::panels::{AssetBrowser, ConsolePanel};
 
@@ -191,33 +192,23 @@ impl EditorApp {
         );
         self.play_state_text = Some(play_state_text);
 
-        // Main content area
-        let content = self.ui.add_child(
-            root,
-            Container::new().with_name("Content").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .row()
-                    .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0)),
-            ),
-        );
+        // =========================================================================
+        // Main content area using SplitPanels for resizable layout
+        // =========================================================================
+        // Layout structure:
+        //   MainSplit (horizontal, 20%)
+        //   ├── First: LeftSplit (vertical, 50%)
+        //   │   ├── First: HierarchyPanel
+        //   │   └── Second: AssetBrowserPanel
+        //   └── Second: RightSplit (horizontal, 78%)
+        //       ├── First: CenterSplit (vertical, 80%)
+        //       │   ├── First: ViewportPanel
+        //       │   └── Second: ConsolePanel
+        //       └── Second: InspectorPanel
+        // =========================================================================
 
-        // Left panel - Split between Hierarchy (top) and Asset Browser (bottom)
-        let left_panel = self.ui.add_child(
-            content,
-            Container::new().with_name("LeftPanel").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .column()
-                    .width_px(220.0)
-                    .height(Dimension::Percent(1.0)),
-            ),
-        );
-
-        // Hierarchy panel (upper half)
-        let hierarchy = self.ui.add_child(
-            left_panel,
+        // --- Create Hierarchy Panel (standalone, managed by SplitPanel) ---
+        let hierarchy = self.ui.add_widget(
             Panel::new()
                 .with_name("HierarchyPanel")
                 .with_background(panel_bg)
@@ -228,12 +219,10 @@ impl EditorApp {
                         .flex()
                         .column()
                         .width(Dimension::Percent(1.0))
-                        .flex_grow(1.0)
-                        .flex_basis(Dimension::Percent(0.5)),
+                        .height(Dimension::Percent(1.0)),
                 ),
         );
 
-        // Hierarchy header
         let _hierarchy_header = self.ui.add_child(
             hierarchy,
             Panel::new()
@@ -250,10 +239,8 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-
         self.ui.add_child(_hierarchy_header, Text::new("Hierarchy"));
 
-        // Hierarchy content area
         let hierarchy_content = self.ui.add_child(
             hierarchy,
             Container::new().with_name("HierarchyContent").with_layout(
@@ -266,7 +253,6 @@ impl EditorApp {
             ),
         );
 
-        // Hierarchy tree widget
         let tree = self.ui.add_child(
             hierarchy_content,
             Tree::new()
@@ -281,13 +267,10 @@ impl EditorApp {
                 .with_indent(14.0),
         );
         self.hierarchy_tree = Some(tree);
-
-        // Sync tree with scene (if any)
         self.sync_hierarchy_tree();
 
-        // Asset Browser panel (lower half)
-        let asset_browser_panel = self.ui.add_child(
-            left_panel,
+        // --- Create Asset Browser Panel (standalone, managed by SplitPanel) ---
+        let asset_browser_panel = self.ui.add_widget(
             Panel::new()
                 .with_name("AssetBrowserPanel")
                 .with_background(panel_bg)
@@ -298,12 +281,10 @@ impl EditorApp {
                         .flex()
                         .column()
                         .width(Dimension::Percent(1.0))
-                        .flex_grow(1.0)
-                        .flex_basis(Dimension::Percent(0.5)),
+                        .height(Dimension::Percent(1.0)),
                 ),
         );
 
-        // Asset Browser header
         let _asset_browser_header = self.ui.add_child(
             asset_browser_panel,
             Panel::new()
@@ -320,11 +301,9 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-
         self.ui
             .add_child(_asset_browser_header, Text::new("Assets"));
 
-        // Asset Browser content area
         let asset_browser_content = self.ui.add_child(
             asset_browser_panel,
             Container::new()
@@ -339,7 +318,6 @@ impl EditorApp {
                 ),
         );
 
-        // Asset Browser widget - scan current directory as default
         let asset_browser = self.ui.add_child(
             asset_browser_content,
             AssetBrowser::new(".")
@@ -354,33 +332,17 @@ impl EditorApp {
         );
         self.asset_browser = Some(asset_browser);
 
-        // Center area - contains Viewport and Console in vertical split
-        let center_area = self.ui.add_child(
-            content,
-            Container::new().with_name("CenterArea").with_layout(
-                LayoutStyle::new()
-                    .flex()
-                    .column()
-                    .flex_grow(1.0)
-                    .height(Dimension::Percent(1.0)),
-            ),
-        );
-
-        // Viewport (upper portion, takes most space)
-        let viewport_panel = self.ui.add_child(
-            center_area,
+        // --- Create Viewport Panel (standalone, managed by SplitPanel) ---
+        let viewport_panel = self.ui.add_widget(
             Container::new().with_name("Viewport").with_layout(
                 LayoutStyle::new()
                     .flex()
                     .column()
-                    .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0)),
+                    .width(Dimension::Percent(1.0))
+                    .height(Dimension::Percent(1.0)),
             ),
         );
 
-        // Tool mode indicator overlay in viewport (top-left corner)
-        // Note: This is placed as a simple text at the start of the viewport container
-        // since vibe_ui doesn't support absolute positioning with insets yet
         let tool_mode_text = self.ui.add_child(
             viewport_panel,
             Text::new("Move (W)")
@@ -389,9 +351,8 @@ impl EditorApp {
         );
         self.tool_mode_text = Some(tool_mode_text);
 
-        // Console panel container (lower portion, ~180px height)
-        let console_container = self.ui.add_child(
-            center_area,
+        // --- Create Console Panel (standalone, managed by SplitPanel) ---
+        let console_container = self.ui.add_widget(
             Panel::new()
                 .with_name("ConsoleContainer")
                 .with_background(panel_bg)
@@ -402,12 +363,11 @@ impl EditorApp {
                         .flex()
                         .column()
                         .width(Dimension::Percent(1.0))
-                        .height_px(180.0),
+                        .height(Dimension::Percent(1.0)),
                 ),
         );
         self.console_panel_container = Some(console_container);
 
-        // Console header
         let _console_header = self.ui.add_child(
             console_container,
             Panel::new()
@@ -424,10 +384,8 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-
         self.ui.add_child(_console_header, Text::new("Console"));
 
-        // Console content area
         let console_content = self.ui.add_child(
             console_container,
             Container::new().with_name("ConsoleContent").with_layout(
@@ -439,7 +397,6 @@ impl EditorApp {
             ),
         );
 
-        // Console panel widget
         let console_panel = self.ui.add_child(
             console_content,
             ConsolePanel::new()
@@ -455,15 +412,13 @@ impl EditorApp {
         );
         self.console_panel = Some(console_panel);
 
-        // Add initial welcome message to console
         if let Some(cp) = self.ui.get_mut::<ConsolePanel>(console_panel) {
             cp.info("Vibe Editor initialized");
-            cp.debug("Console panel ready");
+            cp.debug("Console panel ready - drag splitters to resize!");
         }
 
-        // Right panel - Inspector (with header)
-        let inspector = self.ui.add_child(
-            content,
+        // --- Create Inspector Panel (standalone, managed by SplitPanel) ---
+        let inspector = self.ui.add_widget(
             Panel::new()
                 .with_name("InspectorPanel")
                 .with_background(panel_bg)
@@ -473,12 +428,11 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width_px(280.0)
+                        .width(Dimension::Percent(1.0))
                         .height(Dimension::Percent(1.0)),
                 ),
         );
 
-        // Inspector header
         let _inspector_header = self.ui.add_child(
             inspector,
             Panel::new()
@@ -495,10 +449,8 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-
         self.ui.add_child(_inspector_header, Text::new("Inspector"));
 
-        // Inspector content area
         let inspector_content = self.ui.add_child(
             inspector,
             Container::new().with_name("InspectorContent").with_layout(
@@ -512,7 +464,6 @@ impl EditorApp {
         );
         self.inspector_content = Some(inspector_content);
 
-        // Property grid for entity inspection - initialize with placeholder section
         let property_grid = self.ui.add_child(
             inspector_content,
             PropertyGrid::new()
@@ -522,7 +473,7 @@ impl EditorApp {
                         .column()
                         .flex_grow(1.0)
                         .width(Dimension::Percent(1.0))
-                        .min_height(Dimension::Length(100.0)), // Ensure minimum visibility
+                        .min_height(Dimension::Length(100.0)),
                 )
                 .with_row_height(22.0)
                 .with_header_height(26.0)
@@ -540,6 +491,57 @@ impl EditorApp {
                 ),
         );
         self.property_grid = Some(property_grid);
+
+        // =========================================================================
+        // Build SplitPanel hierarchy (innermost first, then compose outward)
+        // =========================================================================
+
+        // Left split: Hierarchy | Assets (vertical)
+        let left_split = self.ui.add_widget(
+            SplitPanel::vertical()
+                .with_ratio(0.5)
+                .with_first(hierarchy)
+                .with_second(asset_browser_panel)
+                .with_splitter_color(border_color)
+                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
+        );
+
+        // Center split: Viewport | Console (vertical)
+        let center_split = self.ui.add_widget(
+            SplitPanel::vertical()
+                .with_ratio(0.75)
+                .with_first(viewport_panel)
+                .with_second(console_container)
+                .with_splitter_color(border_color)
+                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
+        );
+
+        // Right split: Center | Inspector (horizontal)
+        let right_split = self.ui.add_widget(
+            SplitPanel::horizontal()
+                .with_ratio(0.78)
+                .with_first(center_split)
+                .with_second(inspector)
+                .with_splitter_color(border_color)
+                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
+        );
+
+        // Main split: Left | Right (horizontal)
+        let _main_split = self.ui.add_child(
+            root,
+            SplitPanel::horizontal()
+                .with_ratio(0.18)
+                .with_first(left_split)
+                .with_second(right_split)
+                .with_splitter_color(border_color)
+                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap())
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .flex_grow(1.0)
+                        .width(Dimension::Percent(1.0)),
+                ),
+        );
 
         // Bottom panel - Status bar (24px height with muted background)
         let status = self.ui.add_child(

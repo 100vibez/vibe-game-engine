@@ -1480,8 +1480,19 @@ impl EditorApp {
                 CursorIcon::Default
             }
         } else {
-            // Default cursor
-            CursorIcon::Default
+            // Check UI cursor (for SplitPanel splitters, etc.)
+            match self.ui.cursor() {
+                vibe_ui::CursorIcon::ResizeHorizontal => CursorIcon::EwResize,
+                vibe_ui::CursorIcon::ResizeVertical => CursorIcon::NsResize,
+                vibe_ui::CursorIcon::Text => CursorIcon::Text,
+                vibe_ui::CursorIcon::Pointer => CursorIcon::Pointer,
+                vibe_ui::CursorIcon::Move => CursorIcon::Move,
+                vibe_ui::CursorIcon::Grab => CursorIcon::Grab,
+                vibe_ui::CursorIcon::Grabbing => CursorIcon::Grabbing,
+                vibe_ui::CursorIcon::NotAllowed => CursorIcon::NotAllowed,
+                vibe_ui::CursorIcon::Crosshair => CursorIcon::Crosshair,
+                vibe_ui::CursorIcon::Default => CursorIcon::Default,
+            }
         };
         self.set_cursor(cursor);
     }
@@ -2236,6 +2247,9 @@ impl ApplicationHandler for EditorApp {
                 // Handle menu events first (for hover effects on dropdown)
                 self.handle_menu_event(&event);
                 self.ui.handle_event(&event);
+
+                // Update cursor based on current state (gizmo, camera, or UI)
+                self.update_cursor();
             }
 
             WindowEvent::MouseInput { state, button, .. } => {

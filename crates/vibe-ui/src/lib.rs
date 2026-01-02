@@ -49,7 +49,7 @@ pub mod widgets;
 // Re-exports
 pub use context::UiContext;
 pub use draw::{DrawCommand, DrawList};
-pub use event::{EventResponse, UiEvent};
+pub use event::{CursorIcon, EventResponse, UiEvent};
 pub use handle::WidgetHandle;
 pub use layout::LayoutStyle;
 pub use theme::Theme;
@@ -59,7 +59,7 @@ pub use widget::{Widget, WidgetBase};
 pub mod prelude {
     pub use crate::context::UiContext;
     pub use crate::draw::{DrawCommand, DrawList};
-    pub use crate::event::{ButtonState, EventResponse, Modifiers, MouseButton, UiEvent};
+    pub use crate::event::{ButtonState, CursorIcon, EventResponse, Modifiers, MouseButton, UiEvent};
     pub use crate::handle::WidgetHandle;
     pub use crate::layout::LayoutStyle;
     pub use crate::theme::Theme;
@@ -76,6 +76,9 @@ pub mod prelude {
     pub use crate::widgets::text::Text;
     pub use crate::widgets::textbox::TextBox;
     pub use crate::widgets::tree::{Tree, TreeEvent, TreeNode, TreeNodeId};
+
+    // Layout widgets
+    pub use crate::widgets::split_panel::{SplitDirection, SplitPanel, SplitRatioChangedEvent};
 
     // Re-export commonly used types
     pub use glam::{Vec2, Vec4};

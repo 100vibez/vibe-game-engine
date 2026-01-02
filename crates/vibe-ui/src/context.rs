@@ -6,7 +6,7 @@ use glam::Vec2;
 use taffy::{AvailableSpace, TaffyTree};
 
 use crate::draw::{DrawContext, DrawList};
-use crate::event::{EventResponse, UiEvent};
+use crate::event::{CursorIcon, EventResponse, UiEvent};
 use crate::handle::WidgetHandle;
 use crate::theme::Theme;
 use crate::widget::{ArrangeContext, EventContext, Rect, Size, Widget};
@@ -48,6 +48,9 @@ pub struct UiContext {
 
     /// Size of the UI area.
     size: Size,
+
+    /// Requested cursor icon (set by widgets during event handling).
+    cursor: CursorIcon,
 }
 
 impl UiContext {
@@ -66,6 +69,7 @@ impl UiContext {
             draw_list: DrawList::new(),
             theme: Theme::default(),
             size: Size::new(800.0, 600.0),
+            cursor: CursorIcon::Default,
         }
     }
 
@@ -256,37 +260,80 @@ impl UiContext {
 
     /// Recursively applies computed layout to widgets.
     fn apply_layout(&mut self, handle: WidgetHandle, offset_x: f32, offset_y: f32) {
-        let layout = if let Some(&node) = self.taffy_nodes.get(&handle) {
-            self.layout_engine.layout(node).ok().copied()
+        self.apply_layout_with_bounds(handle, offset_x, offset_y, None);
+    }
+
+    /// Recursively applies computed layout to widgets, with optional custom bounds.
+    fn apply_layout_with_bounds(
+        &mut self,
+        handle: WidgetHandle,
+        offset_x: f32,
+        offset_y: f32,
+        custom_bounds: Option<Rect>,
+    ) {
+        // Use custom bounds if provided, otherwise get from taffy
+        let rect = if let Some(bounds) = custom_bounds {
+            // Custom bounds provided (e.g., from SplitPanel)
+            // We need to compute taffy layout for this widget's subtree
+            // since it may be orphaned from the main taffy tree
+            if let Some(&node) = self.taffy_nodes.get(&handle) {
+                let _ = self.layout_engine.compute_layout(
+                    node,
+                    taffy::Size {
+                        width: AvailableSpace::Definite(bounds.width),
+                        height: AvailableSpace::Definite(bounds.height),
+                    },
+                );
+            }
+            bounds
         } else {
-            None
+            let layout = if let Some(&node) = self.taffy_nodes.get(&handle) {
+                self.layout_engine.layout(node).ok().copied()
+            } else {
+                None
+            };
+
+            if let Some(layout) = layout {
+                Rect::new(
+                    offset_x + layout.location.x,
+                    offset_y + layout.location.y,
+                    layout.size.width,
+                    layout.size.height,
+                )
+            } else {
+                return;
+            }
         };
 
-        if let Some(layout) = layout {
-            let rect = Rect::new(
-                offset_x + layout.location.x,
-                offset_y + layout.location.y,
-                layout.size.width,
-                layout.size.height,
-            );
+        // Get children before borrowing widget mutably
+        let children: Vec<WidgetHandle> = self
+            .widgets
+            .get(&handle)
+            .map(|w| w.base().children.clone())
+            .unwrap_or_default();
 
-            // Get children before borrowing widget mutably
-            let children: Vec<WidgetHandle> = self
-                .widgets
-                .get(&handle)
-                .map(|w| w.base().children.clone())
-                .unwrap_or_default();
+        // Apply to widget
+        if let Some(widget) = self.widgets.get_mut(&handle) {
+            let ctx = ArrangeContext { theme: &self.theme };
+            widget.arrange(&ctx, rect);
+        }
 
-            // Apply to widget
-            if let Some(widget) = self.widgets.get_mut(&handle) {
-                let ctx = ArrangeContext { theme: &self.theme };
-                widget.arrange(&ctx, rect);
+        // Get custom child bounds from the parent widget (if any)
+        // This allows containers like SplitPanel to control child layout
+        let child_bounds_map: Vec<(WidgetHandle, Option<Rect>)> = {
+            if let Some(widget) = self.widgets.get(&handle) {
+                children
+                    .iter()
+                    .map(|&child| (child, widget.child_bounds(child)))
+                    .collect()
+            } else {
+                children.iter().map(|&child| (child, None)).collect()
             }
+        };
 
-            // Apply to children
-            for child in children {
-                self.apply_layout(child, rect.x, rect.y);
-            }
+        // Apply to children, using custom bounds where provided
+        for (child, bounds) in child_bounds_map {
+            self.apply_layout_with_bounds(child, rect.x, rect.y, bounds);
         }
     }
 
@@ -296,23 +343,40 @@ impl UiContext {
             UiEvent::MouseMove { position } => {
                 self.mouse_position = *position;
 
-                // Update hover
+                // Update hover and send hover events
                 let new_hover = self.hit_test(*position);
                 if new_hover != self.hover {
+                    // Send HoverLeave to old hovered widget
+                    if let Some(old_hover) = self.hover {
+                        self.send_event(old_hover, &UiEvent::HoverLeave);
+                    }
+
                     self.hover = new_hover;
+
+                    // Send HoverEnter to new hovered widget
+                    if let Some(new_hover) = self.hover {
+                        self.send_event(new_hover, &UiEvent::HoverEnter);
+                    }
                 }
 
                 // Send to focused widget if dragging
                 if self.mouse_down {
                     if let Some(focus) = self.focus {
-                        return self.send_event(focus, event);
+                        let response = self.send_event(focus, event);
+                        self.update_cursor_from_hover();
+                        return response;
                     }
                 }
 
                 // Send to hovered widget
                 if let Some(hover) = self.hover {
-                    return self.send_event(hover, event);
+                    let response = self.send_event(hover, event);
+                    self.update_cursor_from_hover();
+                    return response;
                 }
+
+                // No widget hovered, reset cursor
+                self.cursor = CursorIcon::Default;
             }
 
             UiEvent::MouseButton {
@@ -481,6 +545,55 @@ impl UiContext {
     /// Returns the current UI size.
     pub fn size(&self) -> Size {
         self.size
+    }
+
+    /// Returns the currently requested cursor icon.
+    pub fn cursor(&self) -> CursorIcon {
+        self.cursor
+    }
+
+    /// Sets the requested cursor icon.
+    ///
+    /// Widgets should call this during event handling to request a cursor change.
+    /// The application is responsible for applying this to the window.
+    pub fn set_cursor(&mut self, cursor: CursorIcon) {
+        self.cursor = cursor;
+    }
+
+    /// Resets the cursor to default.
+    ///
+    /// Call this at the start of each frame before processing events.
+    pub fn reset_cursor(&mut self) {
+        self.cursor = CursorIcon::Default;
+    }
+
+    /// Updates the cursor based on the currently hovered widget.
+    fn update_cursor_from_hover(&mut self) {
+        // Check hovered widget's requested cursor
+        if let Some(hover) = self.hover {
+            if let Some(widget) = self.widgets.get(&hover) {
+                let cursor = widget.cursor_icon();
+                if cursor != CursorIcon::Default {
+                    self.cursor = cursor;
+                    return;
+                }
+            }
+        }
+
+        // Check focused widget's cursor (for dragging)
+        if self.mouse_down {
+            if let Some(focus) = self.focus {
+                if let Some(widget) = self.widgets.get(&focus) {
+                    let cursor = widget.cursor_icon();
+                    if cursor != CursorIcon::Default {
+                        self.cursor = cursor;
+                        return;
+                    }
+                }
+            }
+        }
+
+        self.cursor = CursorIcon::Default;
     }
 }
 
