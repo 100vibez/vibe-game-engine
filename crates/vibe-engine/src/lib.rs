@@ -80,6 +80,9 @@ pub mod prelude {
         RenderWorld, Renderable, TextureHandle,
     };
 
+    // ===== LIGHTING =====
+    pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+
     // ===== INPUT =====
     pub use crate::input::{InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches};
 

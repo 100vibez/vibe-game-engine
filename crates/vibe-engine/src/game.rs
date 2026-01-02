@@ -234,6 +234,22 @@ fn load_and_spawn_scene_system(world: &mut World) {
         }
     }
 
+    // Extract AmbientLight from scene entities and insert as resource
+    // AmbientLight is a global resource, not a per-entity component
+    for entity_data in &scene_doc.entities {
+        if let Some(ambient_data) = entity_data.components.get("AmbientLight") {
+            if let Ok(ambient) = ambient_data.to_value::<vibe_renderer::AmbientLight>() {
+                log::info!(
+                    "Inserting AmbientLight as resource: color={:?}, intensity={}",
+                    ambient.color,
+                    ambient.intensity
+                );
+                world.insert_resource(ambient);
+                break; // Only one ambient light
+            }
+        }
+    }
+
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
 
