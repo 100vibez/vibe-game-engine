@@ -1095,4 +1095,52 @@ impl EditorApp {
             self.handle_context_menu_selection(&event.item_id);
         }
     }
+
+    /// Forwards mouse events to the context menu for submenu handling.
+    ///
+    /// Returns true if the event was consumed (menu item clicked).
+    pub(crate) fn forward_context_menu_event(&mut self, event: &UiEvent) -> bool {
+        use vibe_ui::widgets::menu::Menu;
+
+        let menu_handle = match self.context_menu_widget {
+            Some(handle) => handle,
+            None => return false,
+        };
+
+        if !self.context_menu.is_open() {
+            return false;
+        }
+
+        // Get theme first to avoid borrow issues
+        let theme = self.ui.theme().clone();
+        let mouse_position = self.mouse_position;
+
+        // Forward the event to the menu widget for submenu handling
+        if let Some(menu) = self.ui.get_mut::<Menu>(menu_handle) {
+            use vibe_ui::event::EventResponse;
+            use vibe_ui::widget::EventContext;
+
+            // Create a minimal event context
+            let mut ctx = EventContext {
+                target: menu_handle,
+                focus: None,
+                hover: Some(menu_handle),
+                dragging: false,
+                drag_start: None,
+                mouse_position,
+                theme: &theme,
+            };
+
+            let response = menu.handle_event(&mut ctx, event);
+
+            // Check if menu generated any events (item was clicked)
+            if !menu.pending_events().is_empty() {
+                return true;
+            }
+
+            matches!(response, EventResponse::Handled)
+        } else {
+            false
+        }
+    }
 }

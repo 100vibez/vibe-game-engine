@@ -330,6 +330,11 @@ impl Menu {
         !self.pending_events.is_empty()
     }
 
+    /// Returns a reference to pending events without consuming them.
+    pub fn pending_events(&self) -> &[MenuEvent] {
+        &self.pending_events
+    }
+
     /// Calculates the total height of the menu.
     fn calculate_height(&self) -> f32 {
         self.items

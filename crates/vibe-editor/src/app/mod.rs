@@ -2226,6 +2226,9 @@ impl ApplicationHandler for EditorApp {
                     position: self.mouse_position,
                 };
 
+                // Forward to context menu for submenu hover effects
+                self.forward_context_menu_event(&event);
+
                 // Handle menu events first (for hover effects on dropdown)
                 self.handle_menu_event(&event);
                 self.ui.handle_event(&event);
@@ -2309,7 +2312,10 @@ impl ApplicationHandler for EditorApp {
                 };
 
                 // Handle menu events first (menus need to capture clicks outside their widget rect)
-                if !self.handle_menu_event(&event) {
+                // Forward to context menu first for submenu handling
+                if self.forward_context_menu_event(&event) {
+                    // Context menu item clicked - will be processed by handle_context_menu_events
+                } else if !self.handle_menu_event(&event) {
                     self.ui.handle_event(&event);
                 }
 
