@@ -866,6 +866,10 @@ impl EditorApp {
         let mut menu = Menu::new().with_items(items).with_layout(layout);
         menu.show();
 
+        // Set the rect immediately so event handling works before layout pass
+        use vibe_ui::widget::{Rect, Widget};
+        menu.base_mut().rect = Rect::new(position.x, position.y, menu_width, menu_height);
+
         // Add the menu as a child of the root so it renders
         let root = self.ui.root();
         let handle = self.ui.add_child(root, menu);
@@ -2254,8 +2258,8 @@ impl ApplicationHandler for EditorApp {
                             self.left_mouse_held = true;
                             // Reset last mouse position when starting potential camera control
                             self.last_mouse_position = self.mouse_position;
-                            // Close context menu on left click anywhere
-                            self.close_context_menu();
+                            // NOTE: Don't close context menu here - wait until after event forwarding
+                            // so submenu item clicks can be processed first
                             // Update cursor for Alt+LMB orbit mode
                             self.update_cursor();
                         } else {
@@ -2313,10 +2317,17 @@ impl ApplicationHandler for EditorApp {
 
                 // Handle menu events first (menus need to capture clicks outside their widget rect)
                 // Forward to context menu first for submenu handling
-                if self.forward_context_menu_event(&event) {
+                let context_menu_was_open = self.context_menu.is_open();
+                let context_menu_handled = self.forward_context_menu_event(&event);
+
+                if context_menu_handled {
                     // Context menu item clicked - process events immediately
-                    // (before close_context_menu() is called which removes the widget)
                     self.handle_context_menu_events();
+                    // Close context menu after processing the action
+                    self.close_context_menu();
+                } else if context_menu_was_open && ui_button == MouseButton::Left && ui_state == ButtonState::Pressed {
+                    // User clicked outside context menu - close it
+                    self.close_context_menu();
                 } else if !self.handle_menu_event(&event) {
                     self.ui.handle_event(&event);
                 }
