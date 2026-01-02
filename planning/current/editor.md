@@ -32,6 +32,8 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 | File dialogs | Jan 2026 | Open/Save/Save As with native dialogs (rfd) |
 | Multi-selection | Jan 2026 | Ctrl+click to toggle, Shift+click for range |
 | Copy/paste entities | Jan 2026 | Cmd+C/V with multi-selection support, undo/redo |
+| Preferences persistence | Jan 2026 | Window size, position saved between sessions |
+| Recent files tracking | Jan 2026 | Files tracked on open/save, persisted to disk |
 
 ---
 
@@ -53,8 +55,9 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Preferences persistence | Stub exists | Save/load editor preferences |
-| Recent files list | Not started | Quick access to recent scenes |
+| Preferences persistence | **Completed** | Save/load editor preferences (Jan 2026) |
+| Recent files list | **Completed** | Quick access to recent scenes (Jan 2026) |
+| Application menu bar | **In Progress** | File, Edit, Window, Help menus |
 
 ---
 
@@ -186,6 +189,32 @@ crates/vibe-editor/
 - `app/renderer.rs` - Event handler calls
 - `context_menu.rs` - Menu items and action processing
 
+### Phase D: Application Menu Bar - COMPLETE ✓
+
+**Goal:** Replace toolbar file buttons with a proper application menu bar.
+
+**Menu Structure (Implemented):**
+```
+File                    Edit                    Window                  Help
+├── New Scene (Ctrl+N)  ├── Undo (Ctrl+Z)       ├── Console (`)         ├── Documentation
+├── Open... (Ctrl+O)    ├── Redo (Ctrl+Y)       ├── Inspector           ├── GitHub
+├── Open Recent ►       ├── ─────────           ├── Hierarchy           ├── ─────────
+├── ─────────           ├── Copy (Ctrl+C)       ├── Asset Browser       └── About
+├── Save (Ctrl+S)       ├── Paste (Ctrl+V)      ├── ─────────
+├── Save As...          ├── Duplicate (Ctrl+D)  └── Reset Layout
+├── ─────────           ├── Delete (Del)
+└── Exit                └── Select All (Ctrl+A)
+```
+
+**Completed:**
+- [x] Add MenuBar widget to UI (above toolbar)
+- [x] Create File, Edit, Window, Help menus
+- [x] Wire menu events to existing handlers
+- [x] Remove file buttons from toolbar
+- [x] Migrate Recent Files to File > Open Recent submenu
+- [x] Platform-aware shortcuts (Cmd vs Ctrl)
+- [x] Open URLs in browser (Help > Documentation, GitHub)
+
 ---
 
-*Last Updated: January 2026 - Phase A, B, C complete, Multi-selection and Copy/Paste added*
+*Last Updated: January 2026 - Phase A, B, C, D complete*

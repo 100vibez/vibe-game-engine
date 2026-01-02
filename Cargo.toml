@@ -16,6 +16,18 @@ members = [
     "examples/physics-demo",
     "examples/simple-scene",
     "examples/game-from-scene",
+    "examples/lighting-demo",
+    "examples/ibl-demo",
+    "examples/post-processing-demo",
+    "examples/material-showcase",
+    "examples/stress-test",
+    "examples/skybox-demo",
+    "examples/normal-mapping-demo",
+    "examples/emissive-demo",
+    "examples/multi-light-demo",
+    "examples/scene-test",
+    "examples/all-features-demo",
+    "examples/shadow-demo",
 ]
 
 # Workspace-wide dependency versions
@@ -39,7 +51,7 @@ bytemuck = { version = "1.14", features = ["derive"] }
 winit = "0.30"
 
 # Asset loading
-image = "0.25"
+image = { version = "0.25", features = ["hdr"] }
 gltf = "1.4"
 
 # Error handling & logging

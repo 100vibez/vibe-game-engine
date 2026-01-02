@@ -16,6 +16,7 @@ This directory contains development coordination documents - a shared "mindmap" 
 | Asset Pipeline | Completed | [completed/foundation.md](completed/foundation.md) |
 | Physics (Rapier 3D) | Completed | [completed/physics.md](completed/physics.md) |
 | AAA Rendering (R.1-R.5) | Completed | [completed/renderer-pbr.md](completed/renderer-pbr.md) |
+| IBL Fix (Env Reflections) | Planned | [current/ibl-fix.md](current/ibl-fix.md) |
 | vibe-ui Framework | In Progress | [current/ui-framework.md](current/ui-framework.md) |
 | Visual Editor | In Progress | [current/editor.md](current/editor.md) |
 
@@ -36,6 +37,7 @@ planning/
 │
 ├── current/               # Active development
 │   ├── editor.md          # Editor features and status (Phase A complete)
+│   ├── ibl-fix.md         # IBL environment reflections fix
 │   └── ui-framework.md    # vibe-ui widget completion
 │
 └── roadmap/               # Future plans

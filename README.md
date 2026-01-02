@@ -85,8 +85,10 @@ vibe-game-engine/
 
 ## Documentation
 
-- [SPECS.md](SPECS.md) - Technical specifications and architecture details
-- [ROADMAP.md](ROADMAP.md) - Development roadmap and implementation phases
+- [docs/specs.md](docs/specs.md) - Technical specifications and architecture
+- [docs/roadmap.md](docs/roadmap.md) - Development roadmap and milestones
+- [PROGRESS.md](PROGRESS.md) - Current implementation status
+- [EDITOR-STATUS.md](EDITOR-STATUS.md) - Visual editor status and next steps
 
 ## Development
 
