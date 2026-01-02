@@ -1,8 +1,10 @@
 # IBL (Image-Based Lighting) Implementation
 
-**Status:** Complete (Full IBL)
+**Status:** Functional but requires GPU migration (CRITICAL)
 
-**Issue:** IBL infrastructure existed but environment reflections were not showing on metallic surfaces in demos.
+**Original Issue:** IBL infrastructure existed but environment reflections were not showing on metallic surfaces in demos.
+
+**Current Issue:** IBL precomputation runs on CPU, causing 38+ second startup times. **This is unacceptable for a real-time game engine targeting 60 FPS.**
 
 ---
 
@@ -155,5 +157,116 @@ Removed dead code during implementation:
 
 ---
 
+## CRITICAL: GPU Migration Roadmap
+
+### Problem
+
+The current IBL implementation performs all precomputation on the **CPU**:
+- BRDF LUT: 256×256×128 samples = ~8M operations
+- Irradiance Map: 32×32×6 faces×64 samples = ~400K operations
+- Prefilter Map: 128×128×5 mips×6 faces×64 samples = ~31M operations
+
+This caused **38+ second startup times** before temporary mitigation (reduced sample counts).
+
+### Principle
+
+**Nothing rendering-specific should ever run on the CPU.** A game engine must maintain 60 FPS (16.6ms per frame). CPU-based texture generation is fundamentally wrong.
+
+### Temporary Mitigation (Applied)
+
+Reduced default sample counts to achieve acceptable startup:
+- BRDF: 512→256 size, 1024→128 samples
+- Irradiance: 512→64 samples
+- Prefilter: 256→128 size, 512→64 samples
+
+**This is a band-aid, not a solution.**
+
+### GPU Migration Plan
+
+#### Phase 1: BRDF LUT Compute Shader
+**Priority:** High | **Complexity:** Low
+
+1. Create `brdf_lut.wgsl` compute shader
+   - Workgroup size: 8×8
+   - Dispatch: (size/8, size/8, 1)
+   - Direct importance sampling in shader
+2. Replace `generate_brdf_lut_data()` CPU function
+3. Use storage texture for output
+
+```wgsl
+@compute @workgroup_size(8, 8, 1)
+fn generate_brdf_lut(@builtin(global_invocation_id) id: vec3<u32>) {
+    let uv = vec2<f32>(id.xy) / vec2<f32>(textureDimensions(output));
+    let NdotV = uv.x;
+    let roughness = uv.y;
+
+    // Importance sample GGX, integrate BRDF
+    var scale = 0.0;
+    var bias = 0.0;
+    for (var i = 0u; i < SAMPLE_COUNT; i++) {
+        // Hammersley sequence + importance sampling
+        // ...
+    }
+
+    textureStore(output, id.xy, vec4(scale, bias, 0.0, 1.0));
+}
+```
+
+#### Phase 2: Irradiance Map Compute Shader
+**Priority:** High | **Complexity:** Medium
+
+1. Create `irradiance.wgsl` compute shader
+2. Sample source cubemap, convolve with cosine lobe
+3. Output to cubemap faces via layered rendering or 6 dispatches
+
+#### Phase 3: Prefilter Map Compute Shader
+**Priority:** High | **Complexity:** High
+
+1. Create `prefilter.wgsl` compute shader
+2. Generate each mip level with appropriate roughness
+3. Use importance sampling for GGX distribution
+4. Handle cubemap face seams properly
+
+#### Phase 4: Async Generation
+**Priority:** Medium | **Complexity:** Medium
+
+1. Generate IBL maps asynchronously during loading screen
+2. Use placeholder (black/white) IBL until generation complete
+3. Swap in generated textures when ready
+
+#### Phase 5: Disk Caching
+**Priority:** Low | **Complexity:** Low
+
+1. Cache generated IBL textures to disk (KTX2 format)
+2. Load cached textures on subsequent runs
+3. Invalidate cache when source environment changes
+
+### Files to Create/Modify
+
+| File | Action |
+|------|--------|
+| `crates/vibe-renderer/src/shaders/brdf_lut.wgsl` | Create compute shader |
+| `crates/vibe-renderer/src/shaders/irradiance.wgsl` | Create compute shader |
+| `crates/vibe-renderer/src/shaders/prefilter.wgsl` | Create compute shader |
+| `crates/vibe-renderer/src/brdf_lut.rs` | Replace CPU with GPU dispatch |
+| `crates/vibe-renderer/src/irradiance.rs` | Replace CPU with GPU dispatch |
+| `crates/vibe-renderer/src/prefilter.rs` | Replace CPU with GPU dispatch |
+
+### Expected Results
+
+- **Startup time:** 38s → <100ms
+- **Quality:** Can restore high sample counts (1024+) with GPU
+- **Scalability:** Higher resolution IBL maps feasible
+- **Architecture:** Proper separation of CPU/GPU responsibilities
+
+### References
+
+- [GPU Gems: Efficient GPU-Based Texture Tools](https://developer.nvidia.com/gpugems)
+- [Filament: IBL Guide](https://google.github.io/filament/Filament.html#lighting/imagebasedlights)
+- [LearnOpenGL: Specular IBL](https://learnopengl.com/PBR/IBL/Specular-IBL)
+
+---
+
 *Created: January 2026*
-*Completed: January 2026 (Full IBL implementation)*
+*IBL Connected: January 2026*
+*GPU Migration: Pending (CRITICAL)*
