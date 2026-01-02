@@ -193,6 +193,9 @@ pub struct EditorApp {
 
     /// Editor preferences (persisted between sessions).
     preferences: EditorPreferences,
+
+    /// Whether exit has been requested (e.g., from File > Exit menu).
+    exit_requested: bool,
 }
 
 impl EditorApp {
@@ -258,6 +261,7 @@ impl EditorApp {
             context_menu_widget: None,
             menu_bar: None,
             preferences,
+            exit_requested: false,
         }
     }
 
@@ -1237,16 +1241,10 @@ impl EditorApp {
             "file.save" => self.save_scene(),
             "file.save_as" => self.show_save_as_dialog(),
             "file.exit" => {
-                // Request window close - will be handled by event loop
-                if let Some(window) = &self.window {
-                    // Save preferences before exit
-                    self.save_preferences();
-                    // Request close (this doesn't actually close, just logs for now)
-                    log::info!("Exit requested via menu");
-                    // The actual exit is handled by the window close event
-                    // For now, we can't programmatically close from here
-                    // without access to the event loop
-                }
+                // Save preferences and request exit
+                self.save_preferences();
+                self.exit_requested = true;
+                log::info!("Exit requested via menu");
             }
 
             // Edit menu
@@ -1997,6 +1995,12 @@ impl ApplicationHandler for EditorApp {
 
             WindowEvent::RedrawRequested => {
                 self.render();
+
+                // Check if exit was requested (e.g., from menu)
+                if self.exit_requested {
+                    event_loop.exit();
+                    return;
+                }
 
                 // Request another frame
                 if let Some(window) = &self.window {

@@ -177,13 +177,13 @@ impl TextRenderer {
                 );
 
                 // Scale position for HiDPI displays
-                // Apply a small vertical offset to compensate for font internal leading
-                // This makes text align better with the top of widgets
+                // Apply a small vertical offset to push text down to center in widgets
+                // Fonts have internal leading at the top, so we add an offset
                 let baseline_offset = scaled_font_size * 0.15;
                 self.buffers.push(TextBufferEntry {
                     buffer,
                     left: position.x * self.scale_factor,
-                    top: (position.y * self.scale_factor) - baseline_offset,
+                    top: (position.y * self.scale_factor) + baseline_offset,
                     scale: 1.0,
                     color: glyphon_color,
                     clip_rect: clip_stack.last().copied(),
