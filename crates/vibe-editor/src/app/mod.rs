@@ -2314,7 +2314,9 @@ impl ApplicationHandler for EditorApp {
                 // Handle menu events first (menus need to capture clicks outside their widget rect)
                 // Forward to context menu first for submenu handling
                 if self.forward_context_menu_event(&event) {
-                    // Context menu item clicked - will be processed by handle_context_menu_events
+                    // Context menu item clicked - process events immediately
+                    // (before close_context_menu() is called which removes the widget)
+                    self.handle_context_menu_events();
                 } else if !self.handle_menu_event(&event) {
                     self.ui.handle_event(&event);
                 }
