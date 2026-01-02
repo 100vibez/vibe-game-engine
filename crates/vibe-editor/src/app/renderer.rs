@@ -169,6 +169,9 @@ impl EditorApp {
         // Handle play mode button events
         self.handle_play_mode_buttons();
 
+        // Handle menu bar events
+        self.handle_menu_bar_events();
+
         // Sync inspector panel with selection
         self.sync_inspector_panel();
 
@@ -195,6 +198,9 @@ impl EditorApp {
 
         // Draw UI to draw list
         self.ui.draw();
+
+        // Draw menu bar overlay (dropdown menus) on top of everything
+        self.draw_menu_bar_overlay();
 
         // Draw drag overlay if asset is being dragged
         self.draw_drag_overlay();

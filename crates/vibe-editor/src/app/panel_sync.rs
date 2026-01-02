@@ -775,6 +775,37 @@ impl EditorApp {
         [position.x, position.y, position.z]
     }
 
+    /// Draws the menu bar dropdown overlay on top of all UI elements.
+    ///
+    /// This populates the separate overlay_draw_list which gets rendered
+    /// after the main UI to ensure menus appear on top of everything.
+    pub(crate) fn draw_menu_bar_overlay(&mut self) {
+        use vibe_ui::draw::DrawContext;
+        use vibe_ui::widgets::menu::MenuBar;
+
+        // Clear the overlay draw list
+        self.overlay_draw_list.clear();
+
+        let menu_bar_handle = match self.menu_bar {
+            Some(h) => h,
+            None => return,
+        };
+
+        // Draw menu overlay to the separate overlay draw list
+        let theme = self.ui.theme().clone();
+        if let Some(menu_bar) = self.ui.get::<MenuBar>(menu_bar_handle) {
+            if menu_bar.is_menu_open() {
+                let mut ctx = DrawContext::new(&mut self.overlay_draw_list, &theme);
+                menu_bar.draw_overlay(&mut ctx);
+            }
+        }
+    }
+
+    /// Returns a reference to the overlay draw list.
+    pub(crate) fn overlay_draw_list(&self) -> &vibe_ui::draw::DrawList {
+        &self.overlay_draw_list
+    }
+
     /// Draws the drag overlay when an asset is being dragged.
     ///
     /// This renders a visual preview of the dragged asset at the cursor position.

@@ -8,6 +8,7 @@
 use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
+use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
 
 use crate::panels::{AssetBrowser, ConsolePanel};
 
@@ -41,6 +42,11 @@ impl EditorApp {
         );
         self.ui.set_root(root);
 
+        // Application menu bar (File, Edit, Window, Help)
+        let menu_bar = self.build_menu_bar();
+        let menu_bar_handle = self.ui.add_child(root, menu_bar);
+        self.menu_bar = Some(menu_bar_handle);
+
         // Top toolbar - compact, professional
         let toolbar = self.ui.add_child(
             root,
@@ -69,43 +75,7 @@ impl EditorApp {
         let tool_active_bg = Color::from_hex("#0078d4").unwrap(); // Accent blue for active tool
         let button_height = 22.0; // Consistent height for all toolbar buttons
 
-        // File operations button group
-        let file_group = self.ui.add_child(
-            toolbar,
-            Container::new()
-                .with_name("FileGroup")
-                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
-        );
-
-        self.ui.add_child(
-            file_group,
-            Button::new("New")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
-        );
-
-        self.ui.add_child(
-            file_group,
-            Button::new("Open")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
-        );
-
-        self.ui.add_child(
-            file_group,
-            Button::new("Save")
-                .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
-        );
-
-        // Separator
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(border_color));
-
-        // Scene name indicator
+        // Scene name indicator (file operations moved to menu bar)
         self.ui.add_child(
             toolbar,
             Text::new("Scene: (none)").with_color(Color::from_hex("#858585").unwrap()),
@@ -641,5 +611,90 @@ impl EditorApp {
                 .with_layout(LayoutStyle::new().width_px(120.0)),
         );
         self.status_fps_text = Some(status_fps_text);
+    }
+
+    /// Builds the application menu bar with File, Edit, Window, Help menus.
+    fn build_menu_bar(&self) -> MenuBar {
+        // Detect platform for shortcut display
+        #[cfg(target_os = "macos")]
+        let cmd = "Cmd";
+        #[cfg(not(target_os = "macos"))]
+        let cmd = "Ctrl";
+
+        // File menu
+        let file_menu = Menu::new().with_items(vec![
+            MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
+            MenuItem::action_with_shortcut("file.open", "Open...", format!("{}+O", cmd)),
+            MenuItem::submenu("file.recent", "Open Recent", self.build_recent_files_menu_items()),
+            MenuItem::separator(),
+            MenuItem::action_with_shortcut("file.save", "Save", format!("{}+S", cmd)),
+            MenuItem::action_with_shortcut("file.save_as", "Save As...", format!("{}+Shift+S", cmd)),
+            MenuItem::separator(),
+            MenuItem::action("file.exit", "Exit"),
+        ]);
+
+        // Edit menu
+        let edit_menu = Menu::new().with_items(vec![
+            MenuItem::action_with_shortcut("edit.undo", "Undo", format!("{}+Z", cmd)),
+            MenuItem::action_with_shortcut("edit.redo", "Redo", format!("{}+Y", cmd)),
+            MenuItem::separator(),
+            MenuItem::action_with_shortcut("edit.copy", "Copy", format!("{}+C", cmd)),
+            MenuItem::action_with_shortcut("edit.paste", "Paste", format!("{}+V", cmd)),
+            MenuItem::action_with_shortcut("edit.duplicate", "Duplicate", format!("{}+D", cmd)),
+            MenuItem::action_with_shortcut("edit.delete", "Delete", "Del"),
+            MenuItem::separator(),
+            MenuItem::action_with_shortcut("edit.select_all", "Select All", format!("{}+A", cmd)),
+        ]);
+
+        // Window menu
+        let window_menu = Menu::new().with_items(vec![
+            MenuItem::action_with_shortcut("window.console", "Console", "`"),
+            MenuItem::action("window.inspector", "Inspector"),
+            MenuItem::action("window.hierarchy", "Hierarchy"),
+            MenuItem::action("window.assets", "Asset Browser"),
+            MenuItem::separator(),
+            MenuItem::action("window.reset", "Reset Layout"),
+        ]);
+
+        // Help menu
+        let help_menu = Menu::new().with_items(vec![
+            MenuItem::action("help.docs", "Documentation"),
+            MenuItem::action("help.github", "GitHub Repository"),
+            MenuItem::separator(),
+            MenuItem::action("help.about", "About Vibe Editor"),
+        ]);
+
+        MenuBar::new()
+            .with_menu("File", file_menu)
+            .with_menu("Edit", edit_menu)
+            .with_menu("Window", window_menu)
+            .with_menu("Help", help_menu)
+            .with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .row()
+                    .width(Dimension::Percent(1.0))
+                    .height_px(26.0),
+            )
+    }
+
+    /// Builds the recent files submenu items.
+    fn build_recent_files_menu_items(&self) -> Vec<MenuItem> {
+        let recent_files = self.preferences.recent_files.get_recent();
+        if recent_files.is_empty() {
+            return vec![MenuItem::action("file.recent.none", "(No recent files)").with_enabled(false)];
+        }
+
+        recent_files
+            .iter()
+            .enumerate()
+            .map(|(i, path)| {
+                let display_name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| path.to_string_lossy().to_string());
+                MenuItem::action(&format!("file.recent.{}", i), &display_name)
+            })
+            .collect()
     }
 }

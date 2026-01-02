@@ -46,6 +46,7 @@ use crate::context_menu::{
     process_menu_action, ContextMenuEvent, ContextMenuKind, ContextMenuState,
     HierarchyContextTarget, ViewportContextTarget,
 };
+use crate::preferences::EditorPreferences;
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
@@ -68,6 +69,9 @@ pub struct EditorApp {
 
     /// UI context.
     ui: UiContext,
+
+    /// Separate draw list for menu overlay (rendered on top of everything).
+    overlay_draw_list: vibe_ui::draw::DrawList,
 
     /// Editor state (scene, selection, etc.).
     state: EditorState,
@@ -183,11 +187,26 @@ pub struct EditorApp {
 
     /// Handle to the context menu widget (if open).
     context_menu_widget: Option<WidgetHandle>,
+
+    /// Handle to the application menu bar.
+    menu_bar: Option<WidgetHandle>,
+
+    /// Editor preferences (persisted between sessions).
+    preferences: EditorPreferences,
 }
 
 impl EditorApp {
     /// Creates a new editor application.
     pub fn new() -> Self {
+        // Load preferences from disk (or use defaults)
+        let preferences = EditorPreferences::load();
+        log::info!(
+            "Loaded preferences: {}x{} window, {} recent files",
+            preferences.window_width,
+            preferences.window_height,
+            preferences.recent_files.len()
+        );
+
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
             ..Default::default()
@@ -198,6 +217,7 @@ impl EditorApp {
             instance,
             render_state: None,
             ui: UiContext::new(),
+            overlay_draw_list: vibe_ui::draw::DrawList::new(),
             state: EditorState::new(),
             viewport: None,
             mouse_position: Vec2::ZERO,
@@ -236,6 +256,8 @@ impl EditorApp {
             keyboard_modifiers: WinitModifiers::default(),
             context_menu: ContextMenuState::new(),
             context_menu_widget: None,
+            menu_bar: None,
+            preferences,
         }
     }
 
@@ -1184,6 +1206,119 @@ impl EditorApp {
         }
     }
 
+    /// Handles events from the application menu bar.
+    fn handle_menu_bar_events(&mut self) {
+        use vibe_ui::widgets::menu::MenuBar;
+
+        let menu_bar_handle = match self.menu_bar {
+            Some(h) => h,
+            None => return,
+        };
+
+        // Take events from the menu bar
+        let events = if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+            menu_bar.take_events()
+        } else {
+            return;
+        };
+
+        for event in events {
+            log::debug!("Menu bar item selected: {}", event.item_id);
+            self.handle_menu_action(&event.item_id);
+        }
+    }
+
+    /// Handles a menu action by ID.
+    fn handle_menu_action(&mut self, item_id: &str) {
+        match item_id {
+            // File menu
+            "file.new" => self.new_scene(),
+            "file.open" => self.show_open_dialog(),
+            "file.save" => self.save_scene(),
+            "file.save_as" => self.show_save_as_dialog(),
+            "file.exit" => {
+                // Request window close - will be handled by event loop
+                if let Some(window) = &self.window {
+                    // Save preferences before exit
+                    self.save_preferences();
+                    // Request close (this doesn't actually close, just logs for now)
+                    log::info!("Exit requested via menu");
+                    // The actual exit is handled by the window close event
+                    // For now, we can't programmatically close from here
+                    // without access to the event loop
+                }
+            }
+
+            // Edit menu
+            "edit.undo" => {
+                if self.undo() {
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                }
+            }
+            "edit.redo" => {
+                if self.redo() {
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                }
+            }
+            "edit.copy" => self.copy_selected_entities(),
+            "edit.paste" => self.paste_entities(),
+            "edit.duplicate" => {
+                // Duplicate is copy + paste
+                self.copy_selected_entities();
+                self.paste_entities();
+            }
+            "edit.delete" => self.delete_selected_entity(),
+            "edit.select_all" => {
+                // Select all entities in scene
+                if let Some(scene) = self.state.scene() {
+                    let all_ids: Vec<_> = scene.entities.iter().map(|e| e.id).collect();
+                    self.state.set_selection(all_ids);
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                    log::info!("Selected all entities");
+                }
+            }
+
+            // Window menu
+            "window.console" => self.toggle_console(),
+            "window.inspector" => log::info!("Toggle Inspector not implemented yet"),
+            "window.hierarchy" => log::info!("Toggle Hierarchy not implemented yet"),
+            "window.assets" => log::info!("Toggle Asset Browser not implemented yet"),
+            "window.reset" => log::info!("Reset Layout not implemented yet"),
+
+            // Help menu
+            "help.docs" => {
+                let _ = open::that("https://github.com/paxsonsa/vibe-game-engine#readme");
+            }
+            "help.github" => {
+                let _ = open::that("https://github.com/paxsonsa/vibe-game-engine");
+            }
+            "help.about" => {
+                self.log_to_console(
+                    LogLevel::Info,
+                    "Vibe Editor - A visual scene editor for Vibe Game Engine",
+                );
+            }
+
+            // Recent files (file.recent.0, file.recent.1, etc.)
+            id if id.starts_with("file.recent.") => {
+                if let Some(index_str) = id.strip_prefix("file.recent.") {
+                    if let Ok(index) = index_str.parse::<usize>() {
+                        let recent_files = self.preferences.recent_files.get_recent();
+                        if let Some(path) = recent_files.get(index) {
+                            let path_str = path.to_string_lossy().to_string();
+                            self.open_scene(&path_str);
+                        }
+                    }
+                }
+            }
+
+            _ => log::warn!("Unknown menu action: {}", item_id),
+        }
+    }
+
     /// Checks if a point is inside the viewport bounds.
     fn is_point_in_viewport(&self, point: Vec2) -> bool {
         if let Some(bounds) = self.find_viewport_bounds() {
@@ -1409,6 +1544,8 @@ impl EditorApp {
                 self.log_to_console(LogLevel::Info, &msg);
                 // Sync hierarchy tree with new scene
                 self.sync_hierarchy_tree();
+                // Track recent file
+                self.add_to_recent_files(path);
             }
             Err(e) => {
                 let msg = format!("Failed to open scene: {}", e);
@@ -1443,6 +1580,8 @@ impl EditorApp {
                     let msg = format!("Saved scene: {}", path);
                     log::info!("{}", msg);
                     self.log_to_console(LogLevel::Info, &msg);
+                    // Track recent file
+                    self.add_to_recent_files(&path);
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -1477,6 +1616,8 @@ impl EditorApp {
                     let msg = format!("Saved scene: {}", path_str);
                     log::info!("{}", msg);
                     self.log_to_console(LogLevel::Info, &msg);
+                    // Track recent file
+                    self.add_to_recent_files(&path_str);
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -1731,6 +1872,38 @@ impl EditorApp {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Preferences
+    // -------------------------------------------------------------------------
+
+    /// Saves current preferences to disk.
+    ///
+    /// Updates window size before saving.
+    fn save_preferences(&mut self) {
+        // Update window size from current window
+        if let Some(window) = &self.window {
+            let size = window.inner_size();
+            // Convert physical to logical pixels
+            let logical_width = (size.width as f64 / self.scale_factor) as u32;
+            let logical_height = (size.height as f64 / self.scale_factor) as u32;
+            self.preferences.update_window_size(logical_width, logical_height);
+        }
+
+        // Save to disk
+        if let Err(e) = self.preferences.save() {
+            log::error!("Failed to save preferences: {}", e);
+        }
+    }
+
+    /// Adds a file to the recent files list and saves preferences.
+    fn add_to_recent_files(&mut self, path: &str) {
+        self.preferences.add_recent_file(path);
+        // Save immediately so recent files persist even if editor crashes
+        if let Err(e) = self.preferences.save() {
+            log::warn!("Failed to save preferences after adding recent file: {}", e);
+        }
+    }
+
     /// Handles window resize.
     fn resize(&mut self, new_size: PhysicalSize<u32>) {
         if new_size.width == 0 || new_size.height == 0 {
@@ -1769,10 +1942,13 @@ impl ApplicationHandler for EditorApp {
             return;
         }
 
-        // Create window with logical size (same on all DPI scales)
+        // Create window with saved size from preferences (or defaults)
         let window_attrs = Window::default_attributes()
             .with_title("Vibe Editor")
-            .with_inner_size(LogicalSize::new(1280.0, 720.0));
+            .with_inner_size(LogicalSize::new(
+                self.preferences.window_width as f64,
+                self.preferences.window_height as f64,
+            ));
 
         let window = Arc::new(event_loop.create_window(window_attrs).unwrap());
         self.window = Some(window.clone());
@@ -1795,7 +1971,8 @@ impl ApplicationHandler for EditorApp {
     ) {
         match event {
             WindowEvent::CloseRequested => {
-                log::info!("Close requested");
+                log::info!("Close requested, saving preferences...");
+                self.save_preferences();
                 event_loop.exit();
             }
 

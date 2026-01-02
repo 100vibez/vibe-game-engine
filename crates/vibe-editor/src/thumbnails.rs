@@ -221,7 +221,10 @@ impl ThumbnailCache {
     /// Polls for completed thumbnail generations from the background thread.
     ///
     /// Call this periodically (e.g., each frame) to receive completed thumbnails.
-    pub fn poll(&mut self) {
+    /// Returns a list of newly ready thumbnails (path, entry) for transfer to UI.
+    pub fn poll(&mut self) -> Vec<(PathBuf, ThumbnailEntry)> {
+        let mut ready = Vec::new();
+
         if let Some(ref receiver) = self.result_receiver {
             // Process all available messages
             while let Ok(message) = receiver.try_recv() {
@@ -229,6 +232,7 @@ impl ThumbnailCache {
                     ThumbnailMessage::Ready { path, entry } => {
                         log::debug!("Thumbnail ready for: {:?}", path);
                         self.pending.remove(&path);
+                        ready.push((path.clone(), entry.clone()));
                         self.textures.insert(path, entry);
                     }
                     ThumbnailMessage::Failed { path } => {
@@ -239,6 +243,8 @@ impl ThumbnailCache {
                 }
             }
         }
+
+        ready
     }
 
     /// Gets a thumbnail for the given asset path.

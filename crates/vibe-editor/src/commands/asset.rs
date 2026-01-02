@@ -106,6 +106,16 @@ impl AddAssetToSceneCommand {
         .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
 
         entity.components.insert("Mesh".to_string(), mesh_data);
+
+        // Add a Material component so the entity renders with a visible color
+        // (The current entity renderer uses Material for coloring - mesh loading TBD)
+        let material_data = ComponentData::from_value(&serde_json::json!({
+            "color": [0.2, 0.6, 0.8, 1.0]  // Blue tint to indicate mesh placeholder
+        }))
+        .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
+
+        entity.components.insert("Material".to_string(), material_data);
+
         entity
     }
 
@@ -131,6 +141,16 @@ impl AddAssetToSceneCommand {
         .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
 
         entity.components.insert("Sprite".to_string(), sprite_data);
+
+        // Also add a Material component so the entity renders with a visible color
+        // (The current entity renderer uses Material for coloring)
+        let material_data = ComponentData::from_value(&serde_json::json!({
+            "color": [0.8, 0.6, 0.2, 1.0]  // Orange tint to indicate texture placeholder
+        }))
+        .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
+
+        entity.components.insert("Material".to_string(), material_data);
+
         entity
     }
 
