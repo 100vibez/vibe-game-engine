@@ -411,6 +411,153 @@ impl Menu {
             log::debug!("Menu item '{}' activated", item_id);
         }
     }
+
+    /// Draws the menu at a specific position (used by MenuBar).
+    pub fn draw_at(&self, ctx: &mut DrawContext, position: Vec2) {
+        if !self.is_visible {
+            return;
+        }
+
+        let theme = ctx.theme;
+        let font_size = theme.font_size;
+        let char_width = font_size * 0.6;
+
+        // Calculate menu size
+        let mut max_label_width = 0.0f32;
+        let mut max_shortcut_width = 0.0f32;
+
+        for item in &self.items {
+            if let Some(label) = item.label() {
+                let label_width = label.len() as f32 * char_width;
+                max_label_width = max_label_width.max(label_width);
+            }
+            if let Some(shortcut) = item.shortcut() {
+                let shortcut_width = shortcut.len() as f32 * char_width;
+                max_shortcut_width = max_shortcut_width.max(shortcut_width);
+            }
+        }
+
+        let arrow_space = 20.0;
+        let shortcut_gap = if max_shortcut_width > 0.0 { 24.0 } else { 0.0 };
+        let width = (max_label_width
+            + max_shortcut_width
+            + shortcut_gap
+            + arrow_space
+            + self.padding_h * 2.0)
+            .max(self.min_width);
+        let height = self.calculate_height();
+
+        let rect = Rect::new(position.x, position.y, width, height);
+
+        // Draw shadow layers for depth
+        let shadow_color_outer = Color::new(0.0, 0.0, 0.0, 0.3);
+        let shadow_offset_outer = 4.0;
+        let shadow_rect_outer = Rect::new(
+            rect.x + shadow_offset_outer,
+            rect.y + shadow_offset_outer,
+            rect.width,
+            rect.height,
+        );
+        ctx.rounded_rect(
+            shadow_rect_outer,
+            shadow_color_outer,
+            theme.border_radius + 2.0,
+        );
+
+        let shadow_color_inner = Color::new(0.0, 0.0, 0.0, 0.4);
+        let shadow_offset_inner = 2.0;
+        let shadow_rect_inner = Rect::new(
+            rect.x + shadow_offset_inner,
+            rect.y + shadow_offset_inner,
+            rect.width,
+            rect.height,
+        );
+        ctx.rounded_rect(shadow_rect_inner, shadow_color_inner, theme.border_radius);
+
+        // Menu background
+        let bg_color = self
+            .background
+            .unwrap_or_else(|| Color::from_hex("#3c3c3c").unwrap_or(theme.background_secondary));
+        ctx.rounded_rect(rect, bg_color, theme.border_radius);
+
+        // Highlight line at top
+        let highlight_rect = Rect::new(rect.x + 1.0, rect.y, rect.width - 2.0, 1.0);
+        let highlight_color = Color::new(1.0, 1.0, 1.0, 0.05);
+        ctx.rect(highlight_rect, highlight_color);
+
+        // Border
+        let border_color = Color::from_hex("#505050").unwrap_or(theme.border);
+        ctx.rounded_rect_outline(rect, border_color, theme.border_width, theme.border_radius);
+
+        let text_color = self.text_color.unwrap_or(theme.foreground);
+        let disabled_color = self.disabled_color.unwrap_or(theme.foreground_disabled);
+        let hover_color = self
+            .hover_color
+            .unwrap_or_else(|| Color::from_hex("#094771").unwrap_or(theme.background_active));
+
+        let mut y_offset = 0.0;
+
+        for (i, item) in self.items.iter().enumerate() {
+            if item.is_separator() {
+                let sep_y = rect.y + y_offset + self.separator_height * 0.5;
+                let sep_rect = Rect::new(rect.x + 4.0, sep_y, rect.width - 8.0, theme.border_width);
+                ctx.rect(sep_rect, theme.border);
+                y_offset += self.separator_height;
+                continue;
+            }
+
+            let hover_inset = 3.0;
+            let item_rect = Rect::new(
+                rect.x + hover_inset,
+                rect.y + y_offset,
+                rect.width - hover_inset * 2.0,
+                self.row_height,
+            );
+
+            // Hover background
+            if self.hovered_index == Some(i) && item.enabled {
+                ctx.rounded_rect(item_rect, hover_color, theme.border_radius_small);
+            }
+
+            // Checkmark
+            if item.checked {
+                let check_x = rect.x + 4.0;
+                let check_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
+                ctx.text("\u{2713}", Vec2::new(check_x, check_y), font_size, text_color);
+            }
+
+            // Label
+            if let Some(label) = item.label() {
+                let label_x = rect.x + self.padding_h + 16.0;
+                let label_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
+                let color = if item.enabled { text_color } else { disabled_color };
+                ctx.text(label, Vec2::new(label_x, label_y), font_size, color);
+            }
+
+            // Shortcut
+            if let Some(shortcut) = item.shortcut() {
+                let shortcut_width = shortcut.len() as f32 * char_width;
+                let shortcut_x = rect.x + rect.width - self.padding_h - shortcut_width - 16.0;
+                let shortcut_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
+                let color = if item.enabled {
+                    theme.foreground_secondary
+                } else {
+                    disabled_color
+                };
+                ctx.text(shortcut, Vec2::new(shortcut_x, shortcut_y), font_size, color);
+            }
+
+            // Submenu arrow
+            if item.is_submenu() {
+                let arrow_x = rect.x + rect.width - self.padding_h - 8.0;
+                let arrow_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
+                let color = if item.enabled { text_color } else { disabled_color };
+                ctx.text("\u{25B6}", Vec2::new(arrow_x, arrow_y), font_size * 0.7, color);
+            }
+
+            y_offset += self.row_height;
+        }
+    }
 }
 
 impl Default for Menu {
@@ -951,6 +1098,36 @@ impl MenuBar {
         }
         None
     }
+
+    /// Draws the open menu dropdown as an overlay.
+    ///
+    /// This should be called after all other UI elements have been drawn
+    /// to ensure the dropdown appears on top.
+    pub fn draw_overlay(&self, ctx: &mut DrawContext) {
+        if let Some(active_idx) = self.active_menu {
+            if let Some((_, menu)) = self.menus.get(active_idx) {
+                let rect = self.base.rect;
+                let font_size = ctx.theme.font_size;
+                let char_width = font_size * 0.6;
+
+                // Calculate dropdown position (below the menu title)
+                let mut dropdown_x = self.title_spacing;
+                for (i, (title, _)) in self.menus.iter().enumerate() {
+                    if i == active_idx {
+                        break;
+                    }
+                    let title_width = title.len() as f32 * char_width + self.title_padding * 2.0;
+                    dropdown_x += title_width + self.title_spacing;
+                }
+
+                // Position dropdown below menu bar
+                let dropdown_pos = Vec2::new(rect.x + dropdown_x, rect.y + self.bar_height);
+
+                // Draw the menu dropdown
+                menu.draw_at(ctx, dropdown_pos);
+            }
+        }
+    }
 }
 
 impl Default for MenuBar {
@@ -1141,6 +1318,9 @@ impl Widget for MenuBar {
 
             x_offset += title_width + self.title_spacing;
         }
+
+        // Note: Menu dropdowns are drawn separately via draw_overlay() to ensure
+        // they appear on top of all other UI elements.
     }
 }
 

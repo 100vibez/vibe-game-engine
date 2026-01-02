@@ -26,7 +26,7 @@ use vibe_engine::physics::{
 // Advanced imports for custom rendering
 use vibe_engine::advanced::{CameraUniform, GpuMesh, MeshData, UnlitPipeline};
 use vibe_engine::core::WindowHandle;
-use vibe_engine::renderer::{ModelUniform, RenderContext};
+use vibe_engine::renderer::{RenderContext, UnlitModelUniform};
 use wgpu::util::DeviceExt;
 
 /// Mesh type for rendering
@@ -158,7 +158,7 @@ fn initialize_renderer(window: &winit::window::Window) -> Result<RenderState, St
         });
 
     // Create model buffer
-    let model_uniform = ModelUniform::new();
+    let model_uniform = UnlitModelUniform::new();
     let model_buffer = context
         .device
         .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -299,10 +299,9 @@ fn render_frame(world: &mut World) {
             transform.position,
         );
 
-        let model_uniform = ModelUniform {
-            model: model_matrix.to_cols_array_2d(),
-            color: renderable.color,
-        };
+        // Create model uniform with base color from renderable
+        let model_uniform = UnlitModelUniform::with_color(renderable.color)
+            .with_model(model_matrix);
 
         render_state.context.queue.write_buffer(
             &render_state.model_buffer,

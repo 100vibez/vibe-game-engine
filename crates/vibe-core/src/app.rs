@@ -22,6 +22,11 @@ use winit::{
 /// Type for render callbacks.
 pub type RenderCallback = Box<dyn FnMut(&mut World) + Send>;
 
+/// Resource to signal a pending window resize.
+/// The render system should check for this and resize accordingly.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct PendingResize(pub u32, pub u32);
+
 /// The main application container for the Vibe engine.
 ///
 /// The `App` manages the ECS world and schedule, providing methods to
@@ -278,6 +283,10 @@ impl ApplicationHandler for AppRunner {
             }
             WindowEvent::Resized(size) => {
                 log::debug!("Window resized to {}x{}", size.width, size.height);
+                // Store new size as a resource so the render system can pick it up
+                self.app
+                    .world
+                    .insert_resource(PendingResize(size.width, size.height));
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 // Process keyboard input

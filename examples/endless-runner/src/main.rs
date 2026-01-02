@@ -262,10 +262,8 @@ fn render_frame(world: &mut World) {
     let rotation_quat = Quat::from_rotation_y(rotation);
     let model_matrix = Mat4::from_rotation_translation(rotation_quat, Vec3::ZERO);
 
-    let model_uniform = ModelUniform {
-        model: model_matrix.to_cols_array_2d(),
-        color: [1.0, 1.0, 1.0, 1.0], // White (lets texture show through)
-    };
+    // Create a white material (lets texture show through)
+    let model_uniform = ModelUniform::new().with_model(model_matrix);
     render_state.context.queue.write_buffer(
         &render_state.model_buffer,
         0,

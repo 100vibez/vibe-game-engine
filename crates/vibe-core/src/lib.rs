@@ -42,7 +42,7 @@ mod window_handle;
 pub mod components;
 
 // Re-export public API
-pub use app::App;
+pub use app::{App, PendingResize};
 pub use components::{
     Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
 };
