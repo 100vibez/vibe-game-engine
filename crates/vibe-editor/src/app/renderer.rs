@@ -175,6 +175,9 @@ impl EditorApp {
         // Update Edit menu undo/redo availability
         self.update_edit_menu_state();
 
+        // Check for autosave
+        self.check_autosave();
+
         // Sync inspector panel with selection
         self.sync_inspector_panel();
 

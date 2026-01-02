@@ -196,6 +196,9 @@ pub struct EditorApp {
 
     /// Whether exit has been requested (e.g., from File > Exit menu).
     exit_requested: bool,
+
+    /// Last autosave time (for checking autosave interval).
+    last_autosave_time: Option<Instant>,
 }
 
 impl EditorApp {
@@ -262,6 +265,7 @@ impl EditorApp {
             menu_bar: None,
             preferences,
             exit_requested: false,
+            last_autosave_time: None,
         }
     }
 
@@ -1626,6 +1630,8 @@ impl EditorApp {
                     self.add_to_recent_files(&path);
                     // Update window title (clears dirty indicator)
                     self.update_window_title();
+                    // Reset autosave timer
+                    self.last_autosave_time = Some(Instant::now());
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -1664,11 +1670,62 @@ impl EditorApp {
                     self.add_to_recent_files(&path_str);
                     // Update window title (clears dirty indicator)
                     self.update_window_title();
+                    // Reset autosave timer
+                    self.last_autosave_time = Some(Instant::now());
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
                     log::error!("{}", msg);
                     self.log_to_console(LogLevel::Error, &msg);
+                }
+            }
+        }
+    }
+
+    /// Checks if autosave should be triggered and saves if needed.
+    ///
+    /// Autosave conditions:
+    /// - Autosave is enabled in preferences
+    /// - Scene is dirty (has unsaved changes)
+    /// - Scene has a file path (not a new unsaved scene)
+    /// - Enough time has passed since last autosave
+    fn check_autosave(&mut self) {
+        // Check if autosave is enabled
+        if !self.preferences.auto_save {
+            return;
+        }
+
+        // Check if scene is dirty
+        if !self.state.is_dirty() {
+            return;
+        }
+
+        // Check if scene has a file path (don't autosave new scenes)
+        if self.state.scene_path().is_none() {
+            return;
+        }
+
+        // Check if enough time has passed
+        let now = Instant::now();
+        let interval = std::time::Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
+
+        let should_save = match self.last_autosave_time {
+            Some(last_time) => now.duration_since(last_time) >= interval,
+            None => true, // Never saved, save now if dirty
+        };
+
+        if should_save {
+            match self.state.save_scene() {
+                Ok(()) => {
+                    self.last_autosave_time = Some(now);
+                    let path = self.state.scene_path().unwrap_or_default().to_string();
+                    log::info!("Autosaved scene: {}", path);
+                    self.log_to_console(LogLevel::Info, &format!("Autosaved: {}", path));
+                    self.update_window_title();
+                }
+                Err(e) => {
+                    log::error!("Autosave failed: {}", e);
+                    self.log_to_console(LogLevel::Error, &format!("Autosave failed: {}", e));
                 }
             }
         }
