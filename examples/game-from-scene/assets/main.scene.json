@@ -36,7 +36,7 @@
           "source": { "Primitive": "Cube" }
         },
         "Material": {
-          "color": [1.0, 0.2, 0.2, 1.0],
+          "base_color": [1.0, 0.2, 0.2, 1.0],
           "metallic": 0.0,
           "roughness": 0.5,
           "emissive": [0.0, 0.0, 0.0]
@@ -56,7 +56,7 @@
           "source": { "Primitive": { "Sphere": { "subdivisions": 32 } } }
         },
         "Material": {
-          "color": [0.2, 1.0, 0.2, 1.0],
+          "base_color": [0.2, 1.0, 0.2, 1.0],
           "metallic": 0.0,
           "roughness": 0.5,
           "emissive": [0.0, 0.0, 0.0]
@@ -76,10 +76,30 @@
           "source": { "Primitive": "Cube" }
         },
         "Material": {
-          "color": [0.2, 0.2, 1.0, 1.0],
+          "base_color": [0.2, 0.2, 1.0, 1.0],
           "metallic": 0.0,
           "roughness": 0.5,
           "emissive": [0.0, 0.0, 0.0]
+        }
+      }
+    },
+    {
+      "id": "40000000-0000-0000-0000-000000000001",
+      "name": "Sun",
+      "transform": {
+        "position": [0.0, 10.0, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "DirectionalLight": {
+          "direction": [-0.5, -1.0, -0.3],
+          "color": [1.0, 0.95, 0.9],
+          "intensity": 1.2,
+          "cast_shadows": true,
+          "shadow_distance": 25.0,
+          "shadow_resolution": 2048,
+          "shadow_bias": 0.02
         }
       }
     },
@@ -89,14 +109,14 @@
       "transform": {
         "position": [0.0, 0.0, 0.0],
         "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [10.0, 0.1, 10.0]
+        "scale": [10.0, 1.0, 10.0]
       },
       "components": {
         "Mesh": {
-          "source": { "Primitive": "Cube" }
+          "source": { "Primitive": "Plane" }
         },
         "Material": {
-          "color": [0.4, 0.4, 0.4, 1.0],
+          "base_color": [0.4, 0.4, 0.4, 1.0],
           "metallic": 0.0,
           "roughness": 0.8,
           "emissive": [0.0, 0.0, 0.0]

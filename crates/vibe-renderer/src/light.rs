@@ -65,6 +65,7 @@ use serde::{Deserialize, Serialize};
 ///  .with_shadow_distance(100.0);
 /// ```
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DirectionalLight {
     /// The direction the light rays travel (should be normalized).
     pub direction: Vec3,
@@ -201,6 +202,7 @@ impl Default for DirectionalLight {
 ///     .with_intensity(0.8);
 /// ```
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PointLight {
     /// RGB color of the light.
     pub color: Vec3,
@@ -298,6 +300,7 @@ impl Default for PointLight {
 /// ).with_shadows(true);
 /// ```
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SpotLight {
     /// The direction the spotlight is pointing (should be normalized).
     pub direction: Vec3,
