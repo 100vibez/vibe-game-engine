@@ -23,6 +23,7 @@
 mod bloom;
 mod brdf_lut;
 mod camera;
+pub mod contact_shadows;
 mod context;
 mod error;
 mod fxaa;
@@ -36,6 +37,7 @@ mod plugin;
 mod prefilter;
 mod render_world;
 mod ssao;
+mod taa;
 mod tonemapping;
 
 pub mod post_process;
@@ -105,12 +107,22 @@ pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
 };
 
+// TAA (Temporal Anti-Aliasing) exports
+pub use taa::{
+    apply_jitter_to_projection, get_jitter_offset, halton, TaaCameraUniform, TaaParams,
+    TaaPipeline, TaaSettings, DEFAULT_FEEDBACK_FACTOR, DEFAULT_JITTER_SAMPLES,
+    DEFAULT_VELOCITY_REJECTION, TAA_SHADER,
+};
+
 // SSAO exports
 pub use ssao::{
     generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
     DEFAULT_BLUR_RADIUS, DEFAULT_SSAO_BIAS, DEFAULT_SSAO_INTENSITY, DEFAULT_SSAO_RADIUS,
     DEFAULT_SSAO_SAMPLE_COUNT, MAX_SSAO_SAMPLES, NOISE_TEXTURE_SIZE,
 };
+
+// Contact shadows exports
+pub use contact_shadows::{ContactShadowSettings, ContactShadowUniform};
 
 /// Version information for the renderer crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

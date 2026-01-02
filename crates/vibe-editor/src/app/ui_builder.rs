@@ -638,6 +638,17 @@ impl EditorApp {
             MenuItem::action_with_shortcut("edit.undo", "Undo", format!("{}+Z", cmd)),
             MenuItem::action_with_shortcut("edit.redo", "Redo", format!("{}+Y", cmd)),
             MenuItem::separator(),
+            MenuItem::submenu(
+                "edit.create",
+                "Create",
+                vec![
+                    MenuItem::action("edit.create.empty", "Empty Entity"),
+                    MenuItem::action("edit.create.cube", "Cube"),
+                    MenuItem::action("edit.create.sphere", "Sphere"),
+                    MenuItem::action("edit.create.plane", "Plane"),
+                ],
+            ),
+            MenuItem::separator(),
             MenuItem::action_with_shortcut("edit.copy", "Copy", format!("{}+C", cmd)),
             MenuItem::action_with_shortcut("edit.paste", "Paste", format!("{}+V", cmd)),
             MenuItem::action_with_shortcut("edit.duplicate", "Duplicate", format!("{}+D", cmd)),

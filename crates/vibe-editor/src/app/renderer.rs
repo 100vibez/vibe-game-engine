@@ -205,6 +205,9 @@ impl EditorApp {
         // Draw UI to draw list
         self.ui.draw();
 
+        // Draw "No Scene" overlay if no scene is loaded
+        self.draw_no_scene_overlay();
+
         // Draw menu bar overlay (dropdown menus) on top of everything
         self.draw_menu_bar_overlay();
 
@@ -342,14 +345,17 @@ impl EditorApp {
         clear_screen(render_state, &mut encoder, &view);
 
         // 3D Viewport render pass (render grid and entities in viewport area)
+        // Only render when there's an active scene
         if let Some(bounds) = &viewport_bounds {
-            render_3d_viewport(
-                render_state,
-                &mut encoder,
-                &view,
-                bounds,
-                self.scale_factor as f32,
-            );
+            if scene_clone.is_some() {
+                render_3d_viewport(
+                    render_state,
+                    &mut encoder,
+                    &view,
+                    bounds,
+                    self.scale_factor as f32,
+                );
+            }
         }
 
         // UI Render pass

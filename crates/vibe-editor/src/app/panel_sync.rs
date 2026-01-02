@@ -890,22 +890,16 @@ impl EditorApp {
                 position,
                 modifiers: _,
             } => {
-                // Check if click is in dropdown
-                if let Some(rect) = dropdown_rect {
-                    if rect.contains(*position) {
-                        // Click in dropdown - forward to menu
-                        if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
-                            if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
-                                if let Some((_, menu)) = menu_bar.menus_mut().get_mut(idx) {
-                                    if menu.handle_event_at(event, pos, &theme) {
-                                        // Menu item clicked - close menu
-                                        menu_bar.close_menu();
-                                        return true;
-                                    }
-                                }
+                // Always forward click to menu if one is open - let it handle submenu clicks too
+                if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
+                    if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+                        if let Some((_, menu)) = menu_bar.menus_mut().get_mut(idx) {
+                            if menu.handle_event_at(event, pos, &theme) {
+                                // Menu item clicked (including submenu items) - close menu
+                                menu_bar.close_menu();
+                                return true;
                             }
                         }
-                        return true;
                     }
                 }
 
@@ -915,7 +909,7 @@ impl EditorApp {
                     return false;
                 }
 
-                // Click outside - close menu
+                // Click outside menu dropdown and submenu - close menu
                 if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
                     menu_bar.close_menu();
                 }
@@ -1027,6 +1021,54 @@ impl EditorApp {
                 draw_list.rounded_rect(indicator_rect, indicator_color, 4.0);
             }
         }
+    }
+
+    /// Draws a "No Scene" overlay in the viewport when no scene is loaded.
+    ///
+    /// This helps users understand they need to create or open a scene first.
+    pub(crate) fn draw_no_scene_overlay(&mut self) {
+        // Only show if no scene is loaded
+        if self.state.scene().is_some() {
+            return;
+        }
+
+        // Get viewport bounds
+        let viewport_bounds = self.find_viewport_bounds();
+        let bounds = match viewport_bounds {
+            Some(b) => b,
+            None => return,
+        };
+
+        // Draw to the main UI draw list
+        let draw_list = self.ui.draw_list_mut();
+
+        // Semi-transparent dark overlay over the viewport
+        let overlay_color = Color::from_rgba8(30, 30, 30, 200);
+        draw_list.rect(bounds, overlay_color);
+
+        // Calculate center position for text
+        let center_x = bounds.x + bounds.width / 2.0;
+        let center_y = bounds.y + bounds.height / 2.0;
+
+        // Draw "No Scene" title
+        let title = "No Scene Loaded";
+        let title_width = title.len() as f32 * 10.0; // Approximate width
+        draw_list.text(
+            title,
+            glam::Vec2::new(center_x - title_width / 2.0, center_y - 30.0),
+            18.0,
+            Color::from_rgba8(180, 180, 180, 255),
+        );
+
+        // Draw instructions
+        let instruction = "File > New  or  Ctrl+N";
+        let instruction_width = instruction.len() as f32 * 7.0;
+        draw_list.text(
+            instruction,
+            glam::Vec2::new(center_x - instruction_width / 2.0, center_y + 5.0),
+            14.0,
+            Color::from_rgba8(140, 140, 140, 255),
+        );
     }
 
     /// Handles events from the context menu widget.

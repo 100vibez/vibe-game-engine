@@ -782,6 +782,11 @@ impl EditorApp {
 
     /// Opens a context menu at the given screen position.
     fn open_context_menu(&mut self, position: Vec2) {
+        // Don't open context menu if no scene is loaded
+        if self.state.scene().is_none() {
+            return;
+        }
+
         // Close any existing context menu first
         self.close_context_menu();
 
@@ -1231,7 +1236,7 @@ impl EditorApp {
         };
 
         for event in events {
-            log::debug!("Menu bar item selected: {}", event.item_id);
+            log::debug!("Menu item selected: {}", event.item_id);
             self.handle_menu_action(&event.item_id);
         }
     }
@@ -1307,6 +1312,24 @@ impl EditorApp {
                     self.sync_inspector_panel();
                     log::info!("Selected all entities");
                 }
+            }
+
+            // Create submenu
+            "edit.create.empty" => {
+                self.create_entity("New Entity");
+                self.sync_hierarchy_tree();
+            }
+            "edit.create.cube" => {
+                self.create_entity("Cube");
+                self.sync_hierarchy_tree();
+            }
+            "edit.create.sphere" => {
+                self.create_entity("Sphere");
+                self.sync_hierarchy_tree();
+            }
+            "edit.create.plane" => {
+                self.create_entity("Plane");
+                self.sync_hierarchy_tree();
             }
 
             // Window menu
@@ -1529,25 +1552,6 @@ impl EditorApp {
                     LogLevel::Warn => console.warn(message),
                     LogLevel::Error => console.error(message),
                 }
-            }
-        }
-    }
-
-    /// Loads the test scene from assets/scenes/test_scene.json.
-    fn load_test_scene(&mut self) {
-        let path = "assets/scenes/test_scene.json";
-        match self.state.open_scene(path) {
-            Ok(()) => {
-                let msg = format!("Loaded test scene from {}", path);
-                log::info!("{}", msg);
-                self.log_to_console(LogLevel::Info, &msg);
-                // Sync hierarchy tree with new scene
-                self.sync_hierarchy_tree();
-            }
-            Err(e) => {
-                let msg = format!("Failed to load test scene: {}", e);
-                log::error!("{}", msg);
-                self.log_to_console(LogLevel::Error, &msg);
             }
         }
     }
@@ -1852,11 +1856,19 @@ impl EditorApp {
     /// This creates a `CreateEntityCommand` and executes it through the command
     /// history, allowing the creation to be undone.
     fn create_entity(&mut self, name: &str) {
+        // Check if we have an active scene
+        if self.state.scene().is_none() {
+            log::warn!("Cannot create entity: no active scene. Create a new scene first (File > New)");
+            return;
+        }
+
         let command = Box::new(CreateEntityCommand::new(name.to_string()));
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
             log::info!("Created entity '{}'", name);
+        } else {
+            log::error!("Failed to execute create entity command");
         }
     }
 
@@ -2357,14 +2369,6 @@ impl ApplicationHandler for EditorApp {
                                 WK::Home if self.mouse_in_viewport => {
                                     // Reset camera to default position
                                     self.reset_camera();
-                                }
-                                WK::KeyT => {
-                                    // Load test scene
-                                    self.load_test_scene();
-                                }
-                                WK::KeyN => {
-                                    // Create new scene
-                                    self.new_scene();
                                 }
                                 WK::Backquote => {
                                     // Toggle console visibility
