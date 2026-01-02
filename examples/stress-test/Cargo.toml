@@ -1,0 +1,15 @@
+[package]
+name = "stress-test"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Rendering stress test for Vibe engine"
+
+[[bin]]
+name = "stress-test"
+path = "src/main.rs"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+env_logger = "0.11"
+log.workspace = true
