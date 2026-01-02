@@ -1232,6 +1232,32 @@ impl EditorApp {
         }
     }
 
+    /// Updates the Edit menu items based on undo/redo availability.
+    fn update_edit_menu_state(&mut self) {
+        use vibe_ui::widgets::menu::MenuBar;
+
+        let menu_bar_handle = match self.menu_bar {
+            Some(h) => h,
+            None => return,
+        };
+
+        let can_undo = self.command_history.can_undo();
+        let can_redo = self.command_history.can_redo();
+
+        if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
+            // Edit menu is at index 1 (File=0, Edit=1, Window=2, Help=3)
+            if let Some((_, edit_menu)) = menu_bar.menus_mut().get_mut(1) {
+                for item in edit_menu.items_mut() {
+                    match item.id.as_str() {
+                        "edit.undo" => item.enabled = can_undo,
+                        "edit.redo" => item.enabled = can_redo,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
     /// Handles a menu action by ID.
     fn handle_menu_action(&mut self, item_id: &str) {
         match item_id {
@@ -1522,6 +1548,20 @@ impl EditorApp {
         }
     }
 
+    /// Updates the window title based on scene name and dirty state.
+    fn update_window_title(&self) {
+        if let Some(window) = &self.window {
+            let title = if let Some(scene) = self.state.scene() {
+                let scene_name = &scene.name;
+                let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
+                format!("Vibe Editor - {}{}", scene_name, dirty_marker)
+            } else {
+                "Vibe Editor".to_string()
+            };
+            window.set_title(&title);
+        }
+    }
+
     /// Creates a new empty scene.
     fn new_scene(&mut self) {
         self.state.new_scene();
@@ -1530,6 +1570,8 @@ impl EditorApp {
         self.log_to_console(LogLevel::Info, "Created new scene");
         // Sync hierarchy tree with new scene
         self.sync_hierarchy_tree();
+        // Update window title
+        self.update_window_title();
     }
 
     /// Opens a scene from a file path.
@@ -1544,6 +1586,8 @@ impl EditorApp {
                 self.sync_hierarchy_tree();
                 // Track recent file
                 self.add_to_recent_files(path);
+                // Update window title
+                self.update_window_title();
             }
             Err(e) => {
                 let msg = format!("Failed to open scene: {}", e);
@@ -1580,6 +1624,8 @@ impl EditorApp {
                     self.log_to_console(LogLevel::Info, &msg);
                     // Track recent file
                     self.add_to_recent_files(&path);
+                    // Update window title (clears dirty indicator)
+                    self.update_window_title();
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -1616,6 +1662,8 @@ impl EditorApp {
                     self.log_to_console(LogLevel::Info, &msg);
                     // Track recent file
                     self.add_to_recent_files(&path_str);
+                    // Update window title (clears dirty indicator)
+                    self.update_window_title();
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -1639,6 +1687,7 @@ impl EditorApp {
         if let Some(scene) = self.state.scene_mut() {
             if self.command_history.undo(scene) {
                 self.state.mark_dirty();
+                self.update_window_title();
                 return true;
             }
         }
@@ -1654,6 +1703,7 @@ impl EditorApp {
         if let Some(scene) = self.state.scene_mut() {
             if self.command_history.redo(scene) {
                 self.state.mark_dirty();
+                self.update_window_title();
                 return true;
             }
         }
@@ -1673,6 +1723,7 @@ impl EditorApp {
         if let Some(scene) = self.state.scene_mut() {
             if self.command_history.execute(command, scene) {
                 self.state.mark_dirty();
+                self.update_window_title();
                 return true;
             }
         }

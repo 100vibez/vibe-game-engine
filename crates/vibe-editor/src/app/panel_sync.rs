@@ -382,6 +382,7 @@ impl EditorApp {
                                         if let Some(entity) = scene.get_entity_mut(entity_id) {
                                             entity.enabled = enabled;
                                             self.state.mark_dirty();
+                                            self.update_window_title();
                                         }
                                     }
                                 }
@@ -397,6 +398,7 @@ impl EditorApp {
                                             entity.transform.position =
                                                 glam::Vec3::new(pos[0], pos[1], pos[2]);
                                             self.state.mark_dirty();
+                                            self.update_window_title();
                                         }
                                     }
                                 }
@@ -418,6 +420,7 @@ impl EditorApp {
                                                 rot_radians[2],
                                             );
                                             self.state.mark_dirty();
+                                            self.update_window_title();
                                         }
                                     }
                                 }
@@ -429,6 +432,7 @@ impl EditorApp {
                                             entity.transform.scale =
                                                 glam::Vec3::new(scale[0], scale[1], scale[2]);
                                             self.state.mark_dirty();
+                                            self.update_window_title();
                                         }
                                     }
                                 }

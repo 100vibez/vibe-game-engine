@@ -172,6 +172,9 @@ impl EditorApp {
         // Handle menu bar events
         self.handle_menu_bar_events();
 
+        // Update Edit menu undo/redo availability
+        self.update_edit_menu_state();
+
         // Sync inspector panel with selection
         self.sync_inspector_panel();
 
