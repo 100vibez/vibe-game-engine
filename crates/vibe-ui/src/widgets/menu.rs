@@ -585,8 +585,13 @@ impl Menu {
     /// Finds the item index at a Y position within a submenu.
     fn submenu_item_at_y(&self, submenu_idx: usize, y: f32) -> Option<usize> {
         let submenu_items = self.items.get(submenu_idx)?.submenu_items()?;
+        self.submenu_item_at_y_items(submenu_items, y)
+    }
+
+    /// Finds the item index at a Y position within a submenu items list.
+    fn submenu_item_at_y_items(&self, items: &[MenuItem], y: f32) -> Option<usize> {
         let mut current_y = 0.0;
-        for (i, item) in submenu_items.iter().enumerate() {
+        for (i, item) in items.iter().enumerate() {
             let height = if item.is_separator() {
                 self.separator_height
             } else {
@@ -943,6 +948,111 @@ impl Menu {
             y_offset += self.row_height;
         }
     }
+
+    /// Draws a submenu at the specified position (used by standalone Menu in draw()).
+    fn draw_submenu_standalone(
+        &self,
+        ctx: &mut DrawContext,
+        items: &[MenuItem],
+        position: Vec2,
+    ) {
+        let theme = ctx.theme;
+        let font_size = theme.font_size;
+
+        // Calculate submenu rect
+        let submenu_rect = self.calculate_submenu_rect(items, position, font_size);
+
+        // Draw shadow
+        let shadow_color = Color::new(0.0, 0.0, 0.0, 0.3);
+        let shadow_rect = Rect::new(
+            submenu_rect.x + 3.0,
+            submenu_rect.y + 3.0,
+            submenu_rect.width,
+            submenu_rect.height,
+        );
+        ctx.rounded_rect(shadow_rect, shadow_color, theme.border_radius);
+
+        // Draw background
+        let bg_color = self
+            .background
+            .unwrap_or_else(|| Color::from_hex("#3c3c3c").unwrap_or(theme.background_secondary));
+        ctx.rounded_rect(submenu_rect, bg_color, theme.border_radius);
+
+        // Draw border
+        let border_color = Color::from_hex("#505050").unwrap_or(theme.border);
+        ctx.rounded_rect_outline(
+            submenu_rect,
+            border_color,
+            theme.border_width,
+            theme.border_radius,
+        );
+
+        let text_color = self.text_color.unwrap_or(theme.foreground);
+        let disabled_color = self.disabled_color.unwrap_or(theme.foreground_disabled);
+        let hover_color = self
+            .hover_color
+            .unwrap_or_else(|| Color::from_hex("#094771").unwrap_or(theme.background_active));
+
+        let mut y_offset = 0.0;
+
+        for (i, item) in items.iter().enumerate() {
+            if item.is_separator() {
+                let sep_y = submenu_rect.y + y_offset + self.separator_height * 0.5;
+                let sep_rect = Rect::new(
+                    submenu_rect.x + 4.0,
+                    sep_y,
+                    submenu_rect.width - 8.0,
+                    theme.border_width,
+                );
+                ctx.rect(sep_rect, theme.border);
+                y_offset += self.separator_height;
+                continue;
+            }
+
+            let hover_inset = 3.0;
+            let item_rect = Rect::new(
+                submenu_rect.x + hover_inset,
+                submenu_rect.y + y_offset,
+                submenu_rect.width - hover_inset * 2.0,
+                self.row_height,
+            );
+
+            // Draw hover background
+            if self.submenu_hovered_index == Some(i) && item.enabled {
+                ctx.rounded_rect(item_rect, hover_color, theme.border_radius_small);
+            }
+
+            // Draw label
+            if let Some(label) = item.label() {
+                let label_x = submenu_rect.x + self.padding_h + 8.0;
+                let label_y = submenu_rect.y + y_offset + (self.row_height - font_size) * 0.5;
+                let color = if item.enabled {
+                    text_color
+                } else {
+                    disabled_color
+                };
+                ctx.text(label, Vec2::new(label_x, label_y), font_size, color);
+            }
+
+            y_offset += self.row_height;
+        }
+    }
+
+    /// Calculates the Y position of an item within the menu.
+    fn item_y_position(&self, index: usize) -> f32 {
+        let mut y = 0.0;
+        for (i, item) in self.items.iter().enumerate() {
+            if i == index {
+                break;
+            }
+            y += if item.is_separator() {
+                self.separator_height
+            } else {
+                self.row_height
+            };
+        }
+        y
+    }
 }
 
 impl Default for Menu {
@@ -1000,21 +1110,55 @@ impl Widget for Menu {
         match event {
             UiEvent::MouseMove { position } => {
                 let rect = self.base.rect;
+
+                // Check if hovering over open submenu
+                if let Some(submenu_idx) = self.open_submenu {
+                    if let Some(submenu_items) =
+                        self.items.get(submenu_idx).and_then(|i| i.submenu_items())
+                    {
+                        let submenu_y = self.item_y_position(submenu_idx);
+                        let submenu_pos = Vec2::new(rect.x + rect.width - 4.0, rect.y + submenu_y);
+                        let submenu_rect =
+                            self.calculate_submenu_rect(submenu_items, submenu_pos, 14.0);
+
+                        if submenu_rect.contains(*position) {
+                            // Hovering over submenu - update submenu hover index
+                            let local_y = position.y - submenu_rect.y;
+                            self.submenu_hovered_index =
+                                self.submenu_item_at_y_items(submenu_items, local_y);
+                            return EventResponse::Handled;
+                        }
+                    }
+                }
+
+                // Check if hovering over main menu
                 if rect.contains(*position) {
                     let local_y = position.y - rect.y;
-                    self.hovered_index = self.item_at_y(local_y);
+                    let new_hovered = self.item_at_y(local_y);
 
-                    // Auto-open submenu on hover
-                    if let Some(idx) = self.hovered_index {
-                        if let Some(item) = self.items.get(idx) {
-                            if item.is_submenu() && item.enabled {
-                                self.open_submenu = Some(idx);
+                    // If hovering over a different item, update and potentially close/open submenu
+                    if new_hovered != self.hovered_index {
+                        self.hovered_index = new_hovered;
+                        self.submenu_hovered_index = None;
+
+                        // Auto-open submenu on hover
+                        if let Some(idx) = self.hovered_index {
+                            if let Some(item) = self.items.get(idx) {
+                                if item.is_submenu() && item.enabled {
+                                    self.open_submenu = Some(idx);
+                                } else {
+                                    self.open_submenu = None;
+                                }
                             }
+                        } else {
+                            self.open_submenu = None;
                         }
                     }
                     EventResponse::Handled
                 } else {
+                    // Not over menu - but keep submenu open if we're in the gap
                     self.hovered_index = None;
+                    self.submenu_hovered_index = None;
                     EventResponse::Ignored
                 }
             }
@@ -1026,6 +1170,31 @@ impl Widget for Menu {
                 modifiers: _,
             } => {
                 let rect = self.base.rect;
+
+                // Check if clicking on submenu
+                if let Some(submenu_idx) = self.open_submenu {
+                    if let Some(submenu_items) =
+                        self.items.get(submenu_idx).and_then(|i| i.submenu_items())
+                    {
+                        let submenu_y = self.item_y_position(submenu_idx);
+                        let submenu_pos = Vec2::new(rect.x + rect.width - 4.0, rect.y + submenu_y);
+                        let submenu_rect =
+                            self.calculate_submenu_rect(submenu_items, submenu_pos, 14.0);
+
+                        if submenu_rect.contains(*position) {
+                            // Clicking on submenu item
+                            let local_y = position.y - submenu_rect.y;
+                            if let Some(item_idx) =
+                                self.submenu_item_at_y_items(submenu_items, local_y)
+                            {
+                                self.activate_submenu_item(submenu_idx, item_idx);
+                            }
+                            return EventResponse::Handled;
+                        }
+                    }
+                }
+
+                // Check if clicking on main menu
                 if !rect.contains(*position) {
                     return EventResponse::Ignored;
                 }
@@ -1247,6 +1416,17 @@ impl Widget for Menu {
             }
 
             y_offset += self.row_height;
+        }
+
+        // Draw open submenu if any
+        if let Some(submenu_idx) = self.open_submenu {
+            if let Some(submenu_items) = self.items.get(submenu_idx).and_then(|i| i.submenu_items())
+            {
+                // Calculate submenu position (to the right of parent menu)
+                let submenu_y = self.item_y_position(submenu_idx);
+                let submenu_pos = Vec2::new(rect.x + rect.width - 4.0, rect.y + submenu_y);
+                self.draw_submenu_standalone(ctx, submenu_items, submenu_pos);
+            }
         }
     }
 }
