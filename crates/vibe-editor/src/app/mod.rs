@@ -31,7 +31,7 @@ use winit::{
     event::{ElementState, Modifiers as WinitModifiers, MouseButton as WinitMouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::PhysicalKey,
-    window::{Window, WindowId},
+    window::{CursorIcon, Window, WindowId},
 };
 
 use vibe_ui::event::{ButtonState, Modifiers as UiModifiers, MouseButton};
@@ -85,10 +85,13 @@ pub struct EditorApp {
     /// Last mouse position (for delta calculation).
     last_mouse_position: Vec2,
 
-    /// Whether the right mouse button is held (for orbit).
+    /// Whether the left mouse button is held (for Alt+LMB orbit).
+    left_mouse_held: bool,
+
+    /// Whether the right mouse button is held (for Alt+RMB zoom).
     right_mouse_held: bool,
 
-    /// Whether the middle mouse button is held (for pan).
+    /// Whether the middle mouse button is held (for Alt+MMB pan).
     middle_mouse_held: bool,
 
     /// Whether the mouse is currently in the viewport area.
@@ -228,6 +231,7 @@ impl EditorApp {
             viewport: None,
             mouse_position: Vec2::ZERO,
             last_mouse_position: Vec2::ZERO,
+            left_mouse_held: false,
             right_mouse_held: false,
             middle_mouse_held: false,
             mouse_in_viewport: false,
@@ -1382,23 +1386,52 @@ impl EditorApp {
         }
     }
 
+    /// Checks if Alt key is held.
+    fn is_alt_held(&self) -> bool {
+        self.keyboard_modifiers.state().alt_key()
+    }
+
+    /// Checks if camera navigation is active (Alt + any mouse button in viewport).
+    fn is_camera_navigating(&self) -> bool {
+        self.mouse_in_viewport
+            && self.is_alt_held()
+            && (self.left_mouse_held || self.middle_mouse_held || self.right_mouse_held)
+    }
+
     /// Handles camera input from mouse movement.
+    ///
+    /// Camera controls (Unity/Unreal style):
+    /// - Alt+LMB: Orbit around target
+    /// - Alt+MMB: Pan camera
+    /// - Alt+RMB: Zoom in/out
+    /// - Scroll wheel: Zoom (no modifier needed)
     fn handle_camera_input(&mut self, delta: Vec2) {
+        // Only process camera input if Alt is held
+        if !self.is_alt_held() {
+            return;
+        }
+
         // Sensitivity values
         const ORBIT_SENSITIVITY: f32 = 0.01;
         const PAN_SENSITIVITY: f32 = 0.05;
+        const ZOOM_SENSITIVITY: f32 = 0.02;
 
         if let Some(viewport) = &mut self.viewport {
-            if self.right_mouse_held {
-                // Orbit: right mouse drag
+            if self.left_mouse_held {
+                // Orbit: Alt + LMB drag
                 viewport
                     .camera_mut()
                     .orbit(delta.x, -delta.y, ORBIT_SENSITIVITY);
             } else if self.middle_mouse_held {
-                // Pan: middle mouse drag
+                // Pan: Alt + MMB drag
                 viewport
                     .camera_mut()
                     .pan(-delta.x, delta.y, PAN_SENSITIVITY);
+            } else if self.right_mouse_held {
+                // Zoom: Alt + RMB drag (vertical movement)
+                viewport
+                    .camera_mut()
+                    .zoom(delta.y, ZOOM_SENSITIVITY);
             }
         }
     }
@@ -1410,6 +1443,43 @@ impl EditorApp {
         if let Some(viewport) = &mut self.viewport {
             viewport.camera_mut().zoom(delta, ZOOM_SENSITIVITY);
         }
+    }
+
+    /// Sets the window cursor icon.
+    ///
+    /// This provides visual feedback during camera navigation and gizmo operations.
+    fn set_cursor(&self, cursor: CursorIcon) {
+        if let Some(window) = &self.window {
+            window.set_cursor(cursor);
+        }
+    }
+
+    /// Updates the cursor icon based on current interaction state.
+    ///
+    /// Called when mouse button state changes or gizmo drag state changes.
+    fn update_cursor(&self) {
+        let cursor = if self.is_gizmo_dragging() {
+            // Show move cursor during gizmo drag
+            CursorIcon::Move
+        } else if self.is_camera_navigating() {
+            // Camera navigation active (Alt + mouse button)
+            if self.left_mouse_held {
+                // Alt+LMB orbit - show grab cursor
+                CursorIcon::Grab
+            } else if self.middle_mouse_held {
+                // Alt+MMB pan - show grabbing cursor
+                CursorIcon::Grabbing
+            } else if self.right_mouse_held {
+                // Alt+RMB zoom - show zoom cursor (NS resize for vertical)
+                CursorIcon::NsResize
+            } else {
+                CursorIcon::Default
+            }
+        } else {
+            // Default cursor
+            CursorIcon::Default
+        };
+        self.set_cursor(cursor);
     }
 
     /// Focuses the camera on the selected entity or origin.
@@ -2143,11 +2213,11 @@ impl ApplicationHandler for EditorApp {
                 if self.is_gizmo_dragging() {
                     self.handle_gizmo_drag(new_position);
                 } else if self.mouse_in_viewport {
-                    // Handle camera controls if a camera button is held
-                    if self.right_mouse_held || self.middle_mouse_held {
+                    // Handle camera controls if Alt + mouse button is held
+                    if self.is_camera_navigating() {
                         self.handle_camera_input(delta);
-                    } else {
-                        // Update gizmo hover state
+                    } else if !self.left_mouse_held {
+                        // Update gizmo hover state (only when not dragging anything)
                         self.handle_gizmo_hover(new_position);
                     }
                 }
@@ -2174,21 +2244,41 @@ impl ApplicationHandler for EditorApp {
                     ElementState::Released => ButtonState::Released,
                 };
 
-                // Track right and middle mouse button state for camera controls
+                // Track mouse button state for camera controls (Unity/Unreal style: Alt + mouse)
                 match button {
+                    WinitMouseButton::Left => {
+                        if state == ElementState::Pressed {
+                            self.left_mouse_held = true;
+                            // Reset last mouse position when starting potential camera control
+                            self.last_mouse_position = self.mouse_position;
+                            // Close context menu on left click anywhere
+                            self.close_context_menu();
+                            // Update cursor for Alt+LMB orbit mode
+                            self.update_cursor();
+                        } else {
+                            self.left_mouse_held = false;
+                            // Restore default cursor
+                            self.update_cursor();
+                        }
+                    }
                     WinitMouseButton::Right => {
                         if state == ElementState::Pressed {
                             self.right_mouse_held = true;
-                            // Reset last mouse position when starting camera control
+                            // Reset last mouse position when starting potential camera control
                             self.last_mouse_position = self.mouse_position;
+                            // Update cursor for Alt+RMB zoom mode
+                            self.update_cursor();
                         } else {
                             // On release, check if we should open context menu
-                            // (only if mouse didn't move much - wasn't used for camera orbit)
+                            // (only if mouse didn't move much and Alt wasn't used for camera zoom)
                             let mouse_delta = (self.mouse_position - self.last_mouse_position).length();
-                            if mouse_delta < 5.0 {
+                            let was_camera_navigation = mouse_delta > 5.0 && self.is_alt_held();
+                            if !was_camera_navigation && mouse_delta < 5.0 {
                                 self.open_context_menu(self.mouse_position);
                             }
                             self.right_mouse_held = false;
+                            // Restore default cursor
+                            self.update_cursor();
                         }
                     }
                     WinitMouseButton::Middle => {
@@ -2196,10 +2286,8 @@ impl ApplicationHandler for EditorApp {
                         if self.middle_mouse_held {
                             self.last_mouse_position = self.mouse_position;
                         }
-                    }
-                    WinitMouseButton::Left if state == ElementState::Pressed => {
-                        // Close context menu on left click anywhere
-                        self.close_context_menu();
+                        // Update cursor for Alt+MMB pan mode
+                        self.update_cursor();
                     }
                     _ => {}
                 }
@@ -2226,17 +2314,26 @@ impl ApplicationHandler for EditorApp {
                 }
 
                 // Handle gizmo and viewport interactions on left click
-                if button == WinitMouseButton::Left {
+                // Skip if Alt is held (Alt+LMB is for camera orbit)
+                if button == WinitMouseButton::Left && !self.is_alt_held() {
                     if state == ElementState::Pressed {
                         // Try to start gizmo drag first
-                        if self.mouse_in_viewport && !self.try_start_gizmo_drag(self.mouse_position)
+                        if self.mouse_in_viewport && self.try_start_gizmo_drag(self.mouse_position)
                         {
+                            // Gizmo drag started, update cursor
+                            self.update_cursor();
+                        } else if self.mouse_in_viewport {
                             // If gizmo drag didn't start, do entity picking
                             self.handle_viewport_pick(self.mouse_position);
                         }
                     } else {
                         // End gizmo drag on release
+                        let was_dragging = self.is_gizmo_dragging();
                         self.end_gizmo_drag();
+                        if was_dragging {
+                            // Restore cursor after gizmo drag
+                            self.update_cursor();
+                        }
                     }
                 }
             }
