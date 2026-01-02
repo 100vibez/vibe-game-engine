@@ -209,7 +209,7 @@ impl<'a> EntityBuilder<'a> {
     pub fn color(mut self, color: impl Into<[f32; 4]>) -> Self {
         let arr = color.into();
         let material = Material {
-            color: Vec4::new(arr[0], arr[1], arr[2], arr[3]),
+            base_color: Vec4::new(arr[0], arr[1], arr[2], arr[3]),
             ..Default::default()
         };
         if let Ok(data) = ComponentData::from_value(&material) {

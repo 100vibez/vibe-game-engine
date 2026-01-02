@@ -142,7 +142,9 @@ impl SceneSpawner {
 
     /// Spawns components from component data onto an entity.
     fn spawn_components(entity: &mut EntityWorldMut, components: &HashMap<String, ComponentData>) {
-        use vibe_renderer::{Camera, Material, Mesh};
+        use vibe_renderer::{
+            AmbientLight, Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
+        };
 
         log::debug!("Spawning {} components", components.len());
         for (name, data) in components {
@@ -161,7 +163,7 @@ impl SceneSpawner {
                     Ok(material) => {
                         log::debug!(
                             "    Material deserialized successfully: {:?}",
-                            material.color
+                            material.base_color
                         );
                         entity.insert(material);
                     }
@@ -176,6 +178,51 @@ impl SceneSpawner {
                     }
                     Err(e) => {
                         log::warn!("Failed to deserialize Mesh component: {:?}", e);
+                    }
+                },
+                "DirectionalLight" => match data.to_value::<DirectionalLight>() {
+                    Ok(light) => {
+                        log::debug!(
+                            "    DirectionalLight deserialized: dir={:?}, cast_shadows={}",
+                            light.direction,
+                            light.cast_shadows
+                        );
+                        entity.insert(light);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to deserialize DirectionalLight component: {:?}", e);
+                    }
+                },
+                "AmbientLight" => {
+                    // AmbientLight is a Resource, not a Component
+                    // We store it temporarily and let the caller handle it
+                    log::debug!("    AmbientLight is handled as a resource, skipping component insert");
+                }
+                "PointLight" => match data.to_value::<PointLight>() {
+                    Ok(light) => {
+                        log::debug!("    PointLight deserialized: color={:?}", light.color);
+                        entity.insert(light);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to deserialize PointLight component: {:?}", e);
+                    }
+                },
+                "SpotLight" => match data.to_value::<SpotLight>() {
+                    Ok(light) => {
+                        log::debug!("    SpotLight deserialized: color={:?}", light.color);
+                        entity.insert(light);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to deserialize SpotLight component: {:?}", e);
+                    }
+                },
+                "Skybox" => match data.to_value::<Skybox>() {
+                    Ok(skybox) => {
+                        log::debug!("    Skybox deserialized: intensity={}", skybox.intensity);
+                        entity.insert(skybox);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to deserialize Skybox component: {:?}", e);
                     }
                 },
                 _ => {
