@@ -222,6 +222,9 @@ This document tracks implementation progress. **All agents must update this when
 | Console panel | 🟢 Completed | Log display, clear, filters |
 | Context menu | 🟢 Completed | Right-click on entities, copy/paste |
 | Application menu bar | 🟢 Completed | File/Edit/Window/Help with overlay system (Jan 2026) |
+| Dirty state indicator | 🟢 Completed | Shows * in title for unsaved changes (Jan 2026) |
+| Autosave functionality | 🟢 Completed | Auto-saves dirty scenes at configurable interval (Jan 2026) |
+| Edit menu state updates | 🟢 Completed | Undo/Redo enabled/disabled based on history (Jan 2026) |
 | PBR rendering pipeline | 🟡 In Progress | Lighting, shadows, materials |
 
 **Phase 11 Resumed: December 2025 (Native approach)**

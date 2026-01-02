@@ -57,7 +57,10 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 |---------|--------|-------|
 | Preferences persistence | **Completed** | Save/load editor preferences (Jan 2026) |
 | Recent files list | **Completed** | Quick access to recent scenes (Jan 2026) |
-| Application menu bar | **In Progress** | File, Edit, Window, Help menus |
+| Application menu bar | **Completed** | File, Edit, Window, Help menus (Jan 2026) |
+| Dirty state indicator | **Completed** | Shows * in window title when unsaved (Jan 2026) |
+| Autosave | **Completed** | Auto-saves dirty scenes with file path (Jan 2026) |
+| Undo/Redo menu state | **Completed** | Edit menu items enabled/disabled based on history |
 
 ---
 
