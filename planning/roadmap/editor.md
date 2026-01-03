@@ -31,29 +31,91 @@ Completed January 2026:
 - Unity/Unreal-style camera controls (Alt+LMB orbit, Alt+MMB pan, Alt+RMB zoom)
 - Cursor feedback during camera navigation and gizmo operations
 - Submenu support in menu bar (Edit → Create)
+- Context menu submenu support (Create > Cube/Plane/Sphere)
 - Improved no-scene UX (clear message, disabled context menu)
 
 ---
 
 ## In Progress
 
-### Phase F: Advanced Layout (DockPanel)
+### Phase F: Advanced Layout (Docking System)
 
-**Goal:** Dockable, rearrangeable editor panels.
+**Goal:** Flexible, resizable, dockable panel system.
+
+**Detailed Plan:** See [current/phase-f-docking.md](../current/phase-f-docking.md)
+
+#### Phase F.1: SplitPanel Widget ✅
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Implement DockPanel widget in vibe-ui | High | Not started |
-| Implement SplitPanel for resizable dividers | High | Not started |
-| Allow panel drag/drop to dock zones | Medium | Not started |
-| Tab multiple panels together | Medium | Not started |
-| Save/restore panel layout in preferences | Low | Not started |
-| Default layouts (standard, wide viewport, debug) | Low | Not started |
+| Create SplitPanel widget | High | ✅ Complete |
+| Horizontal/vertical split modes | High | ✅ Complete |
+| Draggable splitter with hover feedback | High | ✅ Complete |
+| Min/max ratio constraints | Medium | ✅ Complete |
+| Unit tests | Medium | ✅ Complete (24 tests) |
+
+#### Phase F.2: TabControl Enhancement
+
+| Task | Priority | Status |
+|------|----------|--------|
+| Tab drag initiation | Medium | Not started |
+| Tab reordering | Medium | Not started |
+| Tab close buttons | Medium | Not started |
+| Overflow scrolling | Low | Not started |
+
+#### Phase F.3: DockContainer Widget
+
+| Task | Priority | Status |
+|------|----------|--------|
+| Binary split tree data model | High | Not started |
+| Build widget tree from layout | High | Not started |
+| Serialize/deserialize layout | High | Not started |
+| Drop zone hit detection | Medium | Not started |
+| Drop zone preview overlay | Medium | Not started |
+| Panel insert/remove operations | Medium | Not started |
+
+#### Phase F.4: Editor Integration
+
+| Task | Priority | Status |
+|------|----------|--------|
+| Panel registry (definitions + factories) | High | Not started |
+| Default layouts (Standard, Wide, Debug) | High | Not started |
+| Replace hardcoded ui_builder layout | High | Not started |
+| Window menu: show/hide panels | Medium | Not started |
+| Window menu: Reset Layout | Medium | Not started |
+
+#### Phase F.5: Layout Persistence
+
+| Task | Priority | Status |
+|------|----------|--------|
+| Save layout to preferences | Medium | Not started |
+| Load layout on startup | Medium | Not started |
+| Named layout presets | Low | Not started |
+| Manage layouts dialog | Low | Not started |
+
+#### Phase F.6: Drag-and-Drop Docking
+
+| Task | Priority | Status |
+|------|----------|--------|
+| Drag panel from tab header | Low | Not started |
+| Drop to split existing panel | Low | Not started |
+| Drop to create tab group | Low | Not started |
+| Visual feedback during drag | Low | Not started |
 
 **Files to create:**
-- `vibe-ui/src/widgets/dock_panel.rs`
 - `vibe-ui/src/widgets/split_panel.rs`
-- `preferences.rs` - Layout persistence
+- `vibe-ui/src/widgets/dock_container.rs`
+- `vibe-editor/src/layout/mod.rs`
+- `vibe-editor/src/layout/panel_registry.rs`
+- `vibe-editor/src/layout/default_layouts.rs`
+- `vibe-editor/src/layout/layout_manager.rs`
+
+**Files to modify:**
+- `vibe-ui/src/widgets/tab_control.rs`
+- `vibe-ui/src/widgets/mod.rs`
+- `vibe-editor/src/app/ui_builder.rs`
+- `vibe-editor/src/app/mod.rs`
+- `vibe-editor/src/preferences.rs`
 
 ---
 
@@ -92,6 +154,49 @@ Completed January 2026:
 | Terrain editor | Heightmap-based terrain |
 | Particle editor | Visual particle system editing |
 | Script editor | Code editing with hot reload |
+
+---
+
+## Architecture: Docking System
+
+### Data Model
+
+```
+DockLayout
+├── root: DockNode (tree structure)
+│   ├── Split { direction, ratio, first, second }
+│   ├── Stack { active_index, panels[] }
+│   ├── Leaf { panel_id }
+│   └── Empty
+└── floating: FloatingPanel[] (future)
+```
+
+### Default Layout
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Menu Bar                                                      │
+├──────────────────────────────────────────────────────────────┤
+│ Toolbar                                                       │
+├────────────┬─────────────────────────────────┬───────────────┤
+│ Hierarchy  │                                 │               │
+│ (20%)      │         Viewport                │   Inspector   │
+├────────────┤         (60%)                   │   (20%)       │
+│ Assets     │                                 │               │
+│            ├─────────────────────────────────┤               │
+│            │         Console (30%)           │               │
+└────────────┴─────────────────────────────────┴───────────────┘
+```
+
+### Panel Registry
+
+| Panel ID | Title | Min Size | Closable |
+|----------|-------|----------|----------|
+| `hierarchy` | Scene Hierarchy | 150x100 | No |
+| `assets` | Asset Browser | 150x100 | No |
+| `viewport` | Viewport | 200x200 | No |
+| `inspector` | Inspector | 200x100 | No |
+| `console` | Console | 200x80 | Yes |
 
 ---
 

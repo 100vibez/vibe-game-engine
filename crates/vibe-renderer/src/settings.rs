@@ -25,6 +25,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::contact_shadows::ContactShadowSettings;
+
 /// Overall quality preset for render settings.
 ///
 /// Selecting a preset configures all rendering subsystems to appropriate
@@ -157,6 +159,8 @@ pub struct ShadowSettings {
     pub bias: f32,
     /// Normal bias for shadow sampling.
     pub normal_bias: f32,
+    /// Contact shadow settings for fine shadow detail.
+    pub contact_shadows: ContactShadowSettings,
 }
 
 impl Default for ShadowSettings {
@@ -170,6 +174,7 @@ impl Default for ShadowSettings {
             soft_shadows: true,
             bias: 0.005,
             normal_bias: 0.02,
+            contact_shadows: ContactShadowSettings::default(),
         }
     }
 }
@@ -576,6 +581,7 @@ impl RenderSettings {
             soft_shadows: false,
             bias: 0.005,
             normal_bias: 0.02,
+            contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Low),
         };
 
         // Lighting: minimal
@@ -651,6 +657,7 @@ impl RenderSettings {
             soft_shadows: true,
             bias: 0.005,
             normal_bias: 0.02,
+            contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Medium),
         };
 
         // Lighting: balanced
@@ -730,6 +737,7 @@ impl RenderSettings {
             soft_shadows: true,
             bias: 0.005,
             normal_bias: 0.02,
+            contact_shadows: ContactShadowSettings::from_quality(QualityLevel::High),
         };
 
         // Lighting: high quality
@@ -809,6 +817,7 @@ impl RenderSettings {
             soft_shadows: true,
             bias: 0.005,
             normal_bias: 0.02,
+            contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Ultra),
         };
 
         // Lighting: maximum quality

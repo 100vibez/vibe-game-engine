@@ -4,71 +4,78 @@ Future development phases for the Vibe Game Engine.
 
 ---
 
-## Rendering (Phase R Continuation)
+## Rendering - COMPLETED ✅
 
-### Phase R.4: Environment & IBL
+### Phase R.1-R.3: PBR, Lighting, Shadows ✅
+Completed December 2025. See [completed/renderer-pbr.md](../completed/renderer-pbr.md).
 
-| Task | Description |
-|------|-------------|
-| Skybox rendering | Cube map or procedural sky |
-| HDR environment loading | .hdr file support via vibe-assets |
-| Irradiance convolution | Diffuse IBL pre-computation |
-| Pre-filtered environment maps | Specular IBL mip chain |
-| BRDF LUT generation | Pre-computed split-sum lookup |
+### Phase R.4: Environment & IBL ✅
+Completed January 2026. See [completed/ibl-gpu-migration.md](../completed/ibl-gpu-migration.md).
 
-### Phase R.5: Post-Processing
+| Task | Status |
+|------|--------|
+| Skybox rendering | ✅ Complete |
+| HDR environment loading | ✅ Complete |
+| Irradiance convolution (GPU) | ✅ Complete |
+| Pre-filtered environment maps (GPU) | ✅ Complete |
+| BRDF LUT generation (GPU) | ✅ Complete |
 
-| Task | Description |
-|------|-------------|
-| HDR framebuffer | RGBA16Float render target |
-| Bloom effect | Threshold + blur + composite |
-| Tone mapping | ACES filmic curve |
-| FXAA anti-aliasing | Fast approximate AA |
-| SSAO | Screen-space ambient occlusion |
+### Phase R.5: Post-Processing ✅
+Completed January 2026. See [completed/post-processing-integration.md](../completed/post-processing-integration.md).
+
+| Task | Status |
+|------|--------|
+| HDR framebuffer (RGBA16Float) | ✅ Complete |
+| Bloom effect | ✅ Complete |
+| Tone mapping (ACES, Reinhard, etc.) | ✅ Complete |
+| FXAA anti-aliasing | ✅ Complete |
+| SSAO | ✅ Complete |
 
 ### Future Rendering
 
-| Feature | Description |
-|---------|-------------|
-| Deferred rendering | G-buffer based lighting |
-| Screen-space reflections | SSR for glossy surfaces |
-| Volumetric lighting | God rays, fog |
-| GPU particles | Compute shader particles |
-| Instanced rendering | Batch similar objects |
+See [rendering.md](rendering.md) for comprehensive AAA rendering roadmap including:
+- TAA (Temporal Anti-Aliasing)
+- SSR (Screen-Space Reflections)
+- Volumetric Lighting
+- Clustered Lighting (1000+ lights)
+- Global Illumination
+- Advanced Materials (Clearcoat, SSS)
+- GPU-Driven Rendering
+- Ray Tracing
 
 ---
 
 ## Audio (Phase 5)
 
-| Task | Description |
-|------|-------------|
-| Audio backend | rodio (native), Web Audio (wasm) |
-| Sound playback | Play/pause/stop/volume |
-| Spatial audio | 3D positioned sounds |
-| Music streaming | Background music with crossfade |
-| Audio bus/mixer | Channel mixing and effects |
+| Task | Description | Status |
+|------|-------------|--------|
+| Audio backend | rodio (native), Web Audio (wasm) | Not started |
+| Sound playback | Play/pause/stop/volume | Not started |
+| Spatial audio | 3D positioned sounds | Not started |
+| Music streaming | Background music with crossfade | Not started |
+| Audio bus/mixer | Channel mixing and effects | Not started |
 
 ---
 
 ## Scripting (Phase 6)
 
-| Task | Description |
-|------|-------------|
-| Scripting language | Lua or WASM-based |
-| Hot reload | Reload scripts without restart |
-| API bindings | ECS, input, physics access |
-| Editor integration | Script component in inspector |
+| Task | Description | Status |
+|------|-------------|--------|
+| Scripting language | Lua or WASM-based | Not started |
+| Hot reload | Reload scripts without restart | Not started |
+| API bindings | ECS, input, physics access | Not started |
+| Editor integration | Script component in inspector | Not started |
 
 ---
 
 ## Networking (Phase 7)
 
-| Task | Description |
-|------|-------------|
-| Transport layer | WebSocket + WebRTC |
-| State synchronization | Entity replication |
-| Client prediction | Input prediction + rollback |
-| Lobby system | Room creation/joining |
+| Task | Description | Status |
+|------|-------------|--------|
+| Transport layer | WebSocket + WebRTC | Not started |
+| State synchronization | Entity replication | Not started |
+| Client prediction | Input prediction + rollback | Not started |
+| Lobby system | Room creation/joining | Not started |
 
 ---
 
@@ -76,47 +83,47 @@ Future development phases for the Vibe Game Engine.
 
 | Platform | Status |
 |----------|--------|
-| Windows | Supported (wgpu) |
-| macOS | Supported (wgpu/Metal) |
-| Linux | Supported (wgpu/Vulkan) |
+| Windows | ✅ Supported (wgpu) |
+| macOS | ✅ Supported (wgpu/Metal) |
+| Linux | ✅ Supported (wgpu/Vulkan) |
 | Web (WASM) | Planned |
 | iOS | Future |
 | Android | Future |
 
 ### WASM Support Tasks
 
-| Task | Description |
-|------|-------------|
-| wasm-bindgen setup | JS interop |
-| Async asset loading | Fetch API |
-| Input mapping | Touch/keyboard events |
-| Audio backend | Web Audio API |
-| WebGPU target | Browser WebGPU |
+| Task | Description | Status |
+|------|-------------|--------|
+| wasm-bindgen setup | JS interop | Not started |
+| Async asset loading | Fetch API | Not started |
+| Input mapping | Touch/keyboard events | Not started |
+| Audio backend | Web Audio API | Not started |
+| WebGPU target | Browser WebGPU | Not started |
 
 ---
 
 ## Performance (Phase 9)
 
-| Task | Description |
-|------|-------------|
-| Profiling integration | Tracy or custom |
-| Memory tracking | Allocation monitoring |
-| GPU profiling | Frame timing |
-| LOD system | Level of detail |
-| Occlusion culling | Visibility determination |
-| Async asset streaming | Background loading |
+| Task | Description | Status |
+|------|-------------|--------|
+| Profiling integration | Tracy or custom | Not started |
+| Memory tracking | Allocation monitoring | Not started |
+| GPU profiling | Frame timing | Not started |
+| LOD system | Level of detail | Not started |
+| Occlusion culling | Visibility determination | Not started |
+| Async asset streaming | Background loading | Not started |
 
 ---
 
 ## Polish (Phase 10)
 
-| Task | Description |
-|------|-------------|
-| Error recovery | Graceful failure handling |
-| Logging improvements | Structured logging |
-| Configuration system | Runtime settings |
-| Localization | Multi-language support |
-| Accessibility | Screen reader, colorblind modes |
+| Task | Description | Status |
+|------|-------------|--------|
+| Error recovery | Graceful failure handling | Not started |
+| Logging improvements | Structured logging | Not started |
+| Configuration system | Runtime settings | Not started |
+| Localization | Multi-language support | Not started |
+| Accessibility | Screen reader, colorblind modes | Not started |
 
 ---
 

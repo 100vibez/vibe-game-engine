@@ -26,6 +26,7 @@ mod camera;
 pub mod contact_shadows;
 mod context;
 mod error;
+pub mod fog;
 mod fxaa;
 mod hdr_target;
 mod irradiance;
@@ -123,6 +124,11 @@ pub use ssao::{
 
 // Contact shadows exports
 pub use contact_shadows::{ContactShadowSettings, ContactShadowUniform};
+
+// Fog exports
+pub use fog::{
+    create_fog_bind_group, create_fog_bind_group_layout, FogMode, FogSettings, FogUniform,
+};
 
 /// Version information for the renderer crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -52,6 +52,9 @@ pub use time::Time;
 pub use window::WindowConfig;
 pub use window_handle::WindowHandle;
 
+// Re-export bevy_ecs types needed for custom systems
+pub use bevy_ecs::world::World;
+
 // uuid is used internally, exposed through vibe_engine::advanced
 pub(crate) use uuid;
 

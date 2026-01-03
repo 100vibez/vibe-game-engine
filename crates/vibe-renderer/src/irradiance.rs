@@ -209,9 +209,10 @@ impl IrradianceMap {
         }
     }
 
-    /// Creates a default irradiance map with a procedural sky gradient.
+    /// Creates a default irradiance map with a procedural sky gradient using GPU compute.
     ///
     /// This is useful as a fallback when no environment map is available.
+    /// Uses GPU compute shader for fast generation.
     ///
     /// # Arguments
     ///
@@ -222,6 +223,330 @@ impl IrradianceMap {
     ///
     /// An `IrradianceMap` with pre-computed procedural sky irradiance.
     pub fn default_procedural(device: &Device, queue: &Queue) -> Self {
+        Self::generate_gpu_procedural(device, queue, DEFAULT_IRRADIANCE_MAP_SIZE)
+    }
+
+    /// Generates an irradiance map on GPU using procedural sky.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The WebGPU device
+    /// * `queue` - The WebGPU queue
+    /// * `size` - Size of each cube face in pixels
+    fn generate_gpu_procedural(device: &Device, queue: &Queue, size: u32) -> Self {
+        // Bytes per row must be aligned to 256 for buffer copies
+        let bytes_per_pixel = 16; // vec4<f32> = 4 * 4 bytes
+        let unpadded_bytes_per_row = size * bytes_per_pixel;
+        let align = 256u32;
+        let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+
+        // Create storage buffer for all 6 faces
+        let buffer_size = (padded_bytes_per_row * size * 6) as u64;
+        let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Irradiance Map Storage Buffer"),
+            size: buffer_size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+
+        let staging_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Irradiance Map Staging Buffer"),
+            size: buffer_size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        // Create final texture
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Irradiance Map"),
+            size: wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: 6,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+
+        // Create compute shader
+        let shader_source = format!(
+            r#"
+const PI: f32 = 3.14159265359;
+const SAMPLE_COUNT: u32 = 256u;
+const SIZE: u32 = {size}u;
+const PADDED_ROW_SIZE: u32 = {padded_bytes_per_row}u;
+
+@group(0) @binding(0)
+var<storage, read_write> output_buffer: array<vec4<f32>>;
+
+fn radical_inverse_vdc(bits_in: u32) -> f32 {{
+    var bits = bits_in;
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return f32(bits) * 2.3283064365386963e-10;
+}}
+
+fn hammersley(i: u32, n: u32) -> vec2<f32> {{
+    return vec2<f32>(f32(i) / f32(n), radical_inverse_vdc(i));
+}}
+
+fn cosine_weighted_sample(xi: vec2<f32>) -> vec3<f32> {{
+    let phi = 2.0 * PI * xi.x;
+    let cos_theta = sqrt(1.0 - xi.y);
+    let sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+    return vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+}}
+
+fn face_to_direction(face: u32, u: f32, v: f32) -> vec3<f32> {{
+    var dir: vec3<f32>;
+    switch face {{
+        case 0u: {{ dir = vec3<f32>(1.0, -v, -u); }}
+        case 1u: {{ dir = vec3<f32>(-1.0, -v, u); }}
+        case 2u: {{ dir = vec3<f32>(u, 1.0, v); }}
+        case 3u: {{ dir = vec3<f32>(u, -1.0, -v); }}
+        case 4u: {{ dir = vec3<f32>(u, -v, 1.0); }}
+        default: {{ dir = vec3<f32>(-u, -v, -1.0); }}
+    }}
+    return normalize(dir);
+}}
+
+fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {{
+    let sky_zenith = vec3<f32>(0.15, 0.35, 0.65);
+    let sky_horizon = vec3<f32>(0.55, 0.75, 0.95);
+    let ground_color = vec3<f32>(0.25, 0.22, 0.20);
+
+    let y = direction.y;
+
+    if (y > 0.0) {{
+        let t = sqrt(y);
+        return mix(sky_horizon, sky_zenith, t);
+    }} else {{
+        let t = sqrt(-y);
+        return mix(sky_horizon, ground_color, t);
+    }}
+}}
+
+fn convolve_hemisphere(normal: vec3<f32>) -> vec3<f32> {{
+    // Build tangent space basis
+    var up: vec3<f32>;
+    if (abs(normal.y) < 0.999) {{
+        up = vec3<f32>(0.0, 1.0, 0.0);
+    }} else {{
+        up = vec3<f32>(0.0, 0.0, 1.0);
+    }}
+    let tangent = normalize(cross(normal, up));
+    let bitangent = cross(normal, tangent);
+
+    var irradiance = vec3<f32>(0.0);
+
+    for (var i = 0u; i < SAMPLE_COUNT; i = i + 1u) {{
+        let xi = hammersley(i, SAMPLE_COUNT);
+        let sample_dir = cosine_weighted_sample(xi);
+        let world_dir = tangent * sample_dir.x + bitangent * sample_dir.y + normal * sample_dir.z;
+        let sample_color = sample_procedural_sky(world_dir);
+        irradiance = irradiance + sample_color;
+    }}
+
+    return irradiance / f32(SAMPLE_COUNT);
+}}
+
+@compute @workgroup_size(8, 8, 1)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
+    let face = global_id.z;
+    if (global_id.x >= SIZE || global_id.y >= SIZE || face >= 6u) {{
+        return;
+    }}
+
+    let size_f = f32(SIZE);
+    let u = (2.0 * f32(global_id.x) + 1.0) / size_f - 1.0;
+    let v = (2.0 * f32(global_id.y) + 1.0) / size_f - 1.0;
+
+    let normal = face_to_direction(face, u, v);
+    let irradiance = convolve_hemisphere(normal);
+
+    // Calculate buffer index with row padding
+    let padded_row_elements = PADDED_ROW_SIZE / 16u; // 16 bytes per vec4<f32>
+    let face_offset = face * SIZE * padded_row_elements;
+    let idx = face_offset + global_id.y * padded_row_elements + global_id.x;
+    output_buffer[idx] = vec4<f32>(irradiance, 1.0);
+}}
+"#,
+            size = size,
+            padded_bytes_per_row = padded_bytes_per_row
+        );
+
+        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Irradiance Map Compute"),
+            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+        });
+
+        // Create bind group layout and bind group
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Irradiance Map Compute Bind Group Layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Irradiance Map Compute Bind Group"),
+            layout: &bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: storage_buffer.as_entire_binding(),
+            }],
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Irradiance Map Compute Pipeline Layout"),
+            bind_group_layouts: &[&bind_group_layout],
+            immediate_size: 0,
+        });
+
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("Irradiance Map Compute Pipeline"),
+            layout: Some(&pipeline_layout),
+            module: &shader_module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+
+        // Dispatch compute shader for all 6 faces
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Irradiance Map Compute Encoder"),
+        });
+
+        {
+            let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("Irradiance Map Compute Pass"),
+                timestamp_writes: None,
+            });
+
+            compute_pass.set_pipeline(&pipeline);
+            compute_pass.set_bind_group(0, &bind_group, &[]);
+
+            let workgroups_x = (size + 7) / 8;
+            let workgroups_y = (size + 7) / 8;
+            compute_pass.dispatch_workgroups(workgroups_x, workgroups_y, 6);
+        }
+
+        // Copy to staging buffer
+        encoder.copy_buffer_to_buffer(&storage_buffer, 0, &staging_buffer, 0, buffer_size);
+
+        queue.submit(std::iter::once(encoder.finish()));
+
+        // Map and read data
+        let buffer_slice = staging_buffer.slice(..);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
+            sender.send(result).unwrap();
+        });
+
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        receiver.recv().unwrap().unwrap();
+
+        let data = buffer_slice.get_mapped_range();
+        let f32_data: &[[f32; 4]] = bytemuck::cast_slice(&data);
+
+        // Convert to f16 format and upload each face
+        let padded_row_elements = padded_bytes_per_row as usize / 16;
+        let face_stride = size as usize * padded_row_elements;
+
+        for face_index in 0..6usize {
+            let mut f16_data = Vec::with_capacity((size * size * 4) as usize);
+            for y in 0..size as usize {
+                for x in 0..size as usize {
+                    let idx = face_index * face_stride + y * padded_row_elements + x;
+                    f16_data.push(f32_to_f16(f32_data[idx][0]));
+                    f16_data.push(f32_to_f16(f32_data[idx][1]));
+                    f16_data.push(f32_to_f16(f32_data[idx][2]));
+                    f16_data.push(f32_to_f16(f32_data[idx][3]));
+                }
+            }
+
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: face_index as u32,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytemuck::cast_slice(&f16_data),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(size * 8), // 4 channels * 2 bytes (f16)
+                    rows_per_image: Some(size),
+                },
+                wgpu::Extent3d {
+                    width: size,
+                    height: size,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+
+        drop(data);
+        staging_buffer.unmap();
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            label: Some("Irradiance Map View"),
+            format: Some(wgpu::TextureFormat::Rgba16Float),
+            dimension: Some(wgpu::TextureViewDimension::Cube),
+            aspect: wgpu::TextureAspect::All,
+            base_mip_level: 0,
+            mip_level_count: None,
+            base_array_layer: 0,
+            array_layer_count: Some(6),
+            usage: None,
+        });
+
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Irradiance Map Sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            lod_min_clamp: 0.0,
+            lod_max_clamp: 0.0,
+            compare: None,
+            anisotropy_clamp: 1,
+            border_color: None,
+        });
+
+        log::info!("Irradiance map generated on GPU ({}x{} per face)", size, size);
+
+        Self {
+            texture,
+            view,
+            sampler,
+            size,
+        }
+    }
+
+    /// Creates a default irradiance map using CPU fallback (legacy).
+    #[allow(dead_code)]
+    pub fn default_procedural_cpu(device: &Device, queue: &Queue) -> Self {
         let size = DEFAULT_IRRADIANCE_MAP_SIZE;
         let sample_count = DEFAULT_SAMPLE_COUNT;
 

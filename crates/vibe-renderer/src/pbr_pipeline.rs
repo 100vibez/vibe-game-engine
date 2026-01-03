@@ -355,7 +355,8 @@ impl Default for ShadowDataUniform {
 /// multiple light types using a forward rendering approach. Includes shadow
 /// mapping support with PCF (Percentage-Closer Filtering) for soft shadows,
 /// material texture support for base color, metallic-roughness, and normal maps,
-/// and IBL (Image-Based Lighting) for environment reflections on metallic surfaces.
+/// IBL (Image-Based Lighting) for environment reflections on metallic surfaces,
+/// and atmospheric fog effects.
 ///
 /// # Bind Groups
 ///
@@ -365,6 +366,7 @@ impl Default for ShadowDataUniform {
 /// - Group 3: Shadow data (texture, sampler, uniform)
 /// - Group 4: Material textures (base_color, metallic_roughness, normal, sampler)
 /// - Group 5: Skybox cubemap for IBL reflections
+/// - Group 6: Fog uniform buffer
 ///
 /// # Example
 ///
@@ -383,6 +385,7 @@ impl Default for ShadowDataUniform {
 /// render_pass.set_bind_group(3, &shadow_bind_group, &[]);
 /// render_pass.set_bind_group(4, &material_texture_bind_group, &[]);
 /// render_pass.set_bind_group(5, &skybox_bind_group, &[]);
+/// render_pass.set_bind_group(6, &fog_bind_group, &[]);
 /// ```
 pub struct PbrPipeline {
     /// The compiled render pipeline.
@@ -399,6 +402,8 @@ pub struct PbrPipeline {
     pub material_texture_bind_group_layout: BindGroupLayout,
     /// Bind group layout for full IBL (group 5): BRDF LUT, irradiance map, prefilter map.
     pub skybox_bind_group_layout: BindGroupLayout,
+    /// Bind group layout for fog uniform (group 6).
+    pub fog_bind_group_layout: BindGroupLayout,
 }
 
 impl PbrPipeline {
@@ -480,6 +485,7 @@ impl PbrPipeline {
             });
 
         // Create bind group layout for shadow data (group 3)
+        // Includes both shadow map and contact shadow bindings
         let shadow_bind_group_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("PBR Shadow Bind Group Layout"),
@@ -511,6 +517,35 @@ impl PbrPipeline {
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
+                        count: None,
+                    },
+                    // binding 3: contact_shadow uniform
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 4: depth_texture for contact shadow ray marching
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Depth,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 5: depth_sampler for contact shadow depth sampling
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                         count: None,
                     },
                 ],
@@ -571,7 +606,23 @@ impl PbrPipeline {
         // - Prefilter map for specular IBL (binding 4)
         let skybox_bind_group_layout = Self::create_ibl_bind_group_layout(device);
 
-        // Create pipeline layout with 6 bind groups
+        // Create bind group layout for fog uniform (group 6)
+        let fog_bind_group_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("PBR Fog Bind Group Layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        // Create pipeline layout with 7 bind groups
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("PBR Pipeline Layout"),
             bind_group_layouts: &[
@@ -581,6 +632,7 @@ impl PbrPipeline {
                 &shadow_bind_group_layout,
                 &material_texture_bind_group_layout,
                 &skybox_bind_group_layout,
+                &fog_bind_group_layout,
             ],
             immediate_size: 0,
         });
@@ -645,6 +697,7 @@ impl PbrPipeline {
             shadow_bind_group_layout,
             material_texture_bind_group_layout,
             skybox_bind_group_layout,
+            fog_bind_group_layout,
         }
     }
 
@@ -754,7 +807,7 @@ impl PbrPipeline {
         })
     }
 
-    /// Creates a shadow bind group for shadow mapping.
+    /// Creates a shadow bind group for shadow mapping and contact shadows.
     ///
     /// # Arguments
     ///
@@ -762,6 +815,9 @@ impl PbrPipeline {
     /// * `shadow_texture_view` - View of the shadow map depth texture
     /// * `shadow_sampler` - Comparison sampler for PCF shadow sampling
     /// * `shadow_data_buffer` - Buffer containing `ShadowDataUniform` data
+    /// * `contact_shadow_buffer` - Buffer containing `ContactShadowUniform` data
+    /// * `depth_texture_view` - View of the scene depth texture for contact shadow ray marching
+    /// * `depth_sampler` - Filtering sampler for depth texture sampling
     ///
     /// # Returns
     ///
@@ -772,6 +828,9 @@ impl PbrPipeline {
         shadow_texture_view: &TextureView,
         shadow_sampler: &Sampler,
         shadow_data_buffer: &Buffer,
+        contact_shadow_buffer: &Buffer,
+        depth_texture_view: &TextureView,
+        depth_sampler: &Sampler,
     ) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Shadow Bind Group"),
@@ -788,6 +847,18 @@ impl PbrPipeline {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: shadow_data_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: contact_shadow_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(depth_texture_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(depth_sampler),
                 },
             ],
         })
@@ -998,6 +1069,43 @@ impl PbrPipeline {
                     resource: wgpu::BindingResource::TextureView(&prefilter_map.view),
                 },
             ],
+        })
+    }
+
+    /// Creates a fog bind group for atmospheric fog effects.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The WebGPU device
+    /// * `buffer` - Buffer containing `FogUniform` data
+    ///
+    /// # Returns
+    ///
+    /// A bind group that can be set at group 6 during rendering.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// use vibe_renderer::{FogSettings, FogUniform, PbrPipeline};
+    /// use wgpu::util::DeviceExt;
+    ///
+    /// let fog_settings = FogSettings::exponential_squared([0.7, 0.8, 0.9], 0.02);
+    /// let fog_uniform = FogUniform::from(&fog_settings);
+    /// let fog_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    ///     label: Some("Fog Buffer"),
+    ///     contents: bytemuck::cast_slice(&[fog_uniform]),
+    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    /// });
+    /// let fog_bind_group = pipeline.create_fog_bind_group(&device, &fog_buffer);
+    /// ```
+    pub fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("PBR Fog Bind Group"),
+            layout: &self.fog_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
         })
     }
 }

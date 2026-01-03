@@ -2,7 +2,7 @@
 
 Custom retained-mode GUI framework for native applications.
 
-**Status:** Core widgets complete, advanced widgets pending
+**Status:** Core widgets complete, Menu/Popup complete, docking widgets in progress (Phase F)
 
 ---
 
@@ -10,37 +10,87 @@ Custom retained-mode GUI framework for native applications.
 
 See [completed/editor-foundation.md](../completed/editor-foundation.md) for completed widgets.
 
----
+### Recently Completed (January 2026)
 
-## Missing Widgets
-
-| Widget | Status | Needed For |
-|--------|--------|------------|
-| DockPanel | Not started | Dockable/rearrangeable panels |
-| ListView | Stub exists | Virtualized large lists |
-| TabControl | Stub exists | Tabbed panel containers |
-| SplitPanel | Not started | Resizable panel dividers |
-| Menu | Stub exists | Menu bar and dropdowns |
-| Popup | Stub exists | Context menus, modals |
+| Widget | Status | Notes |
+|--------|--------|-------|
+| Menu | ✅ Complete | Horizontal menu bar, dropdowns, submenus, separators, shortcuts |
+| Popup | ✅ Complete | Context menus, modal support, auto-dismiss |
 
 ---
 
-## Widget Implementation Priority
+## In Progress: Phase F Docking Widgets
 
-### High Priority (Editor needs)
+See [phase-f-docking.md](phase-f-docking.md) for detailed implementation plan.
 
-1. **Menu** - Needed for File/Edit/View menus
-2. **Popup** - Needed for context menus
-3. **SplitPanel** - Needed for resizable panel layout
+### SplitPanel ✅ COMPLETE
 
-### Medium Priority
+Resizable split container with draggable divider. Implemented in `crates/vibe-ui/src/widgets/split_panel.rs`.
 
-4. **DockPanel** - Dockable editor panels
-5. **TabControl** - Multiple scenes open
+```rust
+pub struct SplitPanel {
+    direction: SplitDirection,  // Horizontal | Vertical
+    ratio: f32,                  // Split position (0.0-1.0)
+    first: Option<WidgetHandle>,
+    second: Option<WidgetHandle>,
+    // ... plus styling and interaction state
+}
+```
 
-### Lower Priority
+**Implemented Features:**
+- Horizontal (left|right) and vertical (top|bottom) splits
+- Draggable splitter with hover feedback and grip dots
+- Configurable min/max ratio constraints (default 0.1-0.9)
+- 24 unit tests covering all functionality
 
-6. **ListView** - Large asset lists (can use ScrollView + Tree for now)
+### DockContainer (High Priority)
+
+Main docking widget using binary split tree layout.
+
+```rust
+pub enum DockNode {
+    Split { direction, ratio, first, second },
+    Stack { active_index, panels },
+    Leaf { panel },
+    Empty,
+}
+```
+
+**Features:**
+- Build layout from tree structure
+- Serialize/deserialize layout
+- Drop zone detection and preview
+- Panel insertion/removal with tree cleanup
+
+### TabControl Enhancement (Medium Priority)
+
+Enhance existing stub for docking integration.
+
+**New Features:**
+- Tab drag initiation
+- Tab reordering within container
+- Close button on tabs
+- Overflow scrolling
+
+---
+
+## Widget Status Summary
+
+| Widget | Status | Priority |
+|--------|--------|----------|
+| Container | ✅ Complete | - |
+| Panel | ✅ Complete | - |
+| Text | ✅ Complete | - |
+| Button | ✅ Complete | - |
+| TextBox | ✅ Complete | - |
+| ScrollView | ✅ Complete | - |
+| Tree | ✅ Complete | - |
+| PropertyGrid | ✅ Complete | - |
+| Menu/MenuBar | ✅ Complete | - |
+| **SplitPanel** | ✅ Complete | High |
+| **DockContainer** | 🔄 Phase F | High |
+| **TabControl** | 🔄 Phase F | Medium |
+| ListView | Stub exists | Low |
 
 ---
 
@@ -64,45 +114,59 @@ crates/vibe-ui/
 │   │   └── shaders/ui.wgsl
 │   └── widgets/
 │       ├── mod.rs
-│       ├── container.rs     # Done
-│       ├── panel.rs         # Done
-│       ├── text.rs          # Done
-│       ├── button.rs        # Done
-│       ├── textbox.rs       # Done
-│       ├── scrollview.rs    # Done
-│       ├── tree.rs          # Done
-│       ├── propertygrid.rs  # Done
-│       ├── dock_panel.rs    # Stub
-│       ├── list_view.rs     # Stub
-│       ├── tab_control.rs   # Stub
-│       ├── menu.rs          # Stub
-│       └── popup.rs         # Stub
+│       ├── container.rs     # ✅ Done
+│       ├── panel.rs         # ✅ Done
+│       ├── text.rs          # ✅ Done
+│       ├── button.rs        # ✅ Done
+│       ├── textbox.rs       # ✅ Done
+│       ├── scrollview.rs    # ✅ Done
+│       ├── tree.rs          # ✅ Done
+│       ├── propertygrid.rs  # ✅ Done
+│       ├── menu.rs          # ✅ Done
+│       ├── dock_panel.rs    # 🔄 Stub → Phase F
+│       ├── split_panel.rs   # 🆕 Phase F
+│       ├── dock_container.rs # 🆕 Phase F
+│       ├── tab_control.rs   # 🔄 Stub → Phase F
+│       └── list_view.rs     # Stub (low priority)
 ```
 
 ---
 
-## Implementation Notes
+## Architecture Notes
 
-### DockPanel Requirements
-- Drag tabs to dock zones (left, right, top, bottom, center)
-- Split existing panels
-- Tab multiple panels together
-- Save/restore layout configuration
-- Visual feedback during drag
+### Widget Trait
 
-### Menu Requirements
-- Horizontal menu bar
-- Dropdown submenus
-- Keyboard shortcuts display
-- Separators
-- Disabled items
-- Checkmarks for toggle items
+All widgets implement the `Widget` trait:
 
-### Popup Requirements
-- Position relative to anchor element
-- Auto-dismiss on outside click
-- Modal vs non-modal modes
-- Animation support (fade in/out)
+```rust
+pub trait Widget: Send + Sync + 'static {
+    fn base(&self) -> &WidgetBase;
+    fn base_mut(&mut self) -> &mut WidgetBase;
+    fn measure(&self, ctx: &MeasureContext) -> Size;
+    fn arrange(&mut self, ctx: &ArrangeContext, bounds: Rect);
+    fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse;
+    fn draw(&self, ctx: &mut DrawContext);
+}
+```
+
+### Layout System
+
+Uses **Taffy** (CSS Flexbox layout engine) for automatic layout computation.
+
+### Event System
+
+Events propagate through widget tree with `EventResponse`:
+- `Ignored` - Continue propagation
+- `Handled` - Stop propagation
+- `PreventDefault` - Stop + prevent default behavior
+
+### Drawing
+
+Widgets render to `DrawList` via `DrawContext`:
+- `rect()`, `rounded_rect()` - Filled shapes
+- `rect_outline()` - Outlined shapes
+- `text()` - Text rendering
+- `push_clip()`, `pop_clip()` - Scissor clipping
 
 ---
 

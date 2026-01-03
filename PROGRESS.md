@@ -188,9 +188,10 @@ This document tracks implementation progress. **All agents must update this when
 | ScrollView widget | 🟢 Completed | Scrollable container with scrollbars |
 | Tree widget | 🟢 Completed | Hierarchical view with expand/collapse |
 | PropertyGrid widget | 🟢 Completed | Inspector-style property editor with sections |
-| DockPanel widget | ⚪ Not Started | Dockable panels |
+| SplitPanel widget | 🟢 Completed | Resizable horizontal/vertical split container (Jan 2026) |
+| DockPanel widget | ⚪ Not Started | Dockable panel container |
 
-**Phase U In Progress: December 2025 (Core widgets complete)**
+**Phase U In Progress: January 2026 (SplitPanel complete, DockPanel next)**
 
 ---
 
@@ -226,6 +227,8 @@ This document tracks implementation progress. **All agents must update this when
 | Autosave functionality | 🟢 Completed | Auto-saves dirty scenes at configurable interval (Jan 2026) |
 | Edit menu state updates | 🟢 Completed | Undo/Redo enabled/disabled based on history (Jan 2026) |
 | PBR rendering pipeline | 🟡 In Progress | Lighting, shadows, materials |
+| TAA anti-aliasing | 🟢 Completed | Fixed jitter application and motion vector init (Jan 2026) |
+| FXAA anti-aliasing | 🟢 Completed | Production-grade FXAA 3.x implementation (Jan 2026) |
 
 **Phase 11 Resumed: December 2025 (Native approach)**
 
@@ -292,4 +295,4 @@ This document tracks implementation progress. **All agents must update this when
 
 ---
 
-*Last Updated: December 2025 (Phase P: Physics integration with Rapier 0.29 complete)*
+*Last Updated: January 2026 (TAA and FXAA anti-aliasing fixes complete)*

@@ -13,6 +13,7 @@ vibe-physics = { path = "../vibe-physics" }
 vibe-audio = { path = "../vibe-audio" }
 vibe-assets = { path = "../vibe-assets" }
 vibe-scene = { path = "../vibe-scene" }
+vibe-ui = { path = "../vibe-ui" }
 bevy_ecs.workspace = true
 bytemuck.workspace = true
 glam.workspace = true

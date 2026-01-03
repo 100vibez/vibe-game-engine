@@ -1,0 +1,446 @@
+# Phase F: Advanced Layout (Docking Panel System)
+
+**Status:** Planning Complete
+**Priority:** High
+**Estimated Complexity:** High
+
+---
+
+## Overview
+
+Implement a flexible docking panel system for the Vibe Editor, allowing users to resize, rearrange, and customize their workspace layout. This replaces the current hardcoded fixed-size panel layout.
+
+## Goals
+
+1. **Resizable panels** - Drag splitters to resize any panel
+2. **Dockable panels** - Drag panels to dock at edges or create tabs
+3. **Persistent layouts** - Save/restore workspace configurations
+4. **Default layouts** - Pre-configured layouts (Standard, Wide Viewport, Debug)
+
+---
+
+## Architecture
+
+### Data Model: Binary Split Tree
+
+The layout is represented as a binary tree where:
+- **Split nodes** divide space horizontally or vertically
+- **Stack nodes** group panels as tabs
+- **Leaf nodes** contain actual panel content
+
+```rust
+/// Unique identifier for a panel
+pub type PanelId = String;
+
+/// Direction of a split
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum SplitDirection {
+    Horizontal,  // Left | Right
+    Vertical,    // Top | Bottom
+}
+
+/// A node in the dock layout tree
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum DockNode {
+    /// Split into two children
+    Split {
+        direction: SplitDirection,
+        ratio: f32,  // 0.0-1.0, position of splitter
+        first: Box<DockNode>,
+        second: Box<DockNode>,
+    },
+    /// Multiple panels as tabs
+    Stack {
+        active_index: usize,
+        panels: Vec<PanelId>,
+    },
+    /// Single panel
+    Leaf {
+        panel: PanelId,
+    },
+    /// Empty placeholder
+    Empty,
+}
+
+/// Root layout configuration
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DockLayout {
+    pub root: DockNode,
+    pub floating: Vec<FloatingPanel>,
+}
+
+/// A floating (undocked) panel
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FloatingPanel {
+    pub panel: PanelId,
+    pub bounds: Rect,
+}
+```
+
+### Panel Registry
+
+Panels are registered by ID and resolved at runtime:
+
+```rust
+/// Panel definition
+pub struct PanelDef {
+    pub id: PanelId,
+    pub title: String,
+    pub icon: Option<String>,
+    pub min_size: Size,
+    pub default_size: Size,
+    pub closable: bool,
+}
+
+/// Panel registry
+pub struct PanelRegistry {
+    panels: HashMap<PanelId, PanelDef>,
+    factories: HashMap<PanelId, Box<dyn Fn() -> Box<dyn Widget>>>,
+}
+```
+
+### Default Editor Panels
+
+| Panel ID | Title | Default Location |
+|----------|-------|------------------|
+| `hierarchy` | Scene Hierarchy | Left, Top |
+| `assets` | Asset Browser | Left, Bottom |
+| `viewport` | Viewport | Center |
+| `inspector` | Inspector | Right |
+| `console` | Console | Bottom |
+
+---
+
+## Implementation Phases
+
+### Phase F.1: SplitPanel Widget ✅ COMPLETE
+
+**Goal:** Basic resizable split container.
+
+#### New File: `crates/vibe-ui/src/widgets/split_panel.rs`
+
+```rust
+pub struct SplitPanel {
+    base: WidgetBase,
+    direction: SplitDirection,
+    ratio: f32,
+    first: Option<WidgetHandle>,
+    second: Option<WidgetHandle>,
+    // Interaction state
+    splitter_dragging: bool,
+    splitter_hovered: bool,
+    drag_start_ratio: f32,
+    // Configuration
+    min_ratio: f32,  // Default 0.1
+    max_ratio: f32,  // Default 0.9
+    splitter_size: f32,  // Default 4.0
+}
+```
+
+**Implementation Tasks:**
+
+| Task | Description |
+|------|-------------|
+| `SplitPanel::new()` | Constructor with direction |
+| `with_ratio()` | Set initial split ratio |
+| `with_children()` | Set first/second children |
+| `measure()` | Return combined child measurements |
+| `arrange()` | Compute rects for first, splitter, second |
+| `handle_event()` | Mouse hover/drag for splitter |
+| `draw()` | Draw splitter bar with hover state |
+| Unit tests | Construction, ratio clamping, drag behavior |
+
+**Splitter Behavior:**
+- 4px wide clickable area (visual 2px line)
+- Cursor changes to resize cursor on hover
+- Drag updates ratio in real-time
+- Ratio clamped to min/max (default 10%-90%)
+
+---
+
+### Phase F.2: TabPanel Widget Enhancement (Week 1)
+
+**Goal:** Enhance existing TabControl for docking use.
+
+#### Updates to: `crates/vibe-ui/src/widgets/tab_control.rs`
+
+**New Features:**
+
+| Feature | Description |
+|---------|-------------|
+| Tab drag initiation | Detect drag start on tab header |
+| Tab reordering | Drag tabs within same container |
+| Tab close button | X button on closable tabs |
+| Overflow scrolling | Arrow buttons when tabs overflow |
+| Events | `TabDragStarted`, `TabReordered`, `TabClosed` |
+
+---
+
+### Phase F.3: DockContainer Widget (Week 2)
+
+**Goal:** Main docking container that manages layout tree.
+
+#### New File: `crates/vibe-ui/src/widgets/dock_container.rs`
+
+```rust
+pub struct DockContainer {
+    base: WidgetBase,
+    layout: DockLayout,
+    panel_widgets: HashMap<PanelId, WidgetHandle>,
+    // Drag state
+    dragging_panel: Option<PanelId>,
+    drop_preview: Option<DropZone>,
+    // Configuration
+    show_drop_zones: bool,
+}
+
+pub enum DropZone {
+    Edge { side: DockSide },           // Dock to container edge
+    Split { target: PanelId, side: DockSide },  // Split existing panel
+    Tab { target: PanelId },           // Add as tab to panel
+}
+
+pub enum DockSide {
+    Left, Right, Top, Bottom, Center,
+}
+```
+
+**Implementation Tasks:**
+
+| Task | Description |
+|------|-------------|
+| `from_layout()` | Build widget tree from DockLayout |
+| `to_layout()` | Serialize current state to DockLayout |
+| Layout rendering | Recursively render DockNode tree |
+| Drop zone detection | Hit test for valid drop locations |
+| Drop zone preview | Visual feedback during drag |
+| Panel insertion | Add panel at drop zone |
+| Panel removal | Remove panel, collapse empty nodes |
+| Tree cleanup | Remove single-child splits |
+
+---
+
+### Phase F.4: Editor Integration (Week 2-3)
+
+**Goal:** Integrate docking into Vibe Editor.
+
+#### Updates to: `crates/vibe-editor/src/`
+
+**New Module:** `layout/`
+
+```
+crates/vibe-editor/src/layout/
+├── mod.rs           # Layout module exports
+├── panel_registry.rs # Panel definitions and factories
+├── default_layouts.rs # Standard, Wide, Debug layouts
+└── layout_manager.rs  # Layout state and operations
+```
+
+**Panel Registry:**
+
+```rust
+pub fn register_panels(registry: &mut PanelRegistry) {
+    registry.register(PanelDef {
+        id: "hierarchy".into(),
+        title: "Scene Hierarchy".into(),
+        min_size: Size::new(150.0, 100.0),
+        default_size: Size::new(220.0, 300.0),
+        closable: false,
+    });
+    // ... other panels
+}
+```
+
+**Default Layout (Standard):**
+
+```rust
+pub fn standard_layout() -> DockLayout {
+    DockLayout {
+        root: DockNode::Split {
+            direction: SplitDirection::Horizontal,
+            ratio: 0.2,  // Left panel 20%
+            first: Box::new(DockNode::Split {
+                direction: SplitDirection::Vertical,
+                ratio: 0.5,
+                first: Box::new(DockNode::Leaf { panel: "hierarchy".into() }),
+                second: Box::new(DockNode::Leaf { panel: "assets".into() }),
+            }),
+            second: Box::new(DockNode::Split {
+                direction: SplitDirection::Horizontal,
+                ratio: 0.75,  // Center 75% of remaining
+                first: Box::new(DockNode::Split {
+                    direction: SplitDirection::Vertical,
+                    ratio: 0.7,
+                    first: Box::new(DockNode::Leaf { panel: "viewport".into() }),
+                    second: Box::new(DockNode::Leaf { panel: "console".into() }),
+                }),
+                second: Box::new(DockNode::Leaf { panel: "inspector".into() }),
+            }),
+        },
+        floating: vec![],
+    }
+}
+```
+
+**ui_builder.rs Changes:**
+
+```rust
+// Before: Hardcoded nested containers
+// After: Single DockContainer with layout
+
+pub fn build_ui(&mut self) {
+    // ... toolbar and menu bar unchanged ...
+
+    // Main content area now uses DockContainer
+    let dock_container = DockContainer::new()
+        .with_layout(self.layout_manager.current_layout())
+        .with_panel_factory(|id| self.create_panel(id));
+
+    self.dock_container = Some(self.ui.add_child(content_area, dock_container));
+}
+```
+
+---
+
+### Phase F.5: Layout Persistence (Week 3)
+
+**Goal:** Save and restore layouts.
+
+#### Updates to: `crates/vibe-editor/src/preferences.rs`
+
+```rust
+#[derive(Serialize, Deserialize)]
+pub struct EditorPreferences {
+    // Existing fields...
+
+    /// Current dock layout (serialized tree)
+    pub dock_layout: Option<DockLayout>,
+
+    /// Named saved layouts
+    pub saved_layouts: HashMap<String, DockLayout>,
+}
+```
+
+**Operations:**
+
+| Operation | Description |
+|-----------|-------------|
+| Auto-save | Save layout on change (debounced) |
+| Manual save | Window > Save Layout As... |
+| Load layout | Window > Layouts > [name] |
+| Reset layout | Window > Reset Layout |
+| Delete layout | Window > Manage Layouts... |
+
+---
+
+### Phase F.6: Drag-and-Drop Docking (Week 3-4)
+
+**Goal:** Full drag-and-drop panel rearrangement.
+
+**Drag Sources:**
+- Tab header in TabPanel
+- Panel title bar
+
+**Drop Targets:**
+- Container edges (dock to edge)
+- Panel edges (split panel)
+- Panel center (create tab group)
+- Outside window (create floating panel - future)
+
+**Visual Feedback:**
+
+```rust
+/// Drop zone overlay rendering
+fn draw_drop_zones(&self, ctx: &mut DrawContext) {
+    if let Some(zone) = &self.drop_preview {
+        let rect = self.calculate_drop_rect(zone);
+        let color = Color::new(0.2, 0.5, 1.0, 0.3);  // Blue overlay
+        ctx.rect(rect, color);
+        ctx.rect_outline(rect, Color::new(0.2, 0.5, 1.0, 0.8), 2.0);
+    }
+}
+```
+
+---
+
+## File Summary
+
+### New Files
+
+| File | Purpose |
+|------|---------|
+| `vibe-ui/src/widgets/split_panel.rs` | Resizable split container |
+| `vibe-ui/src/widgets/dock_container.rs` | Main docking widget |
+| `vibe-editor/src/layout/mod.rs` | Layout module |
+| `vibe-editor/src/layout/panel_registry.rs` | Panel definitions |
+| `vibe-editor/src/layout/default_layouts.rs` | Preset layouts |
+| `vibe-editor/src/layout/layout_manager.rs` | Layout operations |
+
+### Modified Files
+
+| File | Changes |
+|------|---------|
+| `vibe-ui/src/widgets/mod.rs` | Export new widgets |
+| `vibe-ui/src/widgets/tab_control.rs` | Drag support, close buttons |
+| `vibe-ui/src/lib.rs` | Export new types |
+| `vibe-editor/src/app/ui_builder.rs` | Use DockContainer |
+| `vibe-editor/src/app/mod.rs` | Layout manager integration |
+| `vibe-editor/src/preferences.rs` | Layout persistence |
+
+---
+
+## Testing Strategy
+
+### Unit Tests
+
+- SplitPanel ratio clamping
+- DockNode tree operations (insert, remove, cleanup)
+- Layout serialization round-trip
+- Drop zone hit testing
+
+### Integration Tests
+
+- Build layout from tree, verify widget structure
+- Drag splitter, verify ratio updates
+- Save/load layout, verify restoration
+
+### Manual Testing
+
+- Resize all panels
+- Drag tabs between containers
+- Reset to default layout
+- Close and reopen panels via Window menu
+
+---
+
+## Success Criteria
+
+1. All panels resizable via splitter drag
+2. Panels can be rearranged via drag-and-drop
+3. Layout persists across editor sessions
+4. Window menu shows/hides individual panels
+5. "Reset Layout" restores default configuration
+6. No visual glitches during resize/drag operations
+7. Minimum panel sizes enforced
+
+---
+
+## Dependencies
+
+- Existing: taffy (layout engine), serde (serialization)
+- No new external dependencies required
+
+---
+
+## Risks and Mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Complex tree operations | Thorough unit tests for edge cases |
+| Layout deserialization errors | Validate on load, fall back to default |
+| Performance with many panels | Lazy widget creation, efficient hit testing |
+| Drag-drop UX complexity | Start simple, iterate based on feedback |
+
+---
+
+*Created: January 2026*

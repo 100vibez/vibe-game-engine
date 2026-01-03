@@ -1,35 +1,11 @@
-// FXAA 3.11 (Fast Approximate Anti-Aliasing) Shader
+// FXAA 3.x Style Shader (Production-Grade)
 //
-// Implementation based on Timothy Lottes' FXAA 3.11 algorithm (NVIDIA).
-// This is a single-pass, post-process anti-aliasing technique that works
+// Luma-based edge detection with directional search and subpixel blending.
+// Based on Timothy Lottes' FXAA algorithm (NVIDIA).
+//
+// This is a single-pass post-process anti-aliasing technique that works
 // by detecting edges in the image (via luma contrast) and blending pixels
 // along those edges to reduce aliasing artifacts.
-//
-// Algorithm Overview:
-// 1. Calculate luma for center and 4 neighbors
-// 2. Compute contrast range
-// 3. If low contrast, output original (no aliasing visible)
-// 4. Determine if edge is horizontal or vertical
-// 5. Search along edge to find endpoints
-// 6. Calculate blend factor based on edge shape
-// 7. Blend perpendicular to edge direction
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-// Quality preset search iteration counts
-const QUALITY_LOW_ITERATIONS: u32 = 3u;
-const QUALITY_MEDIUM_ITERATIONS: u32 = 5u;
-const QUALITY_HIGH_ITERATIONS: u32 = 8u;
-const QUALITY_ULTRA_ITERATIONS: u32 = 12u;
-
-// Search step multipliers for quality presets
-// Lower quality = larger steps = fewer samples but may miss edge endpoints
-const STEP_MULTIPLIER_LOW: f32 = 1.5;
-const STEP_MULTIPLIER_MEDIUM: f32 = 1.0;
-const STEP_MULTIPLIER_HIGH: f32 = 0.75;
-const STEP_MULTIPLIER_ULTRA: f32 = 0.5;
 
 // ============================================================================
 // Uniform Structures
@@ -40,15 +16,16 @@ struct FxaaParams {
     /// Reciprocal of screen resolution (1.0 / width, 1.0 / height).
     texel_size: vec2<f32>,
     /// Edge detection threshold. Lower values detect more edges.
-    /// Default: 0.166 (1/6). Range: 0.063 to 0.333.
+    /// Default: 0.125. Range: 0.063 to 0.333.
     edge_threshold: f32,
     /// Minimum edge detection threshold for dark areas.
-    /// Default: 0.0833 (1/12). Range: 0.0312 to 0.0833.
+    /// Default: 0.0312. Range: 0.0312 to 0.0833.
     edge_threshold_min: f32,
     /// Sub-pixel aliasing removal amount.
     /// Default: 0.75. Range: 0.0 (off) to 1.0 (full).
     subpixel_quality: f32,
     /// Quality preset: 0=Low, 1=Medium, 2=High, 3=Ultra.
+    /// Controls span_max: Low=6, Medium=8, High=10, Ultra=12
     quality_preset: u32,
     /// Padding for 16-byte alignment.
     _padding: vec2<f32>,
@@ -75,7 +52,6 @@ struct VertexOutput {
 }
 
 /// Vertex shader that generates a full-screen triangle from vertex ID.
-/// Uses the same trick as the skybox shader.
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     var out: VertexOutput;
@@ -98,42 +74,29 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 // ============================================================================
 
 /// Calculates perceptual luminance from RGB color.
-/// Uses standard Rec. 709 coefficients for sRGB.
-fn luma(color: vec3<f32>) -> f32 {
-    return dot(color, vec3<f32>(0.299, 0.587, 0.114));
+/// Uses Rec. 709 coefficients.
+fn luma(rgb: vec3<f32>) -> f32 {
+    return dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
-/// Samples the input texture and returns color with luma in alpha channel.
-fn sample_with_luma(uv: vec2<f32>) -> vec4<f32> {
-    let color = textureSample(input_texture, input_sampler, uv);
-    return vec4<f32>(color.rgb, luma(color.rgb));
+/// Samples RGB at given UV.
+fn sample_rgb(uv: vec2<f32>) -> vec3<f32> {
+    return textureSample(input_texture, input_sampler, uv).rgb;
 }
 
-/// Samples only the luma value at the given offset.
-fn sample_luma_offset(uv: vec2<f32>, offset: vec2<f32>) -> f32 {
-    let color = textureSample(input_texture, input_sampler, uv + offset * params.texel_size);
-    return luma(color.rgb);
+/// Clamps UV to valid range.
+fn clamp_uv(uv: vec2<f32>) -> vec2<f32> {
+    return clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0));
 }
 
-/// Gets the search step multiplier for the current quality preset.
-fn get_step_multiplier() -> f32 {
+/// Gets span_max based on quality preset.
+fn get_span_max() -> f32 {
     switch params.quality_preset {
-        case 0u: { return STEP_MULTIPLIER_LOW; }
-        case 1u: { return STEP_MULTIPLIER_MEDIUM; }
-        case 2u: { return STEP_MULTIPLIER_HIGH; }
-        case 3u: { return STEP_MULTIPLIER_ULTRA; }
-        default: { return STEP_MULTIPLIER_MEDIUM; }
-    }
-}
-
-/// Gets the maximum search iterations for the current quality preset.
-fn get_max_iterations() -> u32 {
-    switch params.quality_preset {
-        case 0u: { return QUALITY_LOW_ITERATIONS; }
-        case 1u: { return QUALITY_MEDIUM_ITERATIONS; }
-        case 2u: { return QUALITY_HIGH_ITERATIONS; }
-        case 3u: { return QUALITY_ULTRA_ITERATIONS; }
-        default: { return QUALITY_MEDIUM_ITERATIONS; }
+        case 0u: { return 6.0; }  // Low
+        case 1u: { return 8.0; }  // Medium
+        case 2u: { return 10.0; } // High
+        case 3u: { return 12.0; } // Ultra
+        default: { return 8.0; }
     }
 }
 
@@ -142,208 +105,70 @@ fn get_max_iterations() -> u32 {
 // ============================================================================
 
 /// Performs FXAA on the input pixel.
-fn fxaa(uv: vec2<f32>) -> vec4<f32> {
-    // ========================================================================
-    // Step 1: Sample center pixel and 4-connected neighbors
-    // ========================================================================
+fn fxaa_resolve(uv: vec2<f32>) -> vec3<f32> {
+    let px = params.texel_size;
+    let span_max = get_span_max();
 
-    // Center pixel
-    let colorM = textureSample(input_texture, input_sampler, uv);
-    let lumaM = luma(colorM.rgb);
+    // Sample center and diagonal neighbors
+    let rgb_m  = sample_rgb(uv);
+    let rgb_nw = sample_rgb(clamp_uv(uv + vec2<f32>(-1.0, -1.0) * px));
+    let rgb_ne = sample_rgb(clamp_uv(uv + vec2<f32>( 1.0, -1.0) * px));
+    let rgb_sw = sample_rgb(clamp_uv(uv + vec2<f32>(-1.0,  1.0) * px));
+    let rgb_se = sample_rgb(clamp_uv(uv + vec2<f32>( 1.0,  1.0) * px));
 
-    // Cardinal neighbors
-    let lumaN = sample_luma_offset(uv, vec2<f32>(0.0, -1.0));
-    let lumaS = sample_luma_offset(uv, vec2<f32>(0.0, 1.0));
-    let lumaE = sample_luma_offset(uv, vec2<f32>(1.0, 0.0));
-    let lumaW = sample_luma_offset(uv, vec2<f32>(-1.0, 0.0));
+    // Compute luma for edge detection
+    let l_m  = luma(rgb_m);
+    let l_nw = luma(rgb_nw);
+    let l_ne = luma(rgb_ne);
+    let l_sw = luma(rgb_sw);
+    let l_se = luma(rgb_se);
 
-    // ========================================================================
-    // Step 2: Compute local contrast (luma range)
-    // ========================================================================
+    // Find min/max luma in neighborhood
+    let l_min = min(l_m, min(min(l_nw, l_ne), min(l_sw, l_se)));
+    let l_max = max(l_m, max(max(l_nw, l_ne), max(l_sw, l_se)));
+    let l_range = l_max - l_min;
 
-    let lumaMin = min(lumaM, min(min(lumaN, lumaS), min(lumaE, lumaW)));
-    let lumaMax = max(lumaM, max(max(lumaN, lumaS), max(lumaE, lumaW)));
-    let lumaRange = lumaMax - lumaMin;
-
-    // ========================================================================
-    // Step 3: Early exit for low contrast areas (no visible aliasing)
-    // ========================================================================
-
-    let threshold = max(params.edge_threshold_min, lumaMax * params.edge_threshold);
-    if lumaRange < threshold {
-        return colorM;
+    // Early exit if no edge (low contrast)
+    let edge_thresh = max(params.edge_threshold_min, l_max * params.edge_threshold);
+    if l_range < edge_thresh {
+        return rgb_m;
     }
 
-    // ========================================================================
-    // Step 4: Sample diagonal neighbors for edge detection
-    // ========================================================================
-
-    let lumaNW = sample_luma_offset(uv, vec2<f32>(-1.0, -1.0));
-    let lumaNE = sample_luma_offset(uv, vec2<f32>(1.0, -1.0));
-    let lumaSW = sample_luma_offset(uv, vec2<f32>(-1.0, 1.0));
-    let lumaSE = sample_luma_offset(uv, vec2<f32>(1.0, 1.0));
-
-    // ========================================================================
-    // Step 5: Compute edge direction (horizontal vs vertical)
-    // ========================================================================
-
-    let lumaNS = lumaN + lumaS;
-    let lumaWE = lumaW + lumaE;
-
-    let lumaNWSW = lumaNW + lumaSW;
-    let lumaNENE = lumaNE + lumaNE;
-    let lumaNWSE = lumaNW + lumaSE;
-    let lumaNESW = lumaNE + lumaSW;
-
-    // Compute horizontal and vertical edge strength
-    let edgeHorz = abs(lumaNWSW - 2.0 * lumaW) +
-                   abs(lumaNS - 2.0 * lumaM) * 2.0 +
-                   abs(lumaNENE - 2.0 * lumaE);
-    let edgeVert = abs(lumaNWSE - 2.0 * lumaN) * 0.5 +
-                   abs(lumaWE - 2.0 * lumaM) * 2.0 +
-                   abs(lumaNESW - 2.0 * lumaS) * 0.5;
-
-    let isHorizontal = edgeHorz >= edgeVert;
-
-    // ========================================================================
-    // Step 6: Select edge endpoints for searching
-    // ========================================================================
-
-    // Choose the two luma values perpendicular to the edge
-    let luma1 = select(lumaW, lumaN, isHorizontal);
-    let luma2 = select(lumaE, lumaS, isHorizontal);
-
-    // Compute gradients in each direction
-    let gradient1 = luma1 - lumaM;
-    let gradient2 = luma2 - lumaM;
-
-    // Determine which direction has the steepest gradient
-    let is1Steepest = abs(gradient1) >= abs(gradient2);
-
-    // Normalized gradient in the steepest direction
-    let gradientScaled = 0.25 * max(abs(gradient1), abs(gradient2));
-
-    // Step length perpendicular to edge
-    var stepLength = select(params.texel_size.x, params.texel_size.y, isHorizontal);
-    var lumaLocalAverage = 0.0;
-
-    if is1Steepest {
-        stepLength = -stepLength;
-        lumaLocalAverage = 0.5 * (luma1 + lumaM);
-    } else {
-        lumaLocalAverage = 0.5 * (luma2 + lumaM);
-    }
-
-    // Start position for edge search (shifted by half step perpendicular to edge)
-    var currentUv = uv;
-    if isHorizontal {
-        currentUv.y = currentUv.y + stepLength * 0.5;
-    } else {
-        currentUv.x = currentUv.x + stepLength * 0.5;
-    }
-
-    // ========================================================================
-    // Step 7: Edge endpoint search (iterative)
-    // ========================================================================
-
-    // Search direction along the edge
-    let searchOffset = select(
-        vec2<f32>(params.texel_size.x, 0.0),
-        vec2<f32>(0.0, params.texel_size.y),
-        isHorizontal
+    // Compute edge direction from luma gradients
+    // This finds the perpendicular to the edge
+    var dir = vec2<f32>(
+        -((l_nw + l_ne) - (l_sw + l_se)),
+         ((l_nw + l_sw) - (l_ne + l_se))
     );
 
-    var uvP = currentUv + searchOffset;
-    var uvN = currentUv - searchOffset;
+    // Reduce direction on low-contrast edges (prevents excessive blur)
+    let luma_sum = l_nw + l_ne + l_sw + l_se;
+    let dir_reduce = max(luma_sum * (0.25 * 0.5) * params.subpixel_quality, 1e-6);
+    let rcp_dir_min = 1.0 / (min(abs(dir.x), abs(dir.y)) + dir_reduce);
 
-    var lumaEndP = sample_luma_offset(uvP, vec2<f32>(0.0)) - lumaLocalAverage;
-    var lumaEndN = sample_luma_offset(uvN, vec2<f32>(0.0)) - lumaLocalAverage;
+    // Normalize direction and clamp span
+    dir = clamp(dir * rcp_dir_min, vec2<f32>(-span_max), vec2<f32>(span_max)) * px;
 
-    var reachedP = abs(lumaEndP) >= gradientScaled;
-    var reachedN = abs(lumaEndN) >= gradientScaled;
-    var reachedBoth = reachedP && reachedN;
+    // Sample along edge direction (FXAA 3.x style)
+    // A: inner samples at 1/3 and 2/3 along direction
+    let rgb_a = 0.5 * (
+        sample_rgb(clamp_uv(uv + dir * (1.0 / 3.0 - 0.5))) +
+        sample_rgb(clamp_uv(uv + dir * (2.0 / 3.0 - 0.5)))
+    );
 
-    let stepMultiplier = get_step_multiplier();
-    let maxIterations = get_max_iterations();
-    var iteration = 1u;
+    // B: outer samples at 0 and 1 along direction, blended with A
+    let rgb_b = rgb_a * 0.5 + 0.25 * (
+        sample_rgb(clamp_uv(uv + dir * (0.0 / 3.0 - 0.5))) +
+        sample_rgb(clamp_uv(uv + dir * (3.0 / 3.0 - 0.5)))
+    );
 
-    // Search for edge endpoints
-    loop {
-        if reachedBoth || iteration >= maxIterations {
-            break;
-        }
-
-        if !reachedP {
-            uvP = uvP + searchOffset * stepMultiplier;
-            lumaEndP = luma(textureSample(input_texture, input_sampler, uvP).rgb) - lumaLocalAverage;
-            reachedP = abs(lumaEndP) >= gradientScaled;
-        }
-        if !reachedN {
-            uvN = uvN - searchOffset * stepMultiplier;
-            lumaEndN = luma(textureSample(input_texture, input_sampler, uvN).rgb) - lumaLocalAverage;
-            reachedN = abs(lumaEndN) >= gradientScaled;
-        }
-        reachedBoth = reachedP && reachedN;
-
-        iteration = iteration + 1u;
+    // Choose result based on luma containment
+    // If B's luma is outside the local range, use A (prevents over-blurring)
+    let l_b = luma(rgb_b);
+    if (l_b < l_min) || (l_b > l_max) {
+        return rgb_a;
     }
-
-    // ========================================================================
-    // Step 8: Compute final blend factor
-    // ========================================================================
-
-    // Calculate distances to edge endpoints
-    var distanceP: f32;
-    var distanceN: f32;
-    if isHorizontal {
-        distanceP = uvP.x - uv.x;
-        distanceN = uv.x - uvN.x;
-    } else {
-        distanceP = uvP.y - uv.y;
-        distanceN = uv.y - uvN.y;
-    }
-
-    // Determine which endpoint is closer
-    let isDirectionN = distanceN < distanceP;
-    let distanceFinal = min(distanceN, distanceP);
-    let edgeLength = distanceN + distanceP;
-
-    // Compute blend factor based on distance to edge
-    let pixelOffset = -distanceFinal / edgeLength + 0.5;
-
-    // Check if the luma at center is on the correct side of the edge
-    let isLumaMSmaller = lumaM < lumaLocalAverage;
-    let correctVariation = select(lumaEndN < 0.0, lumaEndP < 0.0, isDirectionN) != isLumaMSmaller;
-
-    // Only blend if we're on the correct side
-    var finalOffset = select(0.0, pixelOffset, correctVariation);
-
-    // ========================================================================
-    // Step 9: Sub-pixel anti-aliasing (blurring)
-    // ========================================================================
-
-    // Compute sub-pixel offset for additional smoothing
-    let lumaAverage = (2.0 * (lumaN + lumaS + lumaE + lumaW) +
-                       lumaNW + lumaNE + lumaSW + lumaSE) / 12.0;
-    let subpixelOffset1 = clamp(abs(lumaAverage - lumaM) / lumaRange, 0.0, 1.0);
-    let subpixelOffset2 = (-2.0 * subpixelOffset1 + 3.0) * subpixelOffset1 * subpixelOffset1;
-    let subpixelOffset = subpixelOffset2 * subpixelOffset2 * params.subpixel_quality;
-
-    // Use the larger of edge or subpixel offset
-    finalOffset = max(finalOffset, subpixelOffset);
-
-    // ========================================================================
-    // Step 10: Sample with computed offset
-    // ========================================================================
-
-    var finalUv = uv;
-    if isHorizontal {
-        finalUv.y = finalUv.y + finalOffset * stepLength;
-    } else {
-        finalUv.x = finalUv.x + finalOffset * stepLength;
-    }
-
-    return textureSample(input_texture, input_sampler, finalUv);
+    return rgb_b;
 }
 
 // ============================================================================
@@ -353,5 +178,6 @@ fn fxaa(uv: vec2<f32>) -> vec4<f32> {
 /// Fragment shader that applies FXAA to the input texture.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return fxaa(in.uv);
+    let rgb = fxaa_resolve(in.uv);
+    return vec4<f32>(rgb, 1.0);
 }

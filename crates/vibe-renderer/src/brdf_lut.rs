@@ -21,6 +21,12 @@
 //! specular = (F0 * scale + bias) * prefiltered_environment
 //! ```
 //!
+//! # GPU Compute
+//!
+//! Generation uses a GPU compute shader for real-time performance.
+//! The compute shader performs importance sampling of the GGX distribution
+//! in parallel across all pixels.
+//!
 //! # Example
 //!
 //! ```ignore
@@ -79,15 +85,15 @@ pub struct BrdfLut {
 }
 
 impl BrdfLut {
-    /// Generates a BRDF Look-Up Table with default settings.
+    /// Generates a BRDF Look-Up Table using GPU compute shader.
     ///
-    /// Uses 512x512 resolution and 1024 samples per pixel for integration.
-    /// The LUT is computed on the CPU and uploaded to the GPU.
+    /// Uses a compute shader for real-time generation with 1024 samples per pixel.
+    /// This is orders of magnitude faster than CPU generation.
     ///
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
-    /// * `queue` - The WebGPU queue for uploading texture data
+    /// * `queue` - The WebGPU queue for submitting compute commands
     ///
     /// # Returns
     ///
@@ -95,36 +101,322 @@ impl BrdfLut {
     ///
     /// # Performance
     ///
-    /// Generation takes approximately 100-500ms on a modern CPU. This should
-    /// be done once during initialization, not per-frame.
+    /// GPU generation completes in milliseconds, compared to seconds on CPU.
     pub fn generate(device: &Device, queue: &Queue) -> Self {
-        Self::generate_with_options(device, queue, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT)
+        Self::generate_gpu(device, queue, DEFAULT_BRDF_LUT_SIZE)
     }
 
-    /// Generates a BRDF Look-Up Table with custom settings.
+    /// Generates a BRDF Look-Up Table using GPU compute shader with custom size.
     ///
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
-    /// * `queue` - The WebGPU queue for uploading texture data
+    /// * `queue` - The WebGPU queue for submitting compute commands
     /// * `size` - Resolution of the LUT (width and height)
-    /// * `sample_count` - Number of importance samples per pixel
     ///
     /// # Returns
     ///
     /// A `BrdfLut` instance containing the texture, view, and sampler.
-    pub fn generate_with_options(
-        device: &Device,
-        queue: &Queue,
-        size: u32,
-        sample_count: u32,
-    ) -> Self {
+    pub fn generate_gpu(device: &Device, queue: &Queue, size: u32) -> Self {
+        // Bytes per row must be aligned to 256 for buffer copies
+        let bytes_per_pixel = 8; // Rg32Float = 2 * 4 bytes
+        let unpadded_bytes_per_row = size * bytes_per_pixel;
+        let align = 256u32;
+        let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+
+        // Create storage buffer for compute shader output
+        let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("BRDF LUT Storage Buffer"),
+            size: (padded_bytes_per_row * size) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+
+        // Create staging buffer for readback
+        let staging_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("BRDF LUT Staging Buffer"),
+            size: (padded_bytes_per_row * size) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        // Create final texture for sampling (Rg16Float for filtering support)
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("BRDF LUT"),
+            size: wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+
+        // Create compute shader that outputs to buffer instead of texture
+        let shader_source = format!(
+            r#"
+const PI: f32 = 3.14159265359;
+const SAMPLE_COUNT: u32 = 1024u;
+const SIZE: u32 = {}u;
+const PADDED_ROW_SIZE: u32 = {}u;
+
+@group(0) @binding(0)
+var<storage, read_write> output_buffer: array<vec2<f32>>;
+
+fn radical_inverse_vdc(bits_in: u32) -> f32 {{
+    var bits = bits_in;
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return f32(bits) * 2.3283064365386963e-10;
+}}
+
+fn hammersley(i: u32, n: u32) -> vec2<f32> {{
+    return vec2<f32>(f32(i) / f32(n), radical_inverse_vdc(i));
+}}
+
+fn importance_sample_ggx(xi: vec2<f32>, roughness: f32) -> vec3<f32> {{
+    let a = roughness * roughness;
+    let phi = 2.0 * PI * xi.x;
+    let cos_theta = sqrt((1.0 - xi.y) / (1.0 + (a * a - 1.0) * xi.y));
+    let sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+    return vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+}}
+
+fn geometry_schlick_ggx_ibl(n_dot_v: f32, roughness: f32) -> f32 {{
+    let a = roughness;
+    let k = (a * a) / 2.0;
+    return n_dot_v / (n_dot_v * (1.0 - k) + k);
+}}
+
+fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {{
+    let g1_v = geometry_schlick_ggx_ibl(n_dot_v, roughness);
+    let g1_l = geometry_schlick_ggx_ibl(n_dot_l, roughness);
+    return g1_v * g1_l;
+}}
+
+fn integrate_brdf(n_dot_v: f32, roughness: f32) -> vec2<f32> {{
+    let v = vec3<f32>(sqrt(1.0 - n_dot_v * n_dot_v), 0.0, n_dot_v);
+    var scale = 0.0;
+    var bias = 0.0;
+
+    for (var i = 0u; i < SAMPLE_COUNT; i = i + 1u) {{
+        let xi = hammersley(i, SAMPLE_COUNT);
+        let h = importance_sample_ggx(xi, roughness);
+        let l = 2.0 * dot(v, h) * h - v;
+        let n_dot_l = max(l.z, 0.0);
+        let n_dot_h = max(h.z, 0.0);
+        let v_dot_h = max(dot(v, h), 0.0);
+
+        if (n_dot_l > 0.0) {{
+            let g = geometry_smith(n_dot_v, n_dot_l, roughness);
+            let g_vis = (g * v_dot_h) / max(n_dot_h * n_dot_v, 0.0001);
+            let fc = pow(1.0 - v_dot_h, 5.0);
+            scale = scale + g_vis * (1.0 - fc);
+            bias = bias + g_vis * fc;
+        }}
+    }}
+
+    let inv_sample_count = 1.0 / f32(SAMPLE_COUNT);
+    return vec2<f32>(scale * inv_sample_count, bias * inv_sample_count);
+}}
+
+@compute @workgroup_size(8, 8, 1)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
+    if (global_id.x >= SIZE || global_id.y >= SIZE) {{
+        return;
+    }}
+
+    let n_dot_v = (f32(global_id.x) + 0.5) / f32(SIZE);
+    let roughness = (f32(global_id.y) + 0.5) / f32(SIZE);
+    let clamped_n_dot_v = max(n_dot_v, 0.001);
+    let result = integrate_brdf(clamped_n_dot_v, roughness);
+
+    // Calculate buffer index with row padding
+    let padded_row_elements = PADDED_ROW_SIZE / 8u; // 8 bytes per vec2<f32>
+    let idx = global_id.y * padded_row_elements + global_id.x;
+    output_buffer[idx] = result;
+}}
+"#,
+            size,
+            padded_bytes_per_row
+        );
+
+        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("BRDF LUT Compute (Buffer)"),
+            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+        });
+
+        // Create bind group layout
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("BRDF LUT Compute Bind Group Layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        // Create bind group
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("BRDF LUT Compute Bind Group"),
+            layout: &bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: storage_buffer.as_entire_binding(),
+            }],
+        });
+
+        // Create pipeline layout
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("BRDF LUT Compute Pipeline Layout"),
+            bind_group_layouts: &[&bind_group_layout],
+            immediate_size: 0,
+        });
+
+        // Create compute pipeline
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("BRDF LUT Compute Pipeline"),
+            layout: Some(&pipeline_layout),
+            module: &shader_module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+
+        // Create command encoder
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("BRDF LUT Compute Encoder"),
+        });
+
+        // Dispatch compute shader
+        {
+            let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("BRDF LUT Compute Pass"),
+                timestamp_writes: None,
+            });
+
+            compute_pass.set_pipeline(&pipeline);
+            compute_pass.set_bind_group(0, &bind_group, &[]);
+
+            let workgroups_x = (size + 7) / 8;
+            let workgroups_y = (size + 7) / 8;
+            compute_pass.dispatch_workgroups(workgroups_x, workgroups_y, 1);
+        }
+
+        // Copy to staging buffer
+        encoder.copy_buffer_to_buffer(
+            &storage_buffer,
+            0,
+            &staging_buffer,
+            0,
+            (padded_bytes_per_row * size) as u64,
+        );
+
+        // Submit compute work
+        queue.submit(std::iter::once(encoder.finish()));
+
+        // Map staging buffer and read data
+        let buffer_slice = staging_buffer.slice(..);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
+            sender.send(result).unwrap();
+        });
+
+        // Wait for GPU and mapping to complete
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        receiver.recv().unwrap().unwrap();
+
+        // Read f32 data and convert to f16
+        let data = buffer_slice.get_mapped_range();
+        let f32_data: &[[f32; 2]] = bytemuck::cast_slice(&data);
+
+        // Convert to f16 format, handling row padding
+        let padded_row_elements = padded_bytes_per_row as usize / 8;
+        let mut f16_data = Vec::with_capacity((size * size * 2) as usize);
+        for y in 0..size as usize {
+            for x in 0..size as usize {
+                let idx = y * padded_row_elements + x;
+                f16_data.push(f32_to_f16(f32_data[idx][0]));
+                f16_data.push(f32_to_f16(f32_data[idx][1]));
+            }
+        }
+
+        drop(data);
+        staging_buffer.unmap();
+
+        // Upload to texture
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytemuck::cast_slice(&f16_data),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(size * 4), // 2 channels * 2 bytes (f16)
+                rows_per_image: Some(size),
+            },
+            wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: 1,
+            },
+        );
+
+        // Create the view for sampling
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        // Create the sampler (clamp to edge, linear filtering)
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("BRDF LUT Sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            lod_min_clamp: 0.0,
+            lod_max_clamp: 0.0,
+            compare: None,
+            anisotropy_clamp: 1,
+            border_color: None,
+        });
+
+        log::info!("BRDF LUT generated on GPU ({}x{})", size, size);
+
+        Self {
+            texture,
+            view,
+            sampler,
+            size,
+        }
+    }
+
+    /// Generates a BRDF Look-Up Table on CPU (legacy fallback).
+    ///
+    /// This method is provided for compatibility but GPU generation is preferred.
+    #[allow(dead_code)]
+    pub fn generate_cpu(device: &Device, queue: &Queue, size: u32, sample_count: u32) -> Self {
         // Generate LUT data on CPU
         let data = generate_brdf_lut_data(size, sample_count);
 
         // Create the texture
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("BRDF LUT"),
+            label: Some("BRDF LUT (CPU)"),
             size: wgpu::Extent3d {
                 width: size,
                 height: size,

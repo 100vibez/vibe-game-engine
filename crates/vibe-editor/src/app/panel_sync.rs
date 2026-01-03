@@ -1135,6 +1135,13 @@ impl EditorApp {
 
             // Check if menu generated any events (item was clicked)
             if !menu.pending_events().is_empty() {
+                log::debug!(
+                    "Context menu generated {} events",
+                    menu.pending_events().len()
+                );
+                for evt in menu.pending_events() {
+                    log::debug!("  Event item_id: {}", evt.item_id);
+                }
                 return true;
             }
 

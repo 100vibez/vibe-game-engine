@@ -250,6 +250,23 @@ fn load_and_spawn_scene_system(world: &mut World) {
         }
     }
 
+    // Extract FogSettings from scene entities and insert as resource
+    // FogSettings is a global resource, not a per-entity component
+    for entity_data in &scene_doc.entities {
+        if let Some(fog_data) = entity_data.components.get("FogSettings") {
+            if let Ok(fog) = fog_data.to_value::<vibe_renderer::fog::FogSettings>() {
+                log::info!(
+                    "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
+                    fog.enabled,
+                    fog.mode,
+                    fog.density
+                );
+                world.insert_resource(fog);
+                break; // Only one fog settings
+            }
+        }
+    }
+
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
 

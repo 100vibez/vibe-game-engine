@@ -36,8 +36,13 @@
 
 # Rendering
 
+- [Overview](rendering/overview.md)
 - [Rendering Basics](rendering/basics.md)
 - [PBR Pipeline](rendering/pbr-pipeline.md)
+- [Image-Based Lighting](rendering/ibl.md)
+- [Post-Processing](rendering/post-processing.md)
+- [Shadows](rendering/shadows.md)
+- [Materials](rendering/materials.md)
 
 ---
 

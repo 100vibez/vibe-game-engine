@@ -6,11 +6,16 @@
 
 use crate::core::WindowHandle;
 use bevy_ecs::prelude::*;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::collections::HashMap;
 use vibe_assets::TextureLoader;
 use vibe_core::PendingResize;
+use vibe_ui::draw::DrawList;
+use vibe_ui::render::text::TextRenderer;
 use vibe_renderer::{
+    apply_jitter_to_projection,
+    contact_shadows::ContactShadowUniform,
+    fog::{FogSettings, FogUniform},
     post_process::PostProcessPipeline,
     shadow::{
         calculate_light_view_proj, FrustumCorners, ShadowLightUniform, ShadowMap,
@@ -312,6 +317,42 @@ impl PbrModelUniform {
     }
 }
 
+/// Debug overlay for displaying runtime information on screen.
+///
+/// Add lines of text to display in the top-left corner of the screen.
+/// The overlay is rendered after post-processing.
+#[derive(Resource, Default)]
+pub struct DebugOverlay {
+    /// Lines of text to display.
+    pub lines: Vec<String>,
+}
+
+impl DebugOverlay {
+    /// Creates an empty debug overlay.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Clears all lines.
+    pub fn clear(&mut self) {
+        self.lines.clear();
+    }
+
+    /// Adds a line of text.
+    pub fn add_line(&mut self, text: impl Into<String>) {
+        self.lines.push(text.into());
+    }
+
+    /// Sets a line at the given index, extending the list if needed.
+    pub fn set_line(&mut self, index: usize, text: impl Into<String>) {
+        let text = text.into();
+        if index >= self.lines.len() {
+            self.lines.resize(index + 1, String::new());
+        }
+        self.lines[index] = text;
+    }
+}
+
 /// Resource that holds the auto-render state.
 #[derive(Resource)]
 pub struct AutoRenderState {
@@ -336,7 +377,11 @@ pub struct AutoRenderState {
     pub shadow_light_view_proj: Mat4,
     /// Shadow data buffer for PBR shader
     pub shadow_data_buffer: wgpu::Buffer,
-    /// Shadow bind group (group 3)
+    /// Contact shadow uniform buffer for PBR shader
+    pub contact_shadow_buffer: wgpu::Buffer,
+    /// Depth sampler for contact shadow ray marching
+    pub depth_sampler: wgpu::Sampler,
+    /// Shadow bind group (group 3) - includes shadow map and contact shadow data
     pub shadow_bind_group: wgpu::BindGroup,
     /// Material texture bind group (group 4)
     pub material_texture_bind_group: wgpu::BindGroup,
@@ -390,9 +435,19 @@ pub struct AutoRenderState {
     /// Full IBL bind group for PBR shader (group 5): BRDF LUT + irradiance + prefilter
     pub ibl_bind_group: wgpu::BindGroup,
 
+    // Fog resources
+    /// Fog uniform buffer for PBR shader (group 6)
+    pub fog_buffer: wgpu::Buffer,
+    /// Fog bind group for PBR shader (group 6)
+    pub fog_bind_group: wgpu::BindGroup,
+
     // Post-processing resources
     /// Post-processing pipeline with HDR rendering and bloom
     pub post_process: PostProcessPipeline,
+
+    // Debug overlay text renderer
+    /// Text renderer for debug overlay
+    pub text_renderer: TextRenderer,
 }
 
 impl AutoRenderState {
@@ -492,6 +547,29 @@ impl AutoRenderState {
                     contents: bytemuck::cast_slice(&[shadow_data_uniform]),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+
+        // Create contact shadow uniform buffer for PBR shader
+        let contact_shadow_uniform = ContactShadowUniform::default();
+        let contact_shadow_buffer =
+            context
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("Contact Shadow Buffer"),
+                    contents: bytemuck::cast_slice(&[contact_shadow_uniform]),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+
+        // Create depth sampler for contact shadow ray marching
+        let depth_sampler = context.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Contact Shadow Depth Sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
 
         // Create default textures for materials
         // White texture (1x1 RGBA, fully opaque white)
@@ -618,14 +696,6 @@ impl AutoRenderState {
             ..Default::default()
         });
 
-        // Create shadow bind group (group 3)
-        let shadow_bind_group = pbr_pipeline.create_shadow_bind_group(
-            &context.device,
-            &shadow_map.view,
-            &shadow_map.sampler,
-            &shadow_data_buffer,
-        );
-
         // Create material texture bind group (group 4)
         let material_texture_bind_group = pbr_pipeline.create_material_texture_bind_group(
             &context.device,
@@ -690,6 +760,18 @@ impl AutoRenderState {
             &context.device,
             context.surface_config.width,
             context.surface_config.height,
+        );
+
+        // Create shadow bind group (group 3) with contact shadow support
+        // This needs to be after depth texture creation since contact shadows sample the depth buffer
+        let shadow_bind_group = pbr_pipeline.create_shadow_bind_group(
+            &context.device,
+            &shadow_map.view,
+            &shadow_map.sampler,
+            &shadow_data_buffer,
+            &contact_shadow_buffer,
+            &depth_texture,
+            &depth_sampler,
         );
 
         // Pre-create common meshes
@@ -771,6 +853,18 @@ impl AutoRenderState {
             &prefilter_map,
         );
 
+        // Create fog buffer and bind group (group 6)
+        // Default fog settings (disabled)
+        let fog_uniform = FogUniform::from(&FogSettings::default());
+        let fog_buffer = context
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Fog Buffer"),
+                contents: bytemuck::cast_slice(&[fog_uniform]),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
+        let fog_bind_group = pbr_pipeline.create_fog_bind_group(&context.device, &fog_buffer);
+
         // Create post-processing pipeline with HDR + bloom
         let post_process = PostProcessPipeline::new(
             &context.device,
@@ -780,6 +874,15 @@ impl AutoRenderState {
             context.surface_format(),
         );
         log::info!("Post-processing pipeline created with bloom support");
+
+        // Create text renderer for debug overlay
+        let mut text_renderer = TextRenderer::new(
+            &context.device,
+            &context.queue,
+            context.surface_format(),
+        );
+        text_renderer.set_screen_size(context.surface_config.width, context.surface_config.height);
+        log::info!("Debug text renderer initialized");
 
         Ok(Self {
             context,
@@ -798,6 +901,8 @@ impl AutoRenderState {
             shadow_model_bind_group,
             shadow_light_view_proj: Mat4::IDENTITY,
             shadow_data_buffer,
+            contact_shadow_buffer,
+            depth_sampler,
             shadow_bind_group,
             material_texture_bind_group,
             default_white_texture,
@@ -827,14 +932,18 @@ impl AutoRenderState {
             irradiance_map,
             prefilter_map,
             ibl_bind_group,
+            fog_buffer,
+            fog_bind_group,
             post_process,
+            text_renderer,
         })
     }
 
     /// Resizes the depth texture and post-processing pipeline when window size changes.
     pub fn resize(&mut self, width: u32, height: u32) {
         self.depth_texture = create_depth_texture(&self.context.device, width, height);
-        self.post_process.resize(&self.context.device, width, height);
+        self.post_process.resize(&self.context.device, &self.context.queue, width, height);
+        self.text_renderer.set_screen_size(width, height);
     }
 
     /// Gets the GPU mesh for a given mesh source.
@@ -1374,9 +1483,20 @@ fn render_frame(world: &mut World) {
         return;
     };
 
-    // Update PBR camera uniform
+    // Get TAA jitter offset for sub-pixel sampling
+    let jitter = render_state.post_process.get_taa_jitter();
+
+    // Apply jitter to projection matrix for TAA
+    let mut jittered_projection = projection;
+    if render_state.post_process.is_taa_enabled() {
+        let width = render_state.context.surface_config.width as f32;
+        let height = render_state.context.surface_config.height as f32;
+        apply_jitter_to_projection(&mut jittered_projection, jitter, width, height);
+    }
+
+    // Update PBR camera uniform with jittered projection
     let mut camera_uniform = PbrCameraUniform::new();
-    camera_uniform.update(view_matrix, projection, camera_position);
+    camera_uniform.update(view_matrix, jittered_projection, camera_position);
     render_state.context.queue.write_buffer(
         &render_state.pbr_camera_buffer,
         0,
@@ -1402,15 +1522,27 @@ fn render_frame(world: &mut World) {
         bytemuck::cast_slice(&[shadow_data]),
     );
 
+    // Update fog uniform from scene resource (or use default if not present)
+    let fog_settings = world
+        .get_resource::<FogSettings>()
+        .cloned()
+        .unwrap_or_default();
+    let fog_uniform = FogUniform::from(&fog_settings);
+    render_state.context.queue.write_buffer(
+        &render_state.fog_buffer,
+        0,
+        bytemuck::cast_slice(&[fog_uniform]),
+    );
+
     // === SKYBOX PASS ===
     // Render skybox if present in scene (to HDR target)
     let mut is_first = true;
     if let Some(intensity) = skybox_intensity {
-        // Update skybox uniform
+        // Update skybox uniform (use jittered projection for TAA consistency)
         let mut skybox_uniform = SkyboxUniform::new();
         skybox_uniform.update(
             view_matrix,
-            projection,
+            jittered_projection,
             camera_position,
             intensity,
             false, // use procedural sky
@@ -1568,6 +1700,9 @@ fn render_frame(world: &mut World) {
             // Full IBL bind group for environment reflections (BRDF LUT + irradiance + prefilter)
             render_pass.set_bind_group(5, &render_state.ibl_bind_group, &[]);
 
+            // Fog bind group for atmospheric effects
+            render_pass.set_bind_group(6, &render_state.fog_bind_group, &[]);
+
             // Get mesh for this entity
             if let Some(gpu_mesh) = render_state.get_mesh_for_source(&entity.mesh_source) {
                 render_pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
@@ -1651,6 +1786,70 @@ fn render_frame(world: &mut World) {
         );
 
         queue.submit(std::iter::once(encoder.finish()));
+    }
+
+    // === DEBUG OVERLAY PASS ===
+    // Render debug text overlay if there are any lines to display
+    let overlay_lines: Option<Vec<String>> = world
+        .get_resource::<DebugOverlay>()
+        .filter(|d| !d.lines.is_empty())
+        .map(|d| d.lines.clone());
+
+    if let Some(lines) = overlay_lines {
+        if let Some(mut render_state) = world.get_resource_mut::<AutoRenderState>() {
+            let device = render_state.context.device.clone();
+            let queue = render_state.context.queue.clone();
+
+            // Build draw list from debug overlay lines
+            let mut draw_list = DrawList::new();
+            let font_size = 16.0;
+            let line_height = 20.0;
+            let padding = 10.0;
+
+            for (i, line) in lines.iter().enumerate() {
+                let y = padding + (i as f32) * line_height;
+                draw_list.text(
+                    line.clone(),
+                    Vec2::new(padding, y),
+                    font_size,
+                    vibe_ui::theme::Color::new(1.0, 1.0, 1.0, 1.0),
+                );
+            }
+
+            // Prepare text renderer
+            render_state.text_renderer.prepare(&device, &queue, &draw_list);
+
+            // Create render pass for overlay
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("Debug Overlay Encoder"),
+            });
+
+            {
+                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Debug Overlay Pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load, // Don't clear, just overlay
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+
+                // Render text
+                if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
+                    log::warn!("Failed to render debug overlay: {:?}", e);
+                }
+            }
+
+            queue.submit(std::iter::once(encoder.finish()));
+        }
     }
 
     output.present();

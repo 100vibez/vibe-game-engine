@@ -27,6 +27,9 @@ members = [
     "examples/scene-test",
     "examples/all-features-demo",
     "examples/shadow-demo",
+    "examples/fog-demo",
+    "examples/contact-shadows-demo",
+    "examples/taa-demo",
 ]
 
 # Workspace-wide dependency versions

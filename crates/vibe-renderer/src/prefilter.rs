@@ -151,9 +151,7 @@ impl PrefilterMap {
                 0.0
             };
 
-            // TODO: Implement GPU-based mip level generation for prefiltered environment maps
-            // generate_mip_level_gpu(device, queue, &texture, mip, mip_size, roughness);
-            let _ = (device, queue, roughness); // Silence unused warnings
+            generate_mip_level_gpu(device, queue, &texture, mip, mip_size, roughness);
         }
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -319,6 +317,248 @@ impl PrefilterMap {
     pub fn max_mip_level(&self) -> f32 {
         (self.mip_levels - 1) as f32
     }
+}
+
+/// Generates a single mip level of the prefilter map using GPU compute.
+fn generate_mip_level_gpu(
+    device: &Device,
+    queue: &Queue,
+    texture: &Texture,
+    mip: u32,
+    size: u32,
+    roughness: f32,
+) {
+    let bytes_per_pixel = 16u32;
+    let unpadded_bytes_per_row = size * bytes_per_pixel;
+    let align = 256u32;
+    let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+
+    let buffer_size = (padded_bytes_per_row * size * 6) as u64;
+    let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Prefilter Mip Storage Buffer"),
+        size: buffer_size,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+
+    let staging_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Prefilter Mip Staging Buffer"),
+        size: buffer_size,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let sample_count = if roughness < 0.1 { 512u32 } else { 256u32 };
+
+    let shader_source = format!(
+        r#"
+const PI: f32 = 3.14159265359;
+const SAMPLE_COUNT: u32 = {sample_count}u;
+const SIZE: u32 = {size}u;
+const PADDED_ROW_SIZE: u32 = {padded_bytes_per_row}u;
+const ROUGHNESS: f32 = {roughness};
+
+@group(0) @binding(0)
+var<storage, read_write> output_buffer: array<vec4<f32>>;
+
+fn radical_inverse_vdc(bits_in: u32) -> f32 {{
+    var bits = bits_in;
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return f32(bits) * 2.3283064365386963e-10;
+}}
+
+fn hammersley(i: u32, n: u32) -> vec2<f32> {{
+    return vec2<f32>(f32(i) / f32(n), radical_inverse_vdc(i));
+}}
+
+fn importance_sample_ggx(xi: vec2<f32>, roughness: f32) -> vec3<f32> {{
+    let a = roughness * roughness;
+    let phi = 2.0 * PI * xi.x;
+    let cos_theta = sqrt((1.0 - xi.y) / (1.0 + (a * a - 1.0) * xi.y));
+    let sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+    return vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+}}
+
+fn face_uv_to_direction(face: u32, u: f32, v: f32) -> vec3<f32> {{
+    let s = u * 2.0 - 1.0;
+    let t = -(v * 2.0 - 1.0);
+    var dir: vec3<f32>;
+    switch face {{
+        case 0u: {{ dir = vec3<f32>(1.0, t, -s); }}
+        case 1u: {{ dir = vec3<f32>(-1.0, t, s); }}
+        case 2u: {{ dir = vec3<f32>(s, 1.0, -t); }}
+        case 3u: {{ dir = vec3<f32>(s, -1.0, t); }}
+        case 4u: {{ dir = vec3<f32>(s, t, 1.0); }}
+        default: {{ dir = vec3<f32>(-s, t, -1.0); }}
+    }}
+    return normalize(dir);
+}}
+
+fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {{
+    let sky_zenith = vec3<f32>(0.15, 0.35, 0.65);
+    let sky_horizon = vec3<f32>(0.55, 0.75, 0.95);
+    let ground_color = vec3<f32>(0.25, 0.22, 0.20);
+    let y = direction.y;
+    if (y > 0.0) {{
+        return mix(sky_horizon, sky_zenith, sqrt(y));
+    }} else {{
+        return mix(sky_horizon, ground_color, sqrt(-y));
+    }}
+}}
+
+fn prefilter_environment(n: vec3<f32>, roughness: f32) -> vec3<f32> {{
+    let v = n;
+    var up: vec3<f32>;
+    if (abs(n.y) < 0.999) {{ up = vec3<f32>(0.0, 1.0, 0.0); }}
+    else {{ up = vec3<f32>(1.0, 0.0, 0.0); }}
+    let tangent = normalize(cross(up, n));
+    let bitangent = cross(n, tangent);
+
+    var prefiltered_color = vec3<f32>(0.0);
+    var total_weight = 0.0;
+    let effective_roughness = max(roughness, 0.001);
+
+    for (var i = 0u; i < SAMPLE_COUNT; i = i + 1u) {{
+        let xi = hammersley(i, SAMPLE_COUNT);
+        let h_tangent = importance_sample_ggx(xi, effective_roughness);
+        let h = tangent * h_tangent.x + bitangent * h_tangent.y + n * h_tangent.z;
+        let h_norm = normalize(h);
+        let l = normalize(2.0 * dot(v, h_norm) * h_norm - v);
+        let n_dot_l = max(dot(n, l), 0.0);
+        if (n_dot_l > 0.0) {{
+            prefiltered_color = prefiltered_color + sample_procedural_sky(l) * n_dot_l;
+            total_weight = total_weight + n_dot_l;
+        }}
+    }}
+    if (total_weight > 0.0) {{ return prefiltered_color / total_weight; }}
+    else {{ return sample_procedural_sky(n); }}
+}}
+
+@compute @workgroup_size(8, 8, 1)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
+    let face = global_id.z;
+    if (global_id.x >= SIZE || global_id.y >= SIZE || face >= 6u) {{ return; }}
+    let u = (f32(global_id.x) + 0.5) / f32(SIZE);
+    let v = (f32(global_id.y) + 0.5) / f32(SIZE);
+    let n = face_uv_to_direction(face, u, v);
+    let prefiltered = prefilter_environment(n, ROUGHNESS);
+    let padded_row_elements = PADDED_ROW_SIZE / 16u;
+    let idx = face * SIZE * padded_row_elements + global_id.y * padded_row_elements + global_id.x;
+    output_buffer[idx] = vec4<f32>(prefiltered, 1.0);
+}}
+"#,
+        sample_count = sample_count,
+        size = size,
+        padded_bytes_per_row = padded_bytes_per_row,
+        roughness = roughness
+    );
+
+    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Prefilter Mip Compute"),
+        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+    });
+
+    let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Prefilter Compute BGL"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: false },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Prefilter Compute BG"),
+        layout: &bind_group_layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: storage_buffer.as_entire_binding(),
+        }],
+    });
+
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Prefilter Compute PL"),
+        bind_group_layouts: &[&bind_group_layout],
+        immediate_size: 0,
+    });
+
+    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("Prefilter Compute"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("main"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("Prefilter Encoder"),
+    });
+
+    {
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("Prefilter Pass"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &bind_group, &[]);
+        pass.dispatch_workgroups((size + 7) / 8, (size + 7) / 8, 6);
+    }
+
+    encoder.copy_buffer_to_buffer(&storage_buffer, 0, &staging_buffer, 0, buffer_size);
+    queue.submit(std::iter::once(encoder.finish()));
+
+    let buffer_slice = staging_buffer.slice(..);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    buffer_slice.map_async(wgpu::MapMode::Read, move |r| { sender.send(r).unwrap(); });
+    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    receiver.recv().unwrap().unwrap();
+
+    let data = buffer_slice.get_mapped_range();
+    let f32_data: &[[f32; 4]] = bytemuck::cast_slice(&data);
+    let padded_row_elements = padded_bytes_per_row as usize / 16;
+    let face_stride = size as usize * padded_row_elements;
+
+    for face_index in 0..6usize {
+        let mut f16_data = Vec::with_capacity((size * size * 4) as usize);
+        for y in 0..size as usize {
+            for x in 0..size as usize {
+                let idx = face_index * face_stride + y * padded_row_elements + x;
+                f16_data.push(f32_to_f16(f32_data[idx][0]));
+                f16_data.push(f32_to_f16(f32_data[idx][1]));
+                f16_data.push(f32_to_f16(f32_data[idx][2]));
+                f16_data.push(f32_to_f16(f32_data[idx][3]));
+            }
+        }
+
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: mip,
+                origin: wgpu::Origin3d { x: 0, y: 0, z: face_index as u32 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytemuck::cast_slice(&f16_data),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(size * 8),
+                rows_per_image: Some(size),
+            },
+            wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+        );
+    }
+
+    drop(data);
+    staging_buffer.unmap();
 }
 
 /// Represents source cubemap data for CPU-based filtering.

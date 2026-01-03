@@ -109,9 +109,22 @@ struct ShadowData {
     _padding1: f32,
 }
 
+// Contact shadow parameters for fine shadow detail
+struct ContactShadowParams {
+    max_distance: f32,      // Max ray distance in world units (default: 0.5m)
+    thickness: f32,         // Object thickness assumption (default: 0.1m)
+    steps: u32,             // Ray march steps (8-16)
+    intensity: f32,         // Shadow intensity (0.0-1.0)
+    enabled: u32,           // 1 = enabled, 0 = disabled
+    _padding: vec3<f32>,    // Padding for vec4 alignment
+}
+
 @group(3) @binding(0) var shadow_texture: texture_depth_2d;
 @group(3) @binding(1) var shadow_sampler: sampler_comparison;
 @group(3) @binding(2) var<uniform> shadow_data: ShadowData;
+@group(3) @binding(3) var<uniform> contact_shadow: ContactShadowParams;
+@group(3) @binding(4) var depth_texture: texture_depth_2d;
+@group(3) @binding(5) var depth_sampler: sampler;
 
 // Group 4: Material textures
 // These are always bound (using fallback textures when material has none)
@@ -130,6 +143,18 @@ struct ShadowData {
 @group(5) @binding(2) var irradiance_map: texture_cube<f32>;
 @group(5) @binding(3) var ibl_sampler: sampler;
 @group(5) @binding(4) var prefilter_map: texture_cube<f32>;
+
+// Group 6: Fog parameters
+struct FogParams {
+    // color (xyz), density (w)
+    color_density: vec4<f32>,
+    // start_distance (x), end_distance (y), height_falloff (z), base_height (w)
+    distance_params: vec4<f32>,
+    // mode (x as u32), enabled (y as u32), padding (z, w)
+    mode_enabled: vec4<f32>,
+}
+
+@group(6) @binding(0) var<uniform> fog: FogParams;
 
 // ============================================================================
 // Vertex Shader
@@ -529,6 +554,85 @@ fn sample_shadow_pcf_3x3(world_pos: vec3<f32>) -> f32 {
 }
 
 // ============================================================================
+// Contact Shadow Functions
+// ============================================================================
+
+/// Project world position to screen UV and normalized depth.
+///
+/// Returns vec3 where:
+/// - xy: Screen UV coordinates [0, 1]
+/// - z: Normalized depth [0, 1]
+fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
+    let clip = camera.view_proj * vec4(world_pos, 1.0);
+    let ndc = clip.xyz / clip.w;
+    // Convert from NDC [-1, 1] to UV [0, 1] space
+    // Note: Y is flipped for texture coordinate convention
+    let uv = vec2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+    // Depth: NDC z is already in [0, 1] for WebGPU
+    return vec3(uv, ndc.z * 0.5 + 0.5);
+}
+
+/// Ray march from fragment position toward light to detect contact shadows.
+///
+/// Contact shadows provide fine shadow detail that traditional shadow maps miss,
+/// particularly where objects are close together.
+///
+/// world_pos: Fragment world-space position
+/// light_dir: Normalized direction toward the light
+///
+/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
+fn contact_shadow_ray_march(
+    world_pos: vec3<f32>,
+    light_dir: vec3<f32>,
+) -> f32 {
+    // Early out if contact shadows are disabled
+    if contact_shadow.enabled == 0u {
+        return 1.0;
+    }
+
+    let step_size = contact_shadow.max_distance / f32(contact_shadow.steps);
+    var occlusion = 0.0;
+
+    // Ray march toward the light
+    for (var i = 1u; i <= contact_shadow.steps; i++) {
+        // Step along light direction
+        let ray_pos = world_pos + light_dir * (f32(i) * step_size);
+
+        // Project ray position to screen space
+        let screen = project_to_screen(ray_pos);
+
+        // Check if outside screen bounds - skip this sample
+        if screen.x < 0.0 || screen.x > 1.0 || screen.y < 0.0 || screen.y > 1.0 {
+            continue;
+        }
+
+        // Skip samples behind near plane or beyond far plane
+        if screen.z < 0.0 || screen.z > 1.0 {
+            continue;
+        }
+
+        // Sample the depth buffer at this screen position
+        let sampled_depth = textureSample(depth_texture, depth_sampler, screen.xy);
+
+        // Calculate depth difference
+        // Positive = ray is behind scene geometry
+        let depth_diff = screen.z - sampled_depth;
+
+        // Check if ray is behind scene geometry but not too far behind
+        // (within the thickness threshold)
+        if depth_diff > 0.0 && depth_diff < contact_shadow.thickness {
+            // We hit something - calculate occlusion with distance-based fade
+            // Closer hits (early steps) contribute more to shadow
+            let fade = 1.0 - (f32(i) / f32(contact_shadow.steps));
+            occlusion = max(occlusion, fade);
+        }
+    }
+
+    // Return shadow factor: 1.0 = fully lit, lower = more shadowed
+    return 1.0 - (occlusion * contact_shadow.intensity);
+}
+
+// ============================================================================
 // Skybox/IBL Sampling Functions
 // ============================================================================
 
@@ -701,6 +805,113 @@ fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
 // }
 
 // ============================================================================
+// Fog Calculation Functions
+// ============================================================================
+
+/// Extracts fog mode from the uniform (stored as f32 bit pattern).
+/// Returns: 0 = linear, 1 = exponential, 2 = exponential squared
+fn get_fog_mode() -> u32 {
+    return bitcast<u32>(fog.mode_enabled.x);
+}
+
+/// Checks if fog is enabled.
+fn is_fog_enabled() -> bool {
+    return bitcast<u32>(fog.mode_enabled.y) == 1u;
+}
+
+/// Calculates the distance-based fog factor.
+///
+/// distance: Distance from camera to fragment
+/// Returns: Fog factor (0.0 = fully fogged, 1.0 = no fog)
+fn calculate_fog_factor(distance: f32) -> f32 {
+    let mode = get_fog_mode();
+    let density = fog.color_density.w;
+    let start = fog.distance_params.x;
+    let end = fog.distance_params.y;
+
+    switch mode {
+        case 0u: {
+            // Linear fog: smooth transition between start and end
+            return clamp((end - distance) / (end - start), 0.0, 1.0);
+        }
+        case 1u: {
+            // Exponential fog
+            return exp(-density * distance);
+        }
+        case 2u: {
+            // Exponential squared fog (more aggressive falloff)
+            let d = density * distance;
+            return exp(-d * d);
+        }
+        default: {
+            return 1.0;
+        }
+    }
+}
+
+/// Calculates the height-based fog factor.
+///
+/// Height fog makes fog denser near the ground and thinner at higher altitudes.
+/// This creates realistic valley fog or ground mist effects.
+///
+/// world_pos: World-space position of the fragment
+/// Returns: Height fog multiplier (0.0 = full height fog effect, 1.0 = no height effect)
+fn calculate_height_fog(world_pos: vec3<f32>) -> f32 {
+    let height_falloff = fog.distance_params.z;
+    let base_height = fog.distance_params.w;
+
+    // If height falloff is zero or negative, skip height fog
+    if height_falloff <= 0.0 {
+        return 1.0;
+    }
+
+    let height_diff = world_pos.y - base_height;
+    if height_diff > 0.0 {
+        // Above base height: fog diminishes with altitude
+        return exp(-height_falloff * height_diff);
+    }
+    // At or below base height: full fog effect
+    return 1.0;
+}
+
+/// Applies fog to a color based on world position and camera position.
+///
+/// This function combines distance fog and height fog to create atmospheric effects.
+/// The fog is applied in linear HDR space before tonemapping.
+///
+/// color: The input color (after lighting calculations)
+/// world_pos: World-space position of the fragment
+/// camera_pos: World-space camera position
+/// Returns: Color with fog applied
+fn apply_fog(color: vec3<f32>, world_pos: vec3<f32>, camera_pos: vec3<f32>) -> vec3<f32> {
+    // Early out if fog is disabled
+    if !is_fog_enabled() {
+        return color;
+    }
+
+    // Calculate distance from camera to fragment
+    let distance = length(world_pos - camera_pos);
+
+    // Calculate distance-based fog factor
+    let distance_fog = calculate_fog_factor(distance);
+
+    // Calculate height-based fog factor
+    let height_fog = calculate_height_fog(world_pos);
+
+    // Combine distance and height fog
+    // Height fog reduces the distance fog effect at higher altitudes
+    let fog_factor = 1.0 - (1.0 - distance_fog) * height_fog;
+
+    // Get fog color from uniform
+    let fog_color = fog.color_density.xyz;
+
+    // Mix between fog color and scene color
+    // fog_factor = 1.0 means no fog (original color)
+    // fog_factor = 0.0 means full fog (fog color)
+    return mix(fog_color, color, fog_factor);
+}
+
+// ============================================================================
 // Lighting Calculation Functions
 // ============================================================================
 
@@ -754,9 +965,11 @@ fn calculate_brdf(
 }
 
 /// Calculate contribution from directional lights
+/// world_pos: Fragment world-space position (for contact shadows)
 /// shadow_factor: Shadow attenuation (0.0 = fully shadowed, 1.0 = fully lit)
 ///                Applied to the first directional light (primary shadow caster)
 fn calculate_directional_lights(
+    world_pos: vec3<f32>,
     N: vec3<f32>,
     V: vec3<f32>,
     albedo: vec3<f32>,
@@ -779,7 +992,11 @@ fn calculate_directional_lights(
 
         // Apply shadow only to the first directional light (primary sun/shadow caster)
         if i == 0u {
-            contribution = contribution * shadow_factor;
+            // Combine shadow map factor with contact shadows
+            // Take the darker shadow (minimum value) for combined effect
+            let contact = contact_shadow_ray_march(world_pos, L);
+            let combined_shadow = min(shadow_factor, contact);
+            contribution = contribution * combined_shadow;
         }
 
         result = result + contribution;
@@ -994,8 +1211,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Accumulate lighting contributions
     var Lo = vec3<f32>(0.0);
 
-    // Directional lights (with shadow applied to primary light)
-    Lo = Lo + calculate_directional_lights(N, V, albedo, metallic, roughness, F0, shadow_factor);
+    // Directional lights (with shadow and contact shadow applied to primary light)
+    Lo = Lo + calculate_directional_lights(in.world_position, N, V, albedo, metallic, roughness, F0, shadow_factor);
 
     // Point lights
     Lo = Lo + calculate_point_lights(in.world_position, N, V, albedo, metallic, roughness, F0);
@@ -1020,7 +1237,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Final color: direct lighting + ambient + IBL + emissive
     // Output raw linear HDR values - tonemapping and gamma are handled by post-processing
-    let color = ambient + Lo + ibl_specular + ibl_diffuse + emissive;
+    var final_color = ambient + Lo + ibl_specular + ibl_diffuse + emissive;
 
-    return vec4<f32>(color, alpha);
+    // Apply fog BEFORE tonemapping (in linear HDR space)
+    // Note: Fog is applied after all lighting to correctly fade distant objects
+    final_color = apply_fog(final_color, in.world_position, camera.camera_position);
+
+    return vec4<f32>(final_color, alpha);
 }

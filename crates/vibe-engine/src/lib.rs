@@ -42,7 +42,7 @@ mod convenience;
 pub use convenience::DefaultPlugins;
 
 // Auto-render system for scene-driven games
-mod auto_render;
+pub mod auto_render;
 
 // Game builder for scene-driven development
 mod game;

@@ -36,6 +36,7 @@ use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureFormat, Textur
 use crate::bloom::{BloomPipeline, BloomSettings};
 use crate::fxaa::{FxaaPipeline, FxaaQuality, FxaaSettings};
 use crate::hdr_target::HdrRenderTarget;
+use crate::taa::{TaaPipeline, TaaSettings};
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
 /// Post-processing settings.
@@ -61,6 +62,10 @@ pub struct PostProcessSettings {
     pub bloom_intensity: f32,
     /// Bloom threshold - only pixels brighter than this create bloom.
     pub bloom_threshold: f32,
+    /// Whether TAA (Temporal Anti-Aliasing) is enabled.
+    pub taa_enabled: bool,
+    /// TAA settings.
+    pub taa_settings: TaaSettings,
     /// Whether FXAA anti-aliasing is enabled.
     pub fxaa_enabled: bool,
     /// FXAA quality preset.
@@ -77,6 +82,8 @@ impl Default for PostProcessSettings {
             bloom_enabled: true,
             bloom_intensity: 0.3,
             bloom_threshold: 1.0,
+            taa_enabled: false, // Disabled by default as it requires motion vectors
+            taa_settings: TaaSettings::default(),
             fxaa_enabled: true,
             fxaa_quality: FxaaQuality::Medium,
         }
@@ -95,7 +102,9 @@ impl PostProcessSettings {
             bloom_enabled: true,
             bloom_intensity: 0.8,
             bloom_threshold: 1.0,
-            fxaa_enabled: true,
+            taa_enabled: true,
+            taa_settings: TaaSettings::quality(),
+            fxaa_enabled: false, // TAA replaces FXAA
             fxaa_quality: FxaaQuality::High,
         }
     }
@@ -111,6 +120,8 @@ impl PostProcessSettings {
             bloom_enabled: true,
             bloom_intensity: 1.2,
             bloom_threshold: 0.8,
+            taa_enabled: false,
+            taa_settings: TaaSettings::default(),
             fxaa_enabled: true,
             fxaa_quality: FxaaQuality::Medium,
         }
@@ -127,6 +138,8 @@ impl PostProcessSettings {
             bloom_enabled: false,
             bloom_intensity: 0.0,
             bloom_threshold: 1.0,
+            taa_enabled: false,
+            taa_settings: TaaSettings::disabled(),
             fxaa_enabled: false,
             fxaa_quality: FxaaQuality::Low,
         }
@@ -178,6 +191,22 @@ impl PostProcessSettings {
     #[must_use]
     pub fn with_bloom_threshold(mut self, threshold: f32) -> Self {
         self.bloom_threshold = threshold;
+        self
+    }
+
+    /// Enables or disables TAA (Temporal Anti-Aliasing).
+    #[must_use]
+    pub fn with_taa(mut self, enabled: bool) -> Self {
+        self.taa_enabled = enabled;
+        self.taa_settings.enabled = enabled;
+        self
+    }
+
+    /// Sets the TAA settings.
+    #[must_use]
+    pub fn with_taa_settings(mut self, settings: TaaSettings) -> Self {
+        self.taa_settings = settings;
+        self.taa_enabled = settings.enabled;
         self
     }
 
@@ -249,6 +278,8 @@ impl PostProcessSettings {
 pub struct PostProcessPipeline {
     /// The HDR render target.
     hdr_target: HdrRenderTarget,
+    /// TAA (Temporal Anti-Aliasing) pipeline.
+    taa_pipeline: TaaPipeline,
     /// Bloom post-processing pipeline.
     bloom_pipeline: BloomPipeline,
     /// Tone mapping pipeline.
@@ -301,7 +332,7 @@ impl PostProcessPipeline {
     /// ```
     pub fn new(
         device: &Device,
-        _queue: &Queue,
+        queue: &Queue,
         width: u32,
         height: u32,
         output_format: TextureFormat,
@@ -310,6 +341,9 @@ impl PostProcessPipeline {
 
         // Create HDR target
         let hdr_target = HdrRenderTarget::new(device, width, height);
+
+        // Create TAA pipeline
+        let taa_pipeline = TaaPipeline::new(device, queue, width, height, &settings.taa_settings);
 
         // Create bloom pipeline with settings from post-process settings
         let bloom_settings = BloomSettings {
@@ -336,6 +370,7 @@ impl PostProcessPipeline {
 
         Self {
             hdr_target,
+            taa_pipeline,
             bloom_pipeline,
             tonemapping_pipeline,
             tonemapping_buffer,
@@ -401,9 +436,10 @@ impl PostProcessPipeline {
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
+    /// * `queue` - The WebGPU queue (for initializing TAA textures)
     /// * `width` - New width in pixels
     /// * `height` - New height in pixels
-    pub fn resize(&mut self, device: &Device, width: u32, height: u32) {
+    pub fn resize(&mut self, device: &Device, queue: &Queue, width: u32, height: u32) {
         if width == 0 || height == 0 {
             return;
         }
@@ -417,6 +453,9 @@ impl PostProcessPipeline {
 
         // Resize HDR target
         self.hdr_target.resize(device, width, height);
+
+        // Resize TAA pipeline
+        self.taa_pipeline.resize(device, queue, width, height);
 
         // Resize bloom pipeline
         self.bloom_pipeline.resize(device, width, height);
@@ -474,7 +513,7 @@ impl PostProcessPipeline {
     /// Applies post-processing effects and renders to the output.
     ///
     /// This should be called after scene rendering is complete.
-    /// It applies bloom and tone mapping to convert the HDR content to LDR.
+    /// The pipeline flow is: HDR -> TAA -> Bloom -> Tonemapping -> FXAA -> Output
     ///
     /// # Arguments
     ///
@@ -496,13 +535,62 @@ impl PostProcessPipeline {
         encoder: &mut CommandEncoder,
         output_view: &TextureView,
     ) {
-        // Run bloom pass on HDR content and get result view
-        let bloom_view = self.bloom_pipeline.render(device, encoder, queue, &self.hdr_target.view);
+        self.apply_with_motion_vectors(device, queue, encoder, output_view, None);
+    }
+
+    /// Applies post-processing effects with explicit motion vectors for TAA.
+    ///
+    /// This method allows providing external motion vectors for TAA.
+    /// The pipeline flow is: HDR -> TAA -> Bloom -> Tonemapping -> FXAA -> Output
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The WebGPU device
+    /// * `queue` - The WebGPU queue
+    /// * `encoder` - The command encoder
+    /// * `output_view` - The output texture view (typically swapchain)
+    /// * `motion_vectors` - Optional motion vectors texture view for TAA
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// // After scene rendering with motion vectors
+    /// pipeline.apply_with_motion_vectors(
+    ///     &device, &queue, &mut encoder, &swapchain_view, Some(&motion_view)
+    /// );
+    /// ```
+    pub fn apply_with_motion_vectors(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        output_view: &TextureView,
+        motion_vectors: Option<&TextureView>,
+    ) {
+        // Determine the HDR source for bloom (may be TAA output or raw HDR)
+        let hdr_source: &TextureView;
+
+        // Apply TAA if enabled
+        if self.settings.taa_enabled {
+            // TAA operates in HDR space before bloom
+            hdr_source = self.taa_pipeline.render(
+                device,
+                encoder,
+                queue,
+                &self.hdr_target.view,
+                motion_vectors,
+            );
+        } else {
+            hdr_source = &self.hdr_target.view;
+        }
+
+        // Run bloom pass on HDR content (TAA output if enabled)
+        let bloom_view = self.bloom_pipeline.render(device, encoder, queue, hdr_source);
 
         // Create bind group with HDR + bloom textures
         let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(
             device,
-            &self.hdr_target.view,
+            hdr_source,
             bloom_view,
             &self.tonemapping_buffer,
         );
@@ -616,6 +704,63 @@ impl PostProcessPipeline {
         self.settings.fxaa_quality = quality;
         self.fxaa_pipeline.update_settings(FxaaSettings::with_quality(quality));
     }
+
+    /// Sets TAA enabled state.
+    pub fn set_taa_enabled(&mut self, enabled: bool) {
+        self.settings.taa_enabled = enabled;
+        self.settings.taa_settings.enabled = enabled;
+        self.taa_pipeline.update_settings(self.settings.taa_settings);
+    }
+
+    /// Sets TAA settings.
+    pub fn set_taa_settings(&mut self, settings: TaaSettings) {
+        self.settings.taa_settings = settings;
+        self.settings.taa_enabled = settings.enabled;
+        self.taa_pipeline.update_settings(settings);
+    }
+
+    /// Returns the current jitter offset for TAA.
+    ///
+    /// Call this at the start of each frame before rendering the scene.
+    /// Apply this offset to the camera projection matrix for sub-pixel jittering.
+    ///
+    /// # Returns
+    ///
+    /// A 2D jitter offset in pixels (range [-0.5, 0.5]).
+    #[must_use]
+    pub fn get_taa_jitter(&self) -> [f32; 2] {
+        if self.settings.taa_enabled {
+            self.taa_pipeline.get_current_jitter()
+        } else {
+            [0.0, 0.0]
+        }
+    }
+
+    /// Returns a reference to the TAA pipeline.
+    ///
+    /// Use this to access TAA-specific functionality like motion vector texture.
+    #[must_use]
+    pub fn taa_pipeline(&self) -> &TaaPipeline {
+        &self.taa_pipeline
+    }
+
+    /// Returns a mutable reference to the TAA pipeline.
+    #[must_use]
+    pub fn taa_pipeline_mut(&mut self) -> &mut TaaPipeline {
+        &mut self.taa_pipeline
+    }
+
+    /// Returns whether TAA is enabled.
+    #[must_use]
+    pub fn is_taa_enabled(&self) -> bool {
+        self.settings.taa_enabled
+    }
+
+    /// Returns whether FXAA is enabled.
+    #[must_use]
+    pub fn is_fxaa_enabled(&self) -> bool {
+        self.settings.fxaa_enabled
+    }
 }
 
 /// Creates an intermediate LDR texture for FXAA input.
@@ -659,6 +804,7 @@ mod tests {
         assert!(settings.bloom_enabled);
         assert_eq!(settings.bloom_intensity, 0.3);
         assert_eq!(settings.bloom_threshold, 1.0);
+        assert!(!settings.taa_enabled); // Disabled by default
         assert!(settings.fxaa_enabled);
         assert_eq!(settings.fxaa_quality, FxaaQuality::Medium);
     }
@@ -667,17 +813,20 @@ mod tests {
     fn test_post_process_settings_presets() {
         let cinematic = PostProcessSettings::cinematic();
         assert!(matches!(cinematic.tonemapping, ToneMappingMode::ACES));
-        assert!(cinematic.fxaa_enabled);
+        assert!(cinematic.taa_enabled); // TAA enabled for cinematic
+        assert!(!cinematic.fxaa_enabled); // FXAA disabled when TAA is enabled
         assert_eq!(cinematic.fxaa_quality, FxaaQuality::High);
 
         let vibrant = PostProcessSettings::vibrant();
         assert!(matches!(vibrant.tonemapping, ToneMappingMode::Reinhard));
         assert_eq!(vibrant.exposure, 1.2);
+        assert!(!vibrant.taa_enabled);
         assert!(vibrant.fxaa_enabled);
 
         let debug = PostProcessSettings::debug();
         assert!(matches!(debug.tonemapping, ToneMappingMode::Linear));
         assert_eq!(debug.gamma, 1.0);
+        assert!(!debug.taa_enabled);
         assert!(!debug.fxaa_enabled);
     }
 
