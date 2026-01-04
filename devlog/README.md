@@ -23,13 +23,13 @@ Development coordination documents for the Vibe Game Engine project.
 ```
 devlog/
 ├── README.md           # This file
-├── code-quality.md     # Code style guidelines
 │
 ├── status/             # Current state (what IS)
 │   ├── rendering.md    # Rendering capabilities
 │   ├── editor.md       # Editor features
 │   ├── ui.md           # UI framework widgets
-│   └── ui-docking.md   # Docking system status
+│   ├── ui-docking.md   # Docking system status
+│   └── code-health.md  # Code quality metrics
 │
 ├── roadmap/            # Future plans (what WILL BE)
 │   ├── rendering.md    # AAA rendering phases
@@ -64,7 +64,8 @@ devlog/
 
 ### Reference
 - [Changelog](../CHANGELOG.md) - Timeline of major changes
-- [Code Quality](code-quality.md) - Style guidelines
+- [Contributing](../CONTRIBUTING.md) - Code style and development process
+- [Code Health](status/code-health.md) - Current code metrics
 
 ---
 
