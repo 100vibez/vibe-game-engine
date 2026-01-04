@@ -1,357 +1,110 @@
-# CLAUDE.md - Vibe Game Engine Development Guidelines
+# CLAUDE.md - Agent Instructions
 
-This document defines conventions and rules that ALL agents working on this project must follow.
-
----
-
-## Project Overview
-
-**Vibe** is a Rust-based 3D game engine targeting WebGPU with cross-platform support (desktop, web, mobile). It uses an ECS architecture via `bevy_ecs`.
-
-### Key Documents
-
-- `SPECS.md` - Technical specifications and architecture
-- `ROADMAP.md` - Implementation phases and tasks
-- `PROGRESS.md` - Current implementation status (keep updated!)
+Rules for AI agents working on the Vibe Game Engine.
 
 ---
 
-## Code Conventions
+## Reference Documents
 
-### Rust Style
+| Document | Purpose |
+|----------|---------|
+| `CONTRIBUTING.md` | Code style, quality gates, CI requirements |
+| `GIT_WORKFLOW.md` | Branching strategy, worktrees, merge process |
+| `devlog/README.md` | Current status, roadmaps, task tracking |
 
-- Follow standard Rust conventions (rustfmt defaults)
-- Use `snake_case` for functions, variables, modules
-- Use `PascalCase` for types, traits, enums
-- Use `SCREAMING_SNAKE_CASE` for constants
-- Maximum line length: 100 characters
-- Use `//!` for module-level docs, `///` for item docs
+**Read these before starting work.**
 
-### Error Handling
+---
 
-- Use `thiserror` for defining error types
-- Use `Result<T, E>` for fallible operations
-- Avoid `.unwrap()` in library code; use `.expect("reason")` only when panic is intentional
-- Log errors with `log` crate before propagating
+## DO
 
-### ECS Patterns
+### Git & Commits
+- Work on `develop` or feature branches (never `main`)
+- Commit frequently with clear messages: `type(scope): description`
+- Push before context ends to preserve work
+- Run before committing: `cargo fmt && cargo clippy --all-targets && cargo test`
 
-```rust
-// Components: simple data structs with serialization
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Transform {
-    pub position: Vec3,
-    pub rotation: Quat,
-    pub scale: Vec3,
-}
+### Code Quality
+- Keep files < 500 lines, functions < 50 lines, nesting <= 4 levels
+- Use `.expect("reason")` or `?` instead of `.unwrap()`
+- Use early returns to reduce nesting
+- Add doc comments to public APIs
 
-// Resources: shared singleton data
-#[derive(Resource, Default)]
-pub struct Time {
-    pub delta: Duration,
-    pub elapsed: Duration,
-}
+### Task Management
+- Check `devlog/status/` before starting work
+- Update status files as you work
+- Stay within your assigned scope
 
-// Systems: functions that operate on queries
-pub fn update_transforms(
-    mut query: Query<(&mut GlobalTransform, &Transform, Option<&Parent>)>,
-) {
-    // implementation
-}
+---
+
+## DO NOT
+
+### Git & Commits
+- **NEVER** commit directly to `main`
+- **NEVER** add Claude/AI attribution to commit messages
+- **NEVER** merge to `develop` without PR review
+- **NEVER** use `git push --force` without explicit permission
+
+### Code Quality
+- **NEVER** use bare `.unwrap()` in library code
+- **NEVER** leave `TODO` or `FIXME` without explanation
+- **NEVER** add unused dependencies or dead code
+- **NEVER** skip `cargo fmt` or ignore clippy warnings
+
+### Scope
+- **NEVER** modify files outside your assigned task
+- **NEVER** make "improvements" not requested
+- **NEVER** refactor unrelated code while fixing bugs
+
+---
+
+## Commit Message Format
+
+```
+type(scope): description
+
+Types: feat, fix, refactor, docs, test, chore
 ```
 
-### Serialization Patterns
+Examples:
+- `feat(renderer): add contact shadows`
+- `fix(ui): prevent panel resize flicker`
+- `docs(readme): update build instructions`
 
-All components that need to be saved in scenes must derive `Serialize` and `Deserialize`:
+---
 
-```rust
-use serde::{Serialize, Deserialize};
+## Quick Commands
 
-// Serializable component
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]  // Use Default impl for missing fields
-pub struct Material {
-    pub color: Vec4,
-    pub metallic: f32,
-    pub roughness: f32,
-}
+```bash
+# Before committing
+cargo fmt --all
+cargo clippy --all-targets
+cargo test
 
-// Runtime-only components (not serialized)
-#[derive(Component, Debug, Clone)]
-pub struct GlobalTransform {
-    pub matrix: Mat4,  // Computed at runtime
-}
+# Check current branch
+git branch --show-current
 
-// Persistent entity ID (serializable)
-#[derive(Component, Serialize, Deserialize)]
-pub struct EntityId(pub Uuid);
-
-// Runtime entity reference (not serializable)
-#[derive(Component)]
-pub struct Parent(pub Entity);
-```
-
-### File Organization
-
-Each crate should have:
-```
-crates/vibe-{name}/
-├── Cargo.toml
-├── src/
-│   ├── lib.rs          # Public API exports
-│   ├── components.rs   # ECS components (if any)
-│   ├── resources.rs    # ECS resources (if any)
-│   ├── systems.rs      # ECS systems (if any)
-│   └── ...             # Feature-specific modules
+# Push new branch
+git push -u origin $(git branch --show-current)
 ```
 
 ---
 
-## Crate Dependencies
-
-### Internal Dependencies
+## Crate Structure
 
 ```
 vibe-engine (umbrella)
-├── vibe-core (foundation)
-├── vibe-renderer → vibe-core
-├── vibe-input → vibe-core
-├── vibe-physics → vibe-core
-├── vibe-audio → vibe-core
-├── vibe-assets → vibe-core
-├── vibe-scene → vibe-core, vibe-assets, vibe-renderer
-```
-
-### Version Pinning
-
-Use workspace dependencies in root `Cargo.toml`. All crates inherit versions:
-
-```toml
-# In crate Cargo.toml
-[dependencies]
-bevy_ecs.workspace = true
+├── vibe-core       # ECS, transforms, time
+├── vibe-renderer   # WebGPU, PBR, post-processing
+├── vibe-input      # Keyboard, mouse, touch
+├── vibe-physics    # Rapier3D integration
+├── vibe-audio      # Sound playback
+├── vibe-assets     # GLTF, textures
+├── vibe-scene      # Scene serialization
+├── vibe-ui         # Immediate-mode UI
+└── vibe-editor     # Visual editor
 ```
 
 ---
 
-## Git Conventions
-
-### Branch Naming
-
-- `main` - stable, always builds
-- `feat/{phase}-{feature}` - feature branches (e.g., `feat/p1-game-loop`)
-- `fix/{description}` - bug fixes
-
-### Commit Messages
-
-Format: `type(scope): description`
-
-Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
-
-**IMPORTANT**: NEVER add Claude-specific references, AI attribution, or "Generated by" lines in commit messages. Keep commits clean and professional as if written by a human developer.
-
-Examples:
-- `feat(core): implement game loop with fixed timestep`
-- `fix(renderer): correct camera aspect ratio on resize`
-- `docs(readme): add build instructions`
-
-### Before Committing
-
-1. Run `cargo fmt --all`
-2. Run `cargo clippy --all-targets`
-3. Run `cargo test --all`
-4. Ensure no warnings
-
----
-
-## Platform-Specific Code
-
-Use cfg attributes for platform differences:
-
-```rust
-#[cfg(target_arch = "wasm32")]
-pub fn init_audio() -> WebAudioContext { ... }
-
-#[cfg(not(target_arch = "wasm32"))]
-pub fn init_audio() -> RodioContext { ... }
-```
-
-Group platform code in separate modules when substantial:
-```
-src/
-├── audio/
-│   ├── mod.rs
-│   ├── native.rs   # rodio backend
-│   └── web.rs      # web audio backend
-```
-
----
-
-## Testing Conventions
-
-### Unit Tests
-
-Place in same file with `#[cfg(test)]` module:
-
-```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn transform_default_is_identity() {
-        let t = Transform::default();
-        assert_eq!(t.position, Vec3::ZERO);
-    }
-}
-```
-
-### Integration Tests
-
-Place in `tests/` directory at crate root.
-
-### Test Naming
-
-- `test_{function}_{scenario}_{expected}`
-- Example: `test_physics_step_applies_gravity_to_dynamic_body`
-
----
-
-## Documentation
-
-### Required Documentation
-
-- All public items must have doc comments
-- Include examples for complex APIs
-- Document panics, safety, and errors
-
-### Example Doc Comment
-
-```rust
-/// Spawns a new entity with the given components.
-///
-/// # Arguments
-///
-/// * `transform` - Initial position, rotation, and scale
-/// * `mesh` - Handle to mesh asset
-///
-/// # Returns
-///
-/// The `Entity` ID of the spawned entity.
-///
-/// # Example
-///
-/// ```
-/// let entity = world.spawn_entity(Transform::default(), mesh_handle);
-/// ```
-pub fn spawn_entity(&mut self, transform: Transform, mesh: Handle<Mesh>) -> Entity {
-    // ...
-}
-```
-
----
-
-## Performance Guidelines
-
-- Avoid allocations in hot paths (per-frame code)
-- Use `Vec::with_capacity()` when size is known
-- Prefer iterators over indexed loops
-- Profile before optimizing
-
----
-
-## Agent Coordination
-
-### When Working in Parallel
-
-1. **Claim your scope**: Only modify files within your assigned module/crate
-2. **Read PROGRESS.md first**: Check current status before starting
-3. **Update PROGRESS.md**: Mark tasks as in-progress and completed
-4. **Don't duplicate work**: Check if another agent is working on related code
-
-### Handoff Protocol
-
-When completing a task:
-1. Ensure code compiles: `cargo build`
-2. Run tests: `cargo test`
-3. Update PROGRESS.md with completion status
-4. Note any blockers or dependencies for next phase
-
----
-
-## Quick Reference
-
-### Build Commands
-
-```bash
-# Build all crates
-cargo build --all
-
-# Build for web
-cargo build --target wasm32-unknown-unknown
-
-# Run tests
-cargo test --all
-
-# Format code
-cargo fmt --all
-
-# Lint code
-cargo clippy --all-targets
-
-# Generate docs
-cargo doc --no-deps --open
-```
-
-### Key Crate Responsibilities
-
-| Crate | Responsibility |
-|-------|----------------|
-| vibe-core | ECS, game loop, time, transforms, EntityId |
-| vibe-renderer | WebGPU, cameras, meshes, materials (all serializable) |
-| vibe-input | Keyboard, mouse, touch, gamepad |
-| vibe-physics | Collision, rigidbodies, physics sim |
-| vibe-audio | Sound playback, music |
-| vibe-assets | Loading GLTF, textures, caching, AssetPath |
-| vibe-scene | Scene serialization, SceneDocument, SceneSpawner |
-| vibe-engine | Umbrella re-export, convenience API |
-| vibe-editor | Tauri-based visual editor (planned) |
-
----
-
----
-
-## Scene Format
-
-Scenes are stored as JSON files (`.scene.json`). Key types:
-
-- `SceneDocument` - Root container with entities
-- `EntityData` - Serialized entity (id, name, transform, components)
-- `ComponentData` - JSON wrapper for any serializable component
-- `SceneSpawner` - Spawns scene into ECS world
-- `EntityIdMap` - Maps persistent UUIDs to runtime Entity handles
-
-Example scene:
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Level 1",
-  "entities": [
-    {
-      "id": "a1b2c3d4-...",
-      "name": "Player",
-      "transform": { "position": [0, 1, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
-      "components": {
-        "Mesh": { "source": { "Primitive": "Cube" } },
-        "Material": { "color": [0.2, 0.5, 1.0, 1.0] }
-      }
-    }
-  ]
-}
-```
-
----
-
-*Last Updated: December 2025 (Added serialization, scene format)*
-*Update this document when conventions change!*
+*See CONTRIBUTING.md for detailed policies.*
