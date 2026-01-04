@@ -1,6 +1,6 @@
 # Phase F: Advanced Layout (Docking Panel System)
 
-**Status:** Planning Complete
+**Status:** Phase F.3 Complete - DockContainer widget implemented
 **Priority:** High
 **Estimated Complexity:** High
 
@@ -187,47 +187,49 @@ pub struct SplitPanel {
 
 ---
 
-### Phase F.3: DockContainer Widget (Week 2)
+### Phase F.3: DockContainer Widget ✅ COMPLETE
 
 **Goal:** Main docking container that manages layout tree.
 
-#### New File: `crates/vibe-ui/src/widgets/dock_container.rs`
+**Implemented:** `crates/vibe-ui/src/widgets/dock_container.rs` (~1200 lines)
 
 ```rust
 pub struct DockContainer {
     base: WidgetBase,
     layout: DockLayout,
     panel_widgets: HashMap<PanelId, WidgetHandle>,
-    // Drag state
+    node_layouts: HashMap<Vec<bool>, NodeLayout>,
+    // Interaction state
+    dragging_splitter: Option<SplitterId>,
+    hover_splitter: Option<SplitterId>,
+    // Future: drag-drop docking
     dragging_panel: Option<PanelId>,
     drop_preview: Option<DropZone>,
-    // Configuration
-    show_drop_zones: bool,
-}
-
-pub enum DropZone {
-    Edge { side: DockSide },           // Dock to container edge
-    Split { target: PanelId, side: DockSide },  // Split existing panel
-    Tab { target: PanelId },           // Add as tab to panel
-}
-
-pub enum DockSide {
-    Left, Right, Top, Bottom, Center,
+    // Styling
+    background: Option<Color>,
+    splitter_color: Option<Color>,
+    splitter_hover_color: Option<Color>,
 }
 ```
 
-**Implementation Tasks:**
+**Completed Features:**
 
-| Task | Description |
-|------|-------------|
-| `from_layout()` | Build widget tree from DockLayout |
-| `to_layout()` | Serialize current state to DockLayout |
-| Layout rendering | Recursively render DockNode tree |
-| Drop zone detection | Hit test for valid drop locations |
-| Drop zone preview | Visual feedback during drag |
-| Panel insertion | Add panel at drop zone |
-| Panel removal | Remove panel, collapse empty nodes |
-| Tree cleanup | Remove single-child splits |
+| Feature | Status | Notes |
+|---------|--------|-------|
+| DockNode tree structure | ✅ | Split, Stack, Leaf, Empty variants |
+| DockLayout with floating panels | ✅ | Serialize/Deserialize support |
+| Recursive layout computation | ✅ | Path-based node addressing |
+| Splitter hit testing | ✅ | With margin for easier clicking |
+| Splitter drag interaction | ✅ | Real-time ratio updates |
+| Panel ID → WidgetHandle mapping | ✅ | `set_panel_widget()`, `panel_widget()` |
+| Tree manipulation | ✅ | `find_panel()`, `remove_panel()` with cleanup |
+| Child bounds for content | ✅ | `child_bounds()` for panel content |
+| Cursor icons | ✅ | Resize cursors on splitter hover |
+| Unit tests | ✅ | 33 tests covering all functionality |
+
+**Deferred to Phase F.6:**
+- Drop zone detection and visual preview
+- Drag-drop panel rearrangement
 
 ---
 
