@@ -1243,5 +1243,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Note: Fog is applied after all lighting to correctly fade distant objects
     final_color = apply_fog(final_color, in.world_position, camera.camera_position);
 
-    return vec4<f32>(final_color, alpha);
+    // Compute reflection mask for SSR composite pass
+    // Smooth surfaces (low roughness) get more SSR contribution
+    // Rough surfaces (high roughness) rely on IBL's built-in blur
+    // The mask is stored in alpha for the SSR composite pass to read
+    // Note: This replaces transparency alpha - for transparent objects,
+    // a separate render target would be needed
+    let reflection_mask = saturate(1.0 - roughness * 2.5);
+
+    return vec4<f32>(final_color, reflection_mask);
 }

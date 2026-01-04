@@ -41,6 +41,7 @@ mod prefilter;
 mod render_world;
 pub mod scene;
 mod ssao;
+mod ssr;
 mod taa;
 mod tonemapping;
 
@@ -146,6 +147,16 @@ pub use ssao::{
     generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
     DEFAULT_BLUR_RADIUS, DEFAULT_SSAO_BIAS, DEFAULT_SSAO_INTENSITY, DEFAULT_SSAO_RADIUS,
     DEFAULT_SSAO_SAMPLE_COUNT, MAX_SSAO_SAMPLES, NOISE_TEXTURE_SIZE,
+};
+
+// SSR (Screen-Space Reflections) exports
+pub use ssr::{
+    SsrCameraUniform, SsrCompositeParams, SsrCompositePipeline, SsrParams, SsrPipeline,
+    SsrSettings, DEFAULT_BINARY_SEARCH_STEPS, DEFAULT_DISTANCE_FADE_END,
+    DEFAULT_DISTANCE_FADE_START, DEFAULT_EDGE_FADE_END, DEFAULT_EDGE_FADE_START, DEFAULT_INTENSITY,
+    DEFAULT_MAX_DISTANCE, DEFAULT_MAX_STEPS, DEFAULT_RAY_BIAS, DEFAULT_STRIDE,
+    DEFAULT_STRIDE_MULTIPLIER, DEFAULT_THICKNESS, SSR_COMPOSITE_SHADER, SSR_OUTPUT_FORMAT,
+    SSR_SHADER,
 };
 
 // Contact shadows exports

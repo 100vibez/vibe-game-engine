@@ -35,7 +35,8 @@ use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureFormat, Textur
 
 use crate::bloom::{BloomPipeline, BloomSettings};
 use crate::fxaa::{FxaaPipeline, FxaaQuality, FxaaSettings};
-use crate::hdr_target::HdrRenderTarget;
+use crate::hdr_target::{HdrRenderTarget, HDR_TEXTURE_FORMAT};
+use crate::ssr::{SsrCameraUniform, SsrCompositePipeline, SsrPipeline, SsrSettings};
 use crate::taa::{TaaPipeline, TaaSettings};
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
@@ -70,6 +71,10 @@ pub struct PostProcessSettings {
     pub fxaa_enabled: bool,
     /// FXAA quality preset.
     pub fxaa_quality: FxaaQuality,
+    /// Whether SSR (Screen-Space Reflections) is enabled.
+    pub ssr_enabled: bool,
+    /// SSR settings.
+    pub ssr_settings: SsrSettings,
 }
 
 impl Default for PostProcessSettings {
@@ -86,6 +91,8 @@ impl Default for PostProcessSettings {
             taa_settings: TaaSettings::default(),
             fxaa_enabled: true,
             fxaa_quality: FxaaQuality::Medium,
+            ssr_enabled: false, // Disabled by default as it requires depth/normal buffers
+            ssr_settings: SsrSettings::default(),
         }
     }
 }
@@ -106,6 +113,8 @@ impl PostProcessSettings {
             taa_settings: TaaSettings::quality(),
             fxaa_enabled: false, // TAA replaces FXAA
             fxaa_quality: FxaaQuality::High,
+            ssr_enabled: true,
+            ssr_settings: SsrSettings::quality(),
         }
     }
 
@@ -124,6 +133,8 @@ impl PostProcessSettings {
             taa_settings: TaaSettings::default(),
             fxaa_enabled: true,
             fxaa_quality: FxaaQuality::Medium,
+            ssr_enabled: true,
+            ssr_settings: SsrSettings::performance(),
         }
     }
 
@@ -142,6 +153,8 @@ impl PostProcessSettings {
             taa_settings: TaaSettings::disabled(),
             fxaa_enabled: false,
             fxaa_quality: FxaaQuality::Low,
+            ssr_enabled: false,
+            ssr_settings: SsrSettings::disabled(),
         }
     }
 
@@ -224,6 +237,22 @@ impl PostProcessSettings {
         self
     }
 
+    /// Enables or disables SSR (Screen-Space Reflections).
+    #[must_use]
+    pub fn with_ssr(mut self, enabled: bool) -> Self {
+        self.ssr_enabled = enabled;
+        self.ssr_settings.enabled = enabled;
+        self
+    }
+
+    /// Sets the SSR settings.
+    #[must_use]
+    pub fn with_ssr_settings(mut self, settings: SsrSettings) -> Self {
+        self.ssr_settings = settings;
+        self.ssr_enabled = settings.enabled;
+        self
+    }
+
     /// Converts settings to a tone mapping uniform.
     #[must_use]
     pub fn to_uniform(&self) -> ToneMappingUniform {
@@ -288,6 +317,15 @@ pub struct PostProcessPipeline {
     tonemapping_buffer: Buffer,
     /// FXAA anti-aliasing pipeline.
     fxaa_pipeline: FxaaPipeline,
+    /// SSR (Screen-Space Reflections) pipeline.
+    ssr_pipeline: SsrPipeline,
+    /// SSR composite pipeline (blends SSR into HDR).
+    ssr_composite_pipeline: SsrCompositePipeline,
+    /// Intermediate HDR texture for SSR composite output.
+    /// This receives the HDR scene with SSR blended in, then feeds into TAA.
+    ssr_composite_texture: Texture,
+    /// View for the SSR composite output texture.
+    ssr_composite_view: TextureView,
     /// Intermediate LDR texture for FXAA input (tonemapping output).
     ldr_texture: Texture,
     /// View for the intermediate LDR texture.
@@ -365,6 +403,22 @@ impl PostProcessPipeline {
         let fxaa_settings = FxaaSettings::with_quality(settings.fxaa_quality);
         let fxaa_pipeline = FxaaPipeline::new(device, output_format, fxaa_settings);
 
+        // Create SSR pipeline
+        let ssr_pipeline = SsrPipeline::new(device, queue, width, height, &settings.ssr_settings);
+
+        // Create SSR composite pipeline
+        let ssr_composite_pipeline = SsrCompositePipeline::new(
+            device,
+            HDR_TEXTURE_FORMAT,
+            width,
+            height,
+            settings.ssr_settings.intensity,
+        );
+
+        // Create SSR composite output texture (same format as HDR target)
+        let (ssr_composite_texture, ssr_composite_view) =
+            create_ssr_composite_texture(device, width, height);
+
         // Create intermediate LDR texture for FXAA input
         let (ldr_texture, ldr_texture_view) =
             create_ldr_texture(device, width, height, output_format);
@@ -376,6 +430,10 @@ impl PostProcessPipeline {
             tonemapping_pipeline,
             tonemapping_buffer,
             fxaa_pipeline,
+            ssr_pipeline,
+            ssr_composite_pipeline,
+            ssr_composite_texture,
+            ssr_composite_view,
             ldr_texture,
             ldr_texture_view,
             settings,
@@ -460,6 +518,16 @@ impl PostProcessPipeline {
 
         // Resize bloom pipeline
         self.bloom_pipeline.resize(device, width, height);
+
+        // Resize SSR pipeline
+        self.ssr_pipeline.resize(device, width, height);
+
+        // Resize SSR composite pipeline and texture
+        self.ssr_composite_pipeline.resize(width, height);
+        let (ssr_composite_texture, ssr_composite_view) =
+            create_ssr_composite_texture(device, width, height);
+        self.ssr_composite_texture = ssr_composite_texture;
+        self.ssr_composite_view = ssr_composite_view;
 
         // Resize LDR texture for FXAA
         let (ldr_texture, ldr_texture_view) =
@@ -597,6 +665,132 @@ impl PostProcessPipeline {
         let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(
             device,
             hdr_source,
+            bloom_view,
+            &self.tonemapping_buffer,
+        );
+
+        if self.settings.fxaa_enabled {
+            // FXAA enabled: render tonemapping to intermediate LDR, then FXAA to output
+            self.tonemapping_pipeline.render(
+                encoder,
+                &tonemapping_bind_group,
+                &self.ldr_texture_view,
+            );
+
+            // Apply FXAA from intermediate LDR to final output
+            self.fxaa_pipeline.render(
+                encoder,
+                &self.ldr_texture_view,
+                output_view,
+                self.width,
+                self.height,
+                queue,
+                device,
+            );
+        } else {
+            // FXAA disabled: render tonemapping directly to output
+            self.tonemapping_pipeline
+                .render(encoder, &tonemapping_bind_group, output_view);
+        }
+    }
+
+    /// Applies post-processing with SSR enabled.
+    ///
+    /// This method runs the full pipeline with screen-space reflections.
+    /// The pipeline flow is: HDR -> SSR Compute -> SSR Composite -> TAA -> Bloom -> Tonemapping -> FXAA -> Output
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The WebGPU device
+    /// * `queue` - The WebGPU queue
+    /// * `encoder` - The command encoder
+    /// * `output_view` - The output texture view (typically swapchain)
+    /// * `depth_view` - Depth buffer texture view (for SSR ray marching)
+    /// * `normal_view` - World-space normal texture view (for SSR reflection direction)
+    /// * `camera` - Camera uniform data for SSR
+    /// * `motion_vectors` - Optional motion vectors texture view for TAA
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// // After scene rendering with GBuffer outputs
+    /// let camera_uniform = SsrCameraUniform::new(view_mat, proj_mat, cam_pos, near, far);
+    /// pipeline.apply_with_ssr(
+    ///     &device, &queue, &mut encoder, &swapchain_view,
+    ///     &depth_view, &normal_view, &camera_uniform,
+    ///     Some(&motion_view)
+    /// );
+    /// ```
+    pub fn apply_with_ssr(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        output_view: &TextureView,
+        depth_view: &TextureView,
+        normal_view: &TextureView,
+        camera: &SsrCameraUniform,
+        motion_vectors: Option<&TextureView>,
+    ) {
+        // Determine the HDR source for the pipeline
+        let hdr_source: &TextureView;
+
+        // Run SSR if enabled
+        if self.settings.ssr_enabled {
+            // SSR Compute: trace rays and produce reflection texture
+            let ssr_view = self.ssr_pipeline.render(
+                device,
+                encoder,
+                queue,
+                &self.hdr_target.view,
+                depth_view,
+                normal_view,
+                camera,
+            );
+
+            // SSR Composite: blend SSR into HDR scene
+            self.ssr_composite_pipeline.render(
+                encoder,
+                queue,
+                &self.hdr_target.view,
+                ssr_view,
+                &self.ssr_composite_view,
+                device,
+            );
+
+            // Use SSR-composited result for downstream processing
+            hdr_source = &self.ssr_composite_view;
+        } else {
+            // No SSR - use raw HDR target
+            hdr_source = &self.hdr_target.view;
+        }
+
+        // Apply TAA if enabled
+        let taa_source: &TextureView;
+        if self.settings.taa_enabled {
+            // TAA operates in HDR space after SSR
+            taa_source = self.taa_pipeline.render(
+                device,
+                encoder,
+                queue,
+                hdr_source,
+                None, // current_depth (optional for AAA-style TAA)
+                None, // current_normal (optional for AAA-style TAA)
+                motion_vectors,
+            );
+        } else {
+            taa_source = hdr_source;
+        }
+
+        // Run bloom pass on HDR content (after SSR and TAA)
+        let bloom_view = self
+            .bloom_pipeline
+            .render(device, encoder, queue, taa_source);
+
+        // Create bind group with HDR + bloom textures
+        let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(
+            device,
+            taa_source,
             bloom_view,
             &self.tonemapping_buffer,
         );
@@ -766,6 +960,80 @@ impl PostProcessPipeline {
     pub fn is_fxaa_enabled(&self) -> bool {
         self.settings.fxaa_enabled
     }
+
+    // =========================================================================
+    // SSR (Screen-Space Reflections) Methods
+    // =========================================================================
+
+    /// Sets SSR enabled state.
+    pub fn set_ssr_enabled(&mut self, enabled: bool) {
+        self.settings.ssr_enabled = enabled;
+        self.settings.ssr_settings.enabled = enabled;
+        self.ssr_pipeline
+            .update_settings(&self.settings.ssr_settings);
+    }
+
+    /// Sets SSR settings.
+    pub fn set_ssr_settings(&mut self, settings: SsrSettings) {
+        self.settings.ssr_settings = settings;
+        self.settings.ssr_enabled = settings.enabled;
+        self.ssr_pipeline.update_settings(&settings);
+        self.ssr_composite_pipeline
+            .set_intensity(settings.intensity);
+    }
+
+    /// Returns a reference to the SSR pipeline.
+    ///
+    /// Use this to access SSR-specific functionality like rendering reflections.
+    #[must_use]
+    pub fn ssr_pipeline(&self) -> &SsrPipeline {
+        &self.ssr_pipeline
+    }
+
+    /// Returns a mutable reference to the SSR pipeline.
+    #[must_use]
+    pub fn ssr_pipeline_mut(&mut self) -> &mut SsrPipeline {
+        &mut self.ssr_pipeline
+    }
+
+    /// Returns whether SSR is enabled.
+    #[must_use]
+    pub fn is_ssr_enabled(&self) -> bool {
+        self.settings.ssr_enabled
+    }
+
+    /// Returns the SSR output texture view (ray-traced reflections).
+    ///
+    /// The output format is Rgba16Float where:
+    /// - rgb = reflected color
+    /// - a = confidence (0 = no reflection, 1 = perfect hit)
+    ///
+    /// This is the raw SSR output before compositing with the scene.
+    #[must_use]
+    pub fn ssr_output_view(&self) -> &TextureView {
+        self.ssr_pipeline.output_view()
+    }
+
+    /// Returns the SSR composite output texture view.
+    ///
+    /// This is the HDR scene with SSR blended in, ready for TAA/bloom/tonemapping.
+    /// Only valid after calling `apply_with_ssr`.
+    #[must_use]
+    pub fn ssr_composite_view(&self) -> &TextureView {
+        &self.ssr_composite_view
+    }
+
+    /// Returns a reference to the SSR composite pipeline.
+    #[must_use]
+    pub fn ssr_composite_pipeline(&self) -> &SsrCompositePipeline {
+        &self.ssr_composite_pipeline
+    }
+
+    /// Returns a mutable reference to the SSR composite pipeline.
+    #[must_use]
+    pub fn ssr_composite_pipeline_mut(&mut self) -> &mut SsrCompositePipeline {
+        &mut self.ssr_composite_pipeline
+    }
 }
 
 /// Creates an intermediate LDR texture for FXAA input.
@@ -786,6 +1054,32 @@ fn create_ldr_texture(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    (texture, view)
+}
+
+/// Creates an intermediate HDR texture for SSR composite output.
+fn create_ssr_composite_texture(
+    device: &Device,
+    width: u32,
+    height: u32,
+) -> (Texture, TextureView) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("SSR Composite Output Texture"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: HDR_TEXTURE_FORMAT,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });

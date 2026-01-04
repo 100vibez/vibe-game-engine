@@ -4,7 +4,7 @@
 
 ## Status Summary
 
-The Vibe rendering engine has a **production-ready AAA foundation** with modern PBR rendering, IBL, shadows, post-processing, TAA, Fog, Contact Shadows, and now **GPU-Driven Rendering Infrastructure** (Phase 1 Foundation complete).
+The Vibe rendering engine has a **production-ready AAA foundation** with modern PBR rendering, IBL, shadows, post-processing, TAA, SSR, Fog, Contact Shadows, and now **GPU-Driven Rendering Infrastructure** (Phase 1 Foundation complete).
 
 ---
 
@@ -43,6 +43,7 @@ The Vibe rendering engine has a **production-ready AAA foundation** with modern 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | **TAA** | ✅ Complete | Halton jitter, history, neighborhood clamp |
+| **SSR** | ✅ Complete | View-space ray marching, binary search refinement |
 | SSAO | ✅ Complete | 16-64 samples |
 | Bloom | ✅ Complete | 5 mip levels |
 | Tone Mapping | ✅ Complete | 5 operators |
@@ -170,6 +171,76 @@ HDR Scene → TAA Resolve (compute) → Bloom → Tonemapping → FXAA → Outpu
 **Documentation:**
 - [TAA Implementation](../archive/taa.md) - Full architectural decisions
 - [Post-Processing Docs](../../docs/rendering/post-processing.md) - User-facing TAA guide
+
+### SSR (Screen-Space Reflections) ✅ Complete
+
+**Status:** Full implementation complete (January 2026).
+
+**Implementation:**
+- **View-space ray marching** for simpler depth/position math
+- **Binary search refinement** (4 steps) for precise hit location
+- **Linear depth comparison** with proper intersection testing
+- **Self-intersection bias** (`ray_bias` parameter) to avoid artifacts
+- **Conservative confidence** calculation with multiple fades:
+  - Edge fade (screen border)
+  - Distance fade (far rays)
+  - Grazing angle fade (unreliable reflections)
+  - Thickness fade (intersection quality)
+- **Separate composite pass** - runs after SSR compute, before TAA
+- **Reflection mask** in forward pass alpha channel for roughness-based blending
+
+**Architecture:**
+```
+Forward Pass → HDR + Depth + Reflection Mask (alpha)
+      ↓
+SSR Compute (view-space ray marching, half-res)
+      ↓
+SSR Composite (fullscreen blend pass)
+      ↓
+TAA → Bloom → Tonemap → FXAA
+```
+
+**Quality Settings:**
+```rust
+SsrSettings {
+    max_steps: 64,           // Ray march iterations
+    max_distance: 100.0,     // World units
+    stride: 0.5,             // Initial step size
+    stride_multiplier: 1.05, // Adaptive stepping
+    thickness: 0.5,          // Depth intersection tolerance
+    ray_bias: 0.05,          // Self-intersection avoidance
+    binary_search_steps: 4,  // Hit refinement iterations
+    edge_fade_start: 0.8,    // Screen edge fadeout
+    intensity: 1.0,          // Global multiplier
+}
+```
+
+**Quality Presets:**
+- `SsrSettings::default()` - Balanced quality/performance
+- `SsrSettings::quality()` - Higher step count, finer detail
+- `SsrSettings::performance()` - Fewer steps, larger stride
+
+**Files:**
+- `crates/vibe-renderer/src/ssr.rs` (~1300 lines)
+- `crates/vibe-renderer/src/shaders/ssr.wgsl` (~430 lines, compute shader)
+- `crates/vibe-renderer/src/shaders/ssr_composite.wgsl` (~120 lines, fullscreen blend)
+
+**Memory Budget (1080p, half-res):**
+| Resource | Size |
+|----------|------|
+| SSR Output (960×540, Rgba16Float) | ~4 MB |
+| SSR Composite Output (1920×1080, Rgba16Float) | ~16 MB |
+| **Total** | ~20 MB |
+
+**Usage:**
+```rust
+let camera_uniform = SsrCameraUniform::new(view, proj, position, near, far);
+post_process.apply_with_ssr(
+    &device, &queue, &mut encoder, &output_view,
+    &depth_view, &normal_view, &camera_uniform,
+    motion_vectors.as_ref()
+);
+```
 
 ### Fog System ✅
 
@@ -317,7 +388,6 @@ dir = vec2(
 
 | Feature | Impact | Effort | Dependencies |
 |---------|--------|--------|--------------|
-| SSR | High | Medium | ✅ TAA ready |
 | Volumetric Lighting | High | Medium | ✅ TAA ready |
 | Clustered Lighting | High | High | None |
 
@@ -347,11 +417,13 @@ dir = vec2(
 2. ~~Fog~~ ✅ - Quick atmospheric enhancement
 3. ~~Contact Shadows~~ ✅ - Quick visual depth improvement
 
-### Batch 2 (Ready - TAA Available)
-4. **SSR** - Needs TAA for temporal filtering (READY)
+### ✅ Batch 2 Complete (TAA Available)
+4. ~~SSR~~ ✅ - Dynamic reflections with TAA temporal stability
+
+### Batch 3 (Ready - TAA/SSR Available)
 5. **Volumetric Lighting** - Needs TAA for temporal reprojection (READY)
 
-### Batch 3 (Architecture)
+### Batch 4 (Architecture)
 6. **Clustered Lighting** - Major change, enables 1000+ lights
 7. **CSM** - Better outdoor shadows
 
@@ -383,6 +455,8 @@ dir = vec2(
 | IBL Textures | ~2 MB | |
 | Shadow Map | 16 MB | |
 | HDR Buffer (1080p) | 16 MB | |
+| SSR Output (half-res) | ~4 MB | 960×540 Rgba16Float |
+| SSR Composite | ~16 MB | 1920×1080 Rgba16Float |
 | TAA History (2x Rgba16Float) | 32 MB | |
 | TAA Depth (2x R32Float) | 16 MB | |
 | TAA Normals (2x Rgba16Float) | 32 MB | |
@@ -390,7 +464,7 @@ dir = vec2(
 | TAA Motion (Rg16Float) | 8 MB | |
 | TAA Reactive (R8Unorm) | 2 MB | |
 | Post-process | ~8 MB | |
-| **Total TAA** | **~122 MB** | At 1080p |
+| **Total (TAA + SSR)** | **~142 MB** | At 1080p |
 
 ---
 
@@ -434,26 +508,26 @@ dir = vec2(
 ### Post-Processing Pipeline
 
 ```
-HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
+HDR Scene → SSR Compute → SSR Composite → TAA Resolve → Bloom → Tonemapping → FXAA → Output
 ```
 
 ### Shader Count
 
 | Type | Count | Total Lines |
 |------|-------|-------------|
-| Vertex | 6 | ~250 |
-| Fragment | 10 | ~2500 |
-| Compute | 3 | ~400 |
+| Vertex | 7 | ~280 |
+| Fragment | 11 | ~2620 |
+| Compute | 4 | ~830 |
 
 ---
 
 ## Next Steps
 
-**Phase 1 Foundation Complete!** Next priorities:
+**Phase 2 SSR Complete!** Next priorities:
 
 1. **Migrate existing passes to Render Graph** - Apply new infrastructure
-2. **Implement CSM (Cascaded Shadow Maps)** - Phase 2, better outdoor shadows
-3. **Implement SSR** - Phase 2, dynamic reflections (TAA ready)
+2. **Implement CSM (Cascaded Shadow Maps)** - Better outdoor shadows
+3. **Implement Volumetric Lighting** - TAA ready, atmospheric effects
 4. **Implement Clustered Lighting** - Phase 3, 10,000+ lights
 
 See [Rendering Roadmap](../roadmap/rendering.md) for full plan.
