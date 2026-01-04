@@ -111,8 +111,16 @@ pub use tonemapping::{
 // TAA (Temporal Anti-Aliasing) exports
 pub use taa::{
     apply_jitter_to_projection, get_jitter_offset, halton, TaaCameraUniform, TaaParams,
-    TaaPipeline, TaaSettings, DEFAULT_FEEDBACK_FACTOR, DEFAULT_JITTER_SAMPLES,
-    DEFAULT_VELOCITY_REJECTION, TAA_SHADER,
+    TaaPipeline, TaaSettings, TAA_SHADER,
+    // AAA-style texture formats
+    texture_formats,
+    // AAA-style TAA constants
+    DEFAULT_JITTER_SAMPLES, DEFAULT_FEEDBACK_MIN, DEFAULT_FEEDBACK_MAX,
+    DEFAULT_MOTION_SENSITIVITY, DEFAULT_REACTIVE_SCALE,
+    DEFAULT_DEPTH_REJECT_REL, DEFAULT_DEPTH_REJECT_ABS, DEFAULT_NORMAL_DOT_MIN,
+    DEFAULT_LUMA_DIFF_SCALE, DEFAULT_CLIP_K, DEFAULT_CLIP_K_HIST,
+    // Legacy constants
+    DEFAULT_FEEDBACK_FACTOR, DEFAULT_VARIANCE_GAMMA,
 };
 
 // SSAO exports

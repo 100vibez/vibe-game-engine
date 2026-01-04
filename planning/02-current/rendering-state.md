@@ -1,6 +1,6 @@
 # Rendering Engine - Current State
 
-**Last Updated:** January 2, 2026
+**Last Updated:** January 4, 2026
 
 ## Status Summary
 
@@ -72,29 +72,94 @@ The Vibe rendering engine has a **production-ready AAA foundation** with modern 
 
 ## Recently Completed (January 2026)
 
-### TAA (Temporal Anti-Aliasing) ✅
+### TAA (Temporal Anti-Aliasing) ✅ AAA Complete
+
+**Status:** Full AAA-grade compute shader implementation complete (January 2026).
 
 **Implementation:**
+- **Compute shader** (8x8 workgroups) for better parallelism
 - Halton(2,3) jitter sequence (8 samples)
-- Ping-pong history buffers
-- Motion vector support (internal Rg16Float texture, initialized to zero)
-- Neighborhood clamping (AABB and variance-based)
-- Velocity-based rejection for fast-moving objects
-- Configurable feedback factor (default 0.9)
-- Quality presets: `default()`, `quality()`, `performance()`
+- Ping-pong history buffers for all temporal data
+- Closest-depth velocity selection (2x2) for edge stability
+- Depth + normal disocclusion detection
+- YCoCg variance clipping with temporal moments
+- Adaptive per-pixel feedback based on confidence
+- Reactive mask support for particles/transparents
+
+**AAA-Style Parameters:**
+```rust
+TaaSettings {
+    // Adaptive feedback
+    feedback_min: 0.05,       // Low confidence → more current
+    feedback_max: 0.95,       // High confidence → more history
+    motion_sensitivity: 0.10, // Velocity rejection
+    reactive_scale: 1.0,      // Particles/transparents
+
+    // Disocclusion detection
+    depth_reject_rel: 0.01,   // Relative depth threshold
+    depth_reject_abs: 0.001,  // Absolute depth threshold
+    normal_dot_min: 0.80,     // Normal similarity
+
+    // Variance clipping
+    clip_k: 1.25,             // Neighborhood variance
+    clip_k_hist: 1.75,        // History moments
+    luma_diff_scale: 2.0,     // Brightness sensitivity
+
+    // HDR
+    exposure_ratio: 1.0,      // History exposure compensation
+}
+```
+
+**Quality Presets:**
+- `TaaSettings::default()` - Balanced quality/performance
+- `TaaSettings::quality()` - Maximum stability
+- `TaaSettings::performance()` - Fast convergence
+- `TaaSettings::anti_ghosting()` - Aggressive rejection
+
+**GPU Compatibility (Key Architectural Decision):**
+
+WebGPU storage texture support varies by GPU. We use guaranteed formats:
+
+| Texture | Format | Storage? | Rationale |
+|---------|--------|----------|-----------|
+| Color HDR | `Rgba16Float` | ✅ Yes | Standard HDR, guaranteed storage |
+| Moments | `Rgba16Float` | ✅ Yes | Guaranteed; stores E[Y], E[Y²] in .xy |
+| Motion | `Rg16Float` | ❌ No | Written by GBuffer (render attachment) |
+| Depth | `R32Float` | ❌ No | Written by GBuffer (render attachment) |
+| Normals | `Rgba16Float` | ❌ No | Written by GBuffer (render attachment) |
+| Reactive | `R8Unorm` | ❌ No | Written by render pass |
+
+**Key Insight:** Motion vectors, depth, and normals are written by the GBuffer render pass, not compute. Only TAA outputs (color, moments) need storage binding.
+
+**Runtime Format Detection:**
+```rust
+texture_formats::supports_storage_write(&device, format) -> bool
+```
+
+**Bind Group Structure (Compute):**
+```
+Group 0 (Input):  11 bindings - textures + samplers
+Group 1 (Output): 2 bindings  - storage textures (color, moments)
+Group 2 (Params): 1 binding   - uniform buffer
+```
 
 **Bugs Fixed (January 2026):**
 1. Motion vectors texture now properly initialized to zero (added COPY_DST usage)
 2. Jitter now applied to correct projection matrix column (`cols[2]` not `cols[3]`)
+3. Moments format changed from `Rg16Float` to `Rgba16Float` for GPU compatibility
 
 **Files:**
-- `crates/vibe-renderer/src/taa.rs` (~1195 lines)
-- `crates/vibe-renderer/src/shaders/taa.wgsl` (~200 lines)
+- `crates/vibe-renderer/src/taa.rs` (~2100 lines, full AAA implementation)
+- `crates/vibe-renderer/src/shaders/taa.wgsl` (~380 lines, compute shader)
 
 **Pipeline Integration:**
 ```
-HDR Scene → TAA → Bloom → Tonemapping → FXAA → Output
+HDR Scene → TAA Resolve (compute) → Bloom → Tonemapping → FXAA → Output
 ```
+
+**Documentation:**
+- [TAA Implementation Plan](../../docs/TAA_IMPLEMENTATION_PLAN.md) - Full architectural decisions
+- [Post-Processing Docs](../../docs/rendering/post-processing.md) - User-facing TAA guide
 
 ### Fog System ✅
 
@@ -248,13 +313,19 @@ dir = vec2(
 
 ### Memory Usage
 
-| Resource | Size |
-|----------|------|
-| IBL Textures | ~2 MB |
-| Shadow Map | 16 MB |
-| HDR Buffer (1080p) | 16 MB |
-| TAA History (2x) | 16 MB |
-| Post-process | ~8 MB |
+| Resource | Size | Notes |
+|----------|------|-------|
+| IBL Textures | ~2 MB | |
+| Shadow Map | 16 MB | |
+| HDR Buffer (1080p) | 16 MB | |
+| TAA History (2x Rgba16Float) | 32 MB | |
+| TAA Depth (2x R32Float) | 16 MB | |
+| TAA Normals (2x Rgba16Float) | 32 MB | |
+| TAA Moments (2x Rgba16Float) | 32 MB | Uses .xy only; Rgba16F for GPU compat |
+| TAA Motion (Rg16Float) | 8 MB | |
+| TAA Reactive (R8Unorm) | 2 MB | |
+| Post-process | ~8 MB | |
+| **Total TAA** | **~122 MB** | At 1080p |
 
 ---
 

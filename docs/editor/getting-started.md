@@ -82,22 +82,25 @@ Press **Ctrl+S** (or **Cmd+S** on macOS) to save:
 
 ## Editor Layout
 
-The default layout consists of:
+The default layout consists of resizable panels. You can drag the splitter bars between panels to customize the layout to your preference.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                         Toolbar                               │
 ├──────────┬────────────────────────────────────┬──────────────┤
 │          │                                    │              │
-│Hierarchy │           Viewport                 │  Inspector   │
+│Hierarchy ◄──────────  Viewport  ─────────────►  Inspector   │
 │          │                                    │              │
-├──────────┤                                    │              │
-│          ├────────────────────────────────────┤              │
-│ Assets   │           Console                  │              │
-│          │                                    │              │
+├────▲─────┤                                    │              │
+│    │     ├──────────────▲─────────────────────┤              │
+│ Assets   │              │                     │              │
+│    │     │           Console                  │              │
+│    ▼     │              ▼                     │              │
 ├──────────┴────────────────────────────────────┴──────────────┤
 │                        Status Bar                             │
 └──────────────────────────────────────────────────────────────┘
+
+◄──► Drag horizontally to resize    ▲│▼ Drag vertically to resize
 ```
 
 | Panel | Purpose |
@@ -109,6 +112,8 @@ The default layout consists of:
 | **Console** | Log messages, warnings, and errors |
 | **Inspector** | Property editor for selected entity |
 | **Status Bar** | Selection info, entity count, camera position, FPS |
+
+**Tip:** The cursor changes to a resize arrow when hovering over panel splitters.
 
 ## Navigation
 

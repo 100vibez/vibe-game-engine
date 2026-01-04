@@ -10,32 +10,32 @@ This directory contains development coordination documents - a shared "mindmap" 
 
 | Area | Status | Document |
 |------|--------|----------|
-| Core Engine (ECS, transforms, time) | ✅ Completed | [completed/foundation.md](completed/foundation.md) |
-| Basic Rendering (wgpu, meshes, materials) | ✅ Completed | [completed/foundation.md](completed/foundation.md) |
-| Input System | ✅ Completed | [completed/foundation.md](completed/foundation.md) |
-| Asset Pipeline | ✅ Completed | [completed/foundation.md](completed/foundation.md) |
-| Physics (Rapier 3D) | ✅ Completed | [completed/physics.md](completed/physics.md) |
-| AAA Rendering (PBR, Shadows, Post-FX) | ✅ Completed | [completed/rendering-foundation.md](completed/rendering-foundation.md) |
-| IBL GPU Migration | ✅ Completed | [completed/ibl-gpu-migration.md](completed/ibl-gpu-migration.md) |
-| Post-Processing Pipeline | ✅ Completed | [completed/post-processing-integration.md](completed/post-processing-integration.md) |
-| TAA (Temporal Anti-Aliasing) | ✅ Completed | [current/rendering-state.md](current/rendering-state.md) |
-| Fog System | ✅ Completed | [current/rendering-state.md](current/rendering-state.md) |
-| Contact Shadows | ✅ Completed | [current/rendering-state.md](current/rendering-state.md) |
+| Core Engine (ECS, transforms, time) | ✅ Completed | [03. completed/foundation.md](03.%20completed/foundation.md) |
+| Basic Rendering (wgpu, meshes, materials) | ✅ Completed | [03. completed/foundation.md](03.%20completed/foundation.md) |
+| Input System | ✅ Completed | [03. completed/foundation.md](03.%20completed/foundation.md) |
+| Asset Pipeline | ✅ Completed | [03. completed/foundation.md](03.%20completed/foundation.md) |
+| Physics (Rapier 3D) | ✅ Completed | [03. completed/physics.md](03.%20completed/physics.md) |
+| AAA Rendering (PBR, Shadows, Post-FX) | ✅ Completed | [03. completed/rendering-foundation.md](03.%20completed/rendering-foundation.md) |
+| IBL GPU Migration | ✅ Completed | [03. completed/ibl-gpu-migration.md](03.%20completed/ibl-gpu-migration.md) |
+| Post-Processing Pipeline | ✅ Completed | [03. completed/post-processing-integration.md](03.%20completed/post-processing-integration.md) |
+| TAA (Temporal Anti-Aliasing) | 🔄 AAA Upgrade | [02. current/rendering-state.md](02.%20current/rendering-state.md) |
+| Fog System | ✅ Completed | [02. current/rendering-state.md](02.%20current/rendering-state.md) |
+| Contact Shadows | ✅ Completed | [02. current/rendering-state.md](02.%20current/rendering-state.md) |
 | TAA Demo Example | ✅ Created | `examples/taa-demo/` |
 | Fog Demo Example | ✅ Created | `examples/fog-demo/` |
 | Contact Shadows Demo | ✅ Created | `examples/contact-shadows-demo/` |
-| vibe-ui Core Widgets | ✅ Completed | [completed/editor-foundation.md](completed/editor-foundation.md) |
-| vibe-ui Menu/Popup | ✅ Completed | [current/ui-framework.md](current/ui-framework.md) |
-| Editor Undo/Redo | ✅ Completed | [current/editor.md](current/editor.md) |
-| Editor Asset Browser | ✅ Completed | [current/editor.md](current/editor.md) |
-| Editor Context Menus | ✅ Completed | [current/editor.md](current/editor.md) |
-| Editor Menu Bar | ✅ Completed | [current/editor.md](current/editor.md) |
-| vibe-ui Advanced Layout | 🔄 In Progress | [current/ui-framework.md](current/ui-framework.md) |
-| Visual Editor | 🔄 In Progress | [current/editor.md](current/editor.md) |
-| **Rendering State** | 📊 Overview | [current/rendering-state.md](current/rendering-state.md) |
-| **Rendering Roadmap** | 📋 Planned | [roadmap/rendering.md](roadmap/rendering.md) |
-| **Editor Roadmap** | 📋 Planned | [roadmap/editor.md](roadmap/editor.md) |
-| **Engine Roadmap** | 📋 Planned | [roadmap/engine.md](roadmap/engine.md) |
+| vibe-ui Core Widgets | ✅ Completed | [03. completed/editor-foundation.md](03.%20completed/editor-foundation.md) |
+| vibe-ui Menu/Popup | ✅ Completed | [02. current/ui-framework.md](02.%20current/ui-framework.md) |
+| Editor Undo/Redo | ✅ Completed | [02. current/editor.md](02.%20current/editor.md) |
+| Editor Asset Browser | ✅ Completed | [02. current/editor.md](02.%20current/editor.md) |
+| Editor Context Menus | ✅ Completed | [02. current/editor.md](02.%20current/editor.md) |
+| Editor Menu Bar | ✅ Completed | [02. current/editor.md](02.%20current/editor.md) |
+| vibe-ui Advanced Layout | 🔄 In Progress | [02. current/ui-framework.md](02.%20current/ui-framework.md) |
+| Visual Editor | 🔄 In Progress | [02. current/editor.md](02.%20current/editor.md) |
+| **Rendering State** | 📊 Overview | [02. current/rendering-state.md](02.%20current/rendering-state.md) |
+| **Rendering Roadmap** | 📋 Planned | [04. roadmap/rendering.md](04.%20roadmap/rendering.md) |
+| **Editor Roadmap** | 📋 Planned | [04. roadmap/editor.md](04.%20roadmap/editor.md) |
+| **Engine Roadmap** | 📋 Planned | [04. roadmap/engine.md](04.%20roadmap/engine.md) |
 
 ---
 
@@ -46,7 +46,15 @@ planning/
 ├── README.md                    # This file - overview and index
 ├── code-quality.md              # Code style guidelines and metrics
 │
-├── completed/                   # Archive of finished work
+├── 01. ideas/                   # Feature ideas and proposals
+│
+├── 02. current/                 # Active development
+│   ├── editor.md                # Editor features and status
+│   ├── ui-framework.md          # vibe-ui widget completion
+│   ├── rendering-state.md       # Current rendering capabilities (inc. TAA AAA upgrade)
+│   └── phase-f-docking.md       # UI docking widgets
+│
+├── 03. completed/               # Archive of finished work
 │   ├── foundation.md            # Phases 0-4: setup, core, rendering, input, assets
 │   ├── physics.md               # Phase P: Rapier integration
 │   ├── editor-foundation.md     # Basic editor shell + vibe-ui core widgets
@@ -55,15 +63,10 @@ planning/
 │   ├── ibl-gpu-migration.md     # IBL GPU compute migration (97% faster)
 │   └── post-processing-integration.md  # HDR, Bloom, Tonemapping, FXAA
 │
-├── current/                     # Active development
-│   ├── editor.md                # Editor features and status
-│   ├── ui-framework.md          # vibe-ui widget completion
-│   └── rendering-state.md       # Current rendering capabilities
-│
-└── roadmap/                     # Future plans
+└── 04. roadmap/                 # Future plans
     ├── editor.md                # Editor phases and features
     ├── engine.md                # Engine features (audio, scripting, etc.)
-    └── rendering.md             # AAA rendering roadmap (TAA, SSR, GI, etc.)
+    └── rendering.md             # AAA rendering roadmap (SSR, GI, etc.)
 ```
 
 ---
@@ -72,16 +75,16 @@ planning/
 
 ### For AI Agents
 
-1. **Read first:** Check relevant `current/` files before starting work
+1. **Read first:** Check relevant `02. current/` files before starting work
 2. **Update status:** Mark tasks in-progress/completed as you work
-3. **Move to completed:** When a phase finishes, move content to `completed/`
+3. **Move to completed:** When a phase finishes, move content to `03. completed/`
 4. **Stay in scope:** Only modify files related to your assigned task
 
 ### For Developers
 
-1. **Quick status:** Check the table above or specific `current/` files
-2. **Historical reference:** Look in `completed/` for implementation details
-3. **Future planning:** Update `roadmap/` files when planning new features
+1. **Quick status:** Check the table above or specific `02. current/` files
+2. **Historical reference:** Look in `03. completed/` for implementation details
+3. **Future planning:** Update `04. roadmap/` files when planning new features
 
 ---
 

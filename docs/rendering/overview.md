@@ -148,6 +148,62 @@ crates/vibe-renderer/src/shaders/
 └── textured.wgsl         # Basic texturing
 ```
 
+## GPU Compatibility
+
+Vibe is designed to run on a wide range of GPUs by carefully selecting texture formats and avoiding features that lack universal support.
+
+### Texture Format Selection
+
+WebGPU doesn't guarantee all texture formats support all usage flags. In particular, **storage texture** support varies significantly.
+
+**Guaranteed Storage Formats** (safe for compute shader output):
+- `Rgba8Unorm`, `Rgba8Snorm`, `Rgba8Uint`, `Rgba8Sint`
+- `Rgba16Uint`, `Rgba16Sint`, `Rgba16Float` ✅
+- `R32Uint`, `R32Sint`, `R32Float` ✅
+- `Rg32Uint`, `Rg32Sint`, `Rg32Float` ✅
+- `Rgba32Uint`, `Rgba32Sint`, `Rgba32Float` ✅
+
+**NOT Guaranteed for Storage**:
+- `Rg16Float` ❌ (works as render attachment, not storage)
+- `Rg8Unorm` ❌
+- Most other 2-channel or 1-channel formats
+
+### Our Design Decisions
+
+| Use Case | Format | Why |
+|----------|--------|-----|
+| HDR Color (storage) | `Rgba16Float` | Guaranteed storage support |
+| TAA Moments (storage) | `Rgba16Float` | Stores E[Y], E[Y²] in .xy; guaranteed |
+| Motion Vectors | `Rg16Float` | Render attachment only, not storage |
+| Linear Depth | `R32Float` | Render attachment only, not storage |
+| Normal Buffer | `Rgba16Float` | Render attachment; storage not needed |
+
+**Key Insight**: When data is written by a render pass (GBuffer), storage support isn't needed. Only compute shader outputs require storage-compatible formats.
+
+### Runtime Format Detection
+
+```rust
+use vibe_renderer::texture_formats;
+
+// Check if a format supports storage write on this device
+if texture_formats::supports_storage_write(&device, wgpu::TextureFormat::Rg16Float) {
+    // Use optimal format
+} else {
+    // Fall back to Rgba16Float
+}
+```
+
+### Platform Notes
+
+| Platform | Notes |
+|----------|-------|
+| macOS/Metal | Generally good format support |
+| Windows/D3D12 | Wide format support |
+| Windows/Vulkan | Good support, varies by driver |
+| Linux/Vulkan | Good support, varies by driver |
+| WebGPU (browser) | Most restrictive; stick to guaranteed formats |
+| Mobile | Often limited; prefer guaranteed formats |
+
 ## Performance Considerations
 
 ### GPU Memory
@@ -160,6 +216,7 @@ crates/vibe-renderer/src/shaders/
 | BRDF LUT | 256² × 4 bytes = 256KB | RG16Float |
 | Irradiance Map | 32² × 6 × 8 bytes = 48KB | RGBA16Float |
 | Prefilter Map | ~1.3MB (with mips) | RGBA16Float |
+| TAA Buffers (1080p) | ~122 MB | See TAA section |
 
 ### Draw Call Optimization
 

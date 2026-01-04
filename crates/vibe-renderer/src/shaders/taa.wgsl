@@ -1,296 +1,376 @@
-// Temporal Anti-Aliasing (TAA) Resolve Shader
+// =============================================================================
+// AAA-style TAA Resolve (WGSL Compute Shader)
+// =============================================================================
 //
-// Implementation based on industry best practices:
-// - Variance clipping for anti-ghosting (better than simple min/max)
-// - YCoCg color space for perceptually accurate clamping
-// - Luminance-weighted blending to reduce flickering
+// Features:
+// - Closest-depth velocity selection (2x2) for edge stability
+// - History reprojection using motion vectors (UV space)
+// - Depth + normal disocclusion detection
+// - Reactive mask support (for particles/transparents)
+// - Exposure compensation for HDR history
+// - YCoCg history clipping with neighborhood + temporal variance bounds
+// - Adaptive per-pixel feedback based on confidence
+// - Temporal moments (E[Y], E[Y²]) for variance-guided clamping
 //
 // References:
-// - Brian Karis, "High Quality Temporal Supersampling" (2014)
-// - Alex Tardif, "Temporal Antialiasing Starter Pack"
-// - Intel GameTechDev TAA implementation
+// - Unreal Engine TAA
+// - RE Engine TAA
+// - id Tech TAA
+// - Alex Tardif "Temporal Antialiasing Starter Pack"
+// =============================================================================
 
-// ============================================================================
-// Uniforms and Bindings
-// ============================================================================
+// =============================================================================
+// Uniforms
+// =============================================================================
 
 struct TaaParams {
-    // Reciprocal of screen resolution (1.0 / width, 1.0 / height)
-    texel_size: vec2<f32>,
-    // History weight for temporal blending (typically 0.9-0.95)
-    feedback_factor: f32,
-    // Variance clip gamma (1.0-1.5, higher = more permissive)
-    variance_gamma: f32,
+    inv_size: vec2<f32>,           // 1/width, 1/height
+    size: vec2<f32>,               // width, height
+
+    feedback_min: f32,             // Min history weight (low confidence)
+    feedback_max: f32,             // Max history weight (high confidence)
+    motion_sensitivity: f32,       // Velocity rejection strength
+    reactive_scale: f32,           // Reactive mask multiplier
+
+    depth_reject_rel: f32,         // Relative depth threshold
+    depth_reject_abs: f32,         // Absolute depth threshold
+    normal_dot_min: f32,           // Normal similarity threshold
+    luma_diff_scale: f32,          // Brightness sensitivity
+
+    exposure_ratio: f32,           // prev_exposure / curr_exposure
+    clip_k: f32,                   // Neighborhood variance clip factor
+    clip_k_hist: f32,              // History moments clip factor
+    _pad: f32,
 }
 
-@group(0) @binding(0) var current_frame: texture_2d<f32>;
-@group(0) @binding(1) var history_frame: texture_2d<f32>;
-@group(0) @binding(2) var motion_vectors: texture_2d<f32>;
-@group(0) @binding(3) var tex_sampler: sampler;
-@group(0) @binding(4) var<uniform> params: TaaParams;
+@group(0) @binding(0) var curr_color_hdr: texture_2d<f32>;
+@group(0) @binding(1) var curr_depth_lin: texture_2d<f32>;
+@group(0) @binding(2) var curr_normal: texture_2d<f32>;
+@group(0) @binding(3) var curr_motion: texture_2d<f32>;
+@group(0) @binding(4) var curr_reactive: texture_2d<f32>;
 
-// ============================================================================
+@group(0) @binding(5) var hist_color_hdr: texture_2d<f32>;
+@group(0) @binding(6) var hist_depth_lin: texture_2d<f32>;
+@group(0) @binding(7) var hist_normal: texture_2d<f32>;
+@group(0) @binding(8) var hist_moments: texture_2d<f32>;
+
+@group(0) @binding(9) var samp_linear: sampler;
+@group(0) @binding(10) var samp_point: sampler;
+
+@group(1) @binding(0) var out_color_hdr: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(1) var out_moments: texture_storage_2d<rgba16float, write>; // Uses .xy for moments, .zw unused
+
+@group(2) @binding(0) var<uniform> params: TaaParams;
+
+// =============================================================================
 // Color Space Conversions
-// ============================================================================
+// =============================================================================
 
-// RGB to YCoCg conversion
-// YCoCg provides better perceptual clamping than RGB
-fn rgb_to_ycocg(rgb: vec3<f32>) -> vec3<f32> {
-    let y  = 0.25 * rgb.r + 0.5 * rgb.g + 0.25 * rgb.b;
-    let co = 0.5 * rgb.r - 0.5 * rgb.b;
-    let cg = -0.25 * rgb.r + 0.5 * rgb.g - 0.25 * rgb.b;
+fn rgb_to_ycocg(c: vec3<f32>) -> vec3<f32> {
+    let y  =  0.25 * c.r + 0.50 * c.g + 0.25 * c.b;
+    let co =  0.50 * c.r - 0.50 * c.b;
+    let cg = -0.25 * c.r + 0.50 * c.g - 0.25 * c.b;
     return vec3<f32>(y, co, cg);
 }
 
-// YCoCg to RGB conversion
-fn ycocg_to_rgb(ycocg: vec3<f32>) -> vec3<f32> {
-    let y = ycocg.x;
-    let co = ycocg.y;
-    let cg = ycocg.z;
+fn ycocg_to_rgb(ycc: vec3<f32>) -> vec3<f32> {
+    let y  = ycc.x;
+    let co = ycc.y;
+    let cg = ycc.z;
     let r = y + co - cg;
     let g = y + cg;
     let b = y - co - cg;
     return vec3<f32>(r, g, b);
 }
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-// Calculate luminance for weighting
 fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
-// Tonemap to reduce influence of bright pixels in clamping
-fn tonemap(c: vec3<f32>) -> vec3<f32> {
-    return c / (1.0 + luminance(c));
+// =============================================================================
+// Helper Functions
+// =============================================================================
+
+fn saturate_f32(x: f32) -> f32 {
+    return clamp(x, 0.0, 1.0);
 }
 
-// Inverse tonemap
-fn inverse_tonemap(c: vec3<f32>) -> vec3<f32> {
-    return c / max(1.0 - luminance(c), 0.001);
+fn saturate_vec2(v: vec2<f32>) -> vec2<f32> {
+    return clamp(v, vec2<f32>(0.0), vec2<f32>(1.0));
 }
 
-// ============================================================================
-// Vertex Shader (Full-screen triangle)
-// ============================================================================
-
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+fn load_rgb(tex: texture_2d<f32>, p: vec2<i32>) -> vec3<f32> {
+    return textureLoad(tex, p, 0).rgb;
 }
 
-@vertex
-fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
-    var out: VertexOutput;
+fn load_r(tex: texture_2d<f32>, p: vec2<i32>) -> f32 {
+    return textureLoad(tex, p, 0).r;
+}
 
-    // Generate full-screen triangle
-    let x = f32(i32(vertex_index & 1u) * 4 - 1);
-    let y = f32(i32(vertex_index >> 1u) * 4 - 1);
+fn load_rg(tex: texture_2d<f32>, p: vec2<i32>) -> vec2<f32> {
+    return textureLoad(tex, p, 0).rg;
+}
 
-    out.position = vec4<f32>(x, y, 0.0, 1.0);
-    out.uv = vec2<f32>(
-        (x + 1.0) * 0.5,
-        (1.0 - y) * 0.5  // Flip Y for texture coordinates
-    );
+fn load_normal(tex: texture_2d<f32>, p: vec2<i32>) -> vec3<f32> {
+    let n = textureLoad(tex, p, 0).xyz;
+    let len_sq = dot(n, n);
+    if (len_sq < 1e-6) {
+        return vec3<f32>(0.0, 0.0, 1.0);
+    }
+    return normalize(n);
+}
+
+fn clamp_i32_vec2(v: vec2<i32>, lo: vec2<i32>, hi: vec2<i32>) -> vec2<i32> {
+    return vec2<i32>(clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y));
+}
+
+fn uv_from_pixel(p: vec2<i32>) -> vec2<f32> {
+    return (vec2<f32>(p) + vec2<f32>(0.5)) * params.inv_size;
+}
+
+// =============================================================================
+// Closest Depth Selection
+// =============================================================================
+
+// Choose the closest depth among a 2x2 quad to stabilize edge reprojection.
+// This prevents background velocities from bleeding onto foreground edges.
+fn closest_depth_pixel(p: vec2<i32>, size_i: vec2<i32>) -> vec2<i32> {
+    let hi = size_i - vec2<i32>(1, 1);
+    let p00 = clamp_i32_vec2(p,                  vec2<i32>(0), hi);
+    let p10 = clamp_i32_vec2(p + vec2<i32>(1,0), vec2<i32>(0), hi);
+    let p01 = clamp_i32_vec2(p + vec2<i32>(0,1), vec2<i32>(0), hi);
+    let p11 = clamp_i32_vec2(p + vec2<i32>(1,1), vec2<i32>(0), hi);
+
+    let d00 = load_r(curr_depth_lin, p00);
+    let d10 = load_r(curr_depth_lin, p10);
+    let d01 = load_r(curr_depth_lin, p01);
+    let d11 = load_r(curr_depth_lin, p11);
+
+    var best_p = p00;
+    var best_d = d00;
+
+    if (d10 < best_d) { best_d = d10; best_p = p10; }
+    if (d01 < best_d) { best_d = d01; best_p = p01; }
+    if (d11 < best_d) { best_d = d11; best_p = p11; }
+
+    return best_p;
+}
+
+// =============================================================================
+// Neighborhood Statistics
+// =============================================================================
+
+struct NeighborhoodStats {
+    min_ycocg: vec3<f32>,
+    max_ycocg: vec3<f32>,
+    mean_y: f32,
+    var_y: f32,
+}
+
+fn compute_neighborhood_stats(p: vec2<i32>, size_i: vec2<i32>) -> NeighborhoodStats {
+    let hi = size_i - vec2<i32>(1, 1);
+
+    var mn = vec3<f32>( 1e30,  1e30,  1e30);
+    var mx = vec3<f32>(-1e30, -1e30, -1e30);
+    var sum_y  = 0.0;
+    var sum_y2 = 0.0;
+
+    // 3x3 neighborhood using textureLoad (no filtering)
+    for (var oy: i32 = -1; oy <= 1; oy = oy + 1) {
+        for (var ox: i32 = -1; ox <= 1; ox = ox + 1) {
+            let sp = clamp_i32_vec2(p + vec2<i32>(ox, oy), vec2<i32>(0), hi);
+            let c = load_rgb(curr_color_hdr, sp);
+            let ycc = rgb_to_ycocg(c);
+
+            mn = min(mn, ycc);
+            mx = max(mx, ycc);
+
+            sum_y  = sum_y  + ycc.x;
+            sum_y2 = sum_y2 + ycc.x * ycc.x;
+        }
+    }
+
+    let inv_n = 1.0 / 9.0;
+    let mean_y = sum_y * inv_n;
+    let var_y  = max(sum_y2 * inv_n - mean_y * mean_y, 0.0);
+
+    var stats: NeighborhoodStats;
+    stats.min_ycocg = mn;
+    stats.max_ycocg = mx;
+    stats.mean_y = mean_y;
+    stats.var_y = var_y;
+    return stats;
+}
+
+// =============================================================================
+// History Clipping
+// =============================================================================
+
+fn history_clip_ycocg(
+    curr_ycc: vec3<f32>,
+    hist_ycc: vec3<f32>,
+    stats: NeighborhoodStats,
+    hist_m1: f32,
+    hist_m2: f32
+) -> vec3<f32> {
+    // Build Y bounds using both neighborhood variance and temporal (history) variance
+    let nb_std = sqrt(max(stats.var_y, 0.0));
+    var y_min = max(stats.min_ycocg.x, stats.mean_y - params.clip_k * nb_std);
+    var y_max = min(stats.max_ycocg.x, stats.mean_y + params.clip_k * nb_std);
+
+    // Tighten with history moments (helps stop highlight trails)
+    let hist_var = max(hist_m2 - hist_m1 * hist_m1, 0.0);
+    let hist_std = sqrt(hist_var);
+
+    y_min = max(y_min, hist_m1 - params.clip_k_hist * hist_std);
+    y_max = min(y_max, hist_m1 + params.clip_k_hist * hist_std);
+
+    // Ensure sane ordering
+    if (y_min > y_max) {
+        let mid = 0.5 * (y_min + y_max);
+        y_min = mid;
+        y_max = mid;
+    }
+
+    // Clamp history
+    var out = hist_ycc;
+    out.x = clamp(out.x, y_min, y_max);
+    out.y = clamp(out.y, stats.min_ycocg.y, stats.max_ycocg.y);
+    out.z = clamp(out.z, stats.min_ycocg.z, stats.max_ycocg.z);
+
+    // Pull chroma slightly toward current when unstable
+    let chroma_blend = 0.15;
+    out.y = mix(out.y, curr_ycc.y, chroma_blend);
+    out.z = mix(out.z, curr_ycc.z, chroma_blend);
 
     return out;
 }
 
-// ============================================================================
-// Variance Clipping
-// ============================================================================
+// =============================================================================
+// History Fetch (Bilinear for color, nearest for data)
+// =============================================================================
 
-// Variance-based neighborhood clipping in YCoCg space
-// This is the key to quality TAA - allows more history to survive
-// while still preventing ghosting
-fn variance_clip_ycocg(history_ycocg: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
-    // Accumulate moments for variance calculation
-    var m1 = vec3<f32>(0.0);  // First moment (mean)
-    var m2 = vec3<f32>(0.0);  // Second moment (for variance)
-    var min_c = vec3<f32>(1e10);
-    var max_c = vec3<f32>(-1e10);
+fn fetch_history_color(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(hist_color_hdr, samp_linear, uv, 0.0).rgb;
+}
 
-    // Sample 3x3 neighborhood
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let offset = vec2<f32>(f32(x), f32(y)) * params.texel_size;
-            let sample_rgb = textureSample(current_frame, tex_sampler, uv + offset).rgb;
-            let sample_ycocg = rgb_to_ycocg(tonemap(sample_rgb));
+fn fetch_history_nearest(tex: texture_2d<f32>, uv: vec2<f32>, size_i: vec2<i32>) -> vec4<f32> {
+    let hi = size_i - vec2<i32>(1, 1);
+    let ip = clamp_i32_vec2(vec2<i32>(uv * params.size), vec2<i32>(0), hi);
+    return textureLoad(tex, ip, 0);
+}
 
-            m1 += sample_ycocg;
-            m2 += sample_ycocg * sample_ycocg;
-            min_c = min(min_c, sample_ycocg);
-            max_c = max(max_c, sample_ycocg);
+// =============================================================================
+// Main Compute Shader
+// =============================================================================
+
+@compute @workgroup_size(8, 8, 1)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let size_u = textureDimensions(curr_color_hdr);
+    let size_i = vec2<i32>(i32(size_u.x), i32(size_u.y));
+
+    if (i32(gid.x) >= size_i.x || i32(gid.y) >= size_i.y) {
+        return;
+    }
+
+    let p = vec2<i32>(i32(gid.x), i32(gid.y));
+
+    // Closest-depth selection for better edge reprojection
+    let p_closest = closest_depth_pixel(p, size_i);
+
+    // Current frame samples
+    let curr_rgb = load_rgb(curr_color_hdr, p);
+    let curr_ycc = rgb_to_ycocg(curr_rgb);
+
+    let curr_d = load_r(curr_depth_lin, p_closest);
+    let curr_n = load_normal(curr_normal, p_closest);
+
+    // Motion vectors in UV space (prev_uv - curr_uv)
+    let vel_uv = load_rg(curr_motion, p_closest);
+    let uv = uv_from_pixel(p);
+    let huv = uv + vel_uv;
+
+    // Reactive mask (0..1)
+    let reactive = saturate_f32(load_r(curr_reactive, p) * params.reactive_scale);
+
+    // Check if history UV is in bounds
+    let in_bounds = (huv.x >= 0.0) && (huv.y >= 0.0) && (huv.x <= 1.0) && (huv.y <= 1.0);
+
+    // Default: no history
+    var history_ok = 0.0;
+    var hist_rgb = curr_rgb;
+    var hist_m1 = curr_ycc.x;
+    var hist_m2 = curr_ycc.x * curr_ycc.x;
+
+    if (in_bounds) {
+        // Fetch history color (bilinear)
+        hist_rgb = fetch_history_color(huv);
+
+        // Exposure compensation
+        hist_rgb = hist_rgb * params.exposure_ratio;
+
+        // Fetch history depth/normal/moments (nearest)
+        let h_depth = fetch_history_nearest(hist_depth_lin, huv, size_i).r;
+        let h_norm4 = fetch_history_nearest(hist_normal, huv, size_i);
+        let h_mom4  = fetch_history_nearest(hist_moments, huv, size_i);
+
+        var h_n = h_norm4.xyz;
+        let h_len_sq = dot(h_n, h_n);
+        if (h_len_sq < 1e-6) {
+            h_n = vec3<f32>(0.0, 0.0, 1.0);
+        } else {
+            h_n = normalize(h_n);
         }
+
+        hist_m1 = h_mom4.r;
+        hist_m2 = h_mom4.g;
+
+        // Disocclusion / confidence calculation
+        let depth_diff = abs(h_depth - curr_d);
+        let depth_tol = max(params.depth_reject_abs, params.depth_reject_rel * curr_d);
+        let conf_depth = saturate_f32(1.0 - depth_diff / max(depth_tol, 1e-6));
+
+        let nd = dot(curr_n, h_n);
+        let conf_norm = saturate_f32((nd - params.normal_dot_min) / max(1.0 - params.normal_dot_min, 1e-6));
+
+        history_ok = conf_depth * conf_norm;
     }
 
-    // Calculate mean and standard deviation
-    let mean = m1 / 9.0;
-    let variance = sqrt(abs(m2 / 9.0 - mean * mean));
+    // Neighborhood statistics for clipping
+    let stats = compute_neighborhood_stats(p, size_i);
 
-    // Build AABB from variance (more permissive than simple min/max)
-    // gamma controls how permissive: higher = more history preserved
-    let aabb_min = mean - params.variance_gamma * variance;
-    let aabb_max = mean + params.variance_gamma * variance;
+    // Convert history to YCoCg for clipping
+    var hist_ycc = rgb_to_ycocg(hist_rgb);
 
-    // Also clamp to absolute min/max as safety bound
-    let final_min = max(aabb_min, min_c);
-    let final_max = min(aabb_max, max_c);
+    // Variance-guided clipping (AAA anti-ghost core)
+    hist_ycc = history_clip_ycocg(curr_ycc, hist_ycc, stats, hist_m1, hist_m2);
 
-    // Clamp history to the computed bounds
-    return clamp(history_ycocg, final_min, final_max);
-}
+    // Luma difference confidence
+    let luma_diff = abs(hist_ycc.x - curr_ycc.x);
+    let conf_luma = saturate_f32(1.0 - luma_diff * params.luma_diff_scale);
 
-// Simple min/max clamping (fallback, lower quality)
-fn minmax_clip_ycocg(history_ycocg: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
-    var min_c = vec3<f32>(1e10);
-    var max_c = vec3<f32>(-1e10);
+    // Motion confidence
+    let vel_pix = length(vel_uv * params.size);
+    let conf_vel = exp2(-vel_pix * params.motion_sensitivity);
 
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let offset = vec2<f32>(f32(x), f32(y)) * params.texel_size;
-            let sample_rgb = textureSample(current_frame, tex_sampler, uv + offset).rgb;
-            let sample_ycocg = rgb_to_ycocg(tonemap(sample_rgb));
-            min_c = min(min_c, sample_ycocg);
-            max_c = max(max_c, sample_ycocg);
-        }
-    }
+    // Combine stability/confidence
+    let stability = history_ok * conf_luma * conf_vel * (1.0 - reactive);
 
-    return clamp(history_ycocg, min_c, max_c);
-}
+    // Adaptive feedback
+    let feedback = mix(params.feedback_min, params.feedback_max, saturate_f32(stability));
 
-// ============================================================================
-// Blending
-// ============================================================================
+    // Reconstruct clamped history RGB
+    let hist_rgb_clamped = ycocg_to_rgb(hist_ycc);
 
-// Luminance-weighted blending to reduce flickering on bright pixels
-fn taa_blend(current: vec3<f32>, history: vec3<f32>) -> vec3<f32> {
-    let blend_factor = 1.0 - params.feedback_factor;  // e.g., 0.05 for 95% history
+    // Final resolve
+    let out_rgb = mix(curr_rgb, hist_rgb_clamped, feedback);
 
-    // Weight by inverse luminance to reduce bright pixel flickering
-    let lum_current = luminance(current);
-    let lum_history = luminance(history);
+    // Update moments with slightly higher feedback for stability
+    let fb_m = clamp(feedback + 0.02, 0.0, params.feedback_max);
+    let new_m1 = mix(curr_ycc.x, hist_m1, fb_m);
+    let new_m2 = mix(curr_ycc.x * curr_ycc.x, hist_m2, fb_m);
 
-    let weight_current = blend_factor / (1.0 + lum_current);
-    let weight_history = params.feedback_factor / (1.0 + lum_history);
-
-    let total_weight = weight_current + weight_history;
-    return (current * weight_current + history * weight_history) / max(total_weight, 0.0001);
-}
-
-// Simple linear blend (faster, slightly more flickering)
-fn taa_blend_simple(current: vec3<f32>, history: vec3<f32>) -> vec3<f32> {
-    return mix(current, history, params.feedback_factor);
-}
-
-// ============================================================================
-// Main Fragment Shader
-// ============================================================================
-
-@fragment
-fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-    // Sample motion vector (zero for static scenes without MV generation)
-    let motion = textureSample(motion_vectors, tex_sampler, uv).rg;
-
-    // Calculate history UV with motion compensation
-    let history_uv = uv - motion;
-
-    // Check bounds
-    let in_bounds = all(history_uv >= vec2<f32>(0.0)) && all(history_uv <= vec2<f32>(1.0));
-
-    // Sample current frame
-    let current_rgb = textureSample(current_frame, tex_sampler, uv).rgb;
-
-    // Sample history
-    var history_rgb = textureSample(history_frame, tex_sampler, history_uv).rgb;
-
-    // Convert to YCoCg for clamping (better perceptual results)
-    let current_ycocg = rgb_to_ycocg(tonemap(current_rgb));
-    var history_ycocg = rgb_to_ycocg(tonemap(history_rgb));
-
-    // Apply variance clipping to prevent ghosting
-    history_ycocg = variance_clip_ycocg(history_ycocg, uv);
-
-    // Convert back to RGB
-    history_rgb = inverse_tonemap(ycocg_to_rgb(history_ycocg));
-
-    // Ensure non-negative (can happen due to precision)
-    history_rgb = max(history_rgb, vec3<f32>(0.0));
-
-    // Blend with luminance weighting
-    var result = taa_blend(current_rgb, history_rgb);
-
-    // If history is out of bounds, use current frame only
-    if !in_bounds {
-        result = current_rgb;
-    }
-
-    return vec4<f32>(result, 1.0);
-}
-
-// ============================================================================
-// Alternative Entry Points
-// ============================================================================
-
-// Fast mode - simpler clamping, no luminance weighting
-@fragment
-fn fs_main_fast(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-    let motion = textureSample(motion_vectors, tex_sampler, uv).rg;
-    let history_uv = uv - motion;
-    let in_bounds = all(history_uv >= vec2<f32>(0.0)) && all(history_uv <= vec2<f32>(1.0));
-
-    let current_rgb = textureSample(current_frame, tex_sampler, uv).rgb;
-    var history_rgb = textureSample(history_frame, tex_sampler, history_uv).rgb;
-
-    // Simple min/max clamping in RGB space
-    var min_c = current_rgb;
-    var max_c = current_rgb;
-
-    let offsets = array<vec2<f32>, 4>(
-        vec2<f32>(1.0, 0.0),
-        vec2<f32>(-1.0, 0.0),
-        vec2<f32>(0.0, 1.0),
-        vec2<f32>(0.0, -1.0)
-    );
-
-    for (var i = 0; i < 4; i++) {
-        let s = textureSample(current_frame, tex_sampler, uv + offsets[i] * params.texel_size).rgb;
-        min_c = min(min_c, s);
-        max_c = max(max_c, s);
-    }
-
-    history_rgb = clamp(history_rgb, min_c, max_c);
-
-    let blend = select(0.0, params.feedback_factor, in_bounds);
-    return vec4<f32>(mix(current_rgb, history_rgb, blend), 1.0);
-}
-
-// Quality mode - variance clipping with wider gamma
-@fragment
-fn fs_main_quality(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-    let motion = textureSample(motion_vectors, tex_sampler, uv).rg;
-    let history_uv = uv - motion;
-    let in_bounds = all(history_uv >= vec2<f32>(0.0)) && all(history_uv <= vec2<f32>(1.0));
-
-    let current_rgb = textureSample(current_frame, tex_sampler, uv).rgb;
-    var history_rgb = textureSample(history_frame, tex_sampler, history_uv).rgb;
-
-    // Full variance clipping in YCoCg
-    let current_ycocg = rgb_to_ycocg(tonemap(current_rgb));
-    var history_ycocg = rgb_to_ycocg(tonemap(history_rgb));
-
-    history_ycocg = variance_clip_ycocg(history_ycocg, uv);
-    history_rgb = inverse_tonemap(ycocg_to_rgb(history_ycocg));
-    history_rgb = max(history_rgb, vec3<f32>(0.0));
-
-    // Full luminance-weighted blend
-    var result = taa_blend(current_rgb, history_rgb);
-
-    if !in_bounds {
-        result = current_rgb;
-    }
-
-    return vec4<f32>(result, 1.0);
+    // Store outputs
+    textureStore(out_color_hdr, p, vec4<f32>(out_rgb, 1.0));
+    textureStore(out_moments, p, vec4<f32>(new_m1, new_m2, 0.0, 0.0));
 }

@@ -75,6 +75,19 @@ pub trait Widget: Send + Sync + 'static {
 
     /// Renders the widget to the draw list.
     fn draw(&self, ctx: &mut DrawContext);
+
+    /// Returns custom layout bounds for a child widget.
+    /// Container widgets like SplitPanel can override this to provide
+    /// custom bounds for children instead of using taffy's computed layout.
+    fn child_bounds(&self, child: WidgetHandle) -> Option<Rect> {
+        None
+    }
+
+    /// Returns the cursor icon this widget wants when hovered.
+    /// Widgets can override this to request specific cursors (e.g., resize cursors).
+    fn cursor_icon(&self) -> CursorIcon {
+        CursorIcon::Default
+    }
 }
 ```
 
@@ -363,10 +376,28 @@ pub enum UiEvent {
     FocusGained,
     FocusLost,
 
+    /// Hover events.
+    HoverEnter,  // Mouse cursor entered the widget
+    HoverLeave,  // Mouse cursor left the widget
+
     /// Touch events (mobile).
     TouchStart { id: u64, position: Vec2 },
     TouchMove { id: u64, position: Vec2 },
     TouchEnd { id: u64, position: Vec2 },
+}
+
+/// Cursor icon types for mouse cursor display.
+pub enum CursorIcon {
+    Default,           // Default arrow cursor
+    Text,              // Text selection cursor (I-beam)
+    Pointer,           // Pointer/hand cursor for clickable items
+    ResizeHorizontal,  // Horizontal resize cursor (left-right)
+    ResizeVertical,    // Vertical resize cursor (up-down)
+    Move,              // Move/drag cursor (four-way arrow)
+    Crosshair,         // Crosshair cursor
+    NotAllowed,        // Not allowed / forbidden cursor
+    Grab,              // Grab (open hand) cursor
+    Grabbing,          // Grabbing (closed hand) cursor
 }
 ```
 
@@ -423,34 +454,28 @@ impl UiContext {
 
 ## Core Widgets
 
-### Phase 1 Widgets (MVP)
+### Implemented Widgets
+
+| Widget | Description | Status |
+|--------|-------------|--------|
+| `Container` | Basic container with layout | Done |
+| `Panel` | Styled container with background | Done |
+| `Text` | Static text label | Done |
+| `Button` | Clickable button | Done |
+| `TextBox` | Single-line text input | Done |
+| `ScrollView` | Scrollable container | Done |
+| `Tree` | Hierarchical tree view | Done |
+| `PropertyGrid` | Key-value property editor | Done |
+| `Menu` | Dropdown menus and menu bars | Done |
+| `SplitPanel` | Resizable split panes with draggable splitter | Done |
+
+### Planned Widgets
 
 | Widget | Description |
 |--------|-------------|
-| `Container` | Basic container with layout |
-| `Panel` | Styled container with background |
-| `Text` | Static text label |
-| `Button` | Clickable button |
-| `TextBox` | Single-line text input |
-| `ScrollView` | Scrollable container |
-
-### Phase 2 Widgets (Editor)
-
-| Widget | Description |
-|--------|-------------|
-| `Tree` | Hierarchical tree view |
 | `ListView` | Virtualized list |
 | `TabControl` | Tabbed container |
-| `SplitPanel` | Resizable split panes |
 | `DockPanel` | Dockable panel system |
-| `PropertyGrid` | Key-value property editor |
-| `Menu` | Dropdown menus |
-| `Popup` | Modal/popup windows |
-
-### Phase 3 Widgets (Advanced)
-
-| Widget | Description |
-|--------|-------------|
 | `NumberInput` | Numeric input with drag |
 | `ColorPicker` | Color selection |
 | `Slider` | Value slider |
@@ -663,37 +688,39 @@ crates/vibe-ui/
 
 ## Implementation Phases
 
-### Phase A: Foundation
+### Phase A: Foundation (Complete)
 - Widget trait and base types
 - Handle system
-- Event types
-- Basic UiContext
+- Event types (including HoverEnter/HoverLeave)
+- Basic UiContext with cursor support
 
-### Phase B: Rendering
+### Phase B: Rendering (Complete)
 - 2D shape pipeline
 - glyphon text integration
 - Draw list system
 
-### Phase C: Layout
+### Phase C: Layout (Complete)
 - taffy integration
 - Layout style types
 - Measure/arrange flow
+- Custom child bounds for container widgets
 
-### Phase D: Core Widgets
+### Phase D: Core Widgets (Complete)
 - Container, Panel
 - Text, Button
 - TextBox, ScrollView
 
-### Phase E: Editor Widgets
-- Tree, ListView
-- TabControl, SplitPanel
-- DockPanel, PropertyGrid
+### Phase E: Editor Widgets (In Progress)
+- Tree, PropertyGrid, Menu (Complete)
+- SplitPanel with resizable splitters (Complete)
+- TabControl, DockPanel (Planned)
 
-### Phase F: Editor Integration
-- Replace Tauri frontend
-- Integrate viewport
-- Full editor functionality
+### Phase F: Editor Integration (In Progress)
+- Native vibe-ui frontend (Complete)
+- Integrated viewport (Complete)
+- Resizable panel layout with SplitPanel (Complete)
+- Full docking support (Planned)
 
 ---
 
-*Last Updated: December 2025*
+*Last Updated: January 2026*

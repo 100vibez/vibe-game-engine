@@ -20,22 +20,24 @@ The Vibe Editor is a **visual scene editor** that allows you to:
 │                                         |  [Play][Pause][Stop]          │
 ├───────────┬─────────────────────────────────────────────┬───────────────┤
 │           │                                             │               │
-│ Hierarchy │              3D Viewport                    │   Inspector   │
+│ Hierarchy ◄────────────  3D Viewport  ─────────────────►   Inspector   │
 │           │                                             │               │
 │  > Scene  │         ┌─────────────────┐                │  Entity       │
 │    > Cube │         │                 │                │  ├ Name: Cube │
 │    > Light│         │    [Gizmo]      │                │  └ Enabled: ✓ │
 │           │         │                 │                │               │
-├───────────┤         └─────────────────┘                │  Transform    │
-│           │                                             │  ├ Position   │
-│  Assets   │                                             │  ├ Rotation   │
-│           │              Console                        │  └ Scale      │
-│  > models │  [INFO] Scene loaded                       │               │
-│  > textures│  [DEBUG] Entity selected                  │  Components   │
-│           │                                             │  └ Mesh: Cube │
+├─────▲─────┤         └─────────────────┘                │  Transform    │
+│     │     │                                             │  ├ Position   │
+│  Assets   │                 ▲                           │  ├ Rotation   │
+│     │     │              Console                        │  └ Scale      │
+│     ▼     │  [INFO] Scene loaded                       │               │
+│  > models │  [DEBUG] Entity selected                   │  Components   │
+│  > textures│                ▼                           │  └ Mesh: Cube │
 ├───────────┴─────────────────────────────────────────────┴───────────────┤
 │  Status: Selected: Cube  |  Entities: 3  |  Cam: (0, 5, 10)  |  60 FPS  │
 └─────────────────────────────────────────────────────────────────────────┘
+
+◄──► Resizable splitters - drag to resize panels
 ```
 
 ## Key Features
@@ -49,6 +51,7 @@ The Vibe Editor is a **visual scene editor** that allows you to:
 | Transform Gizmos | Visual handles for translate, rotate, and scale operations |
 | Entity Picking | Click to select entities directly in the viewport |
 | Grid Display | Reference grid on the XZ plane with colored axis lines |
+| Resizable Panels | Drag splitter bars to customize panel sizes |
 
 ### Scene Management
 

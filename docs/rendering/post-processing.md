@@ -186,44 +186,119 @@ let tonemapping = ToneMappingSettings {
 
 ## Temporal Anti-Aliasing (TAA)
 
-TAA uses temporal accumulation across multiple frames to achieve high-quality anti-aliasing, especially effective for thin geometry and sub-pixel details.
+TAA uses temporal accumulation across multiple frames to achieve high-quality anti-aliasing, especially effective for thin geometry and sub-pixel details. Vibe implements AAA-grade TAA based on techniques from Unreal Engine, RE Engine, and id Tech.
 
 ### How It Works
 
 1. **Apply sub-pixel jitter** to projection matrix using Halton(2,3) sequence
-2. **Render current frame** with jittered camera
-3. **Reproject history** using motion vectors (or same UV for static scenes)
-4. **Neighborhood clamp** history to prevent ghosting
-5. **Blend** current frame with clamped history (typically 5-10% current, 90-95% history)
+2. **Render current frame** with jittered camera (writes motion vectors, depth, normals)
+3. **Closest-depth velocity selection** - Use nearest depth in 2x2 for edge stability
+4. **Reproject history** using motion vectors
+5. **Disocclusion detection** - Check depth/normal changes between frames
+6. **YCoCg variance clipping** - Clamp history in perceptual color space
+7. **Adaptive blend** - Confidence-based feedback (5-95% history range)
+8. **Update moments** - Track E[Y], E[Y²] for temporal variance bounds
+
+### Architecture
+
+TAA is implemented as a **compute shader** for better performance and flexibility:
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         TAA Compute Pipeline                              │
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  Inputs (Group 0):              Outputs (Group 1):                       │
+│  ├─ curr_color_hdr              ├─ out_color_hdr (storage)               │
+│  ├─ curr_depth_lin              └─ out_moments (storage)                 │
+│  ├─ curr_normal                                                          │
+│  ├─ curr_motion                 Params (Group 2):                        │
+│  ├─ curr_reactive               └─ TaaParams uniform                     │
+│  ├─ hist_color_hdr                                                       │
+│  ├─ hist_depth_lin              Workgroups: 8x8                          │
+│  ├─ hist_normal                                                          │
+│  └─ hist_moments                                                         │
+│                                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+```
 
 ### Configuration
 
 ```rust
 use vibe_renderer::TaaSettings;
 
+// Balanced defaults
+let taa = TaaSettings::default();
+
+// Or customize
 let taa = TaaSettings {
     enabled: true,
-    feedback_factor: 0.9,        // History weight (0.9 = 90% history)
-    jitter_scale: 1.0,           // Sub-pixel jitter amount
+    jitter_samples: 8,
+    // Adaptive feedback
+    feedback_min: 0.05,          // Low confidence → more current frame
+    feedback_max: 0.95,          // High confidence → more history
+    motion_sensitivity: 0.10,    // Velocity rejection strength
+    // Disocclusion
+    depth_reject_rel: 0.01,      // Relative depth threshold
+    normal_dot_min: 0.80,        // Normal similarity threshold
+    // Variance clipping
+    clip_k: 1.25,                // Neighborhood variance factor
+    clip_k_hist: 1.75,           // Temporal moments factor
+    luma_diff_scale: 2.0,        // Brightness sensitivity
     ..Default::default()
 };
 ```
 
 ### Quality Presets
 
-| Preset | Feedback | Jitter | Use Case |
-|--------|----------|--------|----------|
-| Performance | 0.85 | 0.8 | Fast convergence |
-| Default | 0.90 | 1.0 | Balanced |
-| Quality | 0.95 | 1.0 | Maximum AA |
+| Preset | Feedback Range | Motion Sens | Clip K | Use Case |
+|--------|----------------|-------------|--------|----------|
+| `performance()` | 0.10-0.85 | 0.20 | 1.0 | Fast convergence |
+| `default()` | 0.05-0.95 | 0.10 | 1.25 | Balanced |
+| `quality()` | 0.03-0.97 | 0.05 | 1.5 | Maximum AA |
+| `anti_ghosting()` | 0.10-0.80 | 0.25 | 0.75 | Minimal ghosting |
+
+### GPU Compatibility
+
+TAA uses storage textures for compute output. Not all formats support storage binding:
+
+| Texture | Format | Storage? | Notes |
+|---------|--------|----------|-------|
+| Color | `Rgba16Float` | ✅ Yes | Guaranteed |
+| Moments | `Rgba16Float` | ✅ Yes | Uses .xy only |
+| Motion | `Rg16Float` | ❌ No | Render attachment only |
+| Depth | `R32Float` | ❌ No | Render attachment only |
+
+**Key Design Decision**: Motion vectors, depth, and normals are written by the GBuffer render pass (not compute), so they don't need storage binding support.
+
+### Memory Usage (1080p)
+
+| Buffer | Format | Size | Count |
+|--------|--------|------|-------|
+| Color History | Rgba16Float | 16 MB | 2 |
+| Depth History | R32Float | 8 MB | 2 |
+| Normal History | Rgba16Float | 16 MB | 2 |
+| Moments | Rgba16Float | 16 MB | 2 |
+| Motion | Rg16Float | 8 MB | 1 |
+| **Total** | | **~120 MB** | |
 
 ### Pipeline Position
 
 TAA runs early in the post-processing chain, before bloom and tone mapping:
 
 ```
-HDR Scene → TAA → Bloom → Tonemapping → FXAA → Output
+HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
+            (compute)
 ```
+
+### Tuning Guide
+
+| Issue | Solution |
+|-------|----------|
+| **Ghosting** | Lower `feedback_max`, increase `motion_sensitivity`, lower `clip_k` |
+| **Flickering** | Increase `feedback_min`, increase `clip_k` |
+| **Edge trails** | Lower `depth_reject_rel`, lower `normal_dot_min` |
+| **Highlight smearing** | Increase `luma_diff_scale` |
 
 ---
 

@@ -4,6 +4,8 @@ The Vibe Editor interface is designed for efficient 3D scene editing with a prof
 
 ## Layout Overview
 
+The editor uses a flexible, resizable panel layout. All panel dividers can be dragged to resize panels to your preference.
+
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                              TOOLBAR                                     │
@@ -11,22 +13,41 @@ The Vibe Editor interface is designed for efficient 3D scene editing with a prof
 ├───────────────┬─────────────────────────────────────────┬───────────────┤
 │               │                                         │               │
 │   HIERARCHY   │                                         │   INSPECTOR   │
-│   (220px)     │              VIEWPORT                   │   (280px)     │
+│   (resizable) ◄──────────    VIEWPORT    ──────────────►   (resizable) │
 │               │           (flexible width)              │               │
 │   Entity tree │                                         │  Properties   │
 │   with scene  │    3D view with grid, entities,        │  for selected │
 │   structure   │    gizmos, and camera controls          │  entity       │
 │               │                                         │               │
 ├───────────────┤                                         │               │
-│               ├─────────────────────────────────────────┤               │
-│    ASSETS     │              CONSOLE                    │               │
-│               │             (180px)                     │               │
-│  File browser │    Log messages and output              │               │
-│               │                                         │               │
+│       ▲       ├─────────────────────────────────────────┤               │
+│       │       │              CONSOLE                    │               │
+│    ASSETS     │             (resizable)                 │               │
+│       │       │                                         │               │
+│       ▼       │    Log messages and output              │               │
+│  File browser │                                         │               │
 ├───────────────┴─────────────────────────────────────────┴───────────────┤
 │  STATUS BAR: Selection | Entity Count | Camera Position | FPS           │
 └─────────────────────────────────────────────────────────────────────────┘
+
+◄──► Horizontal splitter (drag left/right to resize)
+ ▲
+ │   Vertical splitter (drag up/down to resize)
+ ▼
 ```
+
+### Resizing Panels
+
+All panels can be resized by dragging the splitter bars between them:
+
+| Splitter | Panels Affected | Cursor |
+|----------|-----------------|--------|
+| Left vertical | Hierarchy ↔ Viewport | ↔ (horizontal resize) |
+| Right vertical | Viewport ↔ Inspector | ↔ (horizontal resize) |
+| Left horizontal | Hierarchy ↔ Assets | ↕ (vertical resize) |
+| Center horizontal | Viewport ↔ Console | ↕ (vertical resize) |
+
+The cursor changes to a resize arrow when hovering over a splitter, indicating it can be dragged.
 
 ---
 

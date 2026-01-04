@@ -573,11 +573,14 @@ impl PostProcessPipeline {
         // Apply TAA if enabled
         if self.settings.taa_enabled {
             // TAA operates in HDR space before bloom
+            // Note: depth and normal can be provided for AAA-style disocclusion detection
             hdr_source = self.taa_pipeline.render(
                 device,
                 encoder,
                 queue,
                 &self.hdr_target.view,
+                None, // current_depth (optional for AAA-style TAA)
+                None, // current_normal (optional for AAA-style TAA)
                 motion_vectors,
             );
         } else {
