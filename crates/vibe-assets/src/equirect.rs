@@ -307,10 +307,7 @@ mod tests {
 
         // Looking at +X (right): atan2(0, 1) = 0, so u = 0.5
         let (u, _) = direction_to_equirect((1.0, 0.0, 0.0));
-        assert!(
-            (u - 0.5).abs() < eps,
-            "Looking +X: u = {u} (expected ~0.5)",
-        );
+        assert!((u - 0.5).abs() < eps, "Looking +X: u = {u} (expected ~0.5)",);
 
         // Looking at -X (left): atan2(0, -1) = PI, so u = 0.5 + 0.5 = 1.0 (or 0.0)
         let (u, _) = direction_to_equirect((-1.0, 0.0, 0.0));

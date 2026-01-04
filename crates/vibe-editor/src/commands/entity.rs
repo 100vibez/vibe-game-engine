@@ -339,7 +339,9 @@ mod tests {
         assert!(delete_cmd.undo(&mut scene));
         assert_eq!(scene.entity_count(), 1);
 
-        let restored = scene.get_entity(entity_id).expect("entity should be restored");
+        let restored = scene
+            .get_entity(entity_id)
+            .expect("entity should be restored");
         assert_eq!(restored.name, "Target");
     }
 
