@@ -519,7 +519,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
 
     let buffer_slice = staging_buffer.slice(..);
     let (sender, receiver) = std::sync::mpsc::channel();
-    buffer_slice.map_async(wgpu::MapMode::Read, move |r| { sender.send(r).unwrap(); });
+    buffer_slice.map_async(wgpu::MapMode::Read, move |r| {
+        sender.send(r).unwrap();
+    });
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
     receiver.recv().unwrap().unwrap();
 
@@ -544,7 +546,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: mip,
-                origin: wgpu::Origin3d { x: 0, y: 0, z: face_index as u32 },
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: face_index as u32,
+                },
                 aspect: wgpu::TextureAspect::All,
             },
             bytemuck::cast_slice(&f16_data),
@@ -553,7 +559,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
                 bytes_per_row: Some(size * 8),
                 rows_per_image: Some(size),
             },
-            wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: 1,
+            },
         );
     }
 

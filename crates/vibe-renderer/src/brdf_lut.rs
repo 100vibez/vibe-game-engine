@@ -244,8 +244,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     output_buffer[idx] = result;
 }}
 "#,
-            size,
-            padded_bytes_per_row
+            size, padded_bytes_per_row
         );
 
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {

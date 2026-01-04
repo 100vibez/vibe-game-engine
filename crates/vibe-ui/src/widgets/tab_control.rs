@@ -271,6 +271,11 @@ impl TabControl {
         self.tabs.push(tab);
         let index = self.tabs.len() - 1;
 
+        // Add content widget to children for layout/drawing
+        if !self.base.children.contains(&content) {
+            self.base.children.push(content);
+        }
+
         // If this is the first tab, make it active
         if self.active_tab.is_none() {
             self.active_tab = Some(index);
@@ -322,6 +327,9 @@ impl TabControl {
             removed.title,
             index
         );
+
+        // Remove content from children
+        self.base.children.retain(|&h| h != removed.content);
 
         // Adjust active tab
         if let Some(active) = self.active_tab {
@@ -592,6 +600,26 @@ impl Widget for TabControl {
         )
     }
 
+    fn child_bounds(&self, child: WidgetHandle) -> Option<Rect> {
+        // Only the active tab's content gets the content area bounds
+        if let Some(active_idx) = self.active_tab {
+            if let Some(tab) = self.tabs.get(active_idx) {
+                if tab.content == child {
+                    return Some(self.content_rect());
+                }
+            }
+        }
+
+        // Non-active tab contents get zero bounds (hidden)
+        for tab in &self.tabs {
+            if tab.content == child {
+                return Some(Rect::ZERO);
+            }
+        }
+
+        None
+    }
+
     fn handle_event(&mut self, _ctx: &mut EventContext, event: &UiEvent) -> EventResponse {
         if !self.base.enabled {
             return EventResponse::Ignored;
@@ -733,12 +761,12 @@ impl Widget for TabControl {
                 EventResponse::Ignored
             }
 
-            UiEvent::FocusLost => {
+            UiEvent::FocusLost | UiEvent::HoverLeave => {
                 self.hovered_tab = None;
                 self.hovered_close_button = None;
                 self.hover_scroll_left = false;
                 self.hover_scroll_right = false;
-                EventResponse::Handled
+                EventResponse::Ignored
             }
 
             _ => EventResponse::Ignored,

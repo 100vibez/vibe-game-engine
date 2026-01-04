@@ -72,7 +72,6 @@ impl PcfQuality {
     }
 }
 
-
 /// A shadow map containing a depth texture for shadow calculations.
 ///
 /// Shadow maps store depth information from the light's perspective, which is
@@ -592,14 +591,7 @@ pub fn calculate_light_view_proj(
     let near = (-max.z - padding).max(0.1); // Ensure positive, minimum 0.1
     let far = (-min.z + padding).max(near + 0.1); // Ensure far > near
 
-    let light_proj = Mat4::orthographic_rh(
-        min.x,
-        max.x,
-        min.y,
-        max.y,
-        near,
-        far,
-    );
+    let light_proj = Mat4::orthographic_rh(min.x, max.x, min.y, max.y, near, far);
 
     // Return combined view-projection matrix
     light_proj * light_view

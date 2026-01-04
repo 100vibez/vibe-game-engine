@@ -1104,7 +1104,8 @@ mod tests {
             assert!(sample[2] >= 0.0, "Sample Z should be positive");
 
             // Samples should be normalized (or scaled down from normalized)
-            let len = (sample[0] * sample[0] + sample[1] * sample[1] + sample[2] * sample[2]).sqrt();
+            let len =
+                (sample[0] * sample[0] + sample[1] * sample[1] + sample[2] * sample[2]).sqrt();
             assert!(len <= 1.0 + 0.001, "Sample length should be <= 1.0");
             assert!(len >= 0.1 - 0.001, "Sample length should be >= 0.1");
         }
@@ -1155,10 +1156,6 @@ mod tests {
     #[test]
     fn test_ssao_camera_uniform_size() {
         let size = std::mem::size_of::<SsaoCameraUniform>();
-        assert_eq!(
-            size % 16,
-            0,
-            "SsaoCameraUniform should be 16-byte aligned"
-        );
+        assert_eq!(size % 16, 0, "SsaoCameraUniform should be 16-byte aligned");
     }
 }

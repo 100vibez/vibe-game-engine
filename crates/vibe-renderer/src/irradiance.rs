@@ -534,7 +534,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             border_color: None,
         });
 
-        log::info!("Irradiance map generated on GPU ({}x{} per face)", size, size);
+        log::info!(
+            "Irradiance map generated on GPU ({}x{} per face)",
+            size,
+            size
+        );
 
         Self {
             texture,

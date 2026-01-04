@@ -152,7 +152,6 @@ pub struct TaaSettings {
     // =========================================================================
     // Adaptive Feedback Control
     // =========================================================================
-
     /// Minimum feedback (history weight) when confidence is low.
     /// Range: 0.0-1.0. Lower = more responsive, less ghosting on changes.
     pub feedback_min: f32,
@@ -172,7 +171,6 @@ pub struct TaaSettings {
     // =========================================================================
     // Disocclusion Detection
     // =========================================================================
-
     /// Relative depth rejection threshold.
     /// Pixels with depth difference > (curr_depth * this) are considered disoccluded.
     /// Range: 0.001-0.1. Lower = more aggressive rejection.
@@ -191,7 +189,6 @@ pub struct TaaSettings {
     // =========================================================================
     // Variance Clipping
     // =========================================================================
-
     /// Neighborhood variance clip factor (gamma).
     /// Controls how permissive the AABB clipping is.
     /// Range: 0.5-2.0. Higher = more history preserved, potentially more ghosting.
@@ -210,7 +207,6 @@ pub struct TaaSettings {
     // =========================================================================
     // HDR / Exposure
     // =========================================================================
-
     /// Exposure ratio for history compensation (prev_exposure / curr_exposure).
     /// Set to 1.0 if not using pre-exposure pipeline.
     pub exposure_ratio: f32,
@@ -423,7 +419,10 @@ impl TaaSettings {
     /// This sets `clip_k` for backward compatibility.
     /// Prefer using `with_clipping(clip_k, clip_k_hist)` for the full AAA behavior.
     #[must_use]
-    #[deprecated(since = "0.2.0", note = "Use with_clipping(clip_k, clip_k_hist) instead")]
+    #[deprecated(
+        since = "0.2.0",
+        note = "Use with_clipping(clip_k, clip_k_hist) instead"
+    )]
     pub fn with_variance_gamma(mut self, gamma: f32) -> Self {
         self.clip_k = gamma.clamp(0.5, 3.0);
         self
@@ -919,7 +918,6 @@ pub struct TaaPipeline {
     // =========================================================================
     // Compute Pipeline
     // =========================================================================
-
     /// Compute pipeline for AAA-style TAA resolve.
     pub pipeline: wgpu::ComputePipeline,
     /// Bind group layout for inputs (group 0): textures + samplers.
@@ -932,7 +930,6 @@ pub struct TaaPipeline {
     // =========================================================================
     // Core textures
     // =========================================================================
-
     /// History buffer textures (ping-pong).
     history_textures: [Texture; 2],
     /// History buffer texture views.
@@ -947,7 +944,6 @@ pub struct TaaPipeline {
     // =========================================================================
     // AAA-style textures
     // =========================================================================
-
     /// Linear depth textures (ping-pong for disocclusion detection).
     /// Format: R32Float
     depth_textures: [Texture; 2],
@@ -975,7 +971,6 @@ pub struct TaaPipeline {
     // =========================================================================
     // Samplers
     // =========================================================================
-
     /// Linear sampler for color history (bilinear interpolation).
     pub sampler: Sampler,
     /// Point sampler for motion/depth/normal (nearest, no edge bleed).
@@ -984,7 +979,6 @@ pub struct TaaPipeline {
     // =========================================================================
     // State
     // =========================================================================
-
     /// Uniform buffer for TAA parameters.
     pub params_buffer: Buffer,
     /// Current TAA settings.
@@ -1013,7 +1007,13 @@ impl TaaPipeline {
     /// # Returns
     ///
     /// A configured TAA pipeline ready for rendering.
-    pub fn new(device: &Device, queue: &Queue, width: u32, height: u32, settings: &TaaSettings) -> Self {
+    pub fn new(
+        device: &Device,
+        queue: &Queue,
+        width: u32,
+        height: u32,
+        settings: &TaaSettings,
+    ) -> Self {
         // =====================================================================
         // Input Bind Group Layout (Group 0)
         // =====================================================================
@@ -1657,7 +1657,9 @@ impl TaaPipeline {
         // Recreate motion texture and initialize to zero
         self.motion_texture = Self::create_motion_texture(device, width, height);
         Self::clear_motion_texture(queue, &self.motion_texture, width, height);
-        self.motion_view = self.motion_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.motion_view = self
+            .motion_texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
 
         // =====================================================================
         // Recreate AAA-style textures
@@ -1702,7 +1704,9 @@ impl TaaPipeline {
         // Recreate reactive mask texture
         self.reactive_texture = Self::create_reactive_texture(device, width, height);
         Self::clear_texture_r8(queue, &self.reactive_texture, width, height);
-        self.reactive_view = self.reactive_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.reactive_view = self
+            .reactive_texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
 
         // Reset history index on resize (history is invalidated)
         self.current_history = 0;
@@ -1951,12 +1955,10 @@ impl TaaPipeline {
         let params_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("TAA Params Bind Group"),
             layout: &self.params_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.params_buffer.as_entire_binding(),
-                },
-            ],
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.params_buffer.as_entire_binding(),
+            }],
         });
 
         (input_bind_group, output_bind_group, params_bind_group)
@@ -2001,8 +2003,13 @@ impl TaaPipeline {
         queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
         // Create bind groups for compute shader
-        let (input_bind_group, output_bind_group, params_bind_group) =
-            self.create_bind_groups(device, current_frame, current_depth, current_normal, motion_view);
+        let (input_bind_group, output_bind_group, params_bind_group) = self.create_bind_groups(
+            device,
+            current_frame,
+            current_depth,
+            current_normal,
+            motion_view,
+        );
 
         // Calculate workgroup count (8x8 workgroups)
         let workgroup_x = (self.width + 7) / 8;
@@ -2233,8 +2240,14 @@ mod tests {
 
         // Column 2 (z-column) should be modified for perspective jitter
         let new_z = proj.col(2);
-        assert!((new_z[0] - original_z[0]).abs() > 0.0001, "col2[0] should change");
-        assert!((new_z[1] - original_z[1]).abs() > 0.0001, "col2[1] should change");
+        assert!(
+            (new_z[0] - original_z[0]).abs() > 0.0001,
+            "col2[0] should change"
+        );
+        assert!(
+            (new_z[1] - original_z[1]).abs() > 0.0001,
+            "col2[1] should change"
+        );
     }
 
     #[test]
@@ -2246,8 +2259,7 @@ mod tests {
             .with_motion_sensitivity(0.15);
 
         let json = serde_json::to_string(&settings).expect("Failed to serialize");
-        let deserialized: TaaSettings =
-            serde_json::from_str(&json).expect("Failed to deserialize");
+        let deserialized: TaaSettings = serde_json::from_str(&json).expect("Failed to deserialize");
 
         assert_eq!(settings, deserialized);
     }
@@ -2264,7 +2276,10 @@ mod tests {
         assert_eq!(uniform.view, glam::Mat4::IDENTITY.to_cols_array_2d());
         assert_eq!(uniform.projection, glam::Mat4::IDENTITY.to_cols_array_2d());
         assert_eq!(uniform.view_proj, glam::Mat4::IDENTITY.to_cols_array_2d());
-        assert_eq!(uniform.prev_view_proj, glam::Mat4::IDENTITY.to_cols_array_2d());
+        assert_eq!(
+            uniform.prev_view_proj,
+            glam::Mat4::IDENTITY.to_cols_array_2d()
+        );
         assert_eq!(uniform.camera_position, [0.0, 0.0, 0.0, 1.0]);
         assert_eq!(uniform.jitter, [0.0, 0.0, 0.0, 0.0]);
     }
@@ -2276,7 +2291,8 @@ mod tests {
             glam::Vec3::ZERO,
             glam::Vec3::Y,
         );
-        let projection = glam::Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
+        let projection =
+            glam::Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
         let prev_view_proj = projection * view;
         let position = glam::Vec3::new(0.0, 5.0, 10.0);
         let jitter = [0.25, -0.125];

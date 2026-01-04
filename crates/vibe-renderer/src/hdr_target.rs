@@ -103,7 +103,10 @@ impl HdrRenderTarget {
     /// ```
     #[must_use]
     pub fn new(device: &Device, width: u32, height: u32) -> Self {
-        assert!(width > 0 && height > 0, "Render target dimensions must be non-zero");
+        assert!(
+            width > 0 && height > 0,
+            "Render target dimensions must be non-zero"
+        );
 
         let (texture, view) = Self::create_hdr_texture(device, width, height);
         let (depth_texture, depth_view) = Self::create_depth_texture(device, width, height);

@@ -269,12 +269,7 @@ impl From<&FogSettings> for FogUniform {
                 settings.height_falloff,
                 settings.base_height,
             ],
-            mode_enabled: [
-                f32::from_bits(mode),
-                f32::from_bits(enabled),
-                0.0,
-                0.0,
-            ],
+            mode_enabled: [f32::from_bits(mode), f32::from_bits(enabled), 0.0, 0.0],
         }
     }
 }
@@ -373,8 +368,8 @@ mod tests {
 
     #[test]
     fn test_fog_settings_with_height_fog() {
-        let fog = FogSettings::exponential_squared([0.5, 0.5, 0.5], 0.02)
-            .with_height_fog(-5.0, 0.2);
+        let fog =
+            FogSettings::exponential_squared([0.5, 0.5, 0.5], 0.02).with_height_fog(-5.0, 0.2);
         assert_eq!(fog.base_height, -5.0);
         assert_eq!(fog.height_falloff, 0.2);
     }

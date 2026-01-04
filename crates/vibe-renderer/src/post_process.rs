@@ -366,7 +366,8 @@ impl PostProcessPipeline {
         let fxaa_pipeline = FxaaPipeline::new(device, output_format, fxaa_settings);
 
         // Create intermediate LDR texture for FXAA input
-        let (ldr_texture, ldr_texture_view) = create_ldr_texture(device, width, height, output_format);
+        let (ldr_texture, ldr_texture_view) =
+            create_ldr_texture(device, width, height, output_format);
 
         Self {
             hdr_target,
@@ -588,7 +589,9 @@ impl PostProcessPipeline {
         }
 
         // Run bloom pass on HDR content (TAA output if enabled)
-        let bloom_view = self.bloom_pipeline.render(device, encoder, queue, hdr_source);
+        let bloom_view = self
+            .bloom_pipeline
+            .render(device, encoder, queue, hdr_source);
 
         // Create bind group with HDR + bloom textures
         let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(
@@ -618,11 +621,8 @@ impl PostProcessPipeline {
             );
         } else {
             // FXAA disabled: render tonemapping directly to output
-            self.tonemapping_pipeline.render(
-                encoder,
-                &tonemapping_bind_group,
-                output_view,
-            );
+            self.tonemapping_pipeline
+                .render(encoder, &tonemapping_bind_group, output_view);
         }
     }
 
@@ -705,14 +705,16 @@ impl PostProcessPipeline {
     /// Sets FXAA quality preset.
     pub fn set_fxaa_quality(&mut self, quality: FxaaQuality) {
         self.settings.fxaa_quality = quality;
-        self.fxaa_pipeline.update_settings(FxaaSettings::with_quality(quality));
+        self.fxaa_pipeline
+            .update_settings(FxaaSettings::with_quality(quality));
     }
 
     /// Sets TAA enabled state.
     pub fn set_taa_enabled(&mut self, enabled: bool) {
         self.settings.taa_enabled = enabled;
         self.settings.taa_settings.enabled = enabled;
-        self.taa_pipeline.update_settings(self.settings.taa_settings);
+        self.taa_pipeline
+            .update_settings(self.settings.taa_settings);
     }
 
     /// Sets TAA settings.

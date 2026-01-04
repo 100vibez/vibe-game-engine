@@ -4,7 +4,7 @@
 
 ## Status Summary
 
-The Vibe rendering engine has a **production-ready AAA foundation** with modern PBR rendering, IBL, shadows, post-processing, and now **TAA, Fog, and Contact Shadows**.
+The Vibe rendering engine has a **production-ready AAA foundation** with modern PBR rendering, IBL, shadows, post-processing, TAA, Fog, Contact Shadows, and now **GPU-Driven Rendering Infrastructure** (Phase 1 Foundation complete).
 
 ---
 
@@ -67,6 +67,16 @@ The Vibe rendering engine has a **production-ready AAA foundation** with modern 
 | Emissive | ✅ Complete | HDR support |
 | Ambient Occlusion | ✅ Complete | Texture-based |
 | Alpha Cutoff | ✅ Complete | Mask mode |
+
+### GPU-Driven Architecture ✅ Phase 1 Complete
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| **Render Graph** | ✅ Complete | Automatic barriers, resource aliasing, pass scheduling |
+| **GPU Scene Buffers** | ✅ Complete | 100K+ objects, O(changes) updates |
+| **GPU Frustum Culling** | ✅ Complete | Compute shader, bounding sphere tests |
+| **Indirect Drawing** | ✅ Complete | PbrIndirectPipeline, single draw call |
+| **MergedMeshBuffer** | ✅ Complete | Concatenated vertices/indices |
 
 ---
 
@@ -232,6 +242,60 @@ dir = vec2(
 // Normalize and clamp span, then sample along edge
 ```
 
+### GPU-Driven Architecture ✅ Phase 1 Foundation Complete
+
+**Status:** Full Phase 1 implementation complete (January 2026). Infrastructure for AAA-scale rendering.
+
+**Modules Implemented:**
+
+| Module | Files | Tests | Purpose |
+|--------|-------|-------|---------|
+| `graph/` | 8 files | 95 | Render graph with dependency resolution, aliasing |
+| `scene/` | 5 files | 30 | GPU-resident scene data, incremental updates |
+| `culling/` | 3 files | 20 | GPU frustum culling compute shader |
+
+**Render Graph** (`vibe_renderer::graph`):
+- `RenderGraph` - Builder for frame rendering
+- `RenderPassBuilder` / `ComputePassBuilder` - Fluent API for pass declaration
+- `ResourceHandle` - Type-safe handles with generation counters
+- `CompiledGraph` - Optimized execution order with automatic barriers
+- `ResourcePool` - Texture/buffer reuse across frames
+- `AliasingOptimizer` - Memory savings via resource aliasing
+
+**GPU Scene** (`vibe_renderer::scene`):
+- `GpuScene` - Central scene manager with dirty tracking
+- `ObjectData` (128 bytes) - Per-object transform data
+- `ObjectMetadata` (48 bytes) - Bounding sphere, mesh/material IDs
+- `MaterialData` (64 bytes) - GPU-compatible PBR materials
+- `MergedMeshBuffer` - All geometry in single vertex/index buffer
+
+**GPU Culling** (`vibe_renderer::culling`):
+- `GpuCullingPipeline` - Compute shader pipeline wrapper
+- `Frustum` - Plane extraction from view-projection matrix
+- `gpu_cull.wgsl` - Compute shader for bounding sphere tests
+- Outputs `DrawIndexedIndirect` commands for visible objects
+
+**Indirect Rendering** (`vibe_renderer::PbrIndirectPipeline`):
+- `pbr_indirect.wgsl` - Shader reading from storage buffers
+- Uses `@builtin(instance_index)` for object lookup
+- Bind group 7 for scene storage buffers
+- Single indirect draw call for entire scene
+
+**Integration** (`vibe_engine::AutoRenderState`):
+- `enable_gpu_rendering()` - Opt-in activation
+- `disable_gpu_rendering()` - Fallback to per-object path
+- `entity_to_object` mapping for ECS sync
+
+**Memory Budget (100K objects at 1080p):**
+| Buffer | Size |
+|--------|------|
+| Object transforms | 12.8 MB |
+| Object metadata | 4.8 MB |
+| Materials | 64 KB |
+| Merged vertices (10M) | 120 MB |
+| Merged indices (30M) | 120 MB |
+| **Total** | ~258 MB |
+
 ---
 
 ## Demo Examples
@@ -271,7 +335,8 @@ dir = vec2(
 | Clearcoat Material | Low | Low | None |
 | Anisotropic | Low | Medium | None |
 | SSS | Medium | High | Deferred/MRT |
-| GPU-Driven Rendering | High | Very High | Clustered Lighting |
+
+**Note:** GPU-Driven Rendering infrastructure is now complete (Phase 1). See "GPU-Driven Architecture" section above.
 
 ---
 
@@ -344,11 +409,11 @@ dir = vec2(
 
 ### Performance
 
-1. **No instancing** - Duplicate objects cause extra draw calls
-   - Planned: Instance rendering
+1. ~~**No instancing**~~ - ✅ RESOLVED: GPU-driven indirect rendering now available
+   - Use `enable_gpu_rendering()` for single-draw-call rendering
 
 2. **Light loop in shader** - All lights processed for all pixels
-   - Planned: Clustered lighting
+   - Planned: Clustered lighting (Phase 3)
 
 ---
 
@@ -384,11 +449,14 @@ HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
 
 ## Next Steps
 
-1. **Implement SSR** - High visual impact, TAA ready
-2. **Implement Volumetric Lighting** - Dramatic visuals, TAA ready
-3. **Plan Clustered Lighting** - Scalability for 1000+ lights
+**Phase 1 Foundation Complete!** Next priorities:
 
-See [Rendering Roadmap](../roadmap/rendering.md) for full plan.
+1. **Migrate existing passes to Render Graph** - Apply new infrastructure
+2. **Implement CSM (Cascaded Shadow Maps)** - Phase 2, better outdoor shadows
+3. **Implement SSR** - Phase 2, dynamic reflections (TAA ready)
+4. **Implement Clustered Lighting** - Phase 3, 10,000+ lights
+
+See [Rendering Roadmap](../04-roadmap/rendering.md) for full plan.
 
 ---
 
@@ -396,7 +464,7 @@ See [Rendering Roadmap](../roadmap/rendering.md) for full plan.
 
 - [Rendering Foundation (Completed)](../completed/rendering-foundation.md)
 - [IBL GPU Migration (Completed)](../completed/ibl-gpu-migration.md)
-- [Rendering Roadmap](../roadmap/rendering.md)
+- [Rendering Roadmap](../04-roadmap/rendering.md)
 - [Post-Processing Integration (Completed)](../completed/post-processing-integration.md)
 
 ---

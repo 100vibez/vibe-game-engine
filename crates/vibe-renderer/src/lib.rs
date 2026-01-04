@@ -25,9 +25,11 @@ mod brdf_lut;
 mod camera;
 pub mod contact_shadows;
 mod context;
+pub mod culling;
 mod error;
 pub mod fog;
 mod fxaa;
+pub mod graph;
 mod hdr_target;
 mod irradiance;
 mod light;
@@ -37,6 +39,7 @@ mod pipeline;
 mod plugin;
 mod prefilter;
 mod render_world;
+pub mod scene;
 mod ssao;
 mod taa;
 mod tonemapping;
@@ -85,11 +88,12 @@ pub use vertex::Vertex;
 // Low-level exports (for advanced use)
 pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LEVELS};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
-pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use context::RenderContext;
+pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr_pipeline::{
-    CameraUniformPbr, ModelUniformPbr, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER,
+    CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
+    ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
 pub use prefilter::{
@@ -110,17 +114,31 @@ pub use tonemapping::{
 
 // TAA (Temporal Anti-Aliasing) exports
 pub use taa::{
-    apply_jitter_to_projection, get_jitter_offset, halton, TaaCameraUniform, TaaParams,
-    TaaPipeline, TaaSettings, TAA_SHADER,
+    apply_jitter_to_projection,
+    get_jitter_offset,
+    halton,
     // AAA-style texture formats
     texture_formats,
-    // AAA-style TAA constants
-    DEFAULT_JITTER_SAMPLES, DEFAULT_FEEDBACK_MIN, DEFAULT_FEEDBACK_MAX,
-    DEFAULT_MOTION_SENSITIVITY, DEFAULT_REACTIVE_SCALE,
-    DEFAULT_DEPTH_REJECT_REL, DEFAULT_DEPTH_REJECT_ABS, DEFAULT_NORMAL_DOT_MIN,
-    DEFAULT_LUMA_DIFF_SCALE, DEFAULT_CLIP_K, DEFAULT_CLIP_K_HIST,
+    TaaCameraUniform,
+    TaaParams,
+    TaaPipeline,
+    TaaSettings,
+    DEFAULT_CLIP_K,
+    DEFAULT_CLIP_K_HIST,
+    DEFAULT_DEPTH_REJECT_ABS,
+    DEFAULT_DEPTH_REJECT_REL,
     // Legacy constants
-    DEFAULT_FEEDBACK_FACTOR, DEFAULT_VARIANCE_GAMMA,
+    DEFAULT_FEEDBACK_FACTOR,
+    DEFAULT_FEEDBACK_MAX,
+    DEFAULT_FEEDBACK_MIN,
+    // AAA-style TAA constants
+    DEFAULT_JITTER_SAMPLES,
+    DEFAULT_LUMA_DIFF_SCALE,
+    DEFAULT_MOTION_SENSITIVITY,
+    DEFAULT_NORMAL_DOT_MIN,
+    DEFAULT_REACTIVE_SCALE,
+    DEFAULT_VARIANCE_GAMMA,
+    TAA_SHADER,
 };
 
 // SSAO exports
@@ -136,6 +154,13 @@ pub use contact_shadows::{ContactShadowSettings, ContactShadowUniform};
 // Fog exports
 pub use fog::{
     create_fog_bind_group, create_fog_bind_group_layout, FogMode, FogSettings, FogUniform,
+};
+
+// GPU Culling exports
+pub use culling::{
+    CullUniforms, CullingConfig, DrawIndexedIndirect, Frustum, FrustumPlane, FrustumPlaneIndex,
+    GpuCullingPipeline, MeshDescriptor, ObjectData, DEFAULT_MAX_MESHES, DEFAULT_MAX_OBJECTS,
+    GPU_CULL_SHADER, WORKGROUP_SIZE,
 };
 
 /// Version information for the renderer crate.

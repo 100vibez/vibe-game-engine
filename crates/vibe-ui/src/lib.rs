@@ -79,6 +79,7 @@ pub mod prelude {
 
     // Layout widgets
     pub use crate::widgets::split_panel::{SplitDirection, SplitPanel, SplitRatioChangedEvent};
+    pub use crate::widgets::tab_control::{Tab, TabChangedEvent, TabClosedEvent, TabControl};
 
     // Re-export commonly used types
     pub use glam::{Vec2, Vec4};
