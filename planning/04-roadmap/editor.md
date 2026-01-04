@@ -52,16 +52,23 @@ Completed January 2026:
 | Horizontal/vertical split modes | High | ✅ Complete |
 | Draggable splitter with hover feedback | High | ✅ Complete |
 | Min/max ratio constraints | Medium | ✅ Complete |
+| Cursor icons (resize cursors on hover) | Medium | ✅ Complete |
+| `child_bounds()` for child layout | High | ✅ Complete |
+| HoverEnter/HoverLeave event handling | Medium | ✅ Complete |
 | Unit tests | Medium | ✅ Complete (24 tests) |
 
-#### Phase F.2: TabControl Enhancement
+#### Phase F.2: TabControl Widget ✅
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Tab drag initiation | Medium | Not started |
-| Tab reordering | Medium | Not started |
-| Tab close buttons | Medium | Not started |
-| Overflow scrolling | Low | Not started |
+| Tab bar with clickable tabs | High | ✅ Complete |
+| Tab close buttons (× on closable tabs) | Medium | ✅ Complete |
+| Overflow scrolling with arrow buttons | Medium | ✅ Complete |
+| Mouse wheel horizontal scrolling | Low | ✅ Complete |
+| TabChangedEvent and TabClosedEvent | Medium | ✅ Complete |
+| `child_bounds()` for content layout | High | ✅ Complete |
+| Tab drag initiation (for docking) | Medium | Future |
+| Tab reordering | Medium | Future |
 
 #### Phase F.3: DockContainer Widget
 
@@ -102,20 +109,26 @@ Completed January 2026:
 | Drop to create tab group | Low | Not started |
 | Visual feedback during drag | Low | Not started |
 
-**Files to create:**
-- `vibe-ui/src/widgets/split_panel.rs`
+**Files created/updated:**
+- `vibe-ui/src/widgets/split_panel.rs` ✅ Complete
+- `vibe-ui/src/widgets/tab_control.rs` ✅ Complete
+- `vibe-ui/src/widgets/mod.rs` ✅ Updated
+- `vibe-ui/src/lib.rs` ✅ Updated (prelude exports)
+- `vibe-ui/src/widget.rs` ✅ Updated (`child_bounds()`, `cursor_icon()`)
+- `vibe-ui/src/event.rs` ✅ Updated (`HoverEnter`, `HoverLeave`, `CursorIcon`)
+- `vibe-ui/src/context.rs` ✅ Updated (hover events, cursor support)
+- `vibe-editor/src/app/ui_builder.rs` ✅ Updated (uses SplitPanel)
+- `vibe-editor/src/app/mod.rs` ✅ Updated (cursor handling)
+
+**Files to create (for DockContainer):**
 - `vibe-ui/src/widgets/dock_container.rs`
 - `vibe-editor/src/layout/mod.rs`
 - `vibe-editor/src/layout/panel_registry.rs`
 - `vibe-editor/src/layout/default_layouts.rs`
 - `vibe-editor/src/layout/layout_manager.rs`
 
-**Files to modify:**
-- `vibe-ui/src/widgets/tab_control.rs`
-- `vibe-ui/src/widgets/mod.rs`
-- `vibe-editor/src/app/ui_builder.rs`
-- `vibe-editor/src/app/mod.rs`
-- `vibe-editor/src/preferences.rs`
+**Files to modify (for DockContainer):**
+- `vibe-editor/src/preferences.rs` (layout persistence)
 
 ---
 

@@ -7,8 +7,8 @@
 # Getting Started
 
 - [Quick Start](getting-started/quick-start.md)
+- [Features](getting-started/features.md)
 - [Technical Specifications](getting-started/specs.md)
-- [Development Roadmap](getting-started/roadmap.md)
 
 ---
 
@@ -56,4 +56,3 @@
 # Reference
 
 - [API Documentation](reference/api.md)
-- [API Design Notes](reference/api-design-notes.md)

@@ -454,35 +454,33 @@ impl UiContext {
 
 ## Core Widgets
 
-### Implemented Widgets
-
-| Widget | Description | Status |
-|--------|-------------|--------|
-| `Container` | Basic container with layout | Done |
-| `Panel` | Styled container with background | Done |
-| `Text` | Static text label | Done |
-| `Button` | Clickable button | Done |
-| `TextBox` | Single-line text input | Done |
-| `ScrollView` | Scrollable container | Done |
-| `Tree` | Hierarchical tree view | Done |
-| `PropertyGrid` | Key-value property editor | Done |
-| `Menu` | Dropdown menus and menu bars | Done |
-| `SplitPanel` | Resizable split panes with draggable splitter | Done |
-
-### Planned Widgets
+### Available Widgets
 
 | Widget | Description |
 |--------|-------------|
-| `ListView` | Virtualized list |
-| `TabControl` | Tabbed container |
-| `DockPanel` | Dockable panel system |
-| `NumberInput` | Numeric input with drag |
-| `ColorPicker` | Color selection |
-| `Slider` | Value slider |
-| `ComboBox` | Dropdown selection |
-| `CheckBox` | Toggle checkbox |
-| `Image` | Image display |
-| `Canvas` | Custom drawing area |
+| `Container` | Basic container with layout |
+| `Panel` | Styled container with background |
+| `Text` | Static text label |
+| `Button` | Clickable button with hover/press states |
+| `TextBox` | Single-line text input with cursor and selection |
+| `ScrollView` | Scrollable container with scrollbars |
+| `Tree` | Hierarchical tree view with expand/collapse |
+| `PropertyGrid` | Key-value property editor for inspectors |
+| `Menu` / `MenuBar` | Dropdown menus and menu bars with submenus |
+| `SplitPanel` | Resizable split panes with draggable splitter |
+| `TabControl` | Tabbed container with closable tabs |
+
+### Future Widgets
+
+The following widgets are planned for future development:
+
+- `DockPanel` - Dockable panel system for flexible layouts
+- `ListView` - Virtualized list for large datasets
+- `NumberInput` - Numeric input with drag-to-adjust
+- `Slider` - Value slider control
+- `ComboBox` - Dropdown selection
+- `ColorPicker` - Color selection dialog
+- `CheckBox` - Toggle checkbox
 
 ---
 
@@ -686,40 +684,65 @@ crates/vibe-ui/
 
 ---
 
-## Implementation Phases
+## Usage Example
 
-### Phase A: Foundation (Complete)
-- Widget trait and base types
-- Handle system
-- Event types (including HoverEnter/HoverLeave)
-- Basic UiContext with cursor support
+### Basic UI Setup
 
-### Phase B: Rendering (Complete)
-- 2D shape pipeline
-- glyphon text integration
-- Draw list system
+```rust
+use vibe_ui::prelude::*;
 
-### Phase C: Layout (Complete)
-- taffy integration
-- Layout style types
-- Measure/arrange flow
-- Custom child bounds for container widgets
+// Create UI context
+let mut ui = UiContext::new(&device, &queue, surface_format);
 
-### Phase D: Core Widgets (Complete)
-- Container, Panel
-- Text, Button
-- TextBox, ScrollView
+// Create a button
+let button = ui.add_widget(Button::new("Click Me"));
 
-### Phase E: Editor Widgets (In Progress)
-- Tree, PropertyGrid, Menu (Complete)
-- SplitPanel with resizable splitters (Complete)
-- TabControl, DockPanel (Planned)
+// Create a panel with the button as a child
+let panel = ui.add_widget(
+    Panel::new()
+        .with_layout(LayoutStyle::new().padding(10.0))
+);
+ui.add_child(panel, button);
 
-### Phase F: Editor Integration (In Progress)
-- Native vibe-ui frontend (Complete)
-- Integrated viewport (Complete)
-- Resizable panel layout with SplitPanel (Complete)
-- Full docking support (Planned)
+// In your render loop:
+ui.handle_event(&event);  // Handle input
+ui.layout(window_size);   // Compute layout
+ui.render(&mut render_pass);  // Draw UI
+```
+
+### Creating Custom Widgets
+
+To create a custom widget, implement the `Widget` trait:
+
+```rust
+pub struct MyWidget {
+    base: WidgetBase,
+    // Your widget state here
+}
+
+impl Widget for MyWidget {
+    impl_widget_base!(MyWidget);
+
+    fn measure(&self, ctx: &MeasureContext) -> Size {
+        Size::new(100.0, 50.0)  // Desired size
+    }
+
+    fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse {
+        match event {
+            UiEvent::MouseButton { button, state, .. } => {
+                // Handle click
+                EventResponse::Handled
+            }
+            _ => EventResponse::Ignored,
+        }
+    }
+
+    fn draw(&self, ctx: &mut DrawContext) {
+        ctx.rect(self.base.rect, ctx.theme.background);
+        ctx.text("Hello", self.base.rect.position(), ctx.theme.font_size, ctx.theme.foreground);
+    }
+}
+```
 
 ---
 

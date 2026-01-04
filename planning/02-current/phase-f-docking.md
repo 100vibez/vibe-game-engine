@@ -137,42 +137,53 @@ pub struct SplitPanel {
 }
 ```
 
-**Implementation Tasks:**
+**Implemented Features:**
 
-| Task | Description |
-|------|-------------|
-| `SplitPanel::new()` | Constructor with direction |
-| `with_ratio()` | Set initial split ratio |
-| `with_children()` | Set first/second children |
-| `measure()` | Return combined child measurements |
-| `arrange()` | Compute rects for first, splitter, second |
-| `handle_event()` | Mouse hover/drag for splitter |
-| `draw()` | Draw splitter bar with hover state |
-| Unit tests | Construction, ratio clamping, drag behavior |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Split directions | Horizontal (left\|right) and Vertical (top\|bottom) | ✅ Complete |
+| Draggable splitter | Drag to resize with real-time updates | ✅ Complete |
+| Hover feedback | Splitter highlights on hover with grip dots | ✅ Complete |
+| Cursor icons | `cursor_icon()` returns resize cursors | ✅ Complete |
+| Min/max constraints | Configurable ratio limits (default 10%-90%) | ✅ Complete |
+| Child layout | `child_bounds()` for proper child widget layout | ✅ Complete |
+| Hover events | HoverLeave handling for state reset | ✅ Complete |
+| Unit tests | 24 tests covering all functionality | ✅ Complete |
+| SplitRatioChangedEvent | Event emitted when ratio changes | ✅ Complete |
 
 **Splitter Behavior:**
 - 4px wide clickable area (visual 2px line)
-- Cursor changes to resize cursor on hover
+- Cursor changes to resize cursor on hover (via `cursor_icon()`)
 - Drag updates ratio in real-time
 - Ratio clamped to min/max (default 10%-90%)
+- HoverLeave event resets hover state when mouse moves to child
 
 ---
 
-### Phase F.2: TabPanel Widget Enhancement (Week 1)
+### Phase F.2: TabControl Widget ✅ COMPLETE
 
-**Goal:** Enhance existing TabControl for docking use.
+**Goal:** Full-featured tab container widget for docking use.
 
-#### Updates to: `crates/vibe-ui/src/widgets/tab_control.rs`
+#### Implemented: `crates/vibe-ui/src/widgets/tab_control.rs`
 
-**New Features:**
+**Implemented Features:**
 
-| Feature | Description |
-|---------|-------------|
-| Tab drag initiation | Detect drag start on tab header |
-| Tab reordering | Drag tabs within same container |
-| Tab close button | X button on closable tabs |
-| Overflow scrolling | Arrow buttons when tabs overflow |
-| Events | `TabDragStarted`, `TabReordered`, `TabClosed` |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Tab bar | Clickable tabs with active indicator | ✅ Complete |
+| Tab close button | × button on closable tabs (red highlight on hover) | ✅ Complete |
+| Overflow scrolling | < > arrow buttons when tabs exceed width | ✅ Complete |
+| Mouse wheel scroll | Horizontal scroll with mouse wheel | ✅ Complete |
+| Tab events | `TabChangedEvent`, `TabClosedEvent` | ✅ Complete |
+| Child layout | `child_bounds()` for proper content widget layout | ✅ Complete |
+| Hover handling | `HoverLeave` event handling for state reset | ✅ Complete |
+
+**Pending for docking integration:**
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Tab drag initiation | Detect drag start on tab header | Future |
+| Tab reordering | Drag tabs within same container | Future |
 
 ---
 

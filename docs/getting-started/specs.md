@@ -112,6 +112,4 @@ Architecture documentation is in the `architecture/` directory:
 
 ---
 
-*For implementation status, see [../PROGRESS.md](../PROGRESS.md)*
-
 *Last Updated: January 2026*

@@ -2,7 +2,7 @@
 
 Custom retained-mode GUI framework for native applications.
 
-**Status:** Core widgets complete, Menu/Popup complete, docking widgets in progress (Phase F)
+**Status:** Core widgets complete, Menu/Popup complete, SplitPanel and TabControl complete, DockContainer in progress (Phase F)
 
 ---
 
@@ -16,6 +16,8 @@ See [completed/editor-foundation.md](../completed/editor-foundation.md) for comp
 |--------|--------|-------|
 | Menu | ✅ Complete | Horizontal menu bar, dropdowns, submenus, separators, shortcuts |
 | Popup | ✅ Complete | Context menus, modal support, auto-dismiss |
+| SplitPanel | ✅ Complete | Resizable split panes, hover events, cursor icons |
+| TabControl | ✅ Complete | Closable tabs, overflow scrolling, tab events |
 
 ---
 
@@ -62,15 +64,28 @@ pub enum DockNode {
 - Drop zone detection and preview
 - Panel insertion/removal with tree cleanup
 
-### TabControl Enhancement (Medium Priority)
+### TabControl ✅ COMPLETE
 
-Enhance existing stub for docking integration.
+Tabbed container widget with full functionality. Implemented in `crates/vibe-ui/src/widgets/tab_control.rs`.
 
-**New Features:**
-- Tab drag initiation
-- Tab reordering within container
-- Close button on tabs
-- Overflow scrolling
+```rust
+pub struct TabControl {
+    tabs: Vec<Tab>,              // Tab definitions
+    active_tab: Option<usize>,   // Currently active tab index
+    tab_height: f32,             // Tab bar height
+    tab_scroll_offset: f32,      // Scroll for overflow
+    // ... plus interaction state and styling
+}
+```
+
+**Implemented Features:**
+- Tab bar with clickable tabs and active indicator
+- Closable tabs with × close button (hover highlights in red)
+- Overflow scrolling with < > arrow buttons when tabs exceed width
+- Mouse wheel horizontal scrolling for tab bar
+- TabChangedEvent and TabClosedEvent for handling tab interactions
+- `child_bounds()` for proper content widget layout
+- HoverLeave event handling for proper hover state reset
 
 ---
 
@@ -87,9 +102,9 @@ Enhance existing stub for docking integration.
 | Tree | ✅ Complete | - |
 | PropertyGrid | ✅ Complete | - |
 | Menu/MenuBar | ✅ Complete | - |
-| **SplitPanel** | ✅ Complete | High |
+| **SplitPanel** | ✅ Complete | - |
+| **TabControl** | ✅ Complete | - |
 | **DockContainer** | 🔄 Phase F | High |
-| **TabControl** | 🔄 Phase F | Medium |
 | ListView | Stub exists | Low |
 
 ---
@@ -124,9 +139,9 @@ crates/vibe-ui/
 │       ├── propertygrid.rs  # ✅ Done
 │       ├── menu.rs          # ✅ Done
 │       ├── dock_panel.rs    # 🔄 Stub → Phase F
-│       ├── split_panel.rs   # 🆕 Phase F
-│       ├── dock_container.rs # 🆕 Phase F
-│       ├── tab_control.rs   # 🔄 Stub → Phase F
+│       ├── split_panel.rs   # ✅ Complete
+│       ├── dock_container.rs # 🔄 Phase F (in progress)
+│       ├── tab_control.rs   # ✅ Complete
 │       └── list_view.rs     # Stub (low priority)
 ```
 
@@ -146,8 +161,17 @@ pub trait Widget: Send + Sync + 'static {
     fn arrange(&mut self, ctx: &ArrangeContext, bounds: Rect);
     fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse;
     fn draw(&self, ctx: &mut DrawContext);
+
+    // Container widgets can override these:
+    fn child_bounds(&self, child: WidgetHandle) -> Option<Rect>;  // Custom child layout
+    fn cursor_icon(&self) -> CursorIcon;  // Request cursor changes
 }
 ```
+
+**New in January 2026:**
+- `child_bounds()` - Allows container widgets (SplitPanel, TabControl) to provide custom bounds for children
+- `cursor_icon()` - Allows widgets to request specific cursor icons (resize, pointer, etc.)
+- `HoverEnter`/`HoverLeave` events - Proper hover state management when mouse moves between widgets
 
 ### Layout System
 
