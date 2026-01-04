@@ -65,6 +65,7 @@ devlog/
 ### Reference
 - [Changelog](../CHANGELOG.md) - Timeline of major changes
 - [Contributing](../CONTRIBUTING.md) - Code style and development process
+- [Git Workflow](../GIT_WORKFLOW.md) - Branching strategy and worktrees
 - [Code Health](status/code-health.md) - Current code metrics
 
 ---
