@@ -1,6 +1,6 @@
 # Phase F: Advanced Layout (Docking Panel System)
 
-**Status:** Phase F.3 Complete - DockContainer widget implemented
+**Status:** Phase F.4 Complete - Editor integration with layout switching
 **Priority:** High
 **Estimated Complexity:** High
 
@@ -233,9 +233,21 @@ pub struct DockContainer {
 
 ---
 
-### Phase F.4: Editor Integration (Week 2-3)
+### Phase F.4: Editor Integration ✅ COMPLETE
 
 **Goal:** Integrate docking into Vibe Editor.
+
+**Implemented:**
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Layout module structure | ✅ | `layout/mod.rs`, panel_registry, default_layouts, layout_manager |
+| Panel registry | ✅ | 5 panels: hierarchy, assets, viewport, inspector, console |
+| Default layouts | ✅ | Standard, WideViewport, Debug presets |
+| LayoutManager | ✅ | Current layout, preset switching, modified tracking |
+| ui_builder migration | ✅ | Migrated from SplitPanel to DockContainer |
+| Layout menu | ✅ | Window > Layout submenu with preset switching |
+| Viewport transparency | ✅ | 3D grid renders through dock layout |
 
 #### Updates to: `crates/vibe-editor/src/`
 
