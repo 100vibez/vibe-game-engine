@@ -8,7 +8,7 @@ Native desktop visual scene editor built on vibe-ui.
 
 ## What's Working
 
-See [completed/editor-foundation.md](../completed/editor-foundation.md) for completed features.
+See [editor-foundation.md](../archive/editor-foundation.md) for completed features.
 
 ### Recently Completed
 

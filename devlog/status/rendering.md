@@ -168,7 +168,7 @@ HDR Scene → TAA Resolve (compute) → Bloom → Tonemapping → FXAA → Outpu
 ```
 
 **Documentation:**
-- [TAA Implementation Plan](../../docs/TAA_IMPLEMENTATION_PLAN.md) - Full architectural decisions
+- [TAA Implementation](../archive/taa.md) - Full architectural decisions
 - [Post-Processing Docs](../../docs/rendering/post-processing.md) - User-facing TAA guide
 
 ### Fog System ✅
@@ -456,16 +456,16 @@ HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
 3. **Implement SSR** - Phase 2, dynamic reflections (TAA ready)
 4. **Implement Clustered Lighting** - Phase 3, 10,000+ lights
 
-See [Rendering Roadmap](../04-roadmap/rendering.md) for full plan.
+See [Rendering Roadmap](../roadmap/rendering.md) for full plan.
 
 ---
 
 ## Related Documents
 
-- [Rendering Foundation (Completed)](../completed/rendering-foundation.md)
-- [IBL GPU Migration (Completed)](../completed/ibl-gpu-migration.md)
-- [Rendering Roadmap](../04-roadmap/rendering.md)
-- [Post-Processing Integration (Completed)](../completed/post-processing-integration.md)
+- [Rendering Foundation (Completed)](../archive/rendering-foundation.md)
+- [IBL GPU Migration (Completed)](../archive/ibl-gpu-migration.md)
+- [Rendering Roadmap](../roadmap/rendering.md)
+- [Post-Processing Integration (Completed)](../archive/post-processing.md)
 
 ---
 

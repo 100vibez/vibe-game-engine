@@ -105,8 +105,8 @@ vibe-game-engine/
 ## Documentation
 
 - [Development Log](devlog/README.md) - Development status and roadmap
-- [Rendering State](devlog/02-current/rendering-state.md) - Current rendering capabilities
-- [Rendering Roadmap](devlog/04-roadmap/rendering.md) - Future rendering features
+- [Rendering State](devlog/status/rendering.md) - Current rendering capabilities
+- [Rendering Roadmap](devlog/roadmap/rendering.md) - Future rendering features
 
 ## Development
 
@@ -155,7 +155,7 @@ Benchmarks on RTX 3060 at 1080p:
 - GPU-driven rendering
 - Ray tracing support
 
-See [Rendering Roadmap](devlog/04-roadmap/rendering.md) for details.
+See [Rendering Roadmap](devlog/roadmap/rendering.md) for details.
 
 ## License
 

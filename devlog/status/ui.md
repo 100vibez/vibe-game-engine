@@ -8,7 +8,7 @@ Custom retained-mode GUI framework for native applications.
 
 ## Completed Widgets
 
-See [completed/editor-foundation.md](../completed/editor-foundation.md) for completed widgets.
+See [editor-foundation.md](../archive/editor-foundation.md) for completed widgets.
 
 ### Recently Completed (January 2026)
 

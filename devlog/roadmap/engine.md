@@ -7,10 +7,10 @@ Future development phases for the Vibe Game Engine.
 ## Rendering - COMPLETED ✅
 
 ### Phase R.1-R.3: PBR, Lighting, Shadows ✅
-Completed December 2025. See [completed/renderer-pbr.md](../completed/renderer-pbr.md).
+Completed December 2025. See [pbr.md](../archive/pbr.md).
 
 ### Phase R.4: Environment & IBL ✅
-Completed January 2026. See [completed/ibl-gpu-migration.md](../completed/ibl-gpu-migration.md).
+Completed January 2026. See [ibl-gpu-migration.md](../archive/ibl-gpu-migration.md).
 
 | Task | Status |
 |------|--------|
@@ -21,7 +21,7 @@ Completed January 2026. See [completed/ibl-gpu-migration.md](../completed/ibl-gp
 | BRDF LUT generation (GPU) | ✅ Complete |
 
 ### Phase R.5: Post-Processing ✅
-Completed January 2026. See [completed/post-processing-integration.md](../completed/post-processing-integration.md).
+Completed January 2026. See [post-processing.md](../archive/post-processing.md).
 
 | Task | Status |
 |------|--------|

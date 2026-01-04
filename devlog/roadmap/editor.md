@@ -7,7 +7,7 @@ Future development phases for the visual editor.
 ## Completed Phases
 
 ### Phase A: Undo/Redo Integration ✅
-Completed January 2026. See [current/editor.md](../current/editor.md).
+Completed January 2026. See [editor.md](../status/editor.md).
 
 ### Phase B: Asset Browser ✅
 Completed January 2026. Full asset browser with thumbnails, drag-drop, search.
@@ -42,7 +42,7 @@ Completed January 2026:
 
 **Goal:** Flexible, resizable, dockable panel system.
 
-**Detailed Plan:** See [current/phase-f-docking.md](../current/phase-f-docking.md)
+**Detailed Plan:** See [ui-docking.md](../status/ui-docking.md)
 
 #### Phase F.1: SplitPanel Widget ✅
 
