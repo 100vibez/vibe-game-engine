@@ -1,6 +1,6 @@
 # Phase F: Advanced Layout (Docking Panel System)
 
-**Status:** Phase F.4 Complete - Editor integration with layout switching
+**Status:** Phase F.5 Complete - Layout persistence to preferences
 **Priority:** High
 **Estimated Complexity:** High
 
@@ -327,11 +327,11 @@ pub fn build_ui(&mut self) {
 
 ---
 
-### Phase F.5: Layout Persistence (Week 3)
+### Phase F.5: Layout Persistence ✅ COMPLETE
 
-**Goal:** Save and restore layouts.
+**Goal:** Save and restore layouts across editor sessions.
 
-#### Updates to: `crates/vibe-editor/src/preferences.rs`
+#### Implemented: `crates/vibe-editor/src/preferences.rs`
 
 ```rust
 #[derive(Serialize, Deserialize)]
@@ -339,22 +339,40 @@ pub struct EditorPreferences {
     // Existing fields...
 
     /// Current dock layout (serialized tree)
+    #[serde(default)]
     pub dock_layout: Option<DockLayout>,
 
-    /// Named saved layouts
-    pub saved_layouts: HashMap<String, DockLayout>,
+    /// Active layout preset (if using a preset)
+    #[serde(default)]
+    pub layout_preset: Option<LayoutPreset>,
 }
 ```
 
-**Operations:**
+**Implemented Features:**
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Load on startup | Restore layout from preferences.json | ✅ Complete |
+| Preset persistence | Save/restore active preset by name | ✅ Complete |
+| Custom layout persistence | Save full DockLayout tree when modified | ✅ Complete |
+| Save on preset change | Persist immediately when switching layouts | ✅ Complete |
+| Save on app close | Sync splitter changes before exit | ✅ Complete |
+| Fallback to default | Use Standard preset if no saved layout | ✅ Complete |
+
+**Implementation Details:**
+
+- `LayoutPreset` made serializable with serde (`#[serde(rename_all = "lowercase")]`)
+- `EditorPreferences` stores either a preset name OR a full layout (not both)
+- `create_layout_manager()` loads layout from preferences on app startup
+- `sync_dock_layout_to_manager()` copies current DockContainer state to LayoutManager
+- `save_preferences()` persists layout along with window geometry on exit
+
+**Deferred to Future:**
 
 | Operation | Description |
 |-----------|-------------|
-| Auto-save | Save layout on change (debounced) |
-| Manual save | Window > Save Layout As... |
-| Load layout | Window > Layouts > [name] |
-| Reset layout | Window > Reset Layout |
-| Delete layout | Window > Manage Layouts... |
+| Named layouts | Window > Save Layout As... |
+| Layout management | Window > Manage Layouts... |
 
 ---
 
