@@ -8,28 +8,53 @@
 use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
+use vibe_ui::widgets::dock_container::DockContainer;
 use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
-use vibe_ui::widgets::split_panel::SplitPanel;
 
+use crate::layout::panel_registry::panels;
+use crate::layout::LayoutPreset;
 use crate::panels::{AssetBrowser, ConsolePanel};
 
 use super::EditorApp;
+
+/// Editor color theme.
+struct EditorColors {
+    panel_bg: Color,
+    header_bg: Color,
+    border: Color,
+    toolbar_bg: Color,
+    button_bg: Color,
+    button_text: Color,
+    tool_active_bg: Color,
+    splitter_color: Color,
+    splitter_hover: Color,
+}
+
+impl EditorColors {
+    fn new() -> Self {
+        Self {
+            panel_bg: Color::from_hex("#252526").expect("valid hex"),
+            header_bg: Color::from_hex("#333333").expect("valid hex"),
+            border: Color::from_hex("#3c3c3c").expect("valid hex"),
+            toolbar_bg: Color::from_hex("#2d2d2d").expect("valid hex"),
+            button_bg: Color::from_hex("#3c3c3c").expect("valid hex"),
+            button_text: Color::WHITE,
+            tool_active_bg: Color::from_hex("#0078d4").expect("valid hex"),
+            splitter_color: Color::from_hex("#3c3c3c").expect("valid hex"), // Match border color
+            splitter_hover: Color::from_hex("#0078d4").expect("valid hex"),
+        }
+    }
+}
 
 impl EditorApp {
     /// Builds the complete editor UI.
     ///
     /// This creates the entire UI structure including:
     /// - Top toolbar with file operations, tool buttons, and play controls
-    /// - Left hierarchy panel with entity tree
-    /// - Center viewport and console
-    /// - Right inspector panel with property grid
+    /// - DockContainer with hierarchy, assets, viewport, console, inspector panels
     /// - Bottom status bar
     pub(crate) fn build_ui(&mut self) {
-        // Colors matching professional editors
-        let panel_bg = Color::from_hex("#252526").unwrap();
-        let header_bg = Color::from_hex("#333333").unwrap();
-        let border_color = Color::from_hex("#3c3c3c").unwrap();
-        let toolbar_bg = Color::from_hex("#2d2d2d").unwrap();
+        let colors = EditorColors::new();
 
         // Root container - full window
         let root = self.ui.add_widget(
@@ -48,112 +73,129 @@ impl EditorApp {
         let menu_bar_handle = self.ui.add_child(root, menu_bar);
         self.menu_bar = Some(menu_bar_handle);
 
-        // Top toolbar - compact, professional
+        // Top toolbar
+        self.build_toolbar(root, &colors);
+
+        // Create panel widgets
+        let hierarchy = self.build_hierarchy_panel(&colors);
+        let asset_browser_panel = self.build_asset_browser_panel(&colors);
+        let viewport_panel = self.build_viewport_panel();
+        let console_container = self.build_console_panel(&colors);
+        let inspector = self.build_inspector_panel(&colors);
+
+        // Create DockContainer with layout from LayoutManager
+        let dock_layout = self.layout_manager.current_layout().clone();
+        let mut dock_container = DockContainer::new()
+            .with_dock_layout(dock_layout)
+            .with_splitter_color(colors.splitter_color)
+            .with_splitter_hover_color(colors.splitter_hover)
+            .with_layout_style(
+                LayoutStyle::new()
+                    .flex()
+                    .flex_grow(1.0)
+                    .width(Dimension::Percent(1.0)),
+            );
+
+        // Register panels with DockContainer
+        dock_container.set_panel_widget(panels::HIERARCHY, hierarchy);
+        dock_container.set_panel_widget(panels::ASSETS, asset_browser_panel);
+        dock_container.set_panel_widget(panels::VIEWPORT, viewport_panel);
+        dock_container.set_panel_widget(panels::CONSOLE, console_container);
+        dock_container.set_panel_widget(panels::INSPECTOR, inspector);
+
+        let dock_handle = self.ui.add_child(root, dock_container);
+        self.dock_container = Some(dock_handle);
+
+        // Bottom status bar
+        self.build_status_bar(root, &colors);
+    }
+
+    /// Builds the toolbar with tool buttons and play controls.
+    fn build_toolbar(&mut self, root: WidgetHandle, colors: &EditorColors) {
+        let button_height = 22.0;
+
         let toolbar = self.ui.add_child(
             root,
             Panel::new()
                 .with_name("Toolbar")
-                .with_background(toolbar_bg)
-                .with_border(border_color)
+                .with_background(colors.toolbar_bg)
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
                         .flex()
                         .row()
                         .width(Dimension::Percent(1.0))
-                        .height_px(32.0)
-                        .padding_horizontal_px(8.0)
-                        .padding_vertical_px(4.0)
-                        .gap_px(6.0)
+                        .height_px(34.0)
+                        .padding_horizontal_px(12.0)
+                        .padding_vertical_px(5.0)
+                        .gap_px(12.0)
                         .items_center(),
                 ),
         );
 
-        // Consistent button styling for professional appearance
-        // All buttons share the same base colors, sizes, and text styling
-        let button_bg = Color::from_hex("#3c3c3c").unwrap(); // Standard button background
-        let button_text = Color::WHITE; // Consistent text color for all buttons
-        let tool_active_bg = Color::from_hex("#0078d4").unwrap(); // Accent blue for active tool
-        let button_height = 22.0; // Consistent height for all toolbar buttons
-
-        // Scene name indicator (file operations moved to menu bar)
-        self.ui.add_child(
-            toolbar,
-            Text::new("Scene: (none)").with_color(Color::from_hex("#858585").unwrap()),
-        );
-
-        // Separator before tool mode buttons
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(border_color));
-
-        // Tool mode button group (Select, Move, Rotate, Scale)
-        // All use consistent base styling; only active tool is highlighted
+        // Tool mode button group
         let tool_group = self.ui.add_child(
             toolbar,
             Container::new()
                 .with_name("ToolGroup")
-                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
+                .with_layout(LayoutStyle::new().flex().row().gap_px(2.0).items_center()),
         );
 
-        // Select tool (Q) - Selection only, no gizmo
+        // Select tool (Q)
         let select_tool_button = self.ui.add_child(
             tool_group,
             Button::new("Sel")
                 .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.select_tool_button = Some(select_tool_button);
 
-        // Move tool (W) - Translate gizmo (default active tool)
+        // Move tool (W) - default active
         let move_tool_button = self.ui.add_child(
             tool_group,
             Button::new("Move")
                 .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(tool_active_bg) // Active by default
-                .with_text_color(button_text),
+                .with_background(colors.tool_active_bg)
+                .with_text_color(colors.button_text),
         );
         self.move_tool_button = Some(move_tool_button);
 
-        // Rotate tool (E) - Rotation gizmo
+        // Rotate tool (E)
         let rotate_tool_button = self.ui.add_child(
             tool_group,
             Button::new("Rot")
                 .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.rotate_tool_button = Some(rotate_tool_button);
 
-        // Scale tool (R) - Scale gizmo
+        // Scale tool (R)
         let scale_tool_button = self.ui.add_child(
             tool_group,
             Button::new("Scl")
                 .with_layout(LayoutStyle::new().width_px(40.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.scale_tool_button = Some(scale_tool_button);
 
-        // Separator before play controls
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(border_color));
-
         // Play mode button group
-        // All buttons use consistent styling; play button turns green when active
         let play_group = self.ui.add_child(
             toolbar,
             Container::new()
                 .with_name("PlayGroup")
-                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
+                .with_layout(LayoutStyle::new().flex().row().gap_px(2.0).items_center()),
         );
 
         let play_button = self.ui.add_child(
             play_group,
             Button::new("Play")
                 .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.play_button = Some(play_button);
 
@@ -161,8 +203,8 @@ impl EditorApp {
             play_group,
             Button::new("Pause")
                 .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.pause_button = Some(pause_button);
 
@@ -170,49 +212,26 @@ impl EditorApp {
             play_group,
             Button::new("Stop")
                 .with_layout(LayoutStyle::new().width_px(50.0).height_px(button_height))
-                .with_background(button_bg)
-                .with_text_color(button_text),
+                .with_background(colors.button_bg)
+                .with_text_color(colors.button_text),
         );
         self.stop_button = Some(stop_button);
 
-        // Separator before play state
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(border_color));
-
-        // Play state indicator - the key fix for E-002
+        // Play state indicator
         let play_state_text = self.ui.add_child(
             toolbar,
-            Text::new("[Edit Mode]")
-                .with_color(Color::from_hex("#858585").unwrap())
-                .with_layout(
-                    LayoutStyle::new()
-                        .width_px(80.0) // Wide enough for "[Edit Mode]"
-                        .height_px(22.0),
-                ),
+            Text::new("[Edit Mode]").with_color(Color::from_hex("#707070").expect("valid hex")),
         );
         self.play_state_text = Some(play_state_text);
+    }
 
-        // =========================================================================
-        // Main content area using SplitPanels for resizable layout
-        // =========================================================================
-        // Layout structure:
-        //   MainSplit (horizontal, 20%)
-        //   ├── First: LeftSplit (vertical, 50%)
-        //   │   ├── First: HierarchyPanel
-        //   │   └── Second: AssetBrowserPanel
-        //   └── Second: RightSplit (horizontal, 78%)
-        //       ├── First: CenterSplit (vertical, 80%)
-        //       │   ├── First: ViewportPanel
-        //       │   └── Second: ConsolePanel
-        //       └── Second: InspectorPanel
-        // =========================================================================
-
-        // --- Create Hierarchy Panel (standalone, managed by SplitPanel) ---
+    /// Builds the hierarchy panel.
+    fn build_hierarchy_panel(&mut self, colors: &EditorColors) -> WidgetHandle {
         let hierarchy = self.ui.add_widget(
             Panel::new()
                 .with_name("HierarchyPanel")
-                .with_background(panel_bg)
-                .with_border(border_color)
+                .with_background(colors.panel_bg)
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -223,11 +242,11 @@ impl EditorApp {
                 ),
         );
 
-        let _hierarchy_header = self.ui.add_child(
+        let header = self.ui.add_child(
             hierarchy,
             Panel::new()
                 .with_name("HierarchyHeader")
-                .with_background(header_bg)
+                .with_background(colors.header_bg)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -239,9 +258,9 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-        self.ui.add_child(_hierarchy_header, Text::new("Hierarchy"));
+        self.ui.add_child(header, Text::new("Hierarchy"));
 
-        let hierarchy_content = self.ui.add_child(
+        let content = self.ui.add_child(
             hierarchy,
             Container::new().with_name("HierarchyContent").with_layout(
                 LayoutStyle::new()
@@ -254,7 +273,7 @@ impl EditorApp {
         );
 
         let tree = self.ui.add_child(
-            hierarchy_content,
+            content,
             Tree::new()
                 .with_layout(
                     LayoutStyle::new()
@@ -269,12 +288,16 @@ impl EditorApp {
         self.hierarchy_tree = Some(tree);
         self.sync_hierarchy_tree();
 
-        // --- Create Asset Browser Panel (standalone, managed by SplitPanel) ---
-        let asset_browser_panel = self.ui.add_widget(
+        hierarchy
+    }
+
+    /// Builds the asset browser panel.
+    fn build_asset_browser_panel(&mut self, colors: &EditorColors) -> WidgetHandle {
+        let panel = self.ui.add_widget(
             Panel::new()
                 .with_name("AssetBrowserPanel")
-                .with_background(panel_bg)
-                .with_border(border_color)
+                .with_background(colors.panel_bg)
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -285,11 +308,11 @@ impl EditorApp {
                 ),
         );
 
-        let _asset_browser_header = self.ui.add_child(
-            asset_browser_panel,
+        let header = self.ui.add_child(
+            panel,
             Panel::new()
                 .with_name("AssetBrowserHeader")
-                .with_background(header_bg)
+                .with_background(colors.header_bg)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -301,11 +324,10 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-        self.ui
-            .add_child(_asset_browser_header, Text::new("Assets"));
+        self.ui.add_child(header, Text::new("Assets"));
 
-        let asset_browser_content = self.ui.add_child(
-            asset_browser_panel,
+        let content = self.ui.add_child(
+            panel,
             Container::new()
                 .with_name("AssetBrowserContent")
                 .with_layout(
@@ -319,7 +341,7 @@ impl EditorApp {
         );
 
         let asset_browser = self.ui.add_child(
-            asset_browser_content,
+            content,
             AssetBrowser::new(".")
                 .with_layout(
                     LayoutStyle::new()
@@ -332,8 +354,12 @@ impl EditorApp {
         );
         self.asset_browser = Some(asset_browser);
 
-        // --- Create Viewport Panel (standalone, managed by SplitPanel) ---
-        let viewport_panel = self.ui.add_widget(
+        panel
+    }
+
+    /// Builds the viewport panel.
+    fn build_viewport_panel(&mut self) -> WidgetHandle {
+        let panel = self.ui.add_widget(
             Container::new().with_name("Viewport").with_layout(
                 LayoutStyle::new()
                     .flex()
@@ -343,20 +369,25 @@ impl EditorApp {
             ),
         );
 
+        // Tool mode indicator (simple text overlay)
         let tool_mode_text = self.ui.add_child(
-            viewport_panel,
+            panel,
             Text::new("Move (W)")
-                .with_color(Color::from_hex("#ffffff").unwrap())
-                .with_layout(LayoutStyle::new().padding_px(8.0)),
+                .with_color(Color::new(1.0, 1.0, 1.0, 0.8))
+                .with_layout(LayoutStyle::new().margin_px(8.0)),
         );
         self.tool_mode_text = Some(tool_mode_text);
 
-        // --- Create Console Panel (standalone, managed by SplitPanel) ---
-        let console_container = self.ui.add_widget(
+        panel
+    }
+
+    /// Builds the console panel.
+    fn build_console_panel(&mut self, colors: &EditorColors) -> WidgetHandle {
+        let container = self.ui.add_widget(
             Panel::new()
                 .with_name("ConsoleContainer")
-                .with_background(panel_bg)
-                .with_border(border_color)
+                .with_background(colors.panel_bg)
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -366,13 +397,13 @@ impl EditorApp {
                         .height(Dimension::Percent(1.0)),
                 ),
         );
-        self.console_panel_container = Some(console_container);
+        self.console_panel_container = Some(container);
 
-        let _console_header = self.ui.add_child(
-            console_container,
+        let header = self.ui.add_child(
+            container,
             Panel::new()
                 .with_name("ConsoleHeader")
-                .with_background(header_bg)
+                .with_background(colors.header_bg)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -384,10 +415,10 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-        self.ui.add_child(_console_header, Text::new("Console"));
+        self.ui.add_child(header, Text::new("Console"));
 
-        let console_content = self.ui.add_child(
-            console_container,
+        let content = self.ui.add_child(
+            container,
             Container::new().with_name("ConsoleContent").with_layout(
                 LayoutStyle::new()
                     .flex()
@@ -398,7 +429,7 @@ impl EditorApp {
         );
 
         let console_panel = self.ui.add_child(
-            console_content,
+            content,
             ConsolePanel::new()
                 .with_layout(
                     LayoutStyle::new()
@@ -414,15 +445,19 @@ impl EditorApp {
 
         if let Some(cp) = self.ui.get_mut::<ConsolePanel>(console_panel) {
             cp.info("Vibe Editor initialized");
-            cp.debug("Console panel ready - drag splitters to resize!");
+            cp.debug("Using DockContainer layout - drag splitters to resize!");
         }
 
-        // --- Create Inspector Panel (standalone, managed by SplitPanel) ---
+        container
+    }
+
+    /// Builds the inspector panel.
+    fn build_inspector_panel(&mut self, colors: &EditorColors) -> WidgetHandle {
         let inspector = self.ui.add_widget(
             Panel::new()
                 .with_name("InspectorPanel")
-                .with_background(panel_bg)
-                .with_border(border_color)
+                .with_background(colors.panel_bg)
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -433,11 +468,11 @@ impl EditorApp {
                 ),
         );
 
-        let _inspector_header = self.ui.add_child(
+        let header = self.ui.add_child(
             inspector,
             Panel::new()
                 .with_name("InspectorHeader")
-                .with_background(header_bg)
+                .with_background(colors.header_bg)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -449,9 +484,9 @@ impl EditorApp {
                         .items_center(),
                 ),
         );
-        self.ui.add_child(_inspector_header, Text::new("Inspector"));
+        self.ui.add_child(header, Text::new("Inspector"));
 
-        let inspector_content = self.ui.add_child(
+        let content = self.ui.add_child(
             inspector,
             Container::new().with_name("InspectorContent").with_layout(
                 LayoutStyle::new()
@@ -462,10 +497,13 @@ impl EditorApp {
                     .padding_px(4.0),
             ),
         );
-        self.inspector_content = Some(inspector_content);
+        self.inspector_content = Some(content);
+
+        // Muted blue-gray for section headers (less saturated than bright cyan)
+        let header_color = Color::from_hex("#2d4a5e").expect("valid hex");
 
         let property_grid = self.ui.add_child(
-            inspector_content,
+            content,
             PropertyGrid::new()
                 .with_layout(
                     LayoutStyle::new()
@@ -475,9 +513,10 @@ impl EditorApp {
                         .width(Dimension::Percent(1.0))
                         .min_height(Dimension::Length(100.0)),
                 )
-                .with_row_height(22.0)
+                .with_row_height(24.0)
                 .with_header_height(26.0)
                 .with_label_ratio(0.35)
+                .with_header_color(header_color)
                 .with_section(
                     PropertySection::new("No Selection")
                         .with_expanded(true)
@@ -492,64 +531,20 @@ impl EditorApp {
         );
         self.property_grid = Some(property_grid);
 
-        // =========================================================================
-        // Build SplitPanel hierarchy (innermost first, then compose outward)
-        // =========================================================================
+        inspector
+    }
 
-        // Left split: Hierarchy | Assets (vertical)
-        let left_split = self.ui.add_widget(
-            SplitPanel::vertical()
-                .with_ratio(0.5)
-                .with_first(hierarchy)
-                .with_second(asset_browser_panel)
-                .with_splitter_color(border_color)
-                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
-        );
+    /// Builds the status bar.
+    fn build_status_bar(&mut self, root: WidgetHandle, colors: &EditorColors) {
+        let status_text_color = Color::from_hex("#b0b0b0").expect("valid hex");
+        let separator_color = Color::from_hex("#606060").expect("valid hex");
 
-        // Center split: Viewport | Console (vertical)
-        let center_split = self.ui.add_widget(
-            SplitPanel::vertical()
-                .with_ratio(0.75)
-                .with_first(viewport_panel)
-                .with_second(console_container)
-                .with_splitter_color(border_color)
-                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
-        );
-
-        // Right split: Center | Inspector (horizontal)
-        let right_split = self.ui.add_widget(
-            SplitPanel::horizontal()
-                .with_ratio(0.78)
-                .with_first(center_split)
-                .with_second(inspector)
-                .with_splitter_color(border_color)
-                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap()),
-        );
-
-        // Main split: Left | Right (horizontal)
-        let _main_split = self.ui.add_child(
-            root,
-            SplitPanel::horizontal()
-                .with_ratio(0.18)
-                .with_first(left_split)
-                .with_second(right_split)
-                .with_splitter_color(border_color)
-                .with_splitter_hover_color(Color::from_hex("#0078d4").unwrap())
-                .with_layout(
-                    LayoutStyle::new()
-                        .flex()
-                        .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0)),
-                ),
-        );
-
-        // Bottom panel - Status bar (24px height with muted background)
         let status = self.ui.add_child(
             root,
             Panel::new()
                 .with_name("StatusBar")
-                .with_background(Color::from_hex("#1e1e1e").unwrap()) // Muted background
-                .with_border(border_color)
+                .with_background(Color::from_hex("#1e1e1e").expect("valid hex"))
+                .with_border(colors.border)
                 .with_corner_radius(0.0)
                 .with_layout(
                     LayoutStyle::new()
@@ -563,9 +558,6 @@ impl EditorApp {
                 ),
         );
 
-        let status_text_color = Color::from_hex("#a0a0a0").unwrap(); // Muted text color
-        let separator_color = Color::from_hex("#505050").unwrap(); // Separator color
-
         // Selection info text
         let status_selection_text = self.ui.add_child(
             status,
@@ -575,7 +567,6 @@ impl EditorApp {
         );
         self.status_selection_text = Some(status_selection_text);
 
-        // Separator
         self.ui
             .add_child(status, Text::new("|").with_color(separator_color));
 
@@ -588,7 +579,6 @@ impl EditorApp {
         );
         self.status_entity_count_text = Some(status_entity_count_text);
 
-        // Separator
         self.ui
             .add_child(status, Text::new("|").with_color(separator_color));
 
@@ -601,7 +591,6 @@ impl EditorApp {
         );
         self.status_camera_text = Some(status_camera_text);
 
-        // Separator
         self.ui
             .add_child(status, Text::new("|").with_color(separator_color));
 
@@ -617,7 +606,6 @@ impl EditorApp {
 
     /// Builds the application menu bar with File, Edit, Window, Help menus.
     fn build_menu_bar(&self) -> MenuBar {
-        // Detect platform for shortcut display
         #[cfg(target_os = "macos")]
         let cmd = "Cmd";
         #[cfg(not(target_os = "macos"))]
@@ -667,13 +655,22 @@ impl EditorApp {
             MenuItem::action_with_shortcut("edit.select_all", "Select All", format!("{}+A", cmd)),
         ]);
 
-        // Window menu
+        // Window menu with layout presets
         let window_menu = Menu::new().with_items(vec![
             MenuItem::action_with_shortcut("window.console", "Console", "`"),
             MenuItem::action("window.inspector", "Inspector"),
             MenuItem::action("window.hierarchy", "Hierarchy"),
             MenuItem::action("window.assets", "Asset Browser"),
             MenuItem::separator(),
+            MenuItem::submenu(
+                "window.layout",
+                "Layout",
+                vec![
+                    MenuItem::action("window.layout.standard", "Standard"),
+                    MenuItem::action("window.layout.wide", "Wide Viewport"),
+                    MenuItem::action("window.layout.debug", "Debug"),
+                ],
+            ),
             MenuItem::action("window.reset", "Reset Layout"),
         ]);
 
@@ -697,6 +694,66 @@ impl EditorApp {
                     .width(Dimension::Percent(1.0))
                     .height_px(26.0),
             )
+    }
+
+    /// Rebuilds the dock layout from the current LayoutManager state.
+    ///
+    /// This is called when a layout preset is applied or the layout is reset.
+    /// It updates the DockContainer's layout without rebuilding the entire UI.
+    pub(crate) fn rebuild_dock_layout(&mut self) {
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock_container) = self.ui.get_mut::<DockContainer>(dock_handle) {
+                let new_layout = self.layout_manager.current_layout().clone();
+                dock_container.set_dock_layout(new_layout);
+                log::debug!("DockContainer layout updated from LayoutManager");
+            }
+        }
+    }
+
+    /// Applies a layout preset and saves to preferences.
+    pub(crate) fn apply_layout_preset(&mut self, preset: LayoutPreset) {
+        self.layout_manager.apply_preset(preset);
+        self.rebuild_dock_layout();
+        self.save_layout_to_preferences();
+        log::info!("Applied {} layout preset", preset.name());
+    }
+
+    /// Saves the current layout to preferences.
+    pub(crate) fn save_layout_to_preferences(&mut self) {
+        if let Some(preset) = self.layout_manager.current_preset() {
+            // Using a preset - save the preset name
+            self.preferences.set_layout_preset(preset);
+        } else {
+            // Custom layout - save the full layout
+            let layout = self.layout_manager.current_layout().clone();
+            self.preferences.set_dock_layout(layout);
+        }
+
+        if let Err(e) = self.preferences.save() {
+            log::error!("Failed to save layout preferences: {}", e);
+        } else {
+            log::debug!("Layout preferences saved");
+        }
+    }
+
+    /// Syncs the DockContainer's layout back to the LayoutManager.
+    ///
+    /// This should be called before saving preferences to capture any
+    /// changes made by dragging splitters.
+    pub(crate) fn sync_dock_layout_to_manager(&mut self) {
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock_container) = self.ui.get::<DockContainer>(dock_handle) {
+                let current_layout = dock_container.dock_layout().clone();
+                // Update the layout manager with the current dock layout
+                self.layout_manager.set_layout(current_layout);
+            }
+        }
+    }
+
+    /// Syncs and saves the current layout (call on app close).
+    pub(crate) fn save_current_layout(&mut self) {
+        self.sync_dock_layout_to_manager();
+        self.save_layout_to_preferences();
     }
 
     /// Builds the recent files submenu items.

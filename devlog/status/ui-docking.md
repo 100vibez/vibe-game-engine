@@ -1,6 +1,6 @@
 # Phase F: Advanced Layout (Docking Panel System)
 
-**Status:** Planning Complete
+**Status:** Phase F.5 Complete - Layout persistence to preferences
 **Priority:** High
 **Estimated Complexity:** High
 
@@ -187,53 +187,67 @@ pub struct SplitPanel {
 
 ---
 
-### Phase F.3: DockContainer Widget (Week 2)
+### Phase F.3: DockContainer Widget ✅ COMPLETE
 
 **Goal:** Main docking container that manages layout tree.
 
-#### New File: `crates/vibe-ui/src/widgets/dock_container.rs`
+**Implemented:** `crates/vibe-ui/src/widgets/dock_container.rs` (~1200 lines)
 
 ```rust
 pub struct DockContainer {
     base: WidgetBase,
     layout: DockLayout,
     panel_widgets: HashMap<PanelId, WidgetHandle>,
-    // Drag state
+    node_layouts: HashMap<Vec<bool>, NodeLayout>,
+    // Interaction state
+    dragging_splitter: Option<SplitterId>,
+    hover_splitter: Option<SplitterId>,
+    // Future: drag-drop docking
     dragging_panel: Option<PanelId>,
     drop_preview: Option<DropZone>,
-    // Configuration
-    show_drop_zones: bool,
-}
-
-pub enum DropZone {
-    Edge { side: DockSide },           // Dock to container edge
-    Split { target: PanelId, side: DockSide },  // Split existing panel
-    Tab { target: PanelId },           // Add as tab to panel
-}
-
-pub enum DockSide {
-    Left, Right, Top, Bottom, Center,
+    // Styling
+    background: Option<Color>,
+    splitter_color: Option<Color>,
+    splitter_hover_color: Option<Color>,
 }
 ```
 
-**Implementation Tasks:**
+**Completed Features:**
 
-| Task | Description |
-|------|-------------|
-| `from_layout()` | Build widget tree from DockLayout |
-| `to_layout()` | Serialize current state to DockLayout |
-| Layout rendering | Recursively render DockNode tree |
-| Drop zone detection | Hit test for valid drop locations |
-| Drop zone preview | Visual feedback during drag |
-| Panel insertion | Add panel at drop zone |
-| Panel removal | Remove panel, collapse empty nodes |
-| Tree cleanup | Remove single-child splits |
+| Feature | Status | Notes |
+|---------|--------|-------|
+| DockNode tree structure | ✅ | Split, Stack, Leaf, Empty variants |
+| DockLayout with floating panels | ✅ | Serialize/Deserialize support |
+| Recursive layout computation | ✅ | Path-based node addressing |
+| Splitter hit testing | ✅ | With margin for easier clicking |
+| Splitter drag interaction | ✅ | Real-time ratio updates |
+| Panel ID → WidgetHandle mapping | ✅ | `set_panel_widget()`, `panel_widget()` |
+| Tree manipulation | ✅ | `find_panel()`, `remove_panel()` with cleanup |
+| Child bounds for content | ✅ | `child_bounds()` for panel content |
+| Cursor icons | ✅ | Resize cursors on splitter hover |
+| Unit tests | ✅ | 33 tests covering all functionality |
+
+**Deferred to Phase F.6:**
+- Drop zone detection and visual preview
+- Drag-drop panel rearrangement
 
 ---
 
-### Phase F.4: Editor Integration (Week 2-3)
+### Phase F.4: Editor Integration ✅ COMPLETE
 
 **Goal:** Integrate docking into Vibe Editor.
+
+**Implemented:**
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Layout module structure | ✅ | `layout/mod.rs`, panel_registry, default_layouts, layout_manager |
+| Panel registry | ✅ | 5 panels: hierarchy, assets, viewport, inspector, console |
+| Default layouts | ✅ | Standard, WideViewport, Debug presets |
+| LayoutManager | ✅ | Current layout, preset switching, modified tracking |
+| ui_builder migration | ✅ | Migrated from SplitPanel to DockContainer |
+| Layout menu | ✅ | Window > Layout submenu with preset switching |
+| Viewport transparency | ✅ | 3D grid renders through dock layout |
 
 #### Updates to: `crates/vibe-editor/src/`
 
@@ -313,11 +327,11 @@ pub fn build_ui(&mut self) {
 
 ---
 
-### Phase F.5: Layout Persistence (Week 3)
+### Phase F.5: Layout Persistence ✅ COMPLETE
 
-**Goal:** Save and restore layouts.
+**Goal:** Save and restore layouts across editor sessions.
 
-#### Updates to: `crates/vibe-editor/src/preferences.rs`
+#### Implemented: `crates/vibe-editor/src/preferences.rs`
 
 ```rust
 #[derive(Serialize, Deserialize)]
@@ -325,22 +339,40 @@ pub struct EditorPreferences {
     // Existing fields...
 
     /// Current dock layout (serialized tree)
+    #[serde(default)]
     pub dock_layout: Option<DockLayout>,
 
-    /// Named saved layouts
-    pub saved_layouts: HashMap<String, DockLayout>,
+    /// Active layout preset (if using a preset)
+    #[serde(default)]
+    pub layout_preset: Option<LayoutPreset>,
 }
 ```
 
-**Operations:**
+**Implemented Features:**
+
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Load on startup | Restore layout from preferences.json | ✅ Complete |
+| Preset persistence | Save/restore active preset by name | ✅ Complete |
+| Custom layout persistence | Save full DockLayout tree when modified | ✅ Complete |
+| Save on preset change | Persist immediately when switching layouts | ✅ Complete |
+| Save on app close | Sync splitter changes before exit | ✅ Complete |
+| Fallback to default | Use Standard preset if no saved layout | ✅ Complete |
+
+**Implementation Details:**
+
+- `LayoutPreset` made serializable with serde (`#[serde(rename_all = "lowercase")]`)
+- `EditorPreferences` stores either a preset name OR a full layout (not both)
+- `create_layout_manager()` loads layout from preferences on app startup
+- `sync_dock_layout_to_manager()` copies current DockContainer state to LayoutManager
+- `save_preferences()` persists layout along with window geometry on exit
+
+**Deferred to Future:**
 
 | Operation | Description |
 |-----------|-------------|
-| Auto-save | Save layout on change (debounced) |
-| Manual save | Window > Save Layout As... |
-| Load layout | Window > Layouts > [name] |
-| Reset layout | Window > Reset Layout |
-| Delete layout | Window > Manage Layouts... |
+| Named layouts | Window > Save Layout As... |
+| Layout management | Window > Manage Layouts... |
 
 ---
 

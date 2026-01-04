@@ -18,10 +18,13 @@ Timeline of major development milestones for Vibe Game Engine.
 - **SplitPanel Widget** - Resizable split panes with hover states and cursor icons
 - **TabControl Widget** - Tabbed containers with closable tabs
 
+- **DockContainer Widget** - Flexible docking layout with binary split tree, splitter drag, panel management
+- **Editor Layout System** - Panel registry, layout presets (Standard, Wide, Debug), layout switching via menu
+
 ### In Progress
 
-- Visual Editor refinements
-- UI Framework advanced layout (docking)
+- Layout persistence to preferences
+- Drag-and-drop panel rearrangement
 
 ---
 

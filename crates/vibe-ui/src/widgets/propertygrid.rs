@@ -29,8 +29,18 @@ impl PropertyValue {
     pub fn display_string(&self) -> String {
         match self {
             PropertyValue::Bool(b) => if *b { "true" } else { "false" }.to_string(),
-            PropertyValue::Float(f) => format!("{:.3}", f),
-            PropertyValue::Vec3(v) => format!("({:.2}, {:.2}, {:.2})", v[0], v[1], v[2]),
+            PropertyValue::Float(f) => {
+                // Normalize -0.0 to 0.0 for cleaner display
+                let display_val = if *f == 0.0 { 0.0 } else { *f };
+                format!("{:.3}", display_val)
+            }
+            PropertyValue::Vec3(v) => {
+                // Normalize -0.0 to 0.0 for cleaner display
+                let v0 = if v[0] == 0.0 { 0.0 } else { v[0] };
+                let v1 = if v[1] == 0.0 { 0.0 } else { v[1] };
+                let v2 = if v[2] == 0.0 { 0.0 } else { v[2] };
+                format!("({:.2}, {:.2}, {:.2})", v0, v1, v2)
+            }
             PropertyValue::String(s) => s.clone(),
             PropertyValue::Color(c) => {
                 format!(
@@ -737,10 +747,11 @@ impl PropertyGrid {
                         label_colors[i],
                     );
 
-                    // Draw value
+                    // Draw value (normalize -0.0 to 0.0 for cleaner display)
+                    let display_val = if *component == 0.0 { 0.0 } else { *component };
                     let val_x = comp_x + font_size * 0.8;
                     ctx.text(
-                        &format!("{:.1}", component),
+                        &format!("{:.1}", display_val),
                         Vec2::new(val_x, value_y),
                         font_size * 0.9,
                         dimmed_color,

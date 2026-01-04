@@ -83,6 +83,12 @@ pub mod prelude {
     pub use crate::widgets::split_panel::{SplitDirection, SplitPanel, SplitRatioChangedEvent};
     pub use crate::widgets::tab_control::{Tab, TabChangedEvent, TabClosedEvent, TabControl};
 
+    // Docking widgets
+    pub use crate::widgets::dock_container::{
+        DockContainer, DockLayout, DockNode, DockSide, DockSplitDirection, DropZone,
+        FloatingBounds, FloatingPanel, PanelId,
+    };
+
     // Re-export commonly used types
     pub use glam::{Vec2, Vec4};
 }

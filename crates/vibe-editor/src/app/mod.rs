@@ -51,6 +51,7 @@ use crate::context_menu::{
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
+use crate::layout::{LayoutManager, LayoutPreset};
 use crate::panels::{AssetBrowser, ConsolePanel, ConsolePanelEvent, LogLevel};
 use crate::picking;
 use crate::preferences::EditorPreferences;
@@ -204,6 +205,12 @@ pub struct EditorApp {
 
     /// Last autosave time (for checking autosave interval).
     last_autosave_time: Option<Instant>,
+
+    /// Layout manager for dock panel configuration.
+    layout_manager: LayoutManager,
+
+    /// Handle to the dock container widget.
+    dock_container: Option<WidgetHandle>,
 }
 
 impl EditorApp {
@@ -269,9 +276,26 @@ impl EditorApp {
             context_menu: ContextMenuState::new(),
             context_menu_widget: None,
             menu_bar: None,
-            preferences,
             exit_requested: false,
             last_autosave_time: None,
+            layout_manager: Self::create_layout_manager(&preferences),
+            preferences,
+            dock_container: None,
+        }
+    }
+
+    /// Creates a LayoutManager from saved preferences.
+    fn create_layout_manager(preferences: &EditorPreferences) -> LayoutManager {
+        // If there's a saved custom layout, use it
+        if let Some(layout) = &preferences.dock_layout {
+            log::info!("Loaded custom dock layout from preferences");
+            LayoutManager::with_layout(layout.clone())
+        } else if let Some(preset) = preferences.layout_preset {
+            log::info!("Loaded layout preset {:?} from preferences", preset);
+            LayoutManager::with_preset(preset)
+        } else {
+            log::info!("Using default layout");
+            LayoutManager::new()
         }
     }
 
@@ -392,10 +416,57 @@ impl EditorApp {
 
     /// Finds the viewport widget and returns its bounds.
     fn find_viewport_bounds(&self) -> Option<vibe_ui::widget::Rect> {
-        // Find the viewport panel by iterating through widgets
-        // Look for the panel named "Viewport"
+        // Try DockContainer's panel_bounds first (preferred method)
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock) = self
+                .ui
+                .get::<vibe_ui::widgets::dock_container::DockContainer>(dock_handle)
+            {
+                if let Some(bounds) = dock.panel_bounds("viewport") {
+                    if bounds.width > 0.0 && bounds.height > 0.0 {
+                        log::debug!(
+                            "Viewport bounds from DockContainer: x={}, y={}, w={}, h={}",
+                            bounds.x,
+                            bounds.y,
+                            bounds.width,
+                            bounds.height
+                        );
+                        return Some(bounds);
+                    } else {
+                        log::warn!(
+                            "DockContainer returned zero-size viewport bounds: {:?}",
+                            bounds
+                        );
+                    }
+                } else {
+                    log::warn!("DockContainer.panel_bounds('viewport') returned None");
+                }
+            } else {
+                log::warn!("Could not get DockContainer from handle");
+            }
+        } else {
+            log::warn!("No dock_container handle set");
+        }
+
+        // Fallback: recursively search for widget named "Viewport"
         let root = self.ui.root();
-        self.find_widget_by_name_recursive(root, "Viewport")
+        let result = self.find_widget_by_name_recursive(root, "Viewport");
+        if result.is_none() {
+            log::warn!("Viewport widget not found in widget tree (fallback search)");
+        } else if let Some(rect) = &result {
+            if rect.width == 0.0 || rect.height == 0.0 {
+                log::warn!("Viewport has zero dimensions (fallback): {:?}", rect);
+            } else {
+                log::debug!(
+                    "Viewport bounds from fallback search: x={}, y={}, w={}, h={}",
+                    rect.x,
+                    rect.y,
+                    rect.width,
+                    rect.height
+                );
+            }
+        }
+        result
     }
 
     /// Recursively searches for a widget by name and returns its rect.
@@ -856,9 +927,20 @@ impl EditorApp {
         use vibe_ui::layout::{Dimension, LayoutStyle, LengthPercentageAuto};
         use vibe_ui::widgets::menu::Menu;
 
-        // Calculate menu size
+        // Calculate menu size accounting for separators (8px) vs regular items (24px)
+        let row_height = 24.0;
+        let separator_height = 8.0;
         let menu_width = 180.0;
-        let menu_height = item_count as f32 * 28.0 + 16.0;
+        let menu_height: f32 = items
+            .iter()
+            .map(|item| {
+                if item.is_separator() {
+                    separator_height
+                } else {
+                    row_height
+                }
+            })
+            .sum();
 
         // Use absolute positioning with fixed size
         let layout = LayoutStyle::new()
@@ -872,7 +954,17 @@ impl EditorApp {
                 LengthPercentageAuto::Length(position.x),
             );
 
-        let mut menu = Menu::new().with_items(items).with_layout(layout);
+        // Style the menu to match editor theme
+        let menu_bg = vibe_ui::theme::Color::from_hex("#2d2d2d")
+            .unwrap_or(vibe_ui::theme::Color::new(0.18, 0.18, 0.18, 1.0));
+        let menu_hover = vibe_ui::theme::Color::from_hex("#094771")
+            .unwrap_or(vibe_ui::theme::Color::new(0.04, 0.28, 0.44, 1.0));
+
+        let mut menu = Menu::new()
+            .with_items(items)
+            .with_layout(layout)
+            .with_background(menu_bg)
+            .with_hover_color(menu_hover);
         menu.show();
 
         // Set the rect immediately so event handling works before layout pass
@@ -1164,7 +1256,7 @@ impl EditorApp {
                 let (label, color) = match play_state {
                     PlayState::Editing => (
                         "[Edit Mode]",
-                        Color::from_hex("#858585").unwrap(), // Gray
+                        Color::from_hex("#707070").unwrap(), // Muted gray
                     ),
                     PlayState::Playing => (
                         "[Playing]",
@@ -1358,7 +1450,23 @@ impl EditorApp {
             "window.inspector" => log::info!("Toggle Inspector not implemented yet"),
             "window.hierarchy" => log::info!("Toggle Hierarchy not implemented yet"),
             "window.assets" => log::info!("Toggle Asset Browser not implemented yet"),
-            "window.reset" => log::info!("Reset Layout not implemented yet"),
+            "window.reset" => {
+                self.layout_manager.reset_to_default();
+                self.rebuild_dock_layout();
+                self.save_layout_to_preferences();
+                log::info!("Layout reset to default");
+            }
+
+            // Layout presets
+            "window.layout.standard" => {
+                self.apply_layout_preset(LayoutPreset::Standard);
+            }
+            "window.layout.wide" => {
+                self.apply_layout_preset(LayoutPreset::WideViewport);
+            }
+            "window.layout.debug" => {
+                self.apply_layout_preset(LayoutPreset::Debug);
+            }
 
             // Help menu
             "help.docs" => {
@@ -2100,7 +2208,7 @@ impl EditorApp {
 
     /// Saves current preferences to disk.
     ///
-    /// Updates window size before saving.
+    /// Updates window size and dock layout before saving.
     fn save_preferences(&mut self) {
         // Update window size from current window
         if let Some(window) = &self.window {
@@ -2112,9 +2220,20 @@ impl EditorApp {
                 .update_window_size(logical_width, logical_height);
         }
 
+        // Sync dock layout from DockContainer to LayoutManager and preferences
+        self.sync_dock_layout_to_manager();
+        if let Some(preset) = self.layout_manager.current_preset() {
+            self.preferences.set_layout_preset(preset);
+        } else {
+            let layout = self.layout_manager.current_layout().clone();
+            self.preferences.set_dock_layout(layout);
+        }
+
         // Save to disk
         if let Err(e) = self.preferences.save() {
             log::error!("Failed to save preferences: {}", e);
+        } else {
+            log::info!("Preferences saved (including layout)");
         }
     }
 

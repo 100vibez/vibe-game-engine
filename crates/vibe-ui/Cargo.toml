@@ -9,6 +9,9 @@ license = "MIT OR Apache-2.0"
 # Math
 glam.workspace = true
 
+# Serialization
+serde.workspace = true
+
 # Graphics
 wgpu.workspace = true
 bytemuck.workspace = true

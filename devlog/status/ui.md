@@ -2,7 +2,7 @@
 
 Custom retained-mode GUI framework for native applications.
 
-**Status:** Core widgets complete, Menu/Popup complete, SplitPanel and TabControl complete, DockContainer in progress (Phase F)
+**Status:** Core widgets complete, Phase F.4 (Editor Integration) complete with layout switching
 
 ---
 
@@ -45,9 +45,9 @@ pub struct SplitPanel {
 - Configurable min/max ratio constraints (default 0.1-0.9)
 - 24 unit tests covering all functionality
 
-### DockContainer (High Priority)
+### DockContainer ✅ COMPLETE
 
-Main docking widget using binary split tree layout.
+Main docking widget using binary split tree layout. Implemented in `crates/vibe-ui/src/widgets/dock_container.rs`.
 
 ```rust
 pub enum DockNode {
@@ -56,13 +56,31 @@ pub enum DockNode {
     Leaf { panel },
     Empty,
 }
+
+pub struct DockLayout {
+    pub root: DockNode,
+    pub floating: Vec<FloatingPanel>,
+}
 ```
 
-**Features:**
-- Build layout from tree structure
-- Serialize/deserialize layout
-- Drop zone detection and preview
-- Panel insertion/removal with tree cleanup
+**Implemented Features:**
+- Binary split tree layout model with Serialize/Deserialize support
+- DockNode with Split (horizontal/vertical), Stack (tabs), Leaf, and Empty variants
+- Recursive layout computation from tree structure
+- Splitter drag interaction with min/max ratio constraints (0.1-0.9)
+- Panel ID → Widget Handle mapping for content rendering
+- Hover feedback and resize cursors for splitters
+- Tree manipulation (find_panel, remove_panel with automatic cleanup)
+- 33 unit tests covering data model and widget functionality
+
+**Completed in Phase F.4:**
+- Editor integration with panel registry ✅
+- Default layout presets (Standard, Wide Viewport, Debug) ✅
+- Layout menu with preset switching ✅
+
+**Next Steps (Phase F.5-F.6):**
+- Layout persistence to preferences
+- Drag-and-drop panel rearrangement
 
 ### TabControl ✅ COMPLETE
 
@@ -104,7 +122,7 @@ pub struct TabControl {
 | Menu/MenuBar | ✅ Complete | - |
 | **SplitPanel** | ✅ Complete | - |
 | **TabControl** | ✅ Complete | - |
-| **DockContainer** | 🔄 Phase F | High |
+| **DockContainer** | ✅ Complete | - |
 | ListView | Stub exists | Low |
 
 ---
@@ -140,7 +158,7 @@ crates/vibe-ui/
 │       ├── menu.rs          # ✅ Done
 │       ├── dock_panel.rs    # 🔄 Stub → Phase F
 │       ├── split_panel.rs   # ✅ Complete
-│       ├── dock_container.rs # 🔄 Phase F (in progress)
+│       ├── dock_container.rs # ✅ Complete
 │       ├── tab_control.rs   # ✅ Complete
 │       └── list_view.rs     # Stub (low priority)
 ```
