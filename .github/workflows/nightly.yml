@@ -1,0 +1,70 @@
+name: Nightly Quality
+
+on:
+  schedule:
+    # Every day at 03:00 UTC (adjust if you want)
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  miri:
+    name: Miri (UB checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (nightly) + miri
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: cargo miri test
+        run: cargo miri test
+
+  udeps:
+    name: Unused deps (cargo-udeps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (nightly)
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-udeps
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-udeps
+
+      - name: cargo udeps
+        run: cargo udeps --all-targets
+
+  # Optional skeleton (enable when you add fuzz targets)
+  # fuzz:
+  #   name: Fuzz (short run)
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #
+  #     - name: Install Rust (stable)
+  #       uses: dtolnay/rust-toolchain@stable
+  #
+  #     - name: Cache cargo
+  #       uses: Swatinem/rust-cache@v2
+  #
+  #     - name: Install cargo-fuzz
+  #       uses: taiki-e/install-action@v2
+  #       with:
+  #         tool: cargo-fuzz
+  #
+  #     - name: Run fuzz target (example)
+  #       run: cargo fuzz run <your_fuzz_target> -- -runs=5000

@@ -7,6 +7,7 @@ Timeline of major development milestones for Vibe Game Engine.
 ## January 2026
 
 ### Completed
+
 - **GPU-Driven Rendering (Phase 1)** - Render graph, GPU scene buffers, frustum culling, indirect drawing
 - **TAA** - AAA-quality temporal anti-aliasing with compute shader, Halton jitter, variance clipping
 - **Fog System** - Linear, exponential, exponential squared modes with height fog
@@ -18,6 +19,7 @@ Timeline of major development milestones for Vibe Game Engine.
 - **TabControl Widget** - Tabbed containers with closable tabs
 
 ### In Progress
+
 - Visual Editor refinements
 - UI Framework advanced layout (docking)
 
@@ -26,6 +28,7 @@ Timeline of major development milestones for Vibe Game Engine.
 ## December 2025
 
 ### Completed
+
 - **Post-Processing Pipeline** - HDR, Bloom, Tonemapping (ACES, Reinhard, etc.), SSAO
 - **IBL GPU Migration** - 97% faster startup with GPU compute for irradiance/prefilter maps
 - **PBR Rendering** - Cook-Torrance BRDF, metallic-roughness workflow
@@ -40,6 +43,7 @@ Timeline of major development milestones for Vibe Game Engine.
 ## November 2025
 
 ### Completed
+
 - **Physics Integration** - Rapier 3D with rigid bodies, colliders, forces, ray casting
 - **Asset Pipeline** - GLTF loading, texture management, HDR environment maps
 - **Input System** - Keyboard, mouse, touch support
@@ -50,10 +54,7 @@ Timeline of major development milestones for Vibe Game Engine.
 ## October 2025
 
 ### Completed
+
 - **Core Foundation** - ECS with bevy_ecs, game loop, transform hierarchy
 - **Basic Rendering** - wgpu integration, mesh rendering, basic materials
 - **Project Setup** - Workspace structure, CI/CD, multi-crate architecture
-
----
-
-*This changelog tracks major features and milestones. For detailed implementation notes, see the [archive/](archive/) directory.*
