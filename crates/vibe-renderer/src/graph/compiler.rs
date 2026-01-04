@@ -167,14 +167,20 @@ pub struct ResourceLifetimes {
 impl ResourceLifetimes {
     /// Records a texture usage at a given pass index.
     pub fn record_texture_use(&mut self, handle: TextureHandle, pass_index: usize) {
-        let entry = self.texture_lifetimes.entry(handle).or_insert((pass_index, pass_index));
+        let entry = self
+            .texture_lifetimes
+            .entry(handle)
+            .or_insert((pass_index, pass_index));
         entry.0 = entry.0.min(pass_index);
         entry.1 = entry.1.max(pass_index);
     }
 
     /// Records a buffer usage at a given pass index.
     pub fn record_buffer_use(&mut self, handle: BufferHandle, pass_index: usize) {
-        let entry = self.buffer_lifetimes.entry(handle).or_insert((pass_index, pass_index));
+        let entry = self
+            .buffer_lifetimes
+            .entry(handle)
+            .or_insert((pass_index, pass_index));
         entry.0 = entry.0.min(pass_index);
         entry.1 = entry.1.max(pass_index);
     }
@@ -195,10 +201,9 @@ impl ResourceLifetimes {
     /// Checks if two buffer lifetimes overlap.
     #[must_use]
     pub fn buffers_overlap(&self, a: BufferHandle, b: BufferHandle) -> bool {
-        if let (Some(&(a_start, a_end)), Some(&(b_start, b_end))) = (
-            self.buffer_lifetimes.get(&a),
-            self.buffer_lifetimes.get(&b),
-        ) {
+        if let (Some(&(a_start, a_end)), Some(&(b_start, b_end))) =
+            (self.buffer_lifetimes.get(&a), self.buffer_lifetimes.get(&b))
+        {
             !(a_end < b_start || b_end < a_start)
         } else {
             false
@@ -274,14 +279,21 @@ impl DependencyGraph {
                 .enumerate()
                 .filter_map(|(i, &degree)| {
                     if degree > 0 {
-                        Some(pass_names.get(i).cloned().unwrap_or_else(|| format!("Pass {}", i)))
+                        Some(
+                            pass_names
+                                .get(i)
+                                .cloned()
+                                .unwrap_or_else(|| format!("Pass {}", i)),
+                        )
                     } else {
                         None
                     }
                 })
                 .collect();
 
-            return Err(CompileError::CyclicDependency { passes: cycle_nodes });
+            return Err(CompileError::CyclicDependency {
+                passes: cycle_nodes,
+            });
         }
 
         Ok(sorted)
@@ -409,20 +421,28 @@ pub fn compile(graph: RenderGraph) -> Result<CompiledGraph, CompileError> {
     let mut next_buffer_slot = 0u32;
 
     for &handle in imported_textures.keys() {
-        resource_allocations.texture_slots.insert(handle, next_texture_slot);
+        resource_allocations
+            .texture_slots
+            .insert(handle, next_texture_slot);
         next_texture_slot += 1;
     }
     for &handle in transient_textures.keys() {
-        resource_allocations.texture_slots.insert(handle, next_texture_slot);
+        resource_allocations
+            .texture_slots
+            .insert(handle, next_texture_slot);
         next_texture_slot += 1;
     }
 
     for &handle in imported_buffers.keys() {
-        resource_allocations.buffer_slots.insert(handle, next_buffer_slot);
+        resource_allocations
+            .buffer_slots
+            .insert(handle, next_buffer_slot);
         next_buffer_slot += 1;
     }
     for &handle in transient_buffers.keys() {
-        resource_allocations.buffer_slots.insert(handle, next_buffer_slot);
+        resource_allocations
+            .buffer_slots
+            .insert(handle, next_buffer_slot);
         next_buffer_slot += 1;
     }
 
@@ -529,7 +549,8 @@ mod tests {
     fn test_compile_sequential_passes() {
         let mut graph = RenderGraph::new();
 
-        let intermediate = graph.create_texture("Intermediate", TextureDesc::hdr_target(1920, 1080));
+        let intermediate =
+            graph.create_texture("Intermediate", TextureDesc::hdr_target(1920, 1080));
         let output = graph.create_texture("Output", TextureDesc::hdr_target(1920, 1080));
 
         // Pass A writes to intermediate
@@ -590,10 +611,14 @@ mod tests {
 
         // Pass C should come after both A and B
         let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
-        assert!(order.iter().position(|&p| p == "Pass C").unwrap() >
-                order.iter().position(|&p| p == "Pass A").unwrap());
-        assert!(order.iter().position(|&p| p == "Pass C").unwrap() >
-                order.iter().position(|&p| p == "Pass B").unwrap());
+        assert!(
+            order.iter().position(|&p| p == "Pass C").unwrap()
+                > order.iter().position(|&p| p == "Pass A").unwrap()
+        );
+        assert!(
+            order.iter().position(|&p| p == "Pass C").unwrap()
+                > order.iter().position(|&p| p == "Pass B").unwrap()
+        );
     }
 
     #[test]
@@ -762,8 +787,17 @@ mod tests {
 
         // 0 and 1 can be in any order, but must come before 2
         // 2 must come before 3
-        assert!(order.iter().position(|&x| x == 2).unwrap() > order.iter().position(|&x| x == 0).unwrap());
-        assert!(order.iter().position(|&x| x == 2).unwrap() > order.iter().position(|&x| x == 1).unwrap());
-        assert!(order.iter().position(|&x| x == 3).unwrap() > order.iter().position(|&x| x == 2).unwrap());
+        assert!(
+            order.iter().position(|&x| x == 2).unwrap()
+                > order.iter().position(|&x| x == 0).unwrap()
+        );
+        assert!(
+            order.iter().position(|&x| x == 2).unwrap()
+                > order.iter().position(|&x| x == 1).unwrap()
+        );
+        assert!(
+            order.iter().position(|&x| x == 3).unwrap()
+                > order.iter().position(|&x| x == 2).unwrap()
+        );
     }
 }

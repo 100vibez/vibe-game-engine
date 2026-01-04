@@ -345,7 +345,10 @@ impl<'a> AliasingOptimizer<'a> {
                 // Check lifetime overlap
                 if lifetime.0 > *slot_last || lifetime.1 < *slot_first {
                     // No overlap, check compatibility
-                    if self.texture_compat.are_compatible(&slot_descs[slot_idx], desc) {
+                    if self
+                        .texture_compat
+                        .are_compatible(&slot_descs[slot_idx], desc)
+                    {
                         found_slot = Some(slot_idx);
                         break;
                     }
@@ -405,7 +408,10 @@ impl<'a> AliasingOptimizer<'a> {
             let mut found_slot = None;
             for (slot_idx, (slot_first, slot_last)) in slot_lifetimes.iter().enumerate() {
                 if lifetime.0 > *slot_last || lifetime.1 < *slot_first {
-                    if self.buffer_compat.are_compatible(&slot_descs[slot_idx], desc) {
+                    if self
+                        .buffer_compat
+                        .are_compatible(&slot_descs[slot_idx], desc)
+                    {
                         found_slot = Some(slot_idx);
                         break;
                     }
@@ -442,7 +448,9 @@ fn formats_compatible(a: TextureFormat, b: TextureFormat) -> bool {
 /// The shared physical resource must support all usages.
 #[must_use]
 pub fn combine_texture_usages(usages: &[TextureUsages]) -> TextureUsages {
-    usages.iter().fold(TextureUsages::empty(), |acc, &u| acc | u)
+    usages
+        .iter()
+        .fold(TextureUsages::empty(), |acc, &u| acc | u)
 }
 
 /// Computes combined buffer usage for aliased buffers.

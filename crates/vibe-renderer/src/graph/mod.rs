@@ -163,9 +163,7 @@ pub use graph::{
 };
 
 // Re-export compiler types
-pub use compiler::{
-    compile, CompileError, CompiledGraph, ResourceAllocations, ResourceLifetimes,
-};
+pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, ResourceLifetimes};
 
 // Re-export executor types
 pub use executor::{PooledBuffer, PooledTexture, ResourcePool};

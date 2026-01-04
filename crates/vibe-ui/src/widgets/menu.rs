@@ -425,7 +425,12 @@ impl Menu {
     /// Handles an event for the menu at a specific position (used by MenuBar).
     ///
     /// Returns true if the event was handled, false otherwise.
-    pub fn handle_event_at(&mut self, event: &UiEvent, dropdown_pos: Vec2, theme: &crate::theme::Theme) -> bool {
+    pub fn handle_event_at(
+        &mut self,
+        event: &UiEvent,
+        dropdown_pos: Vec2,
+        theme: &crate::theme::Theme,
+    ) -> bool {
         if !self.is_visible {
             return false;
         }
@@ -465,10 +470,8 @@ impl Menu {
             self.items.get(submenu_idx).and_then(|item| {
                 item.submenu_items().map(|submenu_items| {
                     let submenu_y_offset = self.item_y_offset(submenu_idx);
-                    let submenu_pos = Vec2::new(
-                        rect.x + rect.width - 2.0,
-                        rect.y + submenu_y_offset,
-                    );
+                    let submenu_pos =
+                        Vec2::new(rect.x + rect.width - 2.0, rect.y + submenu_y_offset);
                     self.calculate_submenu_rect(submenu_items, submenu_pos, font_size)
                 })
             })
@@ -615,9 +618,9 @@ impl Menu {
     fn activate_submenu_item(&mut self, submenu_idx: usize, item_idx: usize) {
         let item_info = self.items.get(submenu_idx).and_then(|submenu| {
             submenu.submenu_items().and_then(|items| {
-                items.get(item_idx).map(|item| {
-                    (item.id.clone(), item.enabled, item.is_separator())
-                })
+                items
+                    .get(item_idx)
+                    .map(|item| (item.id.clone(), item.enabled, item.is_separator()))
             })
         });
 
@@ -780,14 +783,23 @@ impl Menu {
             if item.checked {
                 let check_x = rect.x + 4.0;
                 let check_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
-                ctx.text("\u{2713}", Vec2::new(check_x, check_y), font_size, text_color);
+                ctx.text(
+                    "\u{2713}",
+                    Vec2::new(check_x, check_y),
+                    font_size,
+                    text_color,
+                );
             }
 
             // Label
             if let Some(label) = item.label() {
                 let label_x = rect.x + self.padding_h + 16.0;
                 let label_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
-                let color = if item.enabled { text_color } else { disabled_color };
+                let color = if item.enabled {
+                    text_color
+                } else {
+                    disabled_color
+                };
                 ctx.text(label, Vec2::new(label_x, label_y), font_size, color);
             }
 
@@ -801,15 +813,29 @@ impl Menu {
                 } else {
                     disabled_color
                 };
-                ctx.text(shortcut, Vec2::new(shortcut_x, shortcut_y), font_size, color);
+                ctx.text(
+                    shortcut,
+                    Vec2::new(shortcut_x, shortcut_y),
+                    font_size,
+                    color,
+                );
             }
 
             // Submenu arrow
             if item.is_submenu() {
                 let arrow_x = rect.x + rect.width - self.padding_h - 8.0;
                 let arrow_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
-                let color = if item.enabled { text_color } else { disabled_color };
-                ctx.text("\u{25B6}", Vec2::new(arrow_x, arrow_y), font_size * 0.7, color);
+                let color = if item.enabled {
+                    text_color
+                } else {
+                    disabled_color
+                };
+                ctx.text(
+                    "\u{25B6}",
+                    Vec2::new(arrow_x, arrow_y),
+                    font_size * 0.7,
+                    color,
+                );
             }
 
             y_offset += self.row_height;
@@ -925,7 +951,11 @@ impl Menu {
             if let Some(label) = item.label() {
                 let label_x = rect.x + self.padding_h + 16.0;
                 let label_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
-                let color = if item.enabled { text_color } else { disabled_color };
+                let color = if item.enabled {
+                    text_color
+                } else {
+                    disabled_color
+                };
                 ctx.text(label, Vec2::new(label_x, label_y), font_size, color);
             }
 
@@ -939,15 +969,29 @@ impl Menu {
                 } else {
                     disabled_color
                 };
-                ctx.text(shortcut, Vec2::new(shortcut_x, shortcut_y), font_size, color);
+                ctx.text(
+                    shortcut,
+                    Vec2::new(shortcut_x, shortcut_y),
+                    font_size,
+                    color,
+                );
             }
 
             // Nested submenu arrow (if this item is also a submenu)
             if item.is_submenu() {
                 let arrow_x = rect.x + rect.width - self.padding_h - 8.0;
                 let arrow_y = rect.y + y_offset + (self.row_height - font_size) * 0.5;
-                let color = if item.enabled { text_color } else { disabled_color };
-                ctx.text("\u{25B6}", Vec2::new(arrow_x, arrow_y), font_size * 0.7, color);
+                let color = if item.enabled {
+                    text_color
+                } else {
+                    disabled_color
+                };
+                ctx.text(
+                    "\u{25B6}",
+                    Vec2::new(arrow_x, arrow_y),
+                    font_size * 0.7,
+                    color,
+                );
             }
 
             y_offset += self.row_height;
@@ -955,12 +999,7 @@ impl Menu {
     }
 
     /// Draws a submenu at the specified position (used by standalone Menu in draw()).
-    fn draw_submenu_standalone(
-        &self,
-        ctx: &mut DrawContext,
-        items: &[MenuItem],
-        position: Vec2,
-    ) {
+    fn draw_submenu_standalone(&self, ctx: &mut DrawContext, items: &[MenuItem], position: Vec2) {
         let theme = ctx.theme;
         let font_size = theme.font_size;
 
@@ -1751,8 +1790,11 @@ impl Widget for MenuBar {
         };
 
         // Get dropdown rect if menu is open
-        let dropdown_rect = if let (Some(active_idx), Some(pos)) = (self.active_menu, dropdown_pos) {
-            self.menus.get(active_idx).map(|(_, menu)| menu.dropdown_rect_at(pos, font_size))
+        let dropdown_rect = if let (Some(active_idx), Some(pos)) = (self.active_menu, dropdown_pos)
+        {
+            self.menus
+                .get(active_idx)
+                .map(|(_, menu)| menu.dropdown_rect_at(pos, font_size))
         } else {
             None
         };
@@ -1819,7 +1861,9 @@ impl Widget for MenuBar {
                 // Click outside both menu bar and dropdown - close menu
                 if self.is_menu_mode {
                     // Check if click is in dropdown rect
-                    let in_dropdown = dropdown_rect.map(|r| r.contains(*position)).unwrap_or(false);
+                    let in_dropdown = dropdown_rect
+                        .map(|r| r.contains(*position))
+                        .unwrap_or(false);
                     if !in_dropdown {
                         self.close_menu();
                         return EventResponse::Handled;

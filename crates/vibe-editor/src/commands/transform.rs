@@ -218,11 +218,7 @@ mod tests {
     use super::*;
     use crate::commands::CreateEntityCommand;
 
-    fn create_entity_with_transform(
-        scene: &mut SceneDocument,
-        name: &str,
-        pos: [f32; 3],
-    ) -> Uuid {
+    fn create_entity_with_transform(scene: &mut SceneDocument, name: &str, pos: [f32; 3]) -> Uuid {
         let mut cmd = CreateEntityCommand::new(name.to_string());
         cmd.execute(scene);
         let id = cmd.created_entity_id().unwrap();
@@ -386,12 +382,12 @@ mod tests {
         let mut cmd = TransformChangeCommand::new(
             entity_id,
             "Object",
-            [0.0, 0.0, 0.0],         // old position
-            [0.0, 0.0, 0.0, 1.0],    // old rotation
-            [1.0, 1.0, 1.0],         // old scale
-            [10.0, 20.0, 30.0],      // new position
+            [0.0, 0.0, 0.0],          // old position
+            [0.0, 0.0, 0.0, 1.0],     // old rotation
+            [1.0, 1.0, 1.0],          // old scale
+            [10.0, 20.0, 30.0],       // new position
             [0.0, 0.707, 0.0, 0.707], // new rotation (90 deg around Y)
-            [2.0, 2.0, 2.0],         // new scale
+            [2.0, 2.0, 2.0],          // new scale
         );
 
         assert!(cmd.execute(&mut scene));

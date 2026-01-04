@@ -97,7 +97,11 @@ fn taa_toggle_system(world: &mut World) {
     // Log current state
     let taa = render_state.post_process.is_taa_enabled();
     let fxaa = render_state.post_process.is_fxaa_enabled();
-    log::info!("Current AA: TAA={}, FXAA={}", if taa { "ON" } else { "OFF" }, if fxaa { "ON" } else { "OFF" });
+    log::info!(
+        "Current AA: TAA={}, FXAA={}",
+        if taa { "ON" } else { "OFF" },
+        if fxaa { "ON" } else { "OFF" }
+    );
 }
 
 /// System that updates the debug overlay with current AA state.

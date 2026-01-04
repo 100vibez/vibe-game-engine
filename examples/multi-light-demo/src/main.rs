@@ -421,8 +421,8 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
 /// Creates colorful accent lights demonstrating different colors.
 fn create_colorful_accent_lights(scene: &mut SceneDocument) {
     let accent_lights = [
-        ((-3.0, 0.5, 3.0), Vec3::new(1.0, 0.2, 0.2), "Red"),   // Red
-        ((3.0, 0.5, 3.0), Vec3::new(0.2, 1.0, 0.2), "Green"),  // Green
+        ((-3.0, 0.5, 3.0), Vec3::new(1.0, 0.2, 0.2), "Red"), // Red
+        ((3.0, 0.5, 3.0), Vec3::new(0.2, 1.0, 0.2), "Green"), // Green
         ((-3.0, 0.5, -3.0), Vec3::new(0.2, 0.4, 1.0), "Blue"), // Blue
         ((3.0, 0.5, -3.0), Vec3::new(1.0, 1.0, 0.2), "Yellow"), // Yellow
     ];
@@ -489,8 +489,8 @@ fn create_stage_spotlights(scene: &mut SceneDocument) {
         let spotlight = SpotLight::new(
             direction,
             color,
-            12.0,         // Range
-            PI / 6.0,     // Outer angle (~30 degrees)
+            12.0,     // Range
+            PI / 6.0, // Outer angle (~30 degrees)
         )
         .with_inner_angle(PI / 10.0) // Inner angle (~18 degrees)
         .with_intensity(2.5);

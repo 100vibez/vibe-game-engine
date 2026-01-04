@@ -345,17 +345,15 @@ impl EditorApp {
         clear_screen(render_state, &mut encoder, &view);
 
         // 3D Viewport render pass (render grid and entities in viewport area)
-        // Only render when there's an active scene
+        // Grid always renders; entities only when there's a scene
         if let Some(bounds) = &viewport_bounds {
-            if scene_clone.is_some() {
-                render_3d_viewport(
-                    render_state,
-                    &mut encoder,
-                    &view,
-                    bounds,
-                    self.scale_factor as f32,
-                );
-            }
+            render_3d_viewport(
+                render_state,
+                &mut encoder,
+                &view,
+                bounds,
+                self.scale_factor as f32,
+            );
         }
 
         // UI Render pass

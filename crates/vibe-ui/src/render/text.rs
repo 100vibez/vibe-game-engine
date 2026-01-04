@@ -131,63 +131,67 @@ impl TextRenderer {
                     font_size,
                     color,
                 } => {
-                // Scale font size for HiDPI displays
-                let scaled_font_size = *font_size * self.scale_factor;
+                    // Scale font size for HiDPI displays
+                    let scaled_font_size = *font_size * self.scale_factor;
 
-                // Create metrics for this text
-                // Use line height equal to font size for tight UI text alignment
-                let metrics = Metrics::new(scaled_font_size, scaled_font_size);
+                    // Create metrics for this text
+                    // Use line height equal to font size for tight UI text alignment
+                    let metrics = Metrics::new(scaled_font_size, scaled_font_size);
 
-                // Create buffer
-                let mut buffer = Buffer::new(&mut self.font_system, metrics);
+                    // Create buffer
+                    let mut buffer = Buffer::new(&mut self.font_system, metrics);
 
-                // Set buffer size (width for wrapping, height doesn't matter much for single line)
-                buffer.set_size(
-                    &mut self.font_system,
-                    Some(2000.0 * self.scale_factor),
-                    Some(scaled_font_size * 2.0),
-                );
+                    // Set buffer size (width for wrapping, height doesn't matter much for single line)
+                    buffer.set_size(
+                        &mut self.font_system,
+                        Some(2000.0 * self.scale_factor),
+                        Some(scaled_font_size * 2.0),
+                    );
 
-                // Set text with system UI font
-                // Use platform-specific system font for native look
-                #[cfg(target_os = "macos")]
-                let font_family = Family::Name(".AppleSystemUIFont");
+                    // Set text with system UI font
+                    // Use platform-specific system font for native look
+                    #[cfg(target_os = "macos")]
+                    let font_family = Family::Name(".AppleSystemUIFont");
 
-                #[cfg(target_os = "windows")]
-                let font_family = Family::Name("Segoe UI");
+                    #[cfg(target_os = "windows")]
+                    let font_family = Family::Name("Segoe UI");
 
-                #[cfg(target_os = "linux")]
-                let font_family = Family::SansSerif; // Linux varies, use default sans-serif
+                    #[cfg(target_os = "linux")]
+                    let font_family = Family::SansSerif; // Linux varies, use default sans-serif
 
-                #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-                let font_family = Family::SansSerif;
+                    #[cfg(not(any(
+                        target_os = "macos",
+                        target_os = "windows",
+                        target_os = "linux"
+                    )))]
+                    let font_family = Family::SansSerif;
 
-                let attrs = Attrs::new().family(font_family);
-                buffer.set_text(&mut self.font_system, text, &attrs, Shaping::Advanced, None);
+                    let attrs = Attrs::new().family(font_family);
+                    buffer.set_text(&mut self.font_system, text, &attrs, Shaping::Advanced, None);
 
-                // Shape the text
-                buffer.shape_until_scroll(&mut self.font_system, false);
+                    // Shape the text
+                    buffer.shape_until_scroll(&mut self.font_system, false);
 
-                // Convert color
-                let glyphon_color = Color::rgba(
-                    (color.r * 255.0) as u8,
-                    (color.g * 255.0) as u8,
-                    (color.b * 255.0) as u8,
-                    (color.a * 255.0) as u8,
-                );
+                    // Convert color
+                    let glyphon_color = Color::rgba(
+                        (color.r * 255.0) as u8,
+                        (color.g * 255.0) as u8,
+                        (color.b * 255.0) as u8,
+                        (color.a * 255.0) as u8,
+                    );
 
-                // Scale position for HiDPI displays
-                // Apply a small vertical offset to push text down to center in widgets
-                // Fonts have internal leading at the top, so we add an offset
-                let baseline_offset = scaled_font_size * 0.15;
-                self.buffers.push(TextBufferEntry {
-                    buffer,
-                    left: position.x * self.scale_factor,
-                    top: (position.y * self.scale_factor) + baseline_offset,
-                    scale: 1.0,
-                    color: glyphon_color,
-                    clip_rect: clip_stack.last().copied(),
-                });
+                    // Scale position for HiDPI displays
+                    // Apply a small vertical offset to push text down to center in widgets
+                    // Fonts have internal leading at the top, so we add an offset
+                    let baseline_offset = scaled_font_size * 0.15;
+                    self.buffers.push(TextBufferEntry {
+                        buffer,
+                        left: position.x * self.scale_factor,
+                        top: (position.y * self.scale_factor) + baseline_offset,
+                        scale: 1.0,
+                        color: glyphon_color,
+                        clip_rect: clip_stack.last().copied(),
+                    });
                 }
                 // Ignore other draw commands
                 _ => {}

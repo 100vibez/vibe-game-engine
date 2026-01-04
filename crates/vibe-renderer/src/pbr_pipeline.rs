@@ -1808,12 +1808,7 @@ impl IndirectDrawCommand {
     /// * `first_index` - Starting index in the index buffer
     /// * `base_vertex` - Base vertex offset
     #[must_use]
-    pub fn new(
-        index_count: u32,
-        instance_count: u32,
-        first_index: u32,
-        base_vertex: i32,
-    ) -> Self {
+    pub fn new(index_count: u32, instance_count: u32, first_index: u32, base_vertex: i32) -> Self {
         Self {
             index_count,
             instance_count,

@@ -59,7 +59,9 @@ pub use widget::{Widget, WidgetBase};
 pub mod prelude {
     pub use crate::context::UiContext;
     pub use crate::draw::{DrawCommand, DrawList};
-    pub use crate::event::{ButtonState, CursorIcon, EventResponse, Modifiers, MouseButton, UiEvent};
+    pub use crate::event::{
+        ButtonState, CursorIcon, EventResponse, Modifiers, MouseButton, UiEvent,
+    };
     pub use crate::handle::WidgetHandle;
     pub use crate::layout::LayoutStyle;
     pub use crate::theme::Theme;
@@ -80,6 +82,12 @@ pub mod prelude {
     // Layout widgets
     pub use crate::widgets::split_panel::{SplitDirection, SplitPanel, SplitRatioChangedEvent};
     pub use crate::widgets::tab_control::{Tab, TabChangedEvent, TabClosedEvent, TabControl};
+
+    // Docking widgets
+    pub use crate::widgets::dock_container::{
+        DockContainer, DockLayout, DockNode, DockSide, DockSplitDirection, DropZone,
+        FloatingBounds, FloatingPanel, PanelId,
+    };
 
     // Re-export commonly used types
     pub use glam::{Vec2, Vec4};

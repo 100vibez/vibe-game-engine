@@ -300,8 +300,8 @@ fn render_frame(world: &mut World) {
         );
 
         // Create model uniform with base color from renderable
-        let model_uniform = UnlitModelUniform::with_color(renderable.color)
-            .with_model(model_matrix);
+        let model_uniform =
+            UnlitModelUniform::with_color(renderable.color).with_model(model_matrix);
 
         render_state.context.queue.write_buffer(
             &render_state.model_buffer,

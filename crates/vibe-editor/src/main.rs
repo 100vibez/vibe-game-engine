@@ -6,6 +6,7 @@ mod context_menu;
 mod entity_renderer;
 mod gizmo;
 mod grid;
+pub mod layout;
 mod panels;
 mod picking;
 pub mod preferences;

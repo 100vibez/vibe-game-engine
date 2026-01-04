@@ -212,9 +212,9 @@ fn create_shadow_scene() -> SceneDocument {
     )
     .with_intensity(1.5)
     .with_shadows(true)
-    .with_shadow_resolution(2048)   // High quality shadow map
-    .with_shadow_bias(0.002)        // Small bias to prevent acne
-    .with_shadow_distance(25.0);    // Tight bounds for this scene
+    .with_shadow_resolution(2048) // High quality shadow map
+    .with_shadow_bias(0.002) // Small bias to prevent acne
+    .with_shadow_distance(25.0); // Tight bounds for this scene
     scene
         .spawn("Sun")
         .position(10.0, 20.0, 10.0)
