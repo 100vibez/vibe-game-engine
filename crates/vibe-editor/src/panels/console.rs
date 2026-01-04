@@ -832,15 +832,21 @@ impl ConsolePanel {
         let button_rects = self.toolbar_button_rects();
         let font_size = theme.font_size_small;
 
+        // Define button colors
+        let button_bg = Color::from_hex("#3c3c3c").unwrap_or(theme.background_secondary);
+        let button_hover = Color::from_hex("#4a4a4a").unwrap_or(theme.background_hover);
+        let button_active = Color::from_hex("#094771").unwrap_or(theme.accent);
+
         // Clear button
         if let Some(btn_rect) = button_rects.first() {
             let is_hovered = self.hovered_button == Some(0);
-            let bg = if is_hovered {
-                theme.background_hover
-            } else {
-                theme.accent
-            };
+            let bg = if is_hovered { button_hover } else { button_bg };
             ctx.rounded_rect(*btn_rect, bg, theme.border_radius_small);
+
+            // Draw border for non-hovered state
+            if !is_hovered {
+                ctx.rounded_rect_outline(*btn_rect, theme.border, 1.0, theme.border_radius_small);
+            }
 
             let text_x = btn_rect.x + (btn_rect.width - 30.0) * 0.5;
             let text_y = btn_rect.y + (btn_rect.height - font_size) * 0.5;
@@ -866,14 +872,24 @@ impl ConsolePanel {
                 let is_hovered = self.hovered_button == Some(idx);
 
                 let bg = if is_active {
-                    theme.background_active
+                    button_active
                 } else if is_hovered {
-                    theme.background_hover
+                    button_hover
                 } else {
-                    theme.accent
+                    button_bg
                 };
 
                 ctx.rounded_rect(*btn_rect, bg, theme.border_radius_small);
+
+                // Draw border for inactive, non-hovered buttons
+                if !is_active && !is_hovered {
+                    ctx.rounded_rect_outline(
+                        *btn_rect,
+                        theme.border,
+                        1.0,
+                        theme.border_radius_small,
+                    );
+                }
 
                 let label = button.label();
                 let text_width = label.len() as f32 * font_size * 0.6;
@@ -881,6 +897,8 @@ impl ConsolePanel {
                 let text_y = btn_rect.y + (btn_rect.height - font_size) * 0.5;
 
                 let text_color = if is_active {
+                    Color::WHITE
+                } else if is_hovered {
                     theme.foreground
                 } else {
                     theme.foreground_secondary

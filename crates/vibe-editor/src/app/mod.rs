@@ -927,9 +927,20 @@ impl EditorApp {
         use vibe_ui::layout::{Dimension, LayoutStyle, LengthPercentageAuto};
         use vibe_ui::widgets::menu::Menu;
 
-        // Calculate menu size
+        // Calculate menu size accounting for separators (8px) vs regular items (24px)
+        let row_height = 24.0;
+        let separator_height = 8.0;
         let menu_width = 180.0;
-        let menu_height = item_count as f32 * 28.0 + 16.0;
+        let menu_height: f32 = items
+            .iter()
+            .map(|item| {
+                if item.is_separator() {
+                    separator_height
+                } else {
+                    row_height
+                }
+            })
+            .sum();
 
         // Use absolute positioning with fixed size
         let layout = LayoutStyle::new()
@@ -943,7 +954,17 @@ impl EditorApp {
                 LengthPercentageAuto::Length(position.x),
             );
 
-        let mut menu = Menu::new().with_items(items).with_layout(layout);
+        // Style the menu to match editor theme
+        let menu_bg = vibe_ui::theme::Color::from_hex("#2d2d2d")
+            .unwrap_or(vibe_ui::theme::Color::new(0.18, 0.18, 0.18, 1.0));
+        let menu_hover = vibe_ui::theme::Color::from_hex("#094771")
+            .unwrap_or(vibe_ui::theme::Color::new(0.04, 0.28, 0.44, 1.0));
+
+        let mut menu = Menu::new()
+            .with_items(items)
+            .with_layout(layout)
+            .with_background(menu_bg)
+            .with_hover_color(menu_hover);
         menu.show();
 
         // Set the rect immediately so event handling works before layout pass
@@ -1235,7 +1256,7 @@ impl EditorApp {
                 let (label, color) = match play_state {
                     PlayState::Editing => (
                         "[Edit Mode]",
-                        Color::from_hex("#858585").unwrap(), // Gray
+                        Color::from_hex("#707070").unwrap(), // Muted gray
                     ),
                     PlayState::Playing => (
                         "[Playing]",
