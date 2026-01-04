@@ -319,7 +319,7 @@ HDR Scene → SSAO → Bloom → Tone Mapping → FXAA → Gamma → Output
 | Anisotropic | Low | Planned |
 | Subsurface Scattering | Low | Planned |
 
-See [Rendering Roadmap](../../planning/roadmap/rendering.md) for detailed plans.
+See [Rendering Roadmap](../../devlog/04-roadmap/rendering.md) for detailed plans.
 
 ---
 

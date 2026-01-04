@@ -98,15 +98,15 @@ vibe-game-engine/
 │   └── vibe-engine/        # Umbrella crate
 ├── examples/               # Demo applications
 ├── assets/                 # Shared assets
-├── planning/               # Development documentation
+├── devlog/                 # Development documentation
 └── docs/                   # User documentation (mdBook)
 ```
 
 ## Documentation
 
-- [Planning Documents](planning/README.md) - Development status and roadmap
-- [Rendering State](planning/current/rendering-state.md) - Current rendering capabilities
-- [Rendering Roadmap](planning/roadmap/rendering.md) - Future rendering features
+- [Development Log](devlog/README.md) - Development status and roadmap
+- [Rendering State](devlog/02-current/rendering-state.md) - Current rendering capabilities
+- [Rendering Roadmap](devlog/04-roadmap/rendering.md) - Future rendering features
 
 ## Development
 
@@ -155,7 +155,7 @@ Benchmarks on RTX 3060 at 1080p:
 - GPU-driven rendering
 - Ray tracing support
 
-See [Rendering Roadmap](planning/roadmap/rendering.md) for details.
+See [Rendering Roadmap](devlog/04-roadmap/rendering.md) for details.
 
 ## License
 

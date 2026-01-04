@@ -47,7 +47,7 @@ This directory contains development coordination documents - a shared "mindmap" 
 ## Directory Structure
 
 ```
-planning/
+devlog/
 ├── README.md                    # This file - overview and index
 ├── code-quality.md              # Code style guidelines and metrics
 │
