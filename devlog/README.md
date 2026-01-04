@@ -23,7 +23,6 @@ Development coordination documents for the Vibe Game Engine project.
 ```
 devlog/
 ├── README.md           # This file
-├── CHANGELOG.md        # Timeline of major changes
 ├── code-quality.md     # Code style guidelines
 │
 ├── status/             # Current state (what IS)
@@ -64,7 +63,7 @@ devlog/
 - [Engine Roadmap](roadmap/engine.md) - Audio, scripting, networking
 
 ### Reference
-- [Changelog](CHANGELOG.md) - Timeline of major changes
+- [Changelog](../CHANGELOG.md) - Timeline of major changes
 - [Code Quality](code-quality.md) - Style guidelines
 
 ---
