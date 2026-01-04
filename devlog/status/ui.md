@@ -2,7 +2,7 @@
 
 Custom retained-mode GUI framework for native applications.
 
-**Status:** Core widgets complete, Phase F.3 DockContainer complete, Phase F.4 (Editor Integration) next
+**Status:** Core widgets complete, Phase F.4 (Editor Integration) complete with layout switching
 
 ---
 
@@ -73,9 +73,14 @@ pub struct DockLayout {
 - Tree manipulation (find_panel, remove_panel with automatic cleanup)
 - 33 unit tests covering data model and widget functionality
 
-**Next Steps (Phase F.4):**
-- Editor integration with panel registry
-- Default layout presets (Standard, Wide Viewport, Debug)
+**Completed in Phase F.4:**
+- Editor integration with panel registry ✅
+- Default layout presets (Standard, Wide Viewport, Debug) ✅
+- Layout menu with preset switching ✅
+
+**Next Steps (Phase F.5-F.6):**
+- Layout persistence to preferences
+- Drag-and-drop panel rearrangement
 
 ### TabControl ✅ COMPLETE
 
