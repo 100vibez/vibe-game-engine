@@ -966,13 +966,34 @@ impl DockContainer {
 
                         ctx.rect(tab_rect, bg);
 
+                        // Draw active tab indicator
+                        if is_active {
+                            let indicator_rect = Rect::new(
+                                tab_rect.x,
+                                tab_rect.y + tab_rect.height - 2.0,
+                                tab_rect.width,
+                                2.0,
+                            );
+                            ctx.rect(indicator_rect, ctx.theme.accent);
+                        }
+
                         // Draw tab text
+                        let font_size = 14.0;
                         let text_pos = Vec2::new(
                             tab_rect.x + 8.0,
-                            tab_rect.y + (tab_rect.height - 14.0) / 2.0,
+                            tab_rect.y + (tab_rect.height - font_size) / 2.0,
                         );
-                        ctx.text(panel, text_pos, 14.0, ctx.theme.foreground);
+                        ctx.text(panel, text_pos, font_size, ctx.theme.foreground);
                     }
+
+                    // Draw tab bar bottom border
+                    let border_rect = Rect::new(
+                        tab_bar_rect.x,
+                        tab_bar_rect.y + tab_bar_rect.height - 1.0,
+                        tab_bar_rect.width,
+                        1.0,
+                    );
+                    ctx.rect(border_rect, ctx.theme.border);
                 }
 
                 // Draw content area border

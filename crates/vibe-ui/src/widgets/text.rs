@@ -72,8 +72,10 @@ impl Widget for Text {
         let color = self.color.unwrap_or(ctx.theme.foreground);
         let font_size = self.font_size.unwrap_or(ctx.theme.font_size);
 
-        // Position text at top-left of rect with slight padding
-        let position = Vec2::new(rect.x, rect.y);
+        // Vertically center text within rect
+        let text_height = font_size;
+        let y_offset = (rect.height - text_height) / 2.0;
+        let position = Vec2::new(rect.x, rect.y + y_offset);
 
         ctx.text(&self.text, position, font_size, color);
     }

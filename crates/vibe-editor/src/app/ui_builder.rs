@@ -26,6 +26,7 @@ struct EditorColors {
     button_bg: Color,
     button_text: Color,
     tool_active_bg: Color,
+    splitter_color: Color,
     splitter_hover: Color,
 }
 
@@ -39,6 +40,7 @@ impl EditorColors {
             button_bg: Color::from_hex("#3c3c3c").expect("valid hex"),
             button_text: Color::WHITE,
             tool_active_bg: Color::from_hex("#0078d4").expect("valid hex"),
+            splitter_color: Color::from_hex("#3c3c3c").expect("valid hex"), // Match border color
             splitter_hover: Color::from_hex("#0078d4").expect("valid hex"),
         }
     }
@@ -85,7 +87,7 @@ impl EditorApp {
         let dock_layout = self.layout_manager.current_layout().clone();
         let mut dock_container = DockContainer::new()
             .with_dock_layout(dock_layout)
-            .with_splitter_color(colors.border)
+            .with_splitter_color(colors.splitter_color)
             .with_splitter_hover_color(colors.splitter_hover)
             .with_layout_style(
                 LayoutStyle::new()
@@ -124,30 +126,20 @@ impl EditorApp {
                         .flex()
                         .row()
                         .width(Dimension::Percent(1.0))
-                        .height_px(32.0)
-                        .padding_horizontal_px(8.0)
-                        .padding_vertical_px(4.0)
-                        .gap_px(6.0)
+                        .height_px(34.0)
+                        .padding_horizontal_px(12.0)
+                        .padding_vertical_px(5.0)
+                        .gap_px(12.0)
                         .items_center(),
                 ),
         );
-
-        // Scene name indicator
-        self.ui.add_child(
-            toolbar,
-            Text::new("Scene: (none)").with_color(Color::from_hex("#858585").expect("valid hex")),
-        );
-
-        // Separator
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(colors.border));
 
         // Tool mode button group
         let tool_group = self.ui.add_child(
             toolbar,
             Container::new()
                 .with_name("ToolGroup")
-                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
+                .with_layout(LayoutStyle::new().flex().row().gap_px(2.0).items_center()),
         );
 
         // Select tool (Q)
@@ -190,16 +182,12 @@ impl EditorApp {
         );
         self.scale_tool_button = Some(scale_tool_button);
 
-        // Separator
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(colors.border));
-
         // Play mode button group
         let play_group = self.ui.add_child(
             toolbar,
             Container::new()
                 .with_name("PlayGroup")
-                .with_layout(LayoutStyle::new().flex().row().gap_px(4.0).items_center()),
+                .with_layout(LayoutStyle::new().flex().row().gap_px(2.0).items_center()),
         );
 
         let play_button = self.ui.add_child(
@@ -229,16 +217,10 @@ impl EditorApp {
         );
         self.stop_button = Some(stop_button);
 
-        // Separator
-        self.ui
-            .add_child(toolbar, Text::new("|").with_color(colors.border));
-
         // Play state indicator
         let play_state_text = self.ui.add_child(
             toolbar,
-            Text::new("[Edit Mode]")
-                .with_color(Color::from_hex("#858585").expect("valid hex"))
-                .with_layout(LayoutStyle::new().width_px(80.0).height_px(22.0)),
+            Text::new("[Edit Mode]").with_color(Color::from_hex("#707070").expect("valid hex")),
         );
         self.play_state_text = Some(play_state_text);
     }
@@ -387,11 +369,12 @@ impl EditorApp {
             ),
         );
 
+        // Tool mode indicator (simple text overlay)
         let tool_mode_text = self.ui.add_child(
             panel,
             Text::new("Move (W)")
-                .with_color(Color::WHITE)
-                .with_layout(LayoutStyle::new().padding_px(8.0)),
+                .with_color(Color::new(1.0, 1.0, 1.0, 0.8))
+                .with_layout(LayoutStyle::new().margin_px(8.0)),
         );
         self.tool_mode_text = Some(tool_mode_text);
 
@@ -516,6 +499,9 @@ impl EditorApp {
         );
         self.inspector_content = Some(content);
 
+        // Muted blue-gray for section headers (less saturated than bright cyan)
+        let header_color = Color::from_hex("#2d4a5e").expect("valid hex");
+
         let property_grid = self.ui.add_child(
             content,
             PropertyGrid::new()
@@ -527,9 +513,10 @@ impl EditorApp {
                         .width(Dimension::Percent(1.0))
                         .min_height(Dimension::Length(100.0)),
                 )
-                .with_row_height(22.0)
+                .with_row_height(24.0)
                 .with_header_height(26.0)
                 .with_label_ratio(0.35)
+                .with_header_color(header_color)
                 .with_section(
                     PropertySection::new("No Selection")
                         .with_expanded(true)
@@ -549,8 +536,8 @@ impl EditorApp {
 
     /// Builds the status bar.
     fn build_status_bar(&mut self, root: WidgetHandle, colors: &EditorColors) {
-        let status_text_color = Color::from_hex("#a0a0a0").expect("valid hex");
-        let separator_color = Color::from_hex("#505050").expect("valid hex");
+        let status_text_color = Color::from_hex("#b0b0b0").expect("valid hex");
+        let separator_color = Color::from_hex("#606060").expect("valid hex");
 
         let status = self.ui.add_child(
             root,
