@@ -196,12 +196,16 @@ impl SceneSpawner {
                 "AmbientLight" => {
                     // AmbientLight is a Resource, not a Component
                     // We store it temporarily and let the caller handle it
-                    log::debug!("    AmbientLight is handled as a resource, skipping component insert");
+                    log::debug!(
+                        "    AmbientLight is handled as a resource, skipping component insert"
+                    );
                 }
                 "FogSettings" => {
                     // FogSettings is a Resource, not a Component
                     // It's handled by the game loader which inserts it as a world resource
-                    log::debug!("    FogSettings is handled as a resource, skipping component insert");
+                    log::debug!(
+                        "    FogSettings is handled as a resource, skipping component insert"
+                    );
                 }
                 "PointLight" => match data.to_value::<PointLight>() {
                     Ok(light) => {

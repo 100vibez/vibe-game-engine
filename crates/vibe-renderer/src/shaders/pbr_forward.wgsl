@@ -168,6 +168,14 @@ struct VertexInput {
     @location(3) tangent: vec4<f32>,
 }
 
+// Fragment output with MRT for screen-space effects (SSR, SSAO)
+struct FragmentOutput {
+    // Location 0: HDR color (rgb) + reflection mask (a) for SSR composite
+    @location(0) color: vec4<f32>,
+    // Location 1: World-space normal (xyz encoded to [0,1]) + roughness (a) for SSR
+    @location(1) normal: vec4<f32>,
+}
+
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) world_position: vec3<f32>,
@@ -1144,7 +1152,7 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
 // ============================================================================
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput) -> FragmentOutput {
     // Get texture flags to determine which textures are available
     let texture_flags = get_texture_flags();
 
@@ -1246,10 +1254,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Compute reflection mask for SSR composite pass
     // Smooth surfaces (low roughness) get more SSR contribution
     // Rough surfaces (high roughness) rely on IBL's built-in blur
-    // The mask is stored in alpha for the SSR composite pass to read
-    // Note: This replaces transparency alpha - for transparent objects,
-    // a separate render target would be needed
     let reflection_mask = saturate(1.0 - roughness * 2.5);
 
-    return vec4<f32>(final_color, reflection_mask);
+    // Output to MRT (Multiple Render Targets):
+    // - Location 0: HDR color (rgb) + reflection mask (a)
+    // - Location 1: World-space normal (xyz encoded to [0,1]) + roughness (a)
+    var out: FragmentOutput;
+    out.color = vec4<f32>(final_color, reflection_mask);
+    // Encode normal from [-1,1] to [0,1] range for texture storage
+    out.normal = vec4<f32>(N * 0.5 + 0.5, roughness);
+    return out;
 }

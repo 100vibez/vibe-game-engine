@@ -59,7 +59,9 @@ pub use widget::{Widget, WidgetBase};
 pub mod prelude {
     pub use crate::context::UiContext;
     pub use crate::draw::{DrawCommand, DrawList};
-    pub use crate::event::{ButtonState, CursorIcon, EventResponse, Modifiers, MouseButton, UiEvent};
+    pub use crate::event::{
+        ButtonState, CursorIcon, EventResponse, Modifiers, MouseButton, UiEvent,
+    };
     pub use crate::handle::WidgetHandle;
     pub use crate::layout::LayoutStyle;
     pub use crate::theme::Theme;

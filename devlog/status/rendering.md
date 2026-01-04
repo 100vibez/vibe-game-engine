@@ -174,18 +174,24 @@ HDR Scene → TAA Resolve (compute) → Bloom → Tonemapping → FXAA → Outpu
 
 ### SSR (Screen-Space Reflections) ✅ Complete
 
-**Status:** Full implementation complete (January 2026).
+**Status:** Full implementation complete (January 2026). Debugged and refined for artifact-free rendering.
 
 **Implementation:**
-- **View-space ray marching** for simpler depth/position math
-- **Binary search refinement** (4 steps) for precise hit location
-- **Linear depth comparison** with proper intersection testing
-- **Self-intersection bias** (`ray_bias` parameter) to avoid artifacts
+- **View-space ray marching** with proper depth reconstruction at each step
+- **Binary search refinement** (8 steps) for precise hit location
+- **Direct view-space Z comparison** (`-p.z` vs `-scene_pos.z`) for accurate depth testing
+- **Self-intersection bias** (`ray_bias` parameter) with grazing angle scaling
+- **Multiple artifact rejection checks:**
+  - **Grazing origin angle** (ndotv < 0.4) - reject unstable reflections at surface edges
+  - **Grazing hit angle** (hit_ndotr < 0.45) - reject hits on curved surface silhouettes
+  - **Depth edge detection** - reject hits at depth discontinuities (object edges)
+  - **Backface rejection** - reject hits where surface faces away from ray
 - **Conservative confidence** calculation with multiple fades:
   - Edge fade (screen border)
   - Distance fade (far rays)
-  - Grazing angle fade (unreliable reflections)
-  - Thickness fade (intersection quality)
+  - Reflection direction fade (horizontal rays less reliable)
+  - Hit angle fade (grazing hits less reliable)
+  - Depth edge fade (silhouette hits less reliable)
 - **Separate composite pass** - runs after SSR compute, before TAA
 - **Reflection mask** in forward pass alpha channel for roughness-based blending
 
@@ -203,17 +209,24 @@ TAA → Bloom → Tonemap → FXAA
 **Quality Settings:**
 ```rust
 SsrSettings {
-    max_steps: 64,           // Ray march iterations
+    max_steps: 512,          // Ray march iterations (fine stepping)
     max_distance: 100.0,     // World units
-    stride: 0.5,             // Initial step size
-    stride_multiplier: 1.05, // Adaptive stepping
+    stride: 0.1,             // Initial step size (fine for accuracy)
+    stride_multiplier: 1.02, // Gradual adaptive stepping
     thickness: 0.5,          // Depth intersection tolerance
-    ray_bias: 0.05,          // Self-intersection avoidance
-    binary_search_steps: 4,  // Hit refinement iterations
+    ray_bias: 0.02,          // Self-intersection avoidance
+    binary_search_steps: 8,  // Hit refinement iterations
     edge_fade_start: 0.8,    // Screen edge fadeout
     intensity: 1.0,          // Global multiplier
 }
 ```
+
+**Key Fixes (January 2026):**
+1. Switched from screen-space DDA to view-space ray marching with position reconstruction
+2. Added grazing angle rejection at origin (ndotv < 0.4) to eliminate spiky artifacts on curved surfaces
+3. Added grazing hit angle rejection (hit_ndotr < 0.45) to fix floor reflections of spheres
+4. Added depth edge detection to reject hits at object silhouettes
+5. Used `textureLoad` for depth sampling (nearest neighbor) instead of bilinear filtering
 
 **Quality Presets:**
 - `SsrSettings::default()` - Balanced quality/performance

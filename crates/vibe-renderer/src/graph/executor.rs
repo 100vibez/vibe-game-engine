@@ -24,9 +24,7 @@ use std::sync::Arc;
 use wgpu::{Buffer, CommandEncoder, Device, Queue, TextureView};
 
 use super::compiler::CompiledGraph;
-use super::graph::{
-    ComputePassExecutionContext, PassNode, RenderPassExecutionContext,
-};
+use super::graph::{ComputePassExecutionContext, PassNode, RenderPassExecutionContext};
 use super::handle::{BufferHandle, TextureHandle};
 use super::resource::ResourceRegistry;
 
@@ -90,7 +88,8 @@ impl CompiledGraph {
 
         // Allocate transient resources from pool
         for (&handle, transient) in &self.transient_textures {
-            let view = pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
+            let view =
+                pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
             texture_views.insert(handle, view);
         }
         for (&handle, transient) in &self.transient_buffers {
@@ -194,7 +193,8 @@ impl CompiledGraph {
 
         // Allocate transient resources from pool
         for (&handle, transient) in &self.transient_textures {
-            let view = pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
+            let view =
+                pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
             texture_views.insert(handle, view);
         }
         for (&handle, transient) in &self.transient_buffers {
@@ -501,9 +501,9 @@ impl ResourcePool {
 
     /// Finds a compatible buffer in the available pool.
     fn find_compatible_buffer(&self, desc: &super::resource::BufferDesc<'_>) -> Option<usize> {
-        self.available_buffers.iter().position(|pooled| {
-            pooled.size >= desc.size && pooled.usage.contains(desc.usage)
-        })
+        self.available_buffers
+            .iter()
+            .position(|pooled| pooled.size >= desc.size && pooled.usage.contains(desc.usage))
     }
 
     /// Recycles all in-use resources back to the available pool.
@@ -511,7 +511,8 @@ impl ResourcePool {
     /// Call this at the end of each frame to make resources available
     /// for the next frame.
     pub fn recycle(&mut self) {
-        self.available_textures.extend(self.in_use_textures.drain(..));
+        self.available_textures
+            .extend(self.in_use_textures.drain(..));
         self.available_buffers.extend(self.in_use_buffers.drain(..));
     }
 

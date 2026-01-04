@@ -1023,6 +1023,121 @@ impl PostProcessPipeline {
         &self.ssr_composite_view
     }
 
+    /// Applies post-processing with SSR using the internal HDR target's depth and normal buffers.
+    ///
+    /// This is a convenience method that avoids borrow conflicts when using the internal
+    /// HdrRenderTarget's depth_view and normal_view for SSR ray marching.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The WebGPU device
+    /// * `queue` - The WebGPU queue
+    /// * `encoder` - The command encoder
+    /// * `output_view` - The output texture view (typically swapchain)
+    /// * `camera` - Camera uniform data for SSR
+    /// * `motion_vectors` - Optional motion vectors texture view for TAA
+    pub fn apply_with_ssr_from_hdr_target(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        output_view: &TextureView,
+        camera: &SsrCameraUniform,
+        motion_vectors: Option<&TextureView>,
+    ) {
+        // Determine the HDR source for the pipeline
+        let hdr_source: &TextureView;
+
+        // Run SSR if enabled, using internal HDR target buffers
+        if self.settings.ssr_enabled {
+            // Get internal views
+            let hdr_view = &self.hdr_target.view;
+            let depth_view = &self.hdr_target.depth_view;
+            let normal_view = &self.hdr_target.normal_view;
+
+            // SSR Compute: trace rays and produce reflection texture
+            let ssr_view = self.ssr_pipeline.render(
+                device,
+                encoder,
+                queue,
+                hdr_view,
+                depth_view,
+                normal_view,
+                camera,
+            );
+
+            // SSR Composite: blend SSR into HDR scene
+            self.ssr_composite_pipeline.render(
+                encoder,
+                queue,
+                hdr_view,
+                ssr_view,
+                &self.ssr_composite_view,
+                device,
+            );
+
+            // Use SSR-composited result for downstream processing
+            hdr_source = &self.ssr_composite_view;
+        } else {
+            // No SSR - use raw HDR target
+            hdr_source = &self.hdr_target.view;
+        }
+
+        // Apply TAA if enabled
+        let taa_source: &TextureView;
+        if self.settings.taa_enabled {
+            // TAA operates in HDR space after SSR
+            taa_source = self.taa_pipeline.render(
+                device,
+                encoder,
+                queue,
+                hdr_source,
+                None, // current_depth (optional for AAA-style TAA)
+                None, // current_normal (optional for AAA-style TAA)
+                motion_vectors,
+            );
+        } else {
+            taa_source = hdr_source;
+        }
+
+        // Run bloom pass on HDR content (after SSR and TAA)
+        let bloom_view = self
+            .bloom_pipeline
+            .render(device, encoder, queue, taa_source);
+
+        // Create bind group with HDR + bloom textures
+        let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(
+            device,
+            taa_source,
+            bloom_view,
+            &self.tonemapping_buffer,
+        );
+
+        if self.settings.fxaa_enabled {
+            // FXAA enabled: render tonemapping to intermediate LDR, then FXAA to output
+            self.tonemapping_pipeline.render(
+                encoder,
+                &tonemapping_bind_group,
+                &self.ldr_texture_view,
+            );
+
+            // Apply FXAA from intermediate LDR to final output
+            self.fxaa_pipeline.render(
+                encoder,
+                &self.ldr_texture_view,
+                output_view,
+                self.width,
+                self.height,
+                queue,
+                device,
+            );
+        } else {
+            // FXAA disabled: render tonemapping directly to output
+            self.tonemapping_pipeline
+                .render(encoder, &tonemapping_bind_group, output_view);
+        }
+    }
+
     /// Returns a reference to the SSR composite pipeline.
     #[must_use]
     pub fn ssr_composite_pipeline(&self) -> &SsrCompositePipeline {

@@ -227,29 +227,20 @@ fn create_fog_scene() -> SceneDocument {
         mode: FogMode::ExponentialSquared,
         color: [0.6, 0.65, 0.75], // Blue-gray fog
         density: 0.015,
-        start: 10.0,  // For linear mode
-        end: 60.0,    // For linear mode
+        start: 10.0, // For linear mode
+        end: 60.0,   // For linear mode
         height_falloff: 0.05,
         base_height: 0.0,
     };
-    scene
-        .spawn("Fog")
-        .component("FogSettings", &fog)
-        .build();
+    scene.spawn("Fog").component("FogSettings", &fog).build();
 
     // ===== SKYBOX =====
     // Add a skybox for proper atmospheric rendering
     use vibe_engine::renderer::skybox::Skybox;
     let skybox = Skybox::default();
-    scene
-        .spawn("Skybox")
-        .component("Skybox", &skybox)
-        .build();
+    scene.spawn("Skybox").component("Skybox", &skybox).build();
 
-    log::info!(
-        "Fog scene created with {} entities",
-        scene.entities.len()
-    );
+    log::info!("Fog scene created with {} entities", scene.entities.len());
     log::info!("Fog settings: ExponentialSquared, density=0.015, height_falloff=0.05");
     log::info!("Objects at distances: 5m, 10m, 25m, 40m to show fog falloff");
 

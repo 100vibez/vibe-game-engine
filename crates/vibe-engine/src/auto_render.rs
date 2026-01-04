@@ -10,8 +10,6 @@ use glam::{Mat4, Vec2, Vec3};
 use std::collections::HashMap;
 use vibe_assets::TextureLoader;
 use vibe_core::PendingResize;
-use vibe_ui::draw::DrawList;
-use vibe_ui::render::text::TextRenderer;
 use vibe_renderer::{
     apply_jitter_to_projection,
     contact_shadows::ContactShadowUniform,
@@ -26,8 +24,11 @@ use vibe_renderer::{
     skybox::{create_default_cube_map, CubeMapTexture, Skybox, SkyboxPipeline, SkyboxUniform},
     AmbientLight, BrdfLut, Camera, CameraUniform, DirectionalLight, GpuMesh, IrradianceMap,
     Material, Mesh, MeshData, MeshSource, PbrIndirectPipeline, PbrPipeline, PointLight,
-    PrefilterMap, PrimitiveType, RenderContext, ShadowDataUniform, SpotLight, UnlitPipeline,
+    PrefilterMap, PrimitiveType, RenderContext, ShadowDataUniform, SpotLight, SsrCameraUniform,
+    UnlitPipeline,
 };
+use vibe_ui::draw::DrawList;
+use vibe_ui::render::text::TextRenderer;
 use wgpu::util::DeviceExt;
 
 /// GPU-compatible camera uniform matching PBR shader layout.
@@ -418,7 +419,8 @@ pub struct AutoRenderState {
     /// Texture cache: path -> (GPU texture, texture view)
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
     /// Material bind group cache: (base_color_path, mr_path, normal_path) -> bind group
-    pub material_bind_group_cache: HashMap<(Option<String>, Option<String>, Option<String>), wgpu::BindGroup>,
+    pub material_bind_group_cache:
+        HashMap<(Option<String>, Option<String>, Option<String>), wgpu::BindGroup>,
     // Skybox resources
     pub skybox_pipeline: SkyboxPipeline,
     pub skybox_uniform_buffer: wgpu::Buffer,
@@ -450,13 +452,14 @@ pub struct AutoRenderState {
     // Debug overlay text renderer
     /// Text renderer for debug overlay
     pub text_renderer: TextRenderer,
+    /// Window scale factor for HiDPI displays
+    pub scale_factor: f32,
 
     // ===== GPU-Driven Rendering (Optional) =====
     //
     // These fields enable GPU-driven rendering with indirect draw calls.
     // When enabled, entities are synced to GPU storage buffers, frustum
     // culling runs on the GPU, and rendering uses a single indirect draw call.
-
     /// GPU scene manager for persistent object/material storage buffers.
     /// None when GPU-driven rendering is disabled.
     pub gpu_scene: Option<GpuScene>,
@@ -498,11 +501,7 @@ impl AutoRenderState {
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
 
         // Create PBR pipeline (uses HDR format for post-processing)
-        let pbr_pipeline = PbrPipeline::new(
-            &context.device,
-            hdr_format,
-            Some(depth_format),
-        );
+        let pbr_pipeline = PbrPipeline::new(&context.device, hdr_format, Some(depth_format));
 
         // Create PBR camera buffer and bind group
         let pbr_camera_uniform = PbrCameraUniform::new();
@@ -816,11 +815,7 @@ impl AutoRenderState {
         let plane_mesh = GpuMesh::from_mesh_data(&context.device, &MeshData::plane());
 
         // Create skybox pipeline and resources (uses HDR format for post-processing)
-        let skybox_pipeline = SkyboxPipeline::new(
-            &context.device,
-            hdr_format,
-            Some(depth_format),
-        );
+        let skybox_pipeline = SkyboxPipeline::new(&context.device, hdr_format, Some(depth_format));
 
         let skybox_uniform = SkyboxUniform::new();
         let skybox_uniform_buffer =
@@ -912,13 +907,16 @@ impl AutoRenderState {
         log::info!("Post-processing pipeline created with bloom support");
 
         // Create text renderer for debug overlay
-        let mut text_renderer = TextRenderer::new(
-            &context.device,
-            &context.queue,
-            context.surface_format(),
-        );
+        let mut text_renderer =
+            TextRenderer::new(&context.device, &context.queue, context.surface_format());
         text_renderer.set_screen_size(context.surface_config.width, context.surface_config.height);
-        log::info!("Debug text renderer initialized");
+        // Set scale factor for HiDPI displays
+        let scale_factor = window.scale_factor() as f32;
+        text_renderer.set_scale_factor(scale_factor);
+        log::info!(
+            "Debug text renderer initialized (scale_factor: {})",
+            scale_factor
+        );
 
         Ok(Self {
             context,
@@ -972,6 +970,7 @@ impl AutoRenderState {
             fog_bind_group,
             post_process,
             text_renderer,
+            scale_factor,
             // GPU-driven rendering (disabled by default)
             gpu_scene: None,
             culling_pipeline: None,
@@ -1068,8 +1067,15 @@ impl AutoRenderState {
     /// Resizes the depth texture and post-processing pipeline when window size changes.
     pub fn resize(&mut self, width: u32, height: u32) {
         self.depth_texture = create_depth_texture(&self.context.device, width, height);
-        self.post_process.resize(&self.context.device, &self.context.queue, width, height);
+        self.post_process
+            .resize(&self.context.device, &self.context.queue, width, height);
         self.text_renderer.set_screen_size(width, height);
+    }
+
+    /// Updates the scale factor for HiDPI displays.
+    pub fn set_scale_factor(&mut self, scale_factor: f32) {
+        self.scale_factor = scale_factor;
+        self.text_renderer.set_scale_factor(scale_factor);
     }
 
     /// Gets the GPU mesh for a given mesh source.
@@ -1110,20 +1116,23 @@ impl AutoRenderState {
             wgpu::TextureFormat::Rgba8Unorm
         };
 
-        let gpu_texture = self.context.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(path),
-            size: wgpu::Extent3d {
-                width: texture_data.width(),
-                height: texture_data.height(),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        let gpu_texture = self
+            .context
+            .device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some(path),
+                size: wgpu::Extent3d {
+                    width: texture_data.width(),
+                    height: texture_data.height(),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
 
         // Upload texture data
         self.context.queue.write_texture(
@@ -1147,19 +1156,22 @@ impl AutoRenderState {
         );
 
         let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
-        log::info!("Loaded texture '{}' ({}x{})", path, texture_data.width(), texture_data.height());
+        log::info!(
+            "Loaded texture '{}' ({}x{})",
+            path,
+            texture_data.width(),
+            texture_data.height()
+        );
 
         // Cache it
-        self.texture_cache.insert(path.to_string(), (gpu_texture, view));
+        self.texture_cache
+            .insert(path.to_string(), (gpu_texture, view));
         self.texture_cache.get(path).map(|(_, view)| view)
     }
 
     /// Gets or creates a material texture bind group for the given texture paths.
     /// Returns the bind group to use for rendering.
-    pub fn get_or_create_material_bind_group(
-        &mut self,
-        material: &Material,
-    ) -> &wgpu::BindGroup {
+    pub fn get_or_create_material_bind_group(&mut self, material: &Material) -> &wgpu::BindGroup {
         let key = (
             material.base_color_texture.clone(),
             material.metallic_roughness_texture.clone(),
@@ -1184,17 +1196,23 @@ impl AutoRenderState {
         }
 
         // Now get texture views (or defaults)
-        let base_color_view = material.base_color_texture.as_ref()
+        let base_color_view = material
+            .base_color_texture
+            .as_ref()
             .and_then(|p| self.texture_cache.get(p))
             .map(|(_, view)| view)
             .unwrap_or(&self.default_white_view);
 
-        let mr_view = material.metallic_roughness_texture.as_ref()
+        let mr_view = material
+            .metallic_roughness_texture
+            .as_ref()
             .and_then(|p| self.texture_cache.get(p))
             .map(|(_, view)| view)
             .unwrap_or(&self.default_mr_view);
 
-        let normal_view = material.normal_texture.as_ref()
+        let normal_view = material
+            .normal_texture
+            .as_ref()
             .and_then(|p| self.texture_cache.get(p))
             .map(|(_, view)| view)
             .unwrap_or(&self.default_normal_view);
@@ -1209,7 +1227,8 @@ impl AutoRenderState {
         );
 
         // Cache it
-        self.material_bind_group_cache.insert(key.clone(), bind_group);
+        self.material_bind_group_cache
+            .insert(key.clone(), bind_group);
         self.material_bind_group_cache.get(&key).unwrap()
     }
 
@@ -1364,7 +1383,7 @@ fn create_shadow_frustum(shadow_distance: f32) -> FrustumCorners {
     // and from ground level up to a reasonable height
     let half_size = shadow_distance;
     let min_y = -shadow_distance * 0.1; // Small buffer below ground
-    let max_y = shadow_distance * 0.5;  // Height proportional to distance
+    let max_y = shadow_distance * 0.5; // Height proportional to distance
 
     FrustumCorners {
         near: [
@@ -1561,35 +1580,34 @@ fn render_frame(world: &mut World) {
             );
 
             // Create encoder for this entity
-            let mut shadow_encoder =
-                render_state
-                    .context
-                    .device
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("Shadow Pass Encoder"),
-                    });
+            let mut shadow_encoder = render_state.context.device.create_command_encoder(
+                &wgpu::CommandEncoderDescriptor {
+                    label: Some("Shadow Pass Encoder"),
+                },
+            );
 
             {
-                let mut shadow_pass = shadow_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Shadow Render Pass"),
-                    color_attachments: &[],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &render_state.shadow_map.view,
-                        depth_ops: Some(wgpu::Operations {
-                            // Clear only on first entity, then load for subsequent
-                            load: if is_first_shadow {
-                                wgpu::LoadOp::Clear(1.0)
-                            } else {
-                                wgpu::LoadOp::Load
-                            },
-                            store: wgpu::StoreOp::Store,
+                let mut shadow_pass =
+                    shadow_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("Shadow Render Pass"),
+                        color_attachments: &[],
+                        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                            view: &render_state.shadow_map.view,
+                            depth_ops: Some(wgpu::Operations {
+                                // Clear only on first entity, then load for subsequent
+                                load: if is_first_shadow {
+                                    wgpu::LoadOp::Clear(1.0)
+                                } else {
+                                    wgpu::LoadOp::Load
+                                },
+                                store: wgpu::StoreOp::Store,
+                            }),
+                            stencil_ops: None,
                         }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                        multiview_mask: None,
+                    });
 
                 shadow_pass.set_pipeline(&render_state.shadow_pipeline.pipeline);
                 shadow_pass.set_bind_group(0, &render_state.shadow_light_bind_group, &[]);
@@ -1656,11 +1674,8 @@ fn render_frame(world: &mut World) {
     );
 
     // Update shadow data uniform for PBR shader using light's settings
-    let shadow_data = ShadowDataUniform::from_components(
-        light_view_proj,
-        shadow_resolution,
-        shadow_bias,
-    );
+    let shadow_data =
+        ShadowDataUniform::from_components(light_view_proj, shadow_resolution, shadow_bias);
     render_state.context.queue.write_buffer(
         &render_state.shadow_data_buffer,
         0,
@@ -1709,6 +1724,36 @@ fn render_frame(world: &mut World) {
 
         {
             let hdr_target = render_state.post_process.hdr_target();
+
+            // First, clear the normal buffer separately since skybox pipeline doesn't output to it.
+            // The skybox pipeline only outputs one color target (HDR color), so we need a separate
+            // clear pass for the normal buffer to avoid pipeline/render-pass target mismatch.
+            {
+                let _clear_normal_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Clear Normal Buffer Pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &hdr_target.normal_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: 0.5,
+                                g: 0.5,
+                                b: 1.0,
+                                a: 1.0, // neutral normal + roughness 1.0 = no SSR
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                // Pass ends immediately, just clearing
+            }
+
+            // Now render skybox to HDR color and depth
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Skybox Render Pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1791,7 +1836,9 @@ fn render_frame(world: &mut World) {
                 });
 
         {
-            let (color_load, depth_load) = if is_first {
+            // Render to HDR target with MRT (color + normal buffer for SSR)
+            let hdr_target = render_state.post_process.hdr_target();
+            let (color_load, depth_load, normal_load) = if is_first {
                 (
                     wgpu::LoadOp::Clear(wgpu::Color {
                         r: 0.1,
@@ -1800,25 +1847,42 @@ fn render_frame(world: &mut World) {
                         a: 1.0,
                     }),
                     wgpu::LoadOp::Clear(1.0),
+                    // Clear normal buffer: neutral normal (0.5, 0.5, 1.0) + roughness 1.0
+                    wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.5,
+                        g: 0.5,
+                        b: 1.0,
+                        a: 1.0,
+                    }),
                 )
             } else {
-                (wgpu::LoadOp::Load, wgpu::LoadOp::Load)
+                (wgpu::LoadOp::Load, wgpu::LoadOp::Load, wgpu::LoadOp::Load)
             };
             is_first = false;
-
-            // Render to HDR target
-            let hdr_target = render_state.post_process.hdr_target();
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("PBR Render Pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &hdr_target.view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: color_load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
+                color_attachments: &[
+                    // Location 0: HDR color + reflection mask
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &hdr_target.view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: color_load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    }),
+                    // Location 1: World-space normals + roughness (for SSR)
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &hdr_target.normal_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: normal_load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    }),
+                ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &hdr_target.depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -1872,7 +1936,7 @@ fn render_frame(world: &mut World) {
             .submit(std::iter::once(encoder.finish()));
     }
 
-    // Handle empty scene - clear the HDR target
+    // Handle empty scene - clear the HDR target (including normal buffer for SSR)
     if entities_to_render.is_empty() && skybox_intensity.is_none() {
         let mut encoder =
             render_state
@@ -1886,20 +1950,38 @@ fn render_frame(world: &mut World) {
             let hdr_target = render_state.post_process.hdr_target();
             let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Auto-Render Clear Pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &hdr_target.view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.1,
-                            g: 0.1,
-                            b: 0.15,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
+                color_attachments: &[
+                    // Location 0: HDR color
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &hdr_target.view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: 0.1,
+                                g: 0.1,
+                                b: 0.15,
+                                a: 1.0,
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    }),
+                    // Location 1: Normal buffer (clear to neutral normal + full roughness)
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &hdr_target.normal_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: 0.5,
+                                g: 0.5,
+                                b: 1.0,
+                                a: 1.0, // roughness 1.0 = no SSR
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    }),
+                ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &hdr_target.depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -1921,7 +2003,19 @@ fn render_frame(world: &mut World) {
     }
 
     // === POST-PROCESSING PASS ===
-    // Apply bloom and tonemapping from HDR target to swapchain
+    // Apply SSR (if enabled), bloom and tonemapping from HDR target to swapchain
+
+    // Get camera near/far from the scene camera
+    let (near, far) = {
+        let mut query = world.query::<&Camera>();
+        query
+            .iter(world)
+            .next()
+            .map_or((0.1, 1000.0), |camera| match &camera.projection {
+                vibe_renderer::Projection::Perspective { near, far, .. } => (*near, *far),
+                vibe_renderer::Projection::Orthographic { near, far, .. } => (*near, *far),
+            })
+    };
 
     if let Some(mut render_state) = world.get_resource_mut::<AutoRenderState>() {
         // Clone Arc references to avoid borrow conflicts
@@ -1932,11 +2026,19 @@ fn render_frame(world: &mut World) {
             label: Some("Post-Processing Encoder"),
         });
 
-        render_state.post_process.apply(
+        // Build SSR camera uniform with matrices and near/far planes
+        let ssr_camera = SsrCameraUniform::new(view_matrix, projection, camera_position, near, far);
+
+        // Apply post-processing with SSR support using internal HDR target buffers
+        // This method uses the HdrRenderTarget's depth_view and normal_view internally,
+        // avoiding borrow conflicts that would arise from accessing them separately.
+        render_state.post_process.apply_with_ssr_from_hdr_target(
             &device,
             &queue,
             &mut encoder,
             &view,
+            &ssr_camera,
+            None, // motion vectors (TODO: implement for TAA)
         );
 
         queue.submit(std::iter::once(encoder.finish()));
@@ -1966,12 +2068,16 @@ fn render_frame(world: &mut World) {
                     line.clone(),
                     Vec2::new(padding, y),
                     font_size,
-                    vibe_ui::theme::Color::new(1.0, 1.0, 1.0, 1.0),
+                    vibe_ui::theme::Color::new(0.0, 0.0, 0.0, 1.0), // Black for contrast
                 );
             }
 
-            // Prepare text renderer
-            render_state.text_renderer.prepare(&device, &queue, &draw_list);
+            // Prepare text renderer (ensure scale factor is set for HiDPI)
+            let scale_factor = render_state.scale_factor;
+            render_state.text_renderer.set_scale_factor(scale_factor);
+            render_state
+                .text_renderer
+                .prepare(&device, &queue, &draw_list);
 
             // Create render pass for overlay
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {

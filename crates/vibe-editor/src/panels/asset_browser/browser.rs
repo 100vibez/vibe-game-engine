@@ -779,8 +779,16 @@ impl AssetBrowser {
         let rect = self.base.rect;
         // Use raw dimensions to avoid circular dependency
         let (needs_vscroll, needs_hscroll) = self.scrollbar_visibility();
-        let vscroll_width = if needs_vscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
-        let hscroll_height = if needs_hscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        let vscroll_width = if needs_vscroll {
+            Self::SCROLLBAR_SIZE
+        } else {
+            0.0
+        };
+        let hscroll_height = if needs_hscroll {
+            Self::SCROLLBAR_SIZE
+        } else {
+            0.0
+        };
         Rect::new(
             rect.x,
             rect.y + self.header_height,
@@ -823,14 +831,22 @@ impl AssetBrowser {
     /// Returns the visible height for content (excluding header and horizontal scrollbar).
     fn visible_height(&self) -> f32 {
         let (_, needs_hscroll) = self.scrollbar_visibility();
-        let hscroll_height = if needs_hscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        let hscroll_height = if needs_hscroll {
+            Self::SCROLLBAR_SIZE
+        } else {
+            0.0
+        };
         (self.base.rect.height - self.header_height - hscroll_height).max(0.0)
     }
 
     /// Returns the visible width for content (excluding vertical scrollbar).
     fn visible_width(&self) -> f32 {
         let (needs_vscroll, _) = self.scrollbar_visibility();
-        let vscroll_width = if needs_vscroll { Self::SCROLLBAR_SIZE } else { 0.0 };
+        let vscroll_width = if needs_vscroll {
+            Self::SCROLLBAR_SIZE
+        } else {
+            0.0
+        };
         (self.base.rect.width - vscroll_width).max(0.0)
     }
 
@@ -978,7 +994,11 @@ impl AssetBrowser {
     /// Returns the horizontal scrollbar track rectangle.
     fn hscrollbar_track_rect(&self) -> Rect {
         let rect = self.base.rect;
-        let vscroll_width = if self.needs_scrollbar() { Self::SCROLLBAR_SIZE } else { 0.0 };
+        let vscroll_width = if self.needs_scrollbar() {
+            Self::SCROLLBAR_SIZE
+        } else {
+            0.0
+        };
         Rect::new(
             rect.x,
             rect.y + rect.height - Self::SCROLLBAR_SIZE,

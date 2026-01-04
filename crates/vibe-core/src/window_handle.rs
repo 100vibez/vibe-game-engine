@@ -46,4 +46,9 @@ impl WindowHandle {
     pub fn request_redraw(&self) {
         self.window.request_redraw();
     }
+
+    /// Gets the window's scale factor for HiDPI displays.
+    pub fn scale_factor(&self) -> f64 {
+        self.window.scale_factor()
+    }
 }

@@ -329,12 +329,8 @@ impl SplitPanel {
 
                 self.first_rect = Rect::new(rect.x, rect.y, first_width, rect.height);
 
-                self.splitter_rect = Rect::new(
-                    rect.x + first_width,
-                    rect.y,
-                    SPLITTER_SIZE,
-                    rect.height,
-                );
+                self.splitter_rect =
+                    Rect::new(rect.x + first_width, rect.y, SPLITTER_SIZE, rect.height);
 
                 self.second_rect = Rect::new(
                     rect.x + first_width + SPLITTER_SIZE,
@@ -351,12 +347,8 @@ impl SplitPanel {
 
                 self.first_rect = Rect::new(rect.x, rect.y, rect.width, first_height);
 
-                self.splitter_rect = Rect::new(
-                    rect.x,
-                    rect.y + first_height,
-                    rect.width,
-                    SPLITTER_SIZE,
-                );
+                self.splitter_rect =
+                    Rect::new(rect.x, rect.y + first_height, rect.width, SPLITTER_SIZE);
 
                 self.second_rect = Rect::new(
                     rect.x,
@@ -677,9 +669,7 @@ mod tests {
         let h1 = WidgetHandle::new();
         let h2 = WidgetHandle::new();
 
-        let panel = SplitPanel::horizontal()
-            .with_first(h1)
-            .with_second(h2);
+        let panel = SplitPanel::horizontal().with_first(h1).with_second(h2);
 
         assert_eq!(panel.first(), Some(h1));
         assert_eq!(panel.second(), Some(h2));
@@ -746,7 +736,10 @@ mod tests {
         panel.compute_layout();
 
         // Splitter should be after first pane
-        assert_eq!(panel.splitter_rect.x, panel.first_rect.x + panel.first_rect.width);
+        assert_eq!(
+            panel.splitter_rect.x,
+            panel.first_rect.x + panel.first_rect.width
+        );
         // Second pane should start after splitter
         assert_eq!(
             panel.second_rect.x,

@@ -627,10 +627,18 @@ impl EditorApp {
         let file_menu = Menu::new().with_items(vec![
             MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
             MenuItem::action_with_shortcut("file.open", "Open...", format!("{}+O", cmd)),
-            MenuItem::submenu("file.recent", "Open Recent", self.build_recent_files_menu_items()),
+            MenuItem::submenu(
+                "file.recent",
+                "Open Recent",
+                self.build_recent_files_menu_items(),
+            ),
             MenuItem::separator(),
             MenuItem::action_with_shortcut("file.save", "Save", format!("{}+S", cmd)),
-            MenuItem::action_with_shortcut("file.save_as", "Save As...", format!("{}+Shift+S", cmd)),
+            MenuItem::action_with_shortcut(
+                "file.save_as",
+                "Save As...",
+                format!("{}+Shift+S", cmd),
+            ),
             MenuItem::separator(),
             MenuItem::action("file.exit", "Exit"),
         ]);
@@ -695,7 +703,9 @@ impl EditorApp {
     fn build_recent_files_menu_items(&self) -> Vec<MenuItem> {
         let recent_files = self.preferences.recent_files.get_recent();
         if recent_files.is_empty() {
-            return vec![MenuItem::action("file.recent.none", "(No recent files)").with_enabled(false)];
+            return vec![
+                MenuItem::action("file.recent.none", "(No recent files)").with_enabled(false)
+            ];
         }
 
         recent_files

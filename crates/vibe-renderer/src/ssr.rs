@@ -57,26 +57,26 @@ pub const SSR_SHADER: &str = include_str!("shaders/ssr.wgsl");
 // SSR Default Parameters
 // =============================================================================
 
-/// Default maximum ray march steps.
-pub const DEFAULT_MAX_STEPS: u32 = 64;
+/// Default maximum ray march steps (higher = smoother but slower).
+pub const DEFAULT_MAX_STEPS: u32 = 512;
 
-/// Default maximum ray distance in world units.
+/// Default maximum ray distance in view-space units.
 pub const DEFAULT_MAX_DISTANCE: f32 = 100.0;
 
-/// Default initial ray stride.
-pub const DEFAULT_STRIDE: f32 = 0.5;
+/// Default initial stride for view-space marching (smaller = more precise).
+pub const DEFAULT_STRIDE: f32 = 0.1;
 
-/// Default stride multiplier for adaptive stepping.
-pub const DEFAULT_STRIDE_MULTIPLIER: f32 = 1.05;
+/// Default stride multiplier (>1.0 accelerates distant rays).
+pub const DEFAULT_STRIDE_MULTIPLIER: f32 = 1.02;
 
 /// Default thickness for depth intersection test.
 pub const DEFAULT_THICKNESS: f32 = 0.5;
 
 /// Default bias to offset ray origin along normal.
-pub const DEFAULT_RAY_BIAS: f32 = 0.05;
+pub const DEFAULT_RAY_BIAS: f32 = 0.02;
 
-/// Default number of binary search refinement steps.
-pub const DEFAULT_BINARY_SEARCH_STEPS: u32 = 4;
+/// Default number of binary search refinement steps (more = precise hit location).
+pub const DEFAULT_BINARY_SEARCH_STEPS: u32 = 8;
 
 /// Default screen edge fade start (0.0 = center, 1.0 = edge).
 pub const DEFAULT_EDGE_FADE_START: f32 = 0.8;
@@ -650,12 +650,12 @@ impl SsrPipeline {
                     },
                     count: None,
                 },
-                // binding 1: depth_tex (linear depth)
+                // binding 1: depth_tex (Depth32Float hardware depth)
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
                     visibility: wgpu::ShaderStages::COMPUTE,
                     ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        sample_type: wgpu::TextureSampleType::Depth,
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
                     },

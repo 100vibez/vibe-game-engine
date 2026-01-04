@@ -5,17 +5,17 @@ Vibe Engine features a comprehensive post-processing pipeline that transforms ra
 ## Pipeline Overview
 
 ```
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                        Post-Processing Pipeline Flow                               │
-├───────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                   │
-│  HDR Scene    TAA       SSAO      Bloom      Tone Map    FXAA      Gamma   Final │
-│  ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ───────▶ │
-│                                                                                   │
-│  RGBA16F   Temporal   Depth     HDR Glow    LDR        Smooth    sRGB    Display│
-│  Buffer    Resolve    Buffer    Extract     Output     Edges     Output          │
-│                                                                                   │
-└───────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                          Post-Processing Pipeline Flow                                   │
+├─────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                         │
+│  HDR Scene    SSR       TAA       SSAO      Bloom      Tone Map   FXAA    Gamma  Final │
+│  ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────▶│
+│                                                                                         │
+│  RGBA16F   Screen    Temporal   Depth     HDR Glow    LDR       Smooth   sRGB   Display│
+│  Buffer    Reflect   Resolve    Buffer    Extract     Output    Edges    Output        │
+│                                                                                         │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## HDR Rendering
@@ -299,6 +299,109 @@ HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
 | **Flickering** | Increase `feedback_min`, increase `clip_k` |
 | **Edge trails** | Lower `depth_reject_rel`, lower `normal_dot_min` |
 | **Highlight smearing** | Increase `luma_diff_scale` |
+
+---
+
+## Screen-Space Reflections (SSR)
+
+SSR provides dynamic reflections of on-screen objects, complementing the static IBL (Image-Based Lighting) reflections. It's especially effective for reflective floors, water, and metallic surfaces.
+
+### How It Works
+
+1. **Reconstruct view-space position** from depth buffer at each pixel
+2. **Calculate reflection direction** from surface normal
+3. **Ray march in view-space** stepping along the reflection ray
+4. **Test for intersection** by comparing ray depth with scene depth
+5. **Binary search refinement** to find precise hit location
+6. **Sample reflected color** and apply confidence-based blending
+
+### Architecture
+
+SSR runs as a compute shader at half resolution for performance:
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         SSR Pipeline                                      │
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  Forward Pass (full-res)           SSR Compute (half-res)                │
+│  ├─ HDR Color                      ├─ Read: Color, Depth, Normal         │
+│  ├─ Depth                          ├─ View-space ray marching            │
+│  └─ Normal + Roughness             └─ Output: Rgba16Float (color + conf) │
+│                                                                          │
+│  SSR Composite (full-res)          Final Pipeline                        │
+│  ├─ Blend SSR with HDR scene       └─ TAA → Bloom → Tonemap → Output     │
+│  └─ Roughness-based fallback to IBL                                      │
+│                                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+### Configuration
+
+```rust
+use vibe_renderer::SsrSettings;
+
+// Default balanced settings
+let ssr = SsrSettings::default();
+
+// Or customize
+let ssr = SsrSettings {
+    enabled: true,
+    max_steps: 512,          // Ray march iterations
+    max_distance: 100.0,     // Maximum ray distance (world units)
+    stride: 0.1,             // Initial step size
+    stride_multiplier: 1.02, // Adaptive stepping acceleration
+    thickness: 0.5,          // Depth intersection tolerance
+    ray_bias: 0.02,          // Self-intersection avoidance
+    binary_search_steps: 8,  // Hit refinement iterations
+    edge_fade_start: 0.8,    // Screen edge fadeout start
+    intensity: 1.0,          // Global reflection intensity
+};
+```
+
+### Quality Presets
+
+| Preset | Max Steps | Stride | Binary Search | Use Case |
+|--------|-----------|--------|---------------|----------|
+| `performance()` | 256 | 0.2 | 4 | Fast, good for action games |
+| `default()` | 512 | 0.1 | 8 | Balanced quality |
+| `quality()` | 1024 | 0.05 | 16 | Maximum accuracy |
+
+### Artifact Prevention
+
+SSR includes multiple checks to prevent common artifacts:
+
+| Check | Threshold | Purpose |
+|-------|-----------|---------|
+| Grazing origin angle | ndotv < 0.4 | Reject unstable reflections at surface edges |
+| Grazing hit angle | hit_ndotr < 0.45 | Reject hits on curved surface silhouettes |
+| Depth edge detection | variance > 0.02 | Reject hits at object boundaries |
+| Backface rejection | dot(normal, -ray) < 0 | Reject hits on back-facing surfaces |
+| Minimum hit distance | t > 0.5 | Prevent self-intersection |
+
+### Memory Usage (1080p, half-res)
+
+| Buffer | Format | Size |
+|--------|--------|------|
+| SSR Output | Rgba16Float (960×540) | ~4 MB |
+| SSR Composite | Rgba16Float (1920×1080) | ~16 MB |
+| **Total** | | **~20 MB** |
+
+### Limitations
+
+SSR can only reflect what's visible on screen:
+- Objects behind the camera won't be reflected
+- Objects outside the screen edges won't be reflected
+- Rough surfaces fall back to IBL reflections (roughness-based blending)
+
+### Tuning Guide
+
+| Issue | Solution |
+|-------|----------|
+| **Missing reflections** | Increase `max_steps`, decrease `stride` |
+| **Spiky artifacts on spheres** | Built-in grazing angle rejection handles this |
+| **Reflections cut off at edges** | Lower `edge_fade_start` |
+| **Performance issues** | Use `SsrSettings::performance()` preset |
 
 ---
 

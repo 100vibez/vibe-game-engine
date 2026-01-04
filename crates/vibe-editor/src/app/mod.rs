@@ -28,7 +28,9 @@ use uuid::Uuid;
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalSize},
-    event::{ElementState, Modifiers as WinitModifiers, MouseButton as WinitMouseButton, WindowEvent},
+    event::{
+        ElementState, Modifiers as WinitModifiers, MouseButton as WinitMouseButton, WindowEvent,
+    },
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::PhysicalKey,
     window::{CursorIcon, Window, WindowId},
@@ -46,12 +48,12 @@ use crate::context_menu::{
     process_menu_action, ContextMenuEvent, ContextMenuKind, ContextMenuState,
     HierarchyContextTarget, ViewportContextTarget,
 };
-use crate::preferences::EditorPreferences;
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
 use crate::panels::{AssetBrowser, ConsolePanel, ConsolePanelEvent, LogLevel};
 use crate::picking;
+use crate::preferences::EditorPreferences;
 use crate::state::{EditorState, PlayState};
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
@@ -668,7 +670,12 @@ impl EditorApp {
                 ],
                 drag_state.start_scale.to_array(),
                 new_position.to_array(),
-                [new_rotation.x, new_rotation.y, new_rotation.z, new_rotation.w],
+                [
+                    new_rotation.x,
+                    new_rotation.y,
+                    new_rotation.z,
+                    new_rotation.w,
+                ],
                 new_scale.to_array(),
             );
 
@@ -813,7 +820,9 @@ impl EditorApp {
                         if let Some(entity_id) = self.state.selection().first().copied() {
                             return self.open_context_menu_with_kind(
                                 position,
-                                ContextMenuKind::Hierarchy(HierarchyContextTarget::Entity(entity_id)),
+                                ContextMenuKind::Hierarchy(HierarchyContextTarget::Entity(
+                                    entity_id,
+                                )),
                             );
                         } else {
                             return self.open_context_menu_with_kind(
@@ -875,7 +884,11 @@ impl EditorApp {
         let handle = self.ui.add_child(root, menu);
         self.context_menu_widget = Some(handle);
 
-        log::info!("Context menu opened at {:?} with {} items", position, item_count);
+        log::info!(
+            "Context menu opened at {:?} with {} items",
+            position,
+            item_count
+        );
     }
 
     /// Closes the current context menu if open.
@@ -1433,9 +1446,7 @@ impl EditorApp {
                     .pan(-delta.x, delta.y, PAN_SENSITIVITY);
             } else if self.right_mouse_held {
                 // Zoom: Alt + RMB drag (vertical movement)
-                viewport
-                    .camera_mut()
-                    .zoom(delta.y, ZOOM_SENSITIVITY);
+                viewport.camera_mut().zoom(delta.y, ZOOM_SENSITIVITY);
             }
         }
     }
@@ -1796,7 +1807,8 @@ impl EditorApp {
 
         // Check if enough time has passed
         let now = Instant::now();
-        let interval = std::time::Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
+        let interval =
+            std::time::Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
 
         let should_save = match self.last_autosave_time {
             Some(last_time) => now.duration_since(last_time) >= interval,
@@ -1943,7 +1955,9 @@ impl EditorApp {
     fn create_entity(&mut self, name: &str) {
         // Check if we have an active scene
         if self.state.scene().is_none() {
-            log::warn!("Cannot create entity: no active scene. Create a new scene first (File > New)");
+            log::warn!(
+                "Cannot create entity: no active scene. Create a new scene first (File > New)"
+            );
             return;
         }
 
@@ -1966,7 +1980,11 @@ impl EditorApp {
             return; // No change needed
         }
 
-        let command = Box::new(RenameEntityCommand::new(entity_id, old_name.clone(), new_name.clone()));
+        let command = Box::new(RenameEntityCommand::new(
+            entity_id,
+            old_name.clone(),
+            new_name.clone(),
+        ));
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
@@ -2021,7 +2039,8 @@ impl EditorApp {
 
         // Create new entities with new UUIDs and offset positions
         let mut new_entities = Vec::new();
-        let mut old_to_new_id: std::collections::HashMap<Uuid, Uuid> = std::collections::HashMap::new();
+        let mut old_to_new_id: std::collections::HashMap<Uuid, Uuid> =
+            std::collections::HashMap::new();
 
         // First pass: create new IDs for all entities
         for entity in &clipboard {
@@ -2034,9 +2053,9 @@ impl EditorApp {
             let new_id = old_to_new_id[&entity.id];
 
             // Update parent reference if it was also copied
-            let new_parent = entity.parent.and_then(|old_parent| {
-                old_to_new_id.get(&old_parent).copied()
-            });
+            let new_parent = entity
+                .parent
+                .and_then(|old_parent| old_to_new_id.get(&old_parent).copied());
 
             // Offset position slightly so the paste is visible
             let mut new_transform = entity.transform;
@@ -2089,7 +2108,8 @@ impl EditorApp {
             // Convert physical to logical pixels
             let logical_width = (size.width as f64 / self.scale_factor) as u32;
             let logical_height = (size.height as f64 / self.scale_factor) as u32;
-            self.preferences.update_window_size(logical_width, logical_height);
+            self.preferences
+                .update_window_size(logical_width, logical_height);
         }
 
         // Save to disk
@@ -2292,7 +2312,8 @@ impl ApplicationHandler for EditorApp {
                         } else {
                             // On release, check if we should open context menu
                             // (only if mouse didn't move much and Alt wasn't used for camera zoom)
-                            let mouse_delta = (self.mouse_position - self.last_mouse_position).length();
+                            let mouse_delta =
+                                (self.mouse_position - self.last_mouse_position).length();
                             let was_camera_navigation = mouse_delta > 5.0 && self.is_alt_held();
                             if !was_camera_navigation && mouse_delta < 5.0 {
                                 self.open_context_menu(self.mouse_position);
@@ -2339,7 +2360,10 @@ impl ApplicationHandler for EditorApp {
                     self.handle_context_menu_events();
                     // Close context menu after processing the action
                     self.close_context_menu();
-                } else if context_menu_was_open && ui_button == MouseButton::Left && ui_state == ButtonState::Pressed {
+                } else if context_menu_was_open
+                    && ui_button == MouseButton::Left
+                    && ui_state == ButtonState::Pressed
+                {
                     // User clicked outside context menu - close it
                     self.close_context_menu();
                 } else if !self.handle_menu_event(&event) {

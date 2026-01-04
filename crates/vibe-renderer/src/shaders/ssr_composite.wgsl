@@ -84,16 +84,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let scene_color = hdr.rgb;
     let reflection_mask = hdr.a;
 
-    // Early out if surface is not reflective
-    if (reflection_mask <= 0.01) {
-        return vec4<f32>(scene_color, 1.0);
-    }
-
     // Sample SSR texture with bilinear filtering (upscaling from half-res)
     // RGB = reflected color, A = confidence (0 = miss, 1 = hit)
     let ssr = textureSample(ssr_texture, linear_sampler, uv);
     let ssr_color = ssr.rgb;
     let ssr_confidence = ssr.a;
+
+    // Early out if surface is not reflective
+    if (reflection_mask <= 0.01) {
+        return vec4<f32>(scene_color, 1.0);
+    }
 
     // Early out if SSR missed
     if (ssr_confidence <= 0.01) {

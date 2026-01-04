@@ -107,7 +107,7 @@ pub use texture_utils::{
 };
 
 // HDR and post-processing exports
-pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
+pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_NORMAL_FORMAT, HDR_TEXTURE_FORMAT};
 pub use post_process::{PostProcessPipeline, PostProcessSettings};
 pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,

@@ -114,7 +114,9 @@ impl AddAssetToSceneCommand {
         }))
         .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
 
-        entity.components.insert("Material".to_string(), material_data);
+        entity
+            .components
+            .insert("Material".to_string(), material_data);
 
         entity
     }
@@ -149,7 +151,9 @@ impl AddAssetToSceneCommand {
         }))
         .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
 
-        entity.components.insert("Material".to_string(), material_data);
+        entity
+            .components
+            .insert("Material".to_string(), material_data);
 
         entity
     }

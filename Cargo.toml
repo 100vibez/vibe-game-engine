@@ -30,6 +30,7 @@ members = [
     "examples/fog-demo",
     "examples/contact-shadows-demo",
     "examples/taa-demo",
+    "examples/ssr-demo",
 ]
 
 # Workspace-wide dependency versions

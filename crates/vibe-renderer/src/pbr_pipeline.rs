@@ -34,7 +34,9 @@ use wgpu::{
     PrimitiveState, RenderPipeline, Sampler, TextureFormat, TextureView, VertexState,
 };
 
-use crate::{shader, shadow::DEFAULT_SHADOW_MAP_SIZE, vertex::Vertex};
+use crate::{
+    hdr_target::HDR_NORMAL_FORMAT, shader, shadow::DEFAULT_SHADOW_MAP_SIZE, vertex::Vertex,
+};
 
 /// Embedded PBR forward shader source.
 pub const PBR_FORWARD_SHADER: &str = include_str!("shaders/pbr_forward.wgsl");
@@ -650,7 +652,7 @@ impl PbrPipeline {
             bias: wgpu::DepthBiasState::default(),
         });
 
-        // Create the render pipeline
+        // Create the render pipeline with MRT for normal buffer output
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("PBR Render Pipeline"),
             layout: Some(&pipeline_layout),
@@ -663,11 +665,20 @@ impl PbrPipeline {
             fragment: Some(FragmentState {
                 module: &shader_module,
                 entry_point: Some("fs_main"),
-                targets: &[Some(ColorTargetState {
-                    format: surface_format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets: &[
+                    // Location 0: HDR color + reflection mask
+                    Some(ColorTargetState {
+                        format: surface_format,
+                        blend: Some(wgpu::BlendState::REPLACE),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                    // Location 1: World-space normals + roughness (for SSR/SSAO)
+                    Some(ColorTargetState {
+                        format: HDR_NORMAL_FORMAT,
+                        blend: Some(wgpu::BlendState::REPLACE),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                ],
                 compilation_options: Default::default(),
             }),
             primitive: PrimitiveState {
@@ -1401,7 +1412,7 @@ impl PbrIndirectPipeline {
             bias: wgpu::DepthBiasState::default(),
         });
 
-        // Create the render pipeline
+        // Create the render pipeline with MRT for normal buffer output
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("PBR Indirect Render Pipeline"),
             layout: Some(&pipeline_layout),
@@ -1414,11 +1425,20 @@ impl PbrIndirectPipeline {
             fragment: Some(FragmentState {
                 module: &shader_module,
                 entry_point: Some("fs_main"),
-                targets: &[Some(ColorTargetState {
-                    format: surface_format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets: &[
+                    // Location 0: HDR color + reflection mask
+                    Some(ColorTargetState {
+                        format: surface_format,
+                        blend: Some(wgpu::BlendState::REPLACE),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                    // Location 1: World-space normals + roughness (for SSR/SSAO)
+                    Some(ColorTargetState {
+                        format: HDR_NORMAL_FORMAT,
+                        blend: Some(wgpu::BlendState::REPLACE),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                ],
                 compilation_options: Default::default(),
             }),
             primitive: PrimitiveState {

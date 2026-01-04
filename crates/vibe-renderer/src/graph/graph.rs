@@ -799,9 +799,7 @@ mod tests {
         let _texture = graph.create_texture("Test", TextureDesc::hdr_target(100, 100));
         let _buffer = graph.create_buffer("Test", BufferDesc::uniform(64));
 
-        graph.add_render_pass_no_callback(
-            RenderPassBuilder::new("Pass").build(),
-        );
+        graph.add_render_pass_no_callback(RenderPassBuilder::new("Pass").build());
 
         assert_eq!(graph.pass_count(), 1);
 

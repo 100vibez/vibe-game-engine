@@ -34,6 +34,10 @@ pub const HDR_TEXTURE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Default depth texture format for HDR rendering.
 pub const HDR_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
+/// Normal buffer texture format for screen-space effects (SSR, SSAO).
+/// Rgba16Float stores world-space normals encoded to [0,1] range with high precision.
+pub const HDR_NORMAL_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
+
 /// An HDR render target for high dynamic range rendering.
 ///
 /// This render target uses Rgba16Float format to store HDR color values
@@ -74,6 +78,11 @@ pub struct HdrRenderTarget {
     pub depth_texture: Texture,
     /// View into the depth texture.
     pub depth_view: TextureView,
+    /// The normal buffer texture for screen-space effects.
+    /// Stores world-space normals encoded to [0,1] range.
+    pub normal_texture: Texture,
+    /// View into the normal texture.
+    pub normal_view: TextureView,
     /// Current size of the render target (width, height).
     pub size: (u32, u32),
 }
@@ -110,12 +119,15 @@ impl HdrRenderTarget {
 
         let (texture, view) = Self::create_hdr_texture(device, width, height);
         let (depth_texture, depth_view) = Self::create_depth_texture(device, width, height);
+        let (normal_texture, normal_view) = Self::create_normal_texture(device, width, height);
 
         Self {
             texture,
             view,
             depth_texture,
             depth_view,
+            normal_texture,
+            normal_view,
             size: (width, height),
         }
     }
@@ -148,11 +160,14 @@ impl HdrRenderTarget {
 
         let (texture, view) = Self::create_hdr_texture(device, width, height);
         let (depth_texture, depth_view) = Self::create_depth_texture(device, width, height);
+        let (normal_texture, normal_view) = Self::create_normal_texture(device, width, height);
 
         self.texture = texture;
         self.view = view;
         self.depth_texture = depth_texture;
         self.depth_view = depth_view;
+        self.normal_texture = normal_texture;
+        self.normal_view = normal_view;
         self.size = (width, height);
     }
 
@@ -178,6 +193,12 @@ impl HdrRenderTarget {
     #[must_use]
     pub fn depth_format(&self) -> TextureFormat {
         HDR_DEPTH_FORMAT
+    }
+
+    /// Returns the normal buffer texture format.
+    #[must_use]
+    pub fn normal_format(&self) -> TextureFormat {
+        HDR_NORMAL_FORMAT
     }
 
     /// Creates the HDR color texture and view.
@@ -244,6 +265,39 @@ impl HdrRenderTarget {
         (texture, view)
     }
 
+    /// Creates the normal buffer texture and view.
+    /// Stores world-space normals (xyz) and roughness (w) for screen-space effects.
+    fn create_normal_texture(device: &Device, width: u32, height: u32) -> (Texture, TextureView) {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Normal Buffer Texture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: HDR_NORMAL_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            label: Some("Normal Buffer Texture View"),
+            format: Some(HDR_NORMAL_FORMAT),
+            dimension: Some(wgpu::TextureViewDimension::D2),
+            aspect: wgpu::TextureAspect::All,
+            base_mip_level: 0,
+            mip_level_count: None,
+            base_array_layer: 0,
+            array_layer_count: None,
+            usage: None,
+        });
+
+        (texture, view)
+    }
+
     /// Creates a color attachment for the HDR render pass.
     ///
     /// This is a convenience method for creating the color attachment
@@ -297,6 +351,42 @@ impl HdrRenderTarget {
                 store: wgpu::StoreOp::Store,
             }),
             stencil_ops: None,
+        }
+    }
+
+    /// Creates a normal buffer attachment for the render pass.
+    ///
+    /// This is used as the second color attachment (MRT) for outputting
+    /// world-space normals for screen-space effects like SSR and SSAO.
+    ///
+    /// # Arguments
+    ///
+    /// * `clear` - Whether to clear the normal buffer (typically true for first pass)
+    ///
+    /// # Returns
+    ///
+    /// A `RenderPassColorAttachment` for the normal buffer.
+    #[must_use]
+    pub fn normal_attachment(&self, clear: bool) -> wgpu::RenderPassColorAttachment<'_> {
+        wgpu::RenderPassColorAttachment {
+            view: &self.normal_view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: if clear {
+                    // Clear to neutral normal (0.5, 0.5, 1.0) = up in encoded space
+                    // and roughness 1.0 (fully rough = no SSR)
+                    wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.5,
+                        g: 0.5,
+                        b: 1.0,
+                        a: 1.0,
+                    })
+                } else {
+                    wgpu::LoadOp::Load
+                },
+                store: wgpu::StoreOp::Store,
+            },
+            depth_slice: None,
         }
     }
 }

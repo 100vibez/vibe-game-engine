@@ -561,7 +561,10 @@ impl EditorApp {
                             }
                         }
                         _ => {
-                            log::debug!("Double-click not handled for asset type: {:?}", asset_type);
+                            log::debug!(
+                                "Double-click not handled for asset type: {:?}",
+                                asset_type
+                            );
                         }
                     }
                 }
@@ -687,7 +690,9 @@ impl EditorApp {
             AssetType::Gltf | AssetType::Glb => {
                 // Check if we have an active scene
                 if self.state.scene().is_none() {
-                    log::warn!("Cannot drop mesh: no scene loaded. Press 'T' or drop a scene file first.");
+                    log::warn!(
+                        "Cannot drop mesh: no scene loaded. Press 'T' or drop a scene file first."
+                    );
                     return;
                 }
 
@@ -927,13 +932,9 @@ impl EditorApp {
         // Get drag state from asset browser
         let drag_info = if let Some(handle) = self.asset_browser {
             if let Some(browser) = self.ui.get::<AssetBrowser>(handle) {
-                browser.drag_state().map(|state| {
-                    (
-                        state.name.clone(),
-                        state.asset_type,
-                        state.current_position,
-                    )
-                })
+                browser
+                    .drag_state()
+                    .map(|state| (state.name.clone(), state.asset_type, state.current_position))
             } else {
                 None
             }
