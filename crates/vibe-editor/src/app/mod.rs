@@ -51,7 +51,7 @@ use crate::context_menu::{
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
-use crate::layout::LayoutManager;
+use crate::layout::{LayoutManager, LayoutPreset};
 use crate::panels::{AssetBrowser, ConsolePanel, ConsolePanelEvent, LogLevel};
 use crate::picking;
 use crate::preferences::EditorPreferences;
@@ -401,10 +401,57 @@ impl EditorApp {
 
     /// Finds the viewport widget and returns its bounds.
     fn find_viewport_bounds(&self) -> Option<vibe_ui::widget::Rect> {
-        // Find the viewport panel by iterating through widgets
-        // Look for the panel named "Viewport"
+        // Try DockContainer's panel_bounds first (preferred method)
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock) = self
+                .ui
+                .get::<vibe_ui::widgets::dock_container::DockContainer>(dock_handle)
+            {
+                if let Some(bounds) = dock.panel_bounds("viewport") {
+                    if bounds.width > 0.0 && bounds.height > 0.0 {
+                        log::debug!(
+                            "Viewport bounds from DockContainer: x={}, y={}, w={}, h={}",
+                            bounds.x,
+                            bounds.y,
+                            bounds.width,
+                            bounds.height
+                        );
+                        return Some(bounds);
+                    } else {
+                        log::warn!(
+                            "DockContainer returned zero-size viewport bounds: {:?}",
+                            bounds
+                        );
+                    }
+                } else {
+                    log::warn!("DockContainer.panel_bounds('viewport') returned None");
+                }
+            } else {
+                log::warn!("Could not get DockContainer from handle");
+            }
+        } else {
+            log::warn!("No dock_container handle set");
+        }
+
+        // Fallback: recursively search for widget named "Viewport"
         let root = self.ui.root();
-        self.find_widget_by_name_recursive(root, "Viewport")
+        let result = self.find_widget_by_name_recursive(root, "Viewport");
+        if result.is_none() {
+            log::warn!("Viewport widget not found in widget tree (fallback search)");
+        } else if let Some(rect) = &result {
+            if rect.width == 0.0 || rect.height == 0.0 {
+                log::warn!("Viewport has zero dimensions (fallback): {:?}", rect);
+            } else {
+                log::debug!(
+                    "Viewport bounds from fallback search: x={}, y={}, w={}, h={}",
+                    rect.x,
+                    rect.y,
+                    rect.width,
+                    rect.height
+                );
+            }
+        }
+        result
     }
 
     /// Recursively searches for a widget by name and returns its rect.
@@ -1367,7 +1414,28 @@ impl EditorApp {
             "window.inspector" => log::info!("Toggle Inspector not implemented yet"),
             "window.hierarchy" => log::info!("Toggle Hierarchy not implemented yet"),
             "window.assets" => log::info!("Toggle Asset Browser not implemented yet"),
-            "window.reset" => log::info!("Reset Layout not implemented yet"),
+            "window.reset" => {
+                self.layout_manager.reset_to_default();
+                self.rebuild_dock_layout();
+                log::info!("Layout reset to default");
+            }
+
+            // Layout presets
+            "window.layout.standard" => {
+                self.layout_manager.apply_preset(LayoutPreset::Standard);
+                self.rebuild_dock_layout();
+                log::info!("Applied Standard layout preset");
+            }
+            "window.layout.wide" => {
+                self.layout_manager.apply_preset(LayoutPreset::WideViewport);
+                self.rebuild_dock_layout();
+                log::info!("Applied Wide Viewport layout preset");
+            }
+            "window.layout.debug" => {
+                self.layout_manager.apply_preset(LayoutPreset::Debug);
+                self.rebuild_dock_layout();
+                log::info!("Applied Debug layout preset");
+            }
 
             // Help menu
             "help.docs" => {

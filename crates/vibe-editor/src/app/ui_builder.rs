@@ -708,6 +708,20 @@ impl EditorApp {
             )
     }
 
+    /// Rebuilds the dock layout from the current LayoutManager state.
+    ///
+    /// This is called when a layout preset is applied or the layout is reset.
+    /// It updates the DockContainer's layout without rebuilding the entire UI.
+    pub(crate) fn rebuild_dock_layout(&mut self) {
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock_container) = self.ui.get_mut::<DockContainer>(dock_handle) {
+                let new_layout = self.layout_manager.current_layout().clone();
+                dock_container.set_dock_layout(new_layout);
+                log::debug!("DockContainer layout updated from LayoutManager");
+            }
+        }
+    }
+
     /// Builds the recent files submenu items.
     fn build_recent_files_menu_items(&self) -> Vec<MenuItem> {
         let recent_files = self.preferences.recent_files.get_recent();

@@ -1165,9 +1165,10 @@ impl Widget for DockContainer {
     }
 
     fn draw(&self, ctx: &mut DrawContext) {
-        // Draw background
-        let bg = self.background.unwrap_or(ctx.theme.background);
-        ctx.rect(self.base.rect, bg);
+        // NOTE: We intentionally do NOT draw a full background here.
+        // The viewport panel area needs to remain transparent so the 3D
+        // content (grid, entities) rendered before the UI pass shows through.
+        // Individual panels handle their own backgrounds as needed.
 
         // Draw the layout tree
         self.draw_node(ctx, &self.layout.root, vec![]);
