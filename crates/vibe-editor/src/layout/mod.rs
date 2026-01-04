@@ -7,7 +7,7 @@
 
 mod default_layouts;
 mod layout_manager;
-mod panel_registry;
+pub mod panel_registry;
 
 pub use default_layouts::{default_layout, wide_viewport_layout, LayoutPreset};
 pub use layout_manager::LayoutManager;

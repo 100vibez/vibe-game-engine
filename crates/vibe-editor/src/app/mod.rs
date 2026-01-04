@@ -208,6 +208,9 @@ pub struct EditorApp {
 
     /// Layout manager for dock panel configuration.
     layout_manager: LayoutManager,
+
+    /// Handle to the dock container widget.
+    dock_container: Option<WidgetHandle>,
 }
 
 impl EditorApp {
@@ -277,6 +280,7 @@ impl EditorApp {
             exit_requested: false,
             last_autosave_time: None,
             layout_manager: LayoutManager::new(),
+            dock_container: None,
         }
     }
 
