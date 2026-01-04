@@ -11,7 +11,7 @@ Workspace structure with 7 crates + examples.
 | Task | Notes |
 |------|-------|
 | Cargo workspace | Root workspace with member crates |
-| rust-toolchain.toml | Stable + wasm32 target |
+| rust-toolchain.toml | Rust 1.75+ stable + wasm32 target |
 | .cargo/config.toml | Build profiles configured |
 | Workspace dependencies | All deps pinned to specific versions |
 | Crate skeletons | vibe-core, vibe-renderer, vibe-input, vibe-physics, vibe-audio, vibe-assets, vibe-engine |
@@ -141,6 +141,13 @@ Project documentation.
 | Architecture docs | overview.md, ecs.md, rendering.md, scene-format.md |
 | Getting started guide | docs/guides/getting-started.md |
 | Crate READMEs | All crates have README.md |
+
+---
+
+## Platform Notes
+
+- **macOS:** wgpu/Metal surface creation must happen on main thread
+- **Rust:** Requires 1.75+ for modern Cargo workspace features
 
 ---
 

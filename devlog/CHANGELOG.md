@@ -56,22 +56,4 @@ Timeline of major development milestones for Vibe Game Engine.
 
 ---
 
-## Key Decisions & Notes
-
-Historical context and architectural decisions made during development:
-
-| Date | Decision | Context |
-|------|----------|---------|
-| Dec 2025 | **Tauri approach abandoned** | Mixing wgpu native rendering with Tauri webview proved problematic on macOS. Decision made to build custom native UI library (vibe-ui). |
-| Dec 2025 | **Native UI library (vibe-ui)** | Using taffy for CSS Flexbox layout, glyphon for text rendering. Retained-mode architecture. |
-| Dec 2025 | **Rapier 3D for physics** | Using Rapier 0.29 with feature flags (`default = ["3d"]`). Provides 2D/3D support. |
-| Dec 2025 | **bevy_ecs for ECS** | Standalone ECS from Bevy ecosystem, version 0.15. |
-| Oct 2025 | **wgpu for graphics** | WebGPU-first approach for cross-platform support (desktop, web, mobile). |
-
-### Platform Notes
-- macOS requires wgpu/Metal surface creation on main thread
-- Rust toolchain: 1.75+ (updated from 1.44.0 for modern Cargo features)
-
----
-
 *This changelog tracks major features and milestones. For detailed implementation notes, see the [archive/](archive/) directory.*
