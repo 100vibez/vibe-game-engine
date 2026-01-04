@@ -12,6 +12,7 @@ use vibe_ui::widgets::dock_container::DockContainer;
 use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
 
 use crate::layout::panel_registry::panels;
+use crate::layout::LayoutPreset;
 use crate::panels::{AssetBrowser, ConsolePanel};
 
 use super::EditorApp;
@@ -720,6 +721,52 @@ impl EditorApp {
                 log::debug!("DockContainer layout updated from LayoutManager");
             }
         }
+    }
+
+    /// Applies a layout preset and saves to preferences.
+    pub(crate) fn apply_layout_preset(&mut self, preset: LayoutPreset) {
+        self.layout_manager.apply_preset(preset);
+        self.rebuild_dock_layout();
+        self.save_layout_to_preferences();
+        log::info!("Applied {} layout preset", preset.name());
+    }
+
+    /// Saves the current layout to preferences.
+    pub(crate) fn save_layout_to_preferences(&mut self) {
+        if let Some(preset) = self.layout_manager.current_preset() {
+            // Using a preset - save the preset name
+            self.preferences.set_layout_preset(preset);
+        } else {
+            // Custom layout - save the full layout
+            let layout = self.layout_manager.current_layout().clone();
+            self.preferences.set_dock_layout(layout);
+        }
+
+        if let Err(e) = self.preferences.save() {
+            log::error!("Failed to save layout preferences: {}", e);
+        } else {
+            log::debug!("Layout preferences saved");
+        }
+    }
+
+    /// Syncs the DockContainer's layout back to the LayoutManager.
+    ///
+    /// This should be called before saving preferences to capture any
+    /// changes made by dragging splitters.
+    pub(crate) fn sync_dock_layout_to_manager(&mut self) {
+        if let Some(dock_handle) = self.dock_container {
+            if let Some(dock_container) = self.ui.get::<DockContainer>(dock_handle) {
+                let current_layout = dock_container.dock_layout().clone();
+                // Update the layout manager with the current dock layout
+                self.layout_manager.set_layout(current_layout);
+            }
+        }
+    }
+
+    /// Syncs and saves the current layout (call on app close).
+    pub(crate) fn save_current_layout(&mut self) {
+        self.sync_dock_layout_to_manager();
+        self.save_layout_to_preferences();
     }
 
     /// Builds the recent files submenu items.

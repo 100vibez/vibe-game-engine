@@ -2,12 +2,14 @@
 //!
 //! Provides pre-configured layouts that users can quickly switch between.
 
+use serde::{Deserialize, Serialize};
 use vibe_ui::widgets::dock_container::{DockLayout, DockNode, DockSplitDirection};
 
 use super::panel_registry::panels;
 
 /// Layout preset identifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum LayoutPreset {
     /// Standard editor layout.
     Standard,
