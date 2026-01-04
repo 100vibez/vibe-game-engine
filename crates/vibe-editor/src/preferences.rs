@@ -11,6 +11,9 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use vibe_ui::widgets::dock_container::DockLayout;
+
+use crate::layout::LayoutPreset;
 
 /// Maximum number of recent files to track.
 const MAX_RECENT_FILES: usize = 10;
@@ -223,6 +226,14 @@ pub struct EditorPreferences {
 
     /// Auto-save interval in seconds.
     pub auto_save_interval_secs: u32,
+
+    /// Current dock layout (persisted).
+    #[serde(default)]
+    pub dock_layout: Option<DockLayout>,
+
+    /// Current layout preset name (if using a preset).
+    #[serde(default)]
+    pub layout_preset: Option<LayoutPreset>,
 }
 
 impl Default for EditorPreferences {
@@ -240,6 +251,33 @@ impl Default for EditorPreferences {
             viewport_gizmo_size: 1.0,
             auto_save: false,
             auto_save_interval_secs: 300, // 5 minutes
+            dock_layout: None,
+            layout_preset: Some(LayoutPreset::Standard),
+        }
+    }
+}
+
+impl EditorPreferences {
+    /// Sets the dock layout and clears the preset (custom layout).
+    pub fn set_dock_layout(&mut self, layout: DockLayout) {
+        self.dock_layout = Some(layout);
+        self.layout_preset = None;
+    }
+
+    /// Sets the layout preset and clears the custom layout.
+    pub fn set_layout_preset(&mut self, preset: LayoutPreset) {
+        self.layout_preset = Some(preset);
+        self.dock_layout = None;
+    }
+
+    /// Returns the dock layout to use, either custom or from preset.
+    pub fn get_dock_layout(&self) -> DockLayout {
+        if let Some(layout) = &self.dock_layout {
+            layout.clone()
+        } else {
+            self.layout_preset
+                .unwrap_or(LayoutPreset::Standard)
+                .create_layout()
         }
     }
 }

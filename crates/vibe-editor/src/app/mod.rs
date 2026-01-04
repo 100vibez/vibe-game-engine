@@ -276,11 +276,26 @@ impl EditorApp {
             context_menu: ContextMenuState::new(),
             context_menu_widget: None,
             menu_bar: None,
-            preferences,
             exit_requested: false,
             last_autosave_time: None,
-            layout_manager: LayoutManager::new(),
+            layout_manager: Self::create_layout_manager(&preferences),
+            preferences,
             dock_container: None,
+        }
+    }
+
+    /// Creates a LayoutManager from saved preferences.
+    fn create_layout_manager(preferences: &EditorPreferences) -> LayoutManager {
+        // If there's a saved custom layout, use it
+        if let Some(layout) = &preferences.dock_layout {
+            log::info!("Loaded custom dock layout from preferences");
+            LayoutManager::with_layout(layout.clone())
+        } else if let Some(preset) = preferences.layout_preset {
+            log::info!("Loaded layout preset {:?} from preferences", preset);
+            LayoutManager::with_preset(preset)
+        } else {
+            log::info!("Using default layout");
+            LayoutManager::new()
         }
     }
 
@@ -1417,24 +1432,19 @@ impl EditorApp {
             "window.reset" => {
                 self.layout_manager.reset_to_default();
                 self.rebuild_dock_layout();
+                self.save_layout_to_preferences();
                 log::info!("Layout reset to default");
             }
 
             // Layout presets
             "window.layout.standard" => {
-                self.layout_manager.apply_preset(LayoutPreset::Standard);
-                self.rebuild_dock_layout();
-                log::info!("Applied Standard layout preset");
+                self.apply_layout_preset(LayoutPreset::Standard);
             }
             "window.layout.wide" => {
-                self.layout_manager.apply_preset(LayoutPreset::WideViewport);
-                self.rebuild_dock_layout();
-                log::info!("Applied Wide Viewport layout preset");
+                self.apply_layout_preset(LayoutPreset::WideViewport);
             }
             "window.layout.debug" => {
-                self.layout_manager.apply_preset(LayoutPreset::Debug);
-                self.rebuild_dock_layout();
-                log::info!("Applied Debug layout preset");
+                self.apply_layout_preset(LayoutPreset::Debug);
             }
 
             // Help menu
@@ -2177,7 +2187,7 @@ impl EditorApp {
 
     /// Saves current preferences to disk.
     ///
-    /// Updates window size before saving.
+    /// Updates window size and dock layout before saving.
     fn save_preferences(&mut self) {
         // Update window size from current window
         if let Some(window) = &self.window {
@@ -2189,9 +2199,20 @@ impl EditorApp {
                 .update_window_size(logical_width, logical_height);
         }
 
+        // Sync dock layout from DockContainer to LayoutManager and preferences
+        self.sync_dock_layout_to_manager();
+        if let Some(preset) = self.layout_manager.current_preset() {
+            self.preferences.set_layout_preset(preset);
+        } else {
+            let layout = self.layout_manager.current_layout().clone();
+            self.preferences.set_dock_layout(layout);
+        }
+
         // Save to disk
         if let Err(e) = self.preferences.save() {
             log::error!("Failed to save preferences: {}", e);
+        } else {
+            log::info!("Preferences saved (including layout)");
         }
     }
 
