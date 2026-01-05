@@ -13,8 +13,9 @@ Development coordination documents for the Vibe Game Engine project.
 | Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
 | Editor | 🔄 In Progress | [status/editor.md](status/editor.md) |
 | UI Framework | 🔄 In Progress | [status/ui.md](status/ui.md) |
+| Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
 
-**Latest:** GPU-Driven Rendering Phase 1 complete, TAA/Fog/Contact Shadows shipped.
+**Latest:** Phase 1 refactoring complete - eliminated all files > 2000 LOC. See [refactoring_tasks.md](status/refactoring_tasks.md).
 
 ---
 
@@ -29,7 +30,8 @@ devlog/
 │   ├── editor.md       # Editor features
 │   ├── ui.md           # UI framework widgets
 │   ├── ui-docking.md   # Docking system status
-│   └── code-health.md  # Code quality metrics
+│   ├── code-health.md  # Code quality metrics
+│   └── refactoring_tasks.md  # Large file refactoring progress
 │
 ├── roadmap/            # Future plans (what WILL BE)
 │   ├── rendering.md    # AAA rendering phases
@@ -67,6 +69,7 @@ devlog/
 - [Contributing](../CONTRIBUTING.md) - Code style and development process
 - [Git Workflow](../GIT_WORKFLOW.md) - Branching strategy and worktrees
 - [Code Health](status/code-health.md) - Current code metrics
+- [Refactoring Tasks](status/refactoring_tasks.md) - Large file refactoring progress
 
 ---
 
@@ -90,4 +93,4 @@ devlog/
 
 ---
 
-*Last Updated: January 2026*
+*Last Updated: January 5, 2026*
