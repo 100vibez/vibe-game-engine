@@ -172,6 +172,9 @@ impl EditorApp {
         // Handle menu bar events
         self.handle_menu_bar_events();
 
+        // Check for Create Project dialog results
+        self.check_create_project_result();
+
         // Update Edit menu undo/redo availability
         self.update_edit_menu_state();
 
@@ -208,11 +211,17 @@ impl EditorApp {
         // Draw "No Scene" overlay if no scene is loaded
         self.draw_no_scene_overlay();
 
-        // Draw menu bar overlay (dropdown menus) on top of everything
+        // Draw menu bar overlay (dropdown menus)
         self.draw_menu_bar_overlay();
 
         // Draw drag overlay if asset is being dragged
         self.draw_drag_overlay();
+
+        // Draw dialog overlay (dialogs are on top of everything)
+        self.draw_dialog_overlay();
+
+        // Draw Create Project dialog (specialized dialog)
+        self.draw_create_project_dialog();
 
         // Get viewport camera matrices (before borrowing render_state)
         let view_proj = if let Some(viewport) = &self.viewport {

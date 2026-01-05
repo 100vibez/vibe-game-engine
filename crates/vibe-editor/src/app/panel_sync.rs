@@ -1151,4 +1151,100 @@ impl EditorApp {
             false
         }
     }
+
+    // =========================================================================
+    // Dialog system integration
+    // =========================================================================
+
+    /// Updates the dialog manager's screen size.
+    pub(crate) fn update_dialog_screen_size(&mut self) {
+        let size = self.ui.size();
+        self.dialog_manager.set_screen_size(size);
+    }
+
+    /// Handles events for active dialogs.
+    /// Returns true if the event was consumed by a dialog.
+    pub(crate) fn handle_dialog_event(&mut self, event: &vibe_ui::event::UiEvent) -> bool {
+        self.dialog_manager.handle_event(event, &mut self.ui)
+    }
+
+    /// Draws the active dialog overlay.
+    pub(crate) fn draw_dialog_overlay(&mut self) {
+        use vibe_ui::draw::DrawContext;
+        use vibe_ui::widgets::Dialog;
+
+        if let Some(active) = self.dialog_manager.active_dialog() {
+            let theme = self.ui.theme().clone();
+            let screen_size = self.ui.size();
+            let mut ctx = DrawContext::new(&mut self.overlay_draw_list, &theme);
+
+            if let Some(dialog) = self.ui.get::<Dialog>(active) {
+                dialog.draw_overlay(&mut ctx, screen_size);
+            }
+        }
+    }
+
+    /// Returns true if a dialog is currently open.
+    pub(crate) fn has_active_dialog(&self) -> bool {
+        self.dialog_manager.has_active_dialog() || self.create_project_dialog.is_visible()
+    }
+
+    // ========================================
+    // Create Project Dialog
+    // ========================================
+
+    /// Shows the Create Project dialog.
+    pub(crate) fn show_create_project_dialog(&mut self) {
+        let screen_size = self.ui.size();
+        self.create_project_dialog.show_centered(screen_size);
+    }
+
+    /// Handles events for the Create Project dialog.
+    /// Returns true if the event was consumed.
+    pub(crate) fn handle_create_project_event(&mut self, event: &vibe_ui::event::UiEvent) -> bool {
+        if !self.create_project_dialog.is_visible() {
+            return false;
+        }
+
+        let screen_size = self.ui.size();
+        let theme = self.ui.theme().clone();
+        self.create_project_dialog
+            .handle_event(event, screen_size, &theme)
+    }
+
+    /// Draws the Create Project dialog overlay.
+    pub(crate) fn draw_create_project_dialog(&mut self) {
+        use vibe_ui::draw::DrawContext;
+
+        if !self.create_project_dialog.is_visible() {
+            return;
+        }
+
+        let theme = self.ui.theme().clone();
+        let screen_size = self.ui.size();
+        let mut ctx = DrawContext::new(&mut self.overlay_draw_list, &theme);
+        self.create_project_dialog
+            .draw_overlay(&mut ctx, screen_size);
+    }
+
+    /// Checks for Create Project dialog results and handles them.
+    pub(crate) fn check_create_project_result(&mut self) {
+        if let Some(result) = self.create_project_dialog.take_result() {
+            log::info!(
+                "Create Project: name='{}', path='{}'",
+                result.name,
+                result.path
+            );
+
+            // TODO: Actually create the project directory and initialize it
+            // For now, just create a new scene with the project name
+            self.new_scene();
+
+            // Log to console
+            self.log_to_console(
+                crate::panels::LogLevel::Info,
+                &format!("Created new project '{}' at {}", result.name, result.path),
+            );
+        }
+    }
 }

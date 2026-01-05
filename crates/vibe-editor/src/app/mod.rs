@@ -211,6 +211,12 @@ pub struct EditorApp {
 
     /// Handle to the dock container widget.
     dock_container: Option<WidgetHandle>,
+
+    /// Dialog manager for modal dialogs.
+    dialog_manager: vibe_ui::widgets::DialogManager,
+
+    /// Create Project dialog.
+    create_project_dialog: crate::dialogs::CreateProjectDialog,
 }
 
 impl EditorApp {
@@ -281,6 +287,8 @@ impl EditorApp {
             layout_manager: Self::create_layout_manager(&preferences),
             preferences,
             dock_container: None,
+            dialog_manager: vibe_ui::widgets::DialogManager::new(),
+            create_project_dialog: crate::dialogs::CreateProjectDialog::new(),
         }
     }
 
@@ -1384,6 +1392,7 @@ impl EditorApp {
     fn handle_menu_action(&mut self, item_id: &str) {
         match item_id {
             // File menu
+            "file.new_project" => self.show_create_project_dialog(),
             "file.new" => self.new_scene(),
             "file.open" => self.show_open_dialog(),
             "file.save" => self.save_scene(),
@@ -2380,12 +2389,17 @@ impl ApplicationHandler for EditorApp {
                     position: self.mouse_position,
                 };
 
-                // Forward to context menu for submenu hover effects
-                self.forward_context_menu_event(&event);
+                // Handle dialog events first (dialogs are modal)
+                if self.handle_create_project_event(&event) {
+                    // Event consumed by Create Project dialog
+                } else if !self.handle_dialog_event(&event) {
+                    // Forward to context menu for submenu hover effects
+                    self.forward_context_menu_event(&event);
 
-                // Handle menu events first (for hover effects on dropdown)
-                self.handle_menu_event(&event);
-                self.ui.handle_event(&event);
+                    // Handle menu events first (for hover effects on dropdown)
+                    self.handle_menu_event(&event);
+                    self.ui.handle_event(&event);
+                }
 
                 // Update cursor based on current state (gizmo, camera, or UI)
                 self.update_cursor();
@@ -2469,24 +2483,31 @@ impl ApplicationHandler for EditorApp {
                     modifiers: ui_modifiers,
                 };
 
-                // Handle menu events first (menus need to capture clicks outside their widget rect)
-                // Forward to context menu first for submenu handling
-                let context_menu_was_open = self.context_menu.is_open();
-                let context_menu_handled = self.forward_context_menu_event(&event);
+                // Handle dialog events first (dialogs are modal and block everything)
+                if self.handle_create_project_event(&event) {
+                    // Event consumed by Create Project dialog - skip all other handling
+                } else if self.handle_dialog_event(&event) {
+                    // Event consumed by dialog - skip all other handling
+                } else {
+                    // Handle menu events (menus need to capture clicks outside their widget rect)
+                    // Forward to context menu first for submenu handling
+                    let context_menu_was_open = self.context_menu.is_open();
+                    let context_menu_handled = self.forward_context_menu_event(&event);
 
-                if context_menu_handled {
-                    // Context menu item clicked - process events immediately
-                    self.handle_context_menu_events();
-                    // Close context menu after processing the action
-                    self.close_context_menu();
-                } else if context_menu_was_open
-                    && ui_button == MouseButton::Left
-                    && ui_state == ButtonState::Pressed
-                {
-                    // User clicked outside context menu - close it
-                    self.close_context_menu();
-                } else if !self.handle_menu_event(&event) {
-                    self.ui.handle_event(&event);
+                    if context_menu_handled {
+                        // Context menu item clicked - process events immediately
+                        self.handle_context_menu_events();
+                        // Close context menu after processing the action
+                        self.close_context_menu();
+                    } else if context_menu_was_open
+                        && ui_button == MouseButton::Left
+                        && ui_state == ButtonState::Pressed
+                    {
+                        // User clicked outside context menu - close it
+                        self.close_context_menu();
+                    } else if !self.handle_menu_event(&event) {
+                        self.ui.handle_event(&event);
+                    }
                 }
 
                 // Handle gizmo and viewport interactions on left click
@@ -2548,8 +2569,8 @@ impl ApplicationHandler for EditorApp {
 
                 let modifiers = vibe_ui::event::Modifiers::default(); // TODO: Track modifiers
 
-                // Handle keyboard shortcuts
-                if event.state == ElementState::Pressed {
+                // Handle keyboard shortcuts (skip if dialog is open - dialog handles its own keys)
+                if event.state == ElementState::Pressed && !self.has_active_dialog() {
                     use winit::keyboard::KeyCode as WK;
 
                     // Check for modifier keys (Ctrl on Windows/Linux, Cmd on macOS)
@@ -2662,7 +2683,28 @@ impl ApplicationHandler for EditorApp {
                 } else {
                     UiEvent::KeyUp { key, modifiers }
                 };
-                self.ui.handle_event(&ui_event);
+
+                // Handle dialog events first (dialogs are modal)
+                if self.handle_create_project_event(&ui_event) {
+                    // Event consumed by Create Project dialog
+                } else if !self.handle_dialog_event(&ui_event) {
+                    self.ui.handle_event(&ui_event);
+                }
+
+                // Also send CharInput events for text input (winit provides text in event.text)
+                if event.state == ElementState::Pressed {
+                    if let Some(text) = &event.text {
+                        for c in text.chars() {
+                            let char_event = UiEvent::CharInput { char: c };
+                            // Route to dialogs first
+                            if self.handle_create_project_event(&char_event) {
+                                // Consumed by Create Project dialog
+                            } else if !self.handle_dialog_event(&char_event) {
+                                self.ui.handle_event(&char_event);
+                            }
+                        }
+                    }
+                }
             }
 
             _ => {}

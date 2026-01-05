@@ -613,6 +613,7 @@ impl EditorApp {
 
         // File menu
         let file_menu = Menu::new().with_items(vec![
+            MenuItem::action("file.new_project", "New Project..."),
             MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
             MenuItem::action_with_shortcut("file.open", "Open...", format!("{}+O", cmd)),
             MenuItem::submenu(

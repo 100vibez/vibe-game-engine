@@ -3,6 +3,7 @@
 mod app;
 mod commands;
 mod context_menu;
+mod dialogs;
 mod entity_renderer;
 mod gizmo;
 mod grid;
