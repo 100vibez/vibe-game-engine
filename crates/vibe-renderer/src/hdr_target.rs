@@ -34,6 +34,12 @@ pub const HDR_TEXTURE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Default depth texture format for HDR rendering.
 pub const HDR_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
+/// Normal buffer format for deferred/hybrid rendering passes.
+///
+/// Uses Rgba16Float to store world-space normals with high precision
+/// for effects like SSAO and SSR.
+pub const HDR_NORMAL_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
+
 /// An HDR render target for high dynamic range rendering.
 ///
 /// This render target uses Rgba16Float format to store HDR color values

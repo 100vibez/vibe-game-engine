@@ -7,6 +7,8 @@
 //! - [`ray_aabb_intersection`]: Tests ray intersection with axis-aligned bounding boxes
 //! - [`pick_entity`]: Finds the closest entity under the cursor
 
+#![allow(dead_code)]
+
 use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
 use uuid::Uuid;
 use vibe_scene::SceneDocument;

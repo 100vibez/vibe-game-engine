@@ -151,27 +151,35 @@ crates/vibe-editor/
 ├── src/
 │   ├── main.rs              # Entry point
 │   ├── app/
-│   │   ├── mod.rs           # EditorApp main struct
-│   │   ├── event_handler.rs # Input handling
+│   │   ├── mod.rs           # EditorApp main struct (~981 LOC)
+│   │   ├── window_events.rs # ApplicationHandler impl
+│   │   ├── event_handler.rs # Key code conversion
 │   │   ├── renderer.rs      # Render loop
 │   │   ├── render_state.rs  # GPU state
 │   │   ├── ui_builder.rs    # UI construction
-│   │   └── panel_sync.rs    # UI<->State sync
+│   │   ├── panel_sync.rs    # UI<->State sync
+│   │   ├── context_menus.rs # Context menu handling
+│   │   ├── input.rs         # Camera/cursor input
+│   │   ├── menus.rs         # Menu bar events
+│   │   ├── playmode.rs      # Play mode transitions
+│   │   ├── prefs.rs         # Preferences persistence
+│   │   ├── scene_ops.rs     # Scene file operations
+│   │   └── tools.rs         # Gizmo tool modes
 │   ├── state.rs             # EditorState
 │   ├── viewport.rs          # OrbitCamera
 │   ├── grid.rs              # Grid rendering
 │   ├── gizmo.rs             # Transform gizmos
 │   ├── picking.rs           # Entity picking
 │   ├── entity_renderer.rs   # Scene rendering
-│   ├── context_menu.rs      # Context menus - integrated
-│   ├── preferences.rs       # Editor preferences (stub)
-│   ├── thumbnails.rs        # Asset thumbnails (stub)
+│   ├── context_menu.rs      # Context menu state
+│   ├── preferences.rs       # Editor preferences
+│   ├── thumbnails.rs        # Asset thumbnails
 │   ├── commands/            # Undo/redo commands
 │   └── panels/
 │       ├── mod.rs           # Panel definitions
 │       ├── inspector.rs     # Inspector panel
-│       ├── console.rs       # Console panel (stub)
-│       └── asset_browser/   # Asset browser
+│       ├── console.rs       # Console panel
+│       └── asset_browser/   # Asset browser (7 modules)
 ```
 
 ### Phase C: Context Menus - COMPLETE ✓

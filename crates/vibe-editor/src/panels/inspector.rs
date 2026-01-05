@@ -3,6 +3,8 @@
 //! Displays properties of the selected entity and allows adding/removing components.
 //! Integrates with the undo/redo system through commands.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 
 /// Available component types that can be added to entities.

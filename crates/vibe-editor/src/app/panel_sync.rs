@@ -5,6 +5,8 @@
 //! - Inspector ↔ selected entity properties
 //! - Event handling for panel widgets
 
+#![allow(dead_code)]
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use uuid::Uuid;
@@ -216,7 +218,7 @@ impl EditorApp {
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 3 => {
                                         // Likely a Vec3
-                                        let x = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let x = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.0)
                                             as f32;
                                         let y = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
                                             as f32;
@@ -226,7 +228,7 @@ impl EditorApp {
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 4 => {
                                         // Likely a Color
-                                        let r = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let r = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.0)
                                             as f32;
                                         let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
                                             as f32;
@@ -842,7 +844,7 @@ impl EditorApp {
         let theme = self.ui.theme().clone();
         let font_size = theme.font_size;
 
-        let (menu_bar_rect, active_idx, dropdown_pos, dropdown_rect) = {
+        let (menu_bar_rect, active_idx, dropdown_pos, _dropdown_rect) = {
             if let Some(menu_bar) = self.ui.get::<MenuBar>(menu_bar_handle) {
                 let rect = menu_bar.base().rect;
                 let active_idx = menu_bar.active_menu();
@@ -850,16 +852,16 @@ impl EditorApp {
                 if let Some(idx) = active_idx {
                     // Calculate dropdown position
                     let char_width = font_size * 0.6;
-                    let mut dropdown_x = menu_bar.title_spacing;
+                    let mut dropdown_x = menu_bar.title_spacing();
                     for (i, (title, _)) in menu_bar.menus().iter().enumerate() {
                         if i == idx {
                             break;
                         }
                         let title_width =
-                            title.len() as f32 * char_width + menu_bar.title_padding * 2.0;
-                        dropdown_x += title_width + menu_bar.title_spacing;
+                            title.len() as f32 * char_width + menu_bar.title_padding() * 2.0;
+                        dropdown_x += title_width + menu_bar.title_spacing();
                     }
-                    let pos = glam::Vec2::new(rect.x + dropdown_x, rect.y + menu_bar.bar_height);
+                    let pos = glam::Vec2::new(rect.x + dropdown_x, rect.y + menu_bar.bar_height());
 
                     // Get dropdown rect
                     let dropdown_rect = menu_bar
@@ -877,7 +879,7 @@ impl EditorApp {
         };
 
         match event {
-            UiEvent::MouseMove { position } => {
+            UiEvent::MouseMove { position: _ } => {
                 // Forward hover to dropdown menu
                 if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
                     if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {

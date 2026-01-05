@@ -2,6 +2,8 @@
 //!
 //! Displays engine logs, errors, and warnings with filtering and auto-scroll support.
 
+#![allow(dead_code)]
+
 use glam::Vec2;
 
 use vibe_ui::draw::DrawContext;
@@ -139,6 +141,7 @@ impl FilterButton {
         }
     }
 
+    #[allow(clippy::wrong_self_convention)]
     fn to_filter(&self) -> Option<LogLevel> {
         match self {
             FilterButton::All => None,
@@ -955,7 +958,7 @@ impl ConsolePanel {
             let timestamp_x = msg_rect.x + 4.0;
             let text_y = y + (self.row_height - font_size) * 0.5;
             ctx.text(
-                &format!("[{}]", msg.timestamp),
+                format!("[{}]", msg.timestamp),
                 Vec2::new(timestamp_x, text_y),
                 font_size,
                 theme.foreground_secondary,

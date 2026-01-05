@@ -1,5 +1,7 @@
 //! GPU render state and resources.
 
+#![allow(dead_code)]
+
 use std::sync::Arc;
 
 use vibe_ui::render::{TextRenderer, UiPipeline};

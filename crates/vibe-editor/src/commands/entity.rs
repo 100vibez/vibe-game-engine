@@ -2,6 +2,8 @@
 //!
 //! Commands for creating, deleting, and renaming entities.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
 

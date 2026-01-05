@@ -3,6 +3,8 @@
 //! This module provides context menu functionality for various parts of the editor,
 //! including the hierarchy panel, viewport, and asset browser.
 
+#![allow(dead_code)]
+
 use glam::Vec2;
 use std::path::PathBuf;
 use uuid::Uuid;
@@ -10,9 +12,10 @@ use vibe_scene::EntityData;
 use vibe_ui::widgets::menu::MenuItem;
 
 /// Identifies which context menu is currently being displayed.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum ContextMenuKind {
     /// No context menu is open.
+    #[default]
     None,
     /// Context menu for the hierarchy panel.
     Hierarchy(HierarchyContextTarget),
@@ -20,12 +23,6 @@ pub enum ContextMenuKind {
     Viewport(ViewportContextTarget),
     /// Context menu for the asset browser.
     AssetBrowser(AssetBrowserContextTarget),
-}
-
-impl Default for ContextMenuKind {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// Target for hierarchy panel context menu.

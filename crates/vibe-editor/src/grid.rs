@@ -2,6 +2,8 @@
 //!
 //! Renders an XZ plane grid with major and minor lines, and colored axis lines.
 
+#![allow(dead_code)]
+
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;

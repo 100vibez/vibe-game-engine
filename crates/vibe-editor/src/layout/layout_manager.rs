@@ -116,13 +116,13 @@ impl LayoutManager {
     }
 
     /// Serializes the current layout to JSON.
-    #[cfg(feature = "serde")]
+    #[allow(dead_code)]
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(&self.current)
     }
 
     /// Deserializes a layout from JSON.
-    #[cfg(feature = "serde")]
+    #[allow(dead_code)]
     pub fn from_json(json: &str) -> Result<DockLayout, serde_json::Error> {
         serde_json::from_str(json)
     }

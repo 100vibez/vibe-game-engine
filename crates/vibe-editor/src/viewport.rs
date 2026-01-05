@@ -1,5 +1,7 @@
 //! 3D viewport rendering.
 
+#![allow(dead_code)]
+
 use glam::{Mat4, Vec3};
 use wgpu::{Device, Queue, TextureFormat, TextureView};
 

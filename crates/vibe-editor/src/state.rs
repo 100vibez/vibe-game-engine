@@ -1,5 +1,7 @@
 //! Editor state management.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 

@@ -2,6 +2,8 @@
 //!
 //! Commands for reparenting entities and pasting copied entities.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
 
@@ -116,7 +118,7 @@ impl PasteEntitiesCommand {
     pub fn new(entities: Vec<EntityData>) -> Self {
         let count = entities.len();
         let description = if count == 1 {
-            format!("Paste 1 entity")
+            "Paste 1 entity".to_string()
         } else {
             format!("Paste {} entities", count)
         };

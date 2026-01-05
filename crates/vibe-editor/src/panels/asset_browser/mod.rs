@@ -6,13 +6,24 @@
 //! # Module Structure
 //!
 //! - `types` - Core types (AssetType, AssetFilter, AssetEntry, events)
-//! - `browser` - AssetBrowser widget implementation
+//! - `browser` - AssetBrowser widget struct and Widget implementation
+//! - `model` - Filesystem scanning, filtering, search logic
+//! - `interaction` - Scroll state, hit testing, hover/search state
+//! - `tree_view` - Directory tree rendering
+//! - `grid_view` - Flat list rendering, header drawing
+//! - `events` - Event handling (mouse, keyboard, drag-and-drop)
 
 mod browser;
+mod events;
+mod grid_view;
+mod interaction;
+mod model;
+mod tree_view;
 mod types;
 
-// Re-export all public types
+#[cfg(test)]
+mod tests;
+
+// Re-export public types
 pub use browser::AssetBrowser;
-pub use types::{
-    AssetBrowserEvent, AssetDragState, AssetEntry, AssetFilter, AssetType, FlatAssetEntry,
-};
+pub use types::{AssetBrowserEvent, AssetType};

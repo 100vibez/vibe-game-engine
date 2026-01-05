@@ -2,6 +2,8 @@
 //!
 //! Commands for adding and removing components from entities.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 use vibe_scene::{ComponentData, SceneDocument};
 

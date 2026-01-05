@@ -2,6 +2,8 @@
 //!
 //! Renders scene entities as colored cubes based on their transforms.
 
+#![allow(dead_code, clippy::vec_init_then_push)]
+
 use glam::Mat4;
 use vibe_scene::SceneDocument;
 use wgpu::util::DeviceExt;
@@ -325,7 +327,7 @@ impl EntityRenderer {
             let color = if let Some(material_data) = entity.components.get("Material") {
                 if let Some(color_arr) = material_data.get("color") {
                     if let Some(arr) = color_arr.as_array() {
-                        let r = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
+                        let r = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
                         let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
                         let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
                         let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;

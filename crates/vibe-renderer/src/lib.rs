@@ -34,7 +34,7 @@ mod hdr_target;
 mod irradiance;
 mod light;
 mod light_uniform;
-mod pbr_pipeline;
+mod pbr;
 mod pipeline;
 mod plugin;
 mod prefilter;
@@ -91,7 +91,7 @@ pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
-pub use pbr_pipeline::{
+pub use pbr::{
     CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
     ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };

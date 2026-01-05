@@ -8,6 +8,7 @@ Timeline of major development milestones for Vibe Game Engine.
 
 ### Completed
 
+- **Code Refactoring (Phase 2)** - Refactored app/mod.rs from 1408 → 981 lines, extracted 9 focused modules: window_events, context_menus, input, menus, playmode, prefs, scene_ops, tools. Fixed all clippy warnings in vibe-editor.
 - **Code Refactoring (Phase 1)** - Split 6 large modules (>2000 LOC) into 40 focused files: asset_browser, auto_render, pbr, taa, menu, mod.rs
 - **GPU-Driven Rendering (Phase 1)** - Render graph, GPU scene buffers, frustum culling, indirect drawing
 - **TAA** - AAA-quality temporal anti-aliasing with compute shader, Halton jitter, variance clipping

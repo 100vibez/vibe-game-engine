@@ -6,6 +6,8 @@
 //! - Asset entry structures
 //! - Events
 
+#![allow(dead_code)]
+
 use std::path::{Path, PathBuf};
 
 use glam::Vec2;

@@ -2,7 +2,7 @@
 //!
 //! Commands for adding assets to scenes (models, textures, etc.).
 
-use std::path::PathBuf;
+#![allow(dead_code)]
 
 use uuid::Uuid;
 use vibe_scene::{ComponentData, EntityData, SceneDocument};
@@ -191,7 +191,7 @@ impl AddAssetToSceneCommand {
 
             let mut new_entity = EntityData::with_id(new_id, &entity.name);
             new_entity.parent = new_parent;
-            new_entity.transform = entity.transform.clone();
+            new_entity.transform = entity.transform;
             new_entity.components = entity.components.clone();
             new_entity.enabled = entity.enabled;
             new_entity.tags = entity.tags.clone();

@@ -5,6 +5,8 @@
 //! - Widget creation and configuration
 //! - Theme application
 
+#![allow(dead_code)]
+
 use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
@@ -774,7 +776,7 @@ impl EditorApp {
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| path.to_string_lossy().to_string());
-                MenuItem::action(&format!("file.recent.{}", i), &display_name)
+                MenuItem::action(format!("file.recent.{}", i), &display_name)
             })
             .collect()
     }

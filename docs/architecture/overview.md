@@ -31,15 +31,20 @@ Vibe is a Rust-based 3D game engine targeting WebGPU with cross-platform support
 │                                                             │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
 │  │vibe-physics │  │ vibe-audio  │  │ vibe-assets │         │
-│  │  (planned)  │  │  (planned)  │  │ (GLTF, PNG) │         │
+│  │ (Rapier3D)  │  │  (rodio)    │  │ (GLTF, PNG) │         │
 │  └─────────────┘  └─────────────┘  └─────────────┘         │
+│                                                             │
+│  ┌───────────────────────────────────────────────┐         │
+│  │                  vibe-ui                       │         │
+│  │     (immediate-mode UI for editor)            │         │
+│  └───────────────────────────────────────────────┘         │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
                             │
                             ▼
               ┌─────────────────────────┐
               │      vibe-editor        │
-              │   (Tauri + Svelte)      │
+              │  (native desktop app)   │
               └─────────────────────────┘
 ```
 
@@ -47,13 +52,17 @@ Vibe is a Rust-based 3D game engine targeting WebGPU with cross-platform support
 
 ```
 vibe-engine (umbrella)
-├── vibe-core (foundation)
-├── vibe-renderer → vibe-core
-├── vibe-input → vibe-core
-├── vibe-physics → vibe-core
-├── vibe-audio → vibe-core
-├── vibe-assets → vibe-core, vibe-renderer
-└── vibe-scene → vibe-core, vibe-renderer, vibe-assets
+├── vibe-core       (foundation - ECS, transforms, time)
+├── vibe-renderer   (WebGPU rendering, PBR, post-processing)
+├── vibe-input      (keyboard, mouse, touch input)
+├── vibe-physics    (Rapier3D integration)
+├── vibe-audio      (sound playback)
+├── vibe-assets     (GLTF loading, textures)
+├── vibe-scene      (scene serialization, spawner)
+└── vibe-ui         (immediate-mode UI framework)
+
+vibe-editor (standalone application)
+└── Uses: vibe-engine, vibe-ui
 ```
 
 ## Core Subsystems

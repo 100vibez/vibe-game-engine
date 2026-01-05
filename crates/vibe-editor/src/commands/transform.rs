@@ -2,6 +2,8 @@
 //!
 //! Command for modifying entity transforms with merge support.
 
+#![allow(dead_code)]
+
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 

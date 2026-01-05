@@ -1,9 +1,10 @@
 //! Create Project dialog - allows users to create a new project.
 
+#![allow(dead_code)]
+
 use glam::Vec2;
 use vibe_ui::draw::DrawContext;
 use vibe_ui::event::{ButtonState, KeyCode, MouseButton, UiEvent};
-use vibe_ui::theme::Color;
 use vibe_ui::widget::{Rect, Size};
 use vibe_ui::widgets::{Dialog, DialogButton, DialogResult};
 use vibe_ui::Theme;
@@ -332,15 +333,13 @@ impl CreateProjectDialog {
         let consumed = self.dialog.handle_event_at(event, screen_size, theme);
 
         // Check if dialog confirmed via button click
-        if *self.dialog.result() == DialogResult::Confirmed {
-            if !self.name_input.text.is_empty() {
-                self.project_result = Some(CreateProjectResult {
-                    name: self.name_input.text.clone(),
-                    path: self.path_input.text.clone(),
-                });
-            }
-            // Dialog already hidden by activate_button
+        if *self.dialog.result() == DialogResult::Confirmed && !self.name_input.text.is_empty() {
+            self.project_result = Some(CreateProjectResult {
+                name: self.name_input.text.clone(),
+                path: self.path_input.text.clone(),
+            });
         }
+        // Dialog already hidden by activate_button
 
         consumed
     }

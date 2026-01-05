@@ -8,6 +8,8 @@
 //! Gizmos maintain constant screen size regardless of camera distance and provide
 //! visual feedback when axes are hovered.
 
+#![allow(dead_code)]
+
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use wgpu::util::DeviceExt;
