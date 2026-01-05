@@ -8,10 +8,13 @@ Track these metrics to monitor code quality and technical debt.
 
 | Metric | Current | Target |
 |--------|---------|--------|
-| Largest file (LOC) | ~1,400 | < 600 |
-| Files > 1000 LOC | 6 | 0 |
-| Files > 500 LOC | 14 | < 5 |
+| Largest file (LOC) | ~1,600 | < 600 |
+| Files > 2000 LOC | 0 | 0 |
+| Files > 1000 LOC | ~16 | 0 |
+| Files > 500 LOC | ~30 | < 5 |
 | Unwrap() (non-test) | ~25 | < 20 |
+
+**Phase 1 Refactoring Complete:** Split 6 modules (>2000 LOC) into 40 focused files.
 
 ---
 
@@ -31,7 +34,8 @@ grep -r "\.unwrap()" crates --include="*.rs" | grep -v "#\[test\]" | grep -v "mo
 
 | Date | Largest File | Files > 500 | Notes |
 |------|-------------|-------------|-------|
-| Jan 2026 | ~1,400 | 14 | Baseline after TAA/Fog implementation |
+| Jan 2026 | ~1,600 | ~30 | After Phase 1 refactoring (6 modules → 40 files) |
+| Jan 2026 | ~2,647 | 20+ | Baseline after TAA/Fog implementation |
 
 ---
 

@@ -13,8 +13,9 @@ Development coordination documents for the Vibe Game Engine project.
 | Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
 | Editor | 🔄 In Progress | [status/editor.md](status/editor.md) |
 | UI Framework | 🔄 In Progress | [status/ui.md](status/ui.md) |
+| Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
 
-**Latest:** GPU-Driven Rendering Phase 1 complete, TAA/Fog/Contact Shadows shipped.
+**Latest:** Phase 1 code refactoring complete - split 6 large modules (>2000 LOC) into 40 focused files. See [refactoring_tasks.md](status/refactoring_tasks.md).
 
 ---
 
