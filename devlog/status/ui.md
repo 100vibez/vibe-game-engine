@@ -18,6 +18,9 @@ See [editor-foundation.md](../archive/editor-foundation.md) for completed widget
 | Popup | ✅ Complete | Context menus, modal support, auto-dismiss |
 | SplitPanel | ✅ Complete | Resizable split panes, hover events, cursor icons |
 | TabControl | ✅ Complete | Closable tabs, overflow scrolling, tab events |
+| Dialog | ✅ Complete | Modal dialogs, draggable, backdrop, keyboard shortcuts |
+| DialogManager | ✅ Complete | Dialog lifecycle, stack management, event routing |
+| Dropdown | ✅ Complete | Selection widget, expandable options, keyboard navigation |
 
 ---
 
@@ -123,6 +126,9 @@ pub struct TabControl {
 | **SplitPanel** | ✅ Complete | - |
 | **TabControl** | ✅ Complete | - |
 | **DockContainer** | ✅ Complete | - |
+| **Dialog** | ✅ Complete | - |
+| **DialogManager** | ✅ Complete | - |
+| **Dropdown** | ✅ Complete | - |
 | ListView | Stub exists | Low |
 
 ---
@@ -160,6 +166,9 @@ crates/vibe-ui/
 │       ├── split_panel.rs   # ✅ Complete
 │       ├── dock_container.rs # ✅ Complete
 │       ├── tab_control.rs   # ✅ Complete
+│       ├── dialog.rs        # ✅ Complete
+│       ├── dialog_manager.rs # ✅ Complete
+│       ├── dropdown.rs      # ✅ Complete
 │       └── list_view.rs     # Stub (low priority)
 ```
 

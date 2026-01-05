@@ -1,14 +1,33 @@
 # Phase G: Dialog System
 
-**Status:** Planning Complete - Ready for Implementation
+**Status:** ✅ Complete
 **Priority:** High
-**Estimated Complexity:** Medium
+**Completed:** January 2026
 
 ---
 
 ## Overview
 
-Implement a modal dialog system for the Vibe Editor, enabling user interactions like project creation, confirmations, alerts, and custom forms.
+Modal dialog system for the Vibe Editor, enabling user interactions like project creation, confirmations, alerts, and custom forms.
+
+## Implementation Summary
+
+All phases complete:
+
+| Component | File | Status |
+|-----------|------|--------|
+| Dialog widget | `vibe-ui/src/widgets/dialog.rs` | ✅ Complete |
+| DialogManager | `vibe-ui/src/widgets/dialog_manager.rs` | ✅ Complete |
+| CreateProjectDialog | `vibe-editor/src/dialogs/create_project.rs` | ✅ Complete |
+
+**Features implemented:**
+- Modal dialogs with backdrop dimming
+- Draggable by title bar
+- Keyboard shortcuts (Escape to cancel, Enter to confirm)
+- Builder API for configuration
+- DialogResult state machine
+- Text input fields with cursor editing
+- CharInput event routing
 
 ## Goals
 
@@ -245,60 +264,61 @@ let dialog = Dialog::new("Create New Project")
 
 ## Implementation Phases
 
-### Phase G.1: Core Dialog Widget
+### Phase G.1: Core Dialog Widget ✅
 
-**New file:** `crates/vibe-ui/src/widgets/dialog.rs`
+**File:** `crates/vibe-ui/src/widgets/dialog.rs`
 
-| Feature | Description |
-|---------|-------------|
-| Dialog struct | All fields as specified above |
-| DialogResult enum | Confirmed, Cancelled, Custom, Pending |
-| DialogButton struct | With helper constructors |
-| Builder methods | with_title, with_content, with_size, with_button, etc. |
-| Basic rendering | draw_overlay() with backdrop, shadow, background |
-| Title bar | Render title text, handle drag start |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Dialog struct | All fields as specified above | ✅ |
+| DialogResult enum | Confirmed, Cancelled, Custom, Pending | ✅ |
+| DialogButton struct | With helper constructors | ✅ |
+| Builder methods | with_title, with_content, with_size, with_button, etc. | ✅ |
+| Basic rendering | draw_overlay() with backdrop, shadow, background | ✅ |
+| Title bar | Render title text, handle drag start | ✅ |
 
-### Phase G.2: Event Handling
+### Phase G.2: Event Handling ✅
 
-| Feature | Description |
-|---------|-------------|
-| Modal blocking | Consume all events when visible |
-| Title bar drag | Full drag-to-move implementation |
-| Button clicks | Hover/press states, click detection |
-| Keyboard shortcuts | Escape, Enter handling |
-| Result management | Set result on button click/keyboard |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Modal blocking | Consume all events when visible | ✅ |
+| Title bar drag | Full drag-to-move implementation | ✅ |
+| Button clicks | Hover/press states, click detection | ✅ |
+| Keyboard shortcuts | Escape, Enter handling | ✅ |
+| Result management | Set result on button click/keyboard | ✅ |
 
-### Phase G.3: DialogManager
+### Phase G.3: DialogManager ✅
 
-**New file:** `crates/vibe-ui/src/widgets/dialog_manager.rs`
+**File:** `crates/vibe-ui/src/widgets/dialog_manager.rs`
 
-| Feature | Description |
-|---------|-------------|
-| Dialog stack | Support nested dialogs |
-| show()/close_top() | Lifecycle management |
-| handle_event() | Route events to active dialog |
-| active_dialog() | Get current dialog handle |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Dialog stack | Support nested dialogs | ✅ |
+| show()/close_top() | Lifecycle management | ✅ |
+| handle_event() | Route events to active dialog | ✅ |
+| active_dialog() | Get current dialog handle | ✅ |
 
-### Phase G.4: Editor Integration
+### Phase G.4: Editor Integration ✅
 
-**Modify:** `crates/vibe-editor/src/app/mod.rs`
+**Modified:** `crates/vibe-editor/src/app/mod.rs`
 
-| Feature | Description |
-|---------|-------------|
-| dialog_manager field | Add to EditorApp |
-| Event routing | Dialog → Menu → UI order |
-| Overlay rendering | draw_dialog_overlay() |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| dialog_manager field | Add to EditorApp | ✅ |
+| Event routing | Dialog → Menu → UI order | ✅ |
+| Overlay rendering | draw_dialog_overlay() | ✅ |
 
-### Phase G.5: Create/Load Project Dialog
+### Phase G.5: Create Project Dialog ✅
 
-First concrete implementation:
+**File:** `crates/vibe-editor/src/dialogs/create_project.rs`
 
-| Feature | Description |
-|---------|-------------|
-| Project name input | TextBox for name |
-| Project path input | TextBox + Browse button |
-| Create button | Primary action |
-| Cancel button | Secondary action |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| Project name input | Custom InputField with cursor | ✅ |
+| Project path input | Default to Documents/home dir | ✅ |
+| Create button | Primary action | ✅ |
+| Cancel button | Secondary action | ✅ |
+| CharInput handling | Text editing support | ✅ |
 
 ---
 
@@ -369,3 +389,4 @@ crates/vibe-editor/src/app/
 ---
 
 *Created: January 2026*
+*Completed: January 2026*

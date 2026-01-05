@@ -19,9 +19,12 @@ Timeline of major development milestones for Vibe Game Engine.
 - **Editor Copy/Paste** - Multi-selection support with undo/redo
 - **SplitPanel Widget** - Resizable split panes with hover states and cursor icons
 - **TabControl Widget** - Tabbed containers with closable tabs
-
 - **DockContainer Widget** - Flexible docking layout with binary split tree, splitter drag, panel management
 - **Editor Layout System** - Panel registry, layout presets (Standard, Wide, Debug), layout switching via menu
+- **Dialog System** - Modal dialogs with backdrop, draggable title bar, keyboard shortcuts (Escape/Enter)
+- **DialogManager** - Dialog lifecycle management, event routing, stack support for nested dialogs
+- **Dropdown Widget** - Selection widget with expandable options list, keyboard navigation (Up/Down/Enter)
+- **Create Project Dialog** - Editor dialog with text inputs for project name and location
 
 ### In Progress
 
