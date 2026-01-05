@@ -23,7 +23,8 @@ pub use dialog::{Dialog, DialogButton, DialogResult};
 pub use dialog_manager::DialogManager;
 pub use dock_container::{
     DockContainer, DockLayout, DockNode, DockSide, DockSplitChangedEvent, DockSplitDirection,
-    DropZone, FloatingBounds, FloatingPanel, PanelDockedEvent, PanelId, PanelUndockedEvent,
+    DropZone, FloatingBounds, FloatingPanel, NodeLayout, PanelDockedEvent, PanelId,
+    PanelUndockedEvent, SplitterId,
 };
 pub use dock_panel::{
     DockPanel, DockZone, DockZoneConfig, SplitDirection as LegacyDockSplitDirection,
