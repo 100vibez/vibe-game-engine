@@ -261,7 +261,7 @@ pub fn pick_entity(ray: &Ray, scene: &SceneDocument) -> Option<PickResult> {
         if let Some(t) = ray_aabb_intersection(ray, &aabb) {
             // Only consider hits in front of the ray
             if t >= 0.0 {
-                let is_closer = closest.as_ref().map(|c| t < c.distance).unwrap_or(true);
+                let is_closer = closest.as_ref().is_none_or(|c| t < c.distance);
 
                 if is_closer {
                     closest = Some(PickResult {

@@ -373,6 +373,7 @@ impl SsrParams {
     /// * `height` - SSR output height (half-res)
     /// * `full_width` - Full resolution width
     /// * `full_height` - Full resolution height
+    #[must_use]
     pub fn new(
         settings: &SsrSettings,
         width: u32,
@@ -555,6 +556,7 @@ impl SsrPipeline {
     /// # Returns
     ///
     /// A configured SSR pipeline ready for rendering.
+    #[must_use]
     pub fn new(
         device: &Device,
         _queue: &Queue,
@@ -601,7 +603,7 @@ impl SsrPipeline {
         });
 
         // Create uniform buffers
-        let params = SsrParams::new(settings, width, height, full_width, full_height);
+        let _params = SsrParams::new(settings, width, height, full_width, full_height);
         let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("SSR Params Buffer"),
             size: std::mem::size_of::<SsrParams>() as u64,
@@ -885,8 +887,8 @@ impl SsrPipeline {
             compute_pass.set_bind_group(2, &params_bind_group, &[]);
 
             // Workgroup calculation: 8x8 per workgroup
-            let workgroup_x = (self.width + 7) / 8;
-            let workgroup_y = (self.height + 7) / 8;
+            let workgroup_x = self.width.div_ceil(8);
+            let workgroup_y = self.height.div_ceil(8);
             compute_pass.dispatch_workgroups(workgroup_x, workgroup_y, 1);
         }
 
@@ -925,7 +927,7 @@ impl SsrPipeline {
 
     /// Returns the SSR output texture view.
     ///
-    /// The output format is Rgba16Float where:
+    /// The output format is `Rgba16Float` where:
     /// - rgb = reflected color
     /// - a = confidence (0 = no reflection, 1 = perfect hit)
     #[must_use]
@@ -1139,7 +1141,7 @@ impl SsrCompositePipeline {
         // Create params buffer
         let ssr_width = width / 2;
         let ssr_height = height / 2;
-        let params = SsrCompositeParams::new(width, height, ssr_width, ssr_height, intensity);
+        let _params = SsrCompositeParams::new(width, height, ssr_width, ssr_height, intensity);
         let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("SSR Composite Params Buffer"),
             size: std::mem::size_of::<SsrCompositeParams>() as u64,

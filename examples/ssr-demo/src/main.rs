@@ -36,6 +36,8 @@
 //! - IBL provides environment reflections when SSR rays miss
 //! - Rougher surfaces use more IBL, smoother surfaces use more SSR
 
+#![allow(unused_must_use)]
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use vibe_engine::auto_render::{AutoRenderState, DebugOverlay};
@@ -169,7 +171,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(floor_material)
+        .material(&floor_material)
         .build();
 
     // ===== REFLECTION TARGETS =====
@@ -180,7 +182,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Red Sphere")
         .position(-2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.9, 0.1, 0.1, 1.0),
             metallic: 0.0,
             roughness: 0.3,
@@ -193,7 +195,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Green Sphere")
         .position(0.0, 1.0, -2.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.1, 0.9, 0.2, 1.0),
             metallic: 0.0,
             roughness: 0.4,
@@ -206,7 +208,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Blue Sphere")
         .position(2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.1, 0.3, 0.9, 1.0),
             metallic: 0.0,
             roughness: 0.3,
@@ -222,7 +224,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Mirror Sphere")
         .position(-3.0, 1.0, -3.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.95, 0.95, 1.0),
             metallic: 1.0,
             roughness: 0.0, // Perfect mirror
@@ -235,7 +237,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Gold Sphere")
         .position(3.0, 1.0, -3.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 0.84, 0.0, 1.0),
             metallic: 1.0,
             roughness: 0.15,
@@ -248,7 +250,7 @@ fn create_ssr_scene() -> SceneDocument {
         .spawn("Chrome Sphere")
         .position(0.0, 1.5, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.9, 0.9, 0.92, 1.0),
             metallic: 1.0,
             roughness: 0.25,
@@ -264,7 +266,7 @@ fn create_ssr_scene() -> SceneDocument {
         .position(-1.5, 0.5, 2.0)
         .scale(1.0, 1.0, 1.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 0.5, 0.0, 1.0),
             metallic: 0.0,
             roughness: 0.5,
@@ -277,7 +279,7 @@ fn create_ssr_scene() -> SceneDocument {
         .position(1.5, 0.5, 2.0)
         .scale(1.0, 1.0, 1.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.6, 0.1, 0.9, 1.0),
             metallic: 0.0,
             roughness: 0.5,
@@ -293,7 +295,7 @@ fn create_ssr_scene() -> SceneDocument {
         .position(0.0, 2.5, -1.0)
         .scale(0.5, 0.5, 0.5)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0),
             metallic: 0.0,
             roughness: 0.2,

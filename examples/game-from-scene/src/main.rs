@@ -22,6 +22,8 @@
 //!    Game::new().scene_embedded(include_str!("../assets/main.scene.json")).run();
 //!    ```
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 
 fn main() {

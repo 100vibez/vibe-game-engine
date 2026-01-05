@@ -24,6 +24,8 @@
 //! - Material binding overhead
 //! - GPU vertex processing
 
+#![allow(unused_must_use)]
+
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
@@ -58,7 +60,7 @@ fn create_stress_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(50.0, 1.0, 50.0)
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.25, 0.25, 0.25, 1.0),
             roughness: 0.8,
             ..Default::default()
@@ -97,19 +99,19 @@ fn create_stress_scene() -> SceneDocument {
 
             if is_sphere {
                 scene
-                    .spawn(&format!("Sphere_{}", obj_count))
+                    .spawn(format!("Sphere_{obj_count}"))
                     .position(x, 0.5, z)
                     .uniform_scale(0.4)
                     .mesh_sphere()
-                    .material(material)
+                    .material(&material)
                     .build();
             } else {
                 scene
-                    .spawn(&format!("Cube_{}", obj_count))
+                    .spawn(format!("Cube_{obj_count}"))
                     .position(x, 0.5, z)
                     .uniform_scale(0.4)
                     .mesh_cube()
-                    .material(material)
+                    .material(&material)
                     .build();
             }
             obj_count += 1;
@@ -135,7 +137,7 @@ fn create_stress_scene() -> SceneDocument {
             let point = PointLight::new(Vec3::new(r, g, b), 8.0).with_intensity(0.8);
 
             scene
-                .spawn(&format!("PointLight_{}", light_count))
+                .spawn(format!("PointLight_{light_count}"))
                 .position(x, 3.0, z)
                 .component("PointLight", &point)
                 .build();
@@ -157,7 +159,7 @@ fn create_stress_scene() -> SceneDocument {
         let spot = SpotLight::new(dir, Vec3::new(r, g, b), 25.0, PI / 6.0).with_intensity(1.5);
 
         scene
-            .spawn(&format!("SpotLight_{}", i))
+            .spawn(format!("SpotLight_{i}"))
             .position(x, 8.0, z)
             .component("SpotLight", &spot)
             .build();
@@ -180,7 +182,7 @@ fn create_stress_scene() -> SceneDocument {
     for (i, (dir, color)) in directions.iter().zip(colors.iter()).enumerate() {
         let light = DirectionalLight::new(dir.normalize(), *color).with_intensity(0.3);
         scene
-            .spawn(&format!("DirLight_{}", i))
+            .spawn(format!("DirLight_{i}"))
             .position(0.0, 10.0, 0.0)
             .component("DirectionalLight", &light)
             .build();
@@ -195,9 +197,7 @@ fn create_stress_scene() -> SceneDocument {
         .build();
 
     log::info!(
-        "Stress test scene created with {} objects, {} point lights, 16 spot lights, 4 directional lights",
-        obj_count,
-        light_count
+        "Stress test scene created with {obj_count} objects, {light_count} point lights, 16 spot lights, 4 directional lights"
     );
     log::info!("Total entities: {}", scene.entities.len());
 

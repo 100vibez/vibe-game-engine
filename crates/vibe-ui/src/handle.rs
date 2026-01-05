@@ -25,11 +25,13 @@ impl WidgetHandle {
     pub const NONE: Self = Self(0);
 
     /// Returns `true` if this handle is the `NONE` sentinel.
+    #[must_use]
     pub fn is_none(&self) -> bool {
         self.0 == 0
     }
 
     /// Returns the raw ID value.
+    #[must_use]
     pub fn id(&self) -> u64 {
         self.0
     }

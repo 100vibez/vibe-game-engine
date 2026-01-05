@@ -47,7 +47,7 @@ pub struct ButtonState {
 pub struct Mouse {
     /// Current cursor position in pixels (x, y).
     position: (f32, f32),
-    /// Movement since last frame (delta_x, delta_y).
+    /// Movement since last frame (`delta_x`, `delta_y`).
     delta: (f32, f32),
     /// Scroll wheel delta since last frame (x, y).
     scroll_delta: (f32, f32),
@@ -63,6 +63,7 @@ impl Default for Mouse {
 
 impl Mouse {
     /// Creates a new Mouse resource with default values.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             position: (0.0, 0.0),
@@ -73,42 +74,43 @@ impl Mouse {
     }
 
     /// Returns the current cursor position in pixels.
+    #[must_use]
     pub fn position(&self) -> (f32, f32) {
         self.position
     }
 
     /// Returns the mouse movement delta since the last frame.
+    #[must_use]
     pub fn delta(&self) -> (f32, f32) {
         self.delta
     }
 
     /// Returns the scroll wheel delta since the last frame.
+    #[must_use]
     pub fn scroll(&self) -> (f32, f32) {
         self.scroll_delta
     }
 
     /// Returns whether the specified button is currently pressed.
+    #[must_use]
     pub fn pressed(&self, button: MouseButton) -> bool {
-        self.buttons
-            .get(&button)
-            .map(|state| state.pressed)
-            .unwrap_or(false)
+        self.buttons.get(&button).is_some_and(|state| state.pressed)
     }
 
     /// Returns whether the specified button was just pressed this frame.
+    #[must_use]
     pub fn just_pressed(&self, button: MouseButton) -> bool {
         self.buttons
             .get(&button)
-            .map(|state| state.just_pressed)
-            .unwrap_or(false)
+            .is_some_and(|state| state.just_pressed)
     }
 
     /// Returns whether the specified button was just released this frame.
+    #[must_use]
     pub fn just_released(&self, button: MouseButton) -> bool {
         self.buttons
             .get(&button)
-            .map(|state| state.just_released)
-            .unwrap_or(false)
+            .is_some_and(|state| state.just_released)
     }
 
     /// Updates the mouse position and calculates movement delta.
@@ -119,7 +121,7 @@ impl Mouse {
 
     /// Processes a mouse button event.
     pub fn process_button(&mut self, button: MouseButton, pressed: bool) {
-        let state = self.buttons.entry(button).or_insert(ButtonState::default());
+        let state = self.buttons.entry(button).or_default();
 
         if pressed && !state.pressed {
             // Button was just pressed
@@ -140,7 +142,7 @@ impl Mouse {
         self.scroll_delta.1 += delta_y;
     }
 
-    /// Clears per-frame state (delta, scroll_delta, just_pressed, just_released).
+    /// Clears per-frame state (delta, `scroll_delta`, `just_pressed`, `just_released`).
     ///
     /// This should be called at the end of each frame to prepare for the next frame.
     pub fn clear_frame_state(&mut self) {

@@ -32,9 +32,9 @@ impl ReparentEntityCommand {
         old_parent: Option<Uuid>,
         new_parent: Option<Uuid>,
     ) -> Self {
-        let new_parent_desc = new_parent.map(|_| "another entity").unwrap_or("root");
+        let new_parent_desc = new_parent.map_or("root", |_| "another entity");
         Self {
-            description: format!("Reparent '{}' to {}", entity_name, new_parent_desc),
+            description: format!("Reparent '{entity_name}' to {new_parent_desc}"),
             target_entity_id: entity_id,
             old_parent,
             new_parent,
@@ -58,7 +58,7 @@ impl Command for ReparentEntityCommand {
                 true
             }
             Err(e) => {
-                log::warn!("Failed to reparent entity: {}", e);
+                log::warn!("Failed to reparent entity: {e}");
                 false
             }
         }
@@ -75,7 +75,7 @@ impl Command for ReparentEntityCommand {
                 true
             }
             Err(e) => {
-                log::warn!("Failed to undo reparent: {}", e);
+                log::warn!("Failed to undo reparent: {e}");
                 false
             }
         }
@@ -116,9 +116,9 @@ impl PasteEntitiesCommand {
     pub fn new(entities: Vec<EntityData>) -> Self {
         let count = entities.len();
         let description = if count == 1 {
-            format!("Paste 1 entity")
+            "Paste 1 entity".to_string()
         } else {
-            format!("Paste {} entities", count)
+            format!("Paste {count} entities")
         };
 
         Self {

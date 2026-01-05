@@ -39,7 +39,7 @@ impl TransformChangeCommand {
         new_scale: [f32; 3],
     ) -> Self {
         Self {
-            description: format!("Transform '{}'", entity_name),
+            description: format!("Transform '{entity_name}'"),
             target_entity_id: entity_id,
             old_position,
             old_rotation,

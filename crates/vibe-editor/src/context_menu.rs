@@ -10,9 +10,10 @@ use vibe_scene::EntityData;
 use vibe_ui::widgets::menu::MenuItem;
 
 /// Identifies which context menu is currently being displayed.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum ContextMenuKind {
     /// No context menu is open.
+    #[default]
     None,
     /// Context menu for the hierarchy panel.
     Hierarchy(HierarchyContextTarget),
@@ -20,12 +21,6 @@ pub enum ContextMenuKind {
     Viewport(ViewportContextTarget),
     /// Context menu for the asset browser.
     AssetBrowser(AssetBrowserContextTarget),
-}
-
-impl Default for ContextMenuKind {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// Target for hierarchy panel context menu.
@@ -85,7 +80,7 @@ impl ContextMenuState {
         self.position = position;
         self.kind = kind.clone();
         self.items = build_menu_items(&kind, !self.clipboard.is_empty());
-        log::debug!("Context menu opened at {:?} with kind {:?}", position, kind);
+        log::debug!("Context menu opened at {position:?} with kind {kind:?}");
     }
 
     /// Closes the context menu.
@@ -372,24 +367,21 @@ pub fn process_menu_action(item_id: &str, kind: &ContextMenuKind) -> Option<Cont
 
         // Asset browser actions
         action::ASSET_OPEN_EXPLORER => match kind {
-            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                Some(ContextMenuEvent::OpenInExplorer(path.clone()))
-            }
+            ContextMenuKind::AssetBrowser(
+                AssetBrowserContextTarget::Folder(path) | AssetBrowserContextTarget::File(path),
+            ) => Some(ContextMenuEvent::OpenInExplorer(path.clone())),
             _ => None,
         },
         action::ASSET_RENAME => match kind {
-            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                Some(ContextMenuEvent::RenameAsset(path.clone()))
-            }
+            ContextMenuKind::AssetBrowser(
+                AssetBrowserContextTarget::Folder(path) | AssetBrowserContextTarget::File(path),
+            ) => Some(ContextMenuEvent::RenameAsset(path.clone())),
             _ => None,
         },
         action::ASSET_DELETE => match kind {
-            ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::Folder(path))
-            | ContextMenuKind::AssetBrowser(AssetBrowserContextTarget::File(path)) => {
-                Some(ContextMenuEvent::DeleteAsset(path.clone()))
-            }
+            ContextMenuKind::AssetBrowser(
+                AssetBrowserContextTarget::Folder(path) | AssetBrowserContextTarget::File(path),
+            ) => Some(ContextMenuEvent::DeleteAsset(path.clone())),
             _ => None,
         },
         action::ASSET_REFRESH => Some(ContextMenuEvent::RefreshAssets),

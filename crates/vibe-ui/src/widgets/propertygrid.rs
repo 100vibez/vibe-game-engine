@@ -1,4 +1,4 @@
-//! PropertyGrid widget - displays a list of editable properties in label: value format.
+//! `PropertyGrid` widget - displays a list of editable properties in label: value format.
 
 use glam::Vec2;
 
@@ -26,20 +26,21 @@ pub enum PropertyValue {
 
 impl PropertyValue {
     /// Returns a display string for this value.
+    #[must_use]
     pub fn display_string(&self) -> String {
         match self {
             PropertyValue::Bool(b) => if *b { "true" } else { "false" }.to_string(),
             PropertyValue::Float(f) => {
                 // Normalize -0.0 to 0.0 for cleaner display
                 let display_val = if *f == 0.0 { 0.0 } else { *f };
-                format!("{:.3}", display_val)
+                format!("{display_val:.3}")
             }
             PropertyValue::Vec3(v) => {
                 // Normalize -0.0 to 0.0 for cleaner display
                 let v0 = if v[0] == 0.0 { 0.0 } else { v[0] };
                 let v1 = if v[1] == 0.0 { 0.0 } else { v[1] };
                 let v2 = if v[2] == 0.0 { 0.0 } else { v[2] };
-                format!("({:.2}, {:.2}, {:.2})", v0, v1, v2)
+                format!("({v0:.2}, {v1:.2}, {v2:.2})")
             }
             PropertyValue::String(s) => s.clone(),
             PropertyValue::Color(c) => {
@@ -77,6 +78,7 @@ impl Property {
     }
 
     /// Sets this property as read-only.
+    #[must_use]
     pub fn with_readonly(mut self, readonly: bool) -> Self {
         self.readonly = readonly;
         self
@@ -105,18 +107,21 @@ impl PropertySection {
     }
 
     /// Sets whether the section is initially expanded.
+    #[must_use]
     pub fn with_expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
         self
     }
 
     /// Adds a property to this section.
+    #[must_use]
     pub fn with_property(mut self, property: Property) -> Self {
         self.properties.push(property);
         self
     }
 
     /// Sets the properties for this section.
+    #[must_use]
     pub fn with_properties(mut self, properties: Vec<Property>) -> Self {
         self.properties = properties;
         self
@@ -185,6 +190,7 @@ pub struct PropertyGrid {
 
 impl PropertyGrid {
     /// Creates a new empty property grid.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("PropertyGrid").with_focusable(true),
@@ -203,66 +209,77 @@ impl PropertyGrid {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Adds a section to the property grid.
+    #[must_use]
     pub fn with_section(mut self, section: PropertySection) -> Self {
         self.sections.push(section);
         self
     }
 
     /// Sets all sections.
+    #[must_use]
     pub fn with_sections(mut self, sections: Vec<PropertySection>) -> Self {
         self.sections = sections;
         self
     }
 
     /// Sets the row height.
+    #[must_use]
     pub fn with_row_height(mut self, height: f32) -> Self {
         self.row_height = height;
         self
     }
 
     /// Sets the header height.
+    #[must_use]
     pub fn with_header_height(mut self, height: f32) -> Self {
         self.header_height = height;
         self
     }
 
     /// Sets the label column width ratio (0.0-1.0).
+    #[must_use]
     pub fn with_label_ratio(mut self, ratio: f32) -> Self {
         self.label_ratio = ratio.clamp(0.1, 0.9);
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Sets the header background color.
+    #[must_use]
     pub fn with_header_color(mut self, color: Color) -> Self {
         self.header_color = Some(color);
         self
     }
 
     /// Sets the selection color.
+    #[must_use]
     pub fn with_selection_color(mut self, color: Color) -> Self {
         self.selection_color = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Returns the currently selected property info (section name, property name).
+    #[must_use]
     pub fn selected(&self) -> Option<(&str, &str)> {
         self.selected.map(|(si, pi)| {
             let section = &self.sections[si];
@@ -287,11 +304,13 @@ impl PropertyGrid {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty()
     }
 
     /// Finds a property by section and property name.
+    #[must_use]
     pub fn find_property(&self, section: &str, name: &str) -> Option<&Property> {
         self.sections
             .iter()
@@ -381,8 +400,8 @@ impl PropertyGrid {
     }
 
     /// Finds which row is at the given Y position.
-    /// Returns (section_index, Some(property_index)) for a property row,
-    /// or (section_index, None) for a section header.
+    /// Returns (`section_index`, `Some(property_index)`) for a property row,
+    /// or (`section_index`, None) for a section header.
     fn row_at_y(&self, y: f32) -> Option<(usize, Option<usize>)> {
         let mut current_y = 0.0;
 
@@ -719,7 +738,7 @@ impl PropertyGrid {
 
             PropertyValue::Float(f) => {
                 ctx.text(
-                    &format!("{:.3}", f),
+                    format!("{f:.3}"),
                     Vec2::new(value_x, value_y),
                     font_size,
                     dimmed_color,
@@ -751,7 +770,7 @@ impl PropertyGrid {
                     let display_val = if *component == 0.0 { 0.0 } else { *component };
                     let val_x = comp_x + font_size * 0.8;
                     ctx.text(
-                        &format!("{:.1}", display_val),
+                        format!("{display_val:.1}"),
                         Vec2::new(val_x, value_y),
                         font_size * 0.9,
                         dimmed_color,

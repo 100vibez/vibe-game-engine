@@ -35,6 +35,24 @@
 //! ui.render(&mut render_pass);
 //! ```
 
+// UI code commonly uses these patterns that clippy warns about
+#![allow(
+    clippy::cast_precision_loss,         // layout math often involves int -> float
+    clippy::cast_possible_truncation,    // f64 -> f32 from taffy
+    clippy::cast_sign_loss,              // coordinates can be safely cast
+    clippy::cast_possible_wrap,          // screen size u32 -> i32 is safe
+    clippy::too_many_arguments,          // widget draw functions need many params
+    clippy::too_many_lines,              // complex widget methods are often long
+    clippy::similar_names,               // x, y, w, h, etc.
+    clippy::doc_markdown,                // taffy, wgpu, etc.
+    clippy::struct_excessive_bools,      // UI widgets often have many bool state flags
+    clippy::return_self_not_must_use,    // builder patterns in widgets
+    clippy::unused_self,                 // trait methods require &self even when not used
+    clippy::self_only_used_in_recursion, // recursive tree traversal methods
+    clippy::default_trait_access,        // Default::default() is fine for wgpu types
+    clippy::match_same_arms              // UI event handling often has similar arms
+)]
+
 pub mod context;
 pub mod draw;
 pub mod event;

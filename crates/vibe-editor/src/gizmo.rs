@@ -173,7 +173,7 @@ impl Default for GizmoUniform {
 const MAX_GIZMO_VERTICES: usize = 4096;
 
 /// Gizmo shader source.
-const GIZMO_SHADER: &str = r#"
+const GIZMO_SHADER: &str = r"
 struct GizmoUniform {
     view_proj: mat4x4<f32>,
     model: mat4x4<f32>,
@@ -203,7 +203,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return in.color;
 }
-"#;
+";
 
 /// Renderer for transform gizmos.
 pub struct GizmoRenderer {

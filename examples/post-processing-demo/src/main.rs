@@ -17,6 +17,8 @@
 //! - High-contrast black/white pillars (FXAA test)
 //! - Multiple colored lights for HDR demonstration
 
+#![allow(unused_must_use)]
+
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
@@ -59,7 +61,7 @@ fn create_postfx_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(12.0, 1.0, 12.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== BLOOM TEST: Emissive spheres =====
@@ -78,7 +80,7 @@ fn create_postfx_scene() -> SceneDocument {
         .spawn("Red Glow")
         .position(-2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(red_glow)
+        .material(&red_glow)
         .build();
 
     // Bright cyan emissive
@@ -94,7 +96,7 @@ fn create_postfx_scene() -> SceneDocument {
         .spawn("Cyan Glow")
         .position(2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(cyan_glow)
+        .material(&cyan_glow)
         .build();
 
     // White hot emissive (extremely bright, tests HDR clipping and bloom)
@@ -111,7 +113,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(0.0, 2.5, 0.0)
         .scale(0.5, 0.5, 0.5)
         .mesh_sphere()
-        .material(white_hot)
+        .material(&white_hot)
         .build();
 
     // ===== SSAO TEST: Corner geometry =====
@@ -129,7 +131,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(0.0, 2.0, -4.0)
         .scale(6.0, 4.0, 0.2)
         .mesh_cube()
-        .material(wall_material.clone())
+        .material(&wall_material.clone())
         .build();
 
     // Side wall (creates corner for ambient occlusion)
@@ -138,7 +140,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(-3.0, 2.0, -1.0)
         .scale(0.2, 4.0, 6.0)
         .mesh_cube()
-        .material(wall_material)
+        .material(&wall_material)
         .build();
 
     // Boxes in corner (SSAO will darken contact areas and crevices)
@@ -152,7 +154,7 @@ fn create_postfx_scene() -> SceneDocument {
         .spawn("Corner Box 1")
         .position(-2.5, 0.5, -3.5)
         .mesh_cube()
-        .material(box_material_1)
+        .material(&box_material_1)
         .build();
 
     let box_material_2 = Material {
@@ -166,7 +168,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(-2.0, 0.3, -2.8)
         .scale(0.6, 0.6, 0.6)
         .mesh_cube()
-        .material(box_material_2)
+        .material(&box_material_2)
         .build();
 
     // ===== FXAA TEST: High contrast edges =====
@@ -183,7 +185,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(3.0, 1.5, -2.0)
         .scale(0.15, 3.0, 0.15)
         .mesh_cube()
-        .material(black_material)
+        .material(&black_material)
         .build();
 
     let white_material = Material {
@@ -197,7 +199,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(3.3, 1.5, -2.0)
         .scale(0.15, 3.0, 0.15)
         .mesh_cube()
-        .material(white_material)
+        .material(&white_material)
         .build();
 
     // Additional contrast pillars for more visible FXAA effect
@@ -212,7 +214,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(3.6, 1.5, -2.0)
         .scale(0.15, 3.0, 0.15)
         .mesh_cube()
-        .material(dark_gray)
+        .material(&dark_gray)
         .build();
 
     let light_gray = Material {
@@ -226,7 +228,7 @@ fn create_postfx_scene() -> SceneDocument {
         .position(3.9, 1.5, -2.0)
         .scale(0.15, 3.0, 0.15)
         .mesh_cube()
-        .material(light_gray)
+        .material(&light_gray)
         .build();
 
     // ===== LIGHTS =====

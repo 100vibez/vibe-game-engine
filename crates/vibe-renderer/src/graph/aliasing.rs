@@ -320,13 +320,7 @@ impl<'a> AliasingOptimizer<'a> {
 
         // Sort textures by first use (earlier first) to get deterministic results
         let mut handles: Vec<_> = descs.keys().copied().collect();
-        handles.sort_by_key(|h| {
-            self.lifetimes
-                .texture_lifetimes
-                .get(h)
-                .map(|l| l.0)
-                .unwrap_or(0)
-        });
+        handles.sort_by_key(|h| self.lifetimes.texture_lifetimes.get(h).map_or(0, |l| l.0));
 
         for handle in handles {
             let desc = match descs.get(&handle) {
@@ -385,13 +379,7 @@ impl<'a> AliasingOptimizer<'a> {
 
         // Sort buffers by first use
         let mut handles: Vec<_> = descs.keys().copied().collect();
-        handles.sort_by_key(|h| {
-            self.lifetimes
-                .buffer_lifetimes
-                .get(h)
-                .map(|l| l.0)
-                .unwrap_or(0)
-        });
+        handles.sort_by_key(|h| self.lifetimes.buffer_lifetimes.get(h).map_or(0, |l| l.0));
 
         for handle in handles {
             let desc = match descs.get(&handle) {
@@ -407,14 +395,13 @@ impl<'a> AliasingOptimizer<'a> {
             // Try to find an existing slot
             let mut found_slot = None;
             for (slot_idx, (slot_first, slot_last)) in slot_lifetimes.iter().enumerate() {
-                if lifetime.0 > *slot_last || lifetime.1 < *slot_first {
-                    if self
+                if (lifetime.0 > *slot_last || lifetime.1 < *slot_first)
+                    && self
                         .buffer_compat
                         .are_compatible(&slot_descs[slot_idx], desc)
-                    {
-                        found_slot = Some(slot_idx);
-                        break;
-                    }
+                {
+                    found_slot = Some(slot_idx);
+                    break;
                 }
             }
 

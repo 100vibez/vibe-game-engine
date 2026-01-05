@@ -1,6 +1,6 @@
-//! DockContainer widget - a flexible docking panel system.
+//! `DockContainer` widget - a flexible docking panel system.
 //!
-//! DockContainer manages a binary tree of panels that can be split, tabbed,
+//! `DockContainer` manages a binary tree of panels that can be split, tabbed,
 //! and rearranged. It provides a flexible workspace layout system commonly
 //! used in editors and IDEs.
 //!
@@ -70,18 +70,20 @@ pub enum DockSplitDirection {
 
 impl DockSplitDirection {
     /// Returns true if this is a horizontal split.
+    #[must_use]
     pub fn is_horizontal(&self) -> bool {
         matches!(self, DockSplitDirection::Horizontal)
     }
 
     /// Returns true if this is a vertical split.
+    #[must_use]
     pub fn is_vertical(&self) -> bool {
         matches!(self, DockSplitDirection::Vertical)
     }
 }
 
 /// A node in the dock layout tree.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum DockNode {
     /// Split into two children.
     Split {
@@ -107,6 +109,7 @@ pub enum DockNode {
         panel: PanelId,
     },
     /// Empty placeholder.
+    #[default]
     Empty,
 }
 
@@ -119,6 +122,7 @@ impl DockNode {
     }
 
     /// Creates a new stack node with multiple panels.
+    #[must_use]
     pub fn stack(panels: Vec<PanelId>) -> Self {
         DockNode::Stack {
             active_index: 0,
@@ -127,6 +131,7 @@ impl DockNode {
     }
 
     /// Creates a new horizontal split node.
+    #[must_use]
     pub fn horizontal_split(first: DockNode, second: DockNode, ratio: f32) -> Self {
         DockNode::Split {
             direction: DockSplitDirection::Horizontal,
@@ -137,6 +142,7 @@ impl DockNode {
     }
 
     /// Creates a new vertical split node.
+    #[must_use]
     pub fn vertical_split(first: DockNode, second: DockNode, ratio: f32) -> Self {
         DockNode::Split {
             direction: DockSplitDirection::Vertical,
@@ -147,26 +153,31 @@ impl DockNode {
     }
 
     /// Returns true if this node is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         matches!(self, DockNode::Empty)
     }
 
     /// Returns true if this node is a leaf.
+    #[must_use]
     pub fn is_leaf(&self) -> bool {
         matches!(self, DockNode::Leaf { .. })
     }
 
     /// Returns true if this node is a split.
+    #[must_use]
     pub fn is_split(&self) -> bool {
         matches!(self, DockNode::Split { .. })
     }
 
     /// Returns true if this node is a stack.
+    #[must_use]
     pub fn is_stack(&self) -> bool {
         matches!(self, DockNode::Stack { .. })
     }
 
     /// Returns all panel IDs in this subtree.
+    #[must_use]
     pub fn panel_ids(&self) -> Vec<PanelId> {
         match self {
             DockNode::Split { first, second, .. } => {
@@ -181,6 +192,7 @@ impl DockNode {
     }
 
     /// Returns the number of panels in this subtree.
+    #[must_use]
     pub fn panel_count(&self) -> usize {
         match self {
             DockNode::Split { first, second, .. } => first.panel_count() + second.panel_count(),
@@ -191,6 +203,7 @@ impl DockNode {
     }
 
     /// Finds a panel by ID and returns a reference to the containing node.
+    #[must_use]
     pub fn find_panel(&self, panel_id: &str) -> Option<&DockNode> {
         match self {
             DockNode::Split { first, second, .. } => first
@@ -268,12 +281,6 @@ impl DockNode {
     }
 }
 
-impl Default for DockNode {
-    fn default() -> Self {
-        DockNode::Empty
-    }
-}
-
 /// A floating (undocked) panel.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FloatingPanel {
@@ -298,6 +305,7 @@ pub struct FloatingBounds {
 
 impl FloatingBounds {
     /// Creates new floating bounds.
+    #[must_use]
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             x,
@@ -308,6 +316,7 @@ impl FloatingBounds {
     }
 
     /// Converts to a Rect.
+    #[must_use]
     pub fn to_rect(&self) -> Rect {
         Rect::new(self.x, self.y, self.width, self.height)
     }
@@ -324,6 +333,7 @@ pub struct DockLayout {
 
 impl DockLayout {
     /// Creates a new empty layout.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             root: DockNode::Empty,
@@ -340,6 +350,7 @@ impl DockLayout {
     }
 
     /// Returns all panel IDs in the layout.
+    #[must_use]
     pub fn all_panels(&self) -> Vec<PanelId> {
         let mut ids = self.root.panel_ids();
         ids.extend(self.floating.iter().map(|f| f.panel.clone()));
@@ -412,7 +423,7 @@ struct SplitterId {
 
 /// A flexible docking panel container widget.
 ///
-/// DockContainer renders a binary tree layout of panels that can be:
+/// `DockContainer` renders a binary tree layout of panels that can be:
 /// - Split horizontally or vertically
 /// - Grouped into tabs
 /// - Rearranged via drag-and-drop (future)
@@ -487,6 +498,7 @@ pub struct DockContainer {
 
 impl DockContainer {
     /// Creates a new dock container with an empty layout.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("DockContainer"),
@@ -507,6 +519,7 @@ impl DockContainer {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout_style(mut self, style: LayoutStyle) -> Self {
         self.base.layout = style;
         self
@@ -519,30 +532,35 @@ impl DockContainer {
     }
 
     /// Sets the dock layout.
+    #[must_use]
     pub fn with_dock_layout(mut self, layout: DockLayout) -> Self {
         self.layout = layout;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the splitter color.
+    #[must_use]
     pub fn with_splitter_color(mut self, color: Color) -> Self {
         self.splitter_color = Some(color);
         self
     }
 
     /// Sets the splitter hover color.
+    #[must_use]
     pub fn with_splitter_hover_color(mut self, color: Color) -> Self {
         self.splitter_hover_color = Some(color);
         self
     }
 
     /// Returns a reference to the current layout.
+    #[must_use]
     pub fn dock_layout(&self) -> &DockLayout {
         &self.layout
     }
@@ -579,11 +597,13 @@ impl DockContainer {
     }
 
     /// Returns the widget handle for a panel ID.
+    #[must_use]
     pub fn panel_widget(&self, panel_id: &str) -> Option<WidgetHandle> {
         self.panel_widgets.get(panel_id).copied()
     }
 
     /// Returns the computed bounds for a panel.
+    #[must_use]
     pub fn panel_bounds(&self, panel_id: &str) -> Option<Rect> {
         // Find the path to this panel
         let path = self.find_panel_path(&self.layout.root, panel_id, vec![])?;
@@ -866,8 +886,7 @@ impl DockContainer {
             let parent_path: Vec<bool> = path.clone();
             self.node_layouts
                 .get(&parent_path)
-                .map(|nl| nl.rect)
-                .unwrap_or(self.base.rect)
+                .map_or(self.base.rect, |nl| nl.rect)
         };
 
         // Calculate new ratio based on mouse position
@@ -898,10 +917,10 @@ impl DockContainer {
     }
 
     /// Draws the layout tree recursively.
+    #[allow(clippy::needless_pass_by_value)] // path is cloned for child recursion
     fn draw_node(&self, ctx: &mut DrawContext, node: &DockNode, path: Vec<bool>) {
-        let layout = match self.node_layouts.get(&path) {
-            Some(l) => l,
-            None => return,
+        let Some(layout) = self.node_layouts.get(&path) else {
+            return;
         };
 
         match node {

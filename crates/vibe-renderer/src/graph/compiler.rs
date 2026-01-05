@@ -158,9 +158,9 @@ pub struct ResourceAllocations {
 /// memory aliasing between non-overlapping resources.
 #[derive(Debug, Default, Clone)]
 pub struct ResourceLifetimes {
-    /// Texture lifetimes: (first_use_pass, last_use_pass).
+    /// Texture lifetimes: (`first_use_pass`, `last_use_pass`).
     pub texture_lifetimes: HashMap<TextureHandle, (usize, usize)>,
-    /// Buffer lifetimes: (first_use_pass, last_use_pass).
+    /// Buffer lifetimes: (`first_use_pass`, `last_use_pass`).
     pub buffer_lifetimes: HashMap<BufferHandle, (usize, usize)>,
 }
 
@@ -283,7 +283,7 @@ impl DependencyGraph {
                             pass_names
                                 .get(i)
                                 .cloned()
-                                .unwrap_or_else(|| format!("Pass {}", i)),
+                                .unwrap_or_else(|| format!("Pass {i}")),
                         )
                     } else {
                         None

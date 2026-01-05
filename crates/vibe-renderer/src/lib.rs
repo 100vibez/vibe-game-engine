@@ -19,6 +19,29 @@
 //! For advanced use cases, direct wgpu access is available through:
 //! - [`RenderContext`] - Direct wgpu state access
 
+// Graphics/rendering code commonly uses these patterns that clippy warns about
+#![allow(
+    clippy::cast_precision_loss,            // u32/i32 -> f32 is standard in graphics
+    clippy::cast_possible_truncation,       // f64 -> f32 is intentional
+    clippy::cast_sign_loss,                 // signed to unsigned for indices
+    clippy::similar_names,                  // x, y, z, w, u, v are fine
+    clippy::many_single_char_names,         // math variables
+    clippy::too_many_arguments,             // GPU pipeline setup often needs many params
+    clippy::unreadable_literal,             // hex colors and magic numbers
+    clippy::doc_markdown,                   // wgpu, WebGPU, etc. don't need backticks
+    clippy::float_cmp,                      // comparing to 0.0, 1.0 is intentional in graphics
+    clippy::redundant_closure,              // closures improve readability for map operations
+    clippy::redundant_closure_for_method_calls,
+    clippy::uninlined_format_args,          // format!("{}", x) is clearer than format!("{x}")
+    clippy::needless_pass_by_value,         // trait impls often require pass by value
+    clippy::too_many_lines,                 // rendering functions are complex
+    clippy::missing_panics_doc,             // internal panics are documented via expect()
+    clippy::struct_excessive_bools,         // pipeline state flags
+    clippy::field_reassign_with_default,    // builder-style initialization
+    clippy::missing_errors_doc,             // error types are self-explanatory
+    clippy::must_use_candidate              // not all returns need #[must_use]
+)]
+
 // Module declarations
 mod bloom;
 mod brdf_lut;
@@ -182,6 +205,7 @@ pub struct Renderer;
 
 impl Renderer {
     /// Creates a new renderer instance.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }

@@ -11,6 +11,8 @@
 //!
 //! Look for subtle shadows where objects meet the ground!
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
 
@@ -52,7 +54,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(15.0, 1.0, 15.0)
-        .material(ground)
+        .material(&ground)
         .build();
 
     // ===== SPHERES ON GROUND (classic contact shadow test) =====
@@ -67,11 +69,11 @@ fn create_contact_shadows_scene() -> SceneDocument {
 
     for i in -2..=2 {
         scene
-            .spawn(&format!("Ground Sphere {}", i + 3))
+            .spawn(format!("Ground Sphere {}", i + 3))
             .position(i as f32 * 2.0, 0.5, -2.0)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
-            .material(red_sphere.clone())
+            .material(&red_sphere.clone())
             .build();
     }
 
@@ -90,7 +92,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .spawn("Stack Base")
         .position(-3.0, 0.5, 1.0)
         .mesh_cube()
-        .material(blue_cube.clone())
+        .material(&blue_cube.clone())
         .build();
 
     // Middle cube (slightly offset to show contact point)
@@ -99,7 +101,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(-2.8, 1.5, 1.1)
         .scale(0.8, 0.8, 0.8)
         .mesh_cube()
-        .material(blue_cube.clone())
+        .material(&blue_cube.clone())
         .build();
 
     // Top cube (more offset)
@@ -108,7 +110,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(-2.6, 2.3, 1.2)
         .scale(0.6, 0.6, 0.6)
         .mesh_cube()
-        .material(blue_cube)
+        .material(&blue_cube)
         .build();
 
     // ===== SMALL OBJECTS (fine detail test) =====
@@ -124,11 +126,11 @@ fn create_contact_shadows_scene() -> SceneDocument {
     for i in 0..5 {
         for j in 0..3 {
             scene
-                .spawn(&format!("Tiny {}_{}", i, j))
+                .spawn(format!("Tiny {i}_{j}"))
                 .position(1.0 + i as f32 * 0.4, 0.1, 1.0 + j as f32 * 0.4)
                 .scale(0.15, 0.15, 0.15)
                 .mesh_sphere()
-                .material(gold.clone())
+                .material(&gold.clone())
                 .build();
         }
     }
@@ -149,7 +151,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(3.0, 0.6, -1.0)
         .scale(0.5, 0.5, 0.5)
         .mesh_sphere()
-        .material(green.clone())
+        .material(&green.clone())
         .build();
 
     // Object at 0.3m above ground (medium contact shadow)
@@ -158,7 +160,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(4.0, 0.8, -1.0)
         .scale(0.5, 0.5, 0.5)
         .mesh_sphere()
-        .material(green.clone())
+        .material(&green.clone())
         .build();
 
     // Object at 0.5m above ground (edge of contact shadow range)
@@ -167,7 +169,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(5.0, 1.0, -1.0)
         .scale(0.5, 0.5, 0.5)
         .mesh_sphere()
-        .material(green)
+        .material(&green)
         .build();
 
     // ===== WALL WITH OBJECTS (corner shadows) =====
@@ -184,7 +186,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(0.0, 1.5, -4.0)
         .scale(8.0, 3.0, 0.2)
         .mesh_cube()
-        .material(wall)
+        .material(&wall)
         .build();
 
     // Sphere against wall (shows contact shadow on vertical surface)
@@ -198,7 +200,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .spawn("Wall Sphere")
         .position(0.0, 1.0, -3.4)
         .mesh_sphere()
-        .material(orange)
+        .material(&orange)
         .build();
 
     // ===== CORNER PIECE =====
@@ -216,7 +218,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(4.5, 0.25, 2.0)
         .scale(2.0, 0.5, 1.0)
         .mesh_cube()
-        .material(corner_mat.clone())
+        .material(&corner_mat.clone())
         .build();
 
     // Vertical part of L
@@ -225,7 +227,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(5.25, 0.75, 2.0)
         .scale(0.5, 1.0, 1.0)
         .mesh_cube()
-        .material(corner_mat)
+        .material(&corner_mat)
         .build();
 
     // Small sphere in the corner (to demonstrate crevice shadows)
@@ -240,7 +242,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
         .position(4.7, 0.65, 2.0)
         .scale(0.3, 0.3, 0.3)
         .mesh_sphere()
-        .material(cyan)
+        .material(&cyan)
         .build();
 
     // ===== LIGHTING SETUP =====

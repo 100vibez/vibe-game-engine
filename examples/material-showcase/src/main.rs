@@ -25,6 +25,8 @@
 //! - Fill directional light (cool light from opposite side)
 //! - Subtle blue-tinted ambient light
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
 
@@ -66,7 +68,7 @@ fn create_material_showcase() -> SceneDocument {
         .spawn_plane()
         .position(0.0, -0.5, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== METALLIC/ROUGHNESS MATRIX =====
@@ -75,11 +77,7 @@ fn create_material_showcase() -> SceneDocument {
     let spacing = 1.4;
     let offset = (grid_size as f32 - 1.0) * spacing / 2.0;
 
-    log::info!(
-        "Creating {}x{} metallic/roughness matrix...",
-        grid_size,
-        grid_size
-    );
+    log::info!("Creating {grid_size}x{grid_size} metallic/roughness matrix...");
 
     for row in 0..grid_size {
         for col in 0..grid_size {
@@ -90,11 +88,11 @@ fn create_material_showcase() -> SceneDocument {
             let z = row as f32 * spacing - offset - 2.0;
 
             scene
-                .spawn(&format!("M{:.1}_R{:.1}", metallic, roughness))
+                .spawn(format!("M{metallic:.1}_R{roughness:.1}"))
                 .position(x, 0.0, z)
                 .uniform_scale(0.5)
                 .mesh_sphere()
-                .material(Material {
+                .material(&Material {
                     base_color: Vec4::new(0.9, 0.9, 0.9, 1.0),
                     metallic,
                     roughness,
@@ -128,7 +126,7 @@ fn create_material_showcase() -> SceneDocument {
             .position(x, 0.0, 5.0)
             .uniform_scale(0.5)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: *metallic,
                 roughness: *roughness,
@@ -166,7 +164,7 @@ fn create_material_showcase() -> SceneDocument {
             .position(x, 0.0, 7.0)
             .uniform_scale(0.5)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: *metallic,
                 roughness: *roughness,
@@ -194,7 +192,7 @@ fn create_material_showcase() -> SceneDocument {
             .position(x, 0.0, 9.0)
             .uniform_scale(0.4)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.1, 0.1, 0.1, 1.0),
                 emissive: *emissive,
                 emissive_intensity: 2.0,

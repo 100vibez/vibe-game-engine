@@ -10,6 +10,16 @@
 //! - Async asset loading
 //! - Asset caching and hot-reloading
 
+// Asset loading code commonly uses these patterns
+#![allow(
+    clippy::float_cmp,                      // comparing to 0.0/1.0 for defaults
+    clippy::cast_possible_truncation,       // size conversions for images
+    clippy::cast_precision_loss,            // dimension calculations
+    clippy::missing_errors_doc,             // error types are self-explanatory
+    clippy::missing_panics_doc,             // internal panics documented via expect()
+    clippy::must_use_candidate              // not all returns need #[must_use]
+)]
+
 // Module declarations
 pub mod equirect;
 pub mod gltf_loader;
@@ -44,6 +54,7 @@ pub struct AssetManager;
 
 impl AssetManager {
     /// Creates a new asset manager instance.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }

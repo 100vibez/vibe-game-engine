@@ -5,14 +5,12 @@
 //!
 //! # Module Structure
 //!
-//! - `types` - Core types (AssetType, AssetFilter, AssetEntry, events)
-//! - `browser` - AssetBrowser widget implementation
+//! - `types` - Core types (`AssetType`, `AssetFilter`, `AssetEntry`, events)
+//! - `browser` - `AssetBrowser` widget implementation
 
 mod browser;
 mod types;
 
 // Re-export all public types
 pub use browser::AssetBrowser;
-pub use types::{
-    AssetBrowserEvent, AssetDragState, AssetEntry, AssetFilter, AssetType, FlatAssetEntry,
-};
+pub use types::{AssetBrowserEvent, AssetType};

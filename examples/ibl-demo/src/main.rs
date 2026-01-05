@@ -17,6 +17,8 @@
 //! - Back row: 5 spheres with varying metallic values (0.0 to 1.0)
 //! - Sides: Gold, copper, and chrome spheres demonstrating colored metals
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{AmbientLight, Material, Skybox};
 
@@ -62,7 +64,7 @@ fn create_ibl_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(15.0, 1.0, 15.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== ROUGHNESS ROW (front) =====
@@ -73,10 +75,10 @@ fn create_ibl_scene() -> SceneDocument {
         let x = (i as f32 - 2.0) * 1.5;
 
         scene
-            .spawn(&format!("Metal Roughness {}", i))
+            .spawn(format!("Metal Roughness {i}"))
             .position(x, 1.0, 2.0)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.95, 0.93, 0.88, 1.0), // Silver
                 metallic: 1.0,
                 roughness,
@@ -93,10 +95,10 @@ fn create_ibl_scene() -> SceneDocument {
         let x = (i as f32 - 2.0) * 1.5;
 
         scene
-            .spawn(&format!("Metallic {}", i))
+            .spawn(format!("Metallic {i}"))
             .position(x, 1.0, -1.0)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.8, 0.1, 0.1, 1.0), // Red
                 metallic,
                 roughness: 0.3,
@@ -112,7 +114,7 @@ fn create_ibl_scene() -> SceneDocument {
         .spawn("Gold Sphere")
         .position(-4.0, 1.0, 0.5)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 0.84, 0.0, 1.0),
             metallic: 1.0,
             roughness: 0.1,
@@ -125,7 +127,7 @@ fn create_ibl_scene() -> SceneDocument {
         .spawn("Copper Sphere")
         .position(4.0, 1.0, 0.5)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.64, 0.54, 1.0),
             metallic: 1.0,
             roughness: 0.2,
@@ -138,7 +140,7 @@ fn create_ibl_scene() -> SceneDocument {
         .spawn("Chrome Sphere")
         .position(0.0, 2.5, 0.5)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.95, 0.95, 1.0),
             metallic: 1.0,
             roughness: 0.0, // Perfect mirror

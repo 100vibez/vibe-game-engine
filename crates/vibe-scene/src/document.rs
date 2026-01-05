@@ -178,6 +178,7 @@ impl SceneDocument {
     }
 
     /// Gets an entity by ID.
+    #[must_use]
     pub fn get_entity(&self, id: Uuid) -> Option<&EntityData> {
         self.entities.iter().find(|e| e.id == id)
     }
@@ -188,6 +189,7 @@ impl SceneDocument {
     }
 
     /// Finds an entity by name.
+    #[must_use]
     pub fn find_entity_by_name(&self, name: &str) -> Option<&EntityData> {
         self.entities.iter().find(|e| e.name == name)
     }
@@ -239,11 +241,13 @@ impl SceneDocument {
     }
 
     /// Returns the total number of entities in the scene.
+    #[must_use]
     pub fn entity_count(&self) -> usize {
         self.entities.len()
     }
 
     /// Checks if the scene is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entities.is_empty()
     }

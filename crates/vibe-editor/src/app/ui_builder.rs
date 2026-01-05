@@ -51,7 +51,7 @@ impl EditorApp {
     ///
     /// This creates the entire UI structure including:
     /// - Top toolbar with file operations, tool buttons, and play controls
-    /// - DockContainer with hierarchy, assets, viewport, console, inspector panels
+    /// - `DockContainer` with hierarchy, assets, viewport, console, inspector panels
     /// - Bottom status bar
     pub(crate) fn build_ui(&mut self) {
         let colors = EditorColors::new();
@@ -613,28 +613,24 @@ impl EditorApp {
 
         // File menu
         let file_menu = Menu::new().with_items(vec![
-            MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
-            MenuItem::action_with_shortcut("file.open", "Open...", format!("{}+O", cmd)),
+            MenuItem::action_with_shortcut("file.new", "New Scene", format!("{cmd}+N")),
+            MenuItem::action_with_shortcut("file.open", "Open...", format!("{cmd}+O")),
             MenuItem::submenu(
                 "file.recent",
                 "Open Recent",
                 self.build_recent_files_menu_items(),
             ),
             MenuItem::separator(),
-            MenuItem::action_with_shortcut("file.save", "Save", format!("{}+S", cmd)),
-            MenuItem::action_with_shortcut(
-                "file.save_as",
-                "Save As...",
-                format!("{}+Shift+S", cmd),
-            ),
+            MenuItem::action_with_shortcut("file.save", "Save", format!("{cmd}+S")),
+            MenuItem::action_with_shortcut("file.save_as", "Save As...", format!("{cmd}+Shift+S")),
             MenuItem::separator(),
             MenuItem::action("file.exit", "Exit"),
         ]);
 
         // Edit menu
         let edit_menu = Menu::new().with_items(vec![
-            MenuItem::action_with_shortcut("edit.undo", "Undo", format!("{}+Z", cmd)),
-            MenuItem::action_with_shortcut("edit.redo", "Redo", format!("{}+Y", cmd)),
+            MenuItem::action_with_shortcut("edit.undo", "Undo", format!("{cmd}+Z")),
+            MenuItem::action_with_shortcut("edit.redo", "Redo", format!("{cmd}+Y")),
             MenuItem::separator(),
             MenuItem::submenu(
                 "edit.create",
@@ -647,12 +643,12 @@ impl EditorApp {
                 ],
             ),
             MenuItem::separator(),
-            MenuItem::action_with_shortcut("edit.copy", "Copy", format!("{}+C", cmd)),
-            MenuItem::action_with_shortcut("edit.paste", "Paste", format!("{}+V", cmd)),
-            MenuItem::action_with_shortcut("edit.duplicate", "Duplicate", format!("{}+D", cmd)),
+            MenuItem::action_with_shortcut("edit.copy", "Copy", format!("{cmd}+C")),
+            MenuItem::action_with_shortcut("edit.paste", "Paste", format!("{cmd}+V")),
+            MenuItem::action_with_shortcut("edit.duplicate", "Duplicate", format!("{cmd}+D")),
             MenuItem::action_with_shortcut("edit.delete", "Delete", "Del"),
             MenuItem::separator(),
-            MenuItem::action_with_shortcut("edit.select_all", "Select All", format!("{}+A", cmd)),
+            MenuItem::action_with_shortcut("edit.select_all", "Select All", format!("{cmd}+A")),
         ]);
 
         // Window menu with layout presets
@@ -696,10 +692,10 @@ impl EditorApp {
             )
     }
 
-    /// Rebuilds the dock layout from the current LayoutManager state.
+    /// Rebuilds the dock layout from the current `LayoutManager` state.
     ///
     /// This is called when a layout preset is applied or the layout is reset.
-    /// It updates the DockContainer's layout without rebuilding the entire UI.
+    /// It updates the `DockContainer`'s layout without rebuilding the entire UI.
     pub(crate) fn rebuild_dock_layout(&mut self) {
         if let Some(dock_handle) = self.dock_container {
             if let Some(dock_container) = self.ui.get_mut::<DockContainer>(dock_handle) {
@@ -730,13 +726,13 @@ impl EditorApp {
         }
 
         if let Err(e) = self.preferences.save() {
-            log::error!("Failed to save layout preferences: {}", e);
+            log::error!("Failed to save layout preferences: {e}");
         } else {
             log::debug!("Layout preferences saved");
         }
     }
 
-    /// Syncs the DockContainer's layout back to the LayoutManager.
+    /// Syncs the `DockContainer`'s layout back to the `LayoutManager`.
     ///
     /// This should be called before saving preferences to capture any
     /// changes made by dragging splitters.
@@ -769,11 +765,11 @@ impl EditorApp {
             .iter()
             .enumerate()
             .map(|(i, path)| {
-                let display_name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| path.to_string_lossy().to_string());
-                MenuItem::action(&format!("file.recent.{}", i), &display_name)
+                let display_name = path.file_name().map_or_else(
+                    || path.to_string_lossy().to_string(),
+                    |n| n.to_string_lossy().to_string(),
+                );
+                MenuItem::action(format!("file.recent.{i}"), &display_name)
             })
             .collect()
     }

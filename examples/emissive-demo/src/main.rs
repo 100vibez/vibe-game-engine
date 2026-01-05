@@ -13,6 +13,8 @@
 //! - Color spectrum with rainbow emissive colors
 //! - Contrast between emissive and non-emissive objects
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
 
@@ -54,7 +56,7 @@ fn create_emissive_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== BACK WALL =====
@@ -71,7 +73,7 @@ fn create_emissive_scene() -> SceneDocument {
         .rotation_degrees(90.0, 0.0, 0.0)
         .scale(20.0, 1.0, 10.0)
         .mesh_plane()
-        .material(wall_material)
+        .material(&wall_material)
         .build();
 
     // ===== NEON SIGNS (Flat emissive planes) =====
@@ -92,7 +94,7 @@ fn create_emissive_scene() -> SceneDocument {
         .rotation_degrees(0.0, 0.0, -25.0)
         .scale(0.15, 1.2, 0.05)
         .mesh_cube()
-        .material(neon_pink.clone())
+        .material(&neon_pink.clone())
         .build();
 
     // V - right stroke
@@ -102,7 +104,7 @@ fn create_emissive_scene() -> SceneDocument {
         .rotation_degrees(0.0, 0.0, 25.0)
         .scale(0.15, 1.2, 0.05)
         .mesh_cube()
-        .material(neon_pink.clone())
+        .material(&neon_pink.clone())
         .build();
 
     // "I" - vertical bar
@@ -119,7 +121,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-3.0, 4.0, -5.0)
         .scale(0.15, 1.2, 0.05)
         .mesh_cube()
-        .material(neon_cyan.clone())
+        .material(&neon_cyan.clone())
         .build();
 
     // "B" - using cubes (simplified)
@@ -138,7 +140,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-1.5, 4.0, -5.0)
         .scale(0.15, 1.2, 0.05)
         .mesh_cube()
-        .material(neon_yellow.clone())
+        .material(&neon_yellow.clone())
         .build();
 
     // B - top horizontal
@@ -147,7 +149,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-0.9, 4.9, -5.0)
         .scale(0.6, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_yellow.clone())
+        .material(&neon_yellow.clone())
         .build();
 
     // B - middle horizontal
@@ -156,7 +158,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-0.9, 4.0, -5.0)
         .scale(0.6, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_yellow.clone())
+        .material(&neon_yellow.clone())
         .build();
 
     // B - bottom horizontal
@@ -165,7 +167,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-0.9, 3.1, -5.0)
         .scale(0.6, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_yellow.clone())
+        .material(&neon_yellow.clone())
         .build();
 
     // "E" - using cubes
@@ -184,7 +186,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(0.8, 4.0, -5.0)
         .scale(0.15, 1.2, 0.05)
         .mesh_cube()
-        .material(neon_green.clone())
+        .material(&neon_green.clone())
         .build();
 
     // E - top horizontal
@@ -193,7 +195,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(1.4, 4.9, -5.0)
         .scale(0.6, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_green.clone())
+        .material(&neon_green.clone())
         .build();
 
     // E - middle horizontal
@@ -202,7 +204,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(1.3, 4.0, -5.0)
         .scale(0.5, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_green.clone())
+        .material(&neon_green.clone())
         .build();
 
     // E - bottom horizontal
@@ -211,7 +213,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(1.4, 3.1, -5.0)
         .scale(0.6, 0.15, 0.05)
         .mesh_cube()
-        .material(neon_green)
+        .material(&neon_green)
         .build();
 
     // ===== GLOWING ORBS (varying intensities) =====
@@ -240,7 +242,7 @@ fn create_emissive_scene() -> SceneDocument {
             .position(x, y, z)
             .uniform_scale(0.4)
             .mesh_sphere()
-            .material(orb_material)
+            .material(&orb_material)
             .build();
     }
 
@@ -266,7 +268,7 @@ fn create_emissive_scene() -> SceneDocument {
             .position(*x, *y, *z)
             .uniform_scale(0.2)
             .mesh_sphere()
-            .material(bulb_warm.clone())
+            .material(&bulb_warm.clone())
             .build();
 
         // Add a dark "wire" above each bulb
@@ -281,7 +283,7 @@ fn create_emissive_scene() -> SceneDocument {
             .position(*x, *y + 0.5, *z)
             .scale(0.02, 0.5, 0.02)
             .mesh_cube()
-            .material(wire_material)
+            .material(&wire_material)
             .build();
     }
 
@@ -300,7 +302,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(5.0, 0.02, -2.0)
         .scale(2.5, 1.0, 2.5)
         .mesh_plane()
-        .material(lava_material)
+        .material(&lava_material)
         .build();
 
     // Lava pool border (dark rock)
@@ -326,7 +328,7 @@ fn create_emissive_scene() -> SceneDocument {
             .position(*x, *y, *z)
             .scale(*sx, *sy, *sz)
             .mesh_cube()
-            .material(rock_material.clone())
+            .material(&rock_material.clone())
             .build();
     }
 
@@ -345,7 +347,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-5.0, 1.5, -2.0)
         .uniform_scale(0.6)
         .mesh_sphere()
-        .material(energy_core_material)
+        .material(&energy_core_material)
         .build();
 
     // Energy core containment rings (non-emissive metal)
@@ -362,7 +364,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-5.0, 1.5, -2.0)
         .scale(1.0, 0.05, 1.0)
         .mesh_cylinder(1.0, 0.1)
-        .material(containment_material.clone())
+        .material(&containment_material.clone())
         .build();
 
     // Vertical ring (rotated)
@@ -372,7 +374,7 @@ fn create_emissive_scene() -> SceneDocument {
         .rotation_degrees(90.0, 0.0, 0.0)
         .scale(1.0, 0.05, 1.0)
         .mesh_cylinder(1.0, 0.1)
-        .material(containment_material)
+        .material(&containment_material)
         .build();
 
     // ===== COLOR SPECTRUM =====
@@ -407,7 +409,7 @@ fn create_emissive_scene() -> SceneDocument {
             .position(start_x + (i as f32) * spacing, 0.5, 5.0)
             .uniform_scale(0.35)
             .mesh_sphere()
-            .material(spectrum_material)
+            .material(&spectrum_material)
             .build();
     }
 
@@ -426,7 +428,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(0.0, 1.0, -2.0)
         .uniform_scale(0.8)
         .mesh_sphere()
-        .material(white_diffuse)
+        .material(&white_diffuse)
         .build();
 
     // Reflective chrome sphere (to reflect emissive objects)
@@ -441,7 +443,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(2.0, 0.7, -1.0)
         .uniform_scale(0.5)
         .mesh_sphere()
-        .material(chrome)
+        .material(&chrome)
         .build();
 
     // Matte black pedestal (absorbs light, shows emissive contrast)
@@ -456,7 +458,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-5.0, 0.5, -2.0)
         .scale(1.5, 1.0, 1.5)
         .mesh_cube()
-        .material(matte_black)
+        .material(&matte_black)
         .build();
 
     // ===== PULSING EFFECT READY SPHERES =====
@@ -476,7 +478,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-3.0, 0.5, -4.0)
         .uniform_scale(0.4)
         .mesh_sphere()
-        .material(subtle_glow)
+        .material(&subtle_glow)
         .build();
 
     // Medium glow
@@ -493,7 +495,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(-1.0, 0.5, -4.0)
         .uniform_scale(0.4)
         .mesh_sphere()
-        .material(medium_glow)
+        .material(&medium_glow)
         .build();
 
     // Intense bloom
@@ -510,7 +512,7 @@ fn create_emissive_scene() -> SceneDocument {
         .position(1.0, 0.5, -4.0)
         .uniform_scale(0.4)
         .mesh_sphere()
-        .material(intense_bloom)
+        .material(&intense_bloom)
         .build();
 
     // ===== MINIMAL AMBIENT LIGHT =====

@@ -15,6 +15,7 @@ impl MeshData {
     ///
     /// Tangent vectors are calculated to be perpendicular to the normal
     /// and aligned with the UV.x direction for each face.
+    #[must_use]
     pub fn cube() -> Self {
         // Define positions for cube corners
         let positions = [
@@ -214,6 +215,7 @@ impl MeshData {
     ///
     /// Tangent is aligned with +X direction (UV.x direction).
     /// Bitangent is aligned with +Z direction (UV.y direction).
+    #[must_use]
     pub fn plane() -> Self {
         // For a plane with normal +Y, tangent should be +X (aligned with UV.x)
         // Bitangent = cross(normal, tangent) * handedness = cross(+Y, +X) * 1 = -Z
@@ -265,6 +267,7 @@ impl MeshData {
     /// Tangent vectors are calculated analytically for proper normal mapping.
     /// The tangent is aligned with the direction of increasing theta (longitude),
     /// which corresponds to the UV.x direction.
+    #[must_use]
     pub fn sphere(segments: u32, rings: u32) -> Self {
         use std::f32::consts::PI;
 
@@ -337,6 +340,7 @@ impl MeshData {
     }
 
     /// Create a sphere with default subdivisions (16 segments, 12 rings)
+    #[must_use]
     pub fn sphere_default() -> Self {
         Self::sphere(16, 12)
     }
@@ -350,6 +354,7 @@ pub struct GpuMesh {
 }
 
 impl GpuMesh {
+    #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
         use wgpu::util::DeviceExt;
 
@@ -374,19 +379,22 @@ impl GpuMesh {
 }
 
 /// Primitive mesh types that can be generated procedurally
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 pub enum PrimitiveType {
+    #[default]
     Cube,
     Plane,
-    Sphere { subdivisions: u32 },
-    Capsule { radius: f32, height: f32 },
-    Cylinder { radius: f32, height: f32 },
-}
-
-impl Default for PrimitiveType {
-    fn default() -> Self {
-        Self::Cube
-    }
+    Sphere {
+        subdivisions: u32,
+    },
+    Capsule {
+        radius: f32,
+        height: f32,
+    },
+    Cylinder {
+        radius: f32,
+        height: f32,
+    },
 }
 
 /// Source of mesh data - either a primitive or an asset path
@@ -407,6 +415,7 @@ impl Default for MeshSource {
 /// Mesh component that references mesh data
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
+#[derive(Default)]
 pub struct Mesh {
     /// Source of the mesh data
     pub source: MeshSource,
@@ -415,17 +424,9 @@ pub struct Mesh {
     pub gpu_mesh_id: Option<usize>,
 }
 
-impl Default for Mesh {
-    fn default() -> Self {
-        Self {
-            source: MeshSource::default(),
-            gpu_mesh_id: None,
-        }
-    }
-}
-
 impl Mesh {
     /// Create a mesh from a primitive type
+    #[must_use]
     pub fn primitive(primitive: PrimitiveType) -> Self {
         Self {
             source: MeshSource::Primitive(primitive),
@@ -442,11 +443,13 @@ impl Mesh {
     }
 
     /// Create a cube mesh
+    #[must_use]
     pub fn cube() -> Self {
         Self::primitive(PrimitiveType::Cube)
     }
 
     /// Create a plane mesh
+    #[must_use]
     pub fn plane() -> Self {
         Self::primitive(PrimitiveType::Plane)
     }

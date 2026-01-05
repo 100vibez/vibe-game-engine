@@ -32,6 +32,7 @@ impl Default for PanelSize {
 
 impl PanelSize {
     /// Creates a new panel size.
+    #[must_use]
     pub fn new(min_width: f32, min_height: f32, default_width: f32, default_height: f32) -> Self {
         Self {
             min_width,
@@ -70,18 +71,21 @@ impl PanelDef {
     }
 
     /// Sets the size constraints.
+    #[must_use]
     pub fn with_size(mut self, size: PanelSize) -> Self {
         self.size = size;
         self
     }
 
     /// Sets whether the panel can be closed.
+    #[must_use]
     pub fn with_closable(mut self, closable: bool) -> Self {
         self.closable = closable;
         self
     }
 
     /// Sets whether the panel appears in the Window menu.
+    #[must_use]
     pub fn with_show_in_menu(mut self, show: bool) -> Self {
         self.show_in_menu = show;
         self
@@ -111,6 +115,7 @@ pub struct PanelRegistry {
 
 impl PanelRegistry {
     /// Creates a new empty registry.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             panels: HashMap::new(),
@@ -118,6 +123,7 @@ impl PanelRegistry {
     }
 
     /// Creates a registry with default editor panels.
+    #[must_use]
     pub fn with_defaults() -> Self {
         let mut registry = Self::new();
 
@@ -166,6 +172,7 @@ impl PanelRegistry {
     }
 
     /// Gets a panel definition by ID.
+    #[must_use]
     pub fn get(&self, id: &str) -> Option<&PanelDef> {
         self.panels.get(id)
     }
@@ -181,8 +188,9 @@ impl PanelRegistry {
     }
 
     /// Returns the title for a panel ID.
+    #[must_use]
     pub fn title<'a>(&'a self, id: &'a str) -> &'a str {
-        self.panels.get(id).map(|p| p.title.as_str()).unwrap_or(id)
+        self.panels.get(id).map_or(id, |p| p.title.as_str())
     }
 }
 

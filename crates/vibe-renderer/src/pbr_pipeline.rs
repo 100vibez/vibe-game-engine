@@ -7,9 +7,9 @@
 //!
 //! # Bind Group Layout
 //!
-//! - Group 0: Camera uniform (view, projection, view_proj, camera_position)
+//! - Group 0: Camera uniform (view, projection, `view_proj`, `camera_position`)
 //! - Group 1: Lighting uniform (ambient, directional/point/spot lights)
-//! - Group 2: Model uniform (transform, normal_matrix, PBR material properties)
+//! - Group 2: Model uniform (transform, `normal_matrix`, PBR material properties)
 //!
 //! # Example
 //!
@@ -150,12 +150,12 @@ pub struct ModelUniformPbr {
     pub normal_matrix: [[f32; 4]; 4],
     /// Base color (RGBA). Albedo for dielectrics, F0 for metals.
     pub base_color: [f32; 4],
-    /// Metallic factor (x), roughness factor (y), emissive strength (z), normal_scale (w).
+    /// Metallic factor (x), roughness factor (y), emissive strength (z), `normal_scale` (w).
     pub metallic_roughness: [f32; 4],
     /// Emissive color (xyz) with padding (w).
     pub emissive_color: [f32; 4],
-    /// Texture flags (x), ao_strength (y), padding (z, w).
-    /// Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
+    /// Texture flags (x), `ao_strength` (y), padding (z, w).
+    /// Flags: bit 0 = `base_color`, bit 1 = `metallic_roughness`, bit 2 = normal,
     ///        bit 3 = emissive, bit 4 = occlusion
     pub texture_params: [f32; 4],
 }
@@ -366,7 +366,7 @@ impl Default for ShadowDataUniform {
 /// - Group 1: Lighting uniform buffer
 /// - Group 2: Model uniform buffer
 /// - Group 3: Shadow data (texture, sampler, uniform)
-/// - Group 4: Material textures (base_color, metallic_roughness, normal, sampler)
+/// - Group 4: Material textures (`base_color`, `metallic_roughness`, normal, sampler)
 /// - Group 5: Skybox cubemap for IBL reflections
 /// - Group 6: Fog uniform buffer
 ///
@@ -430,6 +430,7 @@ impl PbrPipeline {
     ///     Some(wgpu::TextureFormat::Depth32Float),
     /// );
     /// ```
+    #[must_use]
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
@@ -734,6 +735,7 @@ impl PbrPipeline {
     /// });
     /// let camera_bind_group = pipeline.create_camera_bind_group(&device, &camera_buffer);
     /// ```
+    #[must_use]
     pub fn create_camera_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Camera Bind Group"),
@@ -767,6 +769,7 @@ impl PbrPipeline {
     /// });
     /// let lighting_bind_group = pipeline.create_lighting_bind_group(&device, &lighting_buffer);
     /// ```
+    #[must_use]
     pub fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Lighting Bind Group"),
@@ -807,6 +810,7 @@ impl PbrPipeline {
     /// });
     /// let model_bind_group = pipeline.create_model_bind_group(&device, &model_buffer);
     /// ```
+    #[must_use]
     pub fn create_model_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Model Bind Group"),
@@ -833,6 +837,7 @@ impl PbrPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 3 during rendering.
+    #[must_use]
     pub fn create_shadow_bind_group(
         &self,
         device: &Device,
@@ -888,6 +893,7 @@ impl PbrPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 4 during rendering.
+    #[must_use]
     pub fn create_material_texture_bind_group(
         &self,
         device: &Device,
@@ -937,17 +943,18 @@ impl PbrPipeline {
     ///
     /// # Bind Group Layout
     ///
-    /// - Binding 0: BRDF LUT texture (texture_2d<f32>)
+    /// - Binding 0: BRDF LUT texture (`texture_2d`<f32>)
     /// - Binding 1: BRDF LUT sampler (sampler)
-    /// - Binding 2: Irradiance map (texture_cube<f32>) for diffuse IBL
+    /// - Binding 2: Irradiance map (`texture_cube`<f32>) for diffuse IBL
     /// - Binding 3: IBL sampler (sampler) - shared sampler for IBL cube maps
-    /// - Binding 4: Pre-filtered environment map (texture_cube<f32>) for specular IBL
+    /// - Binding 4: Pre-filtered environment map (`texture_cube`<f32>) for specular IBL
     ///
     /// # Note
     ///
-    /// This is a standalone layout, not part of the default PbrPipeline.
+    /// This is a standalone layout, not part of the default `PbrPipeline`.
     /// Users must create a new pipeline with this layout added if they want
     /// to use full IBL rendering.
+    #[must_use]
     pub fn create_ibl_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("IBL Bind Group Layout"),
@@ -1048,6 +1055,7 @@ impl PbrPipeline {
     ///     &prefilter_map,
     /// );
     /// ```
+    #[must_use]
     pub fn create_ibl_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -1109,6 +1117,7 @@ impl PbrPipeline {
     /// });
     /// let fog_bind_group = pipeline.create_fog_bind_group(&device, &fog_buffer);
     /// ```
+    #[must_use]
     pub fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Fog Bind Group"),
@@ -1151,7 +1160,7 @@ pub const PBR_INDIRECT_SHADER: &str = include_str!("shaders/pbr_indirect.wgsl");
 /// - Group 4: Material textures (fallback textures)
 /// - Group 5: IBL textures
 /// - Group 6: Fog uniform buffer
-/// - Group 7: GPU Scene storage buffers (objects, metadata, materials, visible_indices)
+/// - Group 7: GPU Scene storage buffers (objects, metadata, materials, `visible_indices`)
 ///
 /// # Example
 ///
@@ -1213,6 +1222,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A configured PBR indirect pipeline ready for GPU-driven rendering.
+    #[must_use]
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
@@ -1488,6 +1498,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group layout for GPU scene storage buffers.
+    #[must_use]
     pub fn create_scene_bind_group_layout(device: &Device) -> BindGroupLayout {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("PBR Indirect Scene Bind Group Layout"),
@@ -1547,9 +1558,9 @@ impl PbrIndirectPipeline {
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
-    /// * `object_data_buffer` - Buffer containing ObjectData (transforms)
-    /// * `object_metadata_buffer` - Buffer containing ObjectMetadata
-    /// * `material_buffer` - Buffer containing MaterialData
+    /// * `object_data_buffer` - Buffer containing `ObjectData` (transforms)
+    /// * `object_metadata_buffer` - Buffer containing `ObjectMetadata`
+    /// * `material_buffer` - Buffer containing `MaterialData`
     /// * `visible_indices_buffer` - Buffer containing visible object indices from culling
     ///
     /// # Returns
@@ -1567,6 +1578,7 @@ impl PbrIndirectPipeline {
     ///     &culling_pipeline.visible_indices_buffer(),
     /// );
     /// ```
+    #[must_use]
     pub fn create_scene_bind_group(
         &self,
         device: &Device,
@@ -1609,6 +1621,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 0 during rendering.
+    #[must_use]
     pub fn create_camera_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Indirect Camera Bind Group"),
@@ -1630,6 +1643,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 1 during rendering.
+    #[must_use]
     pub fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Indirect Lighting Bind Group"),
@@ -1653,6 +1667,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// An empty bind group for group 2.
+    #[must_use]
     pub fn create_empty_model_bind_group(&self, device: &Device) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Indirect Empty Model Bind Group"),
@@ -1676,6 +1691,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 3 during rendering.
+    #[must_use]
     pub fn create_shadow_bind_group(
         &self,
         device: &Device,
@@ -1731,6 +1747,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 4 during rendering.
+    #[must_use]
     pub fn create_material_texture_bind_group(
         &self,
         device: &Device,
@@ -1773,6 +1790,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 6 during rendering.
+    #[must_use]
     pub fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("PBR Indirect Fog Bind Group"),
@@ -1788,6 +1806,7 @@ impl PbrIndirectPipeline {
     ///
     /// This can be used to create IBL bind groups compatible with this pipeline.
     #[inline]
+    #[must_use]
     pub fn ibl_bind_group_layout(&self) -> &BindGroupLayout {
         &self.ibl_bind_group_layout
     }
@@ -1796,6 +1815,7 @@ impl PbrIndirectPipeline {
     ///
     /// This can be used to create scene bind groups compatible with this pipeline.
     #[inline]
+    #[must_use]
     pub fn scene_bind_group_layout(&self) -> &BindGroupLayout {
         &self.scene_bind_group_layout
     }

@@ -133,7 +133,6 @@ pub mod prelude {
 /// use vibe_engine::advanced::RenderContext;
 /// ```
 pub mod advanced {
-    //! Low-level access for advanced use cases.
 
     /// Direct access to the wgpu render context.
     pub use crate::renderer::RenderContext;

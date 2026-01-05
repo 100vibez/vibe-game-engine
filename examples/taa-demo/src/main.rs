@@ -21,6 +21,8 @@
 //! - **F** - Toggle FXAA on/off (alternative AA when TAA is off)
 //! - Move camera with mouse to see temporal stability
 
+#![allow(unused_must_use)]
+
 use vibe_engine::auto_render::{AutoRenderState, DebugOverlay};
 use vibe_engine::core::World;
 use vibe_engine::prelude::*;
@@ -72,7 +74,7 @@ fn taa_toggle_system(world: &mut World) {
         return;
     }
 
-    log::info!("Key press detected: T={}, F={}", t_pressed, f_pressed);
+    log::info!("Key press detected: T={t_pressed}, F={f_pressed}");
 
     // Get render state and toggle
     let Some(mut render_state) = world.get_resource_mut::<AutoRenderState>() else {
@@ -168,7 +170,7 @@ fn create_taa_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(ground)
+        .material(&ground)
         .build();
 
     // ===== THIN POLES (tests edge aliasing) =====
@@ -187,7 +189,7 @@ fn create_taa_scene() -> SceneDocument {
             .position(i as f32 * 1.5, 2.0, -3.0)
             .scale(0.05, 4.0, 0.05) // Very thin!
             .mesh_cube()
-            .material(pole_material.clone())
+            .material(&pole_material.clone())
             .build();
     }
 
@@ -218,7 +220,7 @@ fn create_taa_scene() -> SceneDocument {
             .position(-6.0 + i as f32 * 0.3, 1.5, 0.0)
             .scale(0.12, 3.0, 0.5)
             .mesh_cube()
-            .material(material)
+            .material(&material)
             .build();
     }
 
@@ -239,7 +241,7 @@ fn create_taa_scene() -> SceneDocument {
                 .position(x as f32 * 0.5 + 4.0, 0.15, z as f32 * 0.5)
                 .scale(0.1, 0.1, 0.1)
                 .mesh_sphere()
-                .material(grid_material.clone())
+                .material(&grid_material.clone())
                 .build();
         }
     }
@@ -260,7 +262,7 @@ fn create_taa_scene() -> SceneDocument {
         .rotation_euler(0.0, 0.0, 0.785) // 45 degrees (PI/4 radians)
         .scale(0.08, 5.0, 0.08)
         .mesh_cube()
-        .material(diagonal_material.clone())
+        .material(&diagonal_material.clone())
         .build();
 
     // Additional diagonal beam at different angle
@@ -270,7 +272,7 @@ fn create_taa_scene() -> SceneDocument {
         .rotation_euler(0.0, 0.0, 0.524) // 30 degrees
         .scale(0.08, 4.0, 0.08)
         .mesh_cube()
-        .material(diagonal_material)
+        .material(&diagonal_material)
         .build();
 
     // ===== WIRE FRAME STRUCTURE (additional thin geometry) =====
@@ -290,7 +292,7 @@ fn create_taa_scene() -> SceneDocument {
             .position(-4.0, height, -3.0)
             .scale(4.0, 0.03, 0.03) // Very thin horizontal
             .mesh_cube()
-            .material(wire_material.clone())
+            .material(&wire_material.clone())
             .build();
     }
 
@@ -323,7 +325,7 @@ fn create_taa_scene() -> SceneDocument {
                 .position(-3.0 + x as f32 * 0.25, 0.05, 4.0 + z as f32 * 0.25)
                 .scale(0.24, 0.1, 0.24)
                 .mesh_cube()
-                .material(material)
+                .material(&material)
                 .build();
         }
     }

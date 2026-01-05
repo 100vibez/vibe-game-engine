@@ -69,12 +69,14 @@ pub struct ObjectId(pub(crate) u32);
 impl ObjectId {
     /// Creates a new object ID from a raw index.
     #[inline]
+    #[must_use]
     pub fn new(index: u32) -> Self {
         Self(index)
     }
 
     /// Returns the raw index value.
     #[inline]
+    #[must_use]
     pub fn index(self) -> u32 {
         self.0
     }
@@ -94,7 +96,7 @@ impl fmt::Display for ObjectId {
 
 /// Unique identifier for a mesh allocation in the merged mesh buffer.
 ///
-/// Meshes are stored in a single concatenated buffer. A MeshId refers to
+/// Meshes are stored in a single concatenated buffer. A `MeshId` refers to
 /// a specific allocation within that buffer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MeshId(pub(crate) u32);
@@ -102,12 +104,14 @@ pub struct MeshId(pub(crate) u32);
 impl MeshId {
     /// Creates a new mesh ID from a raw index.
     #[inline]
+    #[must_use]
     pub fn new(index: u32) -> Self {
         Self(index)
     }
 
     /// Returns the raw index value.
     #[inline]
+    #[must_use]
     pub fn index(self) -> u32 {
         self.0
     }
@@ -127,7 +131,7 @@ impl fmt::Display for MeshId {
 
 /// Unique identifier for a material in the GPU scene.
 ///
-/// Materials are stored in a storage buffer. A MaterialId refers to
+/// Materials are stored in a storage buffer. A `MaterialId` refers to
 /// a specific entry in that buffer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MaterialId(pub(crate) u32);
@@ -135,12 +139,14 @@ pub struct MaterialId(pub(crate) u32);
 impl MaterialId {
     /// Creates a new material ID from a raw index.
     #[inline]
+    #[must_use]
     pub fn new(index: u32) -> Self {
         Self(index)
     }
 
     /// Returns the raw index value.
     #[inline]
+    #[must_use]
     pub fn index(self) -> u32 {
         self.0
     }

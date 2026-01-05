@@ -7,7 +7,7 @@ use crate::{App, Plugin};
 ///
 /// This plugin automatically adds the core systems required for the engine
 /// to function properly, such as:
-/// - Transform propagation system (updates GlobalTransform from hierarchy)
+/// - Transform propagation system (updates `GlobalTransform` from hierarchy)
 ///
 /// # Example
 ///
@@ -25,7 +25,7 @@ impl Plugin for CorePlugin {
         app.add_system(propagate_transforms);
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "CorePlugin"
     }
 }

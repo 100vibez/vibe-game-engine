@@ -19,6 +19,8 @@
 //! - Back wall: Various material types with normal mapping
 //! - Front row: Spheres with varying `normal_scale` values
 
+#![allow(unused_must_use)]
+
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
@@ -53,7 +55,7 @@ fn create_normal_demo() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(12.0, 1.0, 12.0)
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.3, 0.3, 0.3, 1.0),
             roughness: 0.8,
             ..Default::default()
@@ -69,7 +71,7 @@ fn create_normal_demo() -> SceneDocument {
         .spawn("Flat Rock")
         .position(-2.0, 1.0, 0.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0), // White (texture provides color)
             metallic: 0.0,
             roughness: 0.8,
@@ -85,7 +87,7 @@ fn create_normal_demo() -> SceneDocument {
         .spawn("Normal-Mapped Rock")
         .position(2.0, 1.0, 0.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0), // White (texture provides color)
             metallic: 0.0,
             roughness: 0.8,
@@ -105,7 +107,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(-3.0, 1.5, -3.0)
         .scale(2.0, 3.0, 0.2)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0),
             metallic: 0.0,
             roughness: 0.9,
@@ -122,7 +124,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(0.0, 1.5, -3.0)
         .scale(2.0, 3.0, 0.2)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0),
             metallic: 0.0,
             roughness: 0.6,
@@ -139,7 +141,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(3.0, 0.02, -3.0)
         .scale(2.0, 0.04, 2.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.85, 0.82, 0.78, 1.0),
             metallic: 0.0,
             roughness: 0.2,
@@ -164,7 +166,7 @@ fn create_normal_demo() -> SceneDocument {
             .position(x, 0.6, 3.0)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.6, 0.55, 0.5, 1.0),
                 metallic: 0.0,
                 roughness: 0.5,
@@ -183,7 +185,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(-3.0, 1.0, 1.5)
         .scale(0.6, 0.6, 0.6)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.64, 0.54, 1.0), // Copper color
             metallic: 1.0,
             roughness: 0.2,
@@ -198,7 +200,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(-1.5, 1.0, 1.5)
         .scale(0.6, 0.6, 0.6)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.64, 0.54, 1.0), // Same copper color
             metallic: 1.0,
             roughness: 0.2,
@@ -213,7 +215,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(1.5, 1.0, 1.5)
         .scale(0.6, 0.6, 0.6)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.4, 0.35, 0.3, 1.0), // Clay color
             metallic: 0.0,
             roughness: 0.95,
@@ -228,7 +230,7 @@ fn create_normal_demo() -> SceneDocument {
         .position(3.0, 1.0, 1.5)
         .scale(0.6, 0.6, 0.6)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.4, 0.35, 0.3, 1.0), // Same clay color
             metallic: 0.0,
             roughness: 0.95,

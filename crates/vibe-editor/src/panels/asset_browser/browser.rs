@@ -49,7 +49,7 @@ pub struct AssetBrowser {
     active_filter: AssetFilter,
     /// Cached flat list of all assets (non-folders) for filtering.
     flat_assets: Vec<FlatAssetEntry>,
-    /// Cached filtered results (indices into flat_assets).
+    /// Cached filtered results (indices into `flat_assets`).
     filtered_results: Vec<usize>,
     /// Whether search box is focused.
     search_focused: bool,
@@ -90,11 +90,11 @@ pub struct AssetBrowser {
     /// Asset where mouse was pressed (path, type, name).
     mouse_down_asset: Option<(PathBuf, AssetType, String)>,
     /// Whether to show thumbnails for image assets.
-    /// Note: The actual ThumbnailCache is managed externally (in EditorApp or EditorState)
-    /// since Widget requires Sync and ThumbnailCache uses channels.
+    /// Note: The actual `ThumbnailCache` is managed externally (in `EditorApp` or `EditorState`)
+    /// since Widget requires Sync and `ThumbnailCache` uses channels.
     show_thumbnails: bool,
     /// Cached thumbnail pixel data for image assets (RGBA, 32x32 or 48x48).
-    /// Keyed by absolute path. Data is (width, height, rgba_pixels).
+    /// Keyed by absolute path. Data is (width, height, `rgba_pixels`).
     thumbnail_data: HashMap<PathBuf, (u32, u32, Vec<u8>)>,
     /// Current vertical scroll offset in pixels.
     scroll_offset: f32,
@@ -232,9 +232,9 @@ impl AssetBrowser {
 
     /// Sets whether to show thumbnails for image assets.
     ///
-    /// Note: The actual ThumbnailCache is managed externally (e.g., in EditorApp)
-    /// since Widget requires Sync and ThumbnailCache uses channels for async generation.
-    /// This setting only controls whether the AssetBrowser UI should display thumbnails.
+    /// Note: The actual `ThumbnailCache` is managed externally (e.g., in `EditorApp`)
+    /// since Widget requires Sync and `ThumbnailCache` uses channels for async generation.
+    /// This setting only controls whether the `AssetBrowser` UI should display thumbnails.
     pub fn with_show_thumbnails(mut self, show: bool) -> Self {
         self.show_thumbnails = show;
         self
@@ -327,19 +327,19 @@ impl AssetBrowser {
         }
     }
 
-    /// Returns the current filter query (deprecated, use search_query).
+    /// Returns the current filter query (deprecated, use `search_query`).
     #[deprecated(note = "Use search_query() instead")]
     pub fn filter_query(&self) -> &str {
         &self.search_query
     }
 
-    /// Sets the filter query (deprecated, use set_search).
+    /// Sets the filter query (deprecated, use `set_search`).
     #[deprecated(note = "Use set_search() instead")]
     pub fn set_filter(&mut self, query: impl Into<String>) {
         self.set_search(query);
     }
 
-    /// Clears the filter query (deprecated, use clear_search).
+    /// Clears the filter query (deprecated, use `clear_search`).
     #[deprecated(note = "Use clear_search() instead")]
     pub fn clear_filter(&mut self) {
         self.clear_search();
@@ -488,7 +488,7 @@ impl AssetBrowser {
         let read_dir = match fs::read_dir(path) {
             Ok(rd) => rd,
             Err(e) => {
-                log::warn!("Failed to read directory {:?}: {}", path, e);
+                log::warn!("Failed to read directory {path:?}: {e}");
                 return entries;
             }
         };
@@ -678,7 +678,7 @@ impl AssetBrowser {
     }
 
     /// Finds which entry is at the given Y position in tree mode.
-    /// Returns (entry_id, depth, is_folder, is_on_arrow).
+    /// Returns (`entry_id`, depth, `is_folder`, `is_on_arrow`).
     fn entry_at_y(&self, y: f32, click_x: f32) -> Option<(u64, usize, bool, bool)> {
         let row = (y / self.row_height).floor() as usize;
         let mut current_row = 0;
@@ -730,7 +730,10 @@ impl AssetBrowser {
 
     /// Converts entries to tree nodes for display.
     pub fn to_tree_nodes(&self) -> Vec<TreeNode> {
-        self.entries.iter().map(|e| e.to_tree_node()).collect()
+        self.entries
+            .iter()
+            .map(super::types::AssetEntry::to_tree_node)
+            .collect()
     }
 
     /// Updates the current time (call this each frame for double-click detection).
@@ -798,7 +801,7 @@ impl AssetBrowser {
     }
 
     /// Determines scrollbar visibility without circular dependency.
-    /// Returns (needs_vertical, needs_horizontal).
+    /// Returns (`needs_vertical`, `needs_horizontal`).
     fn scrollbar_visibility(&self) -> (bool, bool) {
         let rect = self.base.rect;
         let available_height = rect.height - self.header_height;
@@ -928,7 +931,7 @@ impl AssetBrowser {
     // =========================================================================
 
     /// Returns the raw content width without considering scrollbar visibility.
-    /// Used by scrollbar_visibility to avoid circular dependency.
+    /// Used by `scrollbar_visibility` to avoid circular dependency.
     fn raw_content_width(&self) -> f32 {
         // Estimate char width for font size 12
         let char_width = 7.0;
@@ -1066,8 +1069,7 @@ impl AssetBrowser {
             let prev_char_boundary = self.search_query[..self.search_cursor]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
             self.search_query.remove(prev_char_boundary);
             self.search_cursor = prev_char_boundary;
             self.update_filtered_results();
@@ -1114,7 +1116,7 @@ impl AssetBrowser {
         }
 
         // Sample a subset of pixels for performance (every 4th pixel)
-        let sample_step = 4.max(1);
+        let sample_step = 4;
         let mut r_sum: u64 = 0;
         let mut g_sum: u64 = 0;
         let mut b_sum: u64 = 0;
@@ -1123,9 +1125,9 @@ impl AssetBrowser {
         for i in (0..total_pixels).step_by(sample_step) {
             let offset = i * 4;
             if offset + 3 < data.len() {
-                r_sum += data[offset] as u64;
-                g_sum += data[offset + 1] as u64;
-                b_sum += data[offset + 2] as u64;
+                r_sum += u64::from(data[offset]);
+                g_sum += u64::from(data[offset + 1]);
+                b_sum += u64::from(data[offset + 2]);
                 count += 1;
             }
         }
@@ -1144,10 +1146,7 @@ impl AssetBrowser {
 
     /// Returns `true` if there is an active drag operation.
     pub fn is_dragging(&self) -> bool {
-        self.drag_state
-            .as_ref()
-            .map(|s| s.drag_active)
-            .unwrap_or(false)
+        self.drag_state.as_ref().is_some_and(|s| s.drag_active)
     }
 
     /// Returns the current drag state, if any.
@@ -1339,9 +1338,8 @@ impl Widget for AssetBrowser {
                 if self.search_box_rect().contains(*position) {
                     self.search_focused = true;
                     return EventResponse::Handled;
-                } else {
-                    self.search_focused = false;
                 }
+                self.search_focused = false;
 
                 // Check if clicked on clear button
                 if !self.search_query.is_empty() && self.clear_button_rect().contains(*position) {
@@ -1530,11 +1528,11 @@ impl Widget for AssetBrowser {
             },
 
             UiEvent::CharInput { char } if self.search_focused => {
-                if !char.is_control() {
+                if char.is_control() {
+                    EventResponse::Ignored
+                } else {
                     self.insert_search_char(*char);
                     EventResponse::Handled
-                } else {
-                    EventResponse::Ignored
                 }
             }
 
@@ -1595,8 +1593,8 @@ impl Widget for AssetBrowser {
                 };
 
                 let in_scroll_area = content_rect.contains(*position)
-                    || vscrollbar_area.map_or(false, |r| r.contains(*position))
-                    || hscrollbar_area.map_or(false, |r| r.contains(*position));
+                    || vscrollbar_area.is_some_and(|r| r.contains(*position))
+                    || hscrollbar_area.is_some_and(|r| r.contains(*position));
 
                 if in_scroll_area {
                     // Vertical scroll

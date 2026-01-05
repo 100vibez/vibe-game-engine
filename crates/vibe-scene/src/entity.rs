@@ -67,35 +67,41 @@ impl EntityData {
     }
 
     /// Sets the parent entity.
+    #[must_use]
     pub fn with_parent(mut self, parent: Uuid) -> Self {
         self.parent = Some(parent);
         self
     }
 
     /// Sets the transform.
+    #[must_use]
     pub fn with_transform(mut self, transform: Transform) -> Self {
         self.transform = transform;
         self
     }
 
     /// Adds a component to this entity.
+    #[must_use]
     pub fn with_component(mut self, name: impl Into<String>, data: ComponentData) -> Self {
         self.components.insert(name.into(), data);
         self
     }
 
     /// Adds a tag to this entity.
+    #[must_use]
     pub fn with_tag(mut self, tag: impl Into<String>) -> Self {
         self.tags.push(tag.into());
         self
     }
 
     /// Checks if this entity has a specific component.
+    #[must_use]
     pub fn has_component(&self, name: &str) -> bool {
         self.components.contains_key(name)
     }
 
     /// Gets a component by name.
+    #[must_use]
     pub fn get_component(&self, name: &str) -> Option<&ComponentData> {
         self.components.get(name)
     }
@@ -111,11 +117,13 @@ impl EntityData {
     }
 
     /// Checks if this entity has a specific tag.
+    #[must_use]
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
     }
 
     /// Returns true if this is a root entity (no parent).
+    #[must_use]
     pub fn is_root(&self) -> bool {
         self.parent.is_none()
     }
@@ -148,6 +156,7 @@ impl ComponentData {
     }
 
     /// Gets the raw JSON value.
+    #[must_use]
     pub fn as_json(&self) -> &serde_json::Value {
         &self.0
     }
@@ -158,6 +167,7 @@ impl ComponentData {
     }
 
     /// Gets a field from the component data.
+    #[must_use]
     pub fn get(&self, field: &str) -> Option<&serde_json::Value> {
         self.0.get(field)
     }

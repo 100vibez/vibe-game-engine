@@ -181,7 +181,7 @@ impl GltfLoader {
         Self::parse_gltf(gltf, buffer_data)
     }
 
-    /// Parse a GLTF structure with buffer data into a GltfScene.
+    /// Parse a GLTF structure with buffer data into a `GltfScene`.
     fn parse_gltf(
         gltf: gltf::Gltf,
         buffer_data: Vec<gltf::buffer::Data>,
@@ -219,7 +219,9 @@ impl GltfLoader {
                     .collect::<Vec<[f32; 3]>>();
 
                 // Read normals (optional)
-                let normals = reader.read_normals().map(|n| n.collect::<Vec<[f32; 3]>>());
+                let normals = reader
+                    .read_normals()
+                    .map(std::iter::Iterator::collect::<Vec<[f32; 3]>>);
 
                 // Read UVs (optional)
                 let uvs = reader

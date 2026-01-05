@@ -124,11 +124,13 @@ pub struct Modifiers {
 
 impl Modifiers {
     /// Returns `true` if any modifier is held.
+    #[must_use]
     pub fn any(&self) -> bool {
         self.shift || self.ctrl || self.alt || self.logo
     }
 
     /// Returns `true` if no modifiers are held.
+    #[must_use]
     pub fn none(&self) -> bool {
         !self.any()
     }
@@ -147,6 +149,7 @@ pub enum EventResponse {
 
 impl EventResponse {
     /// Returns `true` if the event was handled.
+    #[must_use]
     pub fn is_handled(&self) -> bool {
         matches!(self, Self::Handled | Self::PreventDefault)
     }
@@ -273,6 +276,7 @@ pub enum KeyCode {
 
 impl KeyCode {
     /// Returns `true` if this is a printable character key.
+    #[must_use]
     pub fn is_printable(&self) -> bool {
         matches!(
             self,

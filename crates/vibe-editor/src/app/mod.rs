@@ -52,7 +52,7 @@ use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
 use crate::layout::{LayoutManager, LayoutPreset};
-use crate::panels::{AssetBrowser, ConsolePanel, ConsolePanelEvent, LogLevel};
+use crate::panels::{AssetBrowser, ConsolePanel, LogLevel};
 use crate::picking;
 use crate::preferences::EditorPreferences;
 use crate::state::{EditorState, PlayState};
@@ -109,7 +109,7 @@ pub struct EditorApp {
     /// Handle to the inspector content container (for dynamic updates).
     inspector_content: Option<WidgetHandle>,
 
-    /// Mapping from TreeNodeId to entity Uuid (for selection sync).
+    /// Mapping from `TreeNodeId` to entity Uuid (for selection sync).
     tree_node_to_entity: HashMap<u64, Uuid>,
 
     /// Currently displayed entity in the inspector.
@@ -284,14 +284,14 @@ impl EditorApp {
         }
     }
 
-    /// Creates a LayoutManager from saved preferences.
+    /// Creates a `LayoutManager` from saved preferences.
     fn create_layout_manager(preferences: &EditorPreferences) -> LayoutManager {
         // If there's a saved custom layout, use it
         if let Some(layout) = &preferences.dock_layout {
             log::info!("Loaded custom dock layout from preferences");
             LayoutManager::with_layout(layout.clone())
         } else if let Some(preset) = preferences.layout_preset {
-            log::info!("Loaded layout preset {:?} from preferences", preset);
+            log::info!("Loaded layout preset {preset:?} from preferences");
             LayoutManager::with_preset(preset)
         } else {
             log::info!("Using default layout");
@@ -348,7 +348,7 @@ impl EditorApp {
             .formats
             .iter()
             .copied()
-            .find(|f| f.is_srgb())
+            .find(wgpu::TextureFormat::is_srgb)
             .unwrap_or(surface_caps.formats[0]);
 
         // Prefer Opaque alpha mode - don't let desktop show through
@@ -432,12 +432,8 @@ impl EditorApp {
                             bounds.height
                         );
                         return Some(bounds);
-                    } else {
-                        log::warn!(
-                            "DockContainer returned zero-size viewport bounds: {:?}",
-                            bounds
-                        );
                     }
+                    log::warn!("DockContainer returned zero-size viewport bounds: {bounds:?}");
                 } else {
                     log::warn!("DockContainer.panel_bounds('viewport') returned None");
                 }
@@ -455,7 +451,7 @@ impl EditorApp {
             log::warn!("Viewport widget not found in widget tree (fallback search)");
         } else if let Some(rect) = &result {
             if rect.width == 0.0 || rect.height == 0.0 {
-                log::warn!("Viewport has zero dimensions (fallback): {:?}", rect);
+                log::warn!("Viewport has zero dimensions (fallback): {rect:?}");
             } else {
                 log::debug!(
                     "Viewport bounds from fallback search: x={}, y={}, w={}, h={}",
@@ -690,23 +686,21 @@ impl EditorApp {
 
         // Get current (final) transform values from the scene
         let (entity_name, new_position, new_rotation, new_scale) = {
-            let scene = match self.state.scene() {
-                Some(s) => s,
-                None => {
-                    if let Some(render_state) = &mut self.render_state {
-                        render_state.gizmo_renderer.end_drag();
-                    }
-                    return;
+            let scene = if let Some(s) = self.state.scene() {
+                s
+            } else {
+                if let Some(render_state) = &mut self.render_state {
+                    render_state.gizmo_renderer.end_drag();
                 }
+                return;
             };
-            let entity = match scene.get_entity(entity_id) {
-                Some(e) => e,
-                None => {
-                    if let Some(render_state) = &mut self.render_state {
-                        render_state.gizmo_renderer.end_drag();
-                    }
-                    return;
+            let entity = if let Some(e) = scene.get_entity(entity_id) {
+                e
+            } else {
+                if let Some(render_state) = &mut self.render_state {
+                    render_state.gizmo_renderer.end_drag();
                 }
+                return;
             };
             (
                 entity.name.clone(),
@@ -754,9 +748,7 @@ impl EditorApp {
             if let Some(scene) = self.state.scene_mut() {
                 self.command_history.execute(Box::new(cmd), scene);
                 log::debug!(
-                    "Created TransformChangeCommand for entity '{}' ({})",
-                    entity_name,
-                    entity_id
+                    "Created TransformChangeCommand for entity '{entity_name}' ({entity_id})"
                 );
             }
         } else {
@@ -771,8 +763,7 @@ impl EditorApp {
     fn is_gizmo_dragging(&self) -> bool {
         self.render_state
             .as_ref()
-            .map(|rs| rs.gizmo_renderer.is_dragging())
-            .unwrap_or(false)
+            .is_some_and(|rs| rs.gizmo_renderer.is_dragging())
     }
 
     /// Handles entity picking when the user clicks in the viewport.
@@ -795,13 +786,12 @@ impl EditorApp {
         }
 
         // Get scene
-        let scene = match self.state.scene() {
-            Some(s) => s,
-            None => {
-                log::debug!("No scene loaded, clearing selection");
-                self.state.clear_selection();
-                return;
-            }
+        let scene = if let Some(s) = self.state.scene() {
+            s
+        } else {
+            log::debug!("No scene loaded, clearing selection");
+            self.state.clear_selection();
+            return;
         };
 
         // Calculate position relative to viewport
@@ -833,29 +823,25 @@ impl EditorApp {
         );
 
         // Pick entity
-        match picking::pick_entity(&ray, scene) {
-            Some(result) => {
-                // Get entity name for logging
-                let entity_name = scene
-                    .get_entity(result.entity_id)
-                    .map(|e| e.name.as_str())
-                    .unwrap_or("Unknown");
+        if let Some(result) = picking::pick_entity(&ray, scene) {
+            // Get entity name for logging
+            let entity_name = scene
+                .get_entity(result.entity_id)
+                .map_or("Unknown", |e| e.name.as_str());
 
-                log::info!(
-                    "Picked entity '{}' (id: {:?}) at distance {:.2}, hit point: {:?}",
-                    entity_name,
-                    result.entity_id,
-                    result.distance,
-                    result.hit_point
-                );
+            log::info!(
+                "Picked entity '{}' (id: {:?}) at distance {:.2}, hit point: {:?}",
+                entity_name,
+                result.entity_id,
+                result.distance,
+                result.hit_point
+            );
 
-                // Update selection
-                self.state.set_selection(vec![result.entity_id]);
-            }
-            None => {
-                log::debug!("No entity under cursor, clearing selection");
-                self.state.clear_selection();
-            }
+            // Update selection
+            self.state.set_selection(vec![result.entity_id]);
+        } else {
+            log::debug!("No entity under cursor, clearing selection");
+            self.state.clear_selection();
         }
     }
 
@@ -895,12 +881,11 @@ impl EditorApp {
                                     entity_id,
                                 )),
                             );
-                        } else {
-                            return self.open_context_menu_with_kind(
-                                position,
-                                ContextMenuKind::Hierarchy(HierarchyContextTarget::Empty),
-                            );
                         }
+                        return self.open_context_menu_with_kind(
+                            position,
+                            ContextMenuKind::Hierarchy(HierarchyContextTarget::Empty),
+                        );
                     }
                 }
             }
@@ -976,11 +961,7 @@ impl EditorApp {
         let handle = self.ui.add_child(root, menu);
         self.context_menu_widget = Some(handle);
 
-        log::info!(
-            "Context menu opened at {:?} with {} items",
-            position,
-            item_count
-        );
+        log::info!("Context menu opened at {position:?} with {item_count} items");
     }
 
     /// Closes the current context menu if open.
@@ -1023,11 +1004,11 @@ impl EditorApp {
                 self.create_entity("Sphere");
             }
             ContextMenuEvent::DuplicateEntity(id) => {
-                log::info!("Duplicating entity: {:?}", id);
+                log::info!("Duplicating entity: {id:?}");
                 // TODO: Implement duplicate
             }
             ContextMenuEvent::DeleteEntity(id) => {
-                log::info!("Deleting entity: {:?}", id);
+                log::info!("Deleting entity: {id:?}");
                 self.delete_selected_entity();
             }
             ContextMenuEvent::CopyEntity(_id) => {
@@ -1038,11 +1019,11 @@ impl EditorApp {
                 self.paste_entities();
             }
             ContextMenuEvent::FocusOnEntity(id) => {
-                log::info!("Focusing on entity: {:?}", id);
+                log::info!("Focusing on entity: {id:?}");
                 self.focus_on_entity(id);
             }
             ContextMenuEvent::OpenInExplorer(path) => {
-                log::info!("Opening in explorer: {:?}", path);
+                log::info!("Opening in explorer: {path:?}");
                 #[cfg(target_os = "macos")]
                 {
                     let _ = std::process::Command::new("open")
@@ -1089,7 +1070,7 @@ impl EditorApp {
                     // Get entity position from transform
                     let position = entity.transform.position;
                     viewport.camera_mut().focus_on(position);
-                    log::info!("Focused on entity at {:?}", position);
+                    log::info!("Focused on entity at {position:?}");
                 }
             }
         }
@@ -1105,7 +1086,7 @@ impl EditorApp {
         self.update_tool_button_highlighting();
         self.update_tool_mode_text();
 
-        log::info!("Gizmo mode: {:?}", mode);
+        log::info!("Gizmo mode: {mode:?}");
     }
 
     /// Updates the viewport overlay text to show the current tool mode.
@@ -1303,10 +1284,8 @@ impl EditorApp {
         // Check if play button was clicked
         if let Some(handle) = self.play_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                if button.was_clicked() {
-                    if self.state.is_editing() {
-                        self.play_scene();
-                    }
+                if button.was_clicked() && self.state.is_editing() {
+                    self.play_scene();
                 }
             }
         }
@@ -1323,10 +1302,8 @@ impl EditorApp {
         // Check if stop button was clicked
         if let Some(handle) = self.stop_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                if button.was_clicked() {
-                    if self.state.is_play_mode() {
-                        self.stop_scene();
-                    }
+                if button.was_clicked() && self.state.is_play_mode() {
+                    self.stop_scene();
                 }
             }
         }
@@ -1495,7 +1472,7 @@ impl EditorApp {
                 }
             }
 
-            _ => log::warn!("Unknown menu action: {}", item_id),
+            _ => log::warn!("Unknown menu action: {item_id}"),
         }
     }
 
@@ -1618,7 +1595,9 @@ impl EditorApp {
 
     /// Focuses the camera on the selected entity or origin.
     fn focus_camera_on_selection(&mut self) {
-        let focus_position = if !self.state.selection().is_empty() {
+        let focus_position = if self.state.selection().is_empty() {
+            glam::Vec3::ZERO
+        } else {
             // Try to get the position of the first selected entity
             if let Some(scene) = self.state.scene() {
                 let first_selected = self.state.selection()[0];
@@ -1630,8 +1609,6 @@ impl EditorApp {
             } else {
                 glam::Vec3::ZERO
             }
-        } else {
-            glam::Vec3::ZERO
         };
 
         if let Some(viewport) = &mut self.viewport {
@@ -1706,7 +1683,7 @@ impl EditorApp {
                         "1 entity selected".to_string()
                     }
                 } else {
-                    format!("{} entities selected", selection_count)
+                    format!("{selection_count} entities selected")
                 };
                 text.set_text(&selection_text);
             }
@@ -1715,8 +1692,8 @@ impl EditorApp {
         // Update entity count
         if let Some(handle) = self.status_entity_count_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                let entity_count = self.state.scene().map(|s| s.entities.len()).unwrap_or(0);
-                text.set_text(&format!("Entities: {}", entity_count));
+                let entity_count = self.state.scene().map_or(0, |s| s.entities.len());
+                text.set_text(format!("Entities: {entity_count}"));
             }
         }
 
@@ -1725,7 +1702,7 @@ impl EditorApp {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
                 if let Some(viewport) = &self.viewport {
                     let pos = viewport.camera().position();
-                    text.set_text(&format!("Cam: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
+                    text.set_text(format!("Cam: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
                 }
             }
         }
@@ -1738,7 +1715,7 @@ impl EditorApp {
                 } else {
                     0.0
                 };
-                text.set_text(&format!(
+                text.set_text(format!(
                     "{:.1}ms ({:.0} FPS)",
                     self.smoothed_frame_time_ms, fps
                 ));
@@ -1766,7 +1743,7 @@ impl EditorApp {
             let title = if let Some(scene) = self.state.scene() {
                 let scene_name = &scene.name;
                 let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
-                format!("Vibe Editor - {}{}", scene_name, dirty_marker)
+                format!("Vibe Editor - {scene_name}{dirty_marker}")
             } else {
                 "Vibe Editor".to_string()
             };
@@ -1791,8 +1768,8 @@ impl EditorApp {
         match self.state.open_scene(path) {
             Ok(()) => {
                 self.command_history.clear();
-                let msg = format!("Opened scene: {}", path);
-                log::info!("{}", msg);
+                let msg = format!("Opened scene: {path}");
+                log::info!("{msg}");
                 self.log_to_console(LogLevel::Info, &msg);
                 // Sync hierarchy tree with new scene
                 self.sync_hierarchy_tree();
@@ -1802,8 +1779,8 @@ impl EditorApp {
                 self.update_window_title();
             }
             Err(e) => {
-                let msg = format!("Failed to open scene: {}", e);
-                log::error!("{}", msg);
+                let msg = format!("Failed to open scene: {e}");
+                log::error!("{msg}");
                 self.log_to_console(LogLevel::Error, &msg);
             }
         }
@@ -1831,8 +1808,8 @@ impl EditorApp {
             match self.state.save_scene() {
                 Ok(()) => {
                     let path = self.state.scene_path().unwrap_or_default().to_string();
-                    let msg = format!("Saved scene: {}", path);
-                    log::info!("{}", msg);
+                    let msg = format!("Saved scene: {path}");
+                    log::info!("{msg}");
                     self.log_to_console(LogLevel::Info, &msg);
                     // Track recent file
                     self.add_to_recent_files(&path);
@@ -1842,8 +1819,8 @@ impl EditorApp {
                     self.last_autosave_time = Some(Instant::now());
                 }
                 Err(e) => {
-                    let msg = format!("Failed to save scene: {}", e);
-                    log::error!("{}", msg);
+                    let msg = format!("Failed to save scene: {e}");
+                    log::error!("{msg}");
                     self.log_to_console(LogLevel::Error, &msg);
                 }
             }
@@ -1871,8 +1848,8 @@ impl EditorApp {
             let path_str = path.to_string_lossy().to_string();
             match self.state.save_scene_as(path_str.clone()) {
                 Ok(()) => {
-                    let msg = format!("Saved scene: {}", path_str);
-                    log::info!("{}", msg);
+                    let msg = format!("Saved scene: {path_str}");
+                    log::info!("{msg}");
                     self.log_to_console(LogLevel::Info, &msg);
                     // Track recent file
                     self.add_to_recent_files(&path_str);
@@ -1882,8 +1859,8 @@ impl EditorApp {
                     self.last_autosave_time = Some(Instant::now());
                 }
                 Err(e) => {
-                    let msg = format!("Failed to save scene: {}", e);
-                    log::error!("{}", msg);
+                    let msg = format!("Failed to save scene: {e}");
+                    log::error!("{msg}");
                     self.log_to_console(LogLevel::Error, &msg);
                 }
             }
@@ -1916,7 +1893,7 @@ impl EditorApp {
         // Check if enough time has passed
         let now = Instant::now();
         let interval =
-            std::time::Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
+            std::time::Duration::from_secs(u64::from(self.preferences.auto_save_interval_secs));
 
         let should_save = match self.last_autosave_time {
             Some(last_time) => now.duration_since(last_time) >= interval,
@@ -1928,13 +1905,13 @@ impl EditorApp {
                 Ok(()) => {
                     self.last_autosave_time = Some(now);
                     let path = self.state.scene_path().unwrap_or_default().to_string();
-                    log::info!("Autosaved scene: {}", path);
-                    self.log_to_console(LogLevel::Info, &format!("Autosaved: {}", path));
+                    log::info!("Autosaved scene: {path}");
+                    self.log_to_console(LogLevel::Info, &format!("Autosaved: {path}"));
                     self.update_window_title();
                 }
                 Err(e) => {
-                    log::error!("Autosave failed: {}", e);
-                    self.log_to_console(LogLevel::Error, &format!("Autosave failed: {}", e));
+                    log::error!("Autosave failed: {e}");
+                    self.log_to_console(LogLevel::Error, &format!("Autosave failed: {e}"));
                 }
             }
         }
@@ -2032,14 +2009,13 @@ impl EditorApp {
                 .state
                 .scene()
                 .and_then(|s| s.get_entity(entity_id))
-                .map(|e| e.name.clone())
-                .unwrap_or_else(|| "Unknown".to_string());
+                .map_or_else(|| "Unknown".to_string(), |e| e.name.clone());
 
             // Create and execute the delete command
             let command = Box::new(DeleteEntityCommand::new(entity_id, &entity_name));
             if self.execute_command(command) {
                 deleted_count += 1;
-                log::info!("Deleted entity '{}' ({})", entity_name, entity_id);
+                log::info!("Deleted entity '{entity_name}' ({entity_id})");
             }
         }
 
@@ -2051,7 +2027,7 @@ impl EditorApp {
             self.sync_inspector_panel();
 
             if count > 1 {
-                log::info!("Deleted {} entities", deleted_count);
+                log::info!("Deleted {deleted_count} entities");
             }
         }
     }
@@ -2073,7 +2049,7 @@ impl EditorApp {
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
-            log::info!("Created entity '{}'", name);
+            log::info!("Created entity '{name}'");
         } else {
             log::error!("Failed to execute create entity command");
         }
@@ -2096,7 +2072,7 @@ impl EditorApp {
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
-            log::info!("Renamed entity '{}' to '{}'", old_name, new_name);
+            log::info!("Renamed entity '{old_name}' to '{new_name}'");
         }
     }
 
@@ -2214,8 +2190,8 @@ impl EditorApp {
         if let Some(window) = &self.window {
             let size = window.inner_size();
             // Convert physical to logical pixels
-            let logical_width = (size.width as f64 / self.scale_factor) as u32;
-            let logical_height = (size.height as f64 / self.scale_factor) as u32;
+            let logical_width = (f64::from(size.width) / self.scale_factor) as u32;
+            let logical_height = (f64::from(size.height) / self.scale_factor) as u32;
             self.preferences
                 .update_window_size(logical_width, logical_height);
         }
@@ -2231,7 +2207,7 @@ impl EditorApp {
 
         // Save to disk
         if let Err(e) = self.preferences.save() {
-            log::error!("Failed to save preferences: {}", e);
+            log::error!("Failed to save preferences: {e}");
         } else {
             log::info!("Preferences saved (including layout)");
         }
@@ -2242,7 +2218,7 @@ impl EditorApp {
         self.preferences.add_recent_file(path);
         // Save immediately so recent files persist even if editor crashes
         if let Err(e) = self.preferences.save() {
-            log::warn!("Failed to save preferences after adding recent file: {}", e);
+            log::warn!("Failed to save preferences after adding recent file: {e}");
         }
     }
 
@@ -2288,8 +2264,8 @@ impl ApplicationHandler for EditorApp {
         let window_attrs = Window::default_attributes()
             .with_title("Vibe Editor")
             .with_inner_size(LogicalSize::new(
-                self.preferences.window_width as f64,
-                self.preferences.window_height as f64,
+                f64::from(self.preferences.window_width),
+                f64::from(self.preferences.window_height),
             ));
 
         let window = Arc::new(event_loop.create_window(window_attrs).unwrap());

@@ -34,7 +34,7 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(PhysicsPlugin);
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "DefaultPlugins"
     }
 }
@@ -68,6 +68,7 @@ pub fn create_app() -> App {
 /// Plugin bundle that includes only core functionality without rendering.
 ///
 /// Useful for headless servers or tests.
+#[allow(dead_code)]
 pub struct MinimalPlugins;
 
 impl Plugin for MinimalPlugins {
@@ -75,7 +76,7 @@ impl Plugin for MinimalPlugins {
         app.add_plugin(CorePlugin);
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "MinimalPlugins"
     }
 }

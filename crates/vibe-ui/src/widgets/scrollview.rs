@@ -1,4 +1,4 @@
-//! ScrollView widget - a scrollable content container.
+//! `ScrollView` widget - a scrollable content container.
 
 use glam::Vec2;
 
@@ -17,7 +17,7 @@ const MIN_THUMB_SIZE: f32 = 20.0;
 
 /// A scrollable content container widget.
 ///
-/// ScrollView provides vertical and optional horizontal scrolling
+/// `ScrollView` provides vertical and optional horizontal scrolling
 /// for content that exceeds the visible area.
 ///
 /// # Example
@@ -74,6 +74,7 @@ pub struct ScrollView {
 
 impl ScrollView {
     /// Creates a new scroll view with default settings.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("ScrollView"),
@@ -98,6 +99,7 @@ impl ScrollView {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -110,12 +112,14 @@ impl ScrollView {
     }
 
     /// Enables or disables horizontal scrolling.
+    #[must_use]
     pub fn with_horizontal_scroll(mut self, enabled: bool) -> Self {
         self.horizontal_scroll = enabled;
         self
     }
 
     /// Enables or disables vertical scrolling.
+    #[must_use]
     pub fn with_vertical_scroll(mut self, enabled: bool) -> Self {
         self.vertical_scroll = enabled;
         self
@@ -125,6 +129,7 @@ impl ScrollView {
     ///
     /// Use this when you know the content size ahead of time,
     /// or when content size cannot be determined from children.
+    #[must_use]
     pub fn with_content_size(mut self, width: f32, height: f32) -> Self {
         self.content_width = width;
         self.content_height = height;
@@ -132,24 +137,28 @@ impl ScrollView {
     }
 
     /// Sets whether scrollbars auto-hide when not needed.
+    #[must_use]
     pub fn with_auto_hide_scrollbars(mut self, auto_hide: bool) -> Self {
         self.auto_hide_scrollbars = auto_hide;
         self
     }
 
     /// Sets a custom scrollbar track color.
+    #[must_use]
     pub fn with_track_color(mut self, color: Color) -> Self {
         self.scrollbar_track_color = Some(color);
         self
     }
 
     /// Sets a custom scrollbar thumb color.
+    #[must_use]
     pub fn with_thumb_color(mut self, color: Color) -> Self {
         self.scrollbar_thumb_color = Some(color);
         self
     }
 
     /// Returns the current scroll offset.
+    #[must_use]
     pub fn scroll_offset(&self) -> Vec2 {
         Vec2::new(self.scroll_x, self.scroll_y)
     }
@@ -341,6 +350,7 @@ impl ScrollView {
     }
 
     /// Returns the content viewport rectangle (visible area for content).
+    #[must_use]
     pub fn viewport_rect(&self) -> Rect {
         let rect = self.base.rect;
         Rect::new(rect.x, rect.y, self.visible_width(), self.visible_height())

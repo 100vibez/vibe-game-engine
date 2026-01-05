@@ -1,4 +1,4 @@
-//! Scene Serialization Test - Comprehensive test of the SceneDocument API.
+//! Scene Serialization Test - Comprehensive test of the `SceneDocument` API.
 //!
 //! This example demonstrates and validates all features of the scene serialization system:
 //! - Entity creation with all component types
@@ -10,6 +10,8 @@
 //! - Scene serialization to JSON
 //!
 //! Run with: `cargo run -p scene-test`
+
+#![allow(unused_must_use)]
 
 use serde::Serialize;
 use std::f32::consts::PI;
@@ -35,7 +37,7 @@ fn main() {
         .run();
 }
 
-/// Builds a comprehensive test scene demonstrating all SceneDocument API features.
+/// Builds a comprehensive test scene demonstrating all `SceneDocument` API features.
 fn build_test_scene() -> SceneDocument {
     let mut scene = SceneDocument::new("Scene API Test");
     scene.description = Some("Comprehensive test of all SceneDocument features".to_string());
@@ -78,7 +80,7 @@ fn test_cameras(scene: &mut SceneDocument) {
         .position(0.0, 5.0, 12.0)
         .looking_at(Vec3::ZERO)
         .build();
-    log::info!("  Perspective camera: {}", camera_id);
+    log::info!("  Perspective camera: {camera_id}");
 
     // Test custom camera with explicit projection
     let custom_camera = Camera {
@@ -94,9 +96,9 @@ fn test_cameras(scene: &mut SceneDocument) {
         .spawn("Custom Perspective Camera")
         .position(10.0, 5.0, 10.0)
         .looking_at(Vec3::ZERO)
-        .camera(custom_camera)
+        .camera(&custom_camera)
         .build();
-    log::info!("  Custom perspective camera: {}", custom_cam_id);
+    log::info!("  Custom perspective camera: {custom_cam_id}");
 
     // Test orthographic camera
     let ortho_cam_id = scene
@@ -105,7 +107,7 @@ fn test_cameras(scene: &mut SceneDocument) {
         .rotation_degrees(-90.0, 0.0, 0.0) // Looking down
         .camera_orthographic(20.0)
         .build();
-    log::info!("  Orthographic camera: {}", ortho_cam_id);
+    log::info!("  Orthographic camera: {ortho_cam_id}");
 }
 
 /// Tests entity hierarchy with parent/child relationships.
@@ -119,7 +121,7 @@ fn test_hierarchy(scene: &mut SceneDocument) {
         .mesh_cube()
         .color(Color::rgba(0.8, 0.2, 0.2, 1.0))
         .build();
-    log::info!("  Parent: {}", parent_id);
+    log::info!("  Parent: {parent_id}");
 
     // Create child entities with parent reference
     let child1_id = scene
@@ -129,7 +131,7 @@ fn test_hierarchy(scene: &mut SceneDocument) {
         .mesh_sphere()
         .color(Color::rgba(0.2, 0.8, 0.2, 1.0))
         .build();
-    log::info!("  Child 1: {}", child1_id);
+    log::info!("  Child 1: {child1_id}");
 
     let child2_id = scene
         .spawn("Child 2 - Cube")
@@ -139,7 +141,7 @@ fn test_hierarchy(scene: &mut SceneDocument) {
         .uniform_scale(0.5)
         .color(Color::rgba(0.2, 0.2, 0.8, 1.0))
         .build();
-    log::info!("  Child 2: {}", child2_id);
+    log::info!("  Child 2: {child2_id}");
 
     // Nested hierarchy - grandchild
     let grandchild_id = scene
@@ -150,7 +152,7 @@ fn test_hierarchy(scene: &mut SceneDocument) {
         .uniform_scale(0.3)
         .color(Color::YELLOW)
         .build();
-    log::info!("  Grandchild: {}", grandchild_id);
+    log::info!("  Grandchild: {grandchild_id}");
 }
 
 /// Tests all primitive mesh types.
@@ -164,7 +166,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .scale(20.0, 1.0, 20.0)
         .color(Color::rgba(0.4, 0.4, 0.4, 1.0))
         .build();
-    log::info!("  Plane (ground): {}", ground_id);
+    log::info!("  Plane (ground): {ground_id}");
 
     // Cube
     let cube_id = scene
@@ -172,7 +174,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .position(-6.0, 0.5, 3.0)
         .color(Color::RED)
         .build();
-    log::info!("  Cube: {}", cube_id);
+    log::info!("  Cube: {cube_id}");
 
     // Sphere
     let sphere_id = scene
@@ -180,7 +182,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .position(-3.0, 0.5, 3.0)
         .color(Color::GREEN)
         .build();
-    log::info!("  Sphere: {}", sphere_id);
+    log::info!("  Sphere: {sphere_id}");
 
     // Cylinder
     let cylinder_id = scene
@@ -189,7 +191,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .mesh_cylinder(0.5, 1.5)
         .color(Color::BLUE)
         .build();
-    log::info!("  Cylinder: {}", cylinder_id);
+    log::info!("  Cylinder: {cylinder_id}");
 
     // Capsule
     let capsule_id = scene
@@ -198,7 +200,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .mesh_capsule(0.4, 1.0)
         .color(Color::rgba(1.0, 0.5, 0.0, 1.0)) // Orange
         .build();
-    log::info!("  Capsule: {}", capsule_id);
+    log::info!("  Capsule: {capsule_id}");
 
     // Rotated cube to test rotation
     let rotated_cube_id = scene
@@ -208,7 +210,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .mesh_cube()
         .color(Color::rgba(0.8, 0.0, 0.8, 1.0)) // Magenta
         .build();
-    log::info!("  Rotated Cube: {}", rotated_cube_id);
+    log::info!("  Rotated Cube: {rotated_cube_id}");
 
     // Scaled non-uniformly
     let scaled_cube_id = scene
@@ -218,7 +220,7 @@ fn test_mesh_primitives(scene: &mut SceneDocument) {
         .mesh_cube()
         .color(Color::rgba(0.0, 0.8, 0.8, 1.0)) // Cyan
         .build();
-    log::info!("  Non-uniform scaled cube: {}", scaled_cube_id);
+    log::info!("  Non-uniform scaled cube: {scaled_cube_id}");
 }
 
 /// Tests all material properties.
@@ -241,9 +243,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Full PBR Material")
         .position(-4.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(full_pbr)
+        .material(&full_pbr)
         .build();
-    log::info!("  Full PBR: {}", full_pbr_id);
+    log::info!("  Full PBR: {full_pbr_id}");
 
     // Highly metallic (polished metal)
     let metallic = Material {
@@ -256,9 +258,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Polished Metal")
         .position(-2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(metallic)
+        .material(&metallic)
         .build();
-    log::info!("  Polished metal: {}", metallic_id);
+    log::info!("  Polished metal: {metallic_id}");
 
     // Rough non-metallic (matte plastic)
     let matte = Material {
@@ -271,9 +273,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Matte Plastic")
         .position(0.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(matte)
+        .material(&matte)
         .build();
-    log::info!("  Matte plastic: {}", matte_id);
+    log::info!("  Matte plastic: {matte_id}");
 
     // Emissive material (glowing)
     let emissive = Material {
@@ -288,9 +290,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Emissive Glow")
         .position(2.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(emissive)
+        .material(&emissive)
         .build();
-    log::info!("  Emissive: {}", emissive_id);
+    log::info!("  Emissive: {emissive_id}");
 
     // Transparent material (with alpha)
     let transparent = Material {
@@ -303,9 +305,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Transparent")
         .position(4.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(transparent)
+        .material(&transparent)
         .build();
-    log::info!("  Transparent: {}", transparent_id);
+    log::info!("  Transparent: {transparent_id}");
 
     // Material with texture paths (textures won't load, but tests serialization)
     let textured = Material {
@@ -321,9 +323,9 @@ fn test_materials(scene: &mut SceneDocument) {
         .spawn("Textured Material (paths only)")
         .position(6.0, 1.0, 0.0)
         .mesh_cube()
-        .material(textured)
+        .material(&textured)
         .build();
-    log::info!("  Textured (paths): {}", textured_id);
+    log::info!("  Textured (paths): {textured_id}");
 }
 
 /// Tests all light types.
@@ -341,7 +343,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .position(0.0, 10.0, 0.0)
         .component("DirectionalLight", &sun)
         .build();
-    log::info!("  Directional (sun): {}", sun_id);
+    log::info!("  Directional (sun): {sun_id}");
 
     // Point light - Red
     let red_point = PointLight::new(Vec3::new(1.0, 0.2, 0.2), 10.0).with_intensity(2.0);
@@ -350,7 +352,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .position(-6.0, 3.0, 0.0)
         .component("PointLight", &red_point)
         .build();
-    log::info!("  Point (red): {}", red_point_id);
+    log::info!("  Point (red): {red_point_id}");
 
     // Point light - Blue
     let blue_point = PointLight::new(Vec3::new(0.2, 0.2, 1.0), 10.0).with_intensity(2.0);
@@ -359,7 +361,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .position(6.0, 3.0, 0.0)
         .component("PointLight", &blue_point)
         .build();
-    log::info!("  Point (blue): {}", blue_point_id);
+    log::info!("  Point (blue): {blue_point_id}");
 
     // Point light - Green
     let green_point = PointLight::new(Vec3::new(0.2, 1.0, 0.2), 8.0).with_intensity(1.5);
@@ -368,7 +370,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .position(0.0, 4.0, -5.0)
         .component("PointLight", &green_point)
         .build();
-    log::info!("  Point (green): {}", green_point_id);
+    log::info!("  Point (green): {green_point_id}");
 
     // Spot light
     let spotlight = SpotLight::new(
@@ -384,7 +386,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .position(0.0, 6.0, 5.0)
         .component("SpotLight", &spotlight)
         .build();
-    log::info!("  Spotlight: {}", spotlight_id);
+    log::info!("  Spotlight: {spotlight_id}");
 
     // Ambient light
     let ambient = AmbientLight::new(Vec3::new(0.1, 0.1, 0.15), 0.4); // Slight blue tint
@@ -392,7 +394,7 @@ fn test_lights(scene: &mut SceneDocument) {
         .spawn("Ambient Light")
         .component("AmbientLight", &ambient)
         .build();
-    log::info!("  Ambient: {}", ambient_id);
+    log::info!("  Ambient: {ambient_id}");
 }
 
 /// Tests physics components.
@@ -408,7 +410,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::Dynamic)
         .collider_box(0.5, 0.5, 0.5)
         .build();
-    log::info!("  Dynamic box: {}", dynamic_box_id);
+    log::info!("  Dynamic box: {dynamic_box_id}");
 
     // Dynamic sphere with sphere collider
     let dynamic_sphere_id = scene
@@ -419,7 +421,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::Dynamic)
         .collider_sphere(0.5)
         .build();
-    log::info!("  Dynamic sphere: {}", dynamic_sphere_id);
+    log::info!("  Dynamic sphere: {dynamic_sphere_id}");
 
     // Static platform with box collider
     let static_platform_id = scene
@@ -431,7 +433,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::Static)
         .collider_box(2.5, 0.1, 1.0)
         .build();
-    log::info!("  Static platform: {}", static_platform_id);
+    log::info!("  Static platform: {static_platform_id}");
 
     // Kinematic body
     let kinematic_id = scene
@@ -442,7 +444,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::KinematicPositionBased)
         .collider_box(0.5, 0.5, 0.5)
         .build();
-    log::info!("  Kinematic: {}", kinematic_id);
+    log::info!("  Kinematic: {kinematic_id}");
 
     // Capsule collider
     let capsule_collider_id = scene
@@ -453,7 +455,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::Dynamic)
         .collider_capsule(0.4, 0.5)
         .build();
-    log::info!("  Capsule collider: {}", capsule_collider_id);
+    log::info!("  Capsule collider: {capsule_collider_id}");
 
     // Cylinder collider
     let cylinder_collider_id = scene
@@ -464,7 +466,7 @@ fn test_physics(scene: &mut SceneDocument) {
         .rigid_body(SceneRigidBodyType::Dynamic)
         .collider_cylinder(0.5, 0.5)
         .build();
-    log::info!("  Cylinder collider: {}", cylinder_collider_id);
+    log::info!("  Cylinder collider: {cylinder_collider_id}");
 }
 
 /// Tests tags and custom components.
@@ -481,7 +483,7 @@ fn test_tags_and_custom_components(scene: &mut SceneDocument) {
         .tag("controllable")
         .tag("persistent")
         .build();
-    log::info!("  Tagged entity: {}", tagged_id);
+    log::info!("  Tagged entity: {tagged_id}");
 
     // Entity with tags array
     let multi_tagged_id = scene
@@ -491,7 +493,7 @@ fn test_tags_and_custom_components(scene: &mut SceneDocument) {
         .color(Color::rgba(0.5, 0.5, 1.0, 1.0))
         .tags(["enemy", "ai-controlled", "damageable"])
         .build();
-    log::info!("  Multi-tagged entity: {}", multi_tagged_id);
+    log::info!("  Multi-tagged entity: {multi_tagged_id}");
 
     // Custom component via serialization
     #[derive(Serialize)]
@@ -534,7 +536,7 @@ fn test_tags_and_custom_components(scene: &mut SceneDocument) {
         )
         .tag("player")
         .build();
-    log::info!("  Custom components entity: {}", custom_components_id);
+    log::info!("  Custom components entity: {custom_components_id}");
 }
 
 /// Tests scene serialization and validates output.
@@ -551,7 +553,7 @@ fn test_serialization(scene: &SceneDocument) {
 
             // Count components
             let total_components: usize = scene.entities.iter().map(|e| e.components.len()).sum();
-            log::info!("  Total components: {}", total_components);
+            log::info!("  Total components: {total_components}");
 
             // Count entities by type
             let cameras = scene
@@ -581,11 +583,11 @@ fn test_serialization(scene: &SceneDocument) {
                 .count();
             let with_parents = scene.entities.iter().filter(|e| e.parent.is_some()).count();
 
-            log::info!("  - Cameras: {}", cameras);
-            log::info!("  - Meshes: {}", meshes);
-            log::info!("  - Lights: {}", lights);
-            log::info!("  - Physics bodies: {}", physics_bodies);
-            log::info!("  - Child entities: {}", with_parents);
+            log::info!("  - Cameras: {cameras}");
+            log::info!("  - Meshes: {meshes}");
+            log::info!("  - Lights: {lights}");
+            log::info!("  - Physics bodies: {physics_bodies}");
+            log::info!("  - Child entities: {with_parents}");
 
             // Test round-trip
             match SceneDocument::from_json(&json) {
@@ -596,7 +598,7 @@ fn test_serialization(scene: &SceneDocument) {
                     log::info!("  All assertions passed!");
                 }
                 Err(e) => {
-                    log::error!("  Round-trip deserialization FAILED: {}", e);
+                    log::error!("  Round-trip deserialization FAILED: {e}");
                 }
             }
 
@@ -605,13 +607,13 @@ fn test_serialization(scene: &SceneDocument) {
             log::info!("Sample JSON output (first 2000 chars):");
             log::info!("--------------------------------------");
             let sample: String = json.chars().take(2000).collect();
-            println!("{}", sample);
+            println!("{sample}");
             if json.len() > 2000 {
                 log::info!("... (truncated)");
             }
         }
         Err(e) => {
-            log::error!("  JSON serialization FAILED: {}", e);
+            log::error!("  JSON serialization FAILED: {e}");
         }
     }
 
@@ -626,7 +628,7 @@ fn test_serialization(scene: &SceneDocument) {
             );
         }
         Err(e) => {
-            log::error!("  Compact serialization FAILED: {}", e);
+            log::error!("  Compact serialization FAILED: {e}");
         }
     }
 

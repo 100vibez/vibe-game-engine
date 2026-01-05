@@ -21,6 +21,7 @@ pub enum LayoutPreset {
 
 impl LayoutPreset {
     /// Returns the display name for this preset.
+    #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             LayoutPreset::Standard => "Standard",
@@ -29,7 +30,8 @@ impl LayoutPreset {
         }
     }
 
-    /// Creates the DockLayout for this preset.
+    /// Creates the `DockLayout` for this preset.
+    #[must_use]
     pub fn create_layout(&self) -> DockLayout {
         match self {
             LayoutPreset::Standard => default_layout(),
@@ -53,6 +55,7 @@ impl LayoutPreset {
 /// │          │                       │          │
 /// └──────────┴───────────────────────┴──────────┘
 /// ```
+#[must_use]
 pub fn default_layout() -> DockLayout {
     DockLayout {
         root: DockNode::Split {
@@ -101,6 +104,7 @@ pub fn default_layout() -> DockLayout {
 /// │ Hierarchy│        Console        │          │
 /// └──────────┴───────────────────────┴──────────┘
 /// ```
+#[must_use]
 pub fn wide_viewport_layout() -> DockLayout {
     DockLayout {
         root: DockNode::Split {

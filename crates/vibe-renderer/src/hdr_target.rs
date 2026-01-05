@@ -6,7 +6,7 @@
 //! # Overview
 //!
 //! The HDR pipeline works as follows:
-//! 1. Render scene geometry to the HDR render target (Rgba16Float format)
+//! 1. Render scene geometry to the HDR render target (`Rgba16Float` format)
 //! 2. Apply tone mapping to convert HDR to LDR
 //! 3. Output to the swapchain for display
 //!
@@ -26,7 +26,7 @@ use wgpu::{Device, Texture, TextureFormat, TextureView};
 
 /// HDR texture format used for the render target.
 ///
-/// Rgba16Float provides sufficient precision for HDR values while being
+/// `Rgba16Float` provides sufficient precision for HDR values while being
 /// widely supported across platforms. Each channel has 16-bit floating point
 /// precision, allowing values beyond the 0.0-1.0 range for HDR effects.
 pub const HDR_TEXTURE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -35,18 +35,18 @@ pub const HDR_TEXTURE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 pub const HDR_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
 /// Normal buffer texture format for screen-space effects (SSR, SSAO).
-/// Rgba16Float stores world-space normals encoded to [0,1] range with high precision.
+/// `Rgba16Float` stores world-space normals encoded to [0,1] range with high precision.
 pub const HDR_NORMAL_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 
 /// An HDR render target for high dynamic range rendering.
 ///
-/// This render target uses Rgba16Float format to store HDR color values
+/// This render target uses `Rgba16Float` format to store HDR color values
 /// before tone mapping. It maintains its own depth buffer and can be
 /// resized to match the window dimensions.
 ///
 /// # Memory Layout
 ///
-/// The texture uses Rgba16Float format:
+/// The texture uses `Rgba16Float` format:
 /// - 16 bits per channel (R, G, B, A)
 /// - 64 bits (8 bytes) per pixel total
 /// - HDR values can exceed 1.0
@@ -70,7 +70,7 @@ pub const HDR_NORMAL_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// };
 /// ```
 pub struct HdrRenderTarget {
-    /// The HDR texture (Rgba16Float format).
+    /// The HDR texture (`Rgba16Float` format).
     pub texture: Texture,
     /// View into the HDR texture for rendering.
     pub view: TextureView,

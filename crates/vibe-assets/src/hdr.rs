@@ -185,7 +185,7 @@ impl HdrLoader {
 
         // Load the image using image crate
         let img = ImageReader::open(path.as_ref())
-            .map_err(|e| HdrError::IoError(e.into()))?
+            .map_err(|e| HdrError::IoError(e))?
             .decode()
             .map_err(|e| HdrError::DecodeError(e.to_string()))?;
 

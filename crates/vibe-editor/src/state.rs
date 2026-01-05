@@ -120,12 +120,11 @@ impl EditorState {
         }
 
         // Must have a scene to play
-        let scene = match &self.scene {
-            Some(s) => s.clone(),
-            None => {
-                log::warn!("Cannot start play mode: no scene loaded");
-                return false;
-            }
+        let scene = if let Some(s) = &self.scene {
+            s.clone()
+        } else {
+            log::warn!("Cannot start play mode: no scene loaded");
+            return false;
         };
 
         // Save the current state
@@ -243,17 +242,17 @@ impl EditorState {
     /// Opens a scene from a file path.
     pub fn open_scene(&mut self, path: &str) -> Result<(), String> {
         let content =
-            std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {}", e))?;
+            std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?;
 
         let scene: SceneDocument =
-            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {}", e))?;
+            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {e}"))?;
 
         self.scene = Some(scene);
         self.selection.clear();
         self.dirty = false;
         self.scene_path = Some(path.to_string());
 
-        log::info!("Opened scene: {}", path);
+        log::info!("Opened scene: {path}");
         Ok(())
     }
 
@@ -269,14 +268,14 @@ impl EditorState {
         let scene = self.scene.as_ref().ok_or("No scene to save")?;
 
         let content = serde_json::to_string_pretty(scene)
-            .map_err(|e| format!("Failed to serialize scene: {}", e))?;
+            .map_err(|e| format!("Failed to serialize scene: {e}"))?;
 
-        std::fs::write(&path, content).map_err(|e| format!("Failed to write file: {}", e))?;
+        std::fs::write(&path, content).map_err(|e| format!("Failed to write file: {e}"))?;
 
         self.scene_path = Some(path.clone());
         self.dirty = false;
 
-        log::info!("Saved scene: {}", path);
+        log::info!("Saved scene: {path}");
         Ok(())
     }
 

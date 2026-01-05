@@ -10,6 +10,8 @@
 //! - Objects at various distances to show fog falloff
 //! - Tall structures to demonstrate height fog
 
+#![allow(unused_must_use)]
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{FogMode, FogSettings, Material};
 
@@ -53,7 +55,7 @@ fn create_fog_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(100.0, 1.0, 100.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== OBJECTS AT VARIOUS DISTANCES =====
@@ -97,10 +99,10 @@ fn create_fog_scene() -> SceneDocument {
             blue_material.clone()
         };
         scene
-            .spawn(&format!("Near Sphere {}", i))
+            .spawn(format!("Near Sphere {i}"))
             .position(x, 1.0, 5.0)
             .mesh_sphere()
-            .material(material)
+            .material(&material)
             .build();
     }
 
@@ -113,10 +115,10 @@ fn create_fog_scene() -> SceneDocument {
             white_material.clone()
         };
         scene
-            .spawn(&format!("Medium Sphere {}", i))
+            .spawn(format!("Medium Sphere {i}"))
             .position(x, 1.0, -10.0)
             .mesh_sphere()
-            .material(material)
+            .material(&material)
             .build();
     }
 
@@ -129,10 +131,10 @@ fn create_fog_scene() -> SceneDocument {
             red_material.clone()
         };
         scene
-            .spawn(&format!("Far Sphere {}", i))
+            .spawn(format!("Far Sphere {i}"))
             .position(x, 1.0, -25.0)
             .mesh_sphere()
-            .material(material)
+            .material(&material)
             .build();
     }
 
@@ -140,10 +142,10 @@ fn create_fog_scene() -> SceneDocument {
     for i in -6..=6 {
         let x = i as f32 * 4.0;
         scene
-            .spawn(&format!("Very Far Sphere {}", i))
+            .spawn(format!("Very Far Sphere {i}"))
             .position(x, 1.0, -40.0)
             .mesh_sphere()
-            .material(white_material.clone())
+            .material(&white_material.clone())
             .build();
     }
 
@@ -161,7 +163,7 @@ fn create_fog_scene() -> SceneDocument {
         .position(-12.0, 4.0, 0.0)
         .scale(2.0, 8.0, 2.0)
         .mesh_cube()
-        .material(tall_material.clone())
+        .material(&tall_material.clone())
         .build();
 
     // Right column
@@ -170,7 +172,7 @@ fn create_fog_scene() -> SceneDocument {
         .position(12.0, 4.0, 0.0)
         .scale(2.0, 8.0, 2.0)
         .mesh_cube()
-        .material(tall_material.clone())
+        .material(&tall_material.clone())
         .build();
 
     // Center archway
@@ -179,7 +181,7 @@ fn create_fog_scene() -> SceneDocument {
         .position(-3.0, 3.0, -5.0)
         .scale(1.5, 6.0, 1.5)
         .mesh_cube()
-        .material(tall_material.clone())
+        .material(&tall_material.clone())
         .build();
 
     scene
@@ -187,7 +189,7 @@ fn create_fog_scene() -> SceneDocument {
         .position(3.0, 3.0, -5.0)
         .scale(1.5, 6.0, 1.5)
         .mesh_cube()
-        .material(tall_material.clone())
+        .material(&tall_material.clone())
         .build();
 
     scene
@@ -195,7 +197,7 @@ fn create_fog_scene() -> SceneDocument {
         .position(0.0, 6.5, -5.0)
         .scale(7.5, 1.0, 1.5)
         .mesh_cube()
-        .material(tall_material)
+        .material(&tall_material)
         .build();
 
     // ===== LIGHTING =====

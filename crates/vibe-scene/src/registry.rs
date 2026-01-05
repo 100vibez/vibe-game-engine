@@ -49,17 +49,19 @@ struct ComponentInfo {
 pub struct ComponentRegistry {
     /// Spawners keyed by component name.
     components: HashMap<String, ComponentInfo>,
-    /// Reverse lookup from TypeId to name.
+    /// Reverse lookup from `TypeId` to name.
     type_names: HashMap<TypeId, String>,
 }
 
 impl ComponentRegistry {
     /// Creates a new empty component registry.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a registry with all built-in Vibe components registered.
+    #[must_use]
     pub fn with_builtins() -> Self {
         let mut registry = Self::new();
         registry.register_builtins();
@@ -176,36 +178,43 @@ impl ComponentRegistry {
         let info = self
             .components
             .get(name)
-            .ok_or_else(|| format!("Unknown component type: {}", name))?;
+            .ok_or_else(|| format!("Unknown component type: {name}"))?;
         (info.spawner)(entity, value)
     }
 
     /// Checks if a component type is registered.
+    #[must_use]
     pub fn is_registered(&self, name: &str) -> bool {
         self.components.contains_key(name)
     }
 
     /// Gets the registered name for a component type.
+    #[must_use]
     pub fn name_of<T: 'static>(&self) -> Option<&str> {
-        self.type_names.get(&TypeId::of::<T>()).map(|s| s.as_str())
+        self.type_names
+            .get(&TypeId::of::<T>())
+            .map(std::string::String::as_str)
     }
 
-    /// Gets the TypeId for a registered component name.
+    /// Gets the `TypeId` for a registered component name.
+    #[must_use]
     pub fn type_id_of(&self, name: &str) -> Option<TypeId> {
         self.components.get(name).map(|info| info.type_id)
     }
 
     /// Returns an iterator over all registered component names.
     pub fn registered_names(&self) -> impl Iterator<Item = &str> {
-        self.components.keys().map(|s| s.as_str())
+        self.components.keys().map(std::string::String::as_str)
     }
 
     /// Returns the number of registered components.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.components.len()
     }
 
     /// Returns true if no components are registered.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.components.is_empty()
     }
@@ -215,7 +224,7 @@ impl std::fmt::Debug for ComponentRegistry {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ComponentRegistry")
             .field("components", &self.components.keys().collect::<Vec<_>>())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

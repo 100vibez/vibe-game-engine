@@ -29,7 +29,7 @@ impl Plugin for RenderPlugin {
         log::info!("RenderPlugin initialized");
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "RenderPlugin"
     }
 }

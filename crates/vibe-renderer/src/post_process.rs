@@ -368,6 +368,7 @@ impl PostProcessPipeline {
     ///     wgpu::TextureFormat::Bgra8UnormSrgb,
     /// );
     /// ```
+    #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
@@ -454,6 +455,7 @@ impl PostProcessPipeline {
     /// * `height` - Initial height in pixels
     /// * `output_format` - The swapchain texture format
     /// * `settings` - Custom post-processing settings
+    #[must_use]
     pub fn with_settings(
         device: &Device,
         queue: &Queue,
@@ -1004,7 +1006,7 @@ impl PostProcessPipeline {
 
     /// Returns the SSR output texture view (ray-traced reflections).
     ///
-    /// The output format is Rgba16Float where:
+    /// The output format is `Rgba16Float` where:
     /// - rgb = reflected color
     /// - a = confidence (0 = no reflection, 1 = perfect hit)
     ///
@@ -1026,7 +1028,7 @@ impl PostProcessPipeline {
     /// Applies post-processing with SSR using the internal HDR target's depth and normal buffers.
     ///
     /// This is a convenience method that avoids borrow conflicts when using the internal
-    /// HdrRenderTarget's depth_view and normal_view for SSR ray marching.
+    /// `HdrRenderTarget`'s `depth_view` and `normal_view` for SSR ray marching.
     ///
     /// # Arguments
     ///

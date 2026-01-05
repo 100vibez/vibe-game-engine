@@ -1,5 +1,6 @@
 //! Multi-Light Demo - Showcases all light types working together.
 //!
+#![allow(unused_must_use)]
 #![allow(clippy::cast_precision_loss)] // Safe for small loop indices
 //!
 //! This example demonstrates the full lighting capabilities of the Vibe engine
@@ -64,7 +65,7 @@ fn create_multi_light_scene() -> SceneDocument {
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
         .mesh_plane()
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== CENTRAL STATUE (sphere stack) =====
@@ -133,7 +134,7 @@ fn create_central_statue(scene: &mut SceneDocument) {
         .position(0.0, 0.6, 0.0)
         .scale(1.2, 1.2, 1.2)
         .mesh_sphere()
-        .material(stone_material.clone())
+        .material(&stone_material.clone())
         .build();
 
     // Middle sphere - polished metal
@@ -148,7 +149,7 @@ fn create_central_statue(scene: &mut SceneDocument) {
         .position(0.0, 1.8, 0.0)
         .scale(0.9, 0.9, 0.9)
         .mesh_sphere()
-        .material(metal_material)
+        .material(&metal_material)
         .build();
 
     // Top sphere - glowing crystal
@@ -165,7 +166,7 @@ fn create_central_statue(scene: &mut SceneDocument) {
         .position(0.0, 2.8, 0.0)
         .scale(0.6, 0.6, 0.6)
         .mesh_sphere()
-        .material(crystal_material)
+        .material(&crystal_material)
         .build();
 
     // Pedestal cube
@@ -174,7 +175,7 @@ fn create_central_statue(scene: &mut SceneDocument) {
         .position(0.0, 0.15, 0.0)
         .scale(1.5, 0.3, 1.5)
         .mesh_cube()
-        .material(stone_material)
+        .material(&stone_material)
         .build();
 }
 
@@ -196,11 +197,11 @@ fn create_corner_pillars(scene: &mut SceneDocument) {
 
     for (i, &(x, _, z)) in positions.iter().enumerate() {
         scene
-            .spawn(&format!("Pillar {}", i + 1))
+            .spawn(format!("Pillar {}", i + 1))
             .position(x, 1.5, z)
             .scale(0.5, 3.0, 0.5)
             .mesh_cube()
-            .material(pillar_material.clone())
+            .material(&pillar_material.clone())
             .build();
     }
 }
@@ -221,11 +222,11 @@ fn create_distributed_spheres(scene: &mut SceneDocument) {
         let x = angle.cos() * radius;
         let z = angle.sin() * radius;
         scene
-            .spawn(&format!("Ring Sphere {}", i + 1))
+            .spawn(format!("Ring Sphere {}", i + 1))
             .position(x, 0.4, z)
             .scale(0.4, 0.4, 0.4)
             .mesh_sphere()
-            .material(sphere_material.clone())
+            .material(&sphere_material.clone())
             .build();
     }
 
@@ -241,11 +242,11 @@ fn create_distributed_spheres(scene: &mut SceneDocument) {
 
     for (i, &(x, y, z)) in outer_positions.iter().enumerate() {
         scene
-            .spawn(&format!("Outer Sphere {}", i + 1))
+            .spawn(format!("Outer Sphere {}", i + 1))
             .position(x, y, z)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
-            .material(sphere_material.clone())
+            .material(&sphere_material.clone())
             .build();
     }
 }
@@ -265,7 +266,7 @@ fn create_back_walls(scene: &mut SceneDocument) {
         .position(0.0, 2.0, -8.0)
         .scale(16.0, 4.0, 0.2)
         .mesh_cube()
-        .material(wall_material.clone())
+        .material(&wall_material.clone())
         .build();
 
     // Side walls
@@ -274,7 +275,7 @@ fn create_back_walls(scene: &mut SceneDocument) {
         .position(-8.0, 2.0, 0.0)
         .scale(0.2, 4.0, 16.0)
         .mesh_cube()
-        .material(wall_material.clone())
+        .material(&wall_material.clone())
         .build();
 
     scene
@@ -282,7 +283,7 @@ fn create_back_walls(scene: &mut SceneDocument) {
         .position(8.0, 2.0, 0.0)
         .scale(0.2, 4.0, 16.0)
         .mesh_cube()
-        .material(wall_material)
+        .material(&wall_material)
         .build();
 }
 
@@ -335,7 +336,7 @@ fn create_chandelier_lights(scene: &mut SceneDocument) {
         let chandelier_light = PointLight::new(color, 6.0).with_intensity(0.8);
 
         scene
-            .spawn(&format!("Chandelier Light {}", i + 1))
+            .spawn(format!("Chandelier Light {}", i + 1))
             .position(x, chandelier_height, z)
             .component("PointLight", &chandelier_light)
             .build();
@@ -350,11 +351,11 @@ fn create_chandelier_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Chandelier Bulb {}", i + 1))
+            .spawn(format!("Chandelier Bulb {}", i + 1))
             .position(x, chandelier_height, z)
             .scale(0.1, 0.1, 0.1)
             .mesh_sphere()
-            .material(bulb_material)
+            .material(&bulb_material)
             .build();
     }
 
@@ -377,7 +378,7 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
         let street_lamp = PointLight::new(lamp_color, 8.0).with_intensity(1.2);
 
         scene
-            .spawn(&format!("Street Lamp {}", i + 1))
+            .spawn(format!("Street Lamp {}", i + 1))
             .position(x, y, z)
             .component("PointLight", &street_lamp)
             .build();
@@ -390,11 +391,11 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Lamp Post {}", i + 1))
+            .spawn(format!("Lamp Post {}", i + 1))
             .position(x, 1.75, z)
             .scale(0.1, 3.5, 0.1)
             .mesh_cube()
-            .material(post_material)
+            .material(&post_material)
             .build();
 
         // Lamp head
@@ -407,11 +408,11 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Lamp Head {}", i + 1))
+            .spawn(format!("Lamp Head {}", i + 1))
             .position(x, y, z)
             .scale(0.2, 0.15, 0.2)
             .mesh_sphere()
-            .material(lamp_material)
+            .material(&lamp_material)
             .build();
     }
 
@@ -431,7 +432,7 @@ fn create_colorful_accent_lights(scene: &mut SceneDocument) {
         let accent_light = PointLight::new(color, 4.0).with_intensity(1.5);
 
         scene
-            .spawn(&format!("{} Accent Light", name))
+            .spawn(format!("{name} Accent Light"))
             .position(x, y, z)
             .component("PointLight", &accent_light)
             .build();
@@ -446,11 +447,11 @@ fn create_colorful_accent_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("{} Orb", name))
+            .spawn(format!("{name} Orb"))
             .position(x, y, z)
             .scale(0.15, 0.15, 0.15)
             .mesh_sphere()
-            .material(orb_material)
+            .material(&orb_material)
             .build();
     }
 
@@ -509,11 +510,11 @@ fn create_stage_spotlights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("{} Housing", name))
+            .spawn(format!("{name} Housing"))
             .position(position.x, position.y, position.z)
             .scale(0.3, 0.2, 0.3)
             .mesh_cube()
-            .material(housing_material)
+            .material(&housing_material)
             .build();
     }
 
@@ -554,7 +555,7 @@ fn create_flashlight_beam(scene: &mut SceneDocument) {
         .position(position.x, position.y, position.z + 0.3)
         .scale(0.15, 0.15, 0.4)
         .mesh_cube()
-        .material(flashlight_material)
+        .material(&flashlight_material)
         .build();
 
     // Flashlight lens (glowing)
@@ -571,7 +572,7 @@ fn create_flashlight_beam(scene: &mut SceneDocument) {
         .position(position.x, position.y, position.z)
         .scale(0.1, 0.1, 0.05)
         .mesh_sphere()
-        .material(lens_material)
+        .material(&lens_material)
         .build();
 
     log::info!("Created flashlight-style spotlight with narrow focused beam");

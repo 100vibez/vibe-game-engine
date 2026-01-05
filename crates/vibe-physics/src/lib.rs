@@ -18,17 +18,32 @@
 //! vibe-physics = { version = "0.1" }
 //! ```
 
+// Physics code commonly uses these patterns
+#![allow(
+    clippy::needless_pass_by_value,         // ECS system parameters
+    clippy::too_many_arguments,             // physics setup requires many params
+    clippy::cast_precision_loss,            // physics uses f64/f32 conversions
+    clippy::struct_excessive_bools,         // physics state flags
+    clippy::uninlined_format_args,          // clarity in debug output
+    clippy::must_use_candidate,             // not all returns need #[must_use]
+    clippy::redundant_closure_for_method_calls
+)]
 #![cfg_attr(not(any(feature = "2d", feature = "3d")), allow(unused))]
 
-// Ensure at least one dimension is enabled
+// Ensure exactly one dimension is enabled (2D and 3D are mutually exclusive)
 #[cfg(not(any(feature = "2d", feature = "3d")))]
 compile_error!("Either feature \"2d\" or \"3d\" must be enabled for vibe-physics");
+
+#[cfg(all(feature = "2d", feature = "3d"))]
+compile_error!(
+    "Features \"2d\" and \"3d\" are mutually exclusive. \
+     Please enable only one. For 2D: default-features = false, features = [\"2d\"]. \
+     For 3D: use default features or features = [\"3d\"]."
+);
 
 // Internal rapier re-export (use advanced module for direct access)
 #[cfg(feature = "2d")]
 pub(crate) use rapier2d as rapier;
-#[cfg(feature = "3d")]
-pub(crate) use rapier3d as rapier;
 
 /// Advanced module for direct Rapier access.
 ///

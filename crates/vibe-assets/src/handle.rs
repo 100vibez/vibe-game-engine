@@ -10,11 +10,13 @@ pub struct AssetId(u64);
 
 impl AssetId {
     /// Creates a new asset ID from a u64.
+    #[must_use]
     pub fn new(id: u64) -> Self {
         Self(id)
     }
 
     /// Gets the raw ID value.
+    #[must_use]
     pub fn id(&self) -> u64 {
         self.0
     }
@@ -41,6 +43,7 @@ pub struct Handle<T> {
 
 impl<T> Handle<T> {
     /// Creates a new handle with the given asset ID.
+    #[must_use]
     pub fn new(id: AssetId) -> Self {
         Self {
             id,
@@ -49,6 +52,7 @@ impl<T> Handle<T> {
     }
 
     /// Gets the asset ID of this handle.
+    #[must_use]
     pub fn id(&self) -> AssetId {
         self.id
     }
@@ -57,11 +61,13 @@ impl<T> Handle<T> {
     ///
     /// Currently all handles are strong references.
     /// This method is provided for future weak reference support.
+    #[must_use]
     pub fn is_weak(&self) -> bool {
         false
     }
 
     /// Converts this handle to an untyped handle.
+    #[must_use]
     pub fn untyped(&self) -> HandleUntyped {
         HandleUntyped { id: self.id }
     }
@@ -101,11 +107,13 @@ pub struct HandleUntyped {
 
 impl HandleUntyped {
     /// Creates a new untyped handle with the given asset ID.
+    #[must_use]
     pub fn new(id: AssetId) -> Self {
         Self { id }
     }
 
     /// Gets the asset ID of this handle.
+    #[must_use]
     pub fn id(&self) -> AssetId {
         self.id
     }
@@ -114,6 +122,7 @@ impl HandleUntyped {
     ///
     /// Note: This does not perform any type checking. The caller must ensure
     /// the handle actually references an asset of type T.
+    #[must_use]
     pub fn typed<T>(self) -> Handle<T> {
         Handle::new(self.id)
     }

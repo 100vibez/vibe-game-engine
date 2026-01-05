@@ -11,31 +11,40 @@ pub struct Color {
 
 impl Color {
     /// Creates a new color from RGBA components (0.0-1.0).
+    #[must_use]
     pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self { r, g, b, a }
     }
 
     /// Creates a color from RGB components with full opacity.
+    #[must_use]
     pub const fn rgb(r: f32, g: f32, b: f32) -> Self {
         Self::new(r, g, b, 1.0)
     }
 
     /// Creates a color from 8-bit RGB values.
+    #[must_use]
     pub fn from_rgb8(r: u8, g: u8, b: u8) -> Self {
-        Self::rgb(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+        Self::rgb(
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+        )
     }
 
     /// Creates a color from 8-bit RGBA values.
+    #[must_use]
     pub fn from_rgba8(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self::new(
-            r as f32 / 255.0,
-            g as f32 / 255.0,
-            b as f32 / 255.0,
-            a as f32 / 255.0,
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+            f32::from(a) / 255.0,
         )
     }
 
     /// Creates a color from a hex string (e.g., "#FF0000" or "FF0000").
+    #[must_use]
     pub fn from_hex(hex: &str) -> Option<Self> {
         let hex = hex.trim_start_matches('#');
         if hex.len() == 6 {
@@ -55,11 +64,13 @@ impl Color {
     }
 
     /// Returns this color with modified alpha.
+    #[must_use]
     pub fn with_alpha(self, a: f32) -> Self {
         Self { a, ..self }
     }
 
     /// Linearly interpolates between two colors.
+    #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         Self {
             r: self.r + (other.r - self.r) * t,
@@ -70,6 +81,7 @@ impl Color {
     }
 
     /// Converts to an array [r, g, b, a].
+    #[must_use]
     pub fn to_array(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
@@ -195,6 +207,7 @@ impl Default for Theme {
 impl Theme {
     /// Creates a dark theme (default for editor).
     /// Styled to match professional game editors like Unity/Godot/Unreal.
+    #[must_use]
     pub fn dark() -> Self {
         Self {
             // Backgrounds - Dark editor palette
@@ -248,6 +261,7 @@ impl Theme {
     }
 
     /// Creates a light theme.
+    #[must_use]
     pub fn light() -> Self {
         Self {
             // Backgrounds

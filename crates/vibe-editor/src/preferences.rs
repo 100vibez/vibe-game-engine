@@ -51,6 +51,7 @@ fn default_max_entries() -> usize {
 
 impl RecentFilesManager {
     /// Creates a new empty recent files manager.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             files: Vec::new(),
@@ -59,6 +60,7 @@ impl RecentFilesManager {
     }
 
     /// Creates a new recent files manager with a custom max entries limit.
+    #[must_use]
     pub fn with_max_entries(max_entries: usize) -> Self {
         Self {
             files: Vec::new(),
@@ -92,6 +94,7 @@ impl RecentFilesManager {
     /// Returns a slice of the recent file paths.
     ///
     /// Files are ordered with most recent first.
+    #[must_use]
     pub fn get_recent(&self) -> &[PathBuf] {
         &self.files
     }
@@ -114,16 +117,19 @@ impl RecentFilesManager {
     }
 
     /// Returns the number of recent files.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.files.len()
     }
 
     /// Returns true if there are no recent files.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
     }
 
     /// Returns the maximum number of entries.
+    #[must_use]
     pub fn max_entries(&self) -> usize {
         self.max_entries
     }
@@ -148,6 +154,7 @@ impl RecentFilesManager {
     }
 
     /// Returns the most recently opened file, if any.
+    #[must_use]
     pub fn most_recent(&self) -> Option<&PathBuf> {
         self.files.first()
     }
@@ -158,6 +165,7 @@ impl RecentFilesManager {
     }
 
     /// Creates from an existing Vec of paths.
+    #[must_use]
     pub fn from_vec(files: Vec<PathBuf>) -> Self {
         let mut manager = Self::new();
         manager.files = files;
@@ -271,6 +279,7 @@ impl EditorPreferences {
     }
 
     /// Returns the dock layout to use, either custom or from preset.
+    #[must_use]
     pub fn get_dock_layout(&self) -> DockLayout {
         if let Some(layout) = &self.dock_layout {
             layout.clone()
@@ -283,7 +292,8 @@ impl EditorPreferences {
 }
 
 impl EditorPreferences {
-    /// Creates a new EditorPreferences with default values.
+    /// Creates a new `EditorPreferences` with default values.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -297,6 +307,7 @@ impl EditorPreferences {
     ///
     /// Falls back to ~/.vibe-editor/preferences.json if the platform-specific
     /// directory cannot be determined.
+    #[must_use]
     pub fn preferences_path() -> PathBuf {
         // Try platform-specific config directory
         if let Some(config_dir) = Self::config_dir() {
@@ -345,6 +356,7 @@ impl EditorPreferences {
     /// Loads preferences from the default location.
     ///
     /// If the file doesn't exist or cannot be parsed, returns default preferences.
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from(&Self::preferences_path())
     }
@@ -352,23 +364,24 @@ impl EditorPreferences {
     /// Loads preferences from a specific path.
     ///
     /// If the file doesn't exist or cannot be parsed, returns default preferences.
+    #[must_use]
     pub fn load_from(path: &PathBuf) -> Self {
         match std::fs::read_to_string(path) {
             Ok(content) => match serde_json::from_str(&content) {
                 Ok(prefs) => {
-                    log::info!("Loaded preferences from {:?}", path);
+                    log::info!("Loaded preferences from {path:?}");
                     prefs
                 }
                 Err(e) => {
-                    log::warn!("Failed to parse preferences from {:?}: {}", path, e);
+                    log::warn!("Failed to parse preferences from {path:?}: {e}");
                     Self::default()
                 }
             },
             Err(e) => {
-                if e.kind() != std::io::ErrorKind::NotFound {
-                    log::warn!("Failed to read preferences from {:?}: {}", path, e);
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    log::info!("No preferences file found at {path:?}, using defaults");
                 } else {
-                    log::info!("No preferences file found at {:?}, using defaults", path);
+                    log::warn!("Failed to read preferences from {path:?}: {e}");
                 }
                 Self::default()
             }
@@ -397,18 +410,18 @@ impl EditorPreferences {
         // Create parent directory if it doesn't exist
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| format!("Failed to create preferences directory: {}", e))?;
+                .map_err(|e| format!("Failed to create preferences directory: {e}"))?;
         }
 
         // Serialize to JSON with pretty formatting
         let content = serde_json::to_string_pretty(self)
-            .map_err(|e| format!("Failed to serialize preferences: {}", e))?;
+            .map_err(|e| format!("Failed to serialize preferences: {e}"))?;
 
         // Write to file
         std::fs::write(path, content)
-            .map_err(|e| format!("Failed to write preferences to {:?}: {}", path, e))?;
+            .map_err(|e| format!("Failed to write preferences to {path:?}: {e}"))?;
 
-        log::info!("Saved preferences to {:?}", path);
+        log::info!("Saved preferences to {path:?}");
         Ok(())
     }
 
@@ -426,7 +439,7 @@ impl EditorPreferences {
     pub fn add_recent_file_and_save(&mut self, path: impl AsRef<Path>) {
         self.recent_files.add(path);
         if let Err(e) = self.save() {
-            log::error!("Failed to save preferences after adding recent file: {}", e);
+            log::error!("Failed to save preferences after adding recent file: {e}");
         }
     }
 
@@ -441,19 +454,18 @@ impl EditorPreferences {
     pub fn clear_recent_files_and_save(&mut self) {
         self.recent_files.clear();
         if let Err(e) = self.save() {
-            log::error!(
-                "Failed to save preferences after clearing recent files: {}",
-                e
-            );
+            log::error!("Failed to save preferences after clearing recent files: {e}");
         }
     }
 
     /// Returns the list of recent files.
+    #[must_use]
     pub fn get_recent_files(&self) -> &[PathBuf] {
         self.recent_files.get_recent()
     }
 
     /// Returns a reference to the recent files manager.
+    #[must_use]
     pub fn recent_files_manager(&self) -> &RecentFilesManager {
         &self.recent_files
     }

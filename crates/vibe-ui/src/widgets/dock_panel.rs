@@ -1,6 +1,6 @@
-//! DockPanel widget - a dockable panel layout system.
+//! `DockPanel` widget - a dockable panel layout system.
 //!
-//! DockPanel provides a flexible docking system where panels can be docked
+//! `DockPanel` provides a flexible docking system where panels can be docked
 //! to the left, right, top, bottom, or center of the container. Dock areas
 //! are resizable via drag handles and can be split horizontally or vertically.
 
@@ -40,6 +40,7 @@ pub enum DockZone {
 
 impl DockZone {
     /// Returns all dock zones in order of layout priority.
+    #[must_use]
     pub fn all() -> &'static [DockZone] {
         &[
             DockZone::Top,
@@ -51,11 +52,13 @@ impl DockZone {
     }
 
     /// Returns `true` if this zone uses a vertical splitter.
+    #[must_use]
     pub fn is_vertical(&self) -> bool {
         matches!(self, DockZone::Left | DockZone::Right)
     }
 
     /// Returns `true` if this zone uses a horizontal splitter.
+    #[must_use]
     pub fn is_horizontal(&self) -> bool {
         matches!(self, DockZone::Top | DockZone::Bottom)
     }
@@ -85,6 +88,7 @@ pub struct DockSplit {
 
 impl DockSplit {
     /// Creates a new split with equal panes.
+    #[must_use]
     pub fn new(direction: SplitDirection) -> Self {
         Self {
             direction,
@@ -95,6 +99,7 @@ impl DockSplit {
     }
 
     /// Sets the split ratio.
+    #[must_use]
     pub fn with_ratio(mut self, ratio: f32) -> Self {
         self.ratio = ratio.clamp(0.1, 0.9);
         self
@@ -131,6 +136,7 @@ pub struct DockZoneConfig {
 
 impl DockZoneConfig {
     /// Creates a new zone configuration.
+    #[must_use]
     pub fn new(zone: DockZone, size: f32) -> Self {
         Self {
             zone,
@@ -141,12 +147,14 @@ impl DockZoneConfig {
     }
 
     /// Sets visibility.
+    #[must_use]
     pub fn with_visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
     /// Adds a widget to this zone.
+    #[must_use]
     pub fn with_widget(mut self, handle: WidgetHandle) -> Self {
         if let DockContent::Widgets(ref mut widgets) = self.content {
             widgets.push(handle);
@@ -155,12 +163,14 @@ impl DockZoneConfig {
     }
 
     /// Sets the content to a split.
+    #[must_use]
     pub fn with_split(mut self, split: DockSplit) -> Self {
         self.content = DockContent::Split(Box::new(split));
         self
     }
 
     /// Returns `true` if this zone has any content.
+    #[must_use]
     pub fn has_content(&self) -> bool {
         match &self.content {
             DockContent::Widgets(w) => !w.is_empty(),
@@ -181,7 +191,7 @@ enum DragTarget {
 
 /// A dockable panel layout widget.
 ///
-/// DockPanel divides its area into five dock zones (Left, Right, Top, Bottom, Center).
+/// `DockPanel` divides its area into five dock zones (Left, Right, Top, Bottom, Center).
 /// Each zone can contain widgets and can be resized via drag handles.
 ///
 /// # Layout Order
@@ -235,6 +245,7 @@ pub struct DockPanel {
 
 impl DockPanel {
     /// Creates a new dock panel with default zones.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("DockPanel"),
@@ -258,6 +269,7 @@ impl DockPanel {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -270,18 +282,21 @@ impl DockPanel {
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the splitter color.
+    #[must_use]
     pub fn with_splitter_color(mut self, color: Color) -> Self {
         self.splitter_color = Some(color);
         self
     }
 
     /// Configures a dock zone.
+    #[must_use]
     pub fn with_zone(mut self, config: DockZoneConfig) -> Self {
         let idx = self.zone_index(config.zone);
         self.zones[idx] = config;
@@ -321,6 +336,7 @@ impl DockPanel {
     }
 
     /// Gets the size of a zone.
+    #[must_use]
     pub fn zone_size(&self, zone: DockZone) -> f32 {
         let idx = self.zone_index(zone);
         self.zones[idx].size
@@ -333,6 +349,7 @@ impl DockPanel {
     }
 
     /// Returns whether a zone is visible.
+    #[must_use]
     pub fn is_zone_visible(&self, zone: DockZone) -> bool {
         let idx = self.zone_index(zone);
         self.zones[idx].visible
@@ -356,12 +373,14 @@ impl DockPanel {
     }
 
     /// Returns the computed rectangle for a zone.
+    #[must_use]
     pub fn zone_rect(&self, zone: DockZone) -> Rect {
         let idx = self.zone_index(zone);
         self.zone_rects[idx]
     }
 
     /// Returns widgets in a zone.
+    #[must_use]
     pub fn zone_widgets(&self, zone: DockZone) -> Vec<WidgetHandle> {
         let idx = self.zone_index(zone);
         match &self.zones[idx].content {
@@ -374,7 +393,7 @@ impl DockPanel {
         }
     }
 
-    /// Returns the zone index for a DockZone.
+    /// Returns the zone index for a `DockZone`.
     fn zone_index(&self, zone: DockZone) -> usize {
         match zone {
             DockZone::Top => 0,
@@ -385,7 +404,7 @@ impl DockPanel {
         }
     }
 
-    /// Returns the DockZone for an index.
+    /// Returns the `DockZone` for an index.
     fn index_to_zone(&self, idx: usize) -> DockZone {
         match idx {
             0 => DockZone::Top,

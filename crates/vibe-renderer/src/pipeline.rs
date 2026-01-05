@@ -16,11 +16,13 @@ pub struct UnlitPipeline {
 
 impl UnlitPipeline {
     /// Creates a new unlit render pipeline without depth testing.
+    #[must_use]
     pub fn new(device: &Device, surface_format: TextureFormat) -> Self {
         Self::new_with_depth(device, surface_format, None)
     }
 
     /// Creates a new unlit render pipeline with optional depth testing.
+    #[must_use]
     pub fn new_with_depth(
         device: &Device,
         surface_format: TextureFormat,
@@ -135,6 +137,7 @@ pub struct TexturedPipeline {
 
 impl TexturedPipeline {
     /// Creates a new textured render pipeline.
+    #[must_use]
     pub fn new(device: &Device, surface_format: TextureFormat) -> Self {
         // Create bind group layout for camera uniform (group 0)
         let camera_bind_group_layout =
@@ -255,6 +258,7 @@ impl TexturedPipeline {
     }
 
     /// Creates a texture bind group for the given texture view and sampler.
+    #[must_use]
     pub fn create_texture_bind_group(
         &self,
         device: &Device,

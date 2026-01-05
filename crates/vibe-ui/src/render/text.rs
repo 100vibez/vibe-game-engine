@@ -18,6 +18,7 @@ pub struct TextRenderer {
     swash_cache: SwashCache,
 
     /// Glyph cache for GPU rendering.
+    #[allow(dead_code)] // Held for glyphon lifetime requirements
     cache: Cache,
 
     /// Text atlas for GPU glyph storage.
@@ -35,7 +36,7 @@ pub struct TextRenderer {
     /// Current screen size.
     screen_size: (u32, u32),
 
-    /// DPI scale factor for HiDPI displays.
+    /// DPI scale factor for `HiDPI` displays.
     scale_factor: f32,
 }
 
@@ -52,6 +53,7 @@ struct TextBufferEntry {
 
 impl TextRenderer {
     /// Creates a new text renderer.
+    #[must_use]
     pub fn new(device: &Device, queue: &Queue, format: TextureFormat) -> Self {
         // Create font system with system fonts
         let font_system = FontSystem::new();
@@ -89,7 +91,7 @@ impl TextRenderer {
         self.screen_size = (width, height);
     }
 
-    /// Sets the DPI scale factor for HiDPI displays.
+    /// Sets the DPI scale factor for `HiDPI` displays.
     pub fn set_scale_factor(&mut self, scale: f32) {
         self.scale_factor = scale;
     }

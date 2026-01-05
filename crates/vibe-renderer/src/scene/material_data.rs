@@ -56,7 +56,7 @@ pub struct MaterialData {
     /// For metallic materials, this is the specular reflection color (F0).
     pub base_color: [f32; 4],
 
-    /// Packed metallic/roughness/emissive_strength/normal_scale.
+    /// Packed `metallic/roughness/emissive_strength/normal_scale`.
     ///
     /// - x: Metallic factor (0.0 = dielectric, 1.0 = metal)
     /// - y: Roughness factor (0.0 = smooth/mirror, 1.0 = rough/diffuse)
@@ -308,7 +308,7 @@ impl Default for MaterialData {
     }
 }
 
-/// Converts from the high-level Material component to GPU-side MaterialData.
+/// Converts from the high-level Material component to GPU-side `MaterialData`.
 impl From<&crate::material::Material> for MaterialData {
     fn from(material: &crate::material::Material) -> Self {
         // Calculate texture flags based on which textures are present

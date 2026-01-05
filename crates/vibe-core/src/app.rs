@@ -61,6 +61,7 @@ impl App {
     /// Creates a new application with an empty world and schedule.
     ///
     /// The `Time`, `Keyboard`, `Mouse`, and `Touches` resources are automatically inserted.
+    #[must_use]
     pub fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(Time::default());
@@ -226,7 +227,7 @@ impl Default for App {
     }
 }
 
-/// Internal struct that implements winit's ApplicationHandler.
+/// Internal struct that implements winit's `ApplicationHandler`.
 struct AppRunner {
     app: App,
     window: Option<Arc<Window>>,

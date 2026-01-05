@@ -73,6 +73,7 @@ impl Default for Game {
 
 impl Game {
     /// Creates a new game with default settings.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             app: App::new(),
@@ -84,12 +85,14 @@ impl Game {
     }
 
     /// Sets the window title.
+    #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
     /// Sets the window size.
+    #[must_use]
     pub fn window_size(mut self, width: u32, height: u32) -> Self {
         self.width = width;
         self.height = height;
@@ -99,6 +102,7 @@ impl Game {
     /// Adds a plugin to the game.
     ///
     /// Use this to add custom behaviors and systems.
+    #[must_use]
     pub fn plugin<P: Plugin>(mut self, plugin: P) -> Self {
         self.app.add_plugin(plugin);
         self
@@ -107,6 +111,7 @@ impl Game {
     /// Loads a scene from a file path.
     ///
     /// The scene will be loaded and spawned when the game starts.
+    #[must_use]
     pub fn scene(mut self, path: impl Into<PathBuf>) -> Self {
         self.initial_scene = Some(SceneSource::File(path.into()));
         self
@@ -120,18 +125,21 @@ impl Game {
     ///     .scene_embedded(include_str!("../assets/main.scene.json"))
     ///     .run();
     /// ```
+    #[must_use]
     pub fn scene_embedded(mut self, json: &'static str) -> Self {
         self.initial_scene = Some(SceneSource::Embedded(json));
         self
     }
 
     /// Loads a pre-parsed scene document.
+    #[must_use]
     pub fn scene_document(mut self, doc: SceneDocument) -> Self {
         self.initial_scene = Some(SceneSource::Document(doc));
         self
     }
 
     /// Adds a custom resource to the game.
+    #[must_use]
     pub fn resource<R: Resource>(mut self, resource: R) -> Self {
         self.app.insert_resource(resource);
         self
@@ -178,11 +186,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
     }
 
     // Check if already spawned
-    if world
-        .get_resource::<SceneSpawned>()
-        .map(|s| s.0)
-        .unwrap_or(false)
-    {
+    if world.get_resource::<SceneSpawned>().is_some_and(|s| s.0) {
         return;
     }
 
@@ -193,11 +197,11 @@ fn load_and_spawn_scene_system(world: &mut World) {
     let scene_doc = match &initial_scene.0 {
         SceneSource::File(path) => match SceneDocument::load(path) {
             Ok(doc) => {
-                log::info!("Loaded scene from {:?}", path);
+                log::info!("Loaded scene from {}", path.display());
                 doc
             }
             Err(e) => {
-                log::error!("Failed to load scene {:?}: {}", path, e);
+                log::error!("Failed to load scene {}: {e}", path.display());
                 return;
             }
         },
@@ -207,7 +211,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
                 doc
             }
             Err(e) => {
-                log::error!("Failed to parse embedded scene: {}", e);
+                log::error!("Failed to parse embedded scene: {e}");
                 return;
             }
         },
@@ -229,7 +233,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
             world.insert_resource(id_map);
         }
         Err(e) => {
-            log::error!("Failed to spawn scene: {:?}", e);
+            log::error!("Failed to spawn scene: {e:?}");
             return;
         }
     }

@@ -84,6 +84,7 @@ pub struct ThumbnailEntry {
 
 impl ThumbnailEntry {
     /// Creates a new thumbnail entry with the given data.
+    #[must_use]
     pub fn new(texture_data: Vec<u8>, width: u32, height: u32, last_modified: SystemTime) -> Self {
         Self {
             texture_data,
@@ -95,6 +96,7 @@ impl ThumbnailEntry {
     }
 
     /// Creates a placeholder entry indicating the thumbnail is loading.
+    #[must_use]
     pub fn loading() -> Self {
         Self {
             texture_data: Vec::new(),
@@ -106,6 +108,7 @@ impl ThumbnailEntry {
     }
 
     /// Creates a placeholder entry indicating the thumbnail failed to load.
+    #[must_use]
     pub fn failed() -> Self {
         Self {
             texture_data: Vec::new(),
@@ -167,16 +170,18 @@ impl ThumbnailCache {
     ///
     /// The cache directory is located at `~/.vibe-editor/thumbnails/`.
     /// If the directory cannot be created, thumbnails will only be cached in memory.
+    #[must_use]
     pub fn new() -> Self {
         let cache_dir = Self::default_cache_dir();
         Self::with_cache_dir(cache_dir)
     }
 
     /// Creates a new thumbnail cache with a custom cache directory.
+    #[must_use]
     pub fn with_cache_dir(cache_dir: PathBuf) -> Self {
         // Ensure cache directory exists
         if let Err(e) = fs::create_dir_all(&cache_dir) {
-            log::warn!("Failed to create thumbnail cache directory: {}", e);
+            log::warn!("Failed to create thumbnail cache directory: {e}");
         }
 
         // Set up background thread for thumbnail generation
@@ -201,6 +206,7 @@ impl ThumbnailCache {
     /// Returns the default cache directory path.
     ///
     /// Uses the platform-specific config directory (e.g., `~/.vibe-editor/thumbnails/`).
+    #[must_use]
     pub fn default_cache_dir() -> PathBuf {
         dirs_next::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
@@ -214,6 +220,7 @@ impl ThumbnailCache {
     }
 
     /// Returns the current thumbnail size.
+    #[must_use]
     pub fn thumbnail_size(&self) -> u32 {
         self.thumbnail_size
     }
@@ -230,13 +237,13 @@ impl ThumbnailCache {
             while let Ok(message) = receiver.try_recv() {
                 match message {
                     ThumbnailMessage::Ready { path, entry } => {
-                        log::debug!("Thumbnail ready for: {:?}", path);
+                        log::debug!("Thumbnail ready for: {path:?}");
                         self.pending.remove(&path);
                         ready.push((path.clone(), entry.clone()));
                         self.textures.insert(path, entry);
                     }
                     ThumbnailMessage::Failed { path } => {
-                        log::warn!("Thumbnail generation failed for: {:?}", path);
+                        log::warn!("Thumbnail generation failed for: {path:?}");
                         self.pending.remove(&path);
                         self.textures.insert(path.clone(), ThumbnailEntry::failed());
                     }
@@ -283,6 +290,7 @@ impl ThumbnailCache {
     }
 
     /// Gets a thumbnail if it's already cached, without triggering generation.
+    #[must_use]
     pub fn get_cached(&self, path: &Path) -> Option<&ThumbnailEntry> {
         self.textures
             .get(path)
@@ -290,6 +298,7 @@ impl ThumbnailCache {
     }
 
     /// Returns the status of a thumbnail for the given path.
+    #[must_use]
     pub fn status(&self, path: &Path) -> ThumbnailStatus {
         if let Some(entry) = self.textures.get(path) {
             entry.status
@@ -305,7 +314,7 @@ impl ThumbnailCache {
     /// This is called automatically by `get()` when a thumbnail is not cached.
     pub fn request_thumbnail(&mut self, path: &Path) {
         if !Self::is_supported_image(path) {
-            log::debug!("Unsupported image type for thumbnail: {:?}", path);
+            log::debug!("Unsupported image type for thumbnail: {path:?}");
             return;
         }
 
@@ -313,7 +322,7 @@ impl ThumbnailCache {
         let modified = match fs::metadata(path).and_then(|m| m.modified()) {
             Ok(t) => t,
             Err(e) => {
-                log::warn!("Failed to get file metadata for {:?}: {}", path, e);
+                log::warn!("Failed to get file metadata for {path:?}: {e}");
                 return;
             }
         };
@@ -340,7 +349,7 @@ impl ThumbnailCache {
             };
 
             if let Err(e) = sender.send(request) {
-                log::error!("Failed to send thumbnail request: {}", e);
+                log::error!("Failed to send thumbnail request: {e}");
                 self.pending.remove(path);
             }
         }
@@ -368,26 +377,28 @@ impl ThumbnailCache {
     }
 
     /// Returns the number of cached thumbnails.
+    #[must_use]
     pub fn cached_count(&self) -> usize {
         self.textures.len()
     }
 
     /// Returns the number of pending thumbnail requests.
+    #[must_use]
     pub fn pending_count(&self) -> usize {
         self.pending.len()
     }
 
     /// Checks if a file extension is supported for thumbnail generation.
+    #[must_use]
     pub fn is_supported_image(path: &Path) -> bool {
         path.extension()
             .and_then(|e| e.to_str())
-            .map(|ext| {
+            .is_some_and(|ext| {
                 matches!(
                     ext.to_lowercase().as_str(),
                     "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif" | "tiff" | "tif"
                 )
             })
-            .unwrap_or(false)
     }
 
     /// Checks if the cached entry is still valid based on file modification time.
@@ -453,7 +464,7 @@ impl ThumbnailCache {
     /// Returns the cache file path for a given source file.
     fn cache_path_for(&self, path: &Path) -> Option<PathBuf> {
         let hash = Self::compute_path_hash(path)?;
-        Some(self.cache_dir.join(format!("{}.{}", hash, CACHE_EXTENSION)))
+        Some(self.cache_dir.join(format!("{hash}.{CACHE_EXTENSION}")))
     }
 
     /// Computes a hash string for the given path (used as cache filename).
@@ -465,11 +476,11 @@ impl ThumbnailCache {
         // Simple FNV-1a hash
         let mut hash: u64 = 0xcbf29ce484222325;
         for byte in path_str.as_bytes() {
-            hash ^= *byte as u64;
+            hash ^= u64::from(*byte);
             hash = hash.wrapping_mul(0x100000001b3);
         }
 
-        Some(format!("{:016x}", hash))
+        Some(format!("{hash:016x}"))
     }
 
     /// Background worker thread for thumbnail generation.
@@ -517,7 +528,7 @@ impl ThumbnailCache {
 
         // Save to disk cache
         if let Err(e) = Self::save_to_disk_cache(path, &texture_data, width, height, cache_dir) {
-            log::warn!("Failed to save thumbnail to disk cache: {}", e);
+            log::warn!("Failed to save thumbnail to disk cache: {e}");
         }
 
         Ok(ThumbnailEntry::new(
@@ -558,7 +569,7 @@ impl ThumbnailCache {
     ) -> ThumbnailResult<()> {
         let hash = Self::compute_path_hash(source_path).ok_or_else(|| ThumbnailError::HashError)?;
 
-        let cache_path = cache_dir.join(format!("{}.{}", hash, CACHE_EXTENSION));
+        let cache_path = cache_dir.join(format!("{hash}.{CACHE_EXTENSION}"));
 
         // Ensure cache directory exists
         fs::create_dir_all(cache_dir)?;
@@ -619,6 +630,7 @@ pub fn generate_thumbnail_sync(path: &Path, size: u32) -> ThumbnailResult<Thumbn
 /// Returns a placeholder thumbnail of the given size with a solid color.
 ///
 /// Useful for displaying while the actual thumbnail is loading.
+#[must_use]
 pub fn placeholder_thumbnail(size: u32, color: [u8; 4]) -> ThumbnailEntry {
     let pixel_count = (size * size) as usize;
     let mut texture_data = Vec::with_capacity(pixel_count * 4);

@@ -23,7 +23,7 @@ use super::EditorApp;
 impl EditorApp {
     /// Synchronizes the hierarchy tree widget with the current scene.
     ///
-    /// This method converts the scene's entity hierarchy into TreeNode structures
+    /// This method converts the scene's entity hierarchy into `TreeNode` structures
     /// and updates the Tree widget. It should be called after any scene changes.
     pub(crate) fn sync_hierarchy_tree(&mut self) {
         // Clear the entity mapping
@@ -101,7 +101,7 @@ impl EditorApp {
 
     /// Synchronizes the inspector panel with the currently selected entity.
     ///
-    /// This method updates the PropertyGrid to show the selected entity's properties.
+    /// This method updates the `PropertyGrid` to show the selected entity's properties.
     /// When multiple entities are selected, it shows a summary message instead.
     pub(crate) fn sync_inspector_panel(&mut self) {
         let property_grid_handle = match self.property_grid {
@@ -133,7 +133,7 @@ impl EditorApp {
                 .with_property(
                     Property::new(
                         "Count",
-                        PropertyValue::String(format!("{} entities selected", selection_count)),
+                        PropertyValue::String(format!("{selection_count} entities selected")),
                     )
                     .with_readonly(true),
                 )
@@ -216,23 +216,44 @@ impl EditorApp {
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 3 => {
                                         // Likely a Vec3
-                                        let x = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let x = arr
+                                            .first()
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let y = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let y = arr
+                                            .get(1)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let z = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let z = arr
+                                            .get(2)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
                                         PropertyValue::Vec3([x, y, z])
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 4 => {
                                         // Likely a Color
-                                        let r = arr.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let r = arr
+                                            .first()
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let g = arr
+                                            .get(1)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let b = arr
+                                            .get(2)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0)
+                                        let a = arr
+                                            .get(3)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(1.0)
                                             as f32;
                                         PropertyValue::Color([r, g, b, a])
                                     }
@@ -298,7 +319,7 @@ impl EditorApp {
                 TreeEvent::Selected(node_id) => {
                     // Single selection (backwards compatibility)
                     if let Some(&entity_id) = self.tree_node_to_entity.get(&node_id.0) {
-                        log::info!("Hierarchy selection changed: entity {:?}", entity_id);
+                        log::info!("Hierarchy selection changed: entity {entity_id:?}");
                         self.state.set_selection(vec![entity_id]);
                     }
                 }
@@ -317,10 +338,10 @@ impl EditorApp {
                     }
                 }
                 TreeEvent::Expanded(node_id) => {
-                    log::debug!("Tree node expanded: {:?}", node_id);
+                    log::debug!("Tree node expanded: {node_id:?}");
                 }
                 TreeEvent::Collapsed(node_id) => {
-                    log::debug!("Tree node collapsed: {:?}", node_id);
+                    log::debug!("Tree node collapsed: {node_id:?}");
                 }
             }
         }
@@ -356,7 +377,7 @@ impl EditorApp {
                     name,
                     value,
                 } => {
-                    log::info!("Property changed: {}.{} = {:?}", section, name, value);
+                    log::info!("Property changed: {section}.{name} = {value:?}");
 
                     // Update the scene based on which property changed
                     if section == "Entity" {
@@ -442,13 +463,13 @@ impl EditorApp {
                     }
                 }
                 PropertyEvent::SectionExpanded(section) => {
-                    log::debug!("Section expanded: {}", section);
+                    log::debug!("Section expanded: {section}");
                 }
                 PropertyEvent::SectionCollapsed(section) => {
-                    log::debug!("Section collapsed: {}", section);
+                    log::debug!("Section collapsed: {section}");
                 }
                 PropertyEvent::Selected { section, name } => {
-                    log::debug!("Property selected: {}.{}", section, name);
+                    log::debug!("Property selected: {section}.{name}");
                 }
             }
         }
@@ -514,10 +535,10 @@ impl EditorApp {
                     log::info!("Console cleared");
                 }
                 ConsolePanelEvent::FilterChanged(filter) => {
-                    log::debug!("Console filter changed: {:?}", filter);
+                    log::debug!("Console filter changed: {filter:?}");
                 }
                 ConsolePanelEvent::MessageClicked(index) => {
-                    log::debug!("Console message clicked: {}", index);
+                    log::debug!("Console message clicked: {index}");
                 }
             }
         }
@@ -543,45 +564,42 @@ impl EditorApp {
         for event in events {
             match event {
                 AssetBrowserEvent::Selected(path, asset_type) => {
-                    log::info!("Asset selected: {:?} ({:?})", path, asset_type);
+                    log::info!("Asset selected: {path:?} ({asset_type:?})");
                 }
                 AssetBrowserEvent::Opened(path, asset_type) => {
-                    log::info!("Asset opened: {:?} ({:?})", path, asset_type);
+                    log::info!("Asset opened: {path:?} ({asset_type:?})");
                     // Handle double-click based on asset type
                     match asset_type {
                         AssetType::VibeScene => {
                             let path_str = path.to_string_lossy().to_string();
-                            log::info!("Loading scene from double-click: {}", path_str);
+                            log::info!("Loading scene from double-click: {path_str}");
                             if let Err(e) = self.state.open_scene(&path_str) {
-                                log::error!("Failed to load scene: {}", e);
+                                log::error!("Failed to load scene: {e}");
                             } else {
-                                log::info!("Scene loaded: {}", path_str);
+                                log::info!("Scene loaded: {path_str}");
                                 self.sync_hierarchy_tree();
                                 self.sync_inspector_panel();
                             }
                         }
                         _ => {
-                            log::debug!(
-                                "Double-click not handled for asset type: {:?}",
-                                asset_type
-                            );
+                            log::debug!("Double-click not handled for asset type: {asset_type:?}");
                         }
                     }
                 }
                 AssetBrowserEvent::FolderExpanded(path) => {
-                    log::debug!("Folder expanded: {:?}", path);
+                    log::debug!("Folder expanded: {path:?}");
                 }
                 AssetBrowserEvent::FolderCollapsed(path) => {
-                    log::debug!("Folder collapsed: {:?}", path);
+                    log::debug!("Folder collapsed: {path:?}");
                 }
                 AssetBrowserEvent::SearchChanged(query) => {
-                    log::debug!("Asset search: {}", query);
+                    log::debug!("Asset search: {query}");
                 }
                 AssetBrowserEvent::FilterChanged(filter) => {
-                    log::debug!("Asset filter changed: {:?}", filter);
+                    log::debug!("Asset filter changed: {filter:?}");
                 }
                 AssetBrowserEvent::DragStart { path, asset_type } => {
-                    log::debug!("Asset drag started: {:?} ({:?})", path, asset_type);
+                    log::debug!("Asset drag started: {path:?} ({asset_type:?})");
                 }
                 AssetBrowserEvent::DragMove {
                     path,
@@ -589,24 +607,14 @@ impl EditorApp {
                     position,
                 } => {
                     // Could show drop zone feedback here
-                    log::trace!(
-                        "Asset drag move: {:?} ({:?}) at {:?}",
-                        path,
-                        asset_type,
-                        position
-                    );
+                    log::trace!("Asset drag move: {path:?} ({asset_type:?}) at {position:?}");
                 }
                 AssetBrowserEvent::DragEnd {
                     path,
                     asset_type,
                     position,
                 } => {
-                    log::info!(
-                        "Asset drag ended: {:?} ({:?}) at {:?}",
-                        path,
-                        asset_type,
-                        position
-                    );
+                    log::info!("Asset drag ended: {path:?} ({asset_type:?}) at {position:?}");
                     // Check if dropped on viewport and create entity
                     self.handle_asset_drop_on_viewport(path, asset_type, position);
                 }
@@ -676,11 +684,11 @@ impl EditorApp {
             // Scene files: Load the scene
             AssetType::VibeScene => {
                 let path_str = path.to_string_lossy().to_string();
-                log::info!("Loading scene from drop: {}", path_str);
+                log::info!("Loading scene from drop: {path_str}");
                 if let Err(e) = self.state.open_scene(&path_str) {
-                    log::error!("Failed to load scene: {}", e);
+                    log::error!("Failed to load scene: {e}");
                 } else {
-                    log::info!("Scene loaded: {}", path_str);
+                    log::info!("Scene loaded: {path_str}");
                     self.sync_hierarchy_tree();
                     self.sync_inspector_panel();
                 }
@@ -697,7 +705,7 @@ impl EditorApp {
                 }
 
                 let world_position = self.screen_to_world_position(screen_position);
-                log::info!("Dropping mesh {:?} at {:?}", path, world_position);
+                log::info!("Dropping mesh {path:?} at {world_position:?}");
 
                 let command = Box::new(AddAssetToSceneCommand::new(
                     path.clone(),
@@ -708,9 +716,9 @@ impl EditorApp {
                 if self.execute_command(command) {
                     self.sync_hierarchy_tree();
                     self.sync_inspector_panel();
-                    log::info!("Created mesh entity from: {:?}", path);
+                    log::info!("Created mesh entity from: {path:?}");
                 } else {
-                    log::error!("Failed to create mesh entity from: {:?}", path);
+                    log::error!("Failed to create mesh entity from: {path:?}");
                 }
             }
 
@@ -721,7 +729,7 @@ impl EditorApp {
 
             // Other types: Not droppable
             _ => {
-                log::debug!("Asset type {:?} cannot be dropped to viewport", asset_type);
+                log::debug!("Asset type {asset_type:?} cannot be dropped to viewport");
             }
         }
     }
@@ -786,7 +794,7 @@ impl EditorApp {
 
     /// Draws the menu bar dropdown overlay on top of all UI elements.
     ///
-    /// This populates the separate overlay_draw_list which gets rendered
+    /// This populates the separate `overlay_draw_list` which gets rendered
     /// after the main UI to ensure menus appear on top of everything.
     pub(crate) fn draw_menu_bar_overlay(&mut self) {
         use vibe_ui::draw::DrawContext;
@@ -842,7 +850,7 @@ impl EditorApp {
         let theme = self.ui.theme().clone();
         let font_size = theme.font_size;
 
-        let (menu_bar_rect, active_idx, dropdown_pos, dropdown_rect) = {
+        let (menu_bar_rect, active_idx, dropdown_pos, _dropdown_rect) = {
             if let Some(menu_bar) = self.ui.get::<MenuBar>(menu_bar_handle) {
                 let rect = menu_bar.base().rect;
                 let active_idx = menu_bar.active_menu();
@@ -877,7 +885,7 @@ impl EditorApp {
         };
 
         match event {
-            UiEvent::MouseMove { position } => {
+            UiEvent::MouseMove { position: _ } => {
                 // Forward hover to dropdown menu
                 if let (Some(idx), Some(pos)) = (active_idx, dropdown_pos) {
                     if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {

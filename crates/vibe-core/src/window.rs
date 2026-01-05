@@ -69,6 +69,7 @@ impl WindowConfig {
     }
 
     /// Sets the window dimensions.
+    #[must_use]
     pub fn with_size(mut self, width: u32, height: u32) -> Self {
         self.width = width;
         self.height = height;
@@ -76,12 +77,14 @@ impl WindowConfig {
     }
 
     /// Sets whether the window is resizable.
+    #[must_use]
     pub fn with_resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
         self
     }
 
     /// Sets whether vsync is enabled.
+    #[must_use]
     pub fn with_vsync(mut self, vsync: bool) -> Self {
         self.vsync = vsync;
         self

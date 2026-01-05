@@ -15,6 +15,7 @@ pub struct TreeNodeId(pub u64);
 
 impl TreeNodeId {
     /// Creates a new tree node ID.
+    #[must_use]
     pub fn new(id: u64) -> Self {
         Self(id)
     }
@@ -48,18 +49,21 @@ impl TreeNode {
     }
 
     /// Sets whether this node is expanded.
+    #[must_use]
     pub fn with_expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
         self
     }
 
     /// Adds a child node.
+    #[must_use]
     pub fn with_child(mut self, child: TreeNode) -> Self {
         self.children.push(child);
         self
     }
 
     /// Sets the children of this node.
+    #[must_use]
     pub fn with_children(mut self, children: Vec<TreeNode>) -> Self {
         self.children = children;
         self
@@ -72,6 +76,7 @@ impl TreeNode {
     }
 
     /// Returns `true` if this node has children.
+    #[must_use]
     pub fn has_children(&self) -> bool {
         !self.children.is_empty()
     }
@@ -82,6 +87,7 @@ impl TreeNode {
     }
 
     /// Recursively finds a node by ID.
+    #[must_use]
     pub fn find(&self, id: TreeNodeId) -> Option<&TreeNode> {
         if self.id == id {
             return Some(self);
@@ -152,6 +158,7 @@ pub struct Tree {
 
 impl Tree {
     /// Creates a new empty tree widget.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Tree").with_focusable(true),
@@ -170,65 +177,76 @@ impl Tree {
     }
 
     /// Sets whether multi-selection is enabled.
+    #[must_use]
     pub fn with_multi_select(mut self, enabled: bool) -> Self {
         self.multi_select = enabled;
         self
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets the root nodes.
+    #[must_use]
     pub fn with_nodes(mut self, nodes: Vec<TreeNode>) -> Self {
         self.nodes = nodes;
         self
     }
 
     /// Adds a root node.
+    #[must_use]
     pub fn with_node(mut self, node: TreeNode) -> Self {
         self.nodes.push(node);
         self
     }
 
     /// Sets the indentation per level.
+    #[must_use]
     pub fn with_indent(mut self, indent: f32) -> Self {
         self.indent = indent;
         self
     }
 
     /// Sets the row height.
+    #[must_use]
     pub fn with_row_height(mut self, height: f32) -> Self {
         self.row_height = height;
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Sets the selection background color.
+    #[must_use]
     pub fn with_selection_color(mut self, color: Color) -> Self {
         self.selection_color = Some(color);
         self
     }
 
     /// Sets the hover background color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Returns the currently selected node IDs.
+    #[must_use]
     pub fn selected(&self) -> &[TreeNodeId] {
         &self.selected
     }
 
     /// Returns the first selected node ID (for backwards compatibility).
+    #[must_use]
     pub fn selected_single(&self) -> Option<TreeNodeId> {
         self.selected.first().copied()
     }
@@ -246,6 +264,7 @@ impl Tree {
     }
 
     /// Returns true if the given node is selected.
+    #[must_use]
     pub fn is_selected(&self, id: TreeNodeId) -> bool {
         self.selected.contains(&id)
     }
@@ -284,11 +303,13 @@ impl Tree {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty()
     }
 
     /// Finds a node by ID in the tree.
+    #[must_use]
     pub fn find_node(&self, id: TreeNodeId) -> Option<&TreeNode> {
         for node in &self.nodes {
             if let Some(found) = node.find(id) {
@@ -385,6 +406,7 @@ impl Tree {
     }
 
     /// Finds which node is at the given Y position.
+    #[allow(clippy::items_after_statements)] // helper fn is scoped to this method
     fn node_at_y(&self, y: f32) -> Option<(TreeNodeId, usize, bool)> {
         let row = (y / self.row_height).floor() as usize;
         let mut current_row = 0;
@@ -442,7 +464,7 @@ impl Tree {
         result
     }
 
-    /// Selects a range of nodes from the last_selected to the given id.
+    /// Selects a range of nodes from the `last_selected` to the given id.
     fn select_range(&mut self, to_id: TreeNodeId) {
         let visible = self.visible_node_ids();
 
@@ -469,7 +491,7 @@ impl Tree {
     }
 
     /// Handles a click on a node with modifier keys.
-    fn handle_selection_click(&mut self, id: TreeNodeId, modifiers: &Modifiers) {
+    fn handle_selection_click(&mut self, id: TreeNodeId, modifiers: Modifiers) {
         // Determine which modifier key to use for toggle selection
         // On macOS, use Cmd (logo), on other platforms use Ctrl
         #[cfg(target_os = "macos")]
@@ -558,7 +580,7 @@ impl Widget for Tree {
                         self.toggle(id);
                     } else {
                         // Handle selection based on modifiers
-                        self.handle_selection_click(id, modifiers);
+                        self.handle_selection_click(id, *modifiers);
                     }
                     EventResponse::Handled
                 } else {
@@ -575,6 +597,7 @@ impl Widget for Tree {
         }
     }
 
+    #[allow(clippy::items_after_statements)] // helper fn is scoped to this method
     fn draw(&self, ctx: &mut DrawContext) {
         let rect = self.base.rect;
         let theme = ctx.theme;

@@ -33,14 +33,14 @@ impl MeshAllocation {
     #[inline]
     #[must_use]
     pub fn vertex_byte_offset(&self) -> u64 {
-        self.vertex_offset as u64 * std::mem::size_of::<Vertex>() as u64
+        u64::from(self.vertex_offset) * std::mem::size_of::<Vertex>() as u64
     }
 
     /// Returns the byte offset into the index buffer.
     #[inline]
     #[must_use]
     pub fn index_byte_offset(&self) -> u64 {
-        self.index_offset as u64 * std::mem::size_of::<u32>() as u64
+        u64::from(self.index_offset) * std::mem::size_of::<u32>() as u64
     }
 }
 
@@ -90,7 +90,7 @@ pub struct MergedMeshBuffer {
     /// Next available index offset.
     next_index: u32,
 
-    /// Mesh allocations indexed by MeshId.
+    /// Mesh allocations indexed by `MeshId`.
     allocations: HashMap<MeshId, MeshAllocation>,
 
     /// Next mesh ID to assign.
@@ -125,14 +125,14 @@ impl MergedMeshBuffer {
     pub fn with_capacity(device: &wgpu::Device, vertex_capacity: u32, index_capacity: u32) -> Self {
         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Merged Vertex Buffer"),
-            size: vertex_capacity as u64 * std::mem::size_of::<Vertex>() as u64,
+            size: u64::from(vertex_capacity) * std::mem::size_of::<Vertex>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
 
         let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Merged Index Buffer"),
-            size: index_capacity as u64 * std::mem::size_of::<u32>() as u64,
+            size: u64::from(index_capacity) * std::mem::size_of::<u32>() as u64,
             usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -153,7 +153,7 @@ impl MergedMeshBuffer {
 
     /// Allocates space for a mesh in the merged buffer.
     ///
-    /// This method adds the mesh data to the buffer and returns a MeshId
+    /// This method adds the mesh data to the buffer and returns a `MeshId`
     /// that can be used to reference this mesh later.
     ///
     /// # Arguments
@@ -198,7 +198,7 @@ impl MergedMeshBuffer {
             .collect();
 
         // Upload vertex data
-        let vertex_byte_offset = self.next_vertex as u64 * std::mem::size_of::<Vertex>() as u64;
+        let vertex_byte_offset = u64::from(self.next_vertex) * std::mem::size_of::<Vertex>() as u64;
         queue.write_buffer(
             &self.vertex_buffer,
             vertex_byte_offset,
@@ -206,7 +206,7 @@ impl MergedMeshBuffer {
         );
 
         // Upload index data
-        let index_byte_offset = self.next_index as u64 * std::mem::size_of::<u32>() as u64;
+        let index_byte_offset = u64::from(self.next_index) * std::mem::size_of::<u32>() as u64;
         queue.write_buffer(
             &self.index_buffer,
             index_byte_offset,
@@ -318,14 +318,14 @@ impl MergedMeshBuffer {
         // Create new buffers
         let new_vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Merged Vertex Buffer"),
-            size: new_vertex_capacity as u64 * std::mem::size_of::<Vertex>() as u64,
+            size: u64::from(new_vertex_capacity) * std::mem::size_of::<Vertex>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
 
         let new_index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Merged Index Buffer"),
-            size: new_index_capacity as u64 * std::mem::size_of::<u32>() as u64,
+            size: u64::from(new_index_capacity) * std::mem::size_of::<u32>() as u64,
             usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -413,7 +413,7 @@ impl MergedMeshBuffer {
     }
 }
 
-/// Builder for creating a MergedMeshBuffer with custom settings.
+/// Builder for creating a `MergedMeshBuffer` with custom settings.
 pub struct MergedMeshBufferBuilder {
     vertex_capacity: u32,
     index_capacity: u32,
@@ -443,7 +443,7 @@ impl MergedMeshBufferBuilder {
         self
     }
 
-    /// Builds the MergedMeshBuffer.
+    /// Builds the `MergedMeshBuffer`.
     #[must_use]
     pub fn build(self, device: &wgpu::Device) -> MergedMeshBuffer {
         MergedMeshBuffer::with_capacity(device, self.vertex_capacity, self.index_capacity)

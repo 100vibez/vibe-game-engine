@@ -84,30 +84,35 @@ impl<'a> EntityBuilder<'a> {
     // ===== Transform Methods =====
 
     /// Sets the position of the entity.
+    #[must_use]
     pub fn position(mut self, x: f32, y: f32, z: f32) -> Self {
         self.entity.transform.position = Vec3::new(x, y, z);
         self
     }
 
     /// Sets the position from a Vec3.
+    #[must_use]
     pub fn position_vec(mut self, position: Vec3) -> Self {
         self.entity.transform.position = position;
         self
     }
 
     /// Sets the rotation of the entity.
+    #[must_use]
     pub fn rotation(mut self, rotation: Quat) -> Self {
         self.entity.transform.rotation = rotation;
         self
     }
 
     /// Sets the rotation from Euler angles (in radians).
+    #[must_use]
     pub fn rotation_euler(mut self, x: f32, y: f32, z: f32) -> Self {
         self.entity.transform.rotation = Quat::from_euler(glam::EulerRot::XYZ, x, y, z);
         self
     }
 
     /// Sets the rotation from Euler angles (in degrees).
+    #[must_use]
     pub fn rotation_degrees(mut self, x: f32, y: f32, z: f32) -> Self {
         self.entity.transform.rotation = Quat::from_euler(
             glam::EulerRot::XYZ,
@@ -119,18 +124,21 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Sets the scale of the entity.
+    #[must_use]
     pub fn scale(mut self, x: f32, y: f32, z: f32) -> Self {
         self.entity.transform.scale = Vec3::new(x, y, z);
         self
     }
 
     /// Sets uniform scale on all axes.
+    #[must_use]
     pub fn uniform_scale(mut self, scale: f32) -> Self {
         self.entity.transform.scale = Vec3::splat(scale);
         self
     }
 
     /// Sets the transform to look at a target position.
+    #[must_use]
     pub fn looking_at(mut self, target: Vec3) -> Self {
         let forward = (target - self.entity.transform.position).normalize_or_zero();
         if forward.length_squared() > 0.0001 {
@@ -150,11 +158,13 @@ impl<'a> EntityBuilder<'a> {
     // ===== Mesh Methods =====
 
     /// Sets the mesh to a cube primitive.
+    #[must_use]
     pub fn mesh_cube(self) -> Self {
         self.with_mesh(MeshSource::Primitive(PrimitiveType::Cube))
     }
 
     /// Sets the mesh to a sphere primitive.
+    #[must_use]
     pub fn mesh_sphere(self) -> Self {
         self.with_mesh(MeshSource::Primitive(PrimitiveType::Sphere {
             subdivisions: 16,
@@ -162,11 +172,13 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Sets the mesh to a plane primitive.
+    #[must_use]
     pub fn mesh_plane(self) -> Self {
         self.with_mesh(MeshSource::Primitive(PrimitiveType::Plane))
     }
 
     /// Sets the mesh to a cylinder primitive.
+    #[must_use]
     pub fn mesh_cylinder(self, radius: f32, height: f32) -> Self {
         self.with_mesh(MeshSource::Primitive(PrimitiveType::Cylinder {
             radius,
@@ -175,6 +187,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Sets the mesh to a capsule primitive.
+    #[must_use]
     pub fn mesh_capsule(self, radius: f32, height: f32) -> Self {
         self.with_mesh(MeshSource::Primitive(PrimitiveType::Capsule {
             radius,
@@ -183,6 +196,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Sets the mesh from an asset path.
+    #[must_use]
     pub fn mesh_asset(self, path: impl Into<String>) -> Self {
         self.with_mesh(MeshSource::Asset(path.into()))
     }
@@ -206,6 +220,7 @@ impl<'a> EntityBuilder<'a> {
     /// - `vibe_engine::math::Color`
     /// - `[f32; 4]` arrays
     /// - `(f32, f32, f32, f32)` tuples
+    #[must_use]
     pub fn color(mut self, color: impl Into<[f32; 4]>) -> Self {
         let arr = color.into();
         let material = Material {
@@ -219,13 +234,15 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Sets the material color from RGB values.
+    #[must_use]
     pub fn color_rgb(self, r: f32, g: f32, b: f32) -> Self {
         self.color([r, g, b, 1.0])
     }
 
     /// Sets a full material.
-    pub fn material(mut self, material: Material) -> Self {
-        if let Ok(data) = ComponentData::from_value(&material) {
+    #[must_use]
+    pub fn material(mut self, material: &Material) -> Self {
+        if let Ok(data) = ComponentData::from_value(material) {
             self.entity.components.insert("Material".to_string(), data);
         }
         self
@@ -234,6 +251,7 @@ impl<'a> EntityBuilder<'a> {
     // ===== Camera Methods =====
 
     /// Adds a perspective camera component.
+    #[must_use]
     pub fn camera_perspective(mut self, fov_degrees: f32) -> Self {
         let camera = Camera {
             projection: Projection::Perspective {
@@ -251,6 +269,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Adds an orthographic camera component.
+    #[must_use]
     pub fn camera_orthographic(mut self, size: f32) -> Self {
         let half = size / 2.0;
         let camera = Camera {
@@ -271,8 +290,9 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Adds a custom camera component.
-    pub fn camera(mut self, camera: Camera) -> Self {
-        if let Ok(data) = ComponentData::from_value(&camera) {
+    #[must_use]
+    pub fn camera(mut self, camera: &Camera) -> Self {
+        if let Ok(data) = ComponentData::from_value(camera) {
             self.entity.components.insert("Camera".to_string(), data);
         }
         self
@@ -281,6 +301,7 @@ impl<'a> EntityBuilder<'a> {
     // ===== Physics Methods =====
 
     /// Adds a rigid body component.
+    #[must_use]
     pub fn rigid_body(mut self, body_type: RigidBodyType) -> Self {
         if let Ok(data) = ComponentData::from_value(&body_type) {
             self.entity.components.insert("RigidBody".to_string(), data);
@@ -289,11 +310,13 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Shorthand for adding a dynamic rigid body.
+    #[must_use]
     pub fn with_physics(self, body_type: RigidBodyType) -> Self {
         self.rigid_body(body_type)
     }
 
     /// Adds a box collider.
+    #[must_use]
     pub fn collider_box(mut self, half_x: f32, half_y: f32, half_z: f32) -> Self {
         let shape = ColliderShape::Box {
             half_x,
@@ -307,6 +330,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Adds a sphere collider.
+    #[must_use]
     pub fn collider_sphere(mut self, radius: f32) -> Self {
         let shape = ColliderShape::Sphere { radius };
         if let Ok(data) = ComponentData::from_value(&shape) {
@@ -316,6 +340,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Adds a capsule collider.
+    #[must_use]
     pub fn collider_capsule(mut self, radius: f32, half_height: f32) -> Self {
         let shape = ColliderShape::Capsule {
             radius,
@@ -328,6 +353,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Adds a cylinder collider.
+    #[must_use]
     pub fn collider_cylinder(mut self, radius: f32, half_height: f32) -> Self {
         let shape = ColliderShape::Cylinder {
             radius,
@@ -342,6 +368,7 @@ impl<'a> EntityBuilder<'a> {
     // ===== Hierarchy Methods =====
 
     /// Sets the parent entity.
+    #[must_use]
     pub fn parent(mut self, parent_id: Uuid) -> Self {
         self.entity.parent = Some(parent_id);
         self
@@ -350,12 +377,14 @@ impl<'a> EntityBuilder<'a> {
     // ===== Tag Methods =====
 
     /// Adds a tag to the entity.
+    #[must_use]
     pub fn tag(mut self, tag: impl Into<String>) -> Self {
         self.entity.tags.push(tag.into());
         self
     }
 
     /// Adds multiple tags to the entity.
+    #[must_use]
     pub fn tags(mut self, tags: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.entity.tags.extend(tags.into_iter().map(Into::into));
         self
@@ -364,6 +393,7 @@ impl<'a> EntityBuilder<'a> {
     // ===== Custom Component Methods =====
 
     /// Adds a custom component by name and serializable value.
+    #[must_use]
     pub fn component<T: Serialize>(mut self, name: impl Into<String>, value: &T) -> Self {
         if let Ok(data) = ComponentData::from_value(value) {
             self.entity.components.insert(name.into(), data);
@@ -371,7 +401,8 @@ impl<'a> EntityBuilder<'a> {
         self
     }
 
-    /// Adds a component from raw ComponentData.
+    /// Adds a component from raw `ComponentData`.
+    #[must_use]
     pub fn component_data(mut self, name: impl Into<String>, data: ComponentData) -> Self {
         self.entity.components.insert(name.into(), data);
         self
@@ -381,6 +412,7 @@ impl<'a> EntityBuilder<'a> {
 
     /// Finishes building the entity and adds it to the scene.
     /// Returns the entity's UUID.
+    #[must_use]
     pub fn build(self) -> Uuid {
         let id = self.entity.id;
         self.scene.add_entity(self.entity);
@@ -388,6 +420,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     /// Returns the entity data without adding it to the scene.
+    #[must_use]
     pub fn into_entity(self) -> EntityData {
         self.entity
     }

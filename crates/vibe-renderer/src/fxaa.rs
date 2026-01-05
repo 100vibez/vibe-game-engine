@@ -78,6 +78,7 @@ pub enum FxaaQuality {
 
 impl FxaaQuality {
     /// Returns the number of edge search iterations for this quality level.
+    #[must_use]
     pub fn iterations(self) -> u32 {
         match self {
             FxaaQuality::Low => 3,
@@ -88,11 +89,13 @@ impl FxaaQuality {
     }
 
     /// Returns the numeric value of this quality level.
+    #[must_use]
     pub fn as_u32(self) -> u32 {
         self as u32
     }
 
     /// Creates a quality level from a numeric value, clamping to valid range.
+    #[must_use]
     pub fn from_u32(value: u32) -> Self {
         match value {
             0 => Self::Low,
@@ -161,6 +164,7 @@ impl Default for FxaaSettings {
 
 impl FxaaSettings {
     /// Creates FXAA settings with the specified quality preset.
+    #[must_use]
     pub fn with_quality(quality: FxaaQuality) -> Self {
         Self {
             quality,
@@ -170,6 +174,7 @@ impl FxaaSettings {
 
     /// Creates FXAA settings optimized for performance.
     /// Uses low quality and relaxed thresholds.
+    #[must_use]
     pub fn performance() -> Self {
         Self {
             quality: FxaaQuality::Low,
@@ -181,6 +186,7 @@ impl FxaaSettings {
 
     /// Creates FXAA settings optimized for quality.
     /// Uses ultra quality and tighter thresholds.
+    #[must_use]
     pub fn quality() -> Self {
         Self {
             quality: FxaaQuality::Ultra,
@@ -191,24 +197,28 @@ impl FxaaSettings {
     }
 
     /// Sets the quality preset.
+    #[must_use]
     pub fn set_quality(mut self, quality: FxaaQuality) -> Self {
         self.quality = quality;
         self
     }
 
     /// Sets the edge detection threshold.
+    #[must_use]
     pub fn set_edge_threshold(mut self, threshold: f32) -> Self {
         self.edge_threshold = threshold.clamp(0.063, 0.333);
         self
     }
 
     /// Sets the minimum edge detection threshold.
+    #[must_use]
     pub fn set_edge_threshold_min(mut self, threshold: f32) -> Self {
         self.edge_threshold_min = threshold.clamp(0.0312, 0.0833);
         self
     }
 
     /// Sets the sub-pixel quality.
+    #[must_use]
     pub fn set_subpixel_quality(mut self, quality: f32) -> Self {
         self.subpixel_quality = quality.clamp(0.0, 1.0);
         self
@@ -241,6 +251,7 @@ pub struct FxaaParams {
 
 impl FxaaParams {
     /// Creates FXAA params from settings and screen dimensions.
+    #[must_use]
     pub fn new(settings: &FxaaSettings, width: u32, height: u32) -> Self {
         Self {
             texel_size: [1.0 / width as f32, 1.0 / height as f32],
@@ -286,7 +297,7 @@ impl Default for FxaaParams {
 ///
 /// # Bind Group Layout
 ///
-/// - Group 0, Binding 0: Input texture (texture_2d<f32>)
+/// - Group 0, Binding 0: Input texture (`texture_2d`<f32>)
 /// - Group 0, Binding 1: Input sampler (linear filtering)
 /// - Group 0, Binding 2: FXAA params uniform buffer
 ///
@@ -324,6 +335,7 @@ impl FxaaPipeline {
     /// # Returns
     ///
     /// A configured FXAA pipeline ready for rendering.
+    #[must_use]
     pub fn new(device: &Device, format: TextureFormat, settings: FxaaSettings) -> Self {
         // Create bind group layout for input texture, sampler, and params
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -464,6 +476,7 @@ impl FxaaPipeline {
     /// # Returns
     ///
     /// A bind group configured for FXAA rendering.
+    #[must_use]
     pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("FXAA Bind Group"),

@@ -11,6 +11,8 @@
 //! - Dynamic objects (positioned for shadow movement visualization)
 //! - Shadow quality at varying distances from the light source
 
+#![allow(unused_must_use)]
+
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
@@ -53,7 +55,7 @@ fn create_shadow_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== PILLAR ARRANGEMENT (Shadow Casters) =====
@@ -70,11 +72,11 @@ fn create_shadow_scene() -> SceneDocument {
         let z = angle.sin() * 3.0;
 
         scene
-            .spawn(&format!("Pillar {}", i + 1))
+            .spawn(format!("Pillar {}", i + 1))
             .position(x, 1.5, z)
             .scale(0.5, 3.0, 0.5)
             .mesh_cube()
-            .material(pillar_material.clone())
+            .material(&pillar_material.clone())
             .build();
     }
 
@@ -90,7 +92,7 @@ fn create_shadow_scene() -> SceneDocument {
         .spawn("Floating Cube")
         .position(0.0, 3.0, 0.0)
         .mesh_cube()
-        .material(floating_material)
+        .material(&floating_material)
         .build();
 
     // ===== ARCHWAY STRUCTURE (Complex Shadow Patterns) =====
@@ -107,7 +109,7 @@ fn create_shadow_scene() -> SceneDocument {
         .position(-2.0, 1.0, -4.0)
         .scale(0.4, 2.0, 0.4)
         .mesh_cube()
-        .material(arch_material.clone())
+        .material(&arch_material.clone())
         .build();
 
     // Right pillar of the arch
@@ -116,7 +118,7 @@ fn create_shadow_scene() -> SceneDocument {
         .position(2.0, 1.0, -4.0)
         .scale(0.4, 2.0, 0.4)
         .mesh_cube()
-        .material(arch_material.clone())
+        .material(&arch_material.clone())
         .build();
 
     // Top beam of the arch
@@ -125,7 +127,7 @@ fn create_shadow_scene() -> SceneDocument {
         .position(0.0, 2.2, -4.0)
         .scale(2.4, 0.2, 0.4)
         .mesh_cube()
-        .material(arch_material)
+        .material(&arch_material)
         .build();
 
     // ===== SPHERE (Soft Shadow Edges) =====
@@ -140,7 +142,7 @@ fn create_shadow_scene() -> SceneDocument {
         .spawn("Shadow Sphere")
         .position(-3.0, 0.5, 2.0)
         .mesh_sphere()
-        .material(sphere_material)
+        .material(&sphere_material)
         .build();
 
     // ===== ADDITIONAL SHADOW CASTERS =====
@@ -157,7 +159,7 @@ fn create_shadow_scene() -> SceneDocument {
         .position(5.0, 2.5, -2.0)
         .scale(0.6, 5.0, 0.6)
         .mesh_cube()
-        .material(tower_material)
+        .material(&tower_material)
         .build();
 
     // Small cubes scattered (multiple small shadows)
@@ -172,11 +174,11 @@ fn create_shadow_scene() -> SceneDocument {
         let x = -4.0 + (i as f32) * 0.8;
         let height = 1.0 + (i as f32) * 0.5; // Floating at different heights
         scene
-            .spawn(&format!("Small Cube {}", i + 1))
+            .spawn(format!("Small Cube {}", i + 1))
             .position(x, height, 4.0)
             .scale(0.5, 0.6, 0.5)
             .mesh_cube()
-            .material(small_cube_material.clone())
+            .material(&small_cube_material.clone())
             .build();
     }
 
@@ -189,11 +191,11 @@ fn create_shadow_scene() -> SceneDocument {
     };
     for (i, height) in [1.0, 2.0, 3.5].iter().enumerate() {
         scene
-            .spawn(&format!("Floating Sphere {}", i + 1))
+            .spawn(format!("Floating Sphere {}", i + 1))
             .position(4.0, *height, 3.0 - (i as f32))
             .scale(0.4, 0.4, 0.4)
             .mesh_sphere()
-            .material(floating_sphere_material.clone())
+            .material(&floating_sphere_material.clone())
             .build();
     }
 

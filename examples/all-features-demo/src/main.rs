@@ -10,7 +10,7 @@
 //! - **Shadows** - Directional light shadow mapping
 //! - **Emissive/Bloom** - Self-illuminating materials with HDR bloom effects
 //! - **Skybox** - Procedural sky providing environment reflections
-//! - **Normal Mapping** - Surface detail through normal_scale variations
+//! - **Normal Mapping** - Surface detail through `normal_scale` variations
 //! - **SSAO** - Screen-space ambient occlusion with corner/crevice geometry
 //! - **FXAA** - Anti-aliasing test with high-contrast edges
 //!
@@ -31,6 +31,8 @@
 //! - 4 Colored point lights
 //! - 2 Spot lights highlighting key objects
 //! - 1 Ambient light for fill
+
+#![allow(unused_must_use)]
 
 use std::f32::consts::{PI, TAU};
 use vibe_engine::advanced::math::EulerRot;
@@ -93,7 +95,7 @@ fn create_museum_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(30.0, 1.0, 30.0)
-        .material(floor_material)
+        .material(&floor_material)
         .build();
 
     // =========================================================================
@@ -184,7 +186,7 @@ fn create_material_gallery(scene: &mut SceneDocument) {
             .spawn(format!("Metal: {name}"))
             .position(base_x, 1.0, z)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: 1.0,
                 roughness: *roughness,
@@ -208,7 +210,7 @@ fn create_material_gallery(scene: &mut SceneDocument) {
             .spawn(format!("Dielectric: {name}"))
             .position(base_x - 2.0, 1.0, z)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: 0.0,
                 roughness: *roughness,
@@ -229,7 +231,7 @@ fn create_material_gallery(scene: &mut SceneDocument) {
         .position(base_x - 1.0, 0.15, 0.0)
         .scale(5.0, 0.3, 10.0)
         .mesh_cube()
-        .material(pedestal_material)
+        .material(&pedestal_material)
         .build();
 }
 
@@ -251,7 +253,7 @@ fn create_central_sculpture(scene: &mut SceneDocument) {
         .position(0.0, 0.5, 0.0)
         .scale(4.0, 1.0, 4.0)
         .mesh_cube()
-        .material(pedestal_material)
+        .material(&pedestal_material)
         .build();
 
     // --- Main Sculpture: Large Gold Sphere ---
@@ -260,7 +262,7 @@ fn create_central_sculpture(scene: &mut SceneDocument) {
         .position(0.0, 2.5, 0.0)
         .scale(1.5, 1.5, 1.5)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 0.84, 0.0, 1.0),
             metallic: 1.0,
             roughness: 0.1,
@@ -287,7 +289,7 @@ fn create_central_sculpture(scene: &mut SceneDocument) {
             .position(x, 2.0, z)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: *metallic,
                 roughness: *roughness,
@@ -308,7 +310,7 @@ fn create_central_sculpture(scene: &mut SceneDocument) {
             .scale(0.4, 0.4, 0.4)
             .rotation(Quat::from_euler(EulerRot::XYZ, 0.0, angle, PI / 6.0))
             .mesh_cube()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.3, 0.3, 0.35, 1.0),
                 metallic: 0.8,
                 roughness: 0.2,
@@ -338,7 +340,7 @@ fn create_architecture_exhibit(scene: &mut SceneDocument) {
         .position(base_x, 3.0, -4.0)
         .scale(6.0, 6.0, 0.3)
         .mesh_cube()
-        .material(wall_material.clone())
+        .material(&wall_material.clone())
         .build();
 
     // --- Side Wall (creates corner) ---
@@ -347,7 +349,7 @@ fn create_architecture_exhibit(scene: &mut SceneDocument) {
         .position(base_x + 3.0, 3.0, -1.0)
         .scale(0.3, 6.0, 6.0)
         .mesh_cube()
-        .material(wall_material.clone())
+        .material(&wall_material.clone())
         .build();
 
     // --- Floor Section ---
@@ -356,7 +358,7 @@ fn create_architecture_exhibit(scene: &mut SceneDocument) {
         .position(base_x, 0.05, -1.0)
         .scale(6.0, 0.1, 6.0)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.4, 0.38, 0.35, 1.0),
             metallic: 0.0,
             roughness: 0.85,
@@ -385,7 +387,7 @@ fn create_architecture_exhibit(scene: &mut SceneDocument) {
             .position(*x, *y, *z)
             .scale(*sx, *sy, *sz)
             .mesh_cube()
-            .material(Material {
+            .material(&Material {
                 base_color: box_colors[i],
                 metallic: 0.0,
                 roughness: 0.7,
@@ -402,7 +404,7 @@ fn create_architecture_exhibit(scene: &mut SceneDocument) {
             .position(base_x - 2.5, 1.5, z)
             .scale(0.3, 3.0, 0.3)
             .mesh_cube()
-            .material(wall_material.clone())
+            .material(&wall_material.clone())
             .build();
     }
 }
@@ -425,7 +427,7 @@ fn create_background_reflections(scene: &mut SceneDocument) {
             .position(x, 2.0, base_z)
             .scale(1.2, 1.2, 1.2)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.95, 0.95, 0.95, 1.0),
                 metallic: 1.0,
                 roughness,
@@ -446,7 +448,7 @@ fn create_background_reflections(scene: &mut SceneDocument) {
             .position(x, 3.5, base_z - 2.0)
             .scale(1.5, 1.5, 1.5)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: color,
                 metallic: 1.0,
                 roughness: 0.05,
@@ -503,7 +505,7 @@ fn create_emissive_sources(scene: &mut SceneDocument) {
             .position(position.x, position.y, position.z)
             .scale(0.6, 0.6, 0.6)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.1, 0.1, 0.1, 1.0),
                 metallic: 0.0,
                 roughness: 0.5,
@@ -520,7 +522,7 @@ fn create_emissive_sources(scene: &mut SceneDocument) {
         .position(0.0, 4.0, base_z + 2.0)
         .scale(0.4, 0.4, 0.4)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0),
             metallic: 0.0,
             roughness: 0.3,
@@ -557,7 +559,7 @@ fn create_fxaa_test_zone(scene: &mut SceneDocument) {
             .position(x, 2.0, base_z)
             .scale(0.12, 4.0, 0.12)
             .mesh_cube()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(*brightness, *brightness, *brightness, 1.0),
                 metallic: 0.0,
                 roughness: 0.5,
@@ -573,7 +575,7 @@ fn create_fxaa_test_zone(scene: &mut SceneDocument) {
         .scale(2.0, 0.1, 0.1)
         .rotation(Quat::from_euler(EulerRot::XYZ, 0.0, 0.0, PI / 6.0))
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.0, 0.0, 0.0, 1.0),
             metallic: 0.0,
             roughness: 0.5,
@@ -587,7 +589,7 @@ fn create_fxaa_test_zone(scene: &mut SceneDocument) {
         .position(base_x + 2.0, 1.5, base_z + 0.2)
         .scale(3.0, 2.0, 0.1)
         .mesh_cube()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 1.0, 1.0, 1.0),
             metallic: 0.0,
             roughness: 0.5,
@@ -600,7 +602,7 @@ fn create_fxaa_test_zone(scene: &mut SceneDocument) {
 // NORMAL MAPPING EXHIBIT
 // =============================================================================
 
-/// Creates normal mapping exhibit with various normal_scale values.
+/// Creates normal mapping exhibit with various `normal_scale` values.
 fn create_normal_mapping_exhibit(scene: &mut SceneDocument) {
     let base_x = 5.0;
     let base_z = 5.0;
@@ -616,7 +618,7 @@ fn create_normal_mapping_exhibit(scene: &mut SceneDocument) {
             .position(x, 0.8, base_z)
             .scale(0.4, 0.4, 0.4)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.6, 0.55, 0.5, 1.0),
                 metallic: 0.0,
                 roughness: 0.5,
@@ -641,7 +643,7 @@ fn create_normal_mapping_exhibit(scene: &mut SceneDocument) {
             .position(x, 2.0, base_z + 2.0)
             .scale(1.5, 2.0, 0.15)
             .mesh_cube()
-            .material(Material {
+            .material(&Material {
                 base_color: *color,
                 metallic: if *name == "Metal" { 1.0 } else { 0.0 },
                 roughness: *roughness,

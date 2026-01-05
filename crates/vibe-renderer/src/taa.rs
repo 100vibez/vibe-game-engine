@@ -80,7 +80,7 @@ pub const DEFAULT_MOTION_SENSITIVITY: f32 = 0.10;
 pub const DEFAULT_REACTIVE_SCALE: f32 = 1.0;
 
 /// Relative depth rejection threshold.
-/// Pixels with depth difference > (curr_depth * this) are disoccluded.
+/// Pixels with depth difference > (`curr_depth` * this) are disoccluded.
 pub const DEFAULT_DEPTH_REJECT_REL: f32 = 0.01;
 
 /// Absolute depth rejection threshold (world units or linear depth).
@@ -104,10 +104,10 @@ pub const DEFAULT_CLIP_K: f32 = 1.25;
 pub const DEFAULT_CLIP_K_HIST: f32 = 1.75;
 
 // Legacy constants for backward compatibility
-/// Default feedback factor (legacy - use feedback_min/max instead).
+/// Default feedback factor (legacy - use `feedback_min/max` instead).
 pub const DEFAULT_FEEDBACK_FACTOR: f32 = 0.9;
 
-/// Default variance gamma (legacy - use clip_k instead).
+/// Default variance gamma (legacy - use `clip_k` instead).
 pub const DEFAULT_VARIANCE_GAMMA: f32 = 1.25;
 
 /// TAA configuration settings.
@@ -172,7 +172,7 @@ pub struct TaaSettings {
     // Disocclusion Detection
     // =========================================================================
     /// Relative depth rejection threshold.
-    /// Pixels with depth difference > (curr_depth * this) are considered disoccluded.
+    /// Pixels with depth difference > (`curr_depth` * this) are considered disoccluded.
     /// Range: 0.001-0.1. Lower = more aggressive rejection.
     pub depth_reject_rel: f32,
 
@@ -207,7 +207,7 @@ pub struct TaaSettings {
     // =========================================================================
     // HDR / Exposure
     // =========================================================================
-    /// Exposure ratio for history compensation (prev_exposure / curr_exposure).
+    /// Exposure ratio for history compensation (`prev_exposure` / `curr_exposure`).
     /// Set to 1.0 if not using pre-exposure pipeline.
     pub exposure_ratio: f32,
 }
@@ -515,6 +515,7 @@ pub struct TaaParams {
 
 impl TaaParams {
     /// Creates TAA params from settings and screen dimensions.
+    #[must_use]
     pub fn new(settings: &TaaSettings, width: u32, height: u32) -> Self {
         Self {
             inv_size: [1.0 / width as f32, 1.0 / height as f32],
@@ -642,7 +643,7 @@ impl TaaCameraUniform {
 
     /// Updates the camera uniform for a new frame.
     ///
-    /// This method stores the current view_proj as prev_view_proj before updating.
+    /// This method stores the current `view_proj` as `prev_view_proj` before updating.
     ///
     /// # Arguments
     ///
@@ -736,6 +737,7 @@ impl Default for TaaCameraUniform {
 ///
 /// A value in the range [0, 1).
 #[inline]
+#[must_use]
 pub fn halton(index: u32, base: u32) -> f32 {
     let mut f = 1.0;
     let mut r = 0.0;
@@ -761,6 +763,7 @@ pub fn halton(index: u32, base: u32) -> f32 {
 ///
 /// A 2D jitter offset in pixels.
 #[inline]
+#[must_use]
 pub fn get_jitter_offset(frame: u32, num_samples: u32) -> [f32; 2] {
     let idx = (frame % num_samples) + 1; // Halton is 1-indexed
     [halton(idx, 2) - 0.5, halton(idx, 3) - 0.5]
@@ -819,10 +822,10 @@ pub mod texture_formats {
     use wgpu::TextureFormat;
 
     /// HDR color texture format (history and output).
-    /// Rgba16Float is widely supported for both storage and render attachment.
+    /// `Rgba16Float` is widely supported for both storage and render attachment.
     pub const COLOR_HDR: TextureFormat = TextureFormat::Rgba16Float;
 
-    /// Linear depth texture format (R32Float for precision).
+    /// Linear depth texture format (`R32Float` for precision).
     /// Used as render attachment, read as sampled texture.
     pub const DEPTH_LINEAR: TextureFormat = TextureFormat::R32Float;
 
@@ -831,12 +834,12 @@ pub mod texture_formats {
     pub const NORMAL: TextureFormat = TextureFormat::Rgba16Float;
 
     /// Motion vectors format (2D UV-space motion).
-    /// Written as render attachment in GBuffer pass, read as sampled texture in TAA.
-    /// Rg16Float is fine here since we don't need storage binding for motion vectors.
+    /// Written as render attachment in `GBuffer` pass, read as sampled texture in TAA.
+    /// `Rg16Float` is fine here since we don't need storage binding for motion vectors.
     pub const MOTION: TextureFormat = TextureFormat::Rg16Float;
 
     /// Moments texture format (E[Y], E[Y²] for variance tracking).
-    /// Uses Rgba16Float for guaranteed storage texture compatibility.
+    /// Uses `Rgba16Float` for guaranteed storage texture compatibility.
     /// Stores moments in .xy channels, .zw unused.
     pub const MOMENTS: TextureFormat = TextureFormat::Rgba16Float;
 
@@ -857,6 +860,7 @@ pub mod texture_formats {
     /// }
     /// ```
     #[inline]
+    #[must_use]
     pub fn supports_storage_write(device: &wgpu::Device, format: TextureFormat) -> bool {
         let features = device.features();
         let format_features = format.guaranteed_format_features(features);
@@ -874,27 +878,27 @@ pub mod texture_formats {
 /// # AAA-Style Features
 ///
 /// The pipeline supports full AAA-grade TAA when all optional textures are provided:
-/// - **Linear depth** (R32Float) - For depth-based disocclusion detection
-/// - **Normals** (Rgba16Float) - For normal-based disocclusion detection
-/// - **Moments** (Rg16Float) - For temporal variance tracking (E[Y], E[Y²])
-/// - **Reactive mask** (R8Unorm) - For particles/transparents (bypass TAA)
+/// - **Linear depth** (`R32Float`) - For depth-based disocclusion detection
+/// - **Normals** (`Rgba16Float`) - For normal-based disocclusion detection
+/// - **Moments** (`Rg16Float`) - For temporal variance tracking (E[Y], E[Y²])
+/// - **Reactive mask** (`R8Unorm`) - For particles/transparents (bypass TAA)
 ///
 /// # Basic Bind Group Layout
 ///
-/// - Group 0, Binding 0: Current frame texture (texture_2d<f32>)
-/// - Group 0, Binding 1: History frame texture (texture_2d<f32>)
-/// - Group 0, Binding 2: Motion vectors texture (texture_2d<f32>)
+/// - Group 0, Binding 0: Current frame texture (`texture_2d`<f32>)
+/// - Group 0, Binding 1: History frame texture (`texture_2d`<f32>)
+/// - Group 0, Binding 2: Motion vectors texture (`texture_2d`<f32>)
 /// - Group 0, Binding 3: Linear sampler
 /// - Group 0, Binding 4: TAA params uniform buffer
 ///
 /// # Extended Bind Group Layout (AAA mode)
 ///
-/// - Group 0, Binding 5: Current depth linear (texture_2d<f32>)
-/// - Group 0, Binding 6: History depth linear (texture_2d<f32>)
-/// - Group 0, Binding 7: Current normals (texture_2d<f32>)
-/// - Group 0, Binding 8: History normals (texture_2d<f32>)
-/// - Group 0, Binding 9: History moments (texture_2d<f32>)
-/// - Group 0, Binding 10: Current reactive mask (texture_2d<f32>)
+/// - Group 0, Binding 5: Current depth linear (`texture_2d`<f32>)
+/// - Group 0, Binding 6: History depth linear (`texture_2d`<f32>)
+/// - Group 0, Binding 7: Current normals (`texture_2d`<f32>)
+/// - Group 0, Binding 8: History normals (`texture_2d`<f32>)
+/// - Group 0, Binding 9: History moments (`texture_2d`<f32>)
+/// - Group 0, Binding 10: Current reactive mask (`texture_2d`<f32>)
 /// - Group 0, Binding 11: Point sampler
 ///
 /// # Usage
@@ -945,25 +949,25 @@ pub struct TaaPipeline {
     // AAA-style textures
     // =========================================================================
     /// Linear depth textures (ping-pong for disocclusion detection).
-    /// Format: R32Float
+    /// Format: `R32Float`
     depth_textures: [Texture; 2],
     /// Linear depth texture views.
     depth_views: [TextureView; 2],
 
     /// Normal textures (ping-pong for disocclusion detection).
-    /// Format: Rgba16Float, stores xyz in [-1,1]
+    /// Format: `Rgba16Float`, stores xyz in [-1,1]
     normal_textures: [Texture; 2],
     /// Normal texture views.
     normal_views: [TextureView; 2],
 
     /// Moments textures (ping-pong for temporal variance).
-    /// Format: Rg16Float, stores (E[Y], E[Y²])
+    /// Format: `Rg16Float`, stores (E[Y], E[Y²])
     moments_textures: [Texture; 2],
     /// Moments texture views.
     moments_views: [TextureView; 2],
 
     /// Reactive mask texture (for particles/transparents).
-    /// Format: R8Unorm, 0=normal TAA, 1=bypass TAA
+    /// Format: `R8Unorm`, 0=normal TAA, 1=bypass TAA
     reactive_texture: Texture,
     /// Reactive mask texture view.
     reactive_view: TextureView,
@@ -1007,6 +1011,7 @@ impl TaaPipeline {
     /// # Returns
     ///
     /// A configured TAA pipeline ready for rendering.
+    #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
@@ -1343,7 +1348,7 @@ impl TaaPipeline {
     /// Creates a history texture for TAA accumulation.
     fn create_history_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
         device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(&format!("TAA History Texture {}", index)),
+            label: Some(&format!("TAA History Texture {index}")),
             size: wgpu::Extent3d {
                 width,
                 height,
@@ -1380,12 +1385,12 @@ impl TaaPipeline {
         })
     }
 
-    /// Creates a linear depth texture (R32Float).
+    /// Creates a linear depth texture (`R32Float`).
     ///
     /// Used for depth-based disocclusion detection in AAA-style TAA.
     fn create_depth_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
         device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(&format!("TAA Linear Depth Texture {}", index)),
+            label: Some(&format!("TAA Linear Depth Texture {index}")),
             size: wgpu::Extent3d {
                 width,
                 height,
@@ -1402,12 +1407,12 @@ impl TaaPipeline {
         })
     }
 
-    /// Creates a normal texture (Rgba16Float).
+    /// Creates a normal texture (`Rgba16Float`).
     ///
     /// Stores view-space normals xyz in [-1,1] for disocclusion detection.
     fn create_normal_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
         device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(&format!("TAA Normal Texture {}", index)),
+            label: Some(&format!("TAA Normal Texture {index}")),
             size: wgpu::Extent3d {
                 width,
                 height,
@@ -1424,12 +1429,12 @@ impl TaaPipeline {
         })
     }
 
-    /// Creates a moments texture (Rgba16Float for storage compatibility).
+    /// Creates a moments texture (`Rgba16Float` for storage compatibility).
     ///
     /// Stores temporal moments (E[Y], E[Y²]) in .xy for variance-guided clamping.
     fn create_moments_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
         device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(&format!("TAA Moments Texture {}", index)),
+            label: Some(&format!("TAA Moments Texture {index}")),
             size: wgpu::Extent3d {
                 width,
                 height,
@@ -1447,7 +1452,7 @@ impl TaaPipeline {
         })
     }
 
-    /// Creates a reactive mask texture (R8Unorm).
+    /// Creates a reactive mask texture (`R8Unorm`).
     ///
     /// Used to mark pixels that should bypass TAA (particles, transparents).
     fn create_reactive_texture(device: &Device, width: u32, height: u32) -> Texture {
@@ -1501,7 +1506,7 @@ impl TaaPipeline {
         Self::clear_texture_rg16(queue, texture, width, height);
     }
 
-    /// Clears a texture with Rg16Float or similar 4-byte-per-pixel format to zero.
+    /// Clears a texture with `Rg16Float` or similar 4-byte-per-pixel format to zero.
     fn clear_texture_rg16(queue: &Queue, texture: &Texture, width: u32, height: u32) {
         let bytes_per_pixel = 4u32;
         let row_bytes = width * bytes_per_pixel;
@@ -1532,7 +1537,7 @@ impl TaaPipeline {
         );
     }
 
-    /// Clears a texture with R32Float format to zero.
+    /// Clears a texture with `R32Float` format to zero.
     fn clear_texture_r32(queue: &Queue, texture: &Texture, width: u32, height: u32) {
         let bytes_per_pixel = 4u32; // R32Float = 4 bytes
         let row_bytes = width * bytes_per_pixel;
@@ -1562,7 +1567,7 @@ impl TaaPipeline {
         );
     }
 
-    /// Clears a texture with Rgba16Float format to zero.
+    /// Clears a texture with `Rgba16Float` format to zero.
     fn clear_texture_rgba16(queue: &Queue, texture: &Texture, width: u32, height: u32) {
         let bytes_per_pixel = 8u32; // Rgba16Float = 8 bytes
         let row_bytes = width * bytes_per_pixel;
@@ -1592,7 +1597,7 @@ impl TaaPipeline {
         );
     }
 
-    /// Clears a texture with R8Unorm format to zero.
+    /// Clears a texture with `R8Unorm` format to zero.
     fn clear_texture_r8(queue: &Queue, texture: &Texture, width: u32, height: u32) {
         let bytes_per_pixel = 1u32; // R8Unorm = 1 byte
         let row_bytes = width * bytes_per_pixel;
@@ -1843,7 +1848,7 @@ impl TaaPipeline {
 
     /// Creates bind groups for TAA compute shader.
     ///
-    /// Returns (input_bind_group, output_bind_group, params_bind_group).
+    /// Returns (`input_bind_group`, `output_bind_group`, `params_bind_group`).
     ///
     /// # Arguments
     ///
@@ -1856,6 +1861,7 @@ impl TaaPipeline {
     /// # Returns
     ///
     /// A tuple of (input, output, params) bind groups for compute dispatch.
+    #[must_use]
     pub fn create_bind_groups(
         &self,
         device: &Device,
@@ -2012,8 +2018,8 @@ impl TaaPipeline {
         );
 
         // Calculate workgroup count (8x8 workgroups)
-        let workgroup_x = (self.width + 7) / 8;
-        let workgroup_y = (self.height + 7) / 8;
+        let workgroup_x = self.width.div_ceil(8);
+        let workgroup_y = self.height.div_ceil(8);
 
         // Begin compute pass
         {

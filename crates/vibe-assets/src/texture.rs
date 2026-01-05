@@ -46,6 +46,7 @@ impl Texture {
     ///
     /// Panics if the data length doesn't match the expected size for the given
     /// dimensions and format.
+    #[must_use]
     pub fn new(width: u32, height: u32, format: TextureFormat, data: Vec<u8>) -> Self {
         let expected_size = Self::calculate_data_size(width, height, format);
         assert_eq!(
@@ -68,26 +69,31 @@ impl Texture {
     }
 
     /// Returns the width of the texture in pixels.
+    #[must_use]
     pub fn width(&self) -> u32 {
         self.width
     }
 
     /// Returns the height of the texture in pixels.
+    #[must_use]
     pub fn height(&self) -> u32 {
         self.height
     }
 
     /// Returns the pixel format of the texture.
+    #[must_use]
     pub fn format(&self) -> TextureFormat {
         self.format
     }
 
     /// Returns a reference to the raw pixel data.
+    #[must_use]
     pub fn data(&self) -> &[u8] {
         &self.data
     }
 
     /// Returns the size of the texture as a (width, height) tuple.
+    #[must_use]
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }

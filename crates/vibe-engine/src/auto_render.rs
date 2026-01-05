@@ -33,9 +33,9 @@ use wgpu::util::DeviceExt;
 
 /// GPU-compatible camera uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl CameraUniform:
-/// - view_proj: mat4x4<f32>
-/// - camera_position: vec3<f32>
+/// Layout matches `pbr_forward.wgsl` `CameraUniform`:
+/// - `view_proj`: mat4x4<f32>
+/// - `camera_position`: vec3<f32>
 /// - _padding: f32
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -60,16 +60,16 @@ impl PbrCameraUniform {
 
 /// GPU-compatible lighting uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl LightingUniform:
-/// - ambient_color: vec3<f32>
-/// - ambient_intensity: f32
-/// - num_directional_lights: u32
-/// - num_point_lights: u32
-/// - num_spot_lights: u32
+/// Layout matches `pbr_forward.wgsl` `LightingUniform`:
+/// - `ambient_color`: vec3<f32>
+/// - `ambient_intensity`: f32
+/// - `num_directional_lights`: u32
+/// - `num_point_lights`: u32
+/// - `num_spot_lights`: u32
 /// - _padding: u32
-/// - directional_lights: array<DirectionalLight, 4>
-/// - point_lights: array<PointLight, 64>
-/// - spot_lights: array<SpotLight, 32>
+/// - `directional_lights`: array<`DirectionalLight`, 4>
+/// - `point_lights`: array<`PointLight`, 64>
+/// - `spot_lights`: array<`SpotLight`, 32>
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 struct PbrLightingUniform {
@@ -206,6 +206,7 @@ impl PbrLightingUniform {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn add_spot(
         &mut self,
         position: Vec3,
@@ -238,13 +239,13 @@ impl PbrLightingUniform {
 
 /// GPU-compatible model uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl ModelUniform:
+/// Layout matches `pbr_forward.wgsl` `ModelUniform`:
 /// - model: mat4x4<f32>
-/// - normal_matrix: mat4x4<f32>
-/// - base_color: vec4<f32>
-/// - metallic_roughness: vec4<f32> (metallic, roughness, emissive_strength, normal_scale)
-/// - emissive_color: vec3<f32> + _padding: f32
-/// - texture_params: vec4<f32> (texture_flags, ao_strength, padding, padding)
+/// - `normal_matrix`: mat4x4<f32>
+/// - `base_color`: vec4<f32>
+/// - `metallic_roughness`: vec4<f32> (metallic, roughness, `emissive_strength`, `normal_scale`)
+/// - `emissive_color`: vec3<f32> + _padding: f32
+/// - `texture_params`: vec4<f32> (`texture_flags`, `ao_strength`, padding, padding)
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 struct PbrModelUniform {
@@ -332,6 +333,7 @@ pub struct DebugOverlay {
 
 impl DebugOverlay {
     /// Creates an empty debug overlay.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -418,7 +420,8 @@ pub struct AutoRenderState {
     pub plane_mesh: GpuMesh,
     /// Texture cache: path -> (GPU texture, texture view)
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
-    /// Material bind group cache: (base_color_path, mr_path, normal_path) -> bind group
+    /// Material bind group cache: (`base_color_path`, `mr_path`, `normal_path`) -> bind group
+    #[allow(clippy::type_complexity)]
     pub material_bind_group_cache:
         HashMap<(Option<String>, Option<String>, Option<String>), wgpu::BindGroup>,
     // Skybox resources
@@ -452,7 +455,7 @@ pub struct AutoRenderState {
     // Debug overlay text renderer
     /// Text renderer for debug overlay
     pub text_renderer: TextRenderer,
-    /// Window scale factor for HiDPI displays
+    /// Window scale factor for `HiDPI` displays
     pub scale_factor: f32,
 
     // ===== GPU-Driven Rendering (Optional) =====
@@ -479,21 +482,22 @@ pub struct AutoRenderState {
     /// Empty model bind group for indirect rendering (group 2 is unused).
     pub indirect_empty_model_bind_group: Option<wgpu::BindGroup>,
 
-    /// Mapping from ECS Entity to GPU scene ObjectId.
+    /// Mapping from ECS Entity to GPU scene `ObjectId`.
     /// Used to track which entities have been added to the GPU scene.
     pub entity_to_object: HashMap<Entity, ObjectId>,
 
     /// Whether to use GPU-driven rendering path.
-    /// When true, render_frame() uses render_scene_indirect() instead of per-object draws.
+    /// When true, `render_frame()` uses `render_scene_indirect()` instead of per-object draws.
     /// Note: Currently disabled; per-object rendering is used instead.
     pub use_gpu_rendering: bool,
 }
 
 impl AutoRenderState {
     /// Creates a new auto-render state from a window.
+    #[allow(clippy::too_many_lines)]
     pub fn new(window: &winit::window::Window) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new(window))
-            .map_err(|e| format!("Failed to create render context: {}", e))?;
+            .map_err(|e| format!("Failed to create render context: {e}"))?;
 
         let depth_format = wgpu::TextureFormat::Depth32Float;
 
@@ -911,12 +915,10 @@ impl AutoRenderState {
             TextRenderer::new(&context.device, &context.queue, context.surface_format());
         text_renderer.set_screen_size(context.surface_config.width, context.surface_config.height);
         // Set scale factor for HiDPI displays
+        #[allow(clippy::cast_possible_truncation)] // scale_factor is typically 1.0-4.0
         let scale_factor = window.scale_factor() as f32;
         text_renderer.set_scale_factor(scale_factor);
-        log::info!(
-            "Debug text renderer initialized (scale_factor: {})",
-            scale_factor
-        );
+        log::info!("Debug text renderer initialized (scale_factor: {scale_factor})");
 
         Ok(Self {
             context,
@@ -1072,7 +1074,7 @@ impl AutoRenderState {
         self.text_renderer.set_screen_size(width, height);
     }
 
-    /// Updates the scale factor for HiDPI displays.
+    /// Updates the scale factor for `HiDPI` displays.
     pub fn set_scale_factor(&mut self, scale_factor: f32) {
         self.scale_factor = scale_factor;
         self.text_renderer.set_scale_factor(scale_factor);
@@ -1085,8 +1087,7 @@ impl AutoRenderState {
                 PrimitiveType::Cube => Some(&self.cube_mesh),
                 PrimitiveType::Plane => Some(&self.plane_mesh),
                 PrimitiveType::Sphere { .. } => Some(&self.sphere_mesh),
-                PrimitiveType::Capsule { .. } => None, // Not yet supported
-                PrimitiveType::Cylinder { .. } => None, // Not yet supported
+                PrimitiveType::Capsule { .. } | PrimitiveType::Cylinder { .. } => None, // Not yet supported
             },
             MeshSource::Asset(_) => None, // Not yet supported
         }
@@ -1104,7 +1105,7 @@ impl AutoRenderState {
         let texture_data = match TextureLoader::load_from_file(path) {
             Ok(tex) => tex,
             Err(e) => {
-                log::warn!("Failed to load texture '{}': {}", path, e);
+                log::warn!("Failed to load texture '{path}': {e}");
                 return None;
             }
         };
@@ -1200,22 +1201,19 @@ impl AutoRenderState {
             .base_color_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_white_view);
+            .map_or(&self.default_white_view, |(_, view)| view);
 
         let mr_view = material
             .metallic_roughness_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_mr_view);
+            .map_or(&self.default_mr_view, |(_, view)| view);
 
         let normal_view = material
             .normal_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_normal_view);
+            .map_or(&self.default_normal_view, |(_, view)| view);
 
         // Create bind group
         let bind_group = self.pbr_pipeline.create_material_texture_bind_group(
@@ -1301,7 +1299,7 @@ pub fn setup_auto_render(app: &mut crate::core::App) {
                         log::info!("Auto-render initialized with PBR lighting");
                     }
                     Err(e) => {
-                        log::error!("Failed to initialize auto-render: {}", e);
+                        log::error!("Failed to initialize auto-render: {e}");
                         return;
                     }
                 }
@@ -1314,7 +1312,7 @@ pub fn setup_auto_render(app: &mut crate::core::App) {
             let (width, height) = (pending_resize.0, pending_resize.1);
             if width > 0 && height > 0 {
                 if let Some(mut state) = world.get_resource_mut::<AutoRenderState>() {
-                    log::debug!("Handling resize to {}x{}", width, height);
+                    log::debug!("Handling resize to {width}x{height}");
                     state.context.resize(width, height);
                     state.resize(width, height);
                 }
@@ -1371,7 +1369,7 @@ fn find_shadow_casting_light(lights: &CollectedLights) -> Option<&DirectionalLig
 
 /// Creates a frustum approximation for shadow mapping based on shadow distance.
 ///
-/// The shadow_distance parameter controls how far from the camera shadows extend.
+/// The `shadow_distance` parameter controls how far from the camera shadows extend.
 /// A larger value covers more area but reduces shadow quality (less texels per unit).
 ///
 /// # Arguments
@@ -1447,6 +1445,7 @@ fn build_lighting_uniform(lights: &CollectedLights) -> PbrLightingUniform {
 }
 
 /// Renders a frame with all Mesh+Material entities using PBR lighting.
+#[allow(clippy::too_many_lines)]
 fn render_frame(world: &mut World) {
     // Collect camera data
     let camera_data: Option<(Mat4, Mat4, Vec3)> = {
@@ -1456,6 +1455,7 @@ fn render_frame(world: &mut World) {
             // TODO: Add a 'target' field to Camera component for proper look-at support
             let view = Mat4::look_at_rh(transform.position, Vec3::ZERO, Vec3::Y);
             let state = world.get_resource::<AutoRenderState>().unwrap();
+            #[allow(clippy::cast_precision_loss)] // dimensions fit in f32
             let aspect = state.context.surface_config.width as f32
                 / state.context.surface_config.height as f32;
             let projection = match &camera.projection {
@@ -1478,6 +1478,7 @@ fn render_frame(world: &mut World) {
     // Default camera if none in scene
     let (view_matrix, projection, camera_position) = camera_data.unwrap_or_else(|| {
         let state = world.get_resource::<AutoRenderState>().unwrap();
+        #[allow(clippy::cast_precision_loss)] // dimensions fit in f32
         let aspect =
             state.context.surface_config.width as f32 / state.context.surface_config.height as f32;
         let camera_pos = Vec3::new(0.0, 5.0, 10.0);
@@ -1540,7 +1541,7 @@ fn render_frame(world: &mut World) {
         Ok(output) => output,
         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => return,
         Err(e) => {
-            log::error!("Surface error: {:?}", e);
+            log::error!("Surface error: {e:?}");
             return;
         }
     };
@@ -1652,7 +1653,9 @@ fn render_frame(world: &mut World) {
     // Apply jitter to projection matrix for TAA
     let mut jittered_projection = projection;
     if render_state.post_process.is_taa_enabled() {
+        #[allow(clippy::cast_precision_loss)] // dimensions fit in f32
         let width = render_state.context.surface_config.width as f32;
+        #[allow(clippy::cast_precision_loss)] // dimensions fit in f32
         let height = render_state.context.surface_config.height as f32;
         apply_jitter_to_projection(&mut jittered_projection, jitter, width, height);
     }
@@ -1685,7 +1688,7 @@ fn render_frame(world: &mut World) {
     // Update fog uniform from scene resource (or use default if not present)
     let fog_settings = world
         .get_resource::<FogSettings>()
-        .cloned()
+        .copied()
         .unwrap_or_default();
     let fog_uniform = FogUniform::from(&fog_settings);
     render_state.context.queue.write_buffer(
@@ -2012,8 +2015,8 @@ fn render_frame(world: &mut World) {
             .iter(world)
             .next()
             .map_or((0.1, 1000.0), |camera| match &camera.projection {
-                vibe_renderer::Projection::Perspective { near, far, .. } => (*near, *far),
-                vibe_renderer::Projection::Orthographic { near, far, .. } => (*near, *far),
+                vibe_renderer::Projection::Perspective { near, far, .. }
+                | vibe_renderer::Projection::Orthographic { near, far, .. } => (*near, *far),
             })
     };
 
@@ -2063,6 +2066,7 @@ fn render_frame(world: &mut World) {
             let padding = 10.0;
 
             for (i, line) in lines.iter().enumerate() {
+                #[allow(clippy::cast_precision_loss)] // i is small index
                 let y = padding + (i as f32) * line_height;
                 draw_list.text(
                     line.clone(),
@@ -2104,7 +2108,7 @@ fn render_frame(world: &mut World) {
 
                 // Render text
                 if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
-                    log::warn!("Failed to render debug overlay: {:?}", e);
+                    log::warn!("Failed to render debug overlay: {e:?}");
                 }
             }
 

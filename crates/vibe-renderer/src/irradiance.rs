@@ -59,7 +59,7 @@ pub const DEFAULT_SAMPLE_COUNT: u32 = 64;
 /// hemisphere weighted by cos(theta), which is exactly what's needed for
 /// diffuse lighting from an environment map.
 ///
-/// This texture uses RGBA16Float format for HDR support and is typically
+/// This texture uses `RGBA16Float` format for HDR support and is typically
 /// much smaller than the source environment map (32-64 pixels vs 1024+).
 pub struct IrradianceMap {
     /// The GPU texture storing the irradiance cube map.
@@ -92,6 +92,7 @@ impl IrradianceMap {
     ///
     /// Generation takes approximately 500-2000ms depending on sample count
     /// and source resolution. This should be done once during asset loading.
+    #[must_use]
     pub fn generate(device: &Device, queue: &Queue, source_cubemap: &CubeMapTexture) -> Self {
         Self::generate_with_options(
             device,
@@ -115,6 +116,7 @@ impl IrradianceMap {
     /// # Returns
     ///
     /// An `IrradianceMap` instance containing the texture, view, and sampler.
+    #[must_use]
     pub fn generate_with_options(
         device: &Device,
         queue: &Queue,
@@ -222,6 +224,7 @@ impl IrradianceMap {
     /// # Returns
     ///
     /// An `IrradianceMap` with pre-computed procedural sky irradiance.
+    #[must_use]
     pub fn default_procedural(device: &Device, queue: &Queue) -> Self {
         Self::generate_gpu_procedural(device, queue, DEFAULT_IRRADIANCE_MAP_SIZE)
     }
@@ -238,10 +241,10 @@ impl IrradianceMap {
         let bytes_per_pixel = 16; // vec4<f32> = 4 * 4 bytes
         let unpadded_bytes_per_row = size * bytes_per_pixel;
         let align = 256u32;
-        let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+        let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
 
         // Create storage buffer for all 6 faces
-        let buffer_size = (padded_bytes_per_row * size * 6) as u64;
+        let buffer_size = u64::from(padded_bytes_per_row * size * 6);
         let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Irradiance Map Storage Buffer"),
             size: buffer_size,
@@ -274,7 +277,7 @@ impl IrradianceMap {
 
         // Create compute shader
         let shader_source = format!(
-            r#"
+            r"
 const PI: f32 = 3.14159265359;
 const SAMPLE_COUNT: u32 = 256u;
 const SIZE: u32 = {size}u;
@@ -377,9 +380,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     let idx = face_offset + global_id.y * padded_row_elements + global_id.x;
     output_buffer[idx] = vec4<f32>(irradiance, 1.0);
 }}
-"#,
-            size = size,
-            padded_bytes_per_row = padded_bytes_per_row
+"
         );
 
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -440,8 +441,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             compute_pass.set_pipeline(&pipeline);
             compute_pass.set_bind_group(0, &bind_group, &[]);
 
-            let workgroups_x = (size + 7) / 8;
-            let workgroups_y = (size + 7) / 8;
+            let workgroups_x = size.div_ceil(8);
+            let workgroups_y = size.div_ceil(8);
             compute_pass.dispatch_workgroups(workgroups_x, workgroups_y, 6);
         }
 
@@ -534,11 +535,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             border_color: None,
         });
 
-        log::info!(
-            "Irradiance map generated on GPU ({}x{} per face)",
-            size,
-            size
-        );
+        log::info!("Irradiance map generated on GPU ({size}x{size} per face)");
 
         Self {
             texture,
@@ -550,6 +547,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
 
     /// Creates a default irradiance map using CPU fallback (legacy).
     #[allow(dead_code)]
+    #[must_use]
     pub fn default_procedural_cpu(device: &Device, queue: &Queue) -> Self {
         let size = DEFAULT_IRRADIANCE_MAP_SIZE;
         let sample_count = DEFAULT_SAMPLE_COUNT;
@@ -638,7 +636,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
 
 /// Generates irradiance data for all 6 cube faces from a source cube map.
 ///
-/// Returns an array of 6 vectors, one per face, containing RGBA16Float data.
+/// Returns an array of 6 vectors, one per face, containing `RGBA16Float` data.
 fn generate_irradiance_data(
     _source_cubemap: &CubeMapTexture,
     size: u32,
@@ -652,7 +650,7 @@ fn generate_irradiance_data(
 
 /// Generates irradiance data for a procedural sky.
 ///
-/// Returns an array of 6 vectors, one per face, containing RGBA16Float data (stored as u16).
+/// Returns an array of 6 vectors, one per face, containing `RGBA16Float` data (stored as u16).
 fn generate_procedural_irradiance_data(size: u32, sample_count: u32) -> [Vec<u16>; 6] {
     let pixels_per_face = (size * size * 4) as usize; // RGBA
 
@@ -681,7 +679,7 @@ fn generate_procedural_irradiance_data(size: u32, sample_count: u32) -> [Vec<u16
 ///
 /// # Arguments
 ///
-/// * `face_data` - Output buffer for RGBA16Float data (as u16 array)
+/// * `face_data` - Output buffer for `RGBA16Float` data (as u16 array)
 /// * `face` - Face index (0-5: +X, -X, +Y, -Y, +Z, -Z)
 /// * `size` - Size of the face in pixels
 /// * `sample_count` - Number of hemisphere samples per pixel
@@ -806,7 +804,7 @@ fn hammersley(i: u32, n: u32) -> glam::Vec2 {
 ///
 /// This creates a sequence that fills [0, 1] more uniformly than random numbers.
 fn radical_inverse_vdc(mut bits: u32) -> f32 {
-    bits = (bits << 16) | (bits >> 16);
+    bits = bits.rotate_right(16);
     bits = ((bits & 0x5555_5555) << 1) | ((bits & 0xAAAA_AAAA) >> 1);
     bits = ((bits & 0x3333_3333) << 2) | ((bits & 0xCCCC_CCCC) >> 2);
     bits = ((bits & 0x0F0F_0F0F) << 4) | ((bits & 0xF0F0_F0F0) >> 4);
@@ -879,10 +877,9 @@ fn f32_to_f16(value: f32) -> u16 {
         if mantissa != 0 {
             // NaN
             return ((sign << 15) | 0x7C00 | (mantissa >> 13)) as u16;
-        } else {
-            // Infinity
-            return ((sign << 15) | 0x7C00) as u16;
         }
+        // Infinity
+        return ((sign << 15) | 0x7C00) as u16;
     }
 
     // Adjust exponent from f32 bias (127) to f16 bias (15)

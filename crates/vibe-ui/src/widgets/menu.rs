@@ -80,6 +80,7 @@ impl MenuItem {
     }
 
     /// Creates a separator menu item.
+    #[must_use]
     pub fn separator() -> Self {
         Self {
             id: String::new(),
@@ -103,18 +104,21 @@ impl MenuItem {
     }
 
     /// Sets whether this item is enabled.
+    #[must_use]
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
     /// Sets whether this item is checked.
+    #[must_use]
     pub fn with_checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
     }
 
     /// Returns the display label for this item.
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         match &self.kind {
             MenuItemKind::Action { label, .. } => Some(label),
@@ -124,6 +128,7 @@ impl MenuItem {
     }
 
     /// Returns the shortcut string if this is an action item.
+    #[must_use]
     pub fn shortcut(&self) -> Option<&str> {
         match &self.kind {
             MenuItemKind::Action { shortcut, .. } => shortcut.as_deref(),
@@ -132,16 +137,19 @@ impl MenuItem {
     }
 
     /// Returns `true` if this is a separator.
+    #[must_use]
     pub fn is_separator(&self) -> bool {
         matches!(self.kind, MenuItemKind::Separator)
     }
 
     /// Returns `true` if this is a submenu.
+    #[must_use]
     pub fn is_submenu(&self) -> bool {
         matches!(self.kind, MenuItemKind::Submenu { .. })
     }
 
     /// Returns the submenu items if this is a submenu.
+    #[must_use]
     pub fn submenu_items(&self) -> Option<&[MenuItem]> {
         match &self.kind {
             MenuItemKind::Submenu { items, .. } => Some(items),
@@ -199,6 +207,7 @@ pub struct Menu {
 
 impl Menu {
     /// Creates a new empty menu.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Menu").with_focusable(true),
@@ -220,54 +229,63 @@ impl Menu {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets the menu items.
+    #[must_use]
     pub fn with_items(mut self, items: Vec<MenuItem>) -> Self {
         self.items = items;
         self
     }
 
     /// Adds a menu item.
+    #[must_use]
     pub fn with_item(mut self, item: MenuItem) -> Self {
         self.items.push(item);
         self
     }
 
     /// Sets the row height.
+    #[must_use]
     pub fn with_row_height(mut self, height: f32) -> Self {
         self.row_height = height;
         self
     }
 
     /// Sets the minimum width.
+    #[must_use]
     pub fn with_min_width(mut self, width: f32) -> Self {
         self.min_width = width;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Returns the menu items.
+    #[must_use]
     pub fn items(&self) -> &[MenuItem] {
         &self.items
     }
@@ -288,6 +306,7 @@ impl Menu {
     }
 
     /// Returns `true` if the menu is visible.
+    #[must_use]
     pub fn is_visible(&self) -> bool {
         self.is_visible
     }
@@ -311,11 +330,13 @@ impl Menu {
     }
 
     /// Returns the currently hovered item index.
+    #[must_use]
     pub fn hovered_index(&self) -> Option<usize> {
         self.hovered_index
     }
 
     /// Returns the open submenu index.
+    #[must_use]
     pub fn open_submenu(&self) -> Option<usize> {
         self.open_submenu
     }
@@ -326,11 +347,13 @@ impl Menu {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty()
     }
 
     /// Returns a reference to pending events without consuming them.
+    #[must_use]
     pub fn pending_events(&self) -> &[MenuEvent] {
         &self.pending_events
     }
@@ -410,7 +433,7 @@ impl Menu {
             } else {
                 self.open_submenu = Some(index);
             }
-            log::debug!("Submenu toggled at index {}", index);
+            log::debug!("Submenu toggled at index {index}");
         } else {
             // Action item
             let event = MenuEvent {
@@ -418,11 +441,11 @@ impl Menu {
             };
             self.pending_events.push(event);
             self.hide();
-            log::debug!("Menu item '{}' activated", item_id);
+            log::debug!("Menu item '{item_id}' activated");
         }
     }
 
-    /// Handles an event for the menu at a specific position (used by MenuBar).
+    /// Handles an event for the menu at a specific position (used by `MenuBar`).
     ///
     /// Returns true if the event was handled, false otherwise.
     pub fn handle_event_at(
@@ -638,10 +661,11 @@ impl Menu {
         };
         self.pending_events.push(event);
         self.hide();
-        log::debug!("Submenu item '{}' activated", item_id);
+        log::debug!("Submenu item '{item_id}' activated");
     }
 
     /// Returns the calculated dropdown rect at a given position.
+    #[must_use]
     pub fn dropdown_rect_at(&self, dropdown_pos: Vec2, font_size: f32) -> Rect {
         let char_width = font_size * 0.6;
 
@@ -672,7 +696,7 @@ impl Menu {
         Rect::new(dropdown_pos.x, dropdown_pos.y, width, height)
     }
 
-    /// Draws the menu at a specific position (used by MenuBar).
+    /// Draws the menu at a specific position (used by `MenuBar`).
     pub fn draw_at(&self, ctx: &mut DrawContext, position: Vec2) {
         if !self.is_visible {
             return;
@@ -998,7 +1022,7 @@ impl Menu {
         }
     }
 
-    /// Draws a submenu at the specified position (used by standalone Menu in draw()).
+    /// Draws a submenu at the specified position (used by standalone Menu in `draw()`).
     fn draw_submenu_standalone(&self, ctx: &mut DrawContext, items: &[MenuItem], position: Vec2) {
         let theme = ctx.theme;
         let font_size = theme.font_size;
@@ -1483,7 +1507,7 @@ impl Widget for Menu {
 /// ## Styling
 ///
 /// The menu bar and dropdown menus are styled to match professional dark-themed
-/// applications like VSCode, Blender, and Unreal Engine. Key styling features:
+/// applications like `VSCode`, Blender, and Unreal Engine. Key styling features:
 ///
 /// - Dark background matching the toolbar
 /// - Visible hover states with lighter backgrounds
@@ -1526,6 +1550,7 @@ impl MenuBar {
     /// - 26px bar height for comfortable clicking
     /// - 12px horizontal padding around menu titles
     /// - 2px spacing between menu titles
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("MenuBar").with_focusable(true),
@@ -1545,6 +1570,7 @@ impl MenuBar {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -1557,48 +1583,56 @@ impl MenuBar {
     }
 
     /// Sets the bar height.
+    #[must_use]
     pub fn with_bar_height(mut self, height: f32) -> Self {
         self.bar_height = height;
         self
     }
 
     /// Sets the title padding.
+    #[must_use]
     pub fn with_title_padding(mut self, padding: f32) -> Self {
         self.title_padding = padding;
         self
     }
 
     /// Sets the spacing between menu titles.
+    #[must_use]
     pub fn with_title_spacing(mut self, spacing: f32) -> Self {
         self.title_spacing = spacing;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Sets the active color.
+    #[must_use]
     pub fn with_active_color(mut self, color: Color) -> Self {
         self.active_color = Some(color);
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Returns the menus.
+    #[must_use]
     pub fn menus(&self) -> &[(String, Menu)] {
         &self.menus
     }
@@ -1614,6 +1648,7 @@ impl MenuBar {
     }
 
     /// Returns the active menu index.
+    #[must_use]
     pub fn active_menu(&self) -> Option<usize> {
         self.active_menu
     }
@@ -1653,6 +1688,7 @@ impl MenuBar {
     }
 
     /// Returns `true` if any menu is open.
+    #[must_use]
     pub fn is_menu_open(&self) -> bool {
         self.active_menu.is_some()
     }
@@ -1667,11 +1703,13 @@ impl MenuBar {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty() || self.menus.iter().any(|(_, m)| m.has_events())
     }
 
     /// Calculates the X position of a menu title.
+    #[allow(dead_code)] // May be used for keyboard navigation
     fn title_x_position(&self, index: usize, font_size: f32) -> f32 {
         let char_width = font_size * 0.6;
         let mut x = self.title_spacing; // Start with left margin
@@ -1685,6 +1723,7 @@ impl MenuBar {
     }
 
     /// Calculates the width of a menu title.
+    #[allow(dead_code)] // May be used for keyboard navigation
     fn title_width(&self, index: usize, font_size: f32) -> f32 {
         let char_width = font_size * 0.6;
         if let Some((title, _)) = self.menus.get(index) {
@@ -1861,9 +1900,7 @@ impl Widget for MenuBar {
                 // Click outside both menu bar and dropdown - close menu
                 if self.is_menu_mode {
                     // Check if click is in dropdown rect
-                    let in_dropdown = dropdown_rect
-                        .map(|r| r.contains(*position))
-                        .unwrap_or(false);
+                    let in_dropdown = dropdown_rect.is_some_and(|r| r.contains(*position));
                     if !in_dropdown {
                         self.close_menu();
                         return EventResponse::Handled;

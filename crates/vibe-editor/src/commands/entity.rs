@@ -26,7 +26,7 @@ impl CreateEntityCommand {
     /// Creates a new command to create an entity.
     pub fn new(name: String) -> Self {
         Self {
-            description: format!("Create entity '{}'", name),
+            description: format!("Create entity '{name}'"),
             entity_name: name,
             parent_id: None,
             created_entity: None,
@@ -36,7 +36,7 @@ impl CreateEntityCommand {
     /// Creates a new command to create a child entity.
     pub fn with_parent(name: String, parent_id: Uuid) -> Self {
         Self {
-            description: format!("Create child entity '{}'", name),
+            description: format!("Create child entity '{name}'"),
             entity_name: name,
             parent_id: Some(parent_id),
             created_entity: None,
@@ -106,7 +106,7 @@ impl DeleteEntityCommand {
     /// Creates a new command to delete an entity and its children.
     pub fn new(entity_id: Uuid, entity_name: &str) -> Self {
         Self {
-            description: format!("Delete entity '{}'", entity_name),
+            description: format!("Delete entity '{entity_name}'"),
             target_entity_id: entity_id,
             deleted_entities: Vec::new(),
         }
@@ -185,7 +185,7 @@ impl RenameEntityCommand {
     /// Creates a new rename command.
     pub fn new(entity_id: Uuid, old_name: String, new_name: String) -> Self {
         Self {
-            description: format!("Rename '{}' to '{}'", old_name, new_name),
+            description: format!("Rename '{old_name}' to '{new_name}'"),
             target_entity_id: entity_id,
             old_name,
             new_name,

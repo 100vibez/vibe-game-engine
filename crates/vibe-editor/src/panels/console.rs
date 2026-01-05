@@ -105,7 +105,7 @@ impl LogMessage {
         let hours = (total_seconds / 3600) % 24;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
-        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        format!("{hours:02}:{minutes:02}:{seconds:02}")
     }
 }
 
@@ -512,7 +512,7 @@ impl ConsolePanel {
 
         // Filter buttons
         let mut x = clear_x + Self::BUTTON_WIDTH + Self::BUTTON_PADDING * 2.0;
-        for _ in buttons.iter() {
+        for _ in &buttons {
             rects.push(Rect::new(x, button_y, Self::BUTTON_WIDTH, 20.0));
             x += Self::BUTTON_WIDTH + Self::BUTTON_PADDING;
         }
@@ -955,7 +955,7 @@ impl ConsolePanel {
             let timestamp_x = msg_rect.x + 4.0;
             let text_y = y + (self.row_height - font_size) * 0.5;
             ctx.text(
-                &format!("[{}]", msg.timestamp),
+                format!("[{}]", msg.timestamp),
                 Vec2::new(timestamp_x, text_y),
                 font_size,
                 theme.foreground_secondary,

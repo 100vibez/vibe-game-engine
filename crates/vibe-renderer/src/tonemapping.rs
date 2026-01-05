@@ -54,7 +54,7 @@ pub const TONEMAPPING_SHADER: &str = include_str!("shaders/tonemapping.wgsl");
 /// | ACES | Filmic, cinematic | Games, realistic |
 /// | Uncharted 2 | Filmic, warm | Games |
 /// | Linear | Raw HDR | Debugging |
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub enum ToneMappingMode {
     /// Simple Reinhard operator.
     ///
@@ -80,6 +80,7 @@ pub enum ToneMappingMode {
     ///
     /// Industry-standard curve used in film and games. Provides good
     /// contrast and color preservation. This is the recommended default.
+    #[default]
     ACES,
 
     /// Uncharted 2 filmic tone mapping.
@@ -93,12 +94,6 @@ pub enum ToneMappingMode {
     /// Values are clamped to 0-1 without any curve applied.
     /// Useful for debugging HDR rendering.
     Linear,
-}
-
-impl Default for ToneMappingMode {
-    fn default() -> Self {
-        Self::ACES
-    }
 }
 
 impl ToneMappingMode {
@@ -143,7 +138,7 @@ impl ToneMappingMode {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ToneMappingUniform {
     /// Tone mapping mode index.
-    /// 0 = Reinhard, 1 = ReinhardExtended, 2 = ACES, 3 = Uncharted2, 4 = Linear
+    /// 0 = Reinhard, 1 = `ReinhardExtended`, 2 = ACES, 3 = Uncharted2, 4 = Linear
     pub mode: u32,
     /// Exposure multiplier applied before tone mapping.
     /// Values > 1.0 brighten the image, < 1.0 darken it.
@@ -169,7 +164,7 @@ impl ToneMappingUniform {
     /// Uses default values:
     /// - exposure: 1.0
     /// - gamma: 2.2
-    /// - white_point: from mode or 4.0
+    /// - `white_point`: from mode or 4.0
     ///
     /// # Arguments
     ///
@@ -288,7 +283,7 @@ impl Default for ToneMappingUniform {
 /// # Bind Groups
 ///
 /// - Group 0:
-///   - Binding 0: HDR texture (texture_2d<f32>)
+///   - Binding 0: HDR texture (`texture_2d`<f32>)
 ///   - Binding 1: HDR sampler (sampler)
 ///   - Binding 2: Tone mapping uniform buffer
 ///
@@ -344,6 +339,7 @@ impl ToneMappingPipeline {
     /// ```ignore
     /// let pipeline = ToneMappingPipeline::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb);
     /// ```
+    #[must_use]
     pub fn new(device: &Device, output_format: TextureFormat) -> Self {
         // Create bind group layout
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -479,6 +475,7 @@ impl ToneMappingPipeline {
     /// ```ignore
     /// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer);
     /// ```
+    #[must_use]
     pub fn create_bind_group(
         &self,
         device: &Device,
@@ -523,6 +520,7 @@ impl ToneMappingPipeline {
     /// # Returns
     ///
     /// A bind group for use with this pipeline.
+    #[must_use]
     pub fn create_bind_group_with_sampler(
         &self,
         device: &Device,
@@ -609,6 +607,7 @@ impl ToneMappingPipeline {
     /// # Returns
     ///
     /// A buffer containing the uniform data.
+    #[must_use]
     pub fn create_uniform_buffer(device: &Device, uniform: &ToneMappingUniform) -> Buffer {
         use wgpu::util::DeviceExt;
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

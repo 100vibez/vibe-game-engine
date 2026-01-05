@@ -688,17 +688,17 @@ pub struct RenderPassExecutionContext<'a> {
     pub pass_desc: &'a RenderPassDesc,
 }
 
-impl<'a> RenderPassExecutionContext<'a> {
+impl RenderPassExecutionContext<'_> {
     /// Gets a texture view by handle.
     #[must_use]
     pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures.get(&handle).map(|v| v.as_ref())
+        self.textures.get(&handle).map(std::convert::AsRef::as_ref)
     }
 
     /// Gets a buffer by handle.
     #[must_use]
     pub fn get_buffer(&self, handle: BufferHandle) -> Option<&Buffer> {
-        self.buffers.get(&handle).map(|b| b.as_ref())
+        self.buffers.get(&handle).map(std::convert::AsRef::as_ref)
     }
 }
 
@@ -721,17 +721,17 @@ pub struct ComputePassExecutionContext<'a> {
     pub pass_desc: &'a ComputePassDesc,
 }
 
-impl<'a> ComputePassExecutionContext<'a> {
+impl ComputePassExecutionContext<'_> {
     /// Gets a texture view by handle.
     #[must_use]
     pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures.get(&handle).map(|v| v.as_ref())
+        self.textures.get(&handle).map(std::convert::AsRef::as_ref)
     }
 
     /// Gets a buffer by handle.
     #[must_use]
     pub fn get_buffer(&self, handle: BufferHandle) -> Option<&Buffer> {
-        self.buffers.get(&handle).map(|b| b.as_ref())
+        self.buffers.get(&handle).map(std::convert::AsRef::as_ref)
     }
 }
 

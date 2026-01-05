@@ -92,8 +92,8 @@ pub struct ObjectData {
     pub material_id: u32,
     /// Bit flags for object state.
     /// - Bit 0: enabled (1 = should be rendered)
-    /// - Bit 1: cast_shadow
-    /// - Bit 2: receive_shadow
+    /// - Bit 1: `cast_shadow`
+    /// - Bit 2: `receive_shadow`
     pub flags: u32,
     /// Padding to ensure 16-byte alignment.
     pub _padding: u32,
@@ -108,6 +108,7 @@ impl ObjectData {
     pub const FLAG_RECEIVE_SHADOW: u32 = 1 << 2;
 
     /// Creates a new object data with default flags (enabled, casts and receives shadows).
+    #[must_use]
     pub fn new(
         transform: Mat4,
         bounding_center: Vec3,
@@ -138,6 +139,7 @@ impl ObjectData {
 
     /// Returns the transform as a glam Mat4.
     #[inline]
+    #[must_use]
     pub fn get_transform(&self) -> Mat4 {
         Mat4::from_cols_array_2d(&self.transform)
     }
@@ -150,6 +152,7 @@ impl ObjectData {
 
     /// Returns the bounding sphere center.
     #[inline]
+    #[must_use]
     pub fn bounding_center(&self) -> Vec3 {
         Vec3::new(
             self.bounding_sphere[0],
@@ -160,6 +163,7 @@ impl ObjectData {
 
     /// Returns the bounding sphere radius.
     #[inline]
+    #[must_use]
     pub fn bounding_radius(&self) -> f32 {
         self.bounding_sphere[3]
     }
@@ -176,6 +180,7 @@ impl ObjectData {
 
     /// Returns whether the object is enabled for rendering.
     #[inline]
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         (self.flags & Self::FLAG_ENABLED) != 0
     }
@@ -199,6 +204,7 @@ pub struct MeshDescriptor {
 
 impl MeshDescriptor {
     /// Creates a new mesh descriptor.
+    #[must_use]
     pub fn new(index_count: u32, first_index: u32, base_vertex: i32) -> Self {
         Self {
             index_count,
@@ -237,6 +243,7 @@ pub struct CullUniforms {
 
 impl CullUniforms {
     /// Creates culling uniforms from a frustum and camera position.
+    #[must_use]
     pub fn new(frustum: &Frustum, camera_position: Vec3, object_count: u32) -> Self {
         let planes = frustum.as_vec4_array();
         Self {
@@ -257,8 +264,9 @@ impl CullUniforms {
         }
     }
 
-    /// Returns the object count from the packed camera_position.w field.
+    /// Returns the object count from the packed `camera_position.w` field.
     #[inline]
+    #[must_use]
     pub fn object_count(&self) -> u32 {
         self.camera_position[3] as u32
     }
@@ -284,6 +292,7 @@ impl Default for CullingConfig {
 
 impl CullingConfig {
     /// Creates a configuration with custom limits.
+    #[must_use]
     pub fn new(max_objects: u32, max_meshes: u32) -> Self {
         Self {
             max_objects,
@@ -346,6 +355,7 @@ impl GpuCullingPipeline {
     /// # Returns
     ///
     /// A new `GpuCullingPipeline` ready for use.
+    #[must_use]
     pub fn new(device: &Device, config: CullingConfig) -> Self {
         // Create shader module
         let shader_module = shader::create_shader_module(device, GPU_CULL_SHADER, "GPU Cull");
@@ -650,7 +660,7 @@ impl GpuCullingPipeline {
         compute_pass.set_bind_group(0, &self.bind_group, &[]);
 
         // Dispatch workgroups
-        let workgroup_count = (self.object_count + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE;
+        let workgroup_count = self.object_count.div_ceil(WORKGROUP_SIZE);
         compute_pass.dispatch_workgroups(workgroup_count, 1, 1);
     }
 
@@ -659,6 +669,7 @@ impl GpuCullingPipeline {
     /// This buffer contains `DrawIndexedIndirect` commands for all visible
     /// objects after calling `cull()`.
     #[inline]
+    #[must_use]
     pub fn draw_command_buffer(&self) -> &Buffer {
         &self.draw_command_buffer
     }
@@ -668,6 +679,7 @@ impl GpuCullingPipeline {
     /// This buffer contains a single u32 with the number of visible objects.
     /// Can be used with `multi_draw_indexed_indirect_count` if supported.
     #[inline]
+    #[must_use]
     pub fn draw_count_buffer(&self) -> &Buffer {
         &self.draw_count_buffer
     }
@@ -677,42 +689,49 @@ impl GpuCullingPipeline {
     /// This buffer contains the object indices of all visible objects,
     /// useful for instanced rendering or material batching.
     #[inline]
+    #[must_use]
     pub fn visible_indices_buffer(&self) -> &Buffer {
         &self.visible_indices_buffer
     }
 
     /// Returns the current number of objects.
     #[inline]
+    #[must_use]
     pub fn object_count(&self) -> u32 {
         self.object_count
     }
 
     /// Returns the current number of mesh descriptors.
     #[inline]
+    #[must_use]
     pub fn mesh_count(&self) -> u32 {
         self.mesh_count
     }
 
     /// Returns the maximum number of objects that can be processed.
     #[inline]
+    #[must_use]
     pub fn max_objects(&self) -> u32 {
         self.config.max_objects
     }
 
     /// Returns the maximum number of mesh descriptors.
     #[inline]
+    #[must_use]
     pub fn max_meshes(&self) -> u32 {
         self.config.max_meshes
     }
 
     /// Returns the bind group layout for custom integrations.
     #[inline]
+    #[must_use]
     pub fn bind_group_layout(&self) -> &BindGroupLayout {
         &self.bind_group_layout
     }
 
     /// Returns the configuration.
     #[inline]
+    #[must_use]
     pub fn config(&self) -> &CullingConfig {
         &self.config
     }

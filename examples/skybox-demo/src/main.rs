@@ -18,6 +18,8 @@
 //! - Pillars creating silhouettes against the sky
 //! - Reflective dark ground surface
 
+#![allow(unused_must_use)]
+
 use std::f32::consts::TAU;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{AmbientLight, DirectionalLight, Material, Skybox};
@@ -59,7 +61,7 @@ fn create_skybox_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(20.0, 1.0, 20.0)
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.1, 0.1, 0.12, 1.0),
             metallic: 0.8,
             roughness: 0.2,
@@ -74,7 +76,7 @@ fn create_skybox_scene() -> SceneDocument {
         .spawn("Chrome Sphere")
         .position(0.0, 1.5, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.95, 0.95, 1.0),
             metallic: 1.0,
             roughness: 0.0, // Perfect mirror
@@ -87,7 +89,7 @@ fn create_skybox_scene() -> SceneDocument {
         .spawn("Gold Sphere")
         .position(-3.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(1.0, 0.84, 0.0, 1.0),
             metallic: 1.0,
             roughness: 0.15,
@@ -100,7 +102,7 @@ fn create_skybox_scene() -> SceneDocument {
         .spawn("Copper Sphere")
         .position(3.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(Material {
+        .material(&Material {
             base_color: Vec4::new(0.95, 0.64, 0.54, 1.0),
             metallic: 1.0,
             roughness: 0.25,
@@ -120,7 +122,7 @@ fn create_skybox_scene() -> SceneDocument {
             .position(x, 1.0, -3.0)
             .scale(0.6, 0.6, 0.6)
             .mesh_sphere()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.9, 0.9, 0.9, 1.0),
                 metallic: 1.0,
                 roughness,
@@ -141,7 +143,7 @@ fn create_skybox_scene() -> SceneDocument {
             .position(x, 2.0, z)
             .scale(0.3, 4.0, 0.3)
             .mesh_cube()
-            .material(Material {
+            .material(&Material {
                 base_color: Vec4::new(0.4, 0.35, 0.3, 1.0),
                 metallic: 0.0,
                 roughness: 0.8,

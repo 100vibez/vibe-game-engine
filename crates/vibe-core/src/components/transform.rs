@@ -25,6 +25,7 @@ impl Transform {
     };
 
     /// Creates a transform with the given position and default rotation/scale
+    #[must_use]
     pub fn from_position(position: Vec3) -> Self {
         Self {
             position,
@@ -33,11 +34,13 @@ impl Transform {
     }
 
     /// Creates a transform with the given coordinates and default rotation/scale
+    #[must_use]
     pub fn from_xyz(x: f32, y: f32, z: f32) -> Self {
         Self::from_position(Vec3::new(x, y, z))
     }
 
     /// Creates a transform with the given rotation and default position/scale
+    #[must_use]
     pub fn from_rotation(rotation: Quat) -> Self {
         Self {
             rotation,
@@ -46,6 +49,7 @@ impl Transform {
     }
 
     /// Creates a transform with the given scale and default position/rotation
+    #[must_use]
     pub fn from_scale(scale: Vec3) -> Self {
         Self {
             scale,
@@ -54,39 +58,46 @@ impl Transform {
     }
 
     /// Returns a copy of this transform with the position set
+    #[must_use]
     pub fn with_position(mut self, position: Vec3) -> Self {
         self.position = position;
         self
     }
 
     /// Returns a copy of this transform with the rotation set
+    #[must_use]
     pub fn with_rotation(mut self, rotation: Quat) -> Self {
         self.rotation = rotation;
         self
     }
 
     /// Returns a copy of this transform with the scale set
+    #[must_use]
     pub fn with_scale(mut self, scale: Vec3) -> Self {
         self.scale = scale;
         self
     }
 
     /// Compute the local-to-parent transformation matrix
+    #[must_use]
     pub fn to_matrix(&self) -> Mat4 {
         Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.position)
     }
 
     /// Get the forward direction (-Z in local space)
+    #[must_use]
     pub fn forward(&self) -> Vec3 {
         self.rotation * Vec3::NEG_Z
     }
 
     /// Get the right direction (+X in local space)
+    #[must_use]
     pub fn right(&self) -> Vec3 {
         self.rotation * Vec3::X
     }
 
     /// Get the up direction (+Y in local space)
+    #[must_use]
     pub fn up(&self) -> Vec3 {
         self.rotation * Vec3::Y
     }

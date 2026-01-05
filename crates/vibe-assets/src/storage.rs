@@ -17,6 +17,7 @@ pub struct Assets<T> {
 
 impl<T> Assets<T> {
     /// Creates a new empty asset storage.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             assets: HashMap::new(),
@@ -35,6 +36,7 @@ impl<T> Assets<T> {
     }
 
     /// Gets a reference to an asset by its handle.
+    #[must_use]
     pub fn get(&self, handle: &Handle<T>) -> Option<&T> {
         self.assets.get(&handle.id())
     }
@@ -55,6 +57,7 @@ impl<T> Assets<T> {
     /// Gets the loading state of an asset.
     ///
     /// Returns `NotLoaded` if the asset is not in storage.
+    #[must_use]
     pub fn load_state(&self, handle: &Handle<T>) -> LoadState {
         self.load_states
             .get(&handle.id())
@@ -73,11 +76,13 @@ impl<T> Assets<T> {
     }
 
     /// Returns the number of assets in storage.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.assets.len()
     }
 
     /// Returns true if there are no assets in storage.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.assets.is_empty()
     }
@@ -89,6 +94,7 @@ impl<T> Assets<T> {
     }
 
     /// Returns true if the storage contains an asset with the given handle.
+    #[must_use]
     pub fn contains(&self, handle: &Handle<T>) -> bool {
         self.assets.contains_key(&handle.id())
     }

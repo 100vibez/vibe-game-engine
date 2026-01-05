@@ -156,8 +156,7 @@ impl AssetEntry {
         } else {
             path.extension()
                 .and_then(|e| e.to_str())
-                .map(AssetType::from_extension)
-                .unwrap_or(AssetType::Unknown)
+                .map_or(AssetType::Unknown, AssetType::from_extension)
         };
 
         Self {
@@ -180,13 +179,14 @@ impl AssetEntry {
         !self.children.is_empty()
     }
 
-    /// Converts this entry to a TreeNode for display.
+    /// Converts this entry to a `TreeNode` for display.
     pub fn to_tree_node(&self) -> TreeNode {
         let label = format!("{} {}", self.asset_type.icon(), self.name);
         let mut node = TreeNode::new(self.id, label).with_expanded(self.expanded);
 
         if !self.children.is_empty() {
-            let children: Vec<TreeNode> = self.children.iter().map(|c| c.to_tree_node()).collect();
+            let children: Vec<TreeNode> =
+                self.children.iter().map(AssetEntry::to_tree_node).collect();
             node = node.with_children(children);
         }
 
@@ -197,8 +197,7 @@ impl AssetEntry {
     pub fn relative_path(&self, root: &Path) -> String {
         self.path
             .strip_prefix(root)
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| self.name.clone())
+            .map_or_else(|_| self.name.clone(), |p| p.to_string_lossy().to_string())
     }
 }
 

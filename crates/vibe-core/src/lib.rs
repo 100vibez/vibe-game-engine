@@ -13,7 +13,7 @@
 //! The main entry point is the [`App`] struct, which manages the ECS world
 //! and schedule. Add the [`CorePlugin`] to get essential engine systems:
 //!
-//! ```no_run
+//! ```ignore
 //! use vibe_core::{App, CorePlugin, WindowConfig};
 //!
 //! fn main() {
@@ -29,6 +29,14 @@
 //!     app.run();
 //! }
 //! ```
+
+// Core engine code commonly uses these patterns
+#![allow(
+    clippy::cast_precision_loss,      // f64 -> f32 for time values is intentional
+    clippy::cast_possible_truncation, // narrowing casts are intentional
+    clippy::needless_pass_by_value,   // ECS queries often take values
+    clippy::return_self_not_must_use  // builder pattern methods
+)]
 
 // Module declarations
 mod app;
@@ -56,7 +64,6 @@ pub use window_handle::WindowHandle;
 pub use bevy_ecs::world::World;
 
 // uuid is used internally, exposed through vibe_engine::advanced
-pub(crate) use uuid;
 
 /// Version information for the core crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

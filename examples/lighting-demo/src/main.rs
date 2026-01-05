@@ -12,6 +12,12 @@
 //! - `SpotLight` for focused illumination
 //! - `AmbientLight` for global fill lighting
 
+#![allow(
+    unused_must_use,
+    clippy::must_use_candidate,
+    clippy::return_self_not_must_use
+)]
+
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Material;
@@ -56,7 +62,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn_plane()
         .position(0.0, 0.0, 0.0)
         .scale(12.0, 1.0, 12.0)
-        .material(ground_material)
+        .material(&ground_material)
         .build();
 
     // ===== PBR MATERIAL SPHERES =====
@@ -72,7 +78,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Red Metallic Sphere")
         .position(-3.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(red_metallic)
+        .material(&red_metallic)
         .build();
 
     // Blue rough sphere (metallic=0.0, roughness=0.9)
@@ -86,7 +92,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Blue Rough Sphere")
         .position(-1.5, 1.0, 0.0)
         .mesh_sphere()
-        .material(blue_rough)
+        .material(&blue_rough)
         .build();
 
     // Gold metallic sphere (metallic=1.0, roughness=0.1)
@@ -100,7 +106,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Gold Metallic Sphere")
         .position(0.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(gold_metallic)
+        .material(&gold_metallic)
         .build();
 
     // Green emissive sphere (self-illuminating glow)
@@ -116,7 +122,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Green Emissive Sphere")
         .position(1.5, 1.0, 0.0)
         .mesh_sphere()
-        .material(green_emissive)
+        .material(&green_emissive)
         .build();
 
     // White plastic sphere (metallic=0.0, roughness=0.5)
@@ -130,7 +136,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("White Plastic Sphere")
         .position(3.0, 1.0, 0.0)
         .mesh_sphere()
-        .material(white_plastic)
+        .material(&white_plastic)
         .build();
 
     // ===== ADDITIONAL MATERIAL VARIATIONS (back row) =====
@@ -146,7 +152,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Copper Sphere")
         .position(-2.0, 1.0, -2.5)
         .mesh_sphere()
-        .material(copper)
+        .material(&copper)
         .build();
 
     // Brushed aluminum
@@ -160,7 +166,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Aluminum Sphere")
         .position(0.0, 1.0, -2.5)
         .mesh_sphere()
-        .material(aluminum)
+        .material(&aluminum)
         .build();
 
     // Purple rubber (very rough, non-metallic)
@@ -174,7 +180,7 @@ fn create_lighting_scene() -> SceneDocument {
         .spawn("Purple Rubber Sphere")
         .position(2.0, 1.0, -2.5)
         .mesh_sphere()
-        .material(purple_rubber)
+        .material(&purple_rubber)
         .build();
 
     // ===== LIGHTING SETUP =====
