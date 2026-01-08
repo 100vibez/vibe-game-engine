@@ -1,5 +1,6 @@
 //! Asset handle types for referencing loaded assets.
 
+use crate::guid::AssetGuid;
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
@@ -17,6 +18,16 @@ impl AssetId {
     /// Gets the raw ID value.
     pub fn id(&self) -> u64 {
         self.0
+    }
+
+    /// Creates an AssetId from an AssetGuid.
+    ///
+    /// This uses xxhash64 to convert the 128-bit GUID to a 64-bit ID.
+    /// The same GUID will always produce the same AssetId.
+    #[must_use]
+    pub fn from_guid(guid: &AssetGuid) -> Self {
+        use xxhash_rust::xxh64::xxh64;
+        Self(xxh64(guid.as_bytes(), 0))
     }
 }
 
@@ -220,5 +231,34 @@ mod tests {
         let handle: Handle<String> = Handle::new(id);
         let debug_str = format!("{:?}", handle);
         assert!(debug_str.contains("Handle"));
+    }
+
+    #[test]
+    fn asset_id_from_guid() {
+        use crate::guid::AssetGuid;
+
+        let guid = AssetGuid::from_bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+        let id1 = AssetId::from_guid(&guid);
+        let id2 = AssetId::from_guid(&guid);
+
+        // Same GUID should produce same ID
+        assert_eq!(id1, id2);
+
+        // Different GUID should produce different ID
+        let other_guid =
+            AssetGuid::from_bytes([16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+        let other_id = AssetId::from_guid(&other_guid);
+        assert_ne!(id1, other_id);
+    }
+
+    #[test]
+    fn asset_id_from_guid_deterministic() {
+        use crate::guid::AssetGuid;
+
+        // Specific GUID should always produce same ID (deterministic)
+        let guid = AssetGuid::from_bytes([0xDE, 0xAD, 0xBE, 0xEF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let id = AssetId::from_guid(&guid);
+        // The exact value depends on xxhash, but it should be consistent
+        assert_ne!(id.id(), 0);
     }
 }

@@ -109,6 +109,98 @@ pub enum AssetType {
     Unknown,
 }
 
+/// Numeric asset type identifier for pack format.
+///
+/// IMPORTANT: Never reorder existing values - only append new ones.
+/// These values are serialized to binary files.
+#[repr(u16)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum AssetTypeId {
+    #[default]
+    Unknown = 0,
+    Texture2D = 1,
+    TextureCube = 2,
+    Mesh = 3,
+    Material = 4,
+    Shader = 5,
+    Audio = 6,
+    Scene = 7,
+    Prefab = 8,
+    Animation = 9,
+    BufferBlob = 10,
+}
+
+impl AssetTypeId {
+    /// Convert from raw u16 value.
+    #[must_use]
+    pub fn from_u16(value: u16) -> Option<Self> {
+        match value {
+            0 => Some(Self::Unknown),
+            1 => Some(Self::Texture2D),
+            2 => Some(Self::TextureCube),
+            3 => Some(Self::Mesh),
+            4 => Some(Self::Material),
+            5 => Some(Self::Shader),
+            6 => Some(Self::Audio),
+            7 => Some(Self::Scene),
+            8 => Some(Self::Prefab),
+            9 => Some(Self::Animation),
+            10 => Some(Self::BufferBlob),
+            _ => None,
+        }
+    }
+
+    /// Convert to raw u16 value.
+    #[must_use]
+    pub fn to_u16(self) -> u16 {
+        self as u16
+    }
+}
+
+impl TryFrom<u16> for AssetTypeId {
+    type Error = ();
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        Self::from_u16(value).ok_or(())
+    }
+}
+
+impl From<AssetTypeId> for u16 {
+    fn from(id: AssetTypeId) -> Self {
+        id as u16
+    }
+}
+
+impl From<AssetType> for AssetTypeId {
+    fn from(asset_type: AssetType) -> Self {
+        match asset_type {
+            AssetType::Texture => AssetTypeId::Texture2D,
+            AssetType::Mesh => AssetTypeId::Mesh,
+            AssetType::Material => AssetTypeId::Material,
+            AssetType::Scene => AssetTypeId::Scene,
+            AssetType::Script => AssetTypeId::Shader, // Map Script to Shader
+            AssetType::Audio => AssetTypeId::Audio,
+            AssetType::Unknown => AssetTypeId::Unknown,
+        }
+    }
+}
+
+impl From<AssetTypeId> for AssetType {
+    fn from(id: AssetTypeId) -> Self {
+        match id {
+            AssetTypeId::Texture2D | AssetTypeId::TextureCube => AssetType::Texture,
+            AssetTypeId::Mesh => AssetType::Mesh,
+            AssetTypeId::Material => AssetType::Material,
+            AssetTypeId::Shader => AssetType::Script,
+            AssetTypeId::Audio => AssetType::Audio,
+            AssetTypeId::Scene | AssetTypeId::Prefab => AssetType::Scene,
+            AssetTypeId::Animation | AssetTypeId::BufferBlob | AssetTypeId::Unknown => {
+                AssetType::Unknown
+            }
+        }
+    }
+}
+
 impl AssetType {
     /// Determines the asset type from a file extension.
     pub fn from_extension(ext: &str) -> Self {
@@ -227,5 +319,53 @@ mod tests {
     fn test_asset_type_from_path() {
         let path = AssetPath::new("models/hero.glb");
         assert_eq!(AssetType::from_path(&path), AssetType::Mesh);
+    }
+
+    #[test]
+    fn test_asset_type_id_values() {
+        // Values must be stable
+        assert_eq!(AssetTypeId::Unknown as u16, 0);
+        assert_eq!(AssetTypeId::Texture2D as u16, 1);
+        assert_eq!(AssetTypeId::TextureCube as u16, 2);
+        assert_eq!(AssetTypeId::Mesh as u16, 3);
+        assert_eq!(AssetTypeId::Material as u16, 4);
+        assert_eq!(AssetTypeId::Shader as u16, 5);
+        assert_eq!(AssetTypeId::Audio as u16, 6);
+        assert_eq!(AssetTypeId::Scene as u16, 7);
+        assert_eq!(AssetTypeId::Prefab as u16, 8);
+        assert_eq!(AssetTypeId::Animation as u16, 9);
+        assert_eq!(AssetTypeId::BufferBlob as u16, 10);
+    }
+
+    #[test]
+    fn test_asset_type_id_from_u16() {
+        assert_eq!(AssetTypeId::from_u16(0), Some(AssetTypeId::Unknown));
+        assert_eq!(AssetTypeId::from_u16(1), Some(AssetTypeId::Texture2D));
+        assert_eq!(AssetTypeId::from_u16(100), None);
+    }
+
+    #[test]
+    fn test_asset_type_to_id_conversion() {
+        assert_eq!(
+            AssetTypeId::from(AssetType::Texture),
+            AssetTypeId::Texture2D
+        );
+        assert_eq!(AssetTypeId::from(AssetType::Mesh), AssetTypeId::Mesh);
+        assert_eq!(AssetTypeId::from(AssetType::Unknown), AssetTypeId::Unknown);
+    }
+
+    #[test]
+    fn test_asset_type_id_to_type_conversion() {
+        assert_eq!(AssetType::from(AssetTypeId::Texture2D), AssetType::Texture);
+        assert_eq!(
+            AssetType::from(AssetTypeId::TextureCube),
+            AssetType::Texture
+        );
+        assert_eq!(AssetType::from(AssetTypeId::Mesh), AssetType::Mesh);
+    }
+
+    #[test]
+    fn test_asset_type_id_default() {
+        assert_eq!(AssetTypeId::default(), AssetTypeId::Unknown);
     }
 }
