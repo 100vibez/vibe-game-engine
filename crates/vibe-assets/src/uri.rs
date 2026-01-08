@@ -54,6 +54,30 @@ pub enum UriError {
 ///
 /// Asset URIs provide a unified way to reference assets regardless of whether
 /// they are identified by their stable GUID or their logical path.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{AssetUri, AssetGuid, AssetPath};
+///
+/// // Create from GUID
+/// let guid = AssetGuid::from_bytes([1u8; 16]);
+/// let uri = AssetUri::from_guid(guid);
+/// assert!(uri.is_guid());
+///
+/// // Create from path
+/// let uri = AssetUri::from_path(AssetPath::new("models/hero.glb"));
+/// assert!(uri.is_path());
+///
+/// // Parse from string
+/// let uri: AssetUri = "asset://path/textures/brick.png".parse().unwrap();
+/// assert!(uri.is_path());
+///
+/// // Convert to string and back
+/// let s = uri.to_string();
+/// let parsed: AssetUri = s.parse().unwrap();
+/// assert_eq!(uri, parsed);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum AssetUri {
     /// References an asset by its globally unique identifier.
@@ -173,10 +197,10 @@ impl AssetUri {
 impl fmt::Display for AssetUri {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AssetUri::Guid(guid) => write!(f, "{}guid/{}", ASSET_URI_SCHEME, guid),
+            AssetUri::Guid(guid) => write!(f, "{ASSET_URI_SCHEME}guid/{guid}"),
             AssetUri::Path(path) => {
                 let encoded = urlencoding::encode(path.as_str());
-                write!(f, "{}path/{}", ASSET_URI_SCHEME, encoded)
+                write!(f, "{ASSET_URI_SCHEME}path/{encoded}")
             }
         }
     }
@@ -318,7 +342,7 @@ mod tests {
 
         match parsed {
             AssetUri::Path(p) => assert_eq!(p.as_str(), original_path.as_str()),
-            _ => panic!("expected Path variant"),
+            AssetUri::Guid(_) => panic!("expected Path variant"),
         }
     }
 

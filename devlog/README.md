@@ -11,11 +11,12 @@ Development coordination documents for the Vibe Game Engine project.
 | Area | Status | Details |
 |------|--------|---------|
 | Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
+| Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
 | Editor | 🔄 In Progress | [status/editor.md](status/editor.md) |
 | UI Framework | 🔄 In Progress | [status/ui.md](status/ui.md) |
 | Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
 
-**Latest:** Phase 1 code refactoring complete - split 6 large modules (>2000 LOC) into 40 focused files. See [refactoring_tasks.md](status/refactoring_tasks.md).
+**Latest:** Asset pack system v1 complete - binary pack format, zstd/lz4 compression, GUID-based identity, 291 tests passing. See [status/assets.md](status/assets.md).
 
 ---
 
@@ -27,6 +28,7 @@ devlog/
 │
 ├── status/             # Current state (what IS)
 │   ├── rendering.md    # Rendering capabilities
+│   ├── assets.md       # Asset pack system
 │   ├── editor.md       # Editor features
 │   ├── ui.md           # UI framework widgets
 │   ├── ui-docking.md   # Docking system status
@@ -55,6 +57,7 @@ devlog/
 
 ### Current Work
 - [Rendering Status](status/rendering.md) - TAA, Fog, Contact Shadows, GPU-Driven
+- [Assets Status](status/assets.md) - Pack system, compression, GUID identity
 - [Editor Status](status/editor.md) - Viewport, hierarchy, inspector, asset browser
 - [UI Framework](status/ui.md) - Widgets, layout, events
 

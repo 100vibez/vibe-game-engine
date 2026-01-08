@@ -16,26 +16,41 @@ use super::{IndexEntry, IndexHeader, INDEX_VERSION};
 /// Reader for index files that map GUIDs to pack offsets.
 ///
 /// The `IndexReader` loads all index entries into memory for fast lookup
-/// by asset GUID.
+/// by asset GUID using a `HashMap`.
 ///
 /// # Example
 ///
-/// ```ignore
-/// use std::fs::File;
-/// use std::io::Read;
-/// use vibe_assets::index::IndexReader;
+/// ```
+/// use std::io::Cursor;
+/// use vibe_assets::index::{IndexWriter, IndexReader};
+/// use vibe_assets::pack::CompressionCodec;
+/// use vibe_assets::AssetTypeId;
 /// use vibe_assets::AssetGuid;
 ///
-/// let mut file = File::open("assets.idx")?;
-/// let mut data = Vec::new();
-/// file.read_to_end(&mut data)?;
+/// // First create an index
+/// let build_id = [1u8; 16];
+/// let mut writer = IndexWriter::new(build_id);
 ///
-/// let reader = IndexReader::load(&data[..])?;
+/// let guid = AssetGuid::from_bytes([2u8; 16]);
+/// writer.add(guid, AssetTypeId::Texture2D, 64, 1000, 2000, CompressionCodec::Zstd);
 ///
-/// let guid = AssetGuid::from_bytes([1u8; 16]);
-/// if let Some(entry) = reader.get(&guid) {
-///     println!("Asset at offset {}", entry.offset);
-/// }
+/// let mut buffer = Cursor::new(Vec::new());
+/// let hash = writer.write(&mut buffer).unwrap();
+///
+/// // Now load and query the index
+/// let data = buffer.into_inner();
+/// let reader = IndexReader::load(&data[..]).unwrap();
+///
+/// // Check if asset exists
+/// assert!(reader.contains(&guid));
+///
+/// // Get entry details
+/// let entry = reader.get(&guid).unwrap();
+/// assert_eq!(entry.offset, 64);
+/// assert_eq!(entry.uncompressed_size, 2000);
+///
+/// // The hash can be used to validate against pack file
+/// assert_eq!(reader.compute_hash(), hash);
 /// ```
 pub struct IndexReader {
     header: IndexHeader,
@@ -355,7 +370,7 @@ mod tests {
 
     #[test]
     fn test_index_reader_invalid_magic() {
-        let data = vec![0u8; IndexHeader::SIZE];
+        let data = [0u8; IndexHeader::SIZE];
 
         let result = IndexReader::load(&data[..]);
         assert!(matches!(result, Err(PackError::InvalidMagic)));
@@ -409,7 +424,7 @@ mod tests {
 
     #[test]
     fn test_index_reader_too_small() {
-        let data = vec![0u8; 10]; // Too small for header
+        let data = [0u8; 10]; // Too small for header
 
         let result = IndexReader::load(&data[..]);
         assert!(matches!(result, Err(PackError::InvalidChunk { .. })));
@@ -444,7 +459,7 @@ mod tests {
             writer.add(
                 guid,
                 AssetTypeId::Unknown,
-                i as u64 * 64,
+                u64::from(i) * 64,
                 100,
                 100,
                 CompressionCodec::None,
@@ -466,7 +481,7 @@ mod tests {
             let guid = AssetGuid::from_bytes(guid_bytes);
 
             let entry = reader.get(&guid).expect("should find entry");
-            assert_eq!(entry.offset, i as u64 * 64);
+            assert_eq!(entry.offset, u64::from(i) * 64);
         }
     }
 }

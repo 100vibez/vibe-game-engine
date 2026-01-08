@@ -8,6 +8,7 @@ Timeline of major development milestones for Vibe Game Engine.
 
 ### Completed
 
+- **Asset Pack System v1** - Complete binary asset packaging system with 291 tests passing. New modules: pack, index, project, registry, packer, store, vmeta, guid, uri. Key features: binary pack format (.vpack/.vidx), zstd/lz4 compression, deterministic builds, GUID-based asset identity, asset:// URI scheme, project descriptor support.
 - **Code Refactoring (Phase 2)** - Refactored app/mod.rs from 1408 → 981 lines, extracted 9 focused modules: window_events, context_menus, input, menus, playmode, prefs, scene_ops, tools. Fixed all clippy warnings in vibe-editor.
 - **Code Refactoring (Phase 1)** - Split 6 large modules (>2000 LOC) into 40 focused files: asset_browser, auto_render, pbr, taa, menu, mod.rs
 - **GPU-Driven Rendering (Phase 1)** - Render graph, GPU scene buffers, frustum culling, indirect drawing

@@ -1,14 +1,91 @@
-//! Asset loading and management for Vibe.
+// Crate-wide lint configuration for pedantic lints
+#![allow(clippy::must_use_candidate)]
+
+//! Asset loading, packaging, and project management for the Vibe engine.
 //!
-//! This crate provides asset pipeline functionality including:
-//! - GLTF/GLB 3D model loading
-//! - Texture loading (PNG, JPG, WebP)
-//! - HDR environment map loading
-//! - Equirectangular to cubemap conversion
-//! - Audio clip loading
-//! - Asset handle system with reference counting
-//! - Async asset loading
-//! - Asset caching and hot-reloading
+//! This crate provides a complete asset pipeline including source asset loading,
+//! binary pack files for distribution, and project configuration management.
+//!
+//! # Key Features
+//!
+//! ## Asset Identity
+//!
+//! Assets are identified by persistent 128-bit GUIDs ([`AssetGuid`]) that remain
+//! stable across imports and builds. This enables reliable asset references even
+//! when files are renamed or moved.
+//!
+//! ## Pack Format
+//!
+//! Binary pack files (`.vpack`) store compressed asset data for efficient runtime
+//! loading. Pack files use chunk-based storage with configurable compression
+//! (Zstd, LZ4, or uncompressed). Paired index files (`.vidx`) provide O(1) GUID
+//! lookups without scanning pack contents.
+//!
+//! ## Project System
+//!
+//! Projects are defined by `vibe.project.toml` files containing metadata, engine
+//! requirements, and path configuration. The [`ProjectDescriptor`] type handles
+//! loading and validation.
+//!
+//! ## Asset URIs
+//!
+//! Assets can be referenced using URIs in two forms:
+//! - `asset://guid/{uuid}` - Reference by stable GUID
+//! - `asset://path/{path}` - Reference by logical path
+//!
+//! ## `VMeta` Sidecar Files
+//!
+//! Each source asset has a `.vmeta` companion file storing its GUID, type, and
+//! import settings. These TOML files are human-readable and VCS-friendly.
+//!
+//! ## Asset Registry
+//!
+//! The [`AssetRegistry`] tracks all project assets, their dependencies, content
+//! hashes, and import state. It supports both binary and JSON serialization.
+//!
+//! ## Asset Loaders
+//!
+//! Built-in loaders for common formats:
+//! - GLTF/GLB 3D models ([`GltfLoader`])
+//! - Textures: PNG, JPG, WebP ([`TextureLoader`])
+//! - HDR environment maps ([`HdrLoader`])
+//! - Equirectangular to cubemap conversion ([`equirect_to_cubemap`])
+//!
+//! # Quick Start
+//!
+//! ```ignore
+//! use vibe_assets::{Packer, PackerConfig, AssetStore, AssetGuid, AssetTypeId};
+//!
+//! // Pack assets for distribution
+//! let packer = Packer::with_defaults();
+//! let assets = vec![
+//!     (AssetGuid::new(), AssetTypeId::Texture2D, texture_data),
+//!     (AssetGuid::new(), AssetTypeId::Mesh, mesh_data),
+//! ];
+//! let result = packer.build_to_files("game.vpack", "game.vidx", assets)?;
+//!
+//! // Load assets at runtime
+//! let store = AssetStore::open_files("game.vpack", "game.vidx")?;
+//! let data = store.load_raw(&some_guid)?;
+//! ```
+//!
+//! # Module Organization
+//!
+//! | Module | Description |
+//! |--------|-------------|
+//! | [`pack`] | Binary pack file format (reading/writing) |
+//! | [`index`] | Index file for O(1) GUID-to-offset lookup |
+//! | [`packer`] | High-level packing tool |
+//! | [`store`] | Runtime asset loading from pack+index |
+//! | [`project`] | Project descriptor and path resolution |
+//! | [`registry`] | Asset database with dependency tracking |
+//! | [`vmeta`] | Sidecar metadata files |
+//! | [`guid`] | Persistent asset identifiers |
+//! | [`AssetUri`] | Asset URI parsing |
+//! | [`gltf_loader`] | GLTF/GLB model loading |
+//! | [`texture`] | Texture loading |
+//! | [`hdr`] | HDR image loading |
+//! | [`equirect`] | Equirectangular to cubemap conversion |
 
 // Module declarations
 pub mod equirect;

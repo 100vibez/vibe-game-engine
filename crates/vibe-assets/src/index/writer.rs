@@ -21,28 +21,31 @@ use super::{IndexEntry, IndexHeader};
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
 /// use std::io::Cursor;
 /// use vibe_assets::index::IndexWriter;
-/// use vibe_assets::{AssetGuid, AssetTypeId};
+/// use vibe_assets::AssetGuid;
+/// use vibe_assets::AssetTypeId;
 /// use vibe_assets::pack::CompressionCodec;
 ///
 /// let build_id = [1u8; 16];
 /// let mut writer = IndexWriter::new(build_id);
 ///
-/// // Add entries
-/// writer.add(
-///     AssetGuid::new(),
-///     AssetTypeId::Texture2D,
-///     64,   // pack_offset
-///     1000, // payload_size
-///     2000, // uncompressed_size
-///     CompressionCodec::Zstd,
-/// );
+/// // Add entries for assets in the pack file
+/// let guid1 = AssetGuid::from_bytes([1u8; 16]);
+/// let guid2 = AssetGuid::from_bytes([2u8; 16]);
 ///
-/// // Write the index and get the hash
+/// writer.add(guid1, AssetTypeId::Texture2D, 64, 1000, 2000, CompressionCodec::Zstd);
+/// writer.add(guid2, AssetTypeId::Mesh, 1064, 500, 500, CompressionCodec::None);
+///
+/// assert_eq!(writer.len(), 2);
+///
+/// // Write the index and get the hash for the pack header
 /// let mut buffer = Cursor::new(Vec::new());
-/// let hash = writer.write(&mut buffer)?;
+/// let hash = writer.write(&mut buffer).unwrap();
+///
+/// // The hash should be stored in the pack file's header
+/// assert_ne!(hash, 0);
 /// ```
 pub struct IndexWriter {
     build_id: [u8; 16],

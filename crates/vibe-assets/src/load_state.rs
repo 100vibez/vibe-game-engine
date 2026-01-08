@@ -1,9 +1,10 @@
 //! Loading state tracking for assets.
 
 /// The loading state of an asset.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum LoadState {
     /// The asset has not been loaded yet.
+    #[default]
     NotLoaded,
     /// The asset is currently being loaded.
     Loading,
@@ -15,37 +16,36 @@ pub enum LoadState {
 
 impl LoadState {
     /// Returns true if the asset is not loaded.
+    #[must_use]
     pub fn is_not_loaded(&self) -> bool {
         matches!(self, LoadState::NotLoaded)
     }
 
     /// Returns true if the asset is currently loading.
+    #[must_use]
     pub fn is_loading(&self) -> bool {
         matches!(self, LoadState::Loading)
     }
 
     /// Returns true if the asset has been successfully loaded.
+    #[must_use]
     pub fn is_loaded(&self) -> bool {
         matches!(self, LoadState::Loaded)
     }
 
     /// Returns true if the asset failed to load.
+    #[must_use]
     pub fn is_failed(&self) -> bool {
         matches!(self, LoadState::Failed(_))
     }
 
     /// Gets the error message if the asset failed to load.
+    #[must_use]
     pub fn error(&self) -> Option<&str> {
         match self {
             LoadState::Failed(msg) => Some(msg),
             _ => None,
         }
-    }
-}
-
-impl Default for LoadState {
-    fn default() -> Self {
-        LoadState::NotLoaded
     }
 }
 
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn load_state_debug() {
         let state = LoadState::Loading;
-        let debug_str = format!("{:?}", state);
+        let debug_str = format!("{state:?}");
         assert!(debug_str.contains("Loading"));
     }
 }

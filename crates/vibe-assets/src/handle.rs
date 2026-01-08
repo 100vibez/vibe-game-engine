@@ -11,19 +11,21 @@ pub struct AssetId(u64);
 
 impl AssetId {
     /// Creates a new asset ID from a u64.
+    #[must_use]
     pub fn new(id: u64) -> Self {
         Self(id)
     }
 
     /// Gets the raw ID value.
+    #[must_use]
     pub fn id(&self) -> u64 {
         self.0
     }
 
-    /// Creates an AssetId from an AssetGuid.
+    /// Creates an `AssetId` from an `AssetGuid`.
     ///
     /// This uses xxhash64 to convert the 128-bit GUID to a 64-bit ID.
-    /// The same GUID will always produce the same AssetId.
+    /// The same GUID will always produce the same `AssetId`.
     #[must_use]
     pub fn from_guid(guid: &AssetGuid) -> Self {
         use xxhash_rust::xxh64::xxh64;
@@ -52,6 +54,7 @@ pub struct Handle<T> {
 
 impl<T> Handle<T> {
     /// Creates a new handle with the given asset ID.
+    #[must_use]
     pub fn new(id: AssetId) -> Self {
         Self {
             id,
@@ -60,6 +63,7 @@ impl<T> Handle<T> {
     }
 
     /// Gets the asset ID of this handle.
+    #[must_use]
     pub fn id(&self) -> AssetId {
         self.id
     }
@@ -68,11 +72,13 @@ impl<T> Handle<T> {
     ///
     /// Currently all handles are strong references.
     /// This method is provided for future weak reference support.
+    #[must_use]
     pub fn is_weak(&self) -> bool {
         false
     }
 
     /// Converts this handle to an untyped handle.
+    #[must_use]
     pub fn untyped(&self) -> HandleUntyped {
         HandleUntyped { id: self.id }
     }
@@ -112,11 +118,13 @@ pub struct HandleUntyped {
 
 impl HandleUntyped {
     /// Creates a new untyped handle with the given asset ID.
+    #[must_use]
     pub fn new(id: AssetId) -> Self {
         Self { id }
     }
 
     /// Gets the asset ID of this handle.
+    #[must_use]
     pub fn id(&self) -> AssetId {
         self.id
     }
@@ -125,6 +133,7 @@ impl HandleUntyped {
     ///
     /// Note: This does not perform any type checking. The caller must ensure
     /// the handle actually references an asset of type T.
+    #[must_use]
     pub fn typed<T>(self) -> Handle<T> {
         Handle::new(self.id)
     }
@@ -229,7 +238,7 @@ mod tests {
     fn handle_debug() {
         let id = AssetId::new(42);
         let handle: Handle<String> = Handle::new(id);
-        let debug_str = format!("{:?}", handle);
+        let debug_str = format!("{handle:?}");
         assert!(debug_str.contains("Handle"));
     }
 
@@ -256,7 +265,8 @@ mod tests {
         use crate::guid::AssetGuid;
 
         // Specific GUID should always produce same ID (deterministic)
-        let guid = AssetGuid::from_bytes([0xDE, 0xAD, 0xBE, 0xEF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let guid =
+            AssetGuid::from_bytes([0xDE, 0xAD, 0xBE, 0xEF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         let id = AssetId::from_guid(&guid);
         // The exact value depends on xxhash, but it should be consistent
         assert_ne!(id.id(), 0);

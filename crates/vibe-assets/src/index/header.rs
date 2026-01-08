@@ -1,4 +1,8 @@
 //! Index file header and entry definitions.
+//!
+//! This module defines the binary structures used in index files.
+//! Both [`IndexHeader`] and [`IndexEntry`] implement [`bytemuck::Pod`] for
+//! zero-copy serialization.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -11,9 +15,30 @@ pub const INDEX_VERSION: u32 = 1;
 /// Index file header.
 ///
 /// This header appears at the start of every index file and contains
-/// metadata about the index entries that follow.
+/// metadata about the index entries that follow. The `build_id` must match
+/// the corresponding pack file.
 ///
-/// Size: exactly 64 bytes.
+/// # Layout
+///
+/// The header is exactly 64 bytes with the following fields:
+/// - `magic`: 8 bytes - "VIBEIDX\0"
+/// - `version`: 4 bytes - format version (currently 1)
+/// - `entry_count`: 4 bytes - number of index entries
+/// - `flags`: 4 bytes - reserved flags
+/// - `build_id`: 16 bytes - UUID matching the pack file
+/// - `reserved`: 28 bytes - reserved for future use
+///
+/// # Example
+///
+/// ```
+/// use vibe_assets::index::IndexHeader;
+///
+/// let build_id = [1u8; 16];
+/// let header = IndexHeader::new(100, build_id);
+///
+/// assert!(header.validate());
+/// assert_eq!(header.entry_count, 100);
+/// ```
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct IndexHeader {
@@ -76,8 +101,34 @@ impl Default for IndexHeader {
 /// Index entry.
 ///
 /// Each entry maps an asset GUID to its location within a pack file.
+/// Entries are sorted by GUID in the index file to enable binary search.
 ///
-/// Size: exactly 56 bytes.
+/// # Layout
+///
+/// The entry is exactly 56 bytes with the following fields:
+/// - `guid`: 16 bytes - asset UUID
+/// - `asset_type`: 2 bytes - type identifier
+/// - `variant`: 2 bytes - variant index (LOD, platform, etc.)
+/// - `pack_id`: 2 bytes - pack file ID (for multi-pack support)
+/// - `codec`: 1 byte - compression codec
+/// - `flags`: 1 byte - reserved flags
+/// - `offset`: 8 bytes - byte offset in pack file
+/// - `compressed_size`: 4 bytes - payload size
+/// - `uncompressed_size`: 4 bytes - original size
+/// - `content_hash`: 8 bytes - xxhash64 for validation
+/// - `reserved`: 8 bytes - reserved for future use
+///
+/// # Example
+///
+/// ```
+/// use vibe_assets::index::IndexEntry;
+///
+/// let guid = [1u8; 16];
+/// let entry = IndexEntry::new(guid, 1, 0, 64, 500, 1000);
+///
+/// assert!(!entry.is_zero());
+/// assert_eq!(entry.compression_ratio(), 0.5);
+/// ```
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct IndexEntry {
@@ -134,7 +185,7 @@ impl IndexEntry {
         }
     }
 
-    /// Create an uncompressed entry (compressed_size == uncompressed_size).
+    /// Create an uncompressed entry (`compressed_size` == `uncompressed_size`).
     #[must_use]
     pub fn uncompressed(
         guid: [u8; 16],
@@ -154,6 +205,7 @@ impl IndexEntry {
 
     /// Get the compression ratio (1.0 = no compression).
     #[must_use]
+    #[allow(clippy::cast_precision_loss)]
     pub fn compression_ratio(&self) -> f32 {
         if self.uncompressed_size == 0 {
             1.0

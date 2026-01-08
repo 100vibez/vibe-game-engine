@@ -4,25 +4,48 @@
 //! suitable for runtime loading. It handles compression, ordering for fast boot,
 //! and deterministic output.
 //!
-//! # Example
+//! # Examples
 //!
-//! ```ignore
+//! Basic packing to in-memory buffers:
+//!
+//! ```
 //! use vibe_assets::{Packer, PackerConfig, AssetGuid, AssetTypeId};
+//! use std::io::Cursor;
 //!
 //! let packer = Packer::with_defaults();
 //!
+//! // Prepare some assets
 //! let assets = vec![
-//!     (AssetGuid::new(), AssetTypeId::Texture2D, texture_data),
-//!     (AssetGuid::new(), AssetTypeId::Mesh, mesh_data),
+//!     (AssetGuid::from_bytes([1u8; 16]), AssetTypeId::Texture2D, b"texture data".to_vec()),
+//!     (AssetGuid::from_bytes([2u8; 16]), AssetTypeId::Mesh, b"mesh data".to_vec()),
 //! ];
 //!
-//! let result = packer.build_to_files(
-//!     "output/game.vpack",
-//!     "output/game.vidx",
-//!     assets,
-//! )?;
+//! // Pack to in-memory buffers
+//! let pack_buffer = Cursor::new(Vec::new());
+//! let index_buffer = Cursor::new(Vec::new());
 //!
-//! println!("Packed {} assets, ratio: {:.2}", result.asset_count, result.compression_ratio);
+//! let result = packer.build(pack_buffer, index_buffer, assets)
+//!     .expect("packing should succeed");
+//!
+//! assert_eq!(result.asset_count, 2);
+//! println!("Compression ratio: {:.2}", result.compression_ratio);
+//! ```
+//!
+//! Configuring compression and boot assets:
+//!
+//! ```
+//! use vibe_assets::{Packer, PackerConfig, AssetGuid, AssetTypeId, CompressionCodec};
+//!
+//! // Configure with LZ4 compression and boot assets
+//! let boot_asset = AssetGuid::from_bytes([0xFFu8; 16]);
+//! let config = PackerConfig {
+//!     codec: CompressionCodec::Lz4,
+//!     compression_level: 5,
+//!     boot_assets: vec![boot_asset],  // These will appear first in the pack
+//!     platform: "windows".to_string(),
+//! };
+//!
+//! let packer = Packer::new(config);
 //! ```
 
 use std::fs::File;
@@ -37,6 +60,26 @@ use crate::pack::{CompressionCodec, PackError, PackWriter};
 use crate::path::AssetTypeId;
 
 /// Configuration for the asset packer.
+///
+/// Controls compression settings, boot asset ordering, and platform targeting.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{PackerConfig, CompressionCodec, AssetGuid};
+///
+/// // Default configuration uses Zstd compression
+/// let config = PackerConfig::default();
+/// assert_eq!(config.codec, CompressionCodec::Zstd);
+///
+/// // Custom configuration for fast decompression
+/// let fast_config = PackerConfig {
+///     codec: CompressionCodec::Lz4,
+///     compression_level: 1,
+///     boot_assets: vec![AssetGuid::from_bytes([1u8; 16])],
+///     platform: "mobile".to_string(),
+/// };
+/// ```
 #[derive(Debug, Clone)]
 pub struct PackerConfig {
     /// Compression codec to use.
@@ -83,6 +126,27 @@ pub struct PackResult {
 /// - Compression using the configured codec
 /// - Deterministic asset ordering (boot assets first, then sorted by GUID)
 /// - Generation of matching pack and index files with the same build ID
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{Packer, AssetGuid, AssetTypeId};
+/// use std::io::Cursor;
+///
+/// let packer = Packer::with_defaults();
+///
+/// let assets = vec![
+///     (AssetGuid::from_bytes([1u8; 16]), AssetTypeId::Texture2D, b"data".to_vec()),
+/// ];
+///
+/// let result = packer.build(
+///     Cursor::new(Vec::new()),
+///     Cursor::new(Vec::new()),
+///     assets,
+/// ).expect("should pack successfully");
+///
+/// assert_eq!(result.asset_count, 1);
+/// ```
 pub struct Packer {
     config: PackerConfig,
 }

@@ -228,7 +228,7 @@ mod tests {
         let handle3 = assets.add(3);
 
         let mut values: Vec<i32> = assets.iter().map(|(_, v)| *v).collect();
-        values.sort();
+        values.sort_unstable();
         assert_eq!(values, vec![1, 2, 3]);
 
         let ids: Vec<AssetId> = assets.iter().map(|(id, _)| *id).collect();
@@ -357,7 +357,10 @@ mod tests {
 
         // Can retrieve using the same GUID-derived ID
         let same_id = AssetId::from_guid(&guid);
-        assert_eq!(assets.get_by_id(same_id), Some(&"asset from guid".to_string()));
+        assert_eq!(
+            assets.get_by_id(same_id),
+            Some(&"asset from guid".to_string())
+        );
         assert_eq!(assets.get(&handle), Some(&"asset from guid".to_string()));
     }
 }

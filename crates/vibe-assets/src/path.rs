@@ -33,16 +33,19 @@ impl AssetPath {
     }
 
     /// Gets the path as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Gets the file extension, if any.
+    #[must_use]
     pub fn extension(&self) -> Option<&str> {
         self.0.rsplit_once('.').map(|(_, ext)| ext)
     }
 
     /// Gets the file name (last component of the path).
+    #[must_use]
     pub fn file_name(&self) -> Option<&str> {
         self.0
             .rsplit_once('/')
@@ -51,6 +54,7 @@ impl AssetPath {
     }
 
     /// Gets the parent directory path.
+    #[must_use]
     pub fn parent(&self) -> Option<AssetPath> {
         self.0
             .rsplit_once('/')
@@ -58,6 +62,7 @@ impl AssetPath {
     }
 
     /// Joins this path with another path segment.
+    #[must_use]
     pub fn join(&self, segment: &str) -> AssetPath {
         if self.0.is_empty() {
             AssetPath::new(segment)
@@ -67,6 +72,7 @@ impl AssetPath {
     }
 
     /// Converts the asset path to a native `PathBuf` for file system operations.
+    #[must_use]
     pub fn to_path_buf(&self, base: &Path) -> PathBuf {
         base.join(&self.0)
     }
@@ -203,6 +209,7 @@ impl From<AssetTypeId> for AssetType {
 
 impl AssetType {
     /// Determines the asset type from a file extension.
+    #[must_use]
     pub fn from_extension(ext: &str) -> Self {
         match ext.to_lowercase().as_str() {
             "gltf" | "glb" => Self::Mesh,
@@ -216,10 +223,9 @@ impl AssetType {
     }
 
     /// Determines the asset type from an asset path.
+    #[must_use]
     pub fn from_path(path: &AssetPath) -> Self {
-        path.extension()
-            .map(Self::from_extension)
-            .unwrap_or(Self::Unknown)
+        path.extension().map_or(Self::Unknown, Self::from_extension)
     }
 }
 
@@ -238,6 +244,7 @@ pub struct AssetMeta {
 
 impl AssetMeta {
     /// Creates new asset metadata.
+    #[must_use]
     pub fn new(path: AssetPath) -> Self {
         let asset_type = AssetType::from_path(&path);
         Self {
@@ -249,6 +256,7 @@ impl AssetMeta {
     }
 
     /// Creates asset metadata with full information.
+    #[must_use]
     pub fn with_info(path: AssetPath, last_modified: u64, size: u64) -> Self {
         let asset_type = AssetType::from_path(&path);
         Self {

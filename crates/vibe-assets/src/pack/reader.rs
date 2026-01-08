@@ -15,15 +15,27 @@ use super::{ChunkHeader, CompressionCodec, PackError, PackHeader, PACK_VERSION};
 ///
 /// # Example
 ///
-/// ```ignore
-/// use std::fs::File;
-/// use vibe_assets::pack::PackReader;
+/// ```
+/// use std::io::Cursor;
+/// use vibe_assets::pack::{PackWriter, PackReader, CompressionCodec};
 ///
-/// let file = File::open("assets.pack")?;
-/// let mut reader = PackReader::open(file)?;
+/// // First create a pack file
+/// let build_id = [1u8; 16];
+/// let mut buffer = Cursor::new(Vec::new());
+/// let mut writer = PackWriter::new(&mut buffer, build_id).unwrap();
+/// let offset = writer.write_chunk(1, b"hello world", CompressionCodec::None).unwrap();
+/// writer.finalize(0).unwrap();
 ///
-/// // Read a chunk at a known offset
-/// let data = reader.read_chunk(64)?;
+/// // Now read it back
+/// buffer.set_position(0);
+/// let mut reader = PackReader::open(buffer).unwrap();
+///
+/// // Verify the build ID
+/// assert_eq!(reader.build_id(), &build_id);
+///
+/// // Read the chunk
+/// let data = reader.read_chunk(offset).unwrap();
+/// assert_eq!(data, b"hello world");
 /// ```
 pub struct PackReader<R: Read + Seek> {
     reader: R,
@@ -187,6 +199,7 @@ impl<R: Read + Seek> PackReader<R> {
 }
 
 #[cfg(test)]
+#[allow(clippy::drop_non_drop, clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
     use crate::pack::PackWriter;

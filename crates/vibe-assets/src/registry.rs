@@ -7,6 +7,58 @@
 //! - Dependencies between assets
 //!
 //! The registry can be saved to binary format for fast loading or JSON for debugging.
+//!
+//! # Examples
+//!
+//! Creating a registry and adding entries:
+//!
+//! ```
+//! use vibe_assets::{AssetRegistry, AssetRegistryEntry, AssetGuid, AssetTypeId};
+//!
+//! // Create an empty registry
+//! let mut registry = AssetRegistry::new();
+//!
+//! // Create an asset entry
+//! let guid = AssetGuid::from_bytes([1u8; 16]);
+//! let entry = AssetRegistryEntry::new(guid, "textures/wood.png", AssetTypeId::Texture2D)
+//!     .with_content_hash(0x12345678)
+//!     .with_tool_version(1);
+//!
+//! // Insert into registry
+//! registry.insert(entry);
+//!
+//! // Look up by GUID
+//! let retrieved = registry.get(guid).expect("entry should exist");
+//! assert_eq!(retrieved.source_path, "textures/wood.png");
+//!
+//! // Look up by path
+//! let by_path = registry.get_by_path("textures/wood.png");
+//! assert!(by_path.is_some());
+//! ```
+//!
+//! Working with dependencies:
+//!
+//! ```
+//! use vibe_assets::{AssetRegistry, AssetRegistryEntry, AssetGuid, AssetTypeId};
+//!
+//! let mut registry = AssetRegistry::new();
+//!
+//! // Create assets with dependencies: material depends on texture
+//! let texture_guid = AssetGuid::from_bytes([1u8; 16]);
+//! let material_guid = AssetGuid::from_bytes([2u8; 16]);
+//!
+//! let texture = AssetRegistryEntry::new(texture_guid, "wood.png", AssetTypeId::Texture2D);
+//! let material = AssetRegistryEntry::new(material_guid, "wood.mat", AssetTypeId::Material)
+//!     .with_dependencies(vec![texture_guid]);
+//!
+//! registry.insert(texture);
+//! registry.insert(material);
+//!
+//! // Resolve transitive dependencies
+//! let closure = registry.resolve_closure(&[material_guid]);
+//! assert!(closure.contains(&texture_guid));
+//! assert!(closure.contains(&material_guid));
+//! ```
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
@@ -62,6 +114,27 @@ pub enum RegistryError {
 }
 
 /// Metadata entry for a single asset in the registry.
+///
+/// Each entry tracks import-related metadata for an asset, including its
+/// content hash for change detection and dependency relationships.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{AssetRegistryEntry, AssetGuid, AssetTypeId};
+///
+/// let guid = AssetGuid::from_bytes([1u8; 16]);
+///
+/// // Create an entry with builder pattern
+/// let entry = AssetRegistryEntry::new(guid, "audio/music.ogg", AssetTypeId::Audio)
+///     .with_content_hash(0xDEADBEEF)
+///     .with_import_settings_hash(0xCAFE)
+///     .with_import_time(1700000000)
+///     .with_tool_version(2);
+///
+/// assert_eq!(entry.source_path, "audio/music.ogg");
+/// assert_eq!(entry.source_content_hash, 0xDEADBEEF);
+/// ```
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AssetRegistryEntry {
     /// Persistent GUID for this asset.
@@ -218,6 +291,23 @@ impl RegistryHeader {
 ///
 /// The registry maps asset GUIDs to their metadata entries and provides
 /// efficient lookup by both GUID and source path.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{AssetRegistry, AssetRegistryEntry, AssetGuid, AssetTypeId};
+///
+/// let mut registry = AssetRegistry::new();
+///
+/// // Add an asset
+/// let guid = AssetGuid::from_bytes([1u8; 16]);
+/// let entry = AssetRegistryEntry::new(guid, "models/hero.glb", AssetTypeId::Mesh);
+/// registry.insert(entry);
+///
+/// // Query
+/// assert!(registry.contains(guid));
+/// assert_eq!(registry.len(), 1);
+/// ```
 #[derive(Debug, Clone, Default)]
 pub struct AssetRegistry {
     /// Map from GUID to entry.
@@ -767,7 +857,7 @@ mod tests {
         let entry1 = create_test_entry(1, "textures/wood.png")
             .with_content_hash(12345)
             .with_import_settings_hash(67890)
-            .with_import_time(1234567890)
+            .with_import_time(1_234_567_890)
             .with_tool_version(1);
 
         let entry2 = create_test_entry(2, "models/player.glb").with_dependencies(vec![entry1.guid]);
@@ -789,7 +879,7 @@ mod tests {
         assert_eq!(loaded_entry1.source_path, "textures/wood.png");
         assert_eq!(loaded_entry1.source_content_hash, 12345);
         assert_eq!(loaded_entry1.import_settings_hash, 67890);
-        assert_eq!(loaded_entry1.last_import_time, 1234567890);
+        assert_eq!(loaded_entry1.last_import_time, 1_234_567_890);
         assert_eq!(loaded_entry1.tool_version, 1);
 
         let loaded_entry2 = loaded.get(entry2.guid).expect("Entry 2 should exist");
