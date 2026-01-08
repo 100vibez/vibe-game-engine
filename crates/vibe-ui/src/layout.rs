@@ -112,32 +112,32 @@ impl LayoutStyle {
 
     /// Sets fixed width in pixels.
     pub fn width_px(self, px: f32) -> Self {
-        self.width(Dimension::Length(px))
+        self.width(Dimension::length(px))
     }
 
     /// Sets fixed height in pixels.
     pub fn height_px(self, px: f32) -> Self {
-        self.height(Dimension::Length(px))
+        self.height(Dimension::length(px))
     }
 
     /// Sets width as percentage.
     pub fn width_percent(self, percent: f32) -> Self {
-        self.width(Dimension::Percent(percent / 100.0))
+        self.width(Dimension::percent(percent / 100.0))
     }
 
     /// Sets height as percentage.
     pub fn height_percent(self, percent: f32) -> Self {
-        self.height(Dimension::Percent(percent / 100.0))
+        self.height(Dimension::percent(percent / 100.0))
     }
 
     /// Sets width to auto.
     pub fn width_auto(self) -> Self {
-        self.width(Dimension::Auto)
+        self.width(Dimension::AUTO)
     }
 
     /// Sets height to auto.
     pub fn height_auto(self) -> Self {
-        self.height(Dimension::Auto)
+        self.height(Dimension::AUTO)
     }
 
     /// Sets minimum width.
@@ -183,7 +183,7 @@ impl LayoutStyle {
 
     /// Sets margin in pixels.
     pub fn margin_px(self, px: f32) -> Self {
-        self.margin(LengthPercentageAuto::Length(px))
+        self.margin(LengthPercentageAuto::length(px))
     }
 
     /// Sets horizontal and vertical margin.
@@ -214,7 +214,7 @@ impl LayoutStyle {
 
     /// Sets padding in pixels.
     pub fn padding_px(self, px: f32) -> Self {
-        self.padding(LengthPercentage::Length(px))
+        self.padding(LengthPercentage::length(px))
     }
 
     /// Sets horizontal and vertical padding.
@@ -231,22 +231,22 @@ impl LayoutStyle {
     /// Sets horizontal and vertical padding in pixels.
     pub fn padding_hv_px(self, horizontal: f32, vertical: f32) -> Self {
         self.padding_hv(
-            LengthPercentage::Length(horizontal),
-            LengthPercentage::Length(vertical),
+            LengthPercentage::length(horizontal),
+            LengthPercentage::length(vertical),
         )
     }
 
     /// Sets horizontal padding in pixels (left and right).
     pub fn padding_horizontal_px(mut self, px: f32) -> Self {
-        self.style.padding.left = LengthPercentage::Length(px);
-        self.style.padding.right = LengthPercentage::Length(px);
+        self.style.padding.left = LengthPercentage::length(px);
+        self.style.padding.right = LengthPercentage::length(px);
         self
     }
 
     /// Sets vertical padding in pixels (top and bottom).
     pub fn padding_vertical_px(mut self, px: f32) -> Self {
-        self.style.padding.top = LengthPercentage::Length(px);
-        self.style.padding.bottom = LengthPercentage::Length(px);
+        self.style.padding.top = LengthPercentage::length(px);
+        self.style.padding.bottom = LengthPercentage::length(px);
         self
     }
 
@@ -261,7 +261,7 @@ impl LayoutStyle {
 
     /// Sets gap in pixels.
     pub fn gap_px(self, px: f32) -> Self {
-        self.gap(LengthPercentage::Length(px))
+        self.gap(LengthPercentage::length(px))
     }
 
     /// Sets align-items.
@@ -369,6 +369,7 @@ impl LayoutStyle {
 
 // Re-export taffy types for convenience
 pub use taffy::{
-    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection,
-    FlexWrap, JustifyContent, LengthPercentage, LengthPercentageAuto, Position,
+    style_helpers::TaffyAuto, AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension,
+    Display, FlexDirection, FlexWrap, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    Position,
 };

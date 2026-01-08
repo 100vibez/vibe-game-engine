@@ -161,7 +161,7 @@ pub struct WidgetBase {
     pub enabled: bool,
 
     /// Custom user data.
-    pub user_data: Option<Box<dyn Any + Send + Sync>>,
+    pub user_data: Option<Box<dyn Any>>,
 }
 
 impl WidgetBase {
@@ -257,7 +257,7 @@ impl<'a> EventContext<'a> {
 }
 
 /// The core trait that all UI widgets implement.
-pub trait Widget: Send + Sync + 'static {
+pub trait Widget: 'static {
     /// Returns the Rust TypeId for downcasting.
     fn type_id(&self) -> TypeId {
         TypeId::of::<Self>()

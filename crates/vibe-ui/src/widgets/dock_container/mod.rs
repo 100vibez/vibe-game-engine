@@ -345,8 +345,12 @@ impl Widget for DockContainer {
                     {
                         let ratio = get_split_ratio_at_path(&self.layout.root, &splitter_id.path)
                             .unwrap_or(0.5);
-                        self.drag_state =
-                            Some(SplitterDragState::new(splitter_id, *position, ratio, direction));
+                        self.drag_state = Some(SplitterDragState::new(
+                            splitter_id,
+                            *position,
+                            ratio,
+                            direction,
+                        ));
                         return EventResponse::Handled;
                     }
                     EventResponse::Ignored

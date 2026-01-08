@@ -144,10 +144,8 @@ impl SplitterDragState {
         }
 
         let delta = (mouse_coord - self.start_pos) / total_size;
-        let new_ratio = (self.start_ratio + delta).clamp(
-            super::types::MIN_RATIO,
-            super::types::MAX_RATIO,
-        );
+        let new_ratio =
+            (self.start_ratio + delta).clamp(super::types::MIN_RATIO, super::types::MAX_RATIO);
         let ratio_delta = new_ratio - self.start_ratio;
 
         // Update tracking state

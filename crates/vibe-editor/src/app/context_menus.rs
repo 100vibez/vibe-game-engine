@@ -78,7 +78,7 @@ impl EditorApp {
         }
 
         // Create a Menu widget at the click position
-        use vibe_ui::layout::{Dimension, LayoutStyle, LengthPercentageAuto};
+        use vibe_ui::layout::{Dimension, LayoutStyle, LengthPercentageAuto, TaffyAuto};
         use vibe_ui::widgets::menu::Menu;
 
         // Calculate menu size accounting for separators (8px) vs regular items (24px)
@@ -99,13 +99,13 @@ impl EditorApp {
         // Use absolute positioning with fixed size
         let layout = LayoutStyle::new()
             .absolute()
-            .width(Dimension::Length(menu_width))
-            .height(Dimension::Length(menu_height))
+            .width(Dimension::length(menu_width))
+            .height(Dimension::length(menu_height))
             .inset(
-                LengthPercentageAuto::Length(position.y),
-                LengthPercentageAuto::Auto,
-                LengthPercentageAuto::Auto,
-                LengthPercentageAuto::Length(position.x),
+                LengthPercentageAuto::length(position.y),
+                LengthPercentageAuto::AUTO,
+                LengthPercentageAuto::AUTO,
+                LengthPercentageAuto::length(position.x),
             );
 
         // Style the menu to match editor theme

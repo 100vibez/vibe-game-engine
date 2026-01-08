@@ -128,8 +128,7 @@ fn dock_node_remove_panel_stack() {
 
 #[test]
 fn dock_node_remove_panel_split_cleanup() {
-    let mut node =
-        DockNode::horizontal_split(DockNode::leaf("left"), DockNode::leaf("right"), 0.5);
+    let mut node = DockNode::horizontal_split(DockNode::leaf("left"), DockNode::leaf("right"), 0.5);
     assert!(node.remove_panel("left"));
     // Should collapse to just the right panel
     if let DockNode::Leaf { panel } = &node {

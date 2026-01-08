@@ -64,8 +64,8 @@ impl EditorApp {
                 LayoutStyle::new()
                     .flex()
                     .column()
-                    .width(Dimension::Percent(1.0))
-                    .height(Dimension::Percent(1.0)),
+                    .width(Dimension::percent(1.0))
+                    .height(Dimension::percent(1.0)),
             ),
         );
         self.ui.set_root(root);
@@ -95,7 +95,7 @@ impl EditorApp {
                 LayoutStyle::new()
                     .flex()
                     .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0)),
+                    .width(Dimension::percent(1.0)),
             );
 
         // Register panels with DockContainer
@@ -127,7 +127,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(34.0)
                         .padding_horizontal_px(12.0)
                         .padding_vertical_px(5.0)
@@ -239,8 +239,8 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width(Dimension::Percent(1.0))
-                        .height(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0))
+                        .height(Dimension::percent(1.0)),
                 ),
         );
 
@@ -254,7 +254,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
                         .items_center(),
@@ -269,7 +269,7 @@ impl EditorApp {
                     .flex()
                     .column()
                     .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0))
+                    .width(Dimension::percent(1.0))
                     .padding_px(4.0),
             ),
         );
@@ -282,7 +282,7 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0)),
                 )
                 .with_row_height(20.0)
                 .with_indent(14.0),
@@ -305,8 +305,8 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width(Dimension::Percent(1.0))
-                        .height(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0))
+                        .height(Dimension::percent(1.0)),
                 ),
         );
 
@@ -320,7 +320,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
                         .items_center(),
@@ -337,7 +337,7 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .padding_px(4.0),
                 ),
         );
@@ -350,7 +350,7 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0)),
                 )
                 .with_row_height(20.0),
         );
@@ -366,8 +366,8 @@ impl EditorApp {
                 LayoutStyle::new()
                     .flex()
                     .column()
-                    .width(Dimension::Percent(1.0))
-                    .height(Dimension::Percent(1.0)),
+                    .width(Dimension::percent(1.0))
+                    .height(Dimension::percent(1.0)),
             ),
         );
 
@@ -395,8 +395,8 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width(Dimension::Percent(1.0))
-                        .height(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0))
+                        .height(Dimension::percent(1.0)),
                 ),
         );
         self.console_panel_container = Some(container);
@@ -411,7 +411,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
                         .items_center(),
@@ -426,7 +426,7 @@ impl EditorApp {
                     .flex()
                     .column()
                     .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0)),
+                    .width(Dimension::percent(1.0)),
             ),
         );
 
@@ -438,7 +438,7 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0)),
                 )
                 .with_row_height(18.0)
                 .with_max_messages(1000),
@@ -465,8 +465,8 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .column()
-                        .width(Dimension::Percent(1.0))
-                        .height(Dimension::Percent(1.0)),
+                        .width(Dimension::percent(1.0))
+                        .height(Dimension::percent(1.0)),
                 ),
         );
 
@@ -480,7 +480,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
                         .items_center(),
@@ -495,7 +495,7 @@ impl EditorApp {
                     .flex()
                     .column()
                     .flex_grow(1.0)
-                    .width(Dimension::Percent(1.0))
+                    .width(Dimension::percent(1.0))
                     .padding_px(4.0),
             ),
         );
@@ -512,8 +512,8 @@ impl EditorApp {
                         .flex()
                         .column()
                         .flex_grow(1.0)
-                        .width(Dimension::Percent(1.0))
-                        .min_height(Dimension::Length(100.0)),
+                        .width(Dimension::percent(1.0))
+                        .min_height(Dimension::length(100.0)),
                 )
                 .with_row_height(24.0)
                 .with_header_height(26.0)
@@ -552,7 +552,7 @@ impl EditorApp {
                     LayoutStyle::new()
                         .flex()
                         .row()
-                        .width(Dimension::Percent(1.0))
+                        .width(Dimension::percent(1.0))
                         .height_px(24.0)
                         .padding_horizontal_px(8.0)
                         .gap_px(16.0)
@@ -694,7 +694,7 @@ impl EditorApp {
                 LayoutStyle::new()
                     .flex()
                     .row()
-                    .width(Dimension::Percent(1.0))
+                    .width(Dimension::percent(1.0))
                     .height_px(26.0),
             )
     }

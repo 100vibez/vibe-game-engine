@@ -125,10 +125,10 @@ pub struct TabControl {
     tab_height: f32,
 
     /// Callback invoked when the active tab changes.
-    on_tab_changed: Option<Box<dyn Fn(TabChangedEvent) + Send + Sync>>,
+    on_tab_changed: Option<Box<dyn Fn(TabChangedEvent)>>,
 
     /// Callback invoked when a tab is closed.
-    on_tab_closed: Option<Box<dyn Fn(TabClosedEvent) + Send + Sync>>,
+    on_tab_closed: Option<Box<dyn Fn(TabClosedEvent)>>,
 
     /// Background color for the tab bar (None = use theme).
     pub tab_bar_background: Option<Color>,
@@ -228,7 +228,7 @@ impl TabControl {
     /// Sets the callback for when the active tab changes.
     pub fn with_on_tab_changed<F>(mut self, callback: F) -> Self
     where
-        F: Fn(TabChangedEvent) + Send + Sync + 'static,
+        F: Fn(TabChangedEvent) + 'static,
     {
         self.on_tab_changed = Some(Box::new(callback));
         self
@@ -237,7 +237,7 @@ impl TabControl {
     /// Sets the callback for when a tab is closed.
     pub fn with_on_tab_closed<F>(mut self, callback: F) -> Self
     where
-        F: Fn(TabClosedEvent) + Send + Sync + 'static,
+        F: Fn(TabClosedEvent) + 'static,
     {
         self.on_tab_closed = Some(Box::new(callback));
         self
