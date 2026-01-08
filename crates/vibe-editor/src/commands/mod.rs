@@ -50,6 +50,9 @@ pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 // Re-export transform command
 pub use transform::TransformChangeCommand;
 
+// Re-export component commands
+pub use component::{AddComponentCommand, RemoveComponentCommand};
+
 // Re-export hierarchy commands
 pub use hierarchy::PasteEntitiesCommand;
 

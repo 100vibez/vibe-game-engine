@@ -447,10 +447,10 @@ fn setup_scene(app: &mut App) {
     ));
 
     // Spawn some initial cubes
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     for i in 0..5 {
-        let x = rng.gen_range(-3.0..3.0);
-        let z = rng.gen_range(-3.0..3.0);
+        let x = rng.random_range(-3.0..3.0);
+        let z = rng.random_range(-3.0..3.0);
         let y = 5.0 + i as f32 * 2.0;
         spawn_cube(world, Vec3::new(x, y, z));
     }
@@ -463,12 +463,12 @@ fn setup_scene(app: &mut App) {
 
 /// Spawn a cube at the given position
 fn spawn_cube(world: &mut World, position: Vec3) -> Entity {
-    let mut rng = rand::thread_rng();
-    let half_size = rng.gen_range(0.3..0.8);
+    let mut rng = rand::rng();
+    let half_size = rng.random_range(0.3..0.8);
     let color = [
-        rng.gen_range(0.3..1.0),
-        rng.gen_range(0.3..1.0),
-        rng.gen_range(0.3..1.0),
+        rng.random_range(0.3..1.0),
+        rng.random_range(0.3..1.0),
+        rng.random_range(0.3..1.0),
         1.0,
     ];
 
@@ -479,9 +479,9 @@ fn spawn_cube(world: &mut World, position: Vec3) -> Entity {
                 position,
                 rotation: Quat::from_euler(
                     glam::EulerRot::XYZ,
-                    rng.gen_range(0.0..std::f32::consts::TAU),
-                    rng.gen_range(0.0..std::f32::consts::TAU),
-                    rng.gen_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
                 ),
                 scale: Vec3::ONE,
             },
@@ -507,14 +507,14 @@ fn spawn_system(
     mut spawn_count: ResMut<SpawnCount>,
     query: Query<Entity, With<RigidBodyType>>,
 ) {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
 
     // Spawn cube
     if keyboard.just_pressed(KeyCode::Space) {
         let position = Vec3::new(
-            rng.gen_range(-4.0..4.0),
-            rng.gen_range(8.0..12.0),
-            rng.gen_range(-4.0..4.0),
+            rng.random_range(-4.0..4.0),
+            rng.random_range(8.0..12.0),
+            rng.random_range(-4.0..4.0),
         );
         let half_size = 0.5;
 
@@ -524,9 +524,9 @@ fn spawn_system(
                 position,
                 rotation: Quat::from_euler(
                     glam::EulerRot::XYZ,
-                    rng.gen_range(0.0..std::f32::consts::TAU),
-                    rng.gen_range(0.0..std::f32::consts::TAU),
-                    rng.gen_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
+                    rng.random_range(0.0..std::f32::consts::TAU),
                 ),
                 scale: Vec3::ONE,
             },
@@ -538,9 +538,9 @@ fn spawn_system(
             Velocity::default(),
             PhysicsRenderable {
                 color: [
-                    rng.gen_range(0.3..1.0),
-                    rng.gen_range(0.3..1.0),
-                    rng.gen_range(0.3..1.0),
+                    rng.random_range(0.3..1.0),
+                    rng.random_range(0.3..1.0),
+                    rng.random_range(0.3..1.0),
                     1.0,
                 ],
                 half_extents: Vec3::splat(half_size),
@@ -555,11 +555,11 @@ fn spawn_system(
     // Spawn sphere
     if keyboard.just_pressed(KeyCode::S) {
         let position = Vec3::new(
-            rng.gen_range(-4.0..4.0),
-            rng.gen_range(8.0..12.0),
-            rng.gen_range(-4.0..4.0),
+            rng.random_range(-4.0..4.0),
+            rng.random_range(8.0..12.0),
+            rng.random_range(-4.0..4.0),
         );
-        let radius = rng.gen_range(0.3..0.6);
+        let radius = rng.random_range(0.3..0.6);
 
         commands.spawn((
             Name::new(format!("Sphere_{}", spawn_count.0)),
@@ -572,9 +572,9 @@ fn spawn_system(
             Velocity::default(),
             PhysicsRenderable {
                 color: [
-                    rng.gen_range(0.5..1.0),
-                    rng.gen_range(0.2..0.5),
-                    rng.gen_range(0.5..1.0),
+                    rng.random_range(0.5..1.0),
+                    rng.random_range(0.2..0.5),
+                    rng.random_range(0.5..1.0),
                     1.0,
                 ],
                 half_extents: Vec3::splat(radius),

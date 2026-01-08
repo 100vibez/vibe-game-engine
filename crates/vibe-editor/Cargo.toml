@@ -42,7 +42,7 @@ thiserror.workspace = true
 dirs-next = "2.0"
 
 # File dialogs
-rfd = "0.15"
+rfd = "0.16"
 
 # Open URLs in browser
 open = "5"

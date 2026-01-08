@@ -20,4 +20,4 @@ wgpu.workspace = true
 winit.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
-rand = "0.8"
+rand = "0.9"
