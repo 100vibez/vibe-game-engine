@@ -1188,17 +1188,27 @@ impl EditorApp {
 
     /// Returns true if a dialog is currently open.
     pub(crate) fn has_active_dialog(&self) -> bool {
-        self.dialog_manager.has_active_dialog() || self.create_project_dialog.is_visible()
+        self.dialog_manager.has_active_dialog()
+            || self.create_project_dialog.is_visible()
+            || self.project_browser.is_visible()
     }
 
     // ========================================
-    // Create Project Dialog
+    // Project Dialog Operations
     // ========================================
 
     /// Shows the Create Project dialog.
     pub(crate) fn show_create_project_dialog(&mut self) {
         let screen_size = self.ui.size();
         self.create_project_dialog.show_centered(screen_size);
+    }
+
+    /// Shows the Open Project dialog (Project Browser).
+    ///
+    /// This will show a project browser dialog allowing the user to select
+    /// an existing project to open, or create a new one.
+    pub(crate) fn show_open_project_dialog(&mut self) {
+        self.show_project_browser();
     }
 
     /// Handles events for the Create Project dialog.

@@ -108,6 +108,25 @@ The editor is built on a layered architecture:
 | macOS | Supported | Metal backend |
 | Linux | Supported | Vulkan backend |
 
+## Upcoming Features
+
+The following features are planned for upcoming releases:
+
+### Project System (In Development)
+- **Project Browser**: Launch dialog for opening recent projects or creating new ones
+- **Project Templates**: Pre-configured starting points for common game types
+- **vibe.project.toml**: Project configuration file with metadata and settings
+
+### Multi-Scene Editing (Planned)
+- **Scene Tabs**: Open multiple scenes simultaneously as tabs
+- **Scene Switching**: Quick navigation between open scenes
+- **Cross-Scene References**: Drag entities between scenes
+
+### Asset Integration (Planned)
+- **Asset GUIDs**: Persistent identifiers for assets that survive renames/moves
+- **Import Pipeline**: Automatic asset processing with configurable settings
+- **Asset Packs**: Compressed binary format for distribution
+
 ## Getting Started
 
 Ready to start using the editor? Continue to [Getting Started](getting-started.md) to learn how to run the editor and create your first scene.

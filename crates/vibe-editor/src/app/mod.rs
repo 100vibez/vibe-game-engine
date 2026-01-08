@@ -24,6 +24,8 @@ mod input;
 mod menus;
 mod playmode;
 mod prefs;
+pub mod project_ops;
+mod project_state;
 mod scene_ops;
 mod tools;
 mod window_events;
@@ -49,15 +51,18 @@ use vibe_ui::render::{TextRenderer, UiPipeline};
 
 use crate::commands::{Command, CommandHistory, TransformChangeCommand};
 use crate::context_menu::ContextMenuState;
+use crate::dialogs::ProjectBrowserDialog;
 use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
 use crate::layout::LayoutManager;
 use crate::picking;
 use crate::preferences::EditorPreferences;
-use crate::state::EditorState;
+use crate::state::{EditorState, RecentProjectsManager};
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
+
+use project_ops::ProjectState;
 
 /// The main editor application.
 pub struct EditorApp {
@@ -217,6 +222,18 @@ pub struct EditorApp {
 
     /// Create Project dialog.
     create_project_dialog: crate::dialogs::CreateProjectDialog,
+
+    /// Project Browser dialog.
+    project_browser: ProjectBrowserDialog,
+
+    /// Currently loaded project state.
+    current_project: Option<ProjectState>,
+
+    /// Manager for recently opened projects.
+    recent_projects: RecentProjectsManager,
+
+    /// Whether the project browser should be shown on startup.
+    show_project_browser_on_startup: bool,
 }
 
 impl EditorApp {
@@ -230,6 +247,14 @@ impl EditorApp {
             preferences.window_height,
             preferences.recent_files.len()
         );
+
+        // Load recent projects from disk
+        let recent_projects = Self::load_recent_projects(&preferences);
+
+        // Determine if we should show the project browser on startup
+        // (show if no auto-load preference or no last project path)
+        let show_project_browser_on_startup = !preferences.project.auto_load_last_project
+            || preferences.project.last_project_path.is_none();
 
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
@@ -289,6 +314,35 @@ impl EditorApp {
             dock_container: None,
             dialog_manager: vibe_ui::widgets::DialogManager::new(),
             create_project_dialog: crate::dialogs::CreateProjectDialog::new(),
+            project_browser: ProjectBrowserDialog::new(),
+            current_project: None,
+            recent_projects,
+            show_project_browser_on_startup,
+        }
+    }
+
+    /// Loads recent projects from the configured location.
+    fn load_recent_projects(preferences: &EditorPreferences) -> RecentProjectsManager {
+        // Get the recent projects file path (relative to config dir)
+        let config_dir = EditorPreferences::preferences_path()
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
+        let recent_projects_path = config_dir.join(&preferences.project.recent_projects_path);
+
+        match RecentProjectsManager::load(&recent_projects_path) {
+            Ok(mut manager) => {
+                // Prune missing projects on load
+                let pruned = manager.prune_missing();
+                if pruned > 0 {
+                    log::info!("Pruned {} missing projects from recent list", pruned);
+                }
+                manager
+            }
+            Err(e) => {
+                log::debug!("Could not load recent projects: {}", e);
+                RecentProjectsManager::default()
+            }
         }
     }
 

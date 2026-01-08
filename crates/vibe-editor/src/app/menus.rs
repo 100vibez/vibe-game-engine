@@ -57,8 +57,11 @@ impl EditorApp {
     /// Handles a menu action by ID.
     pub(super) fn handle_menu_action(&mut self, item_id: &str) {
         match item_id {
-            // File menu
+            // File menu - Project operations
             "file.new_project" => self.show_create_project_dialog(),
+            "file.open_project" => self.show_open_project_dialog(),
+
+            // File menu - Scene operations
             "file.new" => self.new_scene(),
             "file.open" => self.show_open_dialog(),
             "file.save" => self.save_scene(),

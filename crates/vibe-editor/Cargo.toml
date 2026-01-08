@@ -48,6 +48,7 @@ rfd = "0.16"
 open = "5"
 
 # Internal crates
+vibe-assets = { path = "../vibe-assets" }
 vibe-core = { path = "../vibe-core" }
 vibe-renderer = { path = "../vibe-renderer" }
 vibe-input = { path = "../vibe-input" }

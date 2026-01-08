@@ -615,19 +615,31 @@ impl EditorApp {
 
         // File menu
         let file_menu = Menu::new().with_items(vec![
-            MenuItem::action("file.new_project", "New Project..."),
+            // Project operations
+            MenuItem::action_with_shortcut(
+                "file.new_project",
+                "New Project...",
+                format!("{}+Shift+N", cmd),
+            ),
+            MenuItem::action_with_shortcut(
+                "file.open_project",
+                "Open Project...",
+                format!("{}+Shift+O", cmd),
+            ),
+            MenuItem::separator(),
+            // Scene operations
             MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
-            MenuItem::action_with_shortcut("file.open", "Open...", format!("{}+O", cmd)),
+            MenuItem::action_with_shortcut("file.open", "Open Scene...", format!("{}+O", cmd)),
             MenuItem::submenu(
                 "file.recent",
                 "Open Recent",
                 self.build_recent_files_menu_items(),
             ),
             MenuItem::separator(),
-            MenuItem::action_with_shortcut("file.save", "Save", format!("{}+S", cmd)),
+            MenuItem::action_with_shortcut("file.save", "Save Scene", format!("{}+S", cmd)),
             MenuItem::action_with_shortcut(
                 "file.save_as",
-                "Save As...",
+                "Save Scene As...",
                 format!("{}+Shift+S", cmd),
             ),
             MenuItem::separator(),

@@ -2,9 +2,16 @@
 
 #![allow(dead_code)]
 
+mod recent_projects;
+
+pub use recent_projects::{RecentProject, RecentProjectsManager};
+
+use std::path::{Path, PathBuf};
+
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
+use crate::app::project_ops::ProjectState;
 use crate::viewport::OrbitCamera;
 
 /// The current play state of the editor.
@@ -63,7 +70,7 @@ pub struct EditorState {
     /// Whether the scene has unsaved changes.
     dirty: bool,
 
-    /// Path to the current scene file.
+    /// Path to the current scene file (absolute path).
     scene_path: Option<String>,
 
     /// Current play state of the editor.
@@ -71,6 +78,10 @@ pub struct EditorState {
 
     /// Saved editor state before entering play mode.
     saved_state: Option<SavedEditorState>,
+
+    /// Current project state (None if no project loaded).
+    /// Scenes are relative to the project's content directory when a project is loaded.
+    project: Option<ProjectState>,
 }
 
 impl EditorState {
@@ -83,6 +94,7 @@ impl EditorState {
             scene_path: None,
             play_state: PlayState::default(),
             saved_state: None,
+            project: None,
         }
     }
 
@@ -310,6 +322,125 @@ impl EditorState {
     /// Returns the scene file path.
     pub fn scene_path(&self) -> Option<&str> {
         self.scene_path.as_deref()
+    }
+
+    // -------------------------------------------------------------------------
+    // Project operations
+    // -------------------------------------------------------------------------
+
+    /// Returns a reference to the current project state.
+    pub fn project(&self) -> Option<&ProjectState> {
+        self.project.as_ref()
+    }
+
+    /// Returns a mutable reference to the current project state.
+    pub fn project_mut(&mut self) -> Option<&mut ProjectState> {
+        self.project.as_mut()
+    }
+
+    /// Sets the current project state.
+    ///
+    /// This should be called when a project is loaded or created.
+    pub fn set_project(&mut self, project: Option<ProjectState>) {
+        self.project = project;
+    }
+
+    /// Returns true if a project is currently loaded.
+    pub fn has_project(&self) -> bool {
+        self.project.is_some()
+    }
+
+    /// Returns the project name if a project is loaded.
+    pub fn project_name(&self) -> Option<&str> {
+        self.project.as_ref().map(|p| p.name())
+    }
+
+    /// Returns the project root path if a project is loaded.
+    pub fn project_root(&self) -> Option<&Path> {
+        self.project.as_ref().map(|p| p.root.as_path())
+    }
+
+    /// Gets the current scene path relative to the project content root.
+    ///
+    /// If no project is loaded, returns `None`.
+    /// If the scene path is not within the project content directories, returns `None`.
+    ///
+    /// # Arguments
+    ///
+    /// * `project_root` - The project root directory (for explicit override, otherwise uses internal project)
+    ///
+    /// # Returns
+    ///
+    /// The scene path relative to the primary content directory, or `None` if not applicable.
+    pub fn scene_path_relative_to_project(&self, project_root: &Path) -> Option<PathBuf> {
+        let scene_path = self.scene_path.as_ref()?;
+        let scene_path = Path::new(scene_path);
+
+        // Use provided project_root to find content directory
+        // By convention, content is in "Content" subdirectory
+        let content_dir = project_root.join("Content");
+
+        // Try to strip the content directory prefix
+        scene_path
+            .strip_prefix(&content_dir)
+            .ok()
+            .map(|p| p.to_path_buf())
+    }
+
+    /// Resolves a project-relative scene path to an absolute path.
+    ///
+    /// This converts a path like `Scenes/Main.vscene` to an absolute path
+    /// within the project's primary content directory.
+    ///
+    /// # Arguments
+    ///
+    /// * `project_root` - The project root directory
+    /// * `relative_path` - The scene path relative to the content directory
+    ///
+    /// # Returns
+    ///
+    /// The absolute path to the scene file.
+    pub fn resolve_scene_path(&self, project_root: &Path, relative_path: &Path) -> PathBuf {
+        project_root.join("Content").join(relative_path)
+    }
+
+    /// Gets the scene path relative to the current project's content directory.
+    ///
+    /// This is a convenience method that uses the internally stored project state.
+    ///
+    /// # Returns
+    ///
+    /// The relative scene path, or `None` if no project is loaded or scene is not in project.
+    pub fn current_scene_relative_path(&self) -> Option<PathBuf> {
+        let project = self.project.as_ref()?;
+        let scene_path = self.scene_path.as_ref()?;
+        let scene_path = Path::new(scene_path);
+
+        // Try to find the scene in any of the project's content directories
+        for content_dir in &project.paths.content_dirs {
+            if let Ok(relative) = scene_path.strip_prefix(content_dir) {
+                return Some(relative.to_path_buf());
+            }
+        }
+
+        None
+    }
+
+    /// Resolves a relative scene path using the current project's content directory.
+    ///
+    /// This is a convenience method that uses the internally stored project state.
+    ///
+    /// # Arguments
+    ///
+    /// * `relative_path` - The scene path relative to the content directory
+    ///
+    /// # Returns
+    ///
+    /// The absolute path, or `None` if no project is loaded.
+    pub fn resolve_scene_path_from_project(&self, relative_path: &Path) -> Option<PathBuf> {
+        let project = self.project.as_ref()?;
+        let primary_content = project.paths.primary_content_dir()?;
+        Some(primary_content.join(relative_path))
     }
 }
 
