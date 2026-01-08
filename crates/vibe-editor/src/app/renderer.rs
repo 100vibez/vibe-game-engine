@@ -175,6 +175,9 @@ impl EditorApp {
         // Check for Create Project dialog results
         self.check_create_project_result();
 
+        // Handle Project Browser dialog events
+        self.handle_project_browser_events();
+
         // Update Edit menu undo/redo availability
         self.update_edit_menu_state();
 
@@ -222,6 +225,9 @@ impl EditorApp {
 
         // Draw Create Project dialog (specialized dialog)
         self.draw_create_project_dialog();
+
+        // Draw Project Browser dialog (specialized dialog)
+        self.draw_project_browser_dialog();
 
         // Get viewport camera matrices (before borrowing render_state)
         let view_proj = if let Some(viewport) = &self.viewport {

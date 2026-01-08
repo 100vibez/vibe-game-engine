@@ -1,0 +1,250 @@
+//! Project state management for the editor.
+//!
+//! This module handles project browser dialog, project loading/opening,
+//! and recent projects tracking.
+
+use std::path::Path;
+
+use super::project_ops::{ProjectError, ProjectState};
+use super::EditorApp;
+use crate::dialogs::ProjectBrowserResult;
+use crate::panels::LogLevel;
+use crate::preferences::EditorPreferences;
+
+impl EditorApp {
+    /// Shows the project browser dialog with the current list of recent projects.
+    ///
+    /// This updates the dialog with the latest recent projects list before showing it.
+    pub fn show_project_browser(&mut self) {
+        // Update the dialog with current recent projects
+        let projects: Vec<_> = self.recent_projects.projects().to_vec();
+        self.project_browser.set_projects(projects);
+
+        // Show the dialog centered on screen
+        let screen_size = self.ui.size();
+        self.project_browser.show_centered(screen_size);
+
+        log::info!(
+            "Showing project browser with {} recent projects",
+            self.recent_projects.len()
+        );
+    }
+
+    /// Opens a project from the given path.
+    ///
+    /// This loads the project descriptor, sets up the project state, updates
+    /// recent projects, and loads the default scene if one is configured.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the project root directory (containing vibe.project.toml)
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` if the project was loaded successfully, or an error if loading failed.
+    pub fn open_project(&mut self, path: &Path) -> Result<(), ProjectError> {
+        log::info!("Opening project at: {}", path.display());
+
+        // Load the project
+        let project = ProjectState::load(path)?;
+        let project_name = project.name().to_string();
+
+        // Update recent projects
+        self.recent_projects
+            .add_project(project_name.clone(), path.to_path_buf());
+        self.save_recent_projects();
+
+        // Update preferences with last project path
+        self.preferences.project.last_project_path = Some(path.to_path_buf());
+        if let Err(e) = self.preferences.save() {
+            log::warn!("Failed to save preferences after opening project: {e}");
+        }
+
+        // Check for a default scene to load
+        let default_scene_path = project.default_scene_path();
+
+        // Store the project state
+        self.current_project = Some(project);
+
+        // Update the window title to show project name
+        self.update_window_title();
+
+        // Log to console
+        self.log_to_console(LogLevel::Info, &format!("Opened project: {project_name}"));
+
+        // Load the default scene if one is configured and exists
+        if let Some(scene_path) = default_scene_path {
+            if scene_path.exists() {
+                let scene_path_str = scene_path.to_string_lossy().to_string();
+                if let Err(e) = self.state.open_scene(&scene_path_str) {
+                    log::warn!("Failed to load default scene: {e}");
+                    self.log_to_console(
+                        LogLevel::Warn,
+                        &format!("Could not load default scene: {e}"),
+                    );
+                } else {
+                    log::info!("Loaded default scene: {scene_path_str}");
+                    self.sync_hierarchy_tree();
+                    self.sync_inspector_panel();
+                }
+            } else {
+                log::debug!("Default scene not found at: {}", scene_path.display());
+            }
+        }
+
+        // Update window title again (now includes scene name if loaded)
+        self.update_window_title();
+
+        Ok(())
+    }
+
+    /// Handles project browser dialog events and results.
+    ///
+    /// This should be called each frame to process dialog events and take
+    /// appropriate action when the user makes a selection.
+    pub(crate) fn handle_project_browser_events(&mut self) {
+        // Take result if dialog has one
+        let result = self.project_browser.take_result();
+
+        match result {
+            Some(ProjectBrowserResult::OpenProject(path)) => {
+                log::info!("Project browser: opening project at {}", path.display());
+                if let Err(e) = self.open_project(&path) {
+                    log::error!("Failed to open project: {e}");
+                    self.log_to_console(LogLevel::Error, &format!("Failed to open project: {e}"));
+                }
+            }
+            Some(ProjectBrowserResult::CreateNew) => {
+                log::info!("Project browser: create new project requested");
+                // Hide project browser and show create project dialog
+                self.project_browser.hide();
+                self.show_create_project_dialog();
+            }
+            Some(ProjectBrowserResult::BrowseForProject) => {
+                log::info!("Project browser: browse for project requested");
+                // Hide the browser and show a file dialog to select a project folder
+                self.project_browser.hide();
+                self.browse_for_project();
+            }
+            Some(ProjectBrowserResult::Cancelled) => {
+                log::debug!("Project browser cancelled");
+            }
+            None => {
+                // No result yet
+            }
+        }
+    }
+
+    /// Handles project browser events for keyboard/mouse input.
+    ///
+    /// Returns true if the event was consumed by the project browser.
+    pub(crate) fn handle_project_browser_event(&mut self, event: &vibe_ui::event::UiEvent) -> bool {
+        if !self.project_browser.is_visible() {
+            return false;
+        }
+
+        let screen_size = self.ui.size();
+        let theme = self.ui.theme().clone();
+        self.project_browser
+            .handle_event(event, screen_size, &theme)
+    }
+
+    /// Draws the project browser dialog overlay.
+    pub(crate) fn draw_project_browser_dialog(&mut self) {
+        use vibe_ui::draw::DrawContext;
+
+        if !self.project_browser.is_visible() {
+            return;
+        }
+
+        let theme = self.ui.theme().clone();
+        let screen_size = self.ui.size();
+        let mut ctx = DrawContext::new(&mut self.overlay_draw_list, &theme);
+        self.project_browser.draw_overlay(&mut ctx, screen_size);
+    }
+
+    /// Opens a file dialog to browse for a project folder.
+    fn browse_for_project(&mut self) {
+        // Use rfd for native file dialog
+        if let Some(folder) = rfd::FileDialog::new()
+            .set_title("Select Project Folder")
+            .pick_folder()
+        {
+            log::info!("Selected folder: {}", folder.display());
+            if let Err(e) = self.open_project(&folder) {
+                log::error!("Failed to open project from folder: {e}");
+                self.log_to_console(LogLevel::Error, &format!("Failed to open project: {e}"));
+            }
+        } else {
+            log::debug!("Browse for project cancelled");
+        }
+    }
+
+    /// Saves the recent projects list to disk.
+    fn save_recent_projects(&self) {
+        let config_dir = EditorPreferences::preferences_path()
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
+        let recent_projects_path = config_dir.join(&self.preferences.project.recent_projects_path);
+
+        if let Err(e) = self.recent_projects.save(&recent_projects_path) {
+            log::warn!("Failed to save recent projects: {e}");
+        }
+    }
+
+    /// Returns the currently loaded project, if any.
+    pub fn current_project(&self) -> Option<&ProjectState> {
+        self.current_project.as_ref()
+    }
+
+    /// Returns the project name, or None if no project is loaded.
+    pub fn project_name(&self) -> Option<&str> {
+        self.current_project.as_ref().map(ProjectState::name)
+    }
+
+    /// Checks if a project is currently loaded.
+    pub fn has_project(&self) -> bool {
+        self.current_project.is_some()
+    }
+
+    /// Checks if the project browser should be shown on startup.
+    ///
+    /// This is determined by:
+    /// 1. No project path passed via command line
+    /// 2. Auto-load last project is disabled OR no last project exists
+    pub fn should_show_project_browser_on_startup(&self) -> bool {
+        self.show_project_browser_on_startup
+    }
+
+    /// Handles startup logic - checks for auto-load or shows project browser.
+    ///
+    /// This should be called after the window and render state are initialized.
+    pub(crate) fn handle_startup(&mut self) {
+        // Check if we should auto-load the last project
+        if self.preferences.project.auto_load_last_project {
+            if let Some(last_project_path) = &self.preferences.project.last_project_path.clone() {
+                if last_project_path.exists() {
+                    log::info!("Auto-loading last project: {}", last_project_path.display());
+                    if let Err(e) = self.open_project(last_project_path) {
+                        log::warn!("Failed to auto-load last project: {e}");
+                        // Fall back to showing the project browser
+                        self.show_project_browser();
+                    }
+                    return;
+                }
+                log::info!("Last project no longer exists, showing browser");
+            }
+        }
+
+        // Show project browser if we should
+        if self.show_project_browser_on_startup {
+            self.show_project_browser();
+        }
+    }
+
+    /// Returns true if the project browser dialog is currently visible.
+    pub fn is_project_browser_visible(&self) -> bool {
+        self.project_browser.is_visible()
+    }
+}

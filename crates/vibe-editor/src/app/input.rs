@@ -277,15 +277,36 @@ impl EditorApp {
         }
     }
 
-    /// Updates the window title based on scene name and dirty state.
+    /// Updates the window title based on project name, scene name, and dirty state.
+    ///
+    /// Title format:
+    /// - No project: "Vibe Editor"
+    /// - Project only: "Vibe Editor - [ProjectName]"
+    /// - Project + Scene: "Vibe Editor - [ProjectName] - [SceneName]*"
     pub(super) fn update_window_title(&self) {
         if let Some(window) = &self.window {
-            let title = if let Some(scene) = self.state.scene() {
-                let scene_name = &scene.name;
-                let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
-                format!("Vibe Editor - {}{}", scene_name, dirty_marker)
-            } else {
-                "Vibe Editor".to_string()
+            let title = match (self.current_project.as_ref(), self.state.scene()) {
+                // Project and scene loaded
+                (Some(project), Some(scene)) => {
+                    let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
+                    format!(
+                        "Vibe Editor - {} - {}{}",
+                        project.name(),
+                        scene.name,
+                        dirty_marker
+                    )
+                }
+                // Only project loaded (no scene)
+                (Some(project), None) => {
+                    format!("Vibe Editor - {}", project.name())
+                }
+                // Only scene loaded (no project - legacy mode)
+                (None, Some(scene)) => {
+                    let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
+                    format!("Vibe Editor - {}{}", scene.name, dirty_marker)
+                }
+                // Nothing loaded
+                (None, None) => "Vibe Editor".to_string(),
             };
             window.set_title(&title);
         }

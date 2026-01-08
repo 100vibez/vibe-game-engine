@@ -187,6 +187,31 @@ pub enum ThemePreference {
     System,
 }
 
+/// Project-related preferences.
+///
+/// These preferences control how the editor handles project loading and tracking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectPreferences {
+    /// Path to the last opened project (for auto-load feature).
+    pub last_project_path: Option<PathBuf>,
+
+    /// Whether to automatically load the last opened project on startup.
+    pub auto_load_last_project: bool,
+
+    /// Path to store recent projects list.
+    pub recent_projects_path: PathBuf,
+}
+
+impl Default for ProjectPreferences {
+    fn default() -> Self {
+        Self {
+            last_project_path: None,
+            auto_load_last_project: false,
+            recent_projects_path: PathBuf::from("recent_projects.json"),
+        }
+    }
+}
+
 /// Editor preferences that persist between sessions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EditorPreferences {
@@ -212,7 +237,8 @@ pub struct EditorPreferences {
     #[serde(default)]
     pub recent_files: RecentFilesManager,
 
-    /// Path to the last opened project.
+    /// Path to the last opened project (legacy field, use `project.last_project_path` instead).
+    #[serde(default)]
     pub last_project_path: Option<PathBuf>,
 
     /// Whether to show the viewport grid.
@@ -234,6 +260,10 @@ pub struct EditorPreferences {
     /// Current layout preset name (if using a preset).
     #[serde(default)]
     pub layout_preset: Option<LayoutPreset>,
+
+    /// Project-related preferences.
+    #[serde(default)]
+    pub project: ProjectPreferences,
 }
 
 impl Default for EditorPreferences {
@@ -253,6 +283,7 @@ impl Default for EditorPreferences {
             auto_save_interval_secs: 300, // 5 minutes
             dock_layout: None,
             layout_preset: Some(LayoutPreset::Standard),
+            project: ProjectPreferences::default(),
         }
     }
 }

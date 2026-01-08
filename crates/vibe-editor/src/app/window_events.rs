@@ -50,6 +50,9 @@ impl ApplicationHandler for EditorApp {
         self.init_render_state(window);
 
         log::info!("Editor window created");
+
+        // Handle startup (auto-load project or show project browser)
+        self.handle_startup();
     }
 
     fn window_event(
@@ -156,7 +159,9 @@ impl EditorApp {
         };
 
         // Handle dialog events first (dialogs are modal)
-        if self.handle_create_project_event(&event) {
+        if self.handle_project_browser_event(&event) {
+            // Event consumed by Project Browser dialog
+        } else if self.handle_create_project_event(&event) {
             // Event consumed by Create Project dialog
         } else if !self.handle_dialog_event(&event) {
             // Forward to context menu for submenu hover effects
@@ -250,7 +255,9 @@ impl EditorApp {
         };
 
         // Handle dialog events first (dialogs are modal and block everything)
-        if self.handle_create_project_event(&event) {
+        if self.handle_project_browser_event(&event) {
+            // Event consumed by Project Browser dialog - skip all other handling
+        } else if self.handle_create_project_event(&event) {
             // Event consumed by Create Project dialog - skip all other handling
         } else if self.handle_dialog_event(&event) {
             // Event consumed by dialog - skip all other handling
@@ -444,7 +451,9 @@ impl EditorApp {
         };
 
         // Handle dialog events first (dialogs are modal)
-        if self.handle_create_project_event(&ui_event) {
+        if self.handle_project_browser_event(&ui_event) {
+            // Event consumed by Project Browser dialog
+        } else if self.handle_create_project_event(&ui_event) {
             // Event consumed by Create Project dialog
         } else if !self.handle_dialog_event(&ui_event) {
             self.ui.handle_event(&ui_event);
@@ -456,7 +465,9 @@ impl EditorApp {
                 for c in text.chars() {
                     let char_event = UiEvent::CharInput { char: c };
                     // Route to dialogs first
-                    if self.handle_create_project_event(&char_event) {
+                    if self.handle_project_browser_event(&char_event) {
+                        // Consumed by Project Browser dialog
+                    } else if self.handle_create_project_event(&char_event) {
                         // Consumed by Create Project dialog
                     } else if !self.handle_dialog_event(&char_event) {
                         self.ui.handle_event(&char_event);
