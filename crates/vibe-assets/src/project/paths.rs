@@ -3,6 +3,20 @@
 //! This module provides resolved path structures for working with project
 //! directories, including content roots, configuration directories, and
 //! generated asset cache directories.
+//!
+//! # Examples
+//!
+//! ```
+//! use std::path::Path;
+//! use vibe_assets::project::{ProjectPathsConfig, ResolvedPaths};
+//!
+//! let config = ProjectPathsConfig::default();
+//! let resolved = ResolvedPaths::from_project(Path::new("/my/project"), &config);
+//!
+//! // Access resolved paths
+//! assert_eq!(resolved.project_root, Path::new("/my/project"));
+//! assert_eq!(resolved.cache_dir, Path::new("/my/project/.vibe/Cache"));
+//! ```
 
 use super::ProjectPathsConfig;
 use serde::{Deserialize, Serialize};
@@ -13,6 +27,28 @@ use std::path::{Path, PathBuf};
 /// This struct contains all the resolved absolute paths needed for
 /// working with a Vibe project. It is computed from a `ProjectPathsConfig`
 /// and a project root directory.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::Path;
+/// use vibe_assets::project::{ProjectPathsConfig, ResolvedPaths};
+///
+/// let config = ProjectPathsConfig {
+///     content_roots: vec!["Content".to_string(), "DLC".to_string()],
+///     ..Default::default()
+/// };
+///
+/// let resolved = ResolvedPaths::from_project(Path::new("/game"), &config);
+///
+/// // Content directories
+/// assert_eq!(resolved.content_dirs.len(), 2);
+/// assert_eq!(resolved.primary_content_dir(), Some(&Path::new("/game/Content").to_path_buf()));
+///
+/// // Generated directories under .vibe/
+/// assert_eq!(resolved.asset_db_dir, Path::new("/game/.vibe/AssetDb"));
+/// assert_eq!(resolved.cooked_platform_dir("windows"), Path::new("/game/.vibe/Cooked/windows"));
+/// ```
 #[derive(Debug, Clone)]
 pub struct ResolvedPaths {
     /// The root directory of the project.

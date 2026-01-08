@@ -1,4 +1,7 @@
 //! Error types for pack file operations.
+//!
+//! This module defines [`PackError`], which encompasses all errors that can occur
+//! when reading or writing pack and index files.
 
 use crate::AssetGuid;
 use thiserror::Error;

@@ -1,7 +1,9 @@
 //! Asset store combining pack and index for runtime asset loading.
 //!
 //! This module provides the [`AssetStore`] struct which combines a pack file
-//! and its index for efficient asset loading at runtime.
+//! and its index for efficient asset loading at runtime. It validates that
+//! the pack and index files match and provides a high-level API for loading
+//! assets by GUID.
 
 use std::fs::File;
 use std::io::{Read, Seek};
@@ -15,18 +17,42 @@ use crate::AssetGuid;
 ///
 /// The `AssetStore` provides a high-level interface for loading assets
 /// by GUID, handling the coordination between the index lookup and
-/// pack file reading.
+/// pack file reading. It validates that the pack and index match on open.
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
+/// use std::io::Cursor;
 /// use vibe_assets::store::AssetStore;
+/// use vibe_assets::index::IndexWriter;
+/// use vibe_assets::pack::{PackWriter, CompressionCodec};
+/// use vibe_assets::AssetTypeId;
 /// use vibe_assets::AssetGuid;
 ///
-/// let store = AssetStore::open_files("assets.pack", "assets.idx")?;
+/// // Create a pack file
+/// let build_id = [1u8; 16];
+/// let mut pack_buffer = Cursor::new(Vec::new());
+/// let mut pack_writer = PackWriter::new(&mut pack_buffer, build_id).unwrap();
 ///
-/// let guid = AssetGuid::from_bytes([1u8; 16]);
-/// let data = store.load_raw(&guid)?;
+/// let guid = AssetGuid::from_bytes([2u8; 16]);
+/// let data = b"hello world";
+/// let offset = pack_writer.write_chunk(0, data, CompressionCodec::None).unwrap();
+///
+/// // Create the index
+/// let mut index_writer = IndexWriter::new(build_id);
+/// index_writer.add(guid, AssetTypeId::Unknown, offset, data.len() as u32, data.len() as u32, CompressionCodec::None);
+///
+/// let mut index_buffer = Cursor::new(Vec::new());
+/// let index_hash = index_writer.write(&mut index_buffer).unwrap();
+/// pack_writer.finalize(index_hash).unwrap();
+///
+/// // Open the store and load assets
+/// pack_buffer.set_position(0);
+/// let index_data = index_buffer.into_inner();
+/// let mut store = AssetStore::open(pack_buffer, &index_data).unwrap();
+///
+/// let loaded = store.load_raw(&guid).unwrap();
+/// assert_eq!(loaded, data);
 /// ```
 pub struct AssetStore<R: Read + Seek> {
     pack: PackReader<R>,
@@ -94,7 +120,7 @@ impl<R: Read + Seek> AssetStore<R> {
         let entry = self
             .index
             .get(guid)
-            .ok_or_else(|| PackError::AssetNotFound(*guid))?;
+            .ok_or(PackError::AssetNotFound(*guid))?;
 
         self.pack.read_chunk(entry.offset)
     }
@@ -181,6 +207,7 @@ impl AssetStore<File> {
 }
 
 #[cfg(test)]
+#[allow(clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
     use crate::index::IndexWriter;
@@ -360,9 +387,7 @@ mod tests {
         let pack_writer =
             PackWriter::new(&mut pack_buffer, build_id).expect("should create pack writer");
         // Finalize with wrong hash
-        pack_writer
-            .finalize(0xDEAD_BEEF)
-            .expect("should finalize");
+        pack_writer.finalize(0xDEAD_BEEF).expect("should finalize");
 
         // Create index
         let index_writer = IndexWriter::new(build_id);

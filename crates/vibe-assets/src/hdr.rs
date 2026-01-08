@@ -115,6 +115,11 @@ impl HdrImage {
     /// Interpolated (R, G, B) float values.
     #[must_use]
     #[allow(clippy::many_single_char_names)]
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
     pub fn sample(&self, u: f32, v: f32) -> (f32, f32, f32) {
         // Clamp UV to valid range
         let u = u.clamp(0.0, 1.0);
@@ -185,7 +190,7 @@ impl HdrLoader {
 
         // Load the image using image crate
         let img = ImageReader::open(path.as_ref())
-            .map_err(|e| HdrError::IoError(e.into()))?
+            .map_err(HdrError::IoError)?
             .decode()
             .map_err(|e| HdrError::DecodeError(e.to_string()))?;
 

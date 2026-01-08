@@ -1,4 +1,27 @@
 //! Persistent asset identifier using 128-bit UUIDs.
+//!
+//! This module provides [`AssetGuid`], a stable identifier for assets that persists
+//! across builds and sessions. Unlike runtime asset IDs, GUIDs are stored in .vmeta
+//! files and pack indexes.
+//!
+//! # Examples
+//!
+//! ```
+//! use vibe_assets::AssetGuid;
+//!
+//! // Generate a new random GUID
+//! let guid = AssetGuid::new();
+//! assert!(!guid.is_zero());
+//!
+//! // Create from raw bytes
+//! let guid = AssetGuid::from_bytes([0xAB; 16]);
+//!
+//! // Parse from string
+//! let guid: AssetGuid = "550e8400-e29b-41d4-a716-446655440000".parse().unwrap();
+//!
+//! // Display as UUID string
+//! println!("{}", guid);
+//! ```
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cmp::Ordering;
@@ -13,6 +36,28 @@ use uuid::Uuid;
 ///
 /// When serialized (JSON, TOML, etc.), it uses the standard UUID string format:
 /// `"9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1"`.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::AssetGuid;
+/// use std::collections::HashSet;
+///
+/// // Create a new random GUID
+/// let guid1 = AssetGuid::new();
+/// let guid2 = AssetGuid::new();
+/// assert_ne!(guid1, guid2);
+///
+/// // Use as map key
+/// let mut set = HashSet::new();
+/// set.insert(guid1);
+/// assert!(set.contains(&guid1));
+///
+/// // Serialize/deserialize
+/// let json = serde_json::to_string(&guid1).unwrap();
+/// let restored: AssetGuid = serde_json::from_str(&json).unwrap();
+/// assert_eq!(guid1, restored);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct AssetGuid([u8; 16]);

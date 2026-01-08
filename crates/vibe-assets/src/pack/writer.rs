@@ -17,19 +17,24 @@ use super::{ChunkHeader, CompressionCodec, PackError, PackHeader, DEFAULT_ALIGNM
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
 /// use std::io::Cursor;
 /// use vibe_assets::pack::{PackWriter, CompressionCodec};
 ///
 /// let build_id = [1u8; 16];
 /// let mut buffer = Cursor::new(Vec::new());
-/// let mut writer = PackWriter::new(&mut buffer, build_id)?;
+/// let mut writer = PackWriter::new(&mut buffer, build_id).unwrap();
 ///
-/// // Write a chunk
-/// let offset = writer.write_chunk(1, b"hello world", CompressionCodec::None)?;
+/// // Write an uncompressed chunk
+/// let offset1 = writer.write_chunk(1, b"hello", CompressionCodec::None).unwrap();
 ///
-/// // Finalize with an index hash
-/// writer.finalize(0x12345678)?;
+/// // Write a compressed chunk
+/// let offset2 = writer.write_chunk(2, b"world world world", CompressionCodec::Zstd).unwrap();
+///
+/// assert_eq!(writer.chunks_written(), 2);
+///
+/// // Finalize with an index hash (computed from index file)
+/// writer.finalize(0x12345678).unwrap();
 /// ```
 pub struct PackWriter<W: Write + Seek> {
     writer: W,
@@ -224,6 +229,11 @@ impl<W: Write + Seek> PackWriter<W> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::drop_non_drop,
+    clippy::cast_possible_truncation,
+    clippy::cast_lossless
+)]
 mod tests {
     use super::*;
     use bytemuck::from_bytes;

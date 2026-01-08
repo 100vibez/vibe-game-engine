@@ -31,8 +31,24 @@ pub enum CodecError {
 ///
 /// Each codec has different trade-offs:
 /// - `None`: No compression, fastest but no size reduction
-/// - `Zstd`: Good compression ratio, moderate speed
+/// - `Zstd`: Good compression ratio, moderate speed (best for assets)
 /// - `Lz4`: Fast compression/decompression, moderate compression ratio
+///
+/// # Example
+///
+/// ```
+/// use vibe_assets::pack::CompressionCodec;
+///
+/// let data = b"hello world hello world hello world";
+///
+/// // Compress with Zstd
+/// let compressed = CompressionCodec::Zstd.compress(data).unwrap();
+/// assert!(compressed.len() < data.len());
+///
+/// // Decompress
+/// let decompressed = CompressionCodec::Zstd.decompress(&compressed, data.len()).unwrap();
+/// assert_eq!(decompressed, data);
+/// ```
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum CompressionCodec {
@@ -52,9 +68,9 @@ impl CompressionCodec {
     ///
     /// * `data` - The data to compress.
     ///
-    /// # Returns
+    /// # Errors
     ///
-    /// The compressed data, or an error if compression fails.
+    /// Returns [`CodecError::CompressionFailed`] if the underlying codec fails.
     pub fn compress(&self, data: &[u8]) -> Result<Vec<u8>, CodecError> {
         match self {
             CompressionCodec::None => Ok(data.to_vec()),
@@ -75,9 +91,9 @@ impl CompressionCodec {
     /// * `data` - The data to compress.
     /// * `level` - The compression level (codec-dependent).
     ///
-    /// # Returns
+    /// # Errors
     ///
-    /// The compressed data, or an error if compression fails.
+    /// Returns [`CodecError::CompressionFailed`] if the underlying codec fails.
     pub fn compress_with_level(&self, data: &[u8], level: i32) -> Result<Vec<u8>, CodecError> {
         match self {
             CompressionCodec::None => Ok(data.to_vec()),
@@ -98,9 +114,11 @@ impl CompressionCodec {
     /// * `data` - The compressed data.
     /// * `expected_size` - The expected size of the decompressed data.
     ///
-    /// # Returns
+    /// # Errors
     ///
-    /// The decompressed data, or an error if decompression fails or size doesn't match.
+    /// Returns an error if:
+    /// - [`CodecError::DecompressionFailed`]: The underlying codec fails
+    /// - [`CodecError::SizeMismatch`]: Decompressed size doesn't match `expected_size`
     pub fn decompress(&self, data: &[u8], expected_size: usize) -> Result<Vec<u8>, CodecError> {
         let decompressed = match self {
             CompressionCodec::None => data.to_vec(),

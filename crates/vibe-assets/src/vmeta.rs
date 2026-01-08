@@ -7,7 +7,7 @@
 //!
 //! The `.vmeta` file uses TOML format for human readability and VCS friendliness.
 //!
-//! # Example
+//! # File Format
 //!
 //! ```toml
 //! schema_version = 1
@@ -20,6 +20,50 @@
 //! srgb = true
 //! generate_mips = true
 //! compression = "bc7"
+//! ```
+//!
+//! # Examples
+//!
+//! Creating and serializing `VMeta`:
+//!
+//! ```
+//! use vibe_assets::{VMeta, AssetGuid, AssetTypeId, ImportSettings};
+//!
+//! // Create VMeta with a generated GUID
+//! let mut vmeta = VMeta::generate("textures/brick.png", AssetTypeId::Texture2D);
+//!
+//! // Configure import settings
+//! vmeta.import = ImportSettings::texture();
+//!
+//! // Serialize to TOML
+//! let toml = vmeta.to_toml().expect("serialization should succeed");
+//! assert!(toml.contains("texture2d"));
+//! ```
+//!
+//! Parsing from TOML:
+//!
+//! ```
+//! use vibe_assets::{VMeta, AssetTypeId};
+//!
+//! let toml = r#"
+//! schema_version = 1
+//! guid = "550e8400-e29b-41d4-a716-446655440000"
+//! source_path = "models/hero.glb"
+//! type = "mesh"
+//! "#;
+//!
+//! let vmeta = VMeta::from_toml(toml).expect("parsing should succeed");
+//! assert_eq!(vmeta.source_path, "models/hero.glb");
+//! assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::Mesh);
+//! ```
+//!
+//! Using the `vmeta_path_for` helper:
+//!
+//! ```
+//! use vibe_assets::vmeta_path_for;
+//!
+//! let vmeta_path = vmeta_path_for("Content/Textures/wood.png");
+//! assert_eq!(vmeta_path.to_str().unwrap(), "Content/Textures/wood.png.vmeta");
 //! ```
 
 use std::fs;
@@ -89,6 +133,25 @@ pub enum VMetaError {
 }
 
 /// Asset metadata stored in a .vmeta sidecar file.
+///
+/// `VMeta` files are created alongside source assets to track their stable GUID
+/// and import settings. The GUID persists across renames and moves, enabling
+/// stable references between assets.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::{VMeta, AssetGuid, AssetTypeId};
+///
+/// // Create with explicit GUID
+/// let guid = AssetGuid::new();
+/// let vmeta = VMeta::new(guid, "textures/wood.png", AssetTypeId::Texture2D);
+/// assert_eq!(vmeta.guid, guid);
+///
+/// // Create with auto-generated GUID
+/// let vmeta = VMeta::generate("models/hero.glb", AssetTypeId::Mesh);
+/// assert!(!vmeta.guid.is_zero());
+/// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VMeta {
     /// Schema version for migration support.
@@ -110,7 +173,7 @@ pub struct VMeta {
 }
 
 impl VMeta {
-    /// Create a new VMeta with default import settings using AssetTypeId.
+    /// Create a new `VMeta` with default import settings using `AssetTypeId`.
     #[must_use]
     pub fn new(
         guid: AssetGuid,
@@ -126,7 +189,7 @@ impl VMeta {
         }
     }
 
-    /// Create a new VMeta from AssetType (less precise).
+    /// Create a new `VMeta` from `AssetType` (less precise).
     #[must_use]
     pub fn from_asset_type(
         guid: AssetGuid,
@@ -136,19 +199,19 @@ impl VMeta {
         Self::new(guid, source_path, AssetTypeId::from(asset_type))
     }
 
-    /// Create a new VMeta with a generated GUID.
+    /// Create a new `VMeta` with a generated GUID.
     #[must_use]
     pub fn generate(source_path: impl Into<String>, asset_type_id: AssetTypeId) -> Self {
         Self::new(AssetGuid::new(), source_path, asset_type_id)
     }
 
-    /// Create a new VMeta with a generated GUID from AssetType.
+    /// Create a new `VMeta` with a generated GUID from `AssetType`.
     #[must_use]
     pub fn generate_from_asset_type(source_path: impl Into<String>, asset_type: AssetType) -> Self {
         Self::from_asset_type(AssetGuid::new(), source_path, asset_type)
     }
 
-    /// Load a VMeta from a file.
+    /// Load a `VMeta` from a file.
     ///
     /// # Errors
     ///
@@ -180,7 +243,7 @@ impl VMeta {
         Ok(vmeta)
     }
 
-    /// Save this VMeta to a file.
+    /// Save this `VMeta` to a file.
     ///
     /// # Errors
     ///
@@ -197,7 +260,7 @@ impl VMeta {
         Ok(())
     }
 
-    /// Serialize this VMeta to a TOML string.
+    /// Serialize this `VMeta` to a TOML string.
     ///
     /// # Errors
     ///
@@ -206,7 +269,7 @@ impl VMeta {
         Ok(toml::to_string_pretty(self)?)
     }
 
-    /// Parse a VMeta from a TOML string.
+    /// Parse a `VMeta` from a TOML string.
     ///
     /// # Errors
     ///
@@ -244,6 +307,25 @@ impl VMeta {
 ///
 /// This struct contains settings that control how an asset is imported
 /// and processed. Different asset types use different subsets of these settings.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::ImportSettings;
+///
+/// // Use preset for textures
+/// let tex_settings = ImportSettings::texture();
+/// assert_eq!(tex_settings.srgb, Some(true));
+/// assert_eq!(tex_settings.generate_mips, Some(true));
+///
+/// // Use preset for meshes
+/// let mesh_settings = ImportSettings::mesh();
+/// assert_eq!(mesh_settings.generate_lods, Some(true));
+///
+/// // Use preset for audio
+/// let audio_settings = ImportSettings::audio();
+/// assert_eq!(audio_settings.sample_rate, Some(44100));
+/// ```
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ImportSettings {
     /// Importer to use (e.g., "texture", "mesh", "audio", "scene").
@@ -371,7 +453,7 @@ pub fn vmeta_exists(asset_path: impl AsRef<Path>) -> bool {
     vmeta_path_for(asset_path).exists()
 }
 
-/// Load or create a VMeta for an asset.
+/// Load or create a `VMeta` for an asset.
 ///
 /// If a .vmeta file exists, it is loaded. Otherwise, a new one is created
 /// with a generated GUID and saved to disk.
@@ -396,7 +478,7 @@ pub fn load_or_create_vmeta(
     }
 }
 
-/// Load or create a VMeta using AssetType (less precise).
+/// Load or create a `VMeta` using `AssetType` (less precise).
 ///
 /// # Errors
 ///
@@ -408,7 +490,7 @@ pub fn load_or_create_vmeta_from_asset_type(
     load_or_create_vmeta(asset_path, AssetTypeId::from(asset_type))
 }
 
-/// Convert an AssetTypeId to its string representation for .vmeta files.
+/// Convert an `AssetTypeId` to its string representation for .vmeta files.
 fn asset_type_id_to_string(asset_type_id: AssetTypeId) -> String {
     match asset_type_id {
         AssetTypeId::Texture2D => "texture2d",
@@ -426,7 +508,7 @@ fn asset_type_id_to_string(asset_type_id: AssetTypeId) -> String {
     .to_string()
 }
 
-/// Parse an asset type string from a .vmeta file to AssetTypeId.
+/// Parse an asset type string from a .vmeta file to `AssetTypeId`.
 fn string_to_asset_type_id(s: &str) -> AssetTypeId {
     match s.to_lowercase().as_str() {
         "texture2d" | "texture" => AssetTypeId::Texture2D,

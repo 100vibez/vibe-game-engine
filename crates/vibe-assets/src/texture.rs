@@ -96,8 +96,10 @@ impl Texture {
     /// dimensions and format.
     fn calculate_data_size(width: u32, height: u32, format: TextureFormat) -> usize {
         let bytes_per_pixel = match format {
-            TextureFormat::Rgba8 | TextureFormat::Rgba8Srgb => 4,
-            TextureFormat::Bgra8 | TextureFormat::Bgra8Srgb => 4,
+            TextureFormat::Rgba8
+            | TextureFormat::Rgba8Srgb
+            | TextureFormat::Bgra8
+            | TextureFormat::Bgra8Srgb => 4,
             TextureFormat::R8 => 1,
             TextureFormat::Rg8 => 2,
         };
@@ -210,14 +212,14 @@ mod tests {
         assert_eq!(rgba_srgb_texture.format(), TextureFormat::Rgba8Srgb);
 
         // Test R8 (1 byte per pixel)
-        let r8_data = vec![0; 1 * 2 * 2];
-        let r8_texture = Texture::new(2, 2, TextureFormat::R8, r8_data);
-        assert_eq!(r8_texture.format(), TextureFormat::R8);
+        let single_channel_data = vec![0; 2 * 2];
+        let single_channel_texture = Texture::new(2, 2, TextureFormat::R8, single_channel_data);
+        assert_eq!(single_channel_texture.format(), TextureFormat::R8);
 
         // Test Rg8 (2 bytes per pixel)
-        let rg8_data = vec![0; 2 * 2 * 2];
-        let rg8_texture = Texture::new(2, 2, TextureFormat::Rg8, rg8_data);
-        assert_eq!(rg8_texture.format(), TextureFormat::Rg8);
+        let dual_channel_data = vec![0; 2 * 2 * 2];
+        let dual_channel_texture = Texture::new(2, 2, TextureFormat::Rg8, dual_channel_data);
+        assert_eq!(dual_channel_texture.format(), TextureFormat::Rg8);
     }
 
     #[test]

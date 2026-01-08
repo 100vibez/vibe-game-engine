@@ -1,4 +1,8 @@
 //! Project descriptor for parsing `vibe.project.toml` files.
+//!
+//! This module provides types for reading and writing Vibe project configuration
+//! files. The [`ProjectDescriptor`] is the root type representing all project
+//! settings.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -37,6 +41,43 @@ pub enum ProjectError {
 }
 
 /// The root project descriptor, representing the contents of `vibe.project.toml`.
+///
+/// This struct represents the full configuration of a Vibe project, including
+/// project metadata, engine requirements, directory paths, and platform targets.
+///
+/// # Examples
+///
+/// Creating a new project:
+///
+/// ```
+/// use vibe_assets::project::ProjectDescriptor;
+///
+/// let project = ProjectDescriptor::new("My Awesome Game");
+/// assert_eq!(project.project.name, "My Awesome Game");
+/// assert_eq!(project.project.version, "0.1.0");
+/// ```
+///
+/// Loading from a file:
+///
+/// ```no_run
+/// use std::path::Path;
+/// use vibe_assets::project::ProjectDescriptor;
+///
+/// let descriptor = ProjectDescriptor::load(Path::new("vibe.project.toml"))
+///     .expect("should load project file");
+/// println!("Project: {}", descriptor.project.name);
+/// ```
+///
+/// Finding project in directory tree:
+///
+/// ```no_run
+/// use std::path::Path;
+/// use vibe_assets::project::ProjectDescriptor;
+///
+/// // Searches current dir and parents for vibe.project.toml
+/// let (path, descriptor) = ProjectDescriptor::find_in_directory(Path::new("."))
+///     .expect("should find project");
+/// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectDescriptor {
     /// Schema version for forward compatibility.

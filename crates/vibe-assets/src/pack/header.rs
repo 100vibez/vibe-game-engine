@@ -1,4 +1,8 @@
 //! Pack and chunk header definitions.
+//!
+//! This module defines the binary header structures used in pack files.
+//! Both [`PackHeader`] and [`ChunkHeader`] implement [`bytemuck::Pod`] for
+//! zero-copy serialization.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -20,9 +24,32 @@ pub const CHUNK_VERSION: u16 = 1;
 /// Pack file header.
 ///
 /// This header appears at the start of every pack file and contains
-/// metadata about the pack contents.
+/// metadata about the pack contents. It includes a build ID for matching
+/// with index files and a hash for validating index integrity.
 ///
-/// Size: exactly 64 bytes.
+/// # Layout
+///
+/// The header is exactly 64 bytes with the following fields:
+/// - `magic`: 8 bytes - "VIBEPACK"
+/// - `version`: 4 bytes - format version (currently 1)
+/// - `header_size`: 4 bytes - size of this header
+/// - `flags`: 4 bytes - reserved flags
+/// - `default_alignment`: 4 bytes - chunk alignment (default 64)
+/// - `build_id`: 16 bytes - UUID matching the index
+/// - `index_hash`: 8 bytes - xxhash64 of index data
+/// - `reserved`: 16 bytes - reserved for future use
+///
+/// # Example
+///
+/// ```
+/// use vibe_assets::pack::PackHeader;
+///
+/// let build_id = [1u8; 16];
+/// let header = PackHeader::new(build_id);
+///
+/// assert!(header.validate());
+/// assert_eq!(header.build_id, build_id);
+/// ```
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct PackHeader {
@@ -50,6 +77,7 @@ impl PackHeader {
 
     /// Create a new pack header with default values.
     #[must_use]
+    #[allow(clippy::cast_possible_truncation)]
     pub fn new(build_id: [u8; 16]) -> Self {
         Self {
             magic: PACK_MAGIC,
@@ -85,9 +113,33 @@ impl Default for PackHeader {
 /// Chunk header.
 ///
 /// Each chunk in a pack file is preceded by this header, which describes
-/// the chunk's type, encoding, and size.
+/// the chunk's type, compression, and size. The header enables random access
+/// and validation of individual chunks.
 ///
-/// Size: exactly 32 bytes.
+/// # Layout
+///
+/// The header is exactly 32 bytes with the following fields:
+/// - `magic`: 4 bytes - "CHNK"
+/// - `chunk_version`: 2 bytes - format version
+/// - `chunk_type`: 2 bytes - application-defined type ID
+/// - `codec`: 1 byte - compression codec (0=none, 1=zstd, 2=lz4)
+/// - `flags`: 1 byte - reserved flags
+/// - `header_size`: 2 bytes - size of this header
+/// - `payload_size`: 4 bytes - compressed size
+/// - `uncompressed_size`: 4 bytes - original size
+/// - `_padding`: 4 bytes - alignment padding
+/// - `content_hash`: 8 bytes - xxhash64 of uncompressed data
+///
+/// # Example
+///
+/// ```
+/// use vibe_assets::pack::ChunkHeader;
+///
+/// // Create an uncompressed chunk header
+/// let header = ChunkHeader::uncompressed(1, 1024);
+/// assert!(!header.is_compressed());
+/// assert_eq!(header.payload_size, header.uncompressed_size);
+/// ```
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ChunkHeader {
@@ -107,7 +159,8 @@ pub struct ChunkHeader {
     pub payload_size: u32,
     /// Original uncompressed size of the data.
     pub uncompressed_size: u32,
-    /// Padding for 8-byte alignment of content_hash.
+    /// Padding for 8-byte alignment of `content_hash`.
+    #[allow(clippy::pub_underscore_fields)]
     pub _padding: [u8; 4],
     /// Hash of the content for integrity verification.
     pub content_hash: u64,
@@ -119,6 +172,7 @@ impl ChunkHeader {
 
     /// Create a new chunk header with default values.
     #[must_use]
+    #[allow(clippy::cast_possible_truncation)]
     pub fn new(chunk_type: u16, payload_size: u32, uncompressed_size: u32) -> Self {
         Self {
             magic: CHUNK_MAGIC,
@@ -160,6 +214,7 @@ impl ChunkHeader {
 
     /// Get the compression ratio (1.0 = no compression).
     #[must_use]
+    #[allow(clippy::cast_precision_loss)]
     pub fn compression_ratio(&self) -> f32 {
         if self.uncompressed_size == 0 {
             1.0

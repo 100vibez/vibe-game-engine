@@ -181,7 +181,8 @@ impl GltfLoader {
         Self::parse_gltf(gltf, buffer_data)
     }
 
-    /// Parse a GLTF structure with buffer data into a GltfScene.
+    /// Parse a GLTF structure with buffer data into a `GltfScene`.
+    #[allow(clippy::needless_pass_by_value)]
     fn parse_gltf(
         gltf: gltf::Gltf,
         buffer_data: Vec<gltf::buffer::Data>,
@@ -219,7 +220,9 @@ impl GltfLoader {
                     .collect::<Vec<[f32; 3]>>();
 
                 // Read normals (optional)
-                let normals = reader.read_normals().map(|n| n.collect::<Vec<[f32; 3]>>());
+                let normals = reader
+                    .read_normals()
+                    .map(Iterator::collect::<Vec<[f32; 3]>>);
 
                 // Read UVs (optional)
                 let uvs = reader
@@ -332,6 +335,7 @@ impl GltfLoader {
 }
 
 /// Simple base64 decoder (basic implementation).
+#[allow(clippy::cast_possible_truncation)]
 fn base64_decode(input: &str) -> Result<Vec<u8>, GltfError> {
     const BASE64_CHARS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -364,6 +368,7 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, GltfError> {
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
 
