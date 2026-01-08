@@ -16,3 +16,19 @@ serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 urlencoding = "2.1"
+toml = "0.8"
+
+# Pack file support
+bytemuck = { workspace = true }
+xxhash-rust = { workspace = true }
+zstd = { workspace = true }
+lz4_flex = { workspace = true }
+bitflags = { workspace = true }
+memmap2 = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+default = []
+mmap = ["dep:memmap2"]

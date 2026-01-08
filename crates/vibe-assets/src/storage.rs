@@ -34,6 +34,33 @@ impl<T> Assets<T> {
         Handle::new(id)
     }
 
+    /// Inserts an asset with a specific ID and returns a handle to it.
+    ///
+    /// This is useful when loading assets from a pack file where the ID
+    /// is derived from the asset's GUID.
+    ///
+    /// The asset's load state is automatically set to `Loaded`.
+    pub fn insert_with_id(&mut self, id: AssetId, asset: T) -> Handle<T> {
+        self.assets.insert(id, asset);
+        self.load_states.insert(id, LoadState::Loaded);
+        Handle::new(id)
+    }
+
+    /// Gets an asset by its ID directly (without a handle).
+    pub fn get_by_id(&self, id: AssetId) -> Option<&T> {
+        self.assets.get(&id)
+    }
+
+    /// Gets a mutable reference to an asset by its ID directly.
+    pub fn get_mut_by_id(&mut self, id: AssetId) -> Option<&mut T> {
+        self.assets.get_mut(&id)
+    }
+
+    /// Checks if an asset with the given ID exists.
+    pub fn contains_id(&self, id: AssetId) -> bool {
+        self.assets.contains_key(&id)
+    }
+
     /// Gets a reference to an asset by its handle.
     pub fn get(&self, handle: &Handle<T>) -> Option<&T> {
         self.assets.get(&handle.id())
@@ -273,5 +300,64 @@ mod tests {
 
         assert_eq!(string_assets.get(&string_handle), Some(&"test".to_string()));
         assert_eq!(int_assets.get(&int_handle), Some(&42));
+    }
+
+    #[test]
+    fn assets_insert_with_id() {
+        let mut assets = Assets::new();
+        let id = AssetId::new(12345);
+        let handle = assets.insert_with_id(id, "test".to_string());
+
+        assert_eq!(handle.id(), id);
+        assert_eq!(assets.get(&handle), Some(&"test".to_string()));
+        assert_eq!(assets.load_state(&handle), LoadState::Loaded);
+    }
+
+    #[test]
+    fn assets_get_by_id() {
+        let mut assets = Assets::new();
+        let id = AssetId::new(99999);
+        assets.insert_with_id(id, 42);
+
+        assert_eq!(assets.get_by_id(id), Some(&42));
+        assert_eq!(assets.get_by_id(AssetId::new(1)), None);
+    }
+
+    #[test]
+    fn assets_get_mut_by_id() {
+        let mut assets = Assets::new();
+        let id = AssetId::new(11111);
+        assets.insert_with_id(id, 100);
+
+        if let Some(value) = assets.get_mut_by_id(id) {
+            *value = 200;
+        }
+
+        assert_eq!(assets.get_by_id(id), Some(&200));
+    }
+
+    #[test]
+    fn assets_contains_id() {
+        let mut assets = Assets::new();
+        let id = AssetId::new(55555);
+        assets.insert_with_id(id, "test".to_string());
+
+        assert!(assets.contains_id(id));
+        assert!(!assets.contains_id(AssetId::new(1)));
+    }
+
+    #[test]
+    fn assets_insert_with_guid_derived_id() {
+        use crate::guid::AssetGuid;
+
+        let mut assets = Assets::new();
+        let guid = AssetGuid::from_bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+        let id = AssetId::from_guid(&guid);
+        let handle = assets.insert_with_id(id, "asset from guid".to_string());
+
+        // Can retrieve using the same GUID-derived ID
+        let same_id = AssetId::from_guid(&guid);
+        assert_eq!(assets.get_by_id(same_id), Some(&"asset from guid".to_string()));
+        assert_eq!(assets.get(&handle), Some(&"asset from guid".to_string()));
     }
 }
