@@ -1,7 +1,5 @@
 //! Project Browser dialog - displays and allows selecting recent projects.
 
-#![allow(dead_code)]
-
 use std::path::PathBuf;
 use std::time::{Instant, SystemTime};
 

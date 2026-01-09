@@ -420,4 +420,100 @@ impl EditorApp {
     pub fn asset_registry_mut(&mut self) -> Option<&mut AssetRegistry> {
         self.asset_registry.as_mut()
     }
+
+    /// Saves the current project: all open scenes, project settings, and asset registry.
+    ///
+    /// This performs a complete project save:
+    /// 1. Saves all dirty scenes to their file paths (prompts Save As for unsaved scenes)
+    /// 2. Saves the project descriptor (vibe.project.toml)
+    /// 3. Saves the asset registry cache
+    pub fn save_project(&mut self) {
+        // Check if we have a project loaded
+        let Some(project) = &self.current_project else {
+            log::warn!("No project loaded to save");
+            self.log_to_console(LogLevel::Warn, "No project loaded to save");
+            return;
+        };
+
+        let project_name = project.name().to_string();
+        log::info!("Saving project: {}", project_name);
+
+        let mut saved_count = 0;
+        let mut unsaved_count = 0;
+
+        // Save all dirty scenes via SceneManager
+        let dirty_scene_indices: Vec<usize> = self
+            .scene_manager
+            .iter_enumerated()
+            .filter(|(_, s)| s.is_dirty())
+            .map(|(i, _)| i)
+            .collect();
+
+        for index in dirty_scene_indices {
+            if let Some(open_scene) = self.scene_manager.get_mut(index) {
+                if open_scene.path().is_some() {
+                    // Scene has a path - save it
+                    match open_scene.save() {
+                        Ok(()) => {
+                            let name = open_scene.display_name().to_string();
+                            log::info!("Saved scene: {}", name);
+                            saved_count += 1;
+                        }
+                        Err(e) => {
+                            let name = open_scene.display_name().to_string();
+                            log::error!("Failed to save scene {}: {}", name, e);
+                            self.log_to_console(
+                                LogLevel::Error,
+                                &format!("Failed to save scene {}: {}", name, e),
+                            );
+                        }
+                    }
+                } else {
+                    // Scene has no path - needs Save As
+                    let name = open_scene.display_name().to_string();
+                    log::info!("Scene '{}' has no path, skipping (use Save Scene As)", name);
+                    unsaved_count += 1;
+                }
+            }
+        }
+
+        // Save project descriptor
+        if let Some(project) = &self.current_project {
+            let toml_path = project.root.join("vibe.project.toml");
+            match project.descriptor.save(&toml_path) {
+                Ok(()) => {
+                    log::info!("Saved project descriptor: {}", toml_path.display());
+                }
+                Err(e) => {
+                    log::error!("Failed to save project descriptor: {}", e);
+                    self.log_to_console(
+                        LogLevel::Error,
+                        &format!("Failed to save project settings: {}", e),
+                    );
+                }
+            }
+        }
+
+        // Save asset registry
+        if let Err(e) = self.save_asset_registry() {
+            log::warn!("Failed to save asset registry: {}", e);
+        }
+
+        // Update window title (clears dirty indicators)
+        self.update_window_title();
+
+        // Refresh asset browser to show any newly saved scenes
+        self.refresh_asset_browser();
+
+        // Log summary
+        let mut msg = format!("Project '{}' saved", project_name);
+        if saved_count > 0 {
+            msg.push_str(&format!(", {} scenes saved", saved_count));
+        }
+        if unsaved_count > 0 {
+            msg.push_str(&format!(", {} scenes need Save As", unsaved_count));
+        }
+        log::info!("{}", msg);
+        self.log_to_console(LogLevel::Info, &msg);
+    }
 }

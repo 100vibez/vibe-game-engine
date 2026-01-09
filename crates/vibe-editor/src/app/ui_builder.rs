@@ -5,8 +5,6 @@
 //! - Widget creation and configuration
 //! - Theme application
 
-#![allow(dead_code)]
-
 use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
@@ -626,6 +624,11 @@ impl EditorApp {
                 "Open Project...",
                 format!("{}+Shift+O", cmd),
             ),
+            MenuItem::action_with_shortcut(
+                "file.save_project",
+                "Save Project",
+                format!("{}+Shift+P", cmd),
+            ),
             MenuItem::separator(),
             // Scene operations
             MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
@@ -766,6 +769,7 @@ impl EditorApp {
     }
 
     /// Syncs and saves the current layout (call on app close).
+    #[allow(dead_code)] // Will be called from window close handler in Phase 2
     pub(crate) fn save_current_layout(&mut self) {
         self.sync_dock_layout_to_manager();
         self.save_layout_to_preferences();

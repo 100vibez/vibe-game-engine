@@ -242,8 +242,8 @@ impl EditorApp {
         };
 
         // Get scene and selection for entity rendering (clone scene to avoid borrow issues)
-        let scene_clone = self.state.scene().cloned();
-        let selection = self.state.selection().to_vec();
+        let scene_clone = self.active_scene().cloned();
+        let selection = self.active_selection().to_vec();
 
         let render_state = match &mut self.render_state {
             Some(rs) => rs,

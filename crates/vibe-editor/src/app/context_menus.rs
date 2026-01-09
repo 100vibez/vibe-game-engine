@@ -19,7 +19,7 @@ impl EditorApp {
     /// Opens a context menu at the given position.
     pub(super) fn open_context_menu(&mut self, position: Vec2) {
         // Don't open context menu if no scene is loaded
-        if self.state.scene().is_none() {
+        if self.active_scene().is_none() {
             return;
         }
 
@@ -29,7 +29,7 @@ impl EditorApp {
         // Determine what we right-clicked on
         let kind = if self.mouse_in_viewport {
             // Right-click in viewport - check if there's an entity under cursor
-            if let Some(entity_id) = self.state.selection().first().copied() {
+            if let Some(entity_id) = self.active_selection().first().copied() {
                 // Check if click is near the selected entity (simplified check)
                 ContextMenuKind::Viewport(ViewportContextTarget::Entity(entity_id))
             } else {
@@ -42,7 +42,7 @@ impl EditorApp {
                     let tree_rect = tree.base().rect;
                     if tree_rect.contains(position) {
                         // Right-click on hierarchy panel
-                        if let Some(entity_id) = self.state.selection().first().copied() {
+                        if let Some(entity_id) = self.active_selection().first().copied() {
                             return self.open_context_menu_with_kind(
                                 position,
                                 ContextMenuKind::Hierarchy(HierarchyContextTarget::Entity(
@@ -237,14 +237,16 @@ impl EditorApp {
 
     /// Focuses the viewport camera on the given entity.
     pub(super) fn focus_on_entity(&mut self, entity_id: Uuid) {
-        if let Some(scene) = self.state.scene() {
-            if let Some(entity) = scene.get_entity(entity_id) {
-                if let Some(viewport) = &mut self.viewport {
-                    // Get entity position from transform
-                    let position = entity.transform.position;
-                    viewport.camera_mut().focus_on(position);
-                    log::info!("Focused on entity at {:?}", position);
-                }
+        // Get entity position first to avoid borrow conflict with viewport
+        let position = self
+            .active_scene()
+            .and_then(|scene| scene.get_entity(entity_id))
+            .map(|entity| entity.transform.position);
+
+        if let Some(pos) = position {
+            if let Some(viewport) = &mut self.viewport {
+                viewport.camera_mut().focus_on(pos);
+                log::info!("Focused on entity at {:?}", pos);
             }
         }
     }

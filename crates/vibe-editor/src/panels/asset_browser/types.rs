@@ -6,8 +6,6 @@
 //! - Asset entry structures
 //! - Events
 
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use glam::Vec2;
@@ -57,6 +55,7 @@ impl AssetType {
     }
 
     /// Returns the display name for this asset type.
+    #[allow(dead_code)] // Public API for UI display
     pub fn display_name(&self) -> &'static str {
         match self {
             AssetType::Folder => "Folder",
@@ -183,6 +182,7 @@ impl AssetEntry {
     }
 
     /// Converts this entry to a TreeNode for display.
+    #[allow(dead_code)] // Used by to_tree_nodes() public API
     pub fn to_tree_node(&self) -> TreeNode {
         let label = format!("{} {}", self.asset_type.icon(), self.name);
         let mut node = TreeNode::new(self.id, label).with_expanded(self.expanded);
@@ -273,6 +273,7 @@ pub struct AssetDragState {
     /// Display name of the asset (for drag preview).
     pub name: String,
     /// Position where drag started.
+    #[allow(dead_code)] // Reserved for drag delta calculations
     pub start_position: Vec2,
     /// Current mouse position.
     pub current_position: Vec2,

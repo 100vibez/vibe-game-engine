@@ -77,8 +77,8 @@ impl EditorApp {
         let play_state = self.state.play_state();
 
         // Standard button colors
-        let button_bg = Color::from_hex("#3c3c3c").unwrap(); // Standard button background
-        let play_active_bg = Color::from_hex("#4CAF50").unwrap(); // Green when playing
+        let button_bg = Color::from_hex("#3c3c3c").expect("valid hex color"); // Standard button background
+        let play_active_bg = Color::from_hex("#4CAF50").expect("valid hex color"); // Green when playing
 
         // Update play state indicator text
         if let Some(handle) = self.play_state_text {
@@ -86,15 +86,15 @@ impl EditorApp {
                 let (label, color) = match play_state {
                     PlayState::Editing => (
                         "[Edit Mode]",
-                        Color::from_hex("#707070").unwrap(), // Muted gray
+                        Color::from_hex("#707070").expect("valid hex color"), // Muted gray
                     ),
                     PlayState::Playing => (
                         "[Playing]",
-                        Color::from_hex("#4CAF50").unwrap(), // Green
+                        Color::from_hex("#4CAF50").expect("valid hex color"), // Green
                     ),
                     PlayState::Paused => (
                         "[Paused]",
-                        Color::from_hex("#FF9800").unwrap(), // Orange
+                        Color::from_hex("#FF9800").expect("valid hex color"), // Orange
                     ),
                 };
                 text.set_text(label);

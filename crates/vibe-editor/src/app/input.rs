@@ -132,10 +132,10 @@ impl EditorApp {
 
     /// Focuses the camera on the selected entity or origin.
     pub(super) fn focus_camera_on_selection(&mut self) {
-        let focus_position = if !self.state.selection().is_empty() {
+        let focus_position = if !self.active_selection().is_empty() {
             // Try to get the position of the first selected entity
-            if let Some(scene) = self.state.scene() {
-                let first_selected = self.state.selection()[0];
+            if let Some(scene) = self.active_scene() {
+                let first_selected = self.active_selection()[0];
                 if let Some(entity) = scene.entities.iter().find(|e| e.id == first_selected) {
                     entity.transform.position
                 } else {
@@ -198,30 +198,29 @@ impl EditorApp {
         }
         self.last_frame_time = Some(now);
 
+        // Calculate status text values first (to avoid borrow conflicts with ui.get_mut)
+        let selection_text = {
+            let selection = self.active_selection();
+            let selection_count = selection.len();
+            if selection_count == 0 {
+                "No selection".to_string()
+            } else if selection_count == 1 {
+                // Get the name of the selected entity
+                let entity_id = selection[0];
+                self.active_scene()
+                    .and_then(|scene| scene.get_entity(entity_id))
+                    .map(|entity| format!("Selected: {}", entity.name))
+                    .unwrap_or_else(|| "1 entity selected".to_string())
+            } else {
+                format!("{} entities selected", selection_count)
+            }
+        };
+
+        let entity_count = self.active_scene().map(|s| s.entities.len()).unwrap_or(0);
+
         // Update selection info
         if let Some(handle) = self.status_selection_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                let selection_count = self.state.selection().len();
-                let selection_text = if selection_count == 0 {
-                    "No selection".to_string()
-                } else if selection_count == 1 {
-                    // Get the name of the selected entity
-                    if let Some(scene) = self.state.scene() {
-                        if let Some(entity_id) = self.state.selection().first() {
-                            if let Some(entity) = scene.get_entity(*entity_id) {
-                                format!("Selected: {}", entity.name)
-                            } else {
-                                "1 entity selected".to_string()
-                            }
-                        } else {
-                            "1 entity selected".to_string()
-                        }
-                    } else {
-                        "1 entity selected".to_string()
-                    }
-                } else {
-                    format!("{} entities selected", selection_count)
-                };
                 text.set_text(&selection_text);
             }
         }
@@ -229,7 +228,6 @@ impl EditorApp {
         // Update entity count
         if let Some(handle) = self.status_entity_count_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                let entity_count = self.state.scene().map(|s| s.entities.len()).unwrap_or(0);
                 text.set_text(format!("Entities: {}", entity_count));
             }
         }
@@ -285,10 +283,14 @@ impl EditorApp {
     /// - Project + Scene: "Vibe Editor - [ProjectName] - [SceneName]*"
     pub(super) fn update_window_title(&self) {
         if let Some(window) = &self.window {
-            let title = match (self.current_project.as_ref(), self.state.scene()) {
+            let title = match (self.current_project.as_ref(), self.active_scene()) {
                 // Project and scene loaded
                 (Some(project), Some(scene)) => {
-                    let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
+                    let dirty_marker = if self.is_active_scene_dirty() {
+                        "*"
+                    } else {
+                        ""
+                    };
                     format!(
                         "Vibe Editor - {} - {}{}",
                         project.name(),
@@ -302,7 +304,11 @@ impl EditorApp {
                 }
                 // Only scene loaded (no project - legacy mode)
                 (None, Some(scene)) => {
-                    let dirty_marker = if self.state.is_dirty() { "*" } else { "" };
+                    let dirty_marker = if self.is_active_scene_dirty() {
+                        "*"
+                    } else {
+                        ""
+                    };
                     format!("Vibe Editor - {}{}", scene.name, dirty_marker)
                 }
                 // Nothing loaded

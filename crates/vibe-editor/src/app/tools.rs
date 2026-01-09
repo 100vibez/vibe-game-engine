@@ -39,8 +39,8 @@ impl EditorApp {
 
     /// Updates the tool button highlighting based on the current gizmo mode.
     pub(super) fn update_tool_button_highlighting(&mut self) {
-        let active_bg = Color::from_hex("#0078d4").unwrap(); // Accent blue
-        let inactive_bg = Color::from_hex("#3c3c3c").unwrap(); // Dark gray
+        let active_bg = Color::from_hex("#0078d4").expect("valid hex color"); // Accent blue
+        let inactive_bg = Color::from_hex("#3c3c3c").expect("valid hex color"); // Dark gray
 
         // Update Select button
         if let Some(handle) = self.select_tool_button {

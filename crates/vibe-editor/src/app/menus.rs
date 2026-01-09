@@ -60,6 +60,7 @@ impl EditorApp {
             // File menu - Project operations
             "file.new_project" => self.show_create_project_dialog(),
             "file.open_project" => self.show_open_project_dialog(),
+            "file.save_project" => self.save_project(),
 
             // File menu - Scene operations
             "file.new" => self.new_scene(),
@@ -96,9 +97,9 @@ impl EditorApp {
             "edit.delete" => self.delete_selected_entity(),
             "edit.select_all" => {
                 // Select all entities in scene
-                if let Some(scene) = self.state.scene() {
+                if let Some(scene) = self.active_scene() {
                     let all_ids: Vec<_> = scene.entities.iter().map(|e| e.id).collect();
-                    self.state.set_selection(all_ids);
+                    self.set_active_selection(all_ids);
                     self.sync_hierarchy_tree();
                     self.sync_inspector_panel();
                     log::info!("Selected all entities");

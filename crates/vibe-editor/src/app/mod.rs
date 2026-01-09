@@ -9,8 +9,6 @@
 //! - `renderer`: 3D viewport rendering helpers
 //! - `ui_builder`: UI construction trait definitions
 
-#![allow(dead_code)]
-
 // Submodules
 pub mod event_handler;
 pub mod panel_sync;
@@ -58,6 +56,7 @@ use crate::grid::GridRenderer;
 use crate::layout::LayoutManager;
 use crate::picking;
 use crate::preferences::EditorPreferences;
+use crate::scene::SceneManager;
 use crate::state::{EditorState, RecentProjectsManager};
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
@@ -84,6 +83,9 @@ pub struct EditorApp {
 
     /// Editor state (scene, selection, etc.).
     state: EditorState,
+
+    /// Scene manager for multiple open scenes.
+    scene_manager: SceneManager,
 
     /// 3D viewport.
     viewport: Option<Viewport3D>,
@@ -273,6 +275,7 @@ impl EditorApp {
             ui: UiContext::new(),
             overlay_draw_list: vibe_ui::draw::DrawList::new(),
             state: EditorState::new(),
+            scene_manager: SceneManager::new(),
             viewport: None,
             mouse_position: Vec2::ZERO,
             last_mouse_position: Vec2::ZERO,
@@ -995,11 +998,13 @@ impl EditorApp {
     }
 
     /// Returns whether there are commands that can be undone.
+    #[allow(dead_code)] // Used for menu state querying
     pub fn can_undo(&self) -> bool {
         self.command_history.can_undo()
     }
 
     /// Returns whether there are commands that can be redone.
+    #[allow(dead_code)] // Used for menu state querying
     pub fn can_redo(&self) -> bool {
         self.command_history.can_redo()
     }
@@ -1038,4 +1043,70 @@ impl EditorApp {
 
     // NOTE: render() has been moved to renderer.rs
     // NOTE: ApplicationHandler impl has been moved to window_events.rs
+
+    // -------------------------------------------------------------------------
+    // Scene Bridge Methods
+    // -------------------------------------------------------------------------
+
+    /// Returns a reference to the active scene document.
+    pub fn active_scene(&self) -> Option<&vibe_scene::SceneDocument> {
+        self.scene_manager
+            .active_scene()
+            .map(|s| s.document())
+            .or_else(|| self.state.scene())
+    }
+
+    /// Returns a mutable reference to the active scene document.
+    pub fn active_scene_mut(&mut self) -> Option<&mut vibe_scene::SceneDocument> {
+        if self.scene_manager.active_scene().is_some() {
+            self.scene_manager
+                .active_scene_mut()
+                .map(|s| s.document_mut())
+        } else {
+            self.state.scene_mut()
+        }
+    }
+
+    /// Returns the selection for the active scene.
+    pub fn active_selection(&self) -> &[uuid::Uuid] {
+        self.scene_manager
+            .active_scene()
+            .map(|s| s.selection())
+            .unwrap_or_else(|| self.state.selection())
+    }
+
+    /// Sets the selection for the active scene.
+    pub fn set_active_selection(&mut self, selection: Vec<uuid::Uuid>) {
+        if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.set_selection(selection);
+        } else {
+            self.state.set_selection(selection);
+        }
+    }
+
+    /// Clears the selection for the active scene.
+    pub fn clear_active_selection(&mut self) {
+        if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.clear_selection();
+        } else {
+            self.state.clear_selection();
+        }
+    }
+
+    /// Returns whether the active scene has unsaved changes.
+    pub fn is_active_scene_dirty(&self) -> bool {
+        self.scene_manager
+            .active_scene()
+            .map(|s| s.is_dirty())
+            .unwrap_or_else(|| self.state.is_dirty())
+    }
+
+    /// Marks the active scene as dirty (has unsaved changes).
+    pub fn mark_active_scene_dirty(&mut self) {
+        if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.mark_dirty();
+        } else {
+            self.state.mark_dirty();
+        }
+    }
 }
