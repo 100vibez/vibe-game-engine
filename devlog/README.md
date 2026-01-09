@@ -45,6 +45,10 @@ devlog/
 │   ├── pbr.md          # PBR implementation
 │   └── ...             # Other completed work
 │
+├── testing/            # Manual test procedures
+│   ├── manual-project-assets.md  # Project/asset integration tests
+│   └── quick-checklist.md        # Quick verification checklist
+│
 └── research/           # Ideas & analysis
     ├── antialiasing.md
     ├── taa-research.md
@@ -65,6 +69,10 @@ devlog/
 - [Rendering Roadmap](roadmap/rendering.md) - CSM, SSR, Clustered Lighting, Volumetrics
 - [Editor Roadmap](roadmap/editor.md) - Docking, play mode, prefabs
 - [Engine Roadmap](roadmap/engine.md) - Audio, scripting, networking
+
+### Testing
+- [Manual Testing Guide](testing/manual-project-assets.md) - Project/asset integration tests
+- [Quick Checklist](testing/quick-checklist.md) - Fast verification checklist
 
 ### Reference
 - [Changelog](../CHANGELOG.md) - Timeline of major changes

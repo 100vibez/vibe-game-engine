@@ -20,6 +20,7 @@ use crate::gizmo::GizmoMode;
 use crate::panels::{AssetBrowser, AssetBrowserEvent, AssetType, ConsolePanel, ConsolePanelEvent};
 use crate::picking;
 
+use super::project_ops::ProjectState;
 use super::EditorApp;
 
 impl EditorApp {
@@ -668,6 +669,12 @@ impl EditorApp {
         asset_type: AssetType,
         screen_position: glam::Vec2,
     ) {
+        // Check if a project is loaded
+        if self.current_project.is_none() {
+            log::warn!("Cannot drop asset: no project loaded");
+            return;
+        }
+
         // Check if drop position is within the viewport
         if !self.is_point_in_viewport(screen_position) {
             log::debug!("Asset dropped outside viewport, ignoring");
@@ -1240,23 +1247,77 @@ impl EditorApp {
     }
 
     /// Checks for Create Project dialog results and handles them.
+    ///
+    /// When the user confirms the Create Project dialog, this method:
+    /// 1. Creates the project directory structure
+    /// 2. Initializes vibe.project.toml
+    /// 3. Sets the project as current
+    /// 4. Updates the asset browser to show project content
+    /// 5. Creates a new empty scene
     pub(crate) fn check_create_project_result(&mut self) {
-        if let Some(result) = self.create_project_dialog.take_result() {
-            log::info!(
-                "Create Project: name='{}', path='{}'",
-                result.name,
-                result.path
-            );
+        let Some(result) = self.create_project_dialog.take_result() else {
+            return;
+        };
 
-            // TODO: Actually create the project directory and initialize it
-            // For now, just create a new scene with the project name
-            self.new_scene();
+        log::info!(
+            "Create Project: name='{}', path='{}'",
+            result.name,
+            result.path
+        );
 
-            // Log to console
-            self.log_to_console(
-                crate::panels::LogLevel::Info,
-                &format!("Created new project '{}' at {}", result.name, result.path),
-            );
+        // Build the full project path
+        let project_path = std::path::PathBuf::from(&result.path).join(&result.name);
+
+        // Create the project
+        match ProjectState::create(&project_path, &result.name) {
+            Ok(project) => {
+                let project_name = project.name().to_string();
+
+                // Update recent projects
+                self.recent_projects
+                    .add_project(project_name.clone(), project_path.clone());
+                self.save_recent_projects();
+
+                // Update preferences with last project path
+                self.preferences.project.last_project_path = Some(project_path.clone());
+                if let Err(e) = self.preferences.save() {
+                    log::warn!("Failed to save preferences after creating project: {e}");
+                }
+
+                // Store the project state
+                self.current_project = Some(project);
+
+                // Initialize asset registry (will be empty for new project)
+                self.initialize_asset_registry();
+
+                // Update asset browser to show project content
+                self.update_asset_browser_for_project();
+
+                // Update the window title
+                self.update_window_title();
+
+                // Create a new empty scene
+                self.new_scene();
+
+                // Log to console
+                self.log_to_console(
+                    crate::panels::LogLevel::Info,
+                    &format!(
+                        "Created project '{}' at {}",
+                        project_name,
+                        project_path.display()
+                    ),
+                );
+
+                log::info!("Project created successfully: {}", project_path.display());
+            }
+            Err(e) => {
+                log::error!("Failed to create project: {e}");
+                self.log_to_console(
+                    crate::panels::LogLevel::Error,
+                    &format!("Failed to create project: {e}"),
+                );
+            }
         }
     }
 }

@@ -63,6 +63,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
 
 use project_ops::ProjectState;
+use vibe_assets::AssetRegistry;
 
 /// The main editor application.
 pub struct EditorApp {
@@ -229,6 +230,10 @@ pub struct EditorApp {
     /// Currently loaded project state.
     current_project: Option<ProjectState>,
 
+    /// Asset registry for the current project.
+    /// Contains all discovered assets with their GUIDs and metadata.
+    asset_registry: Option<AssetRegistry>,
+
     /// Manager for recently opened projects.
     recent_projects: RecentProjectsManager,
 
@@ -316,6 +321,7 @@ impl EditorApp {
             create_project_dialog: crate::dialogs::CreateProjectDialog::new(),
             project_browser: ProjectBrowserDialog::new(),
             current_project: None,
+            asset_registry: None,
             recent_projects,
             show_project_browser_on_startup,
         }

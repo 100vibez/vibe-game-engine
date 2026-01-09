@@ -5,9 +5,12 @@
 
 use std::path::Path;
 
+use vibe_assets::AssetRegistry;
+
 use super::project_ops::{ProjectError, ProjectState};
 use super::EditorApp;
 use crate::dialogs::ProjectBrowserResult;
+use crate::panels::asset_browser::AssetBrowser;
 use crate::panels::LogLevel;
 use crate::preferences::EditorPreferences;
 
@@ -65,6 +68,12 @@ impl EditorApp {
 
         // Store the project state
         self.current_project = Some(project);
+
+        // Initialize asset registry and scan content directories
+        self.initialize_asset_registry();
+
+        // Update asset browser to show project content
+        self.update_asset_browser_for_project();
 
         // Update the window title to show project name
         self.update_window_title();
@@ -181,7 +190,7 @@ impl EditorApp {
     }
 
     /// Saves the recent projects list to disk.
-    fn save_recent_projects(&self) {
+    pub(crate) fn save_recent_projects(&self) {
         let config_dir = EditorPreferences::preferences_path()
             .parent()
             .map(std::path::Path::to_path_buf)
@@ -246,5 +255,169 @@ impl EditorApp {
     /// Returns true if the project browser dialog is currently visible.
     pub fn is_project_browser_visible(&self) -> bool {
         self.project_browser.is_visible()
+    }
+
+    /// Updates the asset browser root to show the current project's content directory.
+    ///
+    /// If no project is loaded, clears the asset browser to show an empty state.
+    pub(crate) fn update_asset_browser_for_project(&mut self) {
+        let Some(browser_handle) = self.asset_browser else {
+            return;
+        };
+
+        let Some(browser) = self.ui.get_mut::<AssetBrowser>(browser_handle) else {
+            return;
+        };
+
+        if let Some(project) = &self.current_project {
+            // Set root to the project's primary content directory
+            if let Some(content_dir) = project.paths.primary_content_dir() {
+                log::info!(
+                    "Setting asset browser root to project content: {}",
+                    content_dir.display()
+                );
+                browser.set_root_path(content_dir);
+            } else {
+                // Fallback to project root if no content directories configured
+                log::warn!(
+                    "No content directory configured, using project root: {}",
+                    project.root.display()
+                );
+                browser.set_root_path(&project.root);
+            }
+        } else {
+            // No project loaded - could show placeholder or empty state
+            log::debug!("No project loaded, asset browser will show default path");
+        }
+    }
+
+    /// Path to the registry cache file within a project.
+    const REGISTRY_CACHE_PATH: &'static str = "registry.bin";
+
+    /// Returns the path to the registry cache file for the current project.
+    fn registry_cache_path(&self) -> Option<std::path::PathBuf> {
+        self.current_project
+            .as_ref()
+            .map(|p| p.paths.asset_db_dir.join(Self::REGISTRY_CACHE_PATH))
+    }
+
+    /// Initializes the asset registry by loading from cache or scanning content directories.
+    ///
+    /// If a cached registry exists at `.vibe/AssetDb/registry.bin`, it loads that and then
+    /// re-scans for any changes. Otherwise, it performs a full scan of all content directories.
+    /// Each asset gets a GUID via VMeta sidecar files (created if missing).
+    pub(crate) fn initialize_asset_registry(&mut self) {
+        let Some(project) = &self.current_project else {
+            log::debug!("No project loaded, skipping registry initialization");
+            self.asset_registry = None;
+            return;
+        };
+
+        log::info!(
+            "Initializing asset registry for project: {}",
+            project.name()
+        );
+
+        let cache_path = project.paths.asset_db_dir.join(Self::REGISTRY_CACHE_PATH);
+
+        // Try to load from cache first
+        let mut registry = if cache_path.exists() {
+            match AssetRegistry::load_binary(&cache_path) {
+                Ok(cached) => {
+                    log::info!(
+                        "Loaded {} cached assets from {}",
+                        cached.len(),
+                        cache_path.display()
+                    );
+                    cached
+                }
+                Err(e) => {
+                    log::warn!(
+                        "Failed to load cached registry: {}, performing full scan",
+                        e
+                    );
+                    AssetRegistry::new()
+                }
+            }
+        } else {
+            log::info!("No cached registry found, performing full scan");
+            AssetRegistry::new()
+        };
+
+        // Scan each content directory (this updates existing entries and adds new ones)
+        for content_dir in &project.paths.content_dirs {
+            if !content_dir.exists() {
+                log::warn!(
+                    "Content directory does not exist: {}",
+                    content_dir.display()
+                );
+                continue;
+            }
+
+            log::info!("Scanning content directory: {}", content_dir.display());
+            let before_count = registry.len();
+            match registry.scan_directory(content_dir, true) {
+                Ok(()) => {
+                    let added = registry.len() - before_count;
+                    if added > 0 {
+                        log::info!("Found {} new assets in {}", added, content_dir.display());
+                    }
+                }
+                Err(e) => {
+                    log::error!("Failed to scan directory {}: {}", content_dir.display(), e);
+                }
+            }
+        }
+
+        let total_assets = registry.len();
+        log::info!("Asset registry initialized with {} assets", total_assets);
+
+        // Log to console
+        self.log_to_console(LogLevel::Info, &format!("Scanned {} assets", total_assets));
+
+        self.asset_registry = Some(registry);
+    }
+
+    /// Saves the asset registry to the project's cache directory.
+    ///
+    /// The registry is saved to `.vibe/AssetDb/registry.bin`.
+    pub fn save_asset_registry(&self) -> Result<(), String> {
+        let Some(registry) = &self.asset_registry else {
+            return Ok(()); // Nothing to save
+        };
+
+        let Some(cache_path) = self.registry_cache_path() else {
+            return Err("No project loaded".to_string());
+        };
+
+        // Ensure the directory exists
+        if let Some(parent) = cache_path.parent() {
+            if !parent.exists() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create cache directory: {}", e))?;
+            }
+        }
+
+        registry
+            .save_binary(&cache_path)
+            .map_err(|e| format!("Failed to save registry: {}", e))?;
+
+        log::info!(
+            "Saved {} assets to registry cache at {}",
+            registry.len(),
+            cache_path.display()
+        );
+
+        Ok(())
+    }
+
+    /// Returns a reference to the asset registry, if loaded.
+    pub fn asset_registry(&self) -> Option<&AssetRegistry> {
+        self.asset_registry.as_ref()
+    }
+
+    /// Returns a mutable reference to the asset registry, if loaded.
+    pub fn asset_registry_mut(&mut self) -> Option<&mut AssetRegistry> {
+        self.asset_registry.as_mut()
     }
 }
