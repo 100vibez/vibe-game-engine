@@ -115,6 +115,9 @@ pub struct AssetBrowser {
     pub(super) drag_start_hscroll: f32,
     /// Estimated maximum content width (updated during drawing).
     pub(super) max_content_width: f32,
+    /// Whether the browser has a valid project loaded.
+    /// When false, shows a placeholder message instead of assets.
+    pub(super) has_project: bool,
 }
 
 impl AssetBrowser {
@@ -182,10 +185,10 @@ impl AssetBrowser {
             drag_start_x: 0.0,
             drag_start_hscroll: 0.0,
             max_content_width: Self::DEFAULT_CONTENT_WIDTH,
+            has_project: false, // No project until one is explicitly set
         };
 
-        // Initial scan
-        browser.refresh();
+        // Don't scan on construction - wait for project to be set
         browser
     }
 
@@ -374,10 +377,44 @@ impl AssetBrowser {
     }
 
     /// Sets a new root path and refreshes.
+    ///
+    /// This clears the current selection, search query, thumbnails, and scroll position
+    /// before scanning the new root directory. Also marks the browser as having a valid
+    /// project loaded.
     pub fn set_root_path(&mut self, path: impl Into<PathBuf>) {
         self.root_path = path.into();
         self.current_path = self.root_path.clone();
+        // Clear state from previous root
+        self.selected = None;
+        self.search_query.clear();
+        self.search_cursor = 0;
+        self.thumbnail_data.clear();
+        self.scroll_offset = 0.0;
+        self.scroll_offset_x = 0.0;
+        self.has_project = true;
         self.refresh();
+    }
+
+    /// Clears the browser to show an empty/no-project state.
+    ///
+    /// This removes all entries and shows a placeholder message.
+    pub fn clear_project(&mut self) {
+        self.has_project = false;
+        self.entries.clear();
+        self.flat_assets.clear();
+        self.filtered_results.clear();
+        self.node_to_path.clear();
+        self.selected = None;
+        self.search_query.clear();
+        self.search_cursor = 0;
+        self.thumbnail_data.clear();
+        self.scroll_offset = 0.0;
+        self.scroll_offset_x = 0.0;
+    }
+
+    /// Returns whether the browser has a valid project loaded.
+    pub fn has_project(&self) -> bool {
+        self.has_project
     }
 
     /// Updates the current time (call this each frame for double-click detection).
@@ -523,9 +560,33 @@ impl Widget for AssetBrowser {
         ctx.rect(rect, theme.background_secondary);
 
         let text_color = self.text_color.unwrap_or(theme.foreground);
+        let font_size = theme.font_size_small;
+
+        // Show placeholder if no project is loaded
+        if !self.has_project {
+            let message = "No project loaded";
+            let hint = "Open or create a project to browse assets";
+            let center_y = rect.y + rect.height / 2.0;
+            let msg_y = center_y - font_size;
+            let hint_y = center_y + 4.0;
+
+            ctx.text(
+                message,
+                Vec2::new(rect.x + 16.0, msg_y),
+                font_size,
+                theme.foreground_disabled,
+            );
+            ctx.text(
+                hint,
+                Vec2::new(rect.x + 16.0, hint_y),
+                font_size * 0.9,
+                theme.foreground_disabled.with_alpha(0.6),
+            );
+            return;
+        }
+
         let selection_color = self.selection_color.unwrap_or(theme.accent.with_alpha(0.3));
         let hover_color = self.hover_color.unwrap_or(theme.background_hover);
-        let font_size = theme.font_size_small;
 
         // Draw header (search box and filter buttons)
         self.draw_header(ctx, font_size);

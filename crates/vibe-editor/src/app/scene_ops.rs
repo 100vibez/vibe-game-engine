@@ -64,6 +64,8 @@ impl EditorApp {
     }
 
     /// Saves the current scene, showing Save As dialog if no path is set.
+    ///
+    /// Also saves the asset registry cache as part of the save operation.
     pub(super) fn save_scene(&mut self) {
         if self.state.scene_path().is_some() {
             // Save to existing path
@@ -79,6 +81,10 @@ impl EditorApp {
                     self.update_window_title();
                     // Reset autosave timer
                     self.last_autosave_time = Some(Instant::now());
+                    // Also save the asset registry cache
+                    if let Err(e) = self.save_asset_registry() {
+                        log::warn!("Failed to save asset registry: {}", e);
+                    }
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
@@ -119,6 +125,10 @@ impl EditorApp {
                     self.update_window_title();
                     // Reset autosave timer
                     self.last_autosave_time = Some(Instant::now());
+                    // Also save the asset registry cache
+                    if let Err(e) = self.save_asset_registry() {
+                        log::warn!("Failed to save asset registry: {}", e);
+                    }
                 }
                 Err(e) => {
                     let msg = format!("Failed to save scene: {}", e);
