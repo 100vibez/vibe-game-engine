@@ -25,7 +25,9 @@ mod brdf_lut;
 mod camera;
 pub mod contact_shadows;
 mod context;
+pub mod csm;
 pub mod culling;
+pub mod depth_prepass;
 mod error;
 pub mod fog;
 mod fxaa;
@@ -41,6 +43,7 @@ mod prefilter;
 mod render_world;
 pub mod scene;
 mod ssao;
+pub mod ssr;
 mod taa;
 mod tonemapping;
 
@@ -141,6 +144,17 @@ pub use taa::{
     TAA_SHADER,
 };
 
+// Depth prepass and HiZ exports
+pub use depth_prepass::{
+    HizParams, HizPyramid, HizPyramidPipeline, HIZ_FORMAT, HIZ_WORKGROUP_SIZE,
+};
+
+// Cascaded Shadow Maps exports
+pub use csm::{
+    CascadeData, CascadeSplits, CsmConfig, CsmParams, CsmUniform, DEFAULT_CASCADE_DISTANCES,
+    DEFAULT_CASCADE_RESOLUTION, DEFAULT_CSM_ATLAS_SIZE, MAX_CASCADES,
+};
+
 // SSAO exports
 pub use ssao::{
     generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
@@ -161,6 +175,13 @@ pub use culling::{
     CullUniforms, CullingConfig, DrawIndexedIndirect, Frustum, FrustumPlane, FrustumPlaneIndex,
     GpuCullingPipeline, MeshDescriptor, ObjectData, DEFAULT_MAX_MESHES, DEFAULT_MAX_OBJECTS,
     GPU_CULL_SHADER, WORKGROUP_SIZE,
+};
+
+// Screen-Space Reflections exports
+pub use ssr::{
+    SsrCameraParams, SsrParams, SsrPipeline, SsrResolvePipeline, SsrSettings,
+    DEFAULT_SSR_MAX_DISTANCE, DEFAULT_SSR_MAX_STEPS, DEFAULT_SSR_REFINEMENT_STEPS,
+    DEFAULT_SSR_THICKNESS, SSR_WORKGROUP_SIZE,
 };
 
 /// Version information for the renderer crate.

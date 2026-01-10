@@ -9,6 +9,7 @@ const PI: f32 = 3.14159265359;
 const MAX_DIRECTIONAL_LIGHTS: u32 = 4u;
 const MAX_POINT_LIGHTS: u32 = 64u;
 const MAX_SPOT_LIGHTS: u32 = 32u;
+const MAX_CASCADES: u32 = 4u;
 
 // Minimum roughness to prevent divide-by-zero in specular calculations
 const MIN_ROUGHNESS: f32 = 0.04;
@@ -100,13 +101,34 @@ const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 @group(1) @binding(0) var<uniform> lighting: LightingUniform;
 @group(2) @binding(0) var<uniform> model: ModelUniform;
 
-// Group 3: Shadow data
+// Group 3: Shadow data (legacy single shadow map)
 struct ShadowData {
     light_view_proj: mat4x4<f32>,
     shadow_map_size: f32,
     shadow_bias: f32,
     _padding0: f32,
     _padding1: f32,
+}
+
+// Cascaded Shadow Maps (CSM) data structures
+// Per-cascade data (matches Rust CsmCascadeUniform, 96 bytes)
+struct CsmCascade {
+    light_view_proj: mat4x4<f32>,  // Light-space view-projection matrix
+    split_depth: f32,              // Far plane of this cascade (view space)
+    texel_size: f32,               // Texel size for PCF (1.0 / resolution)
+    atlas_offset: vec2<f32>,       // UV offset in atlas (0-1)
+    atlas_scale: f32,              // UV scale in atlas
+    blend_threshold: f32,          // Blend distance threshold
+    _padding: vec2<f32>,           // Padding for 16-byte alignment
+}
+
+// Full CSM uniform buffer (matches Rust CsmUniform, 400 bytes)
+struct CsmUniform {
+    cascades: array<CsmCascade, 4>,  // Per-cascade data
+    cascade_count: u32,              // Number of active cascades (1-4)
+    shadow_bias: f32,                // Global shadow bias
+    pcf_kernel_size: u32,            // PCF kernel size (1, 3, or 5)
+    blend_enabled: u32,              // Cascade blending (0 = off, 1 = on)
 }
 
 // Contact shadow parameters for fine shadow detail
@@ -125,6 +147,10 @@ struct ContactShadowParams {
 @group(3) @binding(3) var<uniform> contact_shadow: ContactShadowParams;
 @group(3) @binding(4) var depth_texture: texture_depth_2d;
 @group(3) @binding(5) var depth_sampler: sampler;
+// CSM bindings (bindings 6-8)
+@group(3) @binding(6) var csm_atlas: texture_depth_2d;
+@group(3) @binding(7) var csm_sampler: sampler_comparison;
+@group(3) @binding(8) var<uniform> csm: CsmUniform;
 
 // Group 4: Material textures
 // These are always bound (using fallback textures when material has none)
@@ -551,6 +577,144 @@ fn sample_shadow_pcf_3x3(world_pos: vec3<f32>) -> f32 {
     }
 
     return shadow / 9.0;
+}
+
+// ============================================================================
+// Cascaded Shadow Map (CSM) Sampling Functions
+// ============================================================================
+
+/// Get the cascade index for a given view-space depth.
+/// Returns the index of the cascade that contains this depth.
+///
+/// view_depth: Positive distance from camera in view space
+fn get_cascade_index(view_depth: f32) -> u32 {
+    // Check each cascade's split depth
+    for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
+        if view_depth < csm.cascades[i].split_depth {
+            return i;
+        }
+    }
+    // Default to last cascade if beyond all splits
+    return csm.cascade_count - 1u;
+}
+
+/// Calculate blend factor between current and next cascade.
+/// Returns 0.0 = use current cascade, 1.0 = use next cascade.
+///
+/// view_depth: Positive distance from camera in view space
+/// cascade_idx: Current cascade index
+fn get_cascade_blend_factor(view_depth: f32, cascade_idx: u32) -> f32 {
+    // No blending if disabled or at last cascade
+    if csm.blend_enabled == 0u || cascade_idx >= csm.cascade_count - 1u {
+        return 0.0;
+    }
+
+    let cascade = csm.cascades[cascade_idx];
+    let blend_start = cascade.split_depth - cascade.blend_threshold;
+
+    if view_depth < blend_start {
+        return 0.0;
+    }
+
+    return clamp((view_depth - blend_start) / cascade.blend_threshold, 0.0, 1.0);
+}
+
+/// Sample a single CSM cascade with PCF filtering.
+/// Returns shadow factor (0.0 = shadowed, 1.0 = lit).
+///
+/// world_pos: World-space position
+/// cascade_idx: Cascade to sample
+fn sample_csm_cascade(world_pos: vec3<f32>, cascade_idx: u32) -> f32 {
+    let cascade = csm.cascades[cascade_idx];
+
+    // Transform world position to light clip space
+    let light_pos = cascade.light_view_proj * vec4<f32>(world_pos, 1.0);
+    let proj_coords = light_pos.xyz / light_pos.w;
+
+    // Convert to UV coordinates
+    var uv = vec2<f32>(
+        proj_coords.x * 0.5 + 0.5,
+        proj_coords.y * -0.5 + 0.5
+    );
+
+    // Apply atlas offset and scale for this cascade
+    uv = uv * cascade.atlas_scale + cascade.atlas_offset;
+
+    // Get depth with bias
+    let current_depth = proj_coords.z - csm.shadow_bias;
+
+    // Bounds check in atlas space
+    let min_uv = cascade.atlas_offset;
+    let max_uv = cascade.atlas_offset + vec2<f32>(cascade.atlas_scale);
+    if uv.x < min_uv.x || uv.x > max_uv.x || uv.y < min_uv.y || uv.y > max_uv.y {
+        return 1.0; // Outside this cascade's region
+    }
+
+    // Clamp depth
+    let clamped_depth = clamp(current_depth, 0.0, 1.0);
+
+    // PCF sampling based on kernel size
+    var shadow = 0.0;
+    let texel_size = cascade.texel_size * cascade.atlas_scale;
+
+    if csm.pcf_kernel_size == 1u {
+        // Hard shadows (no filtering)
+        shadow = textureSampleCompare(csm_atlas, csm_sampler, uv, clamped_depth);
+    } else if csm.pcf_kernel_size == 3u {
+        // 3x3 PCF
+        for (var x = -1; x <= 1; x++) {
+            for (var y = -1; y <= 1; y++) {
+                let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
+                shadow += textureSampleCompare(csm_atlas, csm_sampler, uv + offset, clamped_depth);
+            }
+        }
+        shadow = shadow / 9.0;
+    } else {
+        // 5x5 PCF
+        for (var x = -2; x <= 2; x++) {
+            for (var y = -2; y <= 2; y++) {
+                let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
+                shadow += textureSampleCompare(csm_atlas, csm_sampler, uv + offset, clamped_depth);
+            }
+        }
+        shadow = shadow / 25.0;
+    }
+
+    return shadow;
+}
+
+/// Sample CSM with optional cascade blending for smooth transitions.
+/// This is the main CSM sampling function to use.
+///
+/// world_pos: World-space position of the fragment
+/// view_depth: Positive distance from camera in view space
+/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
+fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
+    // Find the appropriate cascade for this depth
+    let cascade_idx = get_cascade_index(view_depth);
+
+    // Sample the primary cascade
+    let shadow0 = sample_csm_cascade(world_pos, cascade_idx);
+
+    // Check if we need to blend with the next cascade
+    if csm.blend_enabled == 1u && cascade_idx < csm.cascade_count - 1u {
+        let blend = get_cascade_blend_factor(view_depth, cascade_idx);
+
+        if blend > 0.0 {
+            // Sample the next cascade and blend
+            let shadow1 = sample_csm_cascade(world_pos, cascade_idx + 1u);
+            return mix(shadow0, shadow1, blend);
+        }
+    }
+
+    return shadow0;
+}
+
+/// Calculate view-space depth from world position.
+/// Returns positive distance from camera.
+fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
+    // Simple distance calculation (more accurate would use view matrix)
+    return length(world_pos - camera.camera_position);
 }
 
 // ============================================================================
@@ -1204,9 +1368,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let dielectric_F0 = vec3<f32>(0.04);
     let F0 = mix(dielectric_F0, albedo, metallic);
 
+    // Calculate view-space depth for cascade selection
+    let view_depth = calculate_view_depth(in.world_position);
+
     // Sample shadow map for directional light shadows
-    // Uses PCF (Percentage-Closer Filtering) for soft shadow edges
-    let shadow_factor = sample_shadow_pcf(in.world_position);
+    // Use CSM if cascades are configured, otherwise fall back to legacy shadow map
+    var shadow_factor: f32;
+    if csm.cascade_count > 0u {
+        // Use Cascaded Shadow Maps for better quality over large distances
+        shadow_factor = sample_csm(in.world_position, view_depth);
+    } else {
+        // Fall back to legacy single shadow map with PCF
+        shadow_factor = sample_shadow_pcf(in.world_position);
+    }
 
     // Accumulate lighting contributions
     var Lo = vec3<f32>(0.0);

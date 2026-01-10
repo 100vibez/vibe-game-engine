@@ -68,17 +68,20 @@ pub fn create_model_bind_group_layout(device: &Device, label: &str) -> BindGroup
 /// Creates a shadow bind group layout for PBR rendering.
 ///
 /// Layout: Group 3
-/// - Binding 0: Shadow map texture (depth 2D)
+/// - Binding 0: Shadow map texture (depth 2D) - legacy single shadow map
 /// - Binding 1: Shadow sampler (comparison)
 /// - Binding 2: Shadow data uniform
 /// - Binding 3: Contact shadow uniform
 /// - Binding 4: Depth texture for contact shadow ray marching
 /// - Binding 5: Depth sampler
+/// - Binding 6: CSM atlas texture (depth 2D) - cascaded shadow map atlas
+/// - Binding 7: CSM sampler (comparison)
+/// - Binding 8: CSM uniform buffer
 pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
         entries: &[
-            // binding 0: shadow_texture (texture_depth_2d)
+            // binding 0: shadow_texture (texture_depth_2d) - legacy single shadow map
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -134,6 +137,35 @@ pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGrou
                 binding: 5,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            // binding 6: csm_atlas (texture_depth_2d) - cascaded shadow map atlas
+            wgpu::BindGroupLayoutEntry {
+                binding: 6,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            // binding 7: csm_sampler (sampler_comparison)
+            wgpu::BindGroupLayoutEntry {
+                binding: 7,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
+            // binding 8: csm_uniform buffer
+            wgpu::BindGroupLayoutEntry {
+                binding: 8,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             },
         ],
@@ -400,7 +432,8 @@ pub fn create_model_bind_group(
     })
 }
 
-/// Creates a shadow bind group with all shadow-related resources.
+/// Creates a shadow bind group with all shadow-related resources including CSM.
+#[allow(clippy::too_many_arguments)]
 pub fn create_shadow_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
@@ -410,12 +443,16 @@ pub fn create_shadow_bind_group(
     contact_shadow_buffer: &Buffer,
     depth_texture_view: &TextureView,
     depth_sampler: &Sampler,
+    csm_atlas_view: &TextureView,
+    csm_sampler: &Sampler,
+    csm_uniform_buffer: &Buffer,
     label: &str,
 ) -> BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
+            // Legacy single shadow map (bindings 0-1)
             wgpu::BindGroupEntry {
                 binding: 0,
                 resource: wgpu::BindingResource::TextureView(shadow_texture_view),
@@ -428,6 +465,7 @@ pub fn create_shadow_bind_group(
                 binding: 2,
                 resource: shadow_data_buffer.as_entire_binding(),
             },
+            // Contact shadows (bindings 3-5)
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: contact_shadow_buffer.as_entire_binding(),
@@ -440,8 +478,54 @@ pub fn create_shadow_bind_group(
                 binding: 5,
                 resource: wgpu::BindingResource::Sampler(depth_sampler),
             },
+            // CSM (bindings 6-8)
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: wgpu::BindingResource::TextureView(csm_atlas_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::Sampler(csm_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: csm_uniform_buffer.as_entire_binding(),
+            },
         ],
     })
+}
+
+/// Creates a shadow bind group without CSM (for backward compatibility).
+/// Uses the legacy single shadow map only.
+pub fn create_shadow_bind_group_legacy(
+    device: &Device,
+    layout: &BindGroupLayout,
+    shadow_texture_view: &TextureView,
+    shadow_sampler: &Sampler,
+    shadow_data_buffer: &Buffer,
+    contact_shadow_buffer: &Buffer,
+    depth_texture_view: &TextureView,
+    depth_sampler: &Sampler,
+    // Fallback CSM resources (can be same as shadow_texture_view for placeholder)
+    fallback_csm_view: &TextureView,
+    fallback_csm_sampler: &Sampler,
+    fallback_csm_buffer: &Buffer,
+    label: &str,
+) -> BindGroup {
+    create_shadow_bind_group(
+        device,
+        layout,
+        shadow_texture_view,
+        shadow_sampler,
+        shadow_data_buffer,
+        contact_shadow_buffer,
+        depth_texture_view,
+        depth_sampler,
+        fallback_csm_view,
+        fallback_csm_sampler,
+        fallback_csm_buffer,
+        label,
+    )
 }
 
 /// Creates a material texture bind group.

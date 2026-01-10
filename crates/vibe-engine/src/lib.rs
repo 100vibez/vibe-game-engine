@@ -80,6 +80,12 @@ pub mod prelude {
         RenderWorld, Renderable, TextureHandle,
     };
 
+    // ===== RENDER SETTINGS =====
+    pub use crate::renderer::settings::{
+        AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
+        VsyncMode,
+    };
+
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 
@@ -167,6 +173,13 @@ pub mod advanced {
 
     /// Camera uniform for shader binding.
     pub use crate::renderer::CameraUniform;
+
+    /// Detailed render settings for fine-grained control.
+    pub mod render_settings {
+        pub use crate::renderer::csm::CsmConfig;
+        pub use crate::renderer::settings::*;
+        pub use crate::renderer::ssr::SsrSettings;
+    }
 }
 
 /// Version information for the entire engine.

@@ -7,6 +7,7 @@ use glam::Mat4;
 use std::collections::HashMap;
 use vibe_renderer::{
     contact_shadows::ContactShadowUniform,
+    csm::CsmUniform,
     fog::{FogSettings, FogUniform},
     shadow::{
         ShadowLightUniform, ShadowMap, ShadowModelUniform, ShadowPipeline, DEFAULT_SHADOW_MAP_SIZE,
@@ -157,6 +158,48 @@ impl AutoRenderState {
             ..Default::default()
         });
 
+        // Create CSM (Cascaded Shadow Maps) resources
+        // For now, create a minimal placeholder texture that can be upgraded to full CSM later
+        let csm_atlas_texture = context.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("CSM Atlas Texture"),
+            size: wgpu::Extent3d {
+                width: 1024, // Placeholder size, will be resized when CSM is enabled
+                height: 1024,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let csm_atlas_view = csm_atlas_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        // CSM comparison sampler for PCF filtering
+        let csm_sampler = context.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("CSM Comparison Sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+
+        // CSM uniform buffer (disabled by default)
+        let csm_uniform = CsmUniform::default();
+        let csm_uniform_buffer =
+            context
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("CSM Uniform Buffer"),
+                    contents: bytemuck::cast_slice(&[csm_uniform]),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+
         // Create default textures for materials
         let (default_white_texture, default_white_view) =
             create_default_white_texture(&context.device, &context.queue);
@@ -243,7 +286,7 @@ impl AutoRenderState {
             context.surface_config.height,
         );
 
-        // Create shadow bind group (group 3) with contact shadow support
+        // Create shadow bind group (group 3) with contact shadow and CSM support
         // This needs to be after depth texture creation since contact shadows sample the depth buffer
         let shadow_bind_group = pbr_pipeline.create_shadow_bind_group(
             &context.device,
@@ -253,6 +296,9 @@ impl AutoRenderState {
             &contact_shadow_buffer,
             &depth_texture,
             &depth_sampler,
+            &csm_atlas_view,
+            &csm_sampler,
+            &csm_uniform_buffer,
         );
 
         // Pre-create common meshes
@@ -378,6 +424,10 @@ impl AutoRenderState {
             contact_shadow_buffer,
             depth_sampler,
             shadow_bind_group,
+            csm_atlas_texture,
+            csm_atlas_view,
+            csm_sampler,
+            csm_uniform_buffer,
             material_texture_bind_group,
             default_white_texture,
             default_white_view,

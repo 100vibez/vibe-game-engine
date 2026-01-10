@@ -10,6 +10,7 @@ use vibe_assets::TextureLoader;
 use vibe_renderer::{
     culling::{CullingConfig, GpuCullingPipeline},
     scene::{GpuScene, ObjectId},
+    settings::RenderSettings,
     BrdfLut, GpuMesh, IrradianceMap, Material, MeshSource, PbrIndirectPipeline, PbrPipeline,
     PostProcessPipeline, PrefilterMap, PrimitiveType, RenderContext, ShadowMap, ShadowPipeline,
     SkyboxPipeline, UnlitPipeline,
@@ -48,6 +49,15 @@ pub struct AutoRenderState {
     pub depth_sampler: wgpu::Sampler,
     /// Shadow bind group (group 3) - includes shadow map and contact shadow data
     pub shadow_bind_group: wgpu::BindGroup,
+    // CSM (Cascaded Shadow Maps) resources
+    /// CSM atlas texture (placeholder for cascaded shadows)
+    pub csm_atlas_texture: wgpu::Texture,
+    /// CSM atlas texture view
+    pub csm_atlas_view: wgpu::TextureView,
+    /// CSM comparison sampler for PCF filtering
+    pub csm_sampler: wgpu::Sampler,
+    /// CSM uniform buffer
+    pub csm_uniform_buffer: wgpu::Buffer,
     /// Material texture bind group (group 4)
     pub material_texture_bind_group: wgpu::BindGroup,
     /// Default white texture for materials without textures

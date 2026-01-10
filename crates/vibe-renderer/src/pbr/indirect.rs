@@ -340,16 +340,20 @@ impl PbrIndirectPipeline {
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
-    /// * `shadow_texture_view` - View of the shadow map depth texture
+    /// * `shadow_texture_view` - View of the legacy shadow map depth texture
     /// * `shadow_sampler` - Comparison sampler for PCF shadow sampling
     /// * `shadow_data_buffer` - Buffer containing shadow data uniform
     /// * `contact_shadow_buffer` - Buffer containing contact shadow uniform
     /// * `depth_texture_view` - View of the scene depth texture
     /// * `depth_sampler` - Filtering sampler for depth texture sampling
+    /// * `csm_atlas_view` - View of the CSM atlas depth texture (4 cascades in 2x2 layout)
+    /// * `csm_sampler` - Comparison sampler for CSM shadow sampling
+    /// * `csm_uniform_buffer` - Buffer containing `CsmUniform` data
     ///
     /// # Returns
     ///
     /// A bind group that can be set at group 3 during rendering.
+    #[allow(clippy::too_many_arguments)]
     pub fn create_shadow_bind_group(
         &self,
         device: &Device,
@@ -359,6 +363,9 @@ impl PbrIndirectPipeline {
         contact_shadow_buffer: &Buffer,
         depth_texture_view: &TextureView,
         depth_sampler: &Sampler,
+        csm_atlas_view: &TextureView,
+        csm_sampler: &Sampler,
+        csm_uniform_buffer: &Buffer,
     ) -> BindGroup {
         bindings::create_shadow_bind_group(
             device,
@@ -369,6 +376,9 @@ impl PbrIndirectPipeline {
             contact_shadow_buffer,
             depth_texture_view,
             depth_sampler,
+            csm_atlas_view,
+            csm_sampler,
+            csm_uniform_buffer,
             "PBR Indirect Shadow Bind Group",
         )
     }

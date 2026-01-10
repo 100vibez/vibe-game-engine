@@ -1,0 +1,467 @@
+//! SSR resolve pipeline.
+//!
+//! Blends SSR ray tracing results with IBL fallback for a complete reflection.
+
+use bytemuck::{Pod, Zeroable};
+use wgpu::{
+    BindGroup, BindGroupLayout, Buffer, BufferUsages, Device, Queue, RenderPipeline, Sampler,
+    TextureView,
+};
+
+use crate::shader;
+
+/// Embedded SSR resolve shader source.
+pub const SSR_RESOLVE_SHADER: &str = include_str!("../shaders/ssr_resolve.wgsl");
+
+/// GPU-compatible parameters for SSR resolve pass.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct SsrResolveParams {
+    /// Screen dimensions.
+    pub screen_size: [f32; 2],
+    /// Inverse screen dimensions (1/width, 1/height).
+    pub inv_screen_size: [f32; 2],
+    /// Maximum mip level for roughness-based blur.
+    pub max_roughness_mip: f32,
+    /// SSR enabled flag (0 = disabled, 1 = enabled).
+    pub ssr_enabled: u32,
+    /// Padding for 16-byte alignment.
+    pub _padding: [f32; 2],
+}
+
+impl Default for SsrResolveParams {
+    fn default() -> Self {
+        Self {
+            screen_size: [1920.0, 1080.0],
+            inv_screen_size: [1.0 / 1920.0, 1.0 / 1080.0],
+            max_roughness_mip: 5.0,
+            ssr_enabled: 1,
+            _padding: [0.0; 2],
+        }
+    }
+}
+
+impl SsrResolveParams {
+    /// Creates resolve params for the given screen dimensions.
+    pub fn new(width: u32, height: u32, enabled: bool) -> Self {
+        Self {
+            screen_size: [width as f32, height as f32],
+            inv_screen_size: [1.0 / width as f32, 1.0 / height as f32],
+            max_roughness_mip: 5.0,
+            ssr_enabled: if enabled { 1 } else { 0 },
+            _padding: [0.0; 2],
+        }
+    }
+}
+
+/// SSR resolve render pipeline.
+///
+/// Blends SSR results with IBL fallback and outputs the final reflection.
+pub struct SsrResolvePipeline {
+    /// Render pipeline for the resolve pass.
+    pub pipeline: RenderPipeline,
+
+    /// Bind group layout for resolve parameters.
+    pub params_layout: BindGroupLayout,
+    /// Bind group layout for SSR results.
+    pub ssr_layout: BindGroupLayout,
+    /// Bind group layout for scene color.
+    pub scene_layout: BindGroupLayout,
+    /// Bind group layout for GBuffer.
+    pub gbuffer_layout: BindGroupLayout,
+    /// Bind group layout for IBL.
+    pub ibl_layout: BindGroupLayout,
+
+    /// Uniform buffer for resolve parameters.
+    pub params_buffer: Buffer,
+}
+
+impl SsrResolvePipeline {
+    /// Creates a new SSR resolve pipeline.
+    pub fn new(device: &Device, output_format: wgpu::TextureFormat) -> Self {
+        // Create bind group layouts
+        let params_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve Params Layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        let ssr_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve SSR Layout"),
+            entries: &[
+                // Hit UV texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // Mask texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // SSR sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve Scene Layout"),
+            entries: &[
+                // Scene color texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // Scene sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        let gbuffer_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve GBuffer Layout"),
+            entries: &[
+                // Roughness texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // Normal texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // GBuffer sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        let ibl_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve IBL Layout"),
+            entries: &[
+                // Pre-filtered environment map (cube)
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::Cube,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // IBL sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        // Create pipeline layout
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("SSR Resolve Pipeline Layout"),
+            bind_group_layouts: &[
+                &params_layout,
+                &ssr_layout,
+                &scene_layout,
+                &gbuffer_layout,
+                &ibl_layout,
+            ],
+            immediate_size: 0,
+        });
+
+        // Create shader module
+        let shader = shader::create_shader_module(device, SSR_RESOLVE_SHADER, "SSR Resolve Shader");
+
+        // Create render pipeline
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("SSR Resolve Pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: output_format,
+                    blend: Some(wgpu::BlendState {
+                        color: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::SrcAlpha,
+                            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                        alpha: wgpu::BlendComponent::OVER,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        // Create uniform buffer
+        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("SSR Resolve Params Buffer"),
+            size: std::mem::size_of::<SsrResolveParams>() as u64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        Self {
+            pipeline,
+            params_layout,
+            ssr_layout,
+            scene_layout,
+            gbuffer_layout,
+            ibl_layout,
+            params_buffer,
+        }
+    }
+
+    /// Creates a params bind group.
+    pub fn create_params_bind_group(&self, device: &Device) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SSR Resolve Params Bind Group"),
+            layout: &self.params_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.params_buffer.as_entire_binding(),
+            }],
+        })
+    }
+
+    /// Creates an SSR results bind group.
+    pub fn create_ssr_bind_group(
+        &self,
+        device: &Device,
+        hit_uv_view: &TextureView,
+        mask_view: &TextureView,
+        sampler: &Sampler,
+    ) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SSR Resolve SSR Bind Group"),
+            layout: &self.ssr_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(hit_uv_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(mask_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// Creates a scene color bind group.
+    pub fn create_scene_bind_group(
+        &self,
+        device: &Device,
+        scene_view: &TextureView,
+        sampler: &Sampler,
+    ) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SSR Resolve Scene Bind Group"),
+            layout: &self.scene_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(scene_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// Creates a GBuffer bind group for resolve.
+    pub fn create_gbuffer_bind_group(
+        &self,
+        device: &Device,
+        roughness_view: &TextureView,
+        normal_view: &TextureView,
+        sampler: &Sampler,
+    ) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SSR Resolve GBuffer Bind Group"),
+            layout: &self.gbuffer_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(roughness_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(normal_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// Creates an IBL bind group.
+    pub fn create_ibl_bind_group(
+        &self,
+        device: &Device,
+        prefilter_view: &TextureView,
+        sampler: &Sampler,
+    ) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SSR Resolve IBL Bind Group"),
+            layout: &self.ibl_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(prefilter_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// Renders the SSR resolve pass.
+    ///
+    /// Blends SSR results with IBL fallback and outputs to the target.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        queue: &Queue,
+        output_view: &TextureView,
+        params: &SsrResolveParams,
+        params_bind_group: &BindGroup,
+        ssr_bind_group: &BindGroup,
+        scene_bind_group: &BindGroup,
+        gbuffer_bind_group: &BindGroup,
+        ibl_bind_group: &BindGroup,
+    ) {
+        // Update params uniform
+        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
+
+        // Render pass
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("SSR Resolve Pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: output_view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load, // Blend with existing content
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, params_bind_group, &[]);
+        pass.set_bind_group(1, ssr_bind_group, &[]);
+        pass.set_bind_group(2, scene_bind_group, &[]);
+        pass.set_bind_group(3, gbuffer_bind_group, &[]);
+        pass.set_bind_group(4, ibl_bind_group, &[]);
+        pass.draw(0..3, 0..1); // Full-screen triangle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ssr_resolve_params_size() {
+        // Should be 32 bytes (8 floats/u32)
+        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 32);
+    }
+
+    #[test]
+    fn test_ssr_resolve_params_new() {
+        let params = SsrResolveParams::new(1920, 1080, true);
+        assert_eq!(params.screen_size, [1920.0, 1080.0]);
+        assert_eq!(params.ssr_enabled, 1);
+
+        let params_disabled = SsrResolveParams::new(1920, 1080, false);
+        assert_eq!(params_disabled.ssr_enabled, 0);
+    }
+}

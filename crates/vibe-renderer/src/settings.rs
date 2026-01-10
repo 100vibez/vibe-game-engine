@@ -26,6 +26,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::contact_shadows::ContactShadowSettings;
+use crate::csm::CsmConfig;
+use crate::ssr::SsrSettings;
 
 /// Overall quality preset for render settings.
 ///
@@ -161,6 +163,8 @@ pub struct ShadowSettings {
     pub normal_bias: f32,
     /// Contact shadow settings for fine shadow detail.
     pub contact_shadows: ContactShadowSettings,
+    /// Cascaded shadow map configuration.
+    pub csm: CsmConfig,
 }
 
 impl Default for ShadowSettings {
@@ -175,6 +179,7 @@ impl Default for ShadowSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::default(),
+            csm: CsmConfig::medium(),
         }
     }
 }
@@ -382,10 +387,8 @@ pub struct EffectSettings {
     pub decal_quality: QualityLevel,
     /// Enable volumetric effects (fog, god rays).
     pub volumetrics_enabled: bool,
-    /// Screen-space reflections enabled.
-    pub ssr_enabled: bool,
-    /// SSR quality level (if enabled).
-    pub ssr_quality: QualityLevel,
+    /// Screen-space reflections configuration.
+    pub ssr: SsrSettings,
     /// Motion blur enabled.
     pub motion_blur_enabled: bool,
     /// Motion blur sample count.
@@ -401,8 +404,7 @@ impl Default for EffectSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::Medium,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -582,6 +584,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Low),
+            csm: CsmConfig::low(),
         };
 
         // Lighting: minimal
@@ -634,8 +637,7 @@ impl RenderSettings {
             particle_density: 0.5,
             decal_quality: QualityLevel::Low,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Low,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 4,
             dof_enabled: false,
@@ -658,6 +660,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Medium),
+            csm: CsmConfig::medium(),
         };
 
         // Lighting: balanced
@@ -714,8 +717,7 @@ impl RenderSettings {
             particle_density: 0.75,
             decal_quality: QualityLevel::Medium,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -738,6 +740,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::High),
+            csm: CsmConfig::high(),
         };
 
         // Lighting: high quality
@@ -794,8 +797,7 @@ impl RenderSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::High,
             volumetrics_enabled: true,
-            ssr_enabled: true,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::medium(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -818,6 +820,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Ultra),
+            csm: CsmConfig::ultra(),
         };
 
         // Lighting: maximum quality
@@ -874,8 +877,7 @@ impl RenderSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::Ultra,
             volumetrics_enabled: true,
-            ssr_enabled: true,
-            ssr_quality: QualityLevel::High,
+            ssr: SsrSettings::high(),
             motion_blur_enabled: true,
             motion_blur_samples: 16,
             dof_enabled: true,
