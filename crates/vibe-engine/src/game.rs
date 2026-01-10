@@ -30,9 +30,9 @@
 //! }
 //! ```
 
-use crate::auto_render::setup_auto_render;
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
+use crate::render::setup_renderer;
 use crate::scene::{SceneDocument, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
@@ -159,8 +159,8 @@ impl Game {
             self.app.add_system(load_and_spawn_scene_system);
         }
 
-        // Set up auto-rendering
-        setup_auto_render(&mut self.app);
+        // Set up PassManager-based rendering
+        setup_renderer(&mut self.app);
 
         self.app.run();
     }

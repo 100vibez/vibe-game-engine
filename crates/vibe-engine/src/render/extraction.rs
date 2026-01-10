@@ -7,11 +7,9 @@ use bevy_ecs::prelude::*;
 use glam::{Mat4, Vec3};
 use vibe_renderer::{
     shadow::{calculate_light_view_proj, FrustumCorners, DEFAULT_SHADOW_MAP_SIZE},
-    AmbientLight, Camera, DirectionalLight, Material, Mesh, MeshSource, PointLight, SpotLight,
+    AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LightingUniform, Material,
+    Mesh, MeshSource, PointLight, PointLightUniform, SpotLight, SpotLightUniform,
 };
-
-use super::state::AutoRenderState;
-use super::uniforms::PbrLightingUniform;
 
 /// Data needed to render an entity.
 #[derive(Clone)]
@@ -118,8 +116,11 @@ pub(crate) fn calculate_shadow_settings(lights: &CollectedLights) -> (Mat4, f32,
 }
 
 /// Builds the lighting uniform from collected lights.
-pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> PbrLightingUniform {
-    let mut uniform = PbrLightingUniform::new();
+///
+/// Uses vibe-renderer's `LightingUniform` type which is compatible with the
+/// PassManager-based rendering pipeline.
+pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUniform {
+    let mut uniform = LightingUniform::new();
 
     // Set ambient light
     if let Some(ref ambient) = lights.ambient {
@@ -131,53 +132,55 @@ pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> PbrLightingUni
 
     // Add directional lights
     for light in &lights.directional {
-        uniform.add_directional(light.direction, light.color, light.intensity);
+        let light_uniform = DirectionalLightUniform::from_component(light);
+        uniform.add_directional_light(light_uniform);
     }
 
     // Add point lights
     for (position, light) in &lights.point {
-        uniform.add_point(*position, light.color, light.intensity, light.range);
+        let light_uniform = PointLightUniform::from_component(light, *position);
+        uniform.add_point_light(light_uniform);
     }
 
     // Add spot lights
     for (position, light) in &lights.spot {
-        uniform.add_spot(
-            *position,
-            light.direction,
-            light.color,
-            light.intensity,
-            light.range,
-            light.inner_angle,
-            light.outer_angle,
-        );
+        let light_uniform = SpotLightUniform::from_component(light, *position);
+        uniform.add_spot_light(light_uniform);
     }
 
     // If no lights in scene, add a default directional light
     if lights.directional.is_empty() && lights.point.is_empty() && lights.spot.is_empty() {
         // Add a default sun-like directional light
-        uniform.add_directional(Vec3::new(-0.3, -1.0, -0.5).normalize(), Vec3::ONE, 1.0);
+        let default_light = DirectionalLightUniform::from_components(
+            Vec3::new(-0.3, -1.0, -0.5).normalize(),
+            Vec3::ONE,
+            1.0,
+        );
+        uniform.add_directional_light(default_light);
         log::debug!("No lights in scene, using default directional light");
     }
 
     uniform
 }
 
+/// Camera data extracted from the ECS world.
+pub(crate) struct CameraData {
+    pub view: Mat4,
+    pub projection: Mat4,
+    pub position: Vec3,
+}
+
 /// Collects camera data from the world.
 ///
-/// Returns (view_matrix, projection_matrix, camera_position).
+/// The `aspect` ratio is passed explicitly to avoid coupling with render state.
 /// If no camera is found, returns a default camera looking at the origin.
-pub(crate) fn collect_camera_data(world: &mut World) -> (Mat4, Mat4, Vec3) {
-    let camera_data: Option<(Mat4, Mat4, Vec3)> = {
+pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
+    let camera_data: Option<CameraData> = {
         let mut query = world.query::<(&vibe_core::Transform, &Camera)>();
         query.iter(world).next().map(|(transform, camera)| {
             // Look at origin from camera position
             // TODO: Add a 'target' field to Camera component for proper look-at support
             let view = Mat4::look_at_rh(transform.position, Vec3::ZERO, Vec3::Y);
-            let state = world
-                .get_resource::<AutoRenderState>()
-                .expect("render state should exist");
-            let aspect = state.context.surface_config.width as f32
-                / state.context.surface_config.height as f32;
             let projection = match &camera.projection {
                 vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
                     Mat4::perspective_rh(*fov, aspect, *near, *far)
@@ -191,21 +194,24 @@ pub(crate) fn collect_camera_data(world: &mut World) -> (Mat4, Mat4, Vec3) {
                     far,
                 } => Mat4::orthographic_rh(*left, *right, *bottom, *top, *near, *far),
             };
-            (view, projection, transform.position)
+            CameraData {
+                view,
+                projection,
+                position: transform.position,
+            }
         })
     };
 
     // Default camera if none in scene
     camera_data.unwrap_or_else(|| {
-        let state = world
-            .get_resource::<AutoRenderState>()
-            .expect("render state should exist");
-        let aspect =
-            state.context.surface_config.width as f32 / state.context.surface_config.height as f32;
         let camera_pos = Vec3::new(0.0, 5.0, 10.0);
         let view = Mat4::look_at_rh(camera_pos, Vec3::ZERO, Vec3::Y);
         let projection = Mat4::perspective_rh(60.0_f32.to_radians(), aspect, 0.1, 1000.0);
-        (view, projection, camera_pos)
+        CameraData {
+            view,
+            projection,
+            position: camera_pos,
+        }
     })
 }
 
@@ -220,7 +226,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
             mesh_source: mesh.source.clone(),
         })
         .collect();
-    log::debug!("Auto-render found {} renderable entities", entities.len());
+    log::debug!("Render found {} renderable entities", entities.len());
     entities
 }
 

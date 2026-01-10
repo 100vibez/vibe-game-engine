@@ -21,9 +21,9 @@
 //! - **F** - Toggle FXAA on/off (alternative AA when TAA is off)
 //! - Move camera with mouse to see temporal stability
 
-use vibe_engine::auto_render::{AutoRenderState, DebugOverlay};
 use vibe_engine::core::World;
 use vibe_engine::prelude::*;
+use vibe_engine::render::{DebugOverlay, RenderState};
 use vibe_engine::renderer::Material;
 
 fn main() {
@@ -75,28 +75,28 @@ fn taa_toggle_system(world: &mut World) {
     log::info!("Key press detected: T={}, F={}", t_pressed, f_pressed);
 
     // Get render state and toggle
-    let Some(mut render_state) = world.get_resource_mut::<AutoRenderState>() else {
-        log::warn!("Could not get AutoRenderState!");
+    let Some(mut render_state) = world.get_resource_mut::<RenderState>() else {
+        log::warn!("Could not get RenderState!");
         return;
     };
 
     if t_pressed {
-        let taa_enabled = render_state.post_process.is_taa_enabled();
+        let taa_enabled = render_state.is_taa_enabled();
         let new_taa = !taa_enabled;
-        render_state.post_process.set_taa_enabled(new_taa);
+        render_state.set_taa_enabled(new_taa);
         log::info!("TAA: {}", if new_taa { "ON" } else { "OFF" });
     }
 
     if f_pressed {
-        let fxaa_enabled = render_state.post_process.is_fxaa_enabled();
+        let fxaa_enabled = render_state.is_fxaa_enabled();
         let new_fxaa = !fxaa_enabled;
-        render_state.post_process.set_fxaa_enabled(new_fxaa);
+        render_state.set_fxaa_enabled(new_fxaa);
         log::info!("FXAA: {}", if new_fxaa { "ON" } else { "OFF" });
     }
 
     // Log current state
-    let taa = render_state.post_process.is_taa_enabled();
-    let fxaa = render_state.post_process.is_fxaa_enabled();
+    let taa = render_state.is_taa_enabled();
+    let fxaa = render_state.is_fxaa_enabled();
     log::info!(
         "Current AA: TAA={}, FXAA={}",
         if taa { "ON" } else { "OFF" },
@@ -108,12 +108,12 @@ fn taa_toggle_system(world: &mut World) {
 fn update_overlay_system(world: &mut World) {
     // Get current AA state
     let (taa_enabled, fxaa_enabled) = {
-        let Some(render_state) = world.get_resource::<AutoRenderState>() else {
+        let Some(render_state) = world.get_resource::<RenderState>() else {
             return;
         };
         (
-            render_state.post_process.is_taa_enabled(),
-            render_state.post_process.is_fxaa_enabled(),
+            render_state.is_taa_enabled(),
+            render_state.is_fxaa_enabled(),
         )
     };
 

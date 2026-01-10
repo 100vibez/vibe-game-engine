@@ -41,8 +41,11 @@ pub mod math;
 mod convenience;
 pub use convenience::DefaultPlugins;
 
-// Auto-render system for scene-driven games
-pub mod auto_render;
+// Render system using PassManager-based pipeline
+pub mod render;
+
+// Re-export commonly used render types
+pub use render::{setup_renderer, DebugOverlay, RenderState};
 
 // Game builder for scene-driven development
 mod game;
