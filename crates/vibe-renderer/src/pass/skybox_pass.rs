@@ -15,17 +15,17 @@
 //! ```ignore
 //! use vibe_renderer::pass::SkyboxPass;
 //!
-//! let skybox_pass = SkyboxPass::new(&device, surface_format);
+//! let skybox_pass = SkyboxPass::new(&device, &queue, surface_format);
 //! manager.add_pass(skybox_pass);
 //! ```
 
 use wgpu::{
-    Device, LoadOp, Operations, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, TextureFormat,
+    BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TextureFormat,
 };
 
 use crate::settings::RenderSettings;
-use crate::skybox::SkyboxPipeline;
+use crate::skybox::{create_default_cube_map, CubeMapTexture, SkyboxPipeline};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -40,12 +40,16 @@ use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 pub struct SkyboxPass {
     /// Whether the skybox is enabled.
     enabled: bool,
-    /// The skybox pipeline (lazily created).
+    /// The skybox pipeline.
     pipeline: Option<SkyboxPipeline>,
     /// Surface format (needed for pipeline creation).
     surface_format: TextureFormat,
     /// Current intensity multiplier.
     intensity: f32,
+    /// Default cube map texture for procedural sky (shader still needs a valid texture bound).
+    default_cube_map: Option<CubeMapTexture>,
+    /// Pre-created texture bind group using the default cube map.
+    default_texture_bind_group: Option<BindGroup>,
 }
 
 impl SkyboxPass {
@@ -54,19 +58,30 @@ impl SkyboxPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue (needed to initialize default cube map)
     /// * `surface_format` - The surface texture format
-    pub fn new(device: &Device, surface_format: TextureFormat) -> Self {
+    pub fn new(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
         let pipeline = SkyboxPipeline::new(
             device,
             surface_format,
             Some(wgpu::TextureFormat::Depth32Float),
         );
 
+        // Create a default 1x1 cube map for procedural sky rendering.
+        // The shader needs a valid texture bound even when using procedural sky.
+        let default_cube_map = create_default_cube_map(device, queue);
+
+        // Create the texture bind group using the default cube map.
+        let default_texture_bind_group =
+            pipeline.create_texture_bind_group(device, &default_cube_map);
+
         Self {
             enabled: true,
             pipeline: Some(pipeline),
             surface_format,
             intensity: 1.0,
+            default_cube_map: Some(default_cube_map),
+            default_texture_bind_group: Some(default_texture_bind_group),
         }
     }
 
@@ -92,60 +107,75 @@ impl Node for SkyboxPass {
         "skybox"
     }
 
-    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+    fn run(&self, ctx: &mut NodeContext<'_>, res: &PassResources) -> Result<(), NodeError> {
         if !self.enabled {
             return Ok(());
         }
 
-        let _pipeline = self
+        let pipeline = self
             .pipeline
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("skybox_pipeline".into()))?;
 
+        let texture_bind_group = self
+            .default_texture_bind_group
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("skybox_texture_bind_group".into()))?;
+
         // Get required resources
-        let hdr_view = resources
+        let hdr_view = res
             .hdr_view
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
-        let depth_view = resources
+        let depth_view = res
             .depth_view
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
+        // Get skybox uniform buffer from resources
+        let skybox_buffer = res
+            .get_buffer(resources::SKYBOX)
+            .ok_or_else(|| NodeError::MissingResource("skybox_buffer".into()))?;
+
+        // Create uniform bind group for this frame
+        let uniform_bind_group = pipeline.create_uniform_bind_group(ctx.device, skybox_buffer);
+
         // Begin render pass
-        let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
-            label: Some("Skybox Pass"),
-            color_attachments: &[Some(RenderPassColorAttachment {
-                view: hdr_view,
-                resolve_target: None,
-                ops: Operations {
-                    // Load existing content (skybox renders after depth prepass)
-                    load: LoadOp::Load,
-                    store: StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: depth_view,
-                depth_ops: Some(Operations {
-                    load: LoadOp::Load,
-                    store: StoreOp::Store,
+        {
+            let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Skybox Pass"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: hdr_view,
+                    resolve_target: None,
+                    ops: Operations {
+                        // Load existing content (skybox renders after depth prepass)
+                        load: LoadOp::Load,
+                        store: StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: depth_view,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Load,
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
                 }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
 
-        // The actual rendering would use the pipeline's bind group and draw call
-        // For now, this demonstrates the pass structure
-        // TODO: Integrate with actual skybox bind group from scene
+            // Set the pipeline and bind groups
+            pass.set_pipeline(&pipeline.pipeline);
+            pass.set_bind_group(0, &uniform_bind_group, &[]);
+            pass.set_bind_group(1, texture_bind_group, &[]);
 
-        // pass.set_pipeline(&pipeline.pipeline);
-        // pass.set_bind_group(0, &skybox_bind_group, &[]);
-        // pass.draw(0..3, 0..1);
+            // Draw fullscreen triangle (3 vertices, generated in vertex shader)
+            pass.draw(0..3, 0..1);
+        }
 
         Ok(())
     }
@@ -159,7 +189,7 @@ impl Node for SkyboxPass {
     }
 
     fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::DEPTH]
+        vec![resources::DEPTH, resources::SKYBOX]
     }
 
     fn outputs(&self) -> Vec<&'static str> {
@@ -177,6 +207,11 @@ impl std::fmt::Debug for SkyboxPass {
             .field("enabled", &self.enabled)
             .field("intensity", &self.intensity)
             .field("has_pipeline", &self.pipeline.is_some())
+            .field("has_default_cube_map", &self.default_cube_map.is_some())
+            .field(
+                "has_texture_bind_group",
+                &self.default_texture_bind_group.is_some(),
+            )
             .finish()
     }
 }

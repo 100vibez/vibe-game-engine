@@ -27,17 +27,23 @@
 //! ```ignore
 //! use vibe_renderer::pass::OpaquePass;
 //!
-//! let opaque_pass = OpaquePass::new(&device, surface_format);
+//! let opaque_pass = OpaquePass::new(&device, &queue, surface_format);
 //! manager.add_pass(opaque_pass);
 //! ```
 
 use wgpu::{
-    Device, LoadOp, Operations, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, TextureFormat,
+    util::DeviceExt, BindGroup, Buffer, Device, LoadOp, Operations, Queue,
+    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler,
+    StoreOp, Texture, TextureFormat, TextureView,
 };
 
-use crate::pbr::PbrPipeline;
+use crate::contact_shadows::ContactShadowUniform;
+use crate::csm::CsmUniform;
+use crate::fog::FogUniform;
+use crate::pbr::{ModelUniformPbr, PbrPipeline, ShadowDataUniform};
 use crate::settings::RenderSettings;
+use crate::texture_utils::DefaultTextures;
+use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -69,22 +75,116 @@ pub struct OpaquePass {
     clear_color: bool,
     /// Clear color value (HDR linear).
     clear_color_value: wgpu::Color,
+
+    // ===== Default Resources =====
+    /// Default textures for materials without explicit textures.
+    default_textures: DefaultTextures,
+    /// Default shadow depth texture (1x1 white).
+    default_shadow_texture: Texture,
+    /// Default shadow texture view.
+    default_shadow_view: TextureView,
+    /// Shadow comparison sampler.
+    shadow_sampler: Sampler,
+    /// Default depth sampler for contact shadows.
+    depth_sampler: Sampler,
+    /// Default shadow data buffer.
+    default_shadow_buffer: Buffer,
+    /// Default contact shadow buffer.
+    default_contact_shadow_buffer: Buffer,
+    /// Default CSM buffer.
+    default_csm_buffer: Buffer,
+    /// Default fog buffer.
+    default_fog_buffer: Buffer,
+    /// Default IBL bind group (dummy cubemaps).
+    default_ibl_bind_group: BindGroup,
 }
 
 impl OpaquePass {
-    /// Creates a new opaque pass.
+    /// Creates a new opaque pass with all default resources.
     ///
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
     #[must_use]
-    pub fn new(device: &Device, surface_format: TextureFormat) -> Self {
+    pub fn new(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
         let pipeline = PbrPipeline::new(
             device,
             surface_format,
             Some(wgpu::TextureFormat::Depth32Float),
         );
+
+        // Create default textures for materials
+        let default_textures = DefaultTextures::new(device, queue);
+
+        // Create default shadow depth texture (1x1 white = no shadow)
+        let default_shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Default Shadow Texture"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let default_shadow_view =
+            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        // Shadow comparison sampler
+        let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Shadow Comparison Sampler"),
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
+        // Depth sampler for contact shadows
+        let depth_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Depth Sampler"),
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            ..Default::default()
+        });
+
+        // Default shadow data buffer
+        let default_shadow_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Default Shadow Data Buffer"),
+            contents: bytemuck::bytes_of(&ShadowDataUniform::new()),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+
+        // Default contact shadow buffer (disabled)
+        let default_contact_shadow_buffer =
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Default Contact Shadow Buffer"),
+                contents: bytemuck::bytes_of(&ContactShadowUniform::default()),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+
+        // Default CSM buffer
+        let default_csm_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Default CSM Buffer"),
+            contents: bytemuck::bytes_of(&CsmUniform::default()),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+
+        // Default fog buffer (no fog)
+        let default_fog_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Default Fog Buffer"),
+            contents: bytemuck::bytes_of(&FogUniform::default()),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+
+        // Create default IBL bind group with dummy cubemaps
+        let default_ibl_bind_group =
+            create_default_ibl_bind_group(device, queue, &pipeline.skybox_bind_group_layout);
 
         Self {
             enabled: true,
@@ -97,6 +197,16 @@ impl OpaquePass {
                 b: 0.0,
                 a: 1.0,
             },
+            default_textures,
+            default_shadow_texture,
+            default_shadow_view,
+            shadow_sampler,
+            depth_sampler,
+            default_shadow_buffer,
+            default_contact_shadow_buffer,
+            default_csm_buffer,
+            default_fog_buffer,
+            default_ibl_bind_group,
         }
     }
 
@@ -147,7 +257,7 @@ impl Node for OpaquePass {
             return Ok(());
         }
 
-        let _pipeline = self
+        let pipeline = self
             .pipeline
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("pbr_pipeline".into()))?;
@@ -163,6 +273,76 @@ impl Node for OpaquePass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
+        // Get scene buffers from PassResources
+        let camera_buffer = resources
+            .get_buffer(resources::CAMERA)
+            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+
+        let lighting_buffer = resources
+            .get_buffer(resources::LIGHTING)
+            .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
+
+        // Skip if no draw calls
+        if resources.draw_calls.is_empty() {
+            // Still need to clear the HDR target if configured
+            if self.clear_color {
+                let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+                    label: Some("Opaque Pass (Clear Only)"),
+                    color_attachments: &[Some(RenderPassColorAttachment {
+                        view: hdr_view,
+                        resolve_target: None,
+                        ops: Operations {
+                            load: LoadOp::Clear(self.clear_color_value),
+                            store: StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                        view: depth_view,
+                        depth_ops: Some(Operations {
+                            load: LoadOp::Clear(1.0),
+                            store: StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+            }
+            return Ok(());
+        }
+
+        // Create bind groups for this frame
+        let camera_bind_group = pipeline.create_camera_bind_group(ctx.device, camera_buffer);
+        let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, lighting_buffer);
+
+        // Create shadow bind group with defaults
+        let shadow_bind_group = pipeline.create_shadow_bind_group(
+            ctx.device,
+            &self.default_shadow_view,
+            &self.shadow_sampler,
+            &self.default_shadow_buffer,
+            &self.default_contact_shadow_buffer,
+            depth_view, // Use depth buffer for contact shadows
+            &self.depth_sampler,
+            &self.default_shadow_view, // CSM atlas (using default)
+            &self.shadow_sampler,
+            &self.default_csm_buffer,
+        );
+
+        // Create default material texture bind group
+        let material_bind_group = pipeline.create_material_texture_bind_group(
+            ctx.device,
+            &self.default_textures.white_view,
+            &self.default_textures.metallic_roughness_view,
+            &self.default_textures.normal_view,
+            &self.default_textures.sampler,
+        );
+
+        // Create fog bind group
+        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &self.default_fog_buffer);
+
         // Determine load operation for color target
         let color_load_op = if self.clear_color {
             LoadOp::Clear(self.clear_color_value)
@@ -171,7 +351,7 @@ impl Node for OpaquePass {
         };
 
         // Begin render pass
-        let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Opaque Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,
@@ -185,9 +365,7 @@ impl Node for OpaquePass {
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: depth_view,
                 depth_ops: Some(Operations {
-                    // Load depth from prepass, write updates for objects
-                    // not in prepass
-                    load: LoadOp::Load,
+                    load: LoadOp::Clear(1.0),
                     store: StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -197,27 +375,36 @@ impl Node for OpaquePass {
             multiview_mask: None,
         });
 
-        // TODO: Render opaque geometry with PBR pipeline
-        //
-        // Typical implementation would:
-        // 1. Sort meshes by material to minimize state changes
-        // 2. Set the PBR pipeline
-        // 3. Set camera bind group (group 0)
-        // 4. Set lighting bind group (group 1)
-        // 5. For each material:
-        //    a. Set material texture bind group (group 4)
-        //    b. Set IBL bind group (group 5)
-        //    c. Set fog bind group (group 6)
-        //    d. For each mesh with this material:
-        //       i.  Set model bind group (group 2)
-        //       ii. Set shadow bind group (group 3)
-        //       iii. Set vertex/index buffers
-        //       iv. Draw indexed
-        //
-        // pass.set_pipeline(&pipeline.pipeline);
-        // pass.set_bind_group(0, &camera_bind_group, &[]);
-        // pass.set_bind_group(1, &lighting_bind_group, &[]);
-        // ... iterate through objects
+        // Set pipeline and shared bind groups
+        pass.set_pipeline(&pipeline.pipeline);
+        pass.set_bind_group(0, &camera_bind_group, &[]);
+        pass.set_bind_group(1, &lighting_bind_group, &[]);
+        pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
+        pass.set_bind_group(6, &fog_bind_group, &[]);
+
+        // Render each draw call
+        for draw_call in &resources.draw_calls {
+            // Create model bind group for this entity
+            let model_bind_group =
+                pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
+
+            pass.set_bind_group(2, &model_bind_group, &[]);
+            pass.set_bind_group(3, &shadow_bind_group, &[]);
+
+            // Use per-entity material bind group if available, otherwise use default
+            if let Some(ref entity_material_bind_group) = draw_call.material_bind_group {
+                pass.set_bind_group(4, entity_material_bind_group.as_ref(), &[]);
+            } else {
+                pass.set_bind_group(4, &material_bind_group, &[]);
+            }
+
+            // Set vertex and index buffers
+            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
+            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+
+            // Draw
+            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+        }
 
         Ok(())
     }
@@ -257,6 +444,152 @@ impl std::fmt::Debug for OpaquePass {
             .field("has_pipeline", &self.pipeline.is_some())
             .finish()
     }
+}
+
+/// Creates a default IBL bind group with placeholder textures.
+///
+/// This creates dummy BRDF LUT, irradiance map, and prefilter map textures
+/// to allow rendering without IBL. The textures are black cubemaps which
+/// result in no IBL contribution.
+fn create_default_ibl_bind_group(
+    device: &Device,
+    queue: &Queue,
+    layout: &wgpu::BindGroupLayout,
+) -> BindGroup {
+    // Create a 1x1 black BRDF LUT texture (2D)
+    let brdf_lut_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Default BRDF LUT"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rg16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let brdf_lut_view = brdf_lut_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    // Upload black pixel to BRDF LUT
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &brdf_lut_texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &[0u8; 4], // 2x f16 = 4 bytes
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+
+    // Create 1x1x6 black cubemap for irradiance and prefilter
+    let cube_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Default IBL Cubemap"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 6,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let irradiance_view = cube_texture.create_view(&wgpu::TextureViewDescriptor {
+        label: Some("Default Irradiance View"),
+        dimension: Some(wgpu::TextureViewDimension::Cube),
+        ..Default::default()
+    });
+    let prefilter_view = cube_texture.create_view(&wgpu::TextureViewDescriptor {
+        label: Some("Default Prefilter View"),
+        dimension: Some(wgpu::TextureViewDimension::Cube),
+        ..Default::default()
+    });
+
+    // Upload black pixels to each cube face
+    let black_pixel = [0u8; 8]; // 4x f16 = 8 bytes
+    for face in 0..6 {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &cube_texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: face,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &black_pixel,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(8),
+                rows_per_image: Some(1),
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
+    // Create samplers
+    let brdf_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("BRDF LUT Sampler"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    let ibl_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("IBL Sampler"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    });
+
+    // Create bind group matching the IBL layout
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Default IBL Bind Group"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&brdf_lut_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&brdf_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&irradiance_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::Sampler(&ibl_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&prefilter_view),
+            },
+        ],
+    })
 }
 
 #[cfg(test)]

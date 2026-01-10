@@ -235,9 +235,10 @@ impl Node for AAPass {
         }
 
         // Get the LDR input
-        let ldr_view = resources
+        let ldr_arc = resources
             .get_texture(resources::LDR_OUTPUT)
             .ok_or_else(|| NodeError::MissingResource("ldr_output".into()))?;
+        let ldr_view: &wgpu::TextureView = &ldr_arc;
 
         // Get the surface output
         let surface_view = resources

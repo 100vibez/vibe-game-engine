@@ -20,6 +20,7 @@
 //! - [`RenderContext`] - Direct wgpu state access
 
 // Module declarations
+mod blit;
 mod bloom;
 mod brdf_lut;
 mod camera;
@@ -96,6 +97,7 @@ pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
     ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
@@ -110,6 +112,7 @@ pub use texture_utils::{
 };
 
 // HDR and post-processing exports
+pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use post_process::{PostProcessPipeline, PostProcessSettings};
 pub use tonemapping::{
@@ -187,9 +190,10 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    create_default_pipeline, create_minimal_pipeline, AAMode, AAPass, BloomPass, DepthPrepass,
-    Node, NodeContext, NodeError, NodeId, OpaquePass, PassManager, PassResources, ShadowPass,
-    SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
+    create_default_pipeline, create_minimal_pipeline, resources, AAMode, AAPass, BloomPass,
+    DepthPrepass, DrawCall, Node, NodeContext, NodeError, NodeId, OpaquePass, PassManager,
+    PassResources, ShadowPass, SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass,
+    DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 
 /// Version information for the renderer crate.

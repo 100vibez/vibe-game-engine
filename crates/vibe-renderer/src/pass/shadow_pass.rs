@@ -25,13 +25,13 @@
 //! ```
 
 use wgpu::{
-    Buffer, CommandEncoder, Device, LoadOp, Operations, Queue, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, Sampler, StoreOp, Texture, TextureView,
+    util::DeviceExt, Buffer, CommandEncoder, Device, LoadOp, Operations, Queue,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler, StoreOp, Texture, TextureView,
 };
 
 use crate::csm::{CascadeSplits, CsmConfig, CsmUniform, DEFAULT_CASCADE_RESOLUTION};
 use crate::settings::{RenderSettings, ShadowSettings};
-use crate::shadow::{ShadowMap, ShadowPipeline, SHADOW_DEPTH_FORMAT};
+use crate::shadow::{ShadowLightUniform, ShadowMap, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -283,6 +283,16 @@ impl ShadowPass {
         }
     }
 
+    /// Updates the single shadow map's light view-projection matrix.
+    ///
+    /// Call this with the light's view-projection matrix before running the pass.
+    /// This is used in Single shadow mode.
+    pub fn update_single_shadow(&mut self, light_view_proj: glam::Mat4) {
+        if let Some(shadow_map) = &mut self.shadow_map {
+            shadow_map.light_view_proj = light_view_proj;
+        }
+    }
+
     /// Updates CSM cascade splits for the current frame.
     ///
     /// Call this with camera and light information before running the pass.
@@ -320,14 +330,59 @@ impl ShadowPass {
     fn render_single_shadow(
         &self,
         encoder: &mut CommandEncoder,
-        _resources: &PassResources,
+        resources: &PassResources,
+        device: &Device,
     ) -> Result<(), NodeError> {
         let shadow_map = self
             .shadow_map
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("shadow_map".into()))?;
 
-        let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+        let shadow_pipeline = self
+            .shadow_pipeline
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("shadow_pipeline".into()))?;
+
+        // Skip if no draw calls
+        if resources.draw_calls.is_empty() {
+            // Just clear the shadow map
+            let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Single Shadow Pass (Clear Only)"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &shadow_map.view,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.0),
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            return Ok(());
+        }
+
+        // Create light uniform buffer with the light view-proj matrix from resources
+        // Use the shadow map's light_view_proj if set, otherwise fall back to resources
+        let light_vp = if shadow_map.light_view_proj != glam::Mat4::IDENTITY {
+            shadow_map.light_view_proj
+        } else {
+            resources.light_view_proj
+        };
+        let light_uniform = ShadowLightUniform::new(light_vp);
+        let light_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Shadow Light Uniform Buffer"),
+            contents: bytemuck::bytes_of(&light_uniform),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+
+        // Create light bind group
+        let light_bind_group = shadow_pipeline.create_light_bind_group(device, &light_buffer);
+
+        // Begin render pass
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Single Shadow Pass"),
             color_attachments: &[],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
@@ -343,9 +398,31 @@ impl ShadowPass {
             multiview_mask: None,
         });
 
-        // TODO: Render shadow casters
-        // This requires access to the scene's shadow-casting geometry
-        // For now, the pass just clears the shadow map
+        // Set pipeline and light bind group (shared across all draw calls)
+        pass.set_pipeline(&shadow_pipeline.pipeline);
+        pass.set_bind_group(0, &light_bind_group, &[]);
+
+        // Render each shadow-casting draw call
+        for draw_call in &resources.draw_calls {
+            // Extract model matrix from the draw call's model buffer
+            // The model buffer contains ModelUniformPbr which starts with the model matrix
+            // We need to create a ShadowModelUniform bind group
+            // Since ModelUniformPbr starts with model matrix (64 bytes), we can use the buffer directly
+            // as the shader only reads the first mat4x4
+
+            // Create model bind group (reuses the existing model buffer)
+            let model_bind_group =
+                shadow_pipeline.create_model_bind_group(device, &draw_call.model_buffer);
+
+            pass.set_bind_group(1, &model_bind_group, &[]);
+
+            // Set vertex and index buffers
+            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
+            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+
+            // Draw
+            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+        }
 
         Ok(())
     }
@@ -354,22 +431,60 @@ impl ShadowPass {
     fn render_csm_shadows(
         &self,
         encoder: &mut CommandEncoder,
-        _resources: &PassResources,
+        resources: &PassResources,
+        device: &Device,
     ) -> Result<(), NodeError> {
         let splits = self
             .cascade_splits
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("cascade_splits".into()))?;
 
+        let shadow_pipeline = self
+            .shadow_pipeline
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("shadow_pipeline".into()))?;
+
         // Render each cascade
         for (i, cascade) in splits.cascades.iter().enumerate() {
-            if i >= self.cascade_views.len() {
+            if i >= self.cascade_views.len() || i >= splits.config.cascade_count as usize {
                 break;
             }
 
             let view = &self.cascade_views[i];
 
-            let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            // Skip if no draw calls - just clear the cascade
+            if resources.draw_calls.is_empty() {
+                let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                    label: Some(&format!("CSM Cascade {i} Pass (Clear Only)")),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                        view,
+                        depth_ops: Some(Operations {
+                            load: LoadOp::Clear(1.0),
+                            store: StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                continue;
+            }
+
+            // Create light uniform buffer with this cascade's view-proj matrix
+            let light_uniform = ShadowLightUniform::new(cascade.view_proj);
+            let light_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(&format!("CSM Cascade {i} Light Uniform Buffer")),
+                contents: bytemuck::bytes_of(&light_uniform),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+
+            // Create light bind group for this cascade
+            let light_bind_group = shadow_pipeline.create_light_bind_group(device, &light_buffer);
+
+            // Begin render pass for this cascade
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some(&format!("CSM Cascade {i} Pass")),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
@@ -385,9 +500,26 @@ impl ShadowPass {
                 multiview_mask: None,
             });
 
-            // TODO: Render shadow casters for this cascade
-            // Use cascade.light_view_proj for the view-projection matrix
-            let _ = cascade; // Suppress unused warning for now
+            // Set pipeline and light bind group (shared across all draw calls for this cascade)
+            pass.set_pipeline(&shadow_pipeline.pipeline);
+            pass.set_bind_group(0, &light_bind_group, &[]);
+
+            // Render each shadow-casting draw call
+            for draw_call in &resources.draw_calls {
+                // Create model bind group (reuses the existing model buffer)
+                // The ModelUniformPbr buffer starts with the model matrix
+                let model_bind_group =
+                    shadow_pipeline.create_model_bind_group(device, &draw_call.model_buffer);
+
+                pass.set_bind_group(1, &model_bind_group, &[]);
+
+                // Set vertex and index buffers
+                pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
+                pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+
+                // Draw
+                pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+            }
         }
 
         Ok(())
@@ -405,8 +537,8 @@ impl Node for ShadowPass {
         }
 
         match self.mode {
-            ShadowMode::Single => self.render_single_shadow(ctx.encoder, resources),
-            ShadowMode::Csm => self.render_csm_shadows(ctx.encoder, resources),
+            ShadowMode::Single => self.render_single_shadow(ctx.encoder, resources, ctx.device),
+            ShadowMode::Csm => self.render_csm_shadows(ctx.encoder, resources, ctx.device),
         }
     }
 

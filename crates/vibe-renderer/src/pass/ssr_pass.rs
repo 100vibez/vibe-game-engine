@@ -210,19 +210,22 @@ impl Node for SsrPass {
             .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
 
         // Get HiZ pyramid texture
-        let hiz_view = resources
+        let hiz_arc = resources
             .get_texture(resources::HIZ_PYRAMID)
             .ok_or_else(|| NodeError::MissingResource(resources::HIZ_PYRAMID.into()))?;
+        let hiz_view: &wgpu::TextureView = &hiz_arc;
 
         // Get normal texture from G-buffer
-        let normal_view = resources
+        let normal_arc = resources
             .get_texture("normals")
             .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
+        let normal_view: &wgpu::TextureView = &normal_arc;
 
         // Get roughness texture from G-buffer
-        let roughness_view = resources
+        let roughness_arc = resources
             .get_texture("roughness")
             .ok_or_else(|| NodeError::MissingResource("roughness".into()))?;
+        let roughness_view: &wgpu::TextureView = &roughness_arc;
 
         // Note: We need the HizPyramid struct for creating bind groups.
         // In a full implementation, this would be passed through resources.

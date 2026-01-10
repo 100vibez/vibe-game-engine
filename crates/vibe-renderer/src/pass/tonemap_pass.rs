@@ -29,7 +29,7 @@
 //!
 //! # Outputs
 //!
-//! - `ldr_output`: LDR color buffer ready for anti-aliasing or display
+//! - Writes directly to the surface view for final display
 
 use std::sync::Arc;
 
@@ -48,7 +48,7 @@ use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 ///
 /// # Outputs
 ///
-/// - Writes to `ldr_output` render target
+/// - Writes directly to the surface view for final display
 pub struct TonemapPass {
     /// Whether tonemapping is enabled.
     enabled: bool,
@@ -68,10 +68,10 @@ pub struct TonemapPass {
     bloom_intensity: f32,
     /// Output texture format.
     output_format: TextureFormat,
-    /// LDR output texture (created on resize).
-    ldr_texture: Option<wgpu::Texture>,
-    /// LDR output texture view.
-    ldr_view: Option<Arc<TextureView>>,
+    /// Fallback black texture for when bloom is not available.
+    fallback_bloom_texture: Option<wgpu::Texture>,
+    /// Fallback black texture view.
+    fallback_bloom_view: Option<Arc<TextureView>>,
     /// Current width.
     width: u32,
     /// Current height.
@@ -91,6 +91,10 @@ impl TonemapPass {
         let uniform = ToneMappingUniform::default_aces();
         let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
 
+        // Create fallback black texture for when bloom is not available
+        let (fallback_bloom_texture, fallback_bloom_view) =
+            Self::create_fallback_bloom_texture(device);
+
         Self {
             enabled: true,
             pipeline,
@@ -101,8 +105,8 @@ impl TonemapPass {
             gamma: 2.2,
             bloom_intensity: 1.0,
             output_format,
-            ldr_texture: None,
-            ldr_view: None,
+            fallback_bloom_texture: Some(fallback_bloom_texture),
+            fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
             width: 0,
             height: 0,
         }
@@ -124,38 +128,31 @@ impl TonemapPass {
         height: u32,
     ) -> Self {
         let mut pass = Self::new(device, output_format);
-        pass.create_ldr_texture(device, width, height);
+        pass.width = width;
+        pass.height = height;
         pass
     }
 
-    /// Creates the LDR output texture.
-    fn create_ldr_texture(&mut self, device: &Device, width: u32, height: u32) {
-        if width == 0 || height == 0 {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
+    /// Creates a fallback 1x1 black texture for when bloom is not available.
+    fn create_fallback_bloom_texture(device: &Device) -> (wgpu::Texture, TextureView) {
+        // Create a 1x1 black texture
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("LDR Output Texture"),
+            label: Some("Fallback Bloom Texture"),
             size: wgpu::Extent3d {
-                width,
-                height,
+                width: 1,
+                height: 1,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: self.output_format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        self.ldr_texture = Some(texture);
-        self.ldr_view = Some(Arc::new(view));
+        (texture, view)
     }
 
     /// Converts settings enum to pipeline mode.
@@ -234,12 +231,6 @@ impl TonemapPass {
         self.mode
     }
 
-    /// Returns the LDR output texture view.
-    #[must_use]
-    pub fn ldr_view(&self) -> Option<&Arc<TextureView>> {
-        self.ldr_view.as_ref()
-    }
-
     /// Returns a reference to the underlying pipeline.
     #[must_use]
     pub fn pipeline(&self) -> &ToneMappingPipeline {
@@ -274,30 +265,29 @@ impl Node for TonemapPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
-        // Get the bloom texture (optional, use a placeholder if not available)
-        let bloom_view = resources.get_texture(resources::BLOOM_TEXTURE);
+        // Get the bloom texture - use fallback black texture if not available
+        // Keep the Arc alive to ensure the reference is valid
+        let bloom_arc = resources
+            .get_texture(resources::BLOOM_TEXTURE)
+            .or_else(|| self.fallback_bloom_view.clone())
+            .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?;
+        let bloom_view: &TextureView = &bloom_arc;
 
-        // Get the output view - either LDR texture or surface
-        let output_view = self
-            .ldr_view
+        // Output directly to the surface view
+        let output_view = resources
+            .surface_view
             .as_ref()
-            .or(resources.surface_view.as_ref())
-            .ok_or_else(|| NodeError::MissingResource("output_view".into()))?;
+            .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
         // Update uniform buffer
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &self.uniform);
 
-        // Create bind group - if no bloom, we need a placeholder
-        // For now, we'll require bloom texture to be available
-        let bloom_view = bloom_view
-            .map(|v| v.as_ref())
-            .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?;
-
+        // Create bind group
         let bind_group =
             self.pipeline
                 .create_bind_group(ctx.device, hdr_view, bloom_view, &self.uniform_buffer);
 
-        // Render tonemapping
+        // Render tonemapping directly to surface
         self.pipeline.render(ctx.encoder, &bind_group, output_view);
 
         Ok(())
@@ -317,10 +307,9 @@ impl Node for TonemapPass {
         }
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width != width || self.height != height {
-            self.create_ldr_texture(device, width, height);
-        }
+    fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {
+        self.width = width;
+        self.height = height;
     }
 
     fn inputs(&self) -> Vec<&'static str> {
@@ -328,7 +317,8 @@ impl Node for TonemapPass {
     }
 
     fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::LDR_OUTPUT]
+        // Outputs directly to surface, not to an intermediate texture
+        Vec::new()
     }
 
     fn is_enabled(&self) -> bool {
@@ -356,22 +346,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_tonemap_pass_inputs_outputs() {
-        // Verify inputs and outputs are correctly declared
+    fn test_resource_constants() {
+        // Verify resource constants have expected values
         assert_eq!(
             resources::HDR_COLOR,
             "hdr_color",
-            "Input should be HDR color"
+            "HDR color resource should be named correctly"
         );
         assert_eq!(
             resources::BLOOM_TEXTURE,
             "bloom_texture",
-            "Input should include bloom texture"
-        );
-        assert_eq!(
-            resources::LDR_OUTPUT,
-            "ldr_output",
-            "Output should be LDR output"
+            "Bloom texture resource should be named correctly"
         );
     }
 

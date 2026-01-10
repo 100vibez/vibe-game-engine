@@ -64,7 +64,7 @@ mod tonemap_pass;
 mod transparent_pass;
 
 // Re-export the Node trait and related types
-pub use node::{Node, NodeContext, NodeError, NodeId, PassResources};
+pub use node::{resources, DrawCall, Node, NodeContext, NodeError, NodeId, PassResources};
 
 // Re-export pass implementations
 pub use aa_pass::{AAMode, AAPass};
@@ -423,15 +423,15 @@ pub fn create_default_pipeline(
     // === MAIN GEOMETRY PASSES ===
 
     // Skybox pass
-    let skybox_pass = SkyboxPass::new(device, hdr_format);
+    let skybox_pass = SkyboxPass::new(device, queue, hdr_format);
     manager.add_pass(skybox_pass);
 
     // Opaque geometry pass
-    let opaque_pass = OpaquePass::new(device, hdr_format);
+    let opaque_pass = OpaquePass::new(device, queue, hdr_format);
     manager.add_pass(opaque_pass);
 
     // Transparent geometry pass
-    let transparent_pass = TransparentPass::new(device, hdr_format);
+    let transparent_pass = TransparentPass::new(device, queue, hdr_format);
     manager.add_pass(transparent_pass);
 
     // === SCREEN-SPACE EFFECTS ===
@@ -503,6 +503,7 @@ pub fn create_default_pipeline(
 #[allow(dead_code)]
 pub fn create_minimal_pipeline(
     device: &Device,
+    queue: &Queue,
     surface_format: wgpu::TextureFormat,
     width: u32,
     height: u32,
@@ -517,11 +518,11 @@ pub fn create_minimal_pipeline(
     manager.add_pass(depth_prepass);
 
     // Skybox pass
-    let skybox_pass = SkyboxPass::new(device, hdr_format);
+    let skybox_pass = SkyboxPass::new(device, queue, hdr_format);
     manager.add_pass(skybox_pass);
 
     // Opaque geometry pass
-    let opaque_pass = OpaquePass::new(device, hdr_format);
+    let opaque_pass = OpaquePass::new(device, queue, hdr_format);
     manager.add_pass(opaque_pass);
 
     // Tonemap pass (final HDR to SDR conversion)

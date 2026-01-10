@@ -5,10 +5,11 @@
 //! like Bevy, Unreal, Unity, and Frostbite.
 
 use std::any::Any;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wgpu::{Buffer, CommandEncoder, Device, Queue, TextureFormat, TextureView};
+use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, TextureFormat, TextureView};
 
 use crate::settings::RenderSettings;
 
@@ -78,9 +79,18 @@ pub struct NodeContext<'a> {
 ///
 /// This struct contains resources that are shared between passes,
 /// such as render targets, uniform buffers, and scene data.
+///
+/// # Interior Mutability
+///
+/// The `textures` field uses `RefCell` to allow passes to add output textures
+/// during their `run()` method, even though `PassResources` is passed by
+/// immutable reference. This is necessary because passes like `BloomPass`
+/// produce output textures that subsequent passes (like `TonemapPass`) need
+/// to consume.
 pub struct PassResources {
     /// Named texture views available to passes.
-    pub textures: HashMap<String, Arc<TextureView>>,
+    /// Uses RefCell for interior mutability so passes can add outputs during run().
+    pub textures: RefCell<HashMap<String, Arc<TextureView>>>,
     /// Named buffers available to passes.
     pub buffers: HashMap<String, Arc<Buffer>>,
     /// The swapchain/surface texture view for final output.
@@ -97,12 +107,20 @@ pub struct PassResources {
     pub delta_time: f32,
     /// Surface format.
     pub surface_format: TextureFormat,
+    /// Draw calls for geometry rendering (populated by vibe-engine).
+    /// Contains both opaque and transparent draw calls.
+    pub draw_calls: Vec<DrawCall>,
+    /// Light view-projection matrix for shadow mapping.
+    /// Used by the shadow pass to render from the light's perspective.
+    pub light_view_proj: glam::Mat4,
+    /// Camera position in world space for depth sorting.
+    pub camera_position: glam::Vec3,
 }
 
 impl Default for PassResources {
     fn default() -> Self {
         Self {
-            textures: HashMap::new(),
+            textures: RefCell::new(HashMap::new()),
             buffers: HashMap::new(),
             surface_view: None,
             depth_view: None,
@@ -111,6 +129,9 @@ impl Default for PassResources {
             frame_index: 0,
             delta_time: 0.0,
             surface_format: TextureFormat::Bgra8UnormSrgb,
+            draw_calls: Vec::new(),
+            light_view_proj: glam::Mat4::IDENTITY,
+            camera_position: glam::Vec3::ZERO,
         }
     }
 }
@@ -140,15 +161,24 @@ impl PassResources {
         self.hdr_view = Some(view);
     }
 
-    /// Adds a named texture.
+    /// Adds a named texture (mutable version).
     pub fn add_texture(&mut self, name: impl Into<String>, view: Arc<TextureView>) {
-        self.textures.insert(name.into(), view);
+        self.textures.borrow_mut().insert(name.into(), view);
+    }
+
+    /// Adds a named texture during pass execution (uses interior mutability).
+    ///
+    /// This method allows passes to add output textures during their `run()` method,
+    /// which takes `&PassResources`. This is needed for passes like `BloomPass` that
+    /// produce textures for subsequent passes.
+    pub fn add_texture_output(&self, name: impl Into<String>, view: Arc<TextureView>) {
+        self.textures.borrow_mut().insert(name.into(), view);
     }
 
     /// Gets a named texture.
     #[must_use]
-    pub fn get_texture(&self, name: &str) -> Option<&Arc<TextureView>> {
-        self.textures.get(name)
+    pub fn get_texture(&self, name: &str) -> Option<Arc<TextureView>> {
+        self.textures.borrow().get(name).cloned()
     }
 
     /// Adds a named buffer.
@@ -173,12 +203,184 @@ impl PassResources {
     pub fn height(&self) -> u32 {
         self.target_size.1
     }
+
+    /// Sets the draw calls for opaque geometry rendering.
+    pub fn set_draw_calls(&mut self, calls: Vec<DrawCall>) {
+        self.draw_calls = calls;
+    }
+
+    /// Returns the draw calls for rendering.
+    pub fn draw_calls(&self) -> &[DrawCall] {
+        &self.draw_calls
+    }
+
+    /// Sets the light view-projection matrix for shadow rendering.
+    pub fn set_light_view_proj(&mut self, light_view_proj: glam::Mat4) {
+        self.light_view_proj = light_view_proj;
+    }
+
+    /// Returns the light view-projection matrix.
+    pub fn light_view_proj(&self) -> glam::Mat4 {
+        self.light_view_proj
+    }
+
+    /// Sets the camera position in world space.
+    ///
+    /// Used by the transparent pass for back-to-front depth sorting.
+    pub fn set_camera_position(&mut self, position: glam::Vec3) {
+        self.camera_position = position;
+    }
+
+    /// Returns the camera position in world space.
+    pub fn camera_position(&self) -> glam::Vec3 {
+        self.camera_position
+    }
+}
+
+/// A single draw call for rendering geometry.
+///
+/// This struct contains all the data needed to render one piece of geometry,
+/// including mesh buffers, per-entity uniform data, and optional material textures.
+#[derive(Clone)]
+pub struct DrawCall {
+    /// Vertex buffer for the mesh.
+    pub vertex_buffer: Arc<Buffer>,
+    /// Index buffer for the mesh.
+    pub index_buffer: Arc<Buffer>,
+    /// Number of indices to draw.
+    pub index_count: u32,
+    /// Per-entity model uniform buffer (contains transform and material data).
+    pub model_buffer: Arc<Buffer>,
+    /// Optional material bind group (group 4) for custom textures.
+    /// If None, the pass should use a default material bind group.
+    pub material_bind_group: Option<Arc<BindGroup>>,
+    /// World-space position of the object center.
+    /// Used for depth sorting in the transparent pass.
+    pub world_position: glam::Vec3,
+    /// Whether this draw call is transparent (requires sorting).
+    pub is_transparent: bool,
+}
+
+impl DrawCall {
+    /// Creates a new opaque draw call without a custom material bind group.
+    pub fn new(
+        vertex_buffer: Arc<Buffer>,
+        index_buffer: Arc<Buffer>,
+        index_count: u32,
+        model_buffer: Arc<Buffer>,
+    ) -> Self {
+        Self {
+            vertex_buffer,
+            index_buffer,
+            index_count,
+            model_buffer,
+            material_bind_group: None,
+            world_position: glam::Vec3::ZERO,
+            is_transparent: false,
+        }
+    }
+
+    /// Creates a new opaque draw call with a custom material bind group.
+    pub fn with_material(
+        vertex_buffer: Arc<Buffer>,
+        index_buffer: Arc<Buffer>,
+        index_count: u32,
+        model_buffer: Arc<Buffer>,
+        material_bind_group: Arc<BindGroup>,
+    ) -> Self {
+        Self {
+            vertex_buffer,
+            index_buffer,
+            index_count,
+            model_buffer,
+            material_bind_group: Some(material_bind_group),
+            world_position: glam::Vec3::ZERO,
+            is_transparent: false,
+        }
+    }
+
+    /// Creates a new draw call with world position for depth sorting.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertex_buffer` - Vertex buffer for the mesh
+    /// * `index_buffer` - Index buffer for the mesh
+    /// * `index_count` - Number of indices to draw
+    /// * `model_buffer` - Per-entity model uniform buffer
+    /// * `world_position` - World-space position of the object center
+    /// * `is_transparent` - Whether this draw call requires alpha blending
+    #[must_use]
+    pub fn with_position(
+        vertex_buffer: Arc<Buffer>,
+        index_buffer: Arc<Buffer>,
+        index_count: u32,
+        model_buffer: Arc<Buffer>,
+        world_position: glam::Vec3,
+        is_transparent: bool,
+    ) -> Self {
+        Self {
+            vertex_buffer,
+            index_buffer,
+            index_count,
+            model_buffer,
+            material_bind_group: None,
+            world_position,
+            is_transparent,
+        }
+    }
+
+    /// Creates a new draw call with material bind group and world position.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertex_buffer` - Vertex buffer for the mesh
+    /// * `index_buffer` - Index buffer for the mesh
+    /// * `index_count` - Number of indices to draw
+    /// * `model_buffer` - Per-entity model uniform buffer
+    /// * `material_bind_group` - Custom material textures bind group
+    /// * `world_position` - World-space position of the object center
+    /// * `is_transparent` - Whether this draw call requires alpha blending
+    #[must_use]
+    pub fn with_material_and_position(
+        vertex_buffer: Arc<Buffer>,
+        index_buffer: Arc<Buffer>,
+        index_count: u32,
+        model_buffer: Arc<Buffer>,
+        material_bind_group: Arc<BindGroup>,
+        world_position: glam::Vec3,
+        is_transparent: bool,
+    ) -> Self {
+        Self {
+            vertex_buffer,
+            index_buffer,
+            index_count,
+            model_buffer,
+            material_bind_group: Some(material_bind_group),
+            world_position,
+            is_transparent,
+        }
+    }
 }
 
 /// Well-known resource names used across passes.
 ///
 /// Using these constants ensures consistency when sharing resources.
 pub mod resources {
+    // ===== Scene Data Buffers =====
+
+    /// Camera uniform buffer (view, projection, view_proj, position).
+    pub const CAMERA: &str = "camera";
+    /// Lighting uniform buffer (ambient, directional, point, spot lights).
+    pub const LIGHTING: &str = "lighting";
+    /// Entity instance buffer (transforms and material data).
+    pub const ENTITIES: &str = "entities";
+    /// Shadow data uniform buffer (light view-proj, bias, resolution).
+    pub const SHADOW_DATA: &str = "shadow_data";
+    /// Skybox uniform buffer (inv_view_proj, camera position, params).
+    pub const SKYBOX: &str = "skybox";
+
+    // ===== Shadow Resources =====
+
     /// Shadow atlas texture.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
     /// Shadow uniform buffer.
@@ -186,15 +388,21 @@ pub mod resources {
     /// CSM uniform buffer.
     pub const CSM_UNIFORM: &str = "csm_uniform";
 
+    // ===== Depth Resources =====
+
     /// Main depth buffer.
     pub const DEPTH: &str = "depth";
     /// Hierarchical-Z pyramid.
     pub const HIZ_PYRAMID: &str = "hiz_pyramid";
 
+    // ===== Color Targets =====
+
     /// HDR color target.
     pub const HDR_COLOR: &str = "hdr_color";
     /// LDR output (post-tonemap).
     pub const LDR_OUTPUT: &str = "ldr_output";
+
+    // ===== Post-Processing =====
 
     /// Bloom texture.
     pub const BLOOM_TEXTURE: &str = "bloom_texture";
@@ -202,6 +410,8 @@ pub mod resources {
     pub const AO_TEXTURE: &str = "ao_texture";
     /// Screen-space reflections texture.
     pub const SSR_TEXTURE: &str = "ssr_texture";
+
+    // ===== Anti-Aliasing =====
 
     /// TAA history buffer.
     pub const TAA_HISTORY: &str = "taa_history";

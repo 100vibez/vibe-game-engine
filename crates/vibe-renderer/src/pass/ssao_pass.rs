@@ -187,9 +187,10 @@ impl Node for SsaoPass {
 
         // Get normal view from resources (optional - could use reconstructed normals)
         // For now, we expect a normal texture to be provided
-        let normal_view = resources
+        let normal_arc = resources
             .get_texture("normals")
             .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
+        let normal_view: &wgpu::TextureView = &normal_arc;
 
         // Render SSAO
         let _ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);

@@ -10,10 +10,7 @@ use vibe_ui::draw::DrawList;
 
 use crate::core::WindowHandle;
 
-use super::extraction::{
-    build_lighting_uniform, collect_camera_data, collect_lights, collect_renderable_entities,
-    get_skybox_intensity,
-};
+use super::extraction::extract_scene_data;
 use super::overlay::DebugOverlay;
 use super::state::RenderState;
 
@@ -70,21 +67,17 @@ fn render_frame(world: &mut World) {
         state.aspect_ratio()
     };
 
-    // Collect camera data
-    let camera_data = collect_camera_data(world, aspect);
+    // Extract all scene data from ECS in a single pass
+    let scene_data = extract_scene_data(world, aspect);
 
-    // Collect lights from the world
-    let lights = collect_lights(world);
-    let _lighting_uniform = build_lighting_uniform(&lights);
+    // Get delta time from time resource (or use default)
+    let delta_time = world
+        .get_resource::<vibe_core::Time>()
+        .map(|t| t.delta_secs())
+        .unwrap_or(0.016);
 
-    // Collect renderable entities
-    let entities = collect_renderable_entities(world);
-
-    // Check if there's a skybox in the scene
-    let _skybox_intensity = get_skybox_intensity(world);
-
-    // Get the surface texture
-    let Some(render_state) = world.get_resource::<RenderState>() else {
+    // Get mutable render state, acquire surface texture, and prepare resources
+    let Some(mut render_state) = world.get_resource_mut::<RenderState>() else {
         return;
     };
 
@@ -101,118 +94,53 @@ fn render_frame(world: &mut World) {
         .texture
         .create_view(&wgpu::TextureViewDescriptor::default());
 
-    // Drop render_state borrow to allow mutable access later
+    // Prepare PassResources for this frame with scene data
+    let mut resources = render_state.prepare_resources(&view, &scene_data, delta_time);
+
+    // Log entity count for debugging (only on first frame with entities)
+    let entity_count = resources.draw_calls().len();
+    if entity_count > 0 {
+        log::debug!(
+            "Rendering {} draw calls, {} directional lights, {} point lights",
+            entity_count,
+            scene_data.lighting.num_directional,
+            scene_data.lighting.num_point,
+        );
+    }
+
+    // Drop mutable borrow to re-acquire it later
     drop(render_state);
 
-    // Prepare PassResources for this frame
-    let Some(render_state) = world.get_resource::<RenderState>() else {
-        return;
-    };
-    let resources = render_state.prepare_resources(&view);
+    // Execute PassManager to render the scene
+    if let Some(mut render_state) = world.get_resource_mut::<RenderState>() {
+        let device = render_state.context.device.clone();
+        let queue = render_state.context.queue.clone();
 
-    // For now, render a clear frame to test the basic pipeline
-    // TODO: Full mesh rendering will be added when OpaquePass is complete
-    render_clear_frame(world, &view, &camera_data);
+        // Create command encoder for the frame
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Frame Encoder"),
+        });
 
-    // Log entity count for debugging
-    if !entities.is_empty() {
-        log::debug!(
-            "Frame rendered with {} entities (mesh rendering pending)",
-            entities.len()
-        );
+        // Execute all render passes (including TonemapPass which outputs to surface)
+        if let Err(e) =
+            render_state
+                .pass_manager
+                .execute(&device, &queue, &mut encoder, &mut resources)
+        {
+            log::warn!("PassManager execution error: {:?}", e);
+        }
+
+        // Submit commands (TonemapPass handles HDR -> surface conversion)
+        queue.submit(std::iter::once(encoder.finish()));
+
+        // Increment frame counter
+        render_state.next_frame();
     }
 
     // Render debug overlay
     render_debug_overlay(world, &view);
 
-    // Increment frame counter
-    if let Some(mut state) = world.get_resource_mut::<RenderState>() {
-        state.next_frame();
-    }
-
-    // Consume resources (avoid unused warning)
-    let _ = resources;
-
     output.present();
-}
-
-/// Renders a cleared frame to the HDR target and then to the surface.
-fn render_clear_frame(
-    world: &mut World,
-    view: &wgpu::TextureView,
-    _camera_data: &super::extraction::CameraData,
-) {
-    let Some(render_state) = world.get_resource::<RenderState>() else {
-        return;
-    };
-
-    let device = &render_state.context.device;
-    let queue = &render_state.context.queue;
-
-    // Create command encoder
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("Render Clear Encoder"),
-    });
-
-    // Clear the HDR target
-    {
-        let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Clear HDR Pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &render_state.hdr_target.view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.1,
-                        g: 0.1,
-                        b: 0.15,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &render_state.hdr_target.depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-    }
-
-    // Copy HDR to surface (simple blit for now)
-    // TODO: Use PassManager's tonemapping pass
-    {
-        let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Copy to Surface Pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.1,
-                        g: 0.1,
-                        b: 0.15,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-    }
-
-    queue.submit(std::iter::once(encoder.finish()));
 }
 
 /// Renders the debug overlay if there are any lines to display.

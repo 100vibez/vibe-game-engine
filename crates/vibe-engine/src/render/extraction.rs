@@ -4,7 +4,7 @@
 //! including entities, lights, and camera data.
 
 use bevy_ecs::prelude::*;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 use vibe_renderer::{
     shadow::{calculate_light_view_proj, FrustumCorners, DEFAULT_SHADOW_MAP_SIZE},
     AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LightingUniform, Material,
@@ -104,7 +104,7 @@ pub(crate) fn create_shadow_frustum(shadow_distance: f32) -> FrustumCorners {
 /// Calculates the shadow light view-projection matrix and settings.
 ///
 /// Returns (light_view_proj, shadow_bias, shadow_resolution).
-pub(crate) fn calculate_shadow_settings(lights: &CollectedLights) -> (Mat4, f32, u32) {
+pub fn calculate_shadow_settings(lights: &CollectedLights) -> (Mat4, f32, u32) {
     if let Some(light) = find_shadow_casting_light(lights) {
         // Use the light's shadow settings
         let frustum = create_shadow_frustum(light.shadow_distance);
@@ -235,4 +235,168 @@ pub(crate) fn get_skybox_intensity(world: &mut World) -> Option<f32> {
     use vibe_renderer::skybox::Skybox;
     let mut query = world.query::<&Skybox>();
     query.iter(world).next().map(|s| s.intensity)
+}
+
+// ============================================================================
+// GPU Buffer Creation
+// ============================================================================
+
+use vibe_renderer::{CameraUniformPbr, ModelUniformPbr, ShadowDataUniform, SkyboxUniform};
+use wgpu::{util::DeviceExt, Buffer, Device};
+
+/// Creates a GPU buffer containing the camera uniform data.
+///
+/// The buffer contains view, projection, view_proj matrices and camera position,
+/// ready to be bound to the PBR shader's camera bind group.
+pub(crate) fn create_camera_buffer(device: &Device, camera_data: &CameraData) -> Buffer {
+    let uniform = CameraUniformPbr::from_matrices(
+        camera_data.view,
+        camera_data.projection,
+        camera_data.position,
+    );
+
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Camera Uniform Buffer"),
+        contents: bytemuck::bytes_of(&uniform),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// Creates a GPU buffer containing the lighting uniform data.
+///
+/// The buffer contains ambient light and arrays of all light types,
+/// ready to be bound to the PBR shader's lighting bind group.
+pub(crate) fn create_lighting_buffer(device: &Device, lighting: &LightingUniform) -> Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Lighting Uniform Buffer"),
+        contents: bytemuck::bytes_of(lighting),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// Creates a GPU buffer containing shadow data uniform.
+///
+/// The buffer contains the light's view-projection matrix and shadow parameters,
+/// ready to be bound to the PBR shader's shadow bind group.
+pub(crate) fn create_shadow_buffer(device: &Device, lights: &CollectedLights) -> Buffer {
+    let (light_view_proj, shadow_bias, shadow_resolution) = calculate_shadow_settings(lights);
+    let uniform =
+        ShadowDataUniform::from_components(light_view_proj, shadow_resolution, shadow_bias);
+
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Shadow Data Uniform Buffer"),
+        contents: bytemuck::bytes_of(&uniform),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// Creates a GPU buffer containing the skybox uniform data.
+///
+/// The buffer contains inverse view-projection matrix, camera position, and
+/// skybox parameters (intensity, use_texture flag).
+pub(crate) fn create_skybox_buffer(
+    device: &Device,
+    camera_data: &CameraData,
+    intensity: f32,
+    use_texture: bool,
+) -> Buffer {
+    let mut uniform = SkyboxUniform::new();
+    uniform.update(
+        camera_data.view,
+        camera_data.projection,
+        camera_data.position,
+        intensity,
+        use_texture,
+    );
+
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Skybox Uniform Buffer"),
+        contents: bytemuck::bytes_of(&uniform),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// Creates a GPU buffer containing entity instance data (transforms + materials).
+///
+/// Each entity's transform is converted to a ModelUniformPbr and packed into
+/// a storage buffer for instanced rendering.
+///
+/// Returns the buffer and the number of entities.
+pub(crate) fn create_entity_buffer(
+    device: &Device,
+    entities: &[RenderableEntity],
+) -> (Buffer, usize) {
+    let uniforms: Vec<ModelUniformPbr> = entities
+        .iter()
+        .map(|entity| {
+            let model = entity.transform.to_matrix();
+            let base_color = Vec4::new(
+                entity.material.base_color.x,
+                entity.material.base_color.y,
+                entity.material.base_color.z,
+                1.0,
+            );
+
+            ModelUniformPbr::from_components(
+                model,
+                base_color,
+                entity.material.metallic,
+                entity.material.roughness,
+                entity.material.emissive,
+                entity.material.emissive_intensity,
+            )
+        })
+        .collect();
+
+    // Create buffer even if empty (with minimum size for valid binding)
+    let contents = if uniforms.is_empty() {
+        bytemuck::bytes_of(&ModelUniformPbr::new()).to_vec()
+    } else {
+        bytemuck::cast_slice(&uniforms).to_vec()
+    };
+
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Entity Instance Buffer"),
+        contents: &contents,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+    });
+
+    (buffer, entities.len())
+}
+
+/// Aggregated scene data extracted from ECS, ready for GPU upload.
+///
+/// This struct holds all the data needed to render a frame, collected from
+/// the ECS world and ready to be converted to GPU buffers.
+pub(crate) struct ExtractedSceneData {
+    /// Camera matrices and position.
+    pub camera: CameraData,
+    /// All lights in the scene (packed into GPU-ready format).
+    pub lighting: LightingUniform,
+    /// Shadow mapping settings.
+    pub lights: CollectedLights,
+    /// All renderable entities with transforms and materials.
+    pub entities: Vec<RenderableEntity>,
+    /// Skybox intensity if present.
+    pub skybox_intensity: Option<f32>,
+}
+
+/// Extracts all scene data needed for rendering from the ECS world.
+///
+/// This is the main entry point for the extraction phase, collecting
+/// camera, lights, and entities in a single pass.
+pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
+    let camera = collect_camera_data(world, aspect);
+    let lights = collect_lights(world);
+    let lighting = build_lighting_uniform(&lights);
+    let entities = collect_renderable_entities(world);
+    let skybox_intensity = get_skybox_intensity(world);
+
+    ExtractedSceneData {
+        camera,
+        lighting,
+        lights,
+        entities,
+        skybox_intensity,
+    }
 }

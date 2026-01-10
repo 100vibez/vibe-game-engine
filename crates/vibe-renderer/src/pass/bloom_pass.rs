@@ -28,6 +28,8 @@
 //!
 //! - `bloom_texture`: Blurred bloom result at half resolution
 
+use std::sync::RwLock;
+
 use wgpu::Device;
 
 use crate::bloom::{BloomPipeline, BloomSettings as BloomPipelineSettings};
@@ -53,8 +55,9 @@ use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 pub struct BloomPass {
     /// Whether bloom is enabled.
     enabled: bool,
-    /// The underlying bloom pipeline.
-    pipeline: BloomPipeline,
+    /// The underlying bloom pipeline (wrapped in RwLock for thread-safe interior mutability).
+    /// This is needed because Node::run takes &self but BloomPipeline::render needs &mut self.
+    pipeline: RwLock<BloomPipeline>,
     /// Current bloom settings.
     settings: BloomSettings,
     /// Current render target width.
@@ -79,7 +82,7 @@ impl BloomPass {
 
         Self {
             enabled: settings.enabled,
-            pipeline,
+            pipeline: RwLock::new(pipeline),
             settings: settings.clone(),
             width,
             height,
@@ -116,21 +119,10 @@ impl BloomPass {
         self.enabled = settings.enabled;
         self.settings = settings.clone();
         let pipeline_settings = Self::convert_settings(settings);
-        self.pipeline.update_settings(&pipeline_settings);
-    }
-
-    /// Returns a reference to the underlying bloom pipeline.
-    #[must_use]
-    pub fn pipeline(&self) -> &BloomPipeline {
-        &self.pipeline
-    }
-
-    /// Returns the bloom result texture view.
-    ///
-    /// This is the texture that should be sampled during tonemapping.
-    #[must_use]
-    pub fn result_view(&self) -> &wgpu::TextureView {
-        self.pipeline.result_view()
+        self.pipeline
+            .write()
+            .expect("bloom pipeline lock poisoned")
+            .update_settings(&pipeline_settings);
     }
 
     /// Returns the current bloom intensity.
@@ -151,7 +143,7 @@ impl Node for BloomPass {
         "bloom"
     }
 
-    fn run(&self, _ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         if !self.enabled {
             return Ok(());
         }
@@ -162,20 +154,17 @@ impl Node for BloomPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
-        // We need mutable access to the pipeline, but Node::run takes &self.
-        // The bloom pipeline needs to be called with mutable access to update
-        // bind groups. For now, we'll skip the actual render since the pipeline
-        // requires &mut self. The integration layer will need to handle this.
-        //
-        // In practice, the PassManager should provide a way to get mutable access,
-        // or the bloom pass should cache bind groups.
-        //
-        // For demonstration, we'll document the expected call pattern:
-        // self.pipeline.render(ctx.device, ctx.encoder, ctx.queue, hdr_view);
+        // Execute the bloom pipeline using interior mutability
+        let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
+        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, ctx.queue, hdr_view);
 
-        // The actual rendering would be done by the integration layer that
-        // has mutable access to the pass. Here we just validate resources.
-        let _ = hdr_view;
+        // Get the bloom result as an Arc and register it with PassResources
+        // so that TonemapPass can consume it
+        let bloom_view_arc = pipeline.result_view_arc();
+
+        // Register the bloom output texture for subsequent passes (TonemapPass)
+        // Uses interior mutability via add_texture_output
+        resources.add_texture_output(resources::BLOOM_TEXTURE, bloom_view_arc);
 
         Ok(())
     }
@@ -188,7 +177,10 @@ impl Node for BloomPass {
         if self.width != width || self.height != height {
             self.width = width;
             self.height = height;
-            self.pipeline.resize(device, width, height);
+            self.pipeline
+                .write()
+                .expect("bloom pipeline lock poisoned")
+                .resize(device, width, height);
         }
     }
 

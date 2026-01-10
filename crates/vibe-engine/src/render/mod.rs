@@ -13,7 +13,4 @@ pub use setup::setup_renderer;
 pub use state::RenderState;
 
 // Re-export extraction utilities for internal use
-pub(crate) use extraction::{
-    build_lighting_uniform, collect_camera_data, collect_lights, collect_renderable_entities,
-    get_skybox_intensity, CameraData, CollectedLights, RenderableEntity,
-};
+pub(crate) use extraction::{extract_scene_data, CameraData, ExtractedSceneData};
