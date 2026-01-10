@@ -1,0 +1,429 @@
+//! Node trait and related types for the render pass system.
+//!
+//! The [`Node`] trait defines the interface that all render passes must implement.
+//! It is inspired by the industry-standard render graph patterns used in engines
+//! like Bevy, Unreal, Unity, and Frostbite.
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use wgpu::{Buffer, CommandEncoder, Device, Queue, TextureFormat, TextureView};
+
+use crate::settings::RenderSettings;
+
+/// Unique identifier for a node in the pass manager.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NodeId(pub u32);
+
+impl NodeId {
+    /// Returns the underlying ID value.
+    #[must_use]
+    pub const fn value(&self) -> u32 {
+        self.0
+    }
+}
+
+impl From<u32> for NodeId {
+    fn from(id: u32) -> Self {
+        Self(id)
+    }
+}
+
+/// Errors that can occur during node execution.
+#[derive(Debug, Clone)]
+pub enum NodeError {
+    /// A required resource was missing.
+    MissingResource(String),
+    /// A GPU operation failed.
+    GpuError(String),
+    /// The node's configuration is invalid.
+    InvalidConfiguration(String),
+    /// A generic execution error.
+    ExecutionFailed(String),
+}
+
+impl std::fmt::Display for NodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NodeError::MissingResource(name) => write!(f, "missing resource: {name}"),
+            NodeError::GpuError(msg) => write!(f, "GPU error: {msg}"),
+            NodeError::InvalidConfiguration(msg) => write!(f, "invalid configuration: {msg}"),
+            NodeError::ExecutionFailed(msg) => write!(f, "execution failed: {msg}"),
+        }
+    }
+}
+
+impl std::error::Error for NodeError {}
+
+/// Context provided to nodes during execution.
+///
+/// This context gives nodes access to GPU resources and frame information.
+pub struct NodeContext<'a> {
+    /// The WebGPU device.
+    pub device: &'a Device,
+    /// The WebGPU queue.
+    pub queue: &'a Queue,
+    /// Command encoder for recording GPU commands.
+    pub encoder: &'a mut CommandEncoder,
+    /// Current frame index (for double/triple buffering).
+    pub frame_index: u64,
+    /// Time since last frame in seconds.
+    pub delta_time: f32,
+    /// Surface texture format.
+    pub surface_format: TextureFormat,
+}
+
+/// Shared resources available to all passes during a frame.
+///
+/// This struct contains resources that are shared between passes,
+/// such as render targets, uniform buffers, and scene data.
+pub struct PassResources {
+    /// Named texture views available to passes.
+    pub textures: HashMap<String, Arc<TextureView>>,
+    /// Named buffers available to passes.
+    pub buffers: HashMap<String, Arc<Buffer>>,
+    /// The swapchain/surface texture view for final output.
+    pub surface_view: Option<Arc<TextureView>>,
+    /// Main depth buffer view.
+    pub depth_view: Option<Arc<TextureView>>,
+    /// HDR render target view.
+    pub hdr_view: Option<Arc<TextureView>>,
+    /// Render target dimensions.
+    pub target_size: (u32, u32),
+    /// Current frame index.
+    pub frame_index: u64,
+    /// Delta time in seconds.
+    pub delta_time: f32,
+    /// Surface format.
+    pub surface_format: TextureFormat,
+}
+
+impl Default for PassResources {
+    fn default() -> Self {
+        Self {
+            textures: HashMap::new(),
+            buffers: HashMap::new(),
+            surface_view: None,
+            depth_view: None,
+            hdr_view: None,
+            target_size: (1, 1),
+            frame_index: 0,
+            delta_time: 0.0,
+            surface_format: TextureFormat::Bgra8UnormSrgb,
+        }
+    }
+}
+
+impl PassResources {
+    /// Creates new pass resources with the given dimensions.
+    #[must_use]
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            target_size: (width, height),
+            ..Default::default()
+        }
+    }
+
+    /// Sets the surface view.
+    pub fn set_surface_view(&mut self, view: Arc<TextureView>) {
+        self.surface_view = Some(view);
+    }
+
+    /// Sets the depth view.
+    pub fn set_depth_view(&mut self, view: Arc<TextureView>) {
+        self.depth_view = Some(view);
+    }
+
+    /// Sets the HDR view.
+    pub fn set_hdr_view(&mut self, view: Arc<TextureView>) {
+        self.hdr_view = Some(view);
+    }
+
+    /// Adds a named texture.
+    pub fn add_texture(&mut self, name: impl Into<String>, view: Arc<TextureView>) {
+        self.textures.insert(name.into(), view);
+    }
+
+    /// Gets a named texture.
+    #[must_use]
+    pub fn get_texture(&self, name: &str) -> Option<&Arc<TextureView>> {
+        self.textures.get(name)
+    }
+
+    /// Adds a named buffer.
+    pub fn add_buffer(&mut self, name: impl Into<String>, buffer: Arc<Buffer>) {
+        self.buffers.insert(name.into(), buffer);
+    }
+
+    /// Gets a named buffer.
+    #[must_use]
+    pub fn get_buffer(&self, name: &str) -> Option<&Arc<Buffer>> {
+        self.buffers.get(name)
+    }
+
+    /// Returns the render target width.
+    #[must_use]
+    pub fn width(&self) -> u32 {
+        self.target_size.0
+    }
+
+    /// Returns the render target height.
+    #[must_use]
+    pub fn height(&self) -> u32 {
+        self.target_size.1
+    }
+}
+
+/// Well-known resource names used across passes.
+///
+/// Using these constants ensures consistency when sharing resources.
+pub mod resources {
+    /// Shadow atlas texture.
+    pub const SHADOW_ATLAS: &str = "shadow_atlas";
+    /// Shadow uniform buffer.
+    pub const SHADOW_UNIFORM: &str = "shadow_uniform";
+    /// CSM uniform buffer.
+    pub const CSM_UNIFORM: &str = "csm_uniform";
+
+    /// Main depth buffer.
+    pub const DEPTH: &str = "depth";
+    /// Hierarchical-Z pyramid.
+    pub const HIZ_PYRAMID: &str = "hiz_pyramid";
+
+    /// HDR color target.
+    pub const HDR_COLOR: &str = "hdr_color";
+    /// LDR output (post-tonemap).
+    pub const LDR_OUTPUT: &str = "ldr_output";
+
+    /// Bloom texture.
+    pub const BLOOM_TEXTURE: &str = "bloom_texture";
+    /// Ambient occlusion texture.
+    pub const AO_TEXTURE: &str = "ao_texture";
+    /// Screen-space reflections texture.
+    pub const SSR_TEXTURE: &str = "ssr_texture";
+
+    /// TAA history buffer.
+    pub const TAA_HISTORY: &str = "taa_history";
+    /// Motion vectors.
+    pub const MOTION_VECTORS: &str = "motion_vectors";
+}
+
+/// A node in the render graph representing a unit of GPU work.
+///
+/// Nodes are self-contained rendering operations that can be composed
+/// to build a rendering pipeline. Each node declares its resource
+/// dependencies and performs its GPU work when executed.
+///
+/// # Implementing a Node
+///
+/// ```ignore
+/// struct MyPass {
+///     pipeline: wgpu::RenderPipeline,
+/// }
+///
+/// impl Node for MyPass {
+///     fn name(&self) -> &str {
+///         "my_pass"
+///     }
+///
+///     fn run(
+///         &self,
+///         ctx: &mut NodeContext<'_>,
+///         resources: &PassResources,
+///     ) -> Result<(), NodeError> {
+///         // Get resources
+///         let hdr_view = resources.hdr_view.as_ref()
+///             .ok_or(NodeError::MissingResource("hdr_view".into()))?;
+///
+///         // Create render pass
+///         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+///             label: Some("My Pass"),
+///             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+///                 view: hdr_view,
+///                 resolve_target: None,
+///                 ops: wgpu::Operations {
+///                     load: wgpu::LoadOp::Load,
+///                     store: wgpu::StoreOp::Store,
+///                 },
+///             })],
+///             depth_stencil_attachment: None,
+///             ..Default::default()
+///         });
+///
+///         // Draw
+///         pass.set_pipeline(&self.pipeline);
+///         pass.draw(0..3, 0..1);
+///
+///         Ok(())
+///     }
+/// }
+/// ```
+///
+/// # Design Notes
+///
+/// The Node trait is intentionally minimal to allow maximum flexibility.
+/// Passes are responsible for managing their own resources (pipelines,
+/// bind groups, etc.) and only share data through the PassResources.
+pub trait Node: Send + Sync + Any {
+    /// Returns the name of this node.
+    ///
+    /// This name is used for debugging, profiling, and looking up nodes
+    /// in the pass manager. It should be unique within a pipeline.
+    fn name(&self) -> &str;
+
+    /// Executes the node's GPU work.
+    ///
+    /// This method is called once per frame in the order determined by
+    /// the pass manager. It should record GPU commands to the encoder.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - Node context with access to device, queue, and encoder
+    /// * `resources` - Shared resources available to all passes
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` on success, or a `NodeError` if execution fails.
+    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError>;
+
+    /// Called when render settings change.
+    ///
+    /// Nodes should update their internal state (e.g., quality settings,
+    /// enabled features) in response to settings changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - The new render settings
+    #[allow(unused_variables)]
+    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+        // Default: no-op
+    }
+
+    /// Called when the render target size changes.
+    ///
+    /// Nodes should recreate any size-dependent resources (render targets,
+    /// etc.) in response to resize events.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - New width in pixels
+    /// * `height` - New height in pixels
+    /// * `device` - The wgpu device for creating resources
+    #[allow(unused_variables)]
+    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
+        // Default: no-op
+    }
+
+    /// Returns the input resources this node reads from.
+    ///
+    /// This is used for dependency resolution and execution ordering.
+    /// Override this to declare your node's inputs.
+    fn inputs(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    /// Returns the output resources this node writes to.
+    ///
+    /// This is used for dependency resolution and execution ordering.
+    /// Override this to declare your node's outputs.
+    fn outputs(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    /// Returns whether this node is currently enabled.
+    ///
+    /// Disabled nodes are skipped during execution. This allows
+    /// passes to be conditionally enabled based on settings.
+    fn is_enabled(&self) -> bool {
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TestNode {
+        name: &'static str,
+        enabled: bool,
+    }
+
+    impl Node for TestNode {
+        fn name(&self) -> &str {
+            self.name
+        }
+
+        fn run(
+            &self,
+            _ctx: &mut NodeContext<'_>,
+            _resources: &PassResources,
+        ) -> Result<(), NodeError> {
+            Ok(())
+        }
+
+        fn is_enabled(&self) -> bool {
+            self.enabled
+        }
+
+        fn inputs(&self) -> Vec<&'static str> {
+            vec![resources::DEPTH]
+        }
+
+        fn outputs(&self) -> Vec<&'static str> {
+            vec![resources::HDR_COLOR]
+        }
+    }
+
+    #[test]
+    fn test_node_id() {
+        let id = NodeId(42);
+        assert_eq!(id.value(), 42);
+
+        let id_from: NodeId = 10.into();
+        assert_eq!(id_from.value(), 10);
+    }
+
+    #[test]
+    fn test_node_error_display() {
+        let err = NodeError::MissingResource("depth".into());
+        assert!(err.to_string().contains("depth"));
+
+        let err = NodeError::GpuError("out of memory".into());
+        assert!(err.to_string().contains("GPU"));
+    }
+
+    #[test]
+    fn test_pass_resources() {
+        let mut resources = PassResources::new(1920, 1080);
+        assert_eq!(resources.width(), 1920);
+        assert_eq!(resources.height(), 1080);
+
+        resources.target_size = (1280, 720);
+        assert_eq!(resources.width(), 1280);
+        assert_eq!(resources.height(), 720);
+    }
+
+    #[test]
+    fn test_node_trait() {
+        let node = TestNode {
+            name: "test",
+            enabled: true,
+        };
+
+        assert_eq!(node.name(), "test");
+        assert!(node.is_enabled());
+        assert_eq!(node.inputs(), vec![resources::DEPTH]);
+        assert_eq!(node.outputs(), vec![resources::HDR_COLOR]);
+    }
+
+    #[test]
+    fn test_node_disabled() {
+        let node = TestNode {
+            name: "disabled",
+            enabled: false,
+        };
+
+        assert!(!node.is_enabled());
+    }
+}

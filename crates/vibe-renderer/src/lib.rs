@@ -36,6 +36,7 @@ mod hdr_target;
 mod irradiance;
 mod light;
 mod light_uniform;
+pub mod pass;
 mod pbr;
 mod pipeline;
 mod plugin;
@@ -182,6 +183,12 @@ pub use ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolvePipeline, SsrSettings,
     DEFAULT_SSR_MAX_DISTANCE, DEFAULT_SSR_MAX_STEPS, DEFAULT_SSR_REFINEMENT_STEPS,
     DEFAULT_SSR_THICKNESS, SSR_WORKGROUP_SIZE,
+};
+
+// Render Pass exports (Node-based architecture)
+pub use pass::{
+    create_default_pipeline, Node, NodeContext, NodeError, NodeId, PassManager, PassResources,
+    ShadowPass, SkyboxPass,
 };
 
 /// Version information for the renderer crate.
