@@ -306,8 +306,6 @@ impl DefaultTextures {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     // Note: These tests require a GPU device which isn't available in unit tests.
     // Integration tests should be added to verify texture creation works correctly.
 

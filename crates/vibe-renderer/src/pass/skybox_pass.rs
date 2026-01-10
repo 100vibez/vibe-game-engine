@@ -183,11 +183,12 @@ impl std::fmt::Debug for SkyboxPass {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::resources;
 
     #[test]
     fn test_skybox_pass_outputs() {
         // Test that inputs/outputs are declared correctly
         // Actual pipeline tests require a GPU device
+        assert_eq!(resources::HDR_COLOR, "hdr_color");
     }
 }

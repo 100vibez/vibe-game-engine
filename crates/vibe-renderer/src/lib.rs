@@ -187,8 +187,9 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    create_default_pipeline, Node, NodeContext, NodeError, NodeId, PassManager, PassResources,
-    ShadowPass, SkyboxPass,
+    create_default_pipeline, create_minimal_pipeline, AAMode, AAPass, BloomPass, DepthPrepass,
+    Node, NodeContext, NodeError, NodeId, OpaquePass, PassManager, PassResources, ShadowPass,
+    SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 
 /// Version information for the renderer crate.

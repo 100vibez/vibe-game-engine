@@ -22,6 +22,7 @@
 //! | [`TransparentPass`] | Sorted transparent geometry |
 //! | [`BloomPass`] | Bloom extraction and blur |
 //! | [`TonemapPass`] | HDR to SDR conversion |
+//! | [`AAPass`] | Anti-aliasing (TAA/FXAA) |
 //!
 //! # Example
 //!
@@ -51,24 +52,31 @@
 mod node;
 
 // Pass implementations
+mod aa_pass;
+mod bloom_pass;
+mod depth_prepass;
+mod opaque_pass;
 mod shadow_pass;
 mod skybox_pass;
-// TODO: Uncomment as implemented
-// mod opaque_pass;
-// mod transparent_pass;
-// mod bloom_pass;
-// mod tonemap_pass;
+mod ssao_pass;
+mod ssr_pass;
+mod tonemap_pass;
+mod transparent_pass;
 
 // Re-export the Node trait and related types
 pub use node::{Node, NodeContext, NodeError, NodeId, PassResources};
 
 // Re-export pass implementations
+pub use aa_pass::{AAMode, AAPass};
+pub use bloom_pass::BloomPass;
+pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};
+pub use opaque_pass::{OpaquePass, HDR_FORMAT};
 pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;
-// pub use opaque_pass::OpaquePass;
-// pub use transparent_pass::TransparentPass;
-// pub use bloom_pass::BloomPass;
-// pub use tonemap_pass::TonemapPass;
+pub use ssao_pass::SsaoPass;
+pub use ssr_pass::SsrPass;
+pub use tonemap_pass::TonemapPass;
+pub use transparent_pass::TransparentPass;
 
 use std::collections::HashMap;
 
@@ -344,23 +352,40 @@ impl std::fmt::Debug for PassManager {
 
 /// Creates a default forward rendering pipeline.
 ///
-/// This creates a standard pipeline with the following passes:
-/// 1. **Shadows** - Shadow map rendering (CSM or single)
-/// 2. **Skybox** - Environment background
+/// This creates a standard HDR forward rendering pipeline with the following passes
+/// (in execution order):
 ///
-/// Additional passes (opaque, transparent, bloom, tonemap) can be added
-/// as they are implemented.
+/// 1. **Shadows** - Shadow map rendering (if enabled)
+/// 2. **DepthPrepass** - Early-Z culling and HiZ pyramid generation
+/// 3. **Skybox** - Procedural/cubemap environment background
+/// 4. **Opaque** - PBR forward rendering for opaque geometry
+/// 5. **Transparent** - Sorted transparent geometry rendering
+/// 6. **SSAO** - Screen-space ambient occlusion (if enabled)
+/// 7. **SSR** - Screen-space reflections (if enabled)
+/// 8. **Bloom** - HDR bloom extraction and blur (if enabled)
+/// 9. **TAA/FXAA** - Temporal/spatial anti-aliasing
+/// 10. **Tonemap** - HDR to SDR conversion
 ///
 /// # Arguments
 ///
 /// * `device` - The wgpu device
+/// * `queue` - The wgpu queue (needed for SSAO initialization)
 /// * `settings` - Render settings for configuration
 /// * `surface_format` - The surface texture format
+/// * `width` - Render target width
+/// * `height` - Render target height
 ///
 /// # Example
 ///
 /// ```ignore
-/// let mut manager = create_default_pipeline(&device, &settings, surface_format);
+/// let mut manager = create_default_pipeline(
+///     &device,
+///     &queue,
+///     &settings,
+///     surface_format,
+///     1920,
+///     1080,
+/// );
 ///
 /// // Optionally add custom passes
 /// manager.add_pass(MyCustomPass::new());
@@ -370,30 +395,141 @@ impl std::fmt::Debug for PassManager {
 /// ```
 pub fn create_default_pipeline(
     device: &Device,
+    queue: &Queue,
     settings: &RenderSettings,
     surface_format: wgpu::TextureFormat,
+    width: u32,
+    height: u32,
 ) -> PassManager {
     let mut manager = PassManager::new();
 
-    // Add shadow pass if enabled
+    // Use HDR format for intermediate rendering
+    let hdr_format = opaque_pass::HDR_FORMAT;
+
+    // === EARLY PASSES ===
+
+    // Shadow pass (if enabled)
     if settings.shadows.enabled {
         let shadow_pass = ShadowPass::new(device, &settings.shadows);
         manager.add_pass(shadow_pass);
     }
 
-    // Add skybox pass
-    let skybox_pass = SkyboxPass::new(device, surface_format);
+    // Depth prepass with HiZ pyramid for screen-space effects
+    let depth_prepass = DepthPrepass::new(
+        device, width, height, true, // Enable HiZ for SSR/SSAO
+    );
+    manager.add_pass(depth_prepass);
+
+    // === MAIN GEOMETRY PASSES ===
+
+    // Skybox pass
+    let skybox_pass = SkyboxPass::new(device, hdr_format);
     manager.add_pass(skybox_pass);
 
-    // TODO: Add more passes as they are implemented:
-    // - OpaquePass: PBR forward rendering
-    // - TransparentPass: Sorted transparent rendering
-    // - BloomPass: Bloom extraction and blur
-    // - TonemapPass: HDR to SDR conversion
-    // - FxaaPass / TaaPass: Anti-aliasing
+    // Opaque geometry pass
+    let opaque_pass = OpaquePass::new(device, hdr_format);
+    manager.add_pass(opaque_pass);
+
+    // Transparent geometry pass
+    let transparent_pass = TransparentPass::new(device, hdr_format);
+    manager.add_pass(transparent_pass);
+
+    // === SCREEN-SPACE EFFECTS ===
+
+    // SSAO pass (if enabled)
+    if settings.post_processing.ambient_occlusion.enabled {
+        let ssao_settings = crate::ssao::SsaoSettings {
+            enabled: true,
+            radius: settings.post_processing.ambient_occlusion.radius,
+            intensity: settings.post_processing.ambient_occlusion.intensity,
+            sample_count: u32::from(settings.post_processing.ambient_occlusion.samples),
+            ..Default::default()
+        };
+        let ssao_pass = SsaoPass::new(device, queue, width, height, &ssao_settings);
+        manager.add_pass(ssao_pass);
+    }
+
+    // SSR pass (if enabled)
+    if settings.effects.ssr.enabled {
+        let ssr_pass = SsrPass::new(device, width, height, &settings.effects.ssr);
+        manager.add_pass(ssr_pass);
+    }
+
+    // === POST-PROCESSING ===
+
+    // Bloom pass (if enabled)
+    if settings.post_processing.bloom.enabled {
+        let bloom_pass = BloomPass::new(device, width, height, &settings.post_processing.bloom);
+        manager.add_pass(bloom_pass);
+    }
+
+    // Anti-aliasing pass
+    let aa_pass = AAPass::new(
+        device,
+        queue,
+        width,
+        height,
+        surface_format,
+        settings.anti_aliasing,
+    );
+    manager.add_pass(aa_pass);
+
+    // Tonemap pass (final HDR to SDR conversion)
+    let tonemap_pass = TonemapPass::with_size(device, surface_format, width, height);
+    manager.add_pass(tonemap_pass);
 
     // Compile execution order
     manager.compile().expect("default pipeline compiles");
+
+    manager
+}
+
+/// Creates a minimal forward rendering pipeline.
+///
+/// This creates a lightweight pipeline suitable for simple scenes or
+/// performance-constrained environments. Includes only:
+///
+/// 1. **DepthPrepass** - Basic depth (no HiZ)
+/// 2. **Skybox** - Environment background
+/// 3. **Opaque** - PBR forward rendering
+/// 4. **Tonemap** - HDR to SDR conversion
+///
+/// # Arguments
+///
+/// * `device` - The wgpu device
+/// * `surface_format` - The surface texture format
+/// * `width` - Render target width
+/// * `height` - Render target height
+#[allow(dead_code)]
+pub fn create_minimal_pipeline(
+    device: &Device,
+    surface_format: wgpu::TextureFormat,
+    width: u32,
+    height: u32,
+) -> PassManager {
+    let mut manager = PassManager::new();
+
+    // Use HDR format for intermediate rendering
+    let hdr_format = opaque_pass::HDR_FORMAT;
+
+    // Depth prepass without HiZ (lightweight)
+    let depth_prepass = DepthPrepass::new(device, width, height, false);
+    manager.add_pass(depth_prepass);
+
+    // Skybox pass
+    let skybox_pass = SkyboxPass::new(device, hdr_format);
+    manager.add_pass(skybox_pass);
+
+    // Opaque geometry pass
+    let opaque_pass = OpaquePass::new(device, hdr_format);
+    manager.add_pass(opaque_pass);
+
+    // Tonemap pass (final HDR to SDR conversion)
+    let tonemap_pass = TonemapPass::with_size(device, surface_format, width, height);
+    manager.add_pass(tonemap_pass);
+
+    // Compile execution order
+    manager.compile().expect("minimal pipeline compiles");
 
     manager
 }
