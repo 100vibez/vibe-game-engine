@@ -261,8 +261,7 @@ impl EditorApp {
                 if let PropertyValue::String(new_name) = value {
                     // Get old name first for undo support
                     let old_name = self
-                        .state
-                        .scene()
+                        .active_scene()
                         .and_then(|s| s.get_entity(entity_id))
                         .map(|e| e.name.clone());
 

@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
-use crate::commands::CommandHistory;
+use crate::commands::{Command, CommandHistory};
 
 /// Global counter for generating unique tab IDs.
 static NEXT_TAB_ID: AtomicU64 = AtomicU64::new(1);
@@ -230,6 +230,37 @@ impl OpenScene {
     /// Clears the command history.
     pub fn clear_history(&mut self) {
         self.command_history.clear();
+    }
+
+    /// Executes a command and adds it to the history.
+    ///
+    /// Returns true if the command was executed successfully.
+    pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
+        self.command_history.execute(command, &mut self.document)
+    }
+
+    /// Undoes the last command.
+    ///
+    /// Returns true if a command was undone.
+    pub fn undo(&mut self) -> bool {
+        self.command_history.undo(&mut self.document)
+    }
+
+    /// Redoes the last undone command.
+    ///
+    /// Returns true if a command was redone.
+    pub fn redo(&mut self) -> bool {
+        self.command_history.redo(&mut self.document)
+    }
+
+    /// Returns whether there are commands that can be undone.
+    pub fn can_undo(&self) -> bool {
+        self.command_history.can_undo()
+    }
+
+    /// Returns whether there are commands that can be redone.
+    pub fn can_redo(&self) -> bool {
+        self.command_history.can_redo()
     }
 
     // -------------------------------------------------------------------------

@@ -95,56 +95,36 @@ impl EditorApp {
     ///
     /// Also saves the asset registry cache as part of the save operation.
     pub(super) fn save_scene(&mut self) {
-        // Try SceneManager first
-        if let Some(scene) = self.scene_manager.active_scene() {
-            if scene.path().is_some() {
-                // Save to existing path
-                if let Some(scene) = self.scene_manager.active_scene_mut() {
-                    match scene.save() {
-                        Ok(()) => {
-                            let path = scene
-                                .path()
-                                .map(|p| p.to_string_lossy().to_string())
-                                .unwrap_or_default();
-                            let name = scene.display_name().to_string();
-                            let msg = format!("Saved scene: {}", name);
-                            log::info!("{}", msg);
-                            self.log_to_console(LogLevel::Info, &msg);
-                            // Track recent file
-                            self.add_to_recent_files(&path);
-                            // Update window title (clears dirty indicator)
-                            self.update_window_title();
-                            // Reset autosave timer
-                            self.last_autosave_time = Some(Instant::now());
-                            // Also save the asset registry cache
-                            if let Err(e) = self.save_asset_registry() {
-                                log::warn!("Failed to save asset registry: {}", e);
-                            }
-                            // Refresh asset browser to show the saved scene
-                            self.refresh_asset_browser();
-                        }
-                        Err(e) => {
-                            let msg = format!("Failed to save scene: {}", e);
-                            log::error!("{}", msg);
-                            self.log_to_console(LogLevel::Error, &msg);
-                        }
-                    }
-                }
-            } else {
-                // No path set, show Save As dialog
-                self.show_save_as_dialog();
-            }
-        } else if self.state.scene_path().is_some() {
-            // Fallback to EditorState for backward compatibility
-            match self.state.save_scene() {
+        let Some(scene) = self.scene_manager.active_scene() else {
+            self.log_to_console(LogLevel::Warn, "No scene to save");
+            return;
+        };
+
+        if scene.path().is_none() {
+            // No path set, show Save As dialog
+            self.show_save_as_dialog();
+            return;
+        }
+
+        // Save to existing path
+        if let Some(scene) = self.scene_manager.active_scene_mut() {
+            match scene.save() {
                 Ok(()) => {
-                    let path = self.state.scene_path().unwrap_or_default().to_string();
-                    let msg = format!("Saved scene: {}", path);
+                    let path = scene
+                        .path()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let name = scene.display_name().to_string();
+                    let msg = format!("Saved scene: {}", name);
                     log::info!("{}", msg);
                     self.log_to_console(LogLevel::Info, &msg);
+                    // Track recent file
                     self.add_to_recent_files(&path);
+                    // Update window title (clears dirty indicator)
                     self.update_window_title();
+                    // Reset autosave timer
                     self.last_autosave_time = Some(Instant::now());
+                    // Also save the asset registry cache
                     if let Err(e) = self.save_asset_registry() {
                         log::warn!("Failed to save asset registry: {}", e);
                     }
@@ -157,9 +137,6 @@ impl EditorApp {
                     self.log_to_console(LogLevel::Error, &msg);
                 }
             }
-        } else {
-            // No path set, show Save As dialog
-            self.show_save_as_dialog();
         }
     }
 
@@ -167,9 +144,8 @@ impl EditorApp {
     pub(super) fn show_save_as_dialog(&mut self) {
         use rfd::FileDialog;
 
-        // Check if we have a scene to save (prefer SceneManager)
-        let has_scene = self.scene_manager.active_scene().is_some() || self.state.scene().is_some();
-        if !has_scene {
+        // Check if we have a scene to save
+        if self.scene_manager.active_scene().is_none() {
             self.log_to_console(LogLevel::Warn, "No scene to save");
             return;
         }
@@ -206,34 +182,11 @@ impl EditorApp {
         if let Some(path) = dialog.save_file() {
             let path_str = path.to_string_lossy().to_string();
 
-            // Try SceneManager first
             if let Some(scene) = self.scene_manager.active_scene_mut() {
                 match scene.save_as(&path) {
                     Ok(()) => {
                         let name = scene.display_name().to_string();
                         let msg = format!("Saved scene: {} ({})", name, path_str);
-                        log::info!("{}", msg);
-                        self.log_to_console(LogLevel::Info, &msg);
-                        self.add_to_recent_files(&path_str);
-                        self.update_window_title();
-                        self.last_autosave_time = Some(Instant::now());
-                        if let Err(e) = self.save_asset_registry() {
-                            log::warn!("Failed to save asset registry: {}", e);
-                        }
-                        // Refresh asset browser to show the saved scene
-                        self.refresh_asset_browser();
-                    }
-                    Err(e) => {
-                        let msg = format!("Failed to save scene: {}", e);
-                        log::error!("{}", msg);
-                        self.log_to_console(LogLevel::Error, &msg);
-                    }
-                }
-            } else {
-                // Fallback to EditorState
-                match self.state.save_scene_as(path_str.clone()) {
-                    Ok(()) => {
-                        let msg = format!("Saved scene: {}", path_str);
                         log::info!("{}", msg);
                         self.log_to_console(LogLevel::Info, &msg);
                         self.add_to_recent_files(&path_str);
@@ -268,13 +221,14 @@ impl EditorApp {
             return;
         }
 
-        // Check if scene is dirty
-        if !self.state.is_dirty() {
-            return;
-        }
+        // Check if we have an active scene that is dirty and has a path
+        let (is_dirty, has_path) = self
+            .scene_manager
+            .active_scene()
+            .map(|s| (s.is_dirty(), s.path().is_some()))
+            .unwrap_or((false, false));
 
-        // Check if scene has a file path (don't autosave new scenes)
-        if self.state.scene_path().is_none() {
+        if !is_dirty || !has_path {
             return;
         }
 
@@ -289,17 +243,22 @@ impl EditorApp {
         };
 
         if should_save {
-            match self.state.save_scene() {
-                Ok(()) => {
-                    self.last_autosave_time = Some(now);
-                    let path = self.state.scene_path().unwrap_or_default().to_string();
-                    log::info!("Autosaved scene: {}", path);
-                    self.log_to_console(LogLevel::Info, &format!("Autosaved: {}", path));
-                    self.update_window_title();
-                }
-                Err(e) => {
-                    log::error!("Autosave failed: {}", e);
-                    self.log_to_console(LogLevel::Error, &format!("Autosave failed: {}", e));
+            if let Some(scene) = self.scene_manager.active_scene_mut() {
+                match scene.save() {
+                    Ok(()) => {
+                        let path = scene
+                            .path()
+                            .map(|p| p.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        self.last_autosave_time = Some(now);
+                        log::info!("Autosaved scene: {}", path);
+                        self.log_to_console(LogLevel::Info, &format!("Autosaved: {}", path));
+                        self.update_window_title();
+                    }
+                    Err(e) => {
+                        log::error!("Autosave failed: {}", e);
+                        self.log_to_console(LogLevel::Error, &format!("Autosave failed: {}", e));
+                    }
                 }
             }
         }
@@ -324,8 +283,7 @@ impl EditorApp {
         for entity_id in selection.into_iter().rev() {
             // Get the entity name for the command description
             let entity_name = self
-                .state
-                .scene()
+                .active_scene()
                 .and_then(|s| s.get_entity(entity_id))
                 .map(|e| e.name.clone())
                 .unwrap_or_else(|| "Unknown".to_string());

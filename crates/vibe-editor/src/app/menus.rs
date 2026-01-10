@@ -37,8 +37,8 @@ impl EditorApp {
             None => return,
         };
 
-        let can_undo = self.command_history.can_undo();
-        let can_redo = self.command_history.can_redo();
+        let can_undo = self.can_undo();
+        let can_redo = self.can_redo();
 
         if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
             // Edit menu is at index 1 (File=0, Edit=1, Window=2, Help=3)

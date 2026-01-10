@@ -376,7 +376,8 @@ impl EditorApp {
         );
 
         // Scene tab bar - for switching between multiple open scenes
-        let tab_bar_bg = Color::from_hex("#2d2d2d").expect("valid hex color");
+        // Using a distinct color (#3d3d50) so tab bar is visible even with no tabs
+        let tab_bar_bg = Color::from_hex("#3d3d50").expect("valid hex color");
         let scene_tabs = self.ui.add_child(
             panel,
             TabControl::new()

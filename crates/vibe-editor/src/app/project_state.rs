@@ -82,20 +82,13 @@ impl EditorApp {
         self.log_to_console(LogLevel::Info, &format!("Opened project: {project_name}"));
 
         // Load the default scene if one is configured and exists
+        // Uses unified open_scene() to ensure SceneManager and tabs are updated
         if let Some(scene_path) = default_scene_path {
             if scene_path.exists() {
                 let scene_path_str = scene_path.to_string_lossy().to_string();
-                if let Err(e) = self.state.open_scene(&scene_path_str) {
-                    log::warn!("Failed to load default scene: {e}");
-                    self.log_to_console(
-                        LogLevel::Warn,
-                        &format!("Could not load default scene: {e}"),
-                    );
-                } else {
-                    log::info!("Loaded default scene: {scene_path_str}");
-                    self.sync_hierarchy_tree();
-                    self.sync_inspector_panel();
-                }
+                log::info!("Loading default scene: {scene_path_str}");
+                // Use unified open_scene() from scene_ops
+                self.open_scene(&scene_path_str);
             } else {
                 log::debug!("Default scene not found at: {}", scene_path.display());
             }

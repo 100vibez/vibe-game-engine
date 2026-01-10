@@ -10,7 +10,7 @@ use vibe_ui::widget::{Rect, Size};
 use vibe_ui::widgets::{Dialog, DialogButton, DialogResult};
 use vibe_ui::Theme;
 
-use crate::state::RecentProject;
+use crate::recent_projects::RecentProject;
 
 /// Time window for detecting double-clicks (in seconds).
 const DOUBLE_CLICK_TIME: f32 = 0.3;

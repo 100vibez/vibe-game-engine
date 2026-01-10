@@ -19,11 +19,13 @@ impl EditorApp {
     /// Should be called each frame in the render loop.
     pub(crate) fn sync_scene_tabs(&mut self) {
         let Some(tab_handle) = self.scene_tabs else {
+            log::trace!("sync_scene_tabs: no tab handle");
             return;
         };
 
         // Get tab info from scene manager
         let tab_infos = self.scene_manager.tab_info();
+        log::trace!("sync_scene_tabs: {} scenes in manager", tab_infos.len());
         let active_index = self.scene_manager.active_index();
 
         // Get current tabs from TabControl

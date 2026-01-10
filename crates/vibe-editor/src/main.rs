@@ -11,8 +11,8 @@ pub mod layout;
 mod panels;
 mod picking;
 pub mod preferences;
+pub mod recent_projects;
 pub mod scene;
-mod state;
 pub mod thumbnails;
 mod viewport;
 

@@ -129,6 +129,9 @@ impl EditorApp {
     }
 
     /// Handles asset double-click/open events.
+    ///
+    /// Uses the unified `open_scene()` method from scene_ops to ensure
+    /// scenes are properly added to SceneManager and tabs are created.
     fn handle_asset_opened(&mut self, path: PathBuf, asset_type: AssetType) {
         log::info!("Asset opened: {:?} ({:?})", path, asset_type);
         // Handle double-click based on asset type
@@ -136,13 +139,8 @@ impl EditorApp {
             AssetType::VibeScene => {
                 let path_str = path.to_string_lossy().to_string();
                 log::info!("Loading scene from double-click: {}", path_str);
-                if let Err(e) = self.state.open_scene(&path_str) {
-                    log::error!("Failed to load scene: {}", e);
-                } else {
-                    log::info!("Scene loaded: {}", path_str);
-                    self.sync_hierarchy_tree();
-                    self.sync_inspector_panel();
-                }
+                // Use unified open_scene() which adds to SceneManager and creates tabs
+                self.open_scene(&path_str);
             }
             _ => {
                 log::debug!("Double-click not handled for asset type: {:?}", asset_type);
@@ -228,17 +226,12 @@ impl EditorApp {
         }
 
         match asset_type {
-            // Scene files: Load the scene
+            // Scene files: Load the scene using unified open_scene()
             AssetType::VibeScene => {
                 let path_str = path.to_string_lossy().to_string();
                 log::info!("Loading scene from drop: {}", path_str);
-                if let Err(e) = self.state.open_scene(&path_str) {
-                    log::error!("Failed to load scene: {}", e);
-                } else {
-                    log::info!("Scene loaded: {}", path_str);
-                    self.sync_hierarchy_tree();
-                    self.sync_inspector_panel();
-                }
+                // Use unified open_scene() which adds to SceneManager and creates tabs
+                self.open_scene(&path_str);
             }
 
             // 3D meshes: Create entity (placeholder for now)

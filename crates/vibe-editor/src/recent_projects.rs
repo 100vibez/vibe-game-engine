@@ -21,7 +21,7 @@ const DEFAULT_MAX_PROJECTS: usize = 10;
 /// ```
 /// use std::path::PathBuf;
 /// use std::time::SystemTime;
-/// use vibe_editor::state::RecentProject;
+/// use vibe_editor::recent_projects::RecentProject;
 ///
 /// let project = RecentProject {
 ///     name: "My Game".to_string(),
@@ -66,7 +66,7 @@ impl RecentProject {
 ///
 /// ```
 /// use std::path::PathBuf;
-/// use vibe_editor::state::RecentProjectsManager;
+/// use vibe_editor::recent_projects::RecentProjectsManager;
 ///
 /// let mut manager = RecentProjectsManager::new(10);
 /// manager.add_project("My Game".to_string(), PathBuf::from("/path/to/my-game"));

@@ -47,7 +47,7 @@ use winit::{
 use vibe_ui::prelude::*;
 use vibe_ui::render::{TextRenderer, UiPipeline};
 
-use crate::commands::{Command, CommandHistory, TransformChangeCommand};
+use crate::commands::{Command, TransformChangeCommand};
 use crate::context_menu::ContextMenuState;
 use crate::dialogs::ProjectBrowserDialog;
 use crate::entity_renderer::EntityRenderer;
@@ -56,8 +56,8 @@ use crate::grid::GridRenderer;
 use crate::layout::LayoutManager;
 use crate::picking;
 use crate::preferences::EditorPreferences;
+use crate::recent_projects::RecentProjectsManager;
 use crate::scene::SceneManager;
-use crate::state::{EditorState, RecentProjectsManager};
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
 
@@ -81,11 +81,14 @@ pub struct EditorApp {
     /// Separate draw list for menu overlay (rendered on top of everything).
     overlay_draw_list: vibe_ui::draw::DrawList,
 
-    /// Editor state (scene, selection, etc.).
-    state: EditorState,
-
     /// Scene manager for multiple open scenes.
     scene_manager: SceneManager,
+
+    /// Current play state (Editing, Playing, Paused).
+    play_state: playmode::PlayState,
+
+    /// Saved state for restoring after play mode ends.
+    saved_play_state: Option<playmode::SavedPlayState>,
 
     /// 3D viewport.
     viewport: Option<Viewport3D>,
@@ -195,9 +198,6 @@ pub struct EditorApp {
     /// Smoothed frame time in milliseconds (exponential moving average).
     smoothed_frame_time_ms: f32,
 
-    /// Command history for undo/redo support.
-    command_history: CommandHistory,
-
     /// Current keyboard modifier state (Ctrl, Shift, Alt, etc.).
     keyboard_modifiers: WinitModifiers,
 
@@ -282,8 +282,9 @@ impl EditorApp {
             render_state: None,
             ui: UiContext::new(),
             overlay_draw_list: vibe_ui::draw::DrawList::new(),
-            state: EditorState::new(),
             scene_manager: SceneManager::new(),
+            play_state: playmode::PlayState::default(),
+            saved_play_state: None,
             viewport: None,
             mouse_position: Vec2::ZERO,
             last_mouse_position: Vec2::ZERO,
@@ -319,7 +320,6 @@ impl EditorApp {
             status_fps_text: None,
             last_frame_time: None,
             smoothed_frame_time_ms: 16.67, // Start with ~60 FPS estimate
-            command_history: CommandHistory::new(100),
             keyboard_modifiers: WinitModifiers::default(),
             context_menu: ContextMenuState::new(),
             context_menu_widget: None,
@@ -626,20 +626,20 @@ impl EditorApp {
             return false;
         }
 
-        let selection = self.state.selection();
+        let selection = self.active_selection();
         if selection.is_empty() {
             return false;
         }
+        let entity_id = selection[0];
 
         let (ray, camera_distance) = match self.create_viewport_ray(screen_pos) {
             Some(r) => r,
             None => return false,
         };
 
-        // Get selected entity's transform
-        let entity_id = selection[0];
-        let scene = match self.state.scene() {
-            Some(s) => s,
+        // Get selected entity's transform - use bridge method
+        let scene = match self.active_scene() {
+            Some(s) => s.clone(),
             None => return false,
         };
         let entity = match scene.get_entity(entity_id) {
@@ -681,68 +681,76 @@ impl EditorApp {
             None => return,
         };
 
-        // Get first selected entity ID
-        let selection = self.state.selection();
+        // Get first selected entity ID - use bridge method
+        let selection = self.active_selection();
         if selection.is_empty() {
             return;
         }
         let entity_id = selection[0];
 
-        // Calculate transform delta based on gizmo mode
-        let render_state = match &mut self.render_state {
-            Some(rs) => rs,
-            None => return,
-        };
+        // First: Check if dragging and calculate deltas (releases borrow after block)
+        let (new_position, new_rotation, new_scale) = {
+            let render_state = match &mut self.render_state {
+                Some(rs) => rs,
+                None => return,
+            };
 
-        if !render_state.gizmo_renderer.is_dragging() {
-            return;
+            if !render_state.gizmo_renderer.is_dragging() {
+                return;
+            }
+
+            match self.gizmo_mode {
+                GizmoMode::Translate => {
+                    let pos = render_state
+                        .gizmo_renderer
+                        .calculate_translate_delta(&ray, camera_pos);
+                    (pos, None, None)
+                }
+                GizmoMode::Rotate => {
+                    let rot = render_state
+                        .gizmo_renderer
+                        .calculate_rotate_delta(&ray, camera_pos);
+                    (None, rot, None)
+                }
+                GizmoMode::Scale => {
+                    let scale = render_state
+                        .gizmo_renderer
+                        .calculate_scale_delta(&ray, camera_pos);
+                    (None, None, scale)
+                }
+                GizmoMode::Select => return,
+            }
+        }; // render_state borrow released here
+
+        // Second: Update scene (separate borrow)
+        if let Some(new_pos) = new_position {
+            if let Some(scene) = self.active_scene_mut() {
+                if let Some(entity) = scene.get_entity_mut(entity_id) {
+                    entity.transform.position = new_pos;
+                }
+            }
+            // Update gizmo position to follow entity (separate borrow)
+            if let Some(render_state) = &mut self.render_state {
+                render_state
+                    .gizmo_renderer
+                    .set_transform(new_pos, glam::Quat::IDENTITY);
+            }
         }
 
-        match self.gizmo_mode {
-            GizmoMode::Translate => {
-                if let Some(new_position) = render_state
-                    .gizmo_renderer
-                    .calculate_translate_delta(&ray, camera_pos)
-                {
-                    // Update entity position in scene
-                    if let Some(scene) = self.state.scene_mut() {
-                        if let Some(entity) = scene.get_entity_mut(entity_id) {
-                            entity.transform.position = new_position;
-                        }
-                    }
-                    // Update gizmo position to follow entity
-                    render_state
-                        .gizmo_renderer
-                        .set_transform(new_position, glam::Quat::IDENTITY);
+        if let Some(new_rot) = new_rotation {
+            if let Some(scene) = self.active_scene_mut() {
+                if let Some(entity) = scene.get_entity_mut(entity_id) {
+                    entity.transform.rotation = new_rot;
                 }
             }
-            GizmoMode::Rotate => {
-                if let Some(new_rotation) = render_state
-                    .gizmo_renderer
-                    .calculate_rotate_delta(&ray, camera_pos)
-                {
-                    // Update entity rotation in scene
-                    if let Some(scene) = self.state.scene_mut() {
-                        if let Some(entity) = scene.get_entity_mut(entity_id) {
-                            entity.transform.rotation = new_rotation;
-                        }
-                    }
+        }
+
+        if let Some(new_scl) = new_scale {
+            if let Some(scene) = self.active_scene_mut() {
+                if let Some(entity) = scene.get_entity_mut(entity_id) {
+                    entity.transform.scale = new_scl;
                 }
             }
-            GizmoMode::Scale => {
-                if let Some(new_scale) = render_state
-                    .gizmo_renderer
-                    .calculate_scale_delta(&ray, camera_pos)
-                {
-                    // Update entity scale in scene
-                    if let Some(scene) = self.state.scene_mut() {
-                        if let Some(entity) = scene.get_entity_mut(entity_id) {
-                            entity.transform.scale = new_scale;
-                        }
-                    }
-                }
-            }
-            GizmoMode::Select => {}
         }
     }
 
@@ -760,7 +768,7 @@ impl EditorApp {
         };
 
         // Get the selected entity ID
-        let selection = self.state.selection();
+        let selection = self.active_selection();
         if selection.is_empty() {
             if let Some(render_state) = &mut self.render_state {
                 render_state.gizmo_renderer.end_drag();
@@ -769,17 +777,17 @@ impl EditorApp {
         }
         let entity_id = selection[0];
 
-        // Get current (final) transform values from the scene
-        let (entity_name, new_position, new_rotation, new_scale) = {
-            let scene = match self.state.scene() {
-                Some(s) => s,
-                None => {
-                    if let Some(render_state) = &mut self.render_state {
-                        render_state.gizmo_renderer.end_drag();
-                    }
-                    return;
+        // Get current (final) transform values from the scene - use bridge method
+        let scene = match self.active_scene() {
+            Some(s) => s.clone(),
+            None => {
+                if let Some(render_state) = &mut self.render_state {
+                    render_state.gizmo_renderer.end_drag();
                 }
-            };
+                return;
+            }
+        };
+        let (entity_name, new_position, new_rotation, new_scale) = {
             let entity = match scene.get_entity(entity_id) {
                 Some(e) => e,
                 None => {
@@ -831,9 +839,15 @@ impl EditorApp {
                 new_scale.to_array(),
             );
 
-            // Execute through command history (enables merging for rapid drags)
-            if let Some(scene) = self.state.scene_mut() {
-                self.command_history.execute(Box::new(cmd), scene);
+            // Execute through per-scene command history (enables merging for rapid drags)
+            let executed = if let Some(scene) = self.scene_manager.active_scene_mut() {
+                scene.execute_command(Box::new(cmd))
+            } else {
+                false
+            };
+
+            if executed {
+                self.mark_active_scene_dirty();
                 log::debug!(
                     "Created TransformChangeCommand for entity '{}' ({})",
                     entity_name,
@@ -875,12 +889,12 @@ impl EditorApp {
             return;
         }
 
-        // Get scene
-        let scene = match self.state.scene() {
-            Some(s) => s,
+        // Get scene - use bridge method to check both SceneManager and legacy state
+        let scene = match self.active_scene() {
+            Some(s) => s.clone(), // Clone to avoid borrow issues
             None => {
                 log::debug!("No scene loaded, clearing selection");
-                self.state.clear_selection();
+                self.clear_active_selection();
                 return;
             }
         };
@@ -914,7 +928,7 @@ impl EditorApp {
         );
 
         // Pick entity
-        match picking::pick_entity(&ray, scene) {
+        match picking::pick_entity(&ray, &scene) {
             Some(result) => {
                 // Get entity name for logging
                 let entity_name = scene
@@ -930,12 +944,16 @@ impl EditorApp {
                     result.hit_point
                 );
 
-                // Update selection
-                self.state.set_selection(vec![result.entity_id]);
+                // Update selection using unified method (also clears asset selection)
+                self.set_active_selection(vec![result.entity_id]);
+
+                // Sync inspector to show entity properties
+                self.sync_inspector_panel();
             }
             None => {
                 log::debug!("No entity under cursor, clearing selection");
-                self.state.clear_selection();
+                self.clear_active_selection();
+                self.sync_inspector_panel();
             }
         }
     }
@@ -961,14 +979,17 @@ impl EditorApp {
     ///
     /// `true` if a command was undone.
     pub fn undo(&mut self) -> bool {
-        if let Some(scene) = self.state.scene_mut() {
-            if self.command_history.undo(scene) {
-                self.state.mark_dirty();
-                self.update_window_title();
-                return true;
-            }
+        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.undo()
+        } else {
+            false
+        };
+
+        if result {
+            self.mark_active_scene_dirty();
+            self.update_window_title();
         }
-        false
+        result
     }
 
     /// Redoes the last undone command.
@@ -977,14 +998,17 @@ impl EditorApp {
     ///
     /// `true` if a command was redone.
     pub fn redo(&mut self) -> bool {
-        if let Some(scene) = self.state.scene_mut() {
-            if self.command_history.redo(scene) {
-                self.state.mark_dirty();
-                self.update_window_title();
-                return true;
-            }
+        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.redo()
+        } else {
+            false
+        };
+
+        if result {
+            self.mark_active_scene_dirty();
+            self.update_window_title();
         }
-        false
+        result
     }
 
     /// Executes a command and adds it to the history.
@@ -997,26 +1021,35 @@ impl EditorApp {
     ///
     /// `true` if the command was executed successfully.
     pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
-        if let Some(scene) = self.state.scene_mut() {
-            if self.command_history.execute(command, scene) {
-                self.state.mark_dirty();
-                self.update_window_title();
-                return true;
-            }
+        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
+            scene.execute_command(command)
+        } else {
+            false
+        };
+
+        if result {
+            self.mark_active_scene_dirty();
+            self.update_window_title();
         }
-        false
+        result
     }
 
     /// Returns whether there are commands that can be undone.
     #[allow(dead_code)] // Used for menu state querying
     pub fn can_undo(&self) -> bool {
-        self.command_history.can_undo()
+        self.scene_manager
+            .active_scene()
+            .map(|s| s.can_undo())
+            .unwrap_or(false)
     }
 
     /// Returns whether there are commands that can be redone.
     #[allow(dead_code)] // Used for menu state querying
     pub fn can_redo(&self) -> bool {
-        self.command_history.can_redo()
+        self.scene_manager
+            .active_scene()
+            .map(|s| s.can_redo())
+            .unwrap_or(false)
     }
 
     // NOTE: Entity operations moved to scene_ops.rs
@@ -1060,37 +1093,34 @@ impl EditorApp {
 
     /// Returns a reference to the active scene document.
     pub fn active_scene(&self) -> Option<&vibe_scene::SceneDocument> {
-        self.scene_manager
-            .active_scene()
-            .map(|s| s.document())
-            .or_else(|| self.state.scene())
+        self.scene_manager.active_scene().map(|s| s.document())
     }
 
     /// Returns a mutable reference to the active scene document.
     pub fn active_scene_mut(&mut self) -> Option<&mut vibe_scene::SceneDocument> {
-        if self.scene_manager.active_scene().is_some() {
-            self.scene_manager
-                .active_scene_mut()
-                .map(|s| s.document_mut())
-        } else {
-            self.state.scene_mut()
-        }
+        self.scene_manager
+            .active_scene_mut()
+            .map(|s| s.document_mut())
     }
 
     /// Returns the selection for the active scene.
     pub fn active_selection(&self) -> &[uuid::Uuid] {
+        static EMPTY: &[uuid::Uuid] = &[];
         self.scene_manager
             .active_scene()
             .map(|s| s.selection())
-            .unwrap_or_else(|| self.state.selection())
+            .unwrap_or(EMPTY)
     }
 
     /// Sets the selection for the active scene.
+    ///
+    /// Also clears any asset selection since entity and asset selection are mutually exclusive.
     pub fn set_active_selection(&mut self, selection: Vec<uuid::Uuid>) {
+        // Clear asset selection - entity and asset selection are mutually exclusive
+        self.selected_asset_path = None;
+
         if let Some(scene) = self.scene_manager.active_scene_mut() {
             scene.set_selection(selection);
-        } else {
-            self.state.set_selection(selection);
         }
     }
 
@@ -1098,8 +1128,6 @@ impl EditorApp {
     pub fn clear_active_selection(&mut self) {
         if let Some(scene) = self.scene_manager.active_scene_mut() {
             scene.clear_selection();
-        } else {
-            self.state.clear_selection();
         }
     }
 
@@ -1108,15 +1136,13 @@ impl EditorApp {
         self.scene_manager
             .active_scene()
             .map(|s| s.is_dirty())
-            .unwrap_or_else(|| self.state.is_dirty())
+            .unwrap_or(false)
     }
 
     /// Marks the active scene as dirty (has unsaved changes).
     pub fn mark_active_scene_dirty(&mut self) {
         if let Some(scene) = self.scene_manager.active_scene_mut() {
             scene.mark_dirty();
-        } else {
-            self.state.mark_dirty();
         }
     }
 }
