@@ -8,6 +8,7 @@ mod entity_renderer;
 mod gizmo;
 mod grid;
 pub mod layout;
+mod mesh_thumbnails;
 mod panels;
 mod picking;
 pub mod preferences;

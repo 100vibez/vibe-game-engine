@@ -159,14 +159,12 @@ impl GltfLoader {
     ///
     /// A `GltfScene` containing all loaded meshes, materials, and textures.
     pub fn load_glb_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
-        let gltf =
-            gltf::Gltf::from_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+        // Use import_slice which correctly handles GLB format and extracts
+        // the BIN chunk properly (passing full GLB bytes as blob is wrong)
+        let (document, buffer_data, _images) =
+            gltf::import_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
 
-        // Import buffer data from the GLB
-        let buffer_data = gltf::import_buffers(&gltf, None, Some(bytes.to_vec()))
-            .map_err(|e| GltfError::ParseError(e.to_string()))?;
-
-        Self::parse_gltf(gltf, buffer_data)
+        Self::parse_gltf_document(document, buffer_data)
     }
 
     /// Load a JSON GLTF file from bytes (without external resources).
@@ -181,10 +179,12 @@ impl GltfLoader {
         Self::parse_gltf(gltf, buffer_data)
     }
 
-    /// Parse a GLTF structure with buffer data into a `GltfScene`.
+    /// Parse a GLTF Document with buffer data into a `GltfScene`.
+    ///
+    /// This is used by `import_slice` which returns a `Document` directly.
     #[allow(clippy::needless_pass_by_value)]
-    fn parse_gltf(
-        gltf: gltf::Gltf,
+    fn parse_gltf_document(
+        document: gltf::Document,
         buffer_data: Vec<gltf::buffer::Data>,
     ) -> Result<GltfScene, GltfError> {
         let mut meshes = Vec::new();
@@ -192,19 +192,19 @@ impl GltfLoader {
         let mut textures = Vec::new();
 
         // Load materials
-        for material in gltf.materials() {
+        for material in document.materials() {
             materials.push(Self::parse_material(&material));
         }
 
         // Load textures
-        for texture in gltf.textures() {
+        for texture in document.textures() {
             if let Some(gltf_texture) = Self::parse_texture(&texture, &buffer_data) {
                 textures.push(gltf_texture);
             }
         }
 
         // Load meshes
-        for mesh in gltf.meshes() {
+        for mesh in document.meshes() {
             let mut primitives = Vec::new();
 
             for primitive in mesh.primitives() {
@@ -257,6 +257,18 @@ impl GltfLoader {
             materials,
             textures,
         })
+    }
+
+    /// Parse a GLTF structure with buffer data into a `GltfScene`.
+    ///
+    /// This is used for JSON GLTF files parsed with `Gltf::from_slice`.
+    #[allow(clippy::needless_pass_by_value)]
+    fn parse_gltf(
+        gltf: gltf::Gltf,
+        buffer_data: Vec<gltf::buffer::Data>,
+    ) -> Result<GltfScene, GltfError> {
+        // Delegate to the document parser (Gltf wraps Document)
+        Self::parse_gltf_document(gltf.document, buffer_data)
     }
 
     /// Parse a GLTF material into our material structure.
@@ -480,5 +492,61 @@ mod tests {
 
         let error = GltfError::UnsupportedFeature("feature".to_string());
         assert_eq!(error.to_string(), "Unsupported feature: feature");
+    }
+
+    /// Tests that the GLTF loader produces valid vertex data (no garbage values).
+    /// This test is skipped if the test file doesn't exist.
+    #[test]
+    fn test_gltf_loader_no_garbage_data() {
+        let test_path = "/Users/gpan/Documents/Karts Project/Content/Models/fox_kart.glb";
+        if !std::path::Path::new(test_path).exists() {
+            println!("Test file not found, skipping");
+            return;
+        }
+
+        let scene = GltfLoader::load_from_file(test_path).expect("Failed to load GLB file");
+
+        assert!(!scene.meshes.is_empty(), "Should have at least one mesh");
+
+        for mesh in &scene.meshes {
+            for primitive in &mesh.primitives {
+                assert!(
+                    !primitive.positions.is_empty(),
+                    "Primitive should have positions"
+                );
+
+                // Check that positions are valid (not garbage)
+                let mut bad_count = 0;
+                for (i, pos) in primitive.positions.iter().enumerate() {
+                    let is_bad = !pos[0].is_finite()
+                        || !pos[1].is_finite()
+                        || !pos[2].is_finite()
+                        || pos[0].abs() > 100.0
+                        || pos[1].abs() > 100.0
+                        || pos[2].abs() > 100.0;
+
+                    if is_bad {
+                        if bad_count < 5 {
+                            println!("Bad vertex {}: {:?}", i, pos);
+                        }
+                        bad_count += 1;
+                    }
+                }
+
+                assert_eq!(
+                    bad_count,
+                    0,
+                    "Found {} bad vertices out of {}",
+                    bad_count,
+                    primitive.positions.len()
+                );
+
+                // Verify first few positions look reasonable
+                println!("First 5 positions:");
+                for i in 0..5.min(primitive.positions.len()) {
+                    println!("  Position[{}]: {:?}", i, primitive.positions[i]);
+                }
+            }
+        }
     }
 }

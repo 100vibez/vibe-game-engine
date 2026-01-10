@@ -305,6 +305,18 @@ impl AssetBrowser {
             .collect()
     }
 
+    /// Returns paths of mesh assets that need thumbnails.
+    pub fn get_mesh_paths_needing_thumbnails(&self) -> Vec<PathBuf> {
+        self.flat_assets
+            .iter()
+            .filter(|asset| {
+                matches!(asset.asset_type, AssetType::Gltf | AssetType::Glb)
+                    && !self.thumbnail_data.contains_key(&asset.path)
+            })
+            .map(|asset| asset.path.clone())
+            .collect()
+    }
+
     /// Returns the currently selected asset path.
     #[allow(dead_code)] // Public API for selection tracking
     pub fn selected(&self) -> Option<&PathBuf> {

@@ -153,21 +153,28 @@ fn draw_entries(
             let label_x = indent_x + browser.indent;
             let label_y = row_rect.y + (browser.row_height - font_size) * 0.5;
 
-            // Check if we should draw a thumbnail for this image asset
-            let is_image = matches!(entry.asset_type, AssetType::Png | AssetType::Jpg);
-            let thumbnail_drawn = if browser.show_thumbnails && is_image {
-                if let Some((width, height, data)) = browser.thumbnail_data.get(&entry.path) {
-                    // Draw a colored rectangle representing the thumbnail
-                    let thumb_size = font_size;
-                    let thumb_rect = Rect::new(label_x, label_y, thumb_size, thumb_size);
-                    // Calculate average color from thumbnail data
-                    let avg_color = AssetBrowser::average_color_from_rgba(data, *width, *height);
-                    ctx.rect(thumb_rect, avg_color);
-                    // Draw a border around the thumbnail
-                    ctx.rect_outline(thumb_rect, theme.border, 1.0);
-                    true
-                } else {
-                    false
+            // Check if we should draw a thumbnail for this asset (images and meshes)
+            let supports_thumbnail = matches!(
+                entry.asset_type,
+                AssetType::Png | AssetType::Jpg | AssetType::Gltf | AssetType::Glb
+            );
+
+            let thumbnail_drawn = if browser.show_thumbnails && supports_thumbnail {
+                match browser.thumbnail_data.get(&entry.path) {
+                    Some((width, height, data)) => {
+                        // Draw a colored rectangle representing the thumbnail
+                        // Use a larger size than font_size for better visibility
+                        let thumb_size = (font_size * 1.2).max(16.0);
+                        let thumb_rect = Rect::new(label_x, label_y - 2.0, thumb_size, thumb_size);
+                        // Calculate average color from thumbnail data
+                        let avg_color =
+                            AssetBrowser::average_color_from_rgba(data, *width, *height);
+                        ctx.rect(thumb_rect, avg_color);
+                        // Draw a border around the thumbnail
+                        ctx.rect_outline(thumb_rect, theme.border, 1.0);
+                        true
+                    }
+                    None => false,
                 }
             } else {
                 false

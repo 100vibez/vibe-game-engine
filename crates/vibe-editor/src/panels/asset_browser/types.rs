@@ -74,6 +74,19 @@ impl AssetType {
         !matches!(self, AssetType::Folder | AssetType::Unknown)
     }
 
+    /// Returns true if this asset type supports thumbnail generation.
+    pub fn supports_thumbnail(&self) -> bool {
+        matches!(
+            self,
+            AssetType::Png | AssetType::Jpg | AssetType::Gltf | AssetType::Glb
+        )
+    }
+
+    /// Returns true if this is a 3D mesh asset type.
+    pub fn is_mesh(&self) -> bool {
+        matches!(self, AssetType::Gltf | AssetType::Glb)
+    }
+
     /// Converts from the vibe-assets `AssetTypeId` to the browser's `AssetType`.
     ///
     /// This is used when populating the browser from the asset registry.

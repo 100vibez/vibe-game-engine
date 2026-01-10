@@ -54,6 +54,7 @@ use crate::entity_renderer::EntityRenderer;
 use crate::gizmo::{GizmoMode, GizmoRenderer};
 use crate::grid::GridRenderer;
 use crate::layout::LayoutManager;
+use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::picking;
 use crate::preferences::EditorPreferences;
 use crate::recent_projects::RecentProjectsManager;
@@ -500,6 +501,10 @@ impl EditorApp {
         // Create depth texture for 3D rendering
         let (depth_texture, depth_view) =
             RenderState::create_depth_texture(&device, size.width, size.height);
+
+        // Initialize mesh thumbnail renderer before transferring ownership
+        let mesh_renderer = MeshThumbnailRenderer::new(&device);
+        self.thumbnail_cache.set_mesh_renderer(mesh_renderer);
 
         self.render_state = Some(RenderState {
             surface,

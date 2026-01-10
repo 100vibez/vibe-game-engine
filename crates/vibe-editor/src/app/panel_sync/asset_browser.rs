@@ -170,15 +170,56 @@ impl EditorApp {
             self.thumbnail_cache.request_thumbnail(&path);
         }
 
-        // Poll for ready thumbnails and collect them
+        // Request thumbnails for mesh files that need them
+        let mesh_paths_needing_thumbnails =
+            if let Some(browser) = self.ui.get::<AssetBrowser>(asset_browser_handle) {
+                browser.get_mesh_paths_needing_thumbnails()
+            } else {
+                Vec::new()
+            };
+
+        for path in mesh_paths_needing_thumbnails {
+            self.thumbnail_cache.request_mesh_thumbnail(&path);
+        }
+
+        // Poll for ready image thumbnails (from background thread)
         let ready_thumbnails = self.thumbnail_cache.poll();
 
+        // Generate mesh thumbnails on main thread (GPU-based, limited per frame)
+        let mesh_thumbnails = if let Some(render_state) = &self.render_state {
+            self.thumbnail_cache.generate_pending_mesh_thumbnails(
+                &render_state.device,
+                &render_state.queue,
+                1, // Max 1 mesh thumbnail per frame to avoid stuttering
+            )
+        } else {
+            Vec::new()
+        };
+
+        // Get any mesh thumbnails loaded from disk cache
+        let cached_mesh_thumbnails = self.thumbnail_cache.get_ready_mesh_thumbnails();
+
+        // Combine all ready thumbnails
+        let all_ready: Vec<_> = ready_thumbnails
+            .into_iter()
+            .chain(mesh_thumbnails)
+            .chain(cached_mesh_thumbnails)
+            .collect();
+
         // Transfer ready thumbnails to the asset browser widget
-        if !ready_thumbnails.is_empty() {
+        if !all_ready.is_empty() {
             if let Some(browser) = self.ui.get_mut::<AssetBrowser>(asset_browser_handle) {
-                for (path, entry) in ready_thumbnails {
+                for (path, entry) in all_ready {
                     if entry.status == crate::thumbnails::ThumbnailStatus::Ready {
-                        browser.set_thumbnail(path, entry.width, entry.height, entry.texture_data);
+                        // Only set if not already set (avoid duplicate work)
+                        if !browser.has_thumbnail(&path) {
+                            browser.set_thumbnail(
+                                path,
+                                entry.width,
+                                entry.height,
+                                entry.texture_data,
+                            );
+                        }
                     }
                 }
             }
