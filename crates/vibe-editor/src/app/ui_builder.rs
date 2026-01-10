@@ -10,6 +10,7 @@ use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
 use vibe_ui::widgets::dock_container::DockContainer;
 use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
+use vibe_ui::widgets::TabControl;
 
 use crate::layout::panel_registry::panels;
 use crate::layout::LayoutPreset;
@@ -358,7 +359,12 @@ impl EditorApp {
     }
 
     /// Builds the viewport panel.
+    ///
+    /// The viewport panel consists of:
+    /// - A tab bar at the top (28px height) for switching between open scenes
+    /// - A content container below (flex-grow: 1.0) for the 3D viewport
     fn build_viewport_panel(&mut self) -> WidgetHandle {
+        // Outer container - Column layout for tab bar + viewport content
         let panel = self.ui.add_widget(
             Container::new().with_name("Viewport").with_layout(
                 LayoutStyle::new()
@@ -369,9 +375,38 @@ impl EditorApp {
             ),
         );
 
+        // Scene tab bar - for switching between multiple open scenes
+        let tab_bar_bg = Color::from_hex("#2d2d2d").expect("valid hex color");
+        let scene_tabs = self.ui.add_child(
+            panel,
+            TabControl::new()
+                .with_name("SceneTabBar")
+                .with_tab_height(28.0)
+                .with_tab_bar_background(tab_bar_bg)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .width(Dimension::percent(1.0))
+                        .height_px(28.0),
+                ),
+        );
+        self.scene_tabs = Some(scene_tabs);
+
+        // Viewport content container - holds the 3D viewport and overlays
+        let viewport_content = self.ui.add_child(
+            panel,
+            Container::new().with_name("ViewportContent").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::percent(1.0)),
+            ),
+        );
+
         // Tool mode indicator (simple text overlay)
         let tool_mode_text = self.ui.add_child(
-            panel,
+            viewport_content,
             Text::new("Move (W)")
                 .with_color(Color::new(1.0, 1.0, 1.0, 0.8))
                 .with_layout(LayoutStyle::new().margin_px(8.0)),

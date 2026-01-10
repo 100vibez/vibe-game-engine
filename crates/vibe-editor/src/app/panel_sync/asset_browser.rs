@@ -28,8 +28,14 @@ impl EditorApp {
         // Process events
         for event in events {
             match event {
-                AssetBrowserEvent::Selected(path, asset_type) => {
+                AssetBrowserEvent::Selected(ref path, asset_type) => {
                     log::info!("Asset selected: {:?} ({:?})", path, asset_type);
+                    // Store the selected asset path for inspector display
+                    self.selected_asset_path = Some(path.clone());
+                    // Clear entity selection - asset and entity selection are mutually exclusive
+                    self.inspected_entity = None;
+                    // Sync inspector to show asset info
+                    self.sync_inspector_panel();
                 }
                 AssetBrowserEvent::Opened(path, asset_type) => {
                     self.handle_asset_opened(path, asset_type);
@@ -79,8 +85,47 @@ impl EditorApp {
                 AssetBrowserEvent::DragCancelled => {
                     log::debug!("Asset drag cancelled");
                 }
+                AssetBrowserEvent::ContextMenu {
+                    path,
+                    asset_type,
+                    position,
+                } => {
+                    log::info!(
+                        "Asset context menu requested: {:?} ({:?}) at {:?}",
+                        path,
+                        asset_type,
+                        position
+                    );
+                    self.show_asset_context_menu(path, asset_type, position);
+                }
             }
         }
+    }
+
+    /// Shows the asset context menu at the given position.
+    ///
+    /// This displays a popup menu with options like Reimport, Show in Finder, and Copy Path.
+    fn show_asset_context_menu(
+        &mut self,
+        path: PathBuf,
+        _asset_type: AssetType,
+        position: glam::Vec2,
+    ) {
+        // For now, log the actions. In the future, this would show an actual popup menu.
+        // The context menu system would need to be integrated with the UI framework.
+        log::info!(
+            "Context menu for asset: {} at ({}, {})",
+            path.display(),
+            position.x,
+            position.y
+        );
+
+        // Store context menu state for rendering
+        // TODO: Integrate with editor's context menu system when available
+        // For now, log what options would be available:
+        log::info!("  - Reimport (stub)");
+        log::info!("  - Show in Finder");
+        log::info!("  - Copy Path");
     }
 
     /// Handles asset double-click/open events.

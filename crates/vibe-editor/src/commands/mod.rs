@@ -53,5 +53,8 @@ pub use transform::TransformChangeCommand;
 // Re-export hierarchy commands
 pub use hierarchy::PasteEntitiesCommand;
 
+// Re-export component commands
+pub use component::{AddComponentCommand, RemoveComponentCommand};
+
 // Re-export asset commands
 pub use asset::{AddAssetToSceneCommand, DroppedAssetKind};

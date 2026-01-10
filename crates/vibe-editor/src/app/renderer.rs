@@ -157,6 +157,12 @@ impl EditorApp {
         // Handle console panel events
         self.handle_console_events();
 
+        // Handle scene tab events (switching/closing tabs)
+        self.handle_scene_tab_events();
+
+        // Sync scene tabs with SceneManager
+        self.sync_scene_tabs();
+
         // Handle asset browser events
         self.handle_asset_browser_events();
 

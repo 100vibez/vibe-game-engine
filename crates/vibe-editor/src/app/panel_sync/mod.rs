@@ -11,6 +11,7 @@
 mod asset_browser;
 mod hierarchy;
 mod inspector;
+mod scene_tabs;
 
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;

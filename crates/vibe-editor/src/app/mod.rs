@@ -123,6 +123,11 @@ pub struct EditorApp {
     /// Currently displayed entity in the inspector.
     inspected_entity: Option<Uuid>,
 
+    /// Currently selected asset path in the asset browser (for inspector display).
+    /// This is mutually exclusive with entity selection - when an asset is selected,
+    /// the inspector shows asset info; when an entity is selected, it shows entity properties.
+    selected_asset_path: Option<std::path::PathBuf>,
+
     /// Window scale factor (for HiDPI/Retina displays).
     scale_factor: f64,
 
@@ -220,6 +225,9 @@ pub struct EditorApp {
     /// Handle to the dock container widget.
     dock_container: Option<WidgetHandle>,
 
+    /// Handle to the scene tab bar widget in the viewport panel.
+    scene_tabs: Option<WidgetHandle>,
+
     /// Dialog manager for modal dialogs.
     dialog_manager: vibe_ui::widgets::DialogManager,
 
@@ -288,6 +296,7 @@ impl EditorApp {
             inspector_content: None,
             tree_node_to_entity: HashMap::new(),
             inspected_entity: None,
+            selected_asset_path: None,
             scale_factor: 1.0,
             gizmo_mode: GizmoMode::Translate, // Default to translate mode
             select_tool_button: None,
@@ -320,6 +329,7 @@ impl EditorApp {
             layout_manager: Self::create_layout_manager(&preferences),
             preferences,
             dock_container: None,
+            scene_tabs: None,
             dialog_manager: vibe_ui::widgets::DialogManager::new(),
             create_project_dialog: crate::dialogs::CreateProjectDialog::new(),
             project_browser: ProjectBrowserDialog::new(),

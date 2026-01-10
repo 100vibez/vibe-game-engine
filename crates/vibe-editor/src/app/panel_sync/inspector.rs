@@ -1,20 +1,34 @@
 //! Inspector panel synchronization and property grid event handling.
 
+use crate::panels::AssetType;
 use vibe_ui::prelude::*;
 use vibe_ui::widgets::PropertyEvent;
 
 use super::super::EditorApp;
 
 impl EditorApp {
-    /// Synchronizes the inspector panel with the currently selected entity.
+    /// Synchronizes the inspector panel with the currently selected entity or asset.
     ///
-    /// This method updates the PropertyGrid to show the selected entity's properties.
-    /// When multiple entities are selected, it shows a summary message instead.
+    /// This method updates the PropertyGrid to show either:
+    /// - Asset properties when an asset is selected in the asset browser
+    /// - Entity properties when an entity is selected in the hierarchy
+    /// - A summary message when multiple entities are selected
+    ///
+    /// Asset and entity selection are mutually exclusive.
     pub(crate) fn sync_inspector_panel(&mut self) {
         let property_grid_handle = match self.property_grid {
             Some(handle) => handle,
             None => return,
         };
+
+        // Check if an asset is selected - asset takes priority for inspector display
+        if let Some(asset_path) = &self.selected_asset_path {
+            let sections = self.build_asset_inspector_sections(asset_path.clone());
+            if let Some(grid) = self.ui.get_mut::<PropertyGrid>(property_grid_handle) {
+                grid.sections = sections;
+            }
+            return;
+        }
 
         let selection = self.active_selection();
         let selection_count = selection.len();
@@ -327,5 +341,70 @@ impl EditorApp {
             }
             _ => {}
         }
+    }
+
+    /// Builds property sections for displaying asset information in the inspector.
+    ///
+    /// This shows asset metadata including GUID, source path, and asset type.
+    /// All properties are read-only since they are derived from the asset registry.
+    fn build_asset_inspector_sections(
+        &self,
+        asset_path: std::path::PathBuf,
+    ) -> Vec<PropertySection> {
+        // Determine asset type from extension
+        let asset_type = asset_path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(AssetType::from_extension)
+            .unwrap_or(AssetType::Unknown);
+
+        // Get the display path (relative to project content directory if possible)
+        let display_path = if let Some(project) = &self.current_project {
+            // Try to make path relative to project content directory
+            if let Some(content_dir) = project.paths.primary_content_dir() {
+                asset_path
+                    .strip_prefix(content_dir)
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_else(|_| asset_path.to_string_lossy().to_string())
+            } else {
+                asset_path
+                    .strip_prefix(&project.root)
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_else(|_| asset_path.to_string_lossy().to_string())
+            }
+        } else {
+            asset_path.to_string_lossy().to_string()
+        };
+
+        // Try to look up GUID from asset registry
+        let guid_string = if let Some(registry) = &self.asset_registry {
+            // Look up by the relative path stored in the registry
+            registry
+                .get_by_path(&display_path)
+                .map(|entry| entry.guid.to_string())
+                .unwrap_or_else(|| "Not in registry".to_string())
+        } else {
+            "No registry loaded".to_string()
+        };
+
+        // Build the Asset section
+        let asset_section = PropertySection::new("Asset")
+            .with_expanded(true)
+            .with_property(
+                Property::new("GUID", PropertyValue::String(guid_string)).with_readonly(true),
+            )
+            .with_property(
+                Property::new("Source Path", PropertyValue::String(display_path))
+                    .with_readonly(true),
+            )
+            .with_property(
+                Property::new(
+                    "Asset Type",
+                    PropertyValue::String(asset_type.display_name().to_string()),
+                )
+                .with_readonly(true),
+            );
+
+        vec![asset_section]
     }
 }
