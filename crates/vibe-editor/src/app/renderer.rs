@@ -181,6 +181,9 @@ impl EditorApp {
         // Check for Create Project dialog results
         self.check_create_project_result();
 
+        // Check for Confirm Save dialog results
+        self.check_confirm_save_result();
+
         // Handle Project Browser dialog events
         self.handle_project_browser_events();
 
@@ -234,6 +237,9 @@ impl EditorApp {
 
         // Draw Project Browser dialog (specialized dialog)
         self.draw_project_browser_dialog();
+
+        // Draw Confirm Save dialog (specialized dialog)
+        self.draw_confirm_save_dialog();
 
         // Get viewport camera matrices (before borrowing render_state)
         let view_proj = if let Some(viewport) = &self.viewport {

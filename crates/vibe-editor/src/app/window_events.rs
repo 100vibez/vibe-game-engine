@@ -63,9 +63,17 @@ impl ApplicationHandler for EditorApp {
     ) {
         match event {
             WindowEvent::CloseRequested => {
-                log::info!("Close requested, saving preferences...");
+                log::info!("Close requested, checking for unsaved changes...");
                 self.save_preferences();
-                event_loop.exit();
+
+                // Check for unsaved changes before closing
+                let screen_size = self.ui.size();
+                if self.request_exit_with_save_check(screen_size) {
+                    // No unsaved changes, exit immediately
+                    event_loop.exit();
+                }
+                // If there are unsaved changes, the dialog is now showing
+                // and exit_requested will be set when the user responds
             }
 
             WindowEvent::Resized(size) => {
@@ -163,6 +171,8 @@ impl EditorApp {
             // Event consumed by Project Browser dialog
         } else if self.handle_create_project_event(&event) {
             // Event consumed by Create Project dialog
+        } else if self.handle_confirm_save_event(&event) {
+            // Event consumed by Confirm Save dialog
         } else if !self.handle_dialog_event(&event) {
             // Forward to context menu for submenu hover effects
             self.forward_context_menu_event(&event);
@@ -259,6 +269,8 @@ impl EditorApp {
             // Event consumed by Project Browser dialog - skip all other handling
         } else if self.handle_create_project_event(&event) {
             // Event consumed by Create Project dialog - skip all other handling
+        } else if self.handle_confirm_save_event(&event) {
+            // Event consumed by Confirm Save dialog - skip all other handling
         } else if self.handle_dialog_event(&event) {
             // Event consumed by dialog - skip all other handling
         } else {
@@ -390,7 +402,10 @@ impl EditorApp {
                     }
                     // New Scene: Ctrl+N / Cmd+N
                     WK::KeyN if cmd_or_ctrl => {
-                        self.new_scene();
+                        let screen_size = self.ui.size();
+                        if self.request_new_scene_with_save_check(screen_size) {
+                            self.new_scene();
+                        }
                         true
                     }
                     // Copy: Ctrl+C / Cmd+C
@@ -455,6 +470,8 @@ impl EditorApp {
             // Event consumed by Project Browser dialog
         } else if self.handle_create_project_event(&ui_event) {
             // Event consumed by Create Project dialog
+        } else if self.handle_confirm_save_event(&ui_event) {
+            // Event consumed by Confirm Save dialog
         } else if !self.handle_dialog_event(&ui_event) {
             self.ui.handle_event(&ui_event);
         }
@@ -469,6 +486,8 @@ impl EditorApp {
                         // Consumed by Project Browser dialog
                     } else if self.handle_create_project_event(&char_event) {
                         // Consumed by Create Project dialog
+                    } else if self.handle_confirm_save_event(&char_event) {
+                        // Consumed by Confirm Save dialog
                     } else if !self.handle_dialog_event(&char_event) {
                         self.ui.handle_event(&char_event);
                     }

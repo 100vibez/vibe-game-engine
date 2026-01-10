@@ -502,6 +502,7 @@ impl EditorApp {
         self.dialog_manager.has_active_dialog()
             || self.create_project_dialog.is_visible()
             || self.project_browser.is_visible()
+            || self.confirm_save_dialog.is_visible()
     }
 
     // ========================================
@@ -625,5 +626,45 @@ impl EditorApp {
                 );
             }
         }
+    }
+
+    // ========================================
+    // Confirm Save Dialog Operations
+    // ========================================
+
+    /// Handles events for the Confirm Save dialog.
+    /// Returns true if the event was consumed.
+    pub(crate) fn handle_confirm_save_event(&mut self, event: &vibe_ui::event::UiEvent) -> bool {
+        if !self.confirm_save_dialog.is_visible() {
+            return false;
+        }
+
+        let screen_size = self.ui.size();
+        let theme = self.ui.theme().clone();
+        self.confirm_save_dialog
+            .handle_event(event, screen_size, &theme)
+    }
+
+    /// Draws the Confirm Save dialog overlay.
+    pub(crate) fn draw_confirm_save_dialog(&mut self) {
+        use vibe_ui::draw::DrawContext;
+
+        if !self.confirm_save_dialog.is_visible() {
+            return;
+        }
+
+        let theme = self.ui.theme().clone();
+        let screen_size = self.ui.size();
+        let mut ctx = DrawContext::new(&mut self.overlay_draw_list, &theme);
+        self.confirm_save_dialog.draw_overlay(&mut ctx, screen_size);
+    }
+
+    /// Checks for Confirm Save dialog results and handles them.
+    ///
+    /// This method processes the dialog result and executes the pending action
+    /// based on the user's choice (Save, Don't Save, or Cancel).
+    pub(crate) fn check_confirm_save_result(&mut self) {
+        let screen_size = self.ui.size();
+        self.process_confirm_save_dialog(screen_size);
     }
 }

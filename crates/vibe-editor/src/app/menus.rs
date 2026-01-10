@@ -63,15 +63,23 @@ impl EditorApp {
             "file.save_project" => self.save_project(),
 
             // File menu - Scene operations
-            "file.new" => self.new_scene(),
+            "file.new" => {
+                let screen_size = self.ui.size();
+                if self.request_new_scene_with_save_check(screen_size) {
+                    self.new_scene();
+                }
+            }
             "file.open" => self.show_open_dialog(),
             "file.save" => self.save_scene(),
             "file.save_as" => self.show_save_as_dialog(),
             "file.exit" => {
-                // Save preferences and request exit
+                // Save preferences and check for unsaved changes
                 self.save_preferences();
-                self.exit_requested = true;
-                log::info!("Exit requested via menu");
+                let screen_size = self.ui.size();
+                if self.request_exit_with_save_check(screen_size) {
+                    self.exit_requested = true;
+                    log::info!("Exit requested via menu");
+                }
             }
 
             // Edit menu

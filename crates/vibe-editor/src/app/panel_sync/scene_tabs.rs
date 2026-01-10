@@ -135,25 +135,22 @@ impl EditorApp {
             );
 
             // Check if scene is dirty before closing
-            if let Some(scene) = self.scene_manager.get(event.index) {
-                if scene.is_dirty() {
-                    log::warn!(
-                        "Closing scene '{}' with unsaved changes (save dialog is future work)",
-                        scene.display_name()
-                    );
-                    // TODO: Show save dialog in future phase
-                    // For now, just log a warning and proceed with close
+            let screen_size = self.ui.size();
+            let can_close_immediately =
+                self.request_close_scene_with_save_check(event.index, screen_size);
+
+            if can_close_immediately {
+                // Scene is not dirty, close it immediately
+                if let Some(closed_scene) = self.scene_manager.close_scene(event.index) {
+                    log::info!("Closed scene: {}", closed_scene.display_name());
+                    needs_panel_sync = true;
+
+                    // Update window title
+                    self.update_window_title();
                 }
             }
-
-            // Close the scene
-            if let Some(closed_scene) = self.scene_manager.close_scene(event.index) {
-                log::info!("Closed scene: {}", closed_scene.display_name());
-                needs_panel_sync = true;
-
-                // Update window title
-                self.update_window_title();
-            }
+            // If can't close immediately, the confirm save dialog is now showing
+            // and the action will be executed when the user responds
         }
 
         // Sync panels if any tab change occurred
