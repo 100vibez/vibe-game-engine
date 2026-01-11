@@ -50,17 +50,24 @@ fn luminance(color: vec3<f32>) -> f32 {
 
 // Soft threshold function
 // Creates a smooth transition around the threshold value
+// When knee=0, this becomes a hard threshold (only pixels above threshold contribute)
 fn soft_threshold(color: vec3<f32>, threshold: f32, knee: f32) -> vec3<f32> {
     let brightness = max(max(color.r, color.g), color.b);
+
+    // Hard threshold case (knee = 0)
+    if knee < 0.0001 {
+        let contribution = max(brightness - threshold, 0.0);
+        return color * (contribution / max(brightness, 0.0001));
+    }
 
     // Soft knee calculation
     let soft = brightness - threshold + knee;
     let soft_clamped = clamp(soft, 0.0, 2.0 * knee);
-    let soft_contribution = soft_clamped * soft_clamped / (4.0 * knee + 0.00001);
+    let soft_contribution = soft_clamped * soft_clamped / (4.0 * knee);
 
     // Final contribution is the max of soft and hard threshold
     let contribution = max(soft_contribution, brightness - threshold);
-    let contribution_normalized = contribution / max(brightness, 0.00001);
+    let contribution_normalized = contribution / max(brightness, 0.0001);
 
     return color * max(contribution_normalized, 0.0);
 }

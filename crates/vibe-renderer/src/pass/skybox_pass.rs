@@ -149,8 +149,13 @@ impl Node for SkyboxPass {
                     view: hdr_view,
                     resolve_target: None,
                     ops: Operations {
-                        // Load existing content (skybox renders after depth prepass)
-                        load: LoadOp::Load,
+                        // Clear to dark sky color - skybox is first pass to write HDR
+                        load: LoadOp::Clear(wgpu::Color {
+                            r: 0.05,
+                            g: 0.05,
+                            b: 0.1,
+                            a: 1.0,
+                        }),
                         store: StoreOp::Store,
                     },
                     depth_slice: None,

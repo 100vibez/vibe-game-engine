@@ -538,7 +538,15 @@ impl Node for ShadowPass {
 
         match self.mode {
             ShadowMode::Single => self.render_single_shadow(ctx.encoder, resources, ctx.device),
-            ShadowMode::Csm => self.render_csm_shadows(ctx.encoder, resources, ctx.device),
+            ShadowMode::Csm => {
+                // Skip CSM rendering if cascade_splits aren't configured
+                // This allows scenes without explicit CSM setup to render without errors
+                if self.cascade_splits.is_none() {
+                    log::debug!("Skipping CSM shadow pass: cascade_splits not configured");
+                    return Ok(());
+                }
+                self.render_csm_shadows(ctx.encoder, resources, ctx.device)
+            }
         }
     }
 

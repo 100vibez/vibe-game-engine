@@ -117,12 +117,12 @@ pub enum VsyncMode {
 /// Tonemapping operator for HDR to SDR conversion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum Tonemapping {
-    /// No tonemapping (clamp only).
+    /// No tonemapping (clamp only). Best for LDR content.
+    #[default]
     None,
     /// Reinhard tonemapping.
     Reinhard,
-    /// ACES filmic tonemapping (industry standard).
-    #[default]
+    /// ACES filmic tonemapping (industry standard). Best for HDR content.
     ACES,
     /// Filmic tonemapping with shoulder and toe.
     Filmic,
@@ -233,9 +233,13 @@ impl Default for BloomSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            intensity: 0.5,
+            // Low intensity to avoid overwhelming the scene
+            intensity: 0.04,
+            // Higher threshold ensures only truly bright pixels bloom (HDR values > 1.0)
             threshold: 1.0,
-            soft_knee: 0.5,
+            // Zero knee = hard threshold, no soft transition
+            // This ensures pixels below threshold contribute NOTHING to bloom
+            soft_knee: 0.0,
             blur_passes: 5,
         }
     }
@@ -340,7 +344,7 @@ impl Default for PostProcessSettings {
             hdr: true,
             bloom: BloomSettings::default(),
             ambient_occlusion: AOSettings::default(),
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -679,9 +683,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.4,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 4,
             },
             ambient_occlusion: AOSettings {
@@ -692,7 +696,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -759,9 +763,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.5,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 5,
             },
             ambient_occlusion: AOSettings {
@@ -772,7 +776,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -839,9 +843,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.5,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 6,
             },
             ambient_occlusion: AOSettings {
@@ -852,7 +856,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,

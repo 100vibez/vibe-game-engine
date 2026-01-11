@@ -18,7 +18,7 @@
 //! use vibe_renderer::pass::TonemapPass;
 //! use vibe_renderer::settings::Tonemapping;
 //!
-//! let tonemap_pass = TonemapPass::new(&device, surface_format);
+//! let tonemap_pass = TonemapPass::new(&device, &queue, surface_format);
 //! manager.add_pass(tonemap_pass);
 //! ```
 //!
@@ -33,7 +33,7 @@
 
 use std::sync::Arc;
 
-use wgpu::{Buffer, Device, TextureFormat, TextureView};
+use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
 use crate::settings::{RenderSettings, Tonemapping};
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
@@ -84,23 +84,24 @@ impl TonemapPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue (needed to initialize fallback texture)
     /// * `output_format` - The texture format of the output
     #[must_use]
-    pub fn new(device: &Device, output_format: TextureFormat) -> Self {
+    pub fn new(device: &Device, queue: &Queue, output_format: TextureFormat) -> Self {
         let pipeline = ToneMappingPipeline::new(device, output_format);
         let uniform = ToneMappingUniform::default_aces();
         let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
 
         // Create fallback black texture for when bloom is not available
         let (fallback_bloom_texture, fallback_bloom_view) =
-            Self::create_fallback_bloom_texture(device);
+            Self::create_fallback_bloom_texture(device, queue);
 
         Self {
             enabled: true,
             pipeline,
             uniform_buffer,
             uniform,
-            mode: Tonemapping::ACES,
+            mode: Tonemapping::None, // Use LINEAR for LDR content
             exposure: 1.0,
             gamma: 2.2,
             bloom_intensity: 1.0,
@@ -117,25 +118,29 @@ impl TonemapPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue (needed to initialize fallback texture)
     /// * `output_format` - The texture format of the output
     /// * `width` - Initial render target width
     /// * `height` - Initial render target height
     #[must_use]
     pub fn with_size(
         device: &Device,
+        queue: &Queue,
         output_format: TextureFormat,
         width: u32,
         height: u32,
     ) -> Self {
-        let mut pass = Self::new(device, output_format);
+        let mut pass = Self::new(device, queue, output_format);
         pass.width = width;
         pass.height = height;
         pass
     }
 
     /// Creates a fallback 1x1 black texture for when bloom is not available.
-    fn create_fallback_bloom_texture(device: &Device) -> (wgpu::Texture, TextureView) {
-        // Create a 1x1 black texture
+    ///
+    /// The texture is properly initialized to black (all zeros) to avoid
+    /// undefined behavior when sampling uninitialized GPU memory.
+    fn create_fallback_bloom_texture(device: &Device, queue: &Queue) -> (wgpu::Texture, TextureView) {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Fallback Bloom Texture"),
             size: wgpu::Extent3d {
@@ -147,9 +152,32 @@ impl TonemapPass {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba16Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            // Need COPY_DST to write initial data
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
+
+        // Initialize to black (all zeros) - Rgba16Float is 8 bytes per pixel (4 * 2 bytes)
+        let black_data: [u8; 8] = [0; 8];
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &black_data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(8), // 1 pixel * 8 bytes
+                rows_per_image: Some(1),
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         (texture, view)
@@ -265,12 +293,18 @@ impl Node for TonemapPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
-        // Get the bloom texture - use fallback black texture if not available
-        // Keep the Arc alive to ensure the reference is valid
-        let bloom_arc = resources
-            .get_texture(resources::BLOOM_TEXTURE)
-            .or_else(|| self.fallback_bloom_view.clone())
-            .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?;
+        // Get the bloom texture - use fallback if not available
+        // IMPORTANT: When using fallback, we must disable bloom because the
+        // fallback texture contains uninitialized (garbage) data!
+        let (bloom_arc, using_fallback) = match resources.get_texture(resources::BLOOM_TEXTURE) {
+            Some(arc) => (arc, false),
+            None => (
+                self.fallback_bloom_view
+                    .clone()
+                    .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?,
+                true,
+            ),
+        };
         let bloom_view: &TextureView = &bloom_arc;
 
         // Output directly to the surface view
@@ -279,8 +313,12 @@ impl Node for TonemapPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
-        // Update uniform buffer
-        ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &self.uniform);
+        // Update uniform buffer - disable bloom if using fallback texture
+        let mut uniform = self.uniform;
+        if using_fallback {
+            uniform.set_bloom_intensity(0.0);
+        }
+        ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
         // Create bind group
         let bind_group =

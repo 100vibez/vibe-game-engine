@@ -94,10 +94,10 @@ fn compute_ray_direction(ndc: vec2<f32>) -> vec3<f32> {
 /// direction: Normalized world-space ray direction
 /// Returns: RGB sky color
 fn procedural_sky(direction: vec3<f32>) -> vec3<f32> {
-    // Sky colors - high contrast for visible gradient
-    let sky_zenith = vec3<f32>(0.05, 0.2, 0.6);       // Deep blue at top
-    let sky_horizon = vec3<f32>(0.6, 0.75, 0.9);      // Light blue at horizon
-    let ground_color = vec3<f32>(0.25, 0.22, 0.18);   // Brownish gray ground
+    // Sky colors - vibrant blue gradient
+    let sky_zenith = vec3<f32>(0.1, 0.4, 0.9);        // Rich blue at top
+    let sky_horizon = vec3<f32>(0.5, 0.7, 0.95);      // Lighter blue at horizon
+    let ground_color = vec3<f32>(0.3, 0.25, 0.2);     // Brownish gray ground
 
     // Sun parameters (for a subtle sun glow)
     let sun_direction = normalize(vec3<f32>(0.5, 0.3, 0.8)); // Default sun position
@@ -162,27 +162,19 @@ fn apply_atmosphere(direction: vec3<f32>, base_color: vec3<f32>) -> vec3<f32> {
 /// Fragment shader that samples the cube map or generates procedural sky.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Compute ray direction per-pixel for accurate results
     let direction = compute_ray_direction(in.ndc_pos);
-    let intensity = skybox.params.x;
     let use_texture = skybox.params.y > 0.5;
-
     var color: vec3<f32>;
 
     if use_texture {
-        // Sample cube map texture
         color = textureSample(cube_texture, cube_sampler, direction).rgb;
     } else {
-        // Generate procedural sky
         color = procedural_sky(direction);
-        color = apply_atmosphere(direction, color);
     }
 
     // Apply intensity multiplier
-    color = color * intensity;
+    color = color * skybox.params.x;
 
-    // No gamma - output linear colors directly
-    // (Surface format handles sRGB conversion if configured)
     return vec4<f32>(color, 1.0);
 }
 

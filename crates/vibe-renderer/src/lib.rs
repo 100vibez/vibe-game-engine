@@ -34,6 +34,7 @@ pub mod fog;
 mod fxaa;
 pub mod graph;
 mod hdr_target;
+pub mod ibl;
 mod irradiance;
 mod light;
 mod light_uniform;
@@ -95,6 +96,7 @@ pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LE
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
+pub use ibl::IblManager;
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,

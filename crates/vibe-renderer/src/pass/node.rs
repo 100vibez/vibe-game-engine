@@ -115,6 +115,9 @@ pub struct PassResources {
     pub light_view_proj: glam::Mat4,
     /// Camera position in world space for depth sorting.
     pub camera_position: glam::Vec3,
+    /// IBL (Image-Based Lighting) bind group for PBR rendering.
+    /// Contains BRDF LUT, irradiance map, and prefilter map.
+    pub ibl_bind_group: Option<Arc<BindGroup>>,
 }
 
 impl Default for PassResources {
@@ -132,6 +135,7 @@ impl Default for PassResources {
             draw_calls: Vec::new(),
             light_view_proj: glam::Mat4::IDENTITY,
             camera_position: glam::Vec3::ZERO,
+            ibl_bind_group: None,
         }
     }
 }
@@ -234,6 +238,20 @@ impl PassResources {
     /// Returns the camera position in world space.
     pub fn camera_position(&self) -> glam::Vec3 {
         self.camera_position
+    }
+
+    /// Sets the IBL bind group for PBR rendering.
+    ///
+    /// The IBL bind group contains the BRDF LUT, irradiance map, and
+    /// prefilter map needed for image-based lighting.
+    pub fn set_ibl_bind_group(&mut self, bind_group: Arc<BindGroup>) {
+        self.ibl_bind_group = Some(bind_group);
+    }
+
+    /// Returns the IBL bind group for PBR rendering.
+    #[must_use]
+    pub fn ibl_bind_group(&self) -> Option<&Arc<BindGroup>> {
+        self.ibl_bind_group.as_ref()
     }
 }
 

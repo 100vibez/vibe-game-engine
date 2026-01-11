@@ -209,22 +209,37 @@ impl Node for SsrPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
 
-        // Get HiZ pyramid texture
-        let hiz_arc = resources
-            .get_texture(resources::HIZ_PYRAMID)
-            .ok_or_else(|| NodeError::MissingResource(resources::HIZ_PYRAMID.into()))?;
+        // Get HiZ pyramid texture (required for efficient ray marching)
+        // Skip SSR if HiZ pyramid isn't available
+        let hiz_arc = match resources.get_texture(resources::HIZ_PYRAMID) {
+            Some(arc) => arc,
+            None => {
+                log::debug!("Skipping SSR pass: HiZ pyramid not available");
+                return Ok(());
+            }
+        };
         let hiz_view: &wgpu::TextureView = &hiz_arc;
 
-        // Get normal texture from G-buffer
-        let normal_arc = resources
-            .get_texture("normals")
-            .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
+        // Get normal texture from G-buffer (required for reflection direction)
+        // Skip SSR if normals aren't available (scene doesn't have G-buffer)
+        let normal_arc = match resources.get_texture("normals") {
+            Some(arc) => arc,
+            None => {
+                log::debug!("Skipping SSR pass: normals texture not available");
+                return Ok(());
+            }
+        };
         let normal_view: &wgpu::TextureView = &normal_arc;
 
-        // Get roughness texture from G-buffer
-        let roughness_arc = resources
-            .get_texture("roughness")
-            .ok_or_else(|| NodeError::MissingResource("roughness".into()))?;
+        // Get roughness texture from G-buffer (required for blur/quality)
+        // Skip SSR if roughness isn't available
+        let roughness_arc = match resources.get_texture("roughness") {
+            Some(arc) => arc,
+            None => {
+                log::debug!("Skipping SSR pass: roughness texture not available");
+                return Ok(());
+            }
+        };
         let roughness_view: &wgpu::TextureView = &roughness_arc;
 
         // Note: We need the HizPyramid struct for creating bind groups.

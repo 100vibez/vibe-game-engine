@@ -82,6 +82,7 @@ use std::collections::HashMap;
 
 use wgpu::{CommandEncoder, Device, Queue};
 
+use crate::ibl::IblManager;
 use crate::settings::RenderSettings;
 
 /// Manages a collection of render passes and their execution order.
@@ -302,6 +303,7 @@ impl PassManager {
         // Execute each pass
         for &id in &self.execution_order {
             if let Some(pass) = self.passes.get(&id) {
+                log::debug!("Executing pass: {}", pass.name());
                 pass.run(&mut ctx, resources)?;
             }
         }
@@ -366,6 +368,19 @@ impl std::fmt::Debug for PassManager {
 /// 9. **TAA/FXAA** - Temporal/spatial anti-aliasing
 /// 10. **Tonemap** - HDR to SDR conversion
 ///
+/// # Returns
+///
+/// A tuple containing:
+/// - `PassManager` - The configured render pass manager
+/// - `IblManager` - The IBL manager with generated environment maps
+///
+/// The caller should store the `IblManager` and set its bind group on `PassResources`:
+///
+/// ```ignore
+/// let (mut manager, ibl_manager) = create_default_pipeline(...);
+/// resources.set_ibl_bind_group(Arc::new(ibl_manager.bind_group().clone()));
+/// ```
+///
 /// # Arguments
 ///
 /// * `device` - The wgpu device
@@ -378,7 +393,7 @@ impl std::fmt::Debug for PassManager {
 /// # Example
 ///
 /// ```ignore
-/// let mut manager = create_default_pipeline(
+/// let (mut manager, ibl_manager) = create_default_pipeline(
 ///     &device,
 ///     &queue,
 ///     &settings,
@@ -386,6 +401,9 @@ impl std::fmt::Debug for PassManager {
 ///     1920,
 ///     1080,
 /// );
+///
+/// // Store IBL bind group in resources
+/// resources.set_ibl_bind_group(Arc::new(ibl_manager.bind_group().clone()));
 ///
 /// // Optionally add custom passes
 /// manager.add_pass(MyCustomPass::new());
@@ -400,8 +418,13 @@ pub fn create_default_pipeline(
     surface_format: wgpu::TextureFormat,
     width: u32,
     height: u32,
-) -> PassManager {
+) -> (PassManager, IblManager) {
     let mut manager = PassManager::new();
+
+    // Generate IBL textures from procedural sky
+    // This creates BRDF LUT, irradiance map, and prefilter map
+    log::info!("Creating IBL manager with procedural sky...");
+    let ibl_manager = IblManager::new(device, queue);
 
     // Use HDR format for intermediate rendering
     let hdr_format = opaque_pass::HDR_FORMAT;
@@ -475,13 +498,13 @@ pub fn create_default_pipeline(
     manager.add_pass(aa_pass);
 
     // Tonemap pass (final HDR to SDR conversion)
-    let tonemap_pass = TonemapPass::with_size(device, surface_format, width, height);
+    let tonemap_pass = TonemapPass::with_size(device, queue, surface_format, width, height);
     manager.add_pass(tonemap_pass);
 
     // Compile execution order
     manager.compile().expect("default pipeline compiles");
 
-    manager
+    (manager, ibl_manager)
 }
 
 /// Creates a minimal forward rendering pipeline.
@@ -494,9 +517,16 @@ pub fn create_default_pipeline(
 /// 3. **Opaque** - PBR forward rendering
 /// 4. **Tonemap** - HDR to SDR conversion
 ///
+/// # Returns
+///
+/// A tuple containing:
+/// - `PassManager` - The configured render pass manager
+/// - `IblManager` - The IBL manager with generated environment maps
+///
 /// # Arguments
 ///
 /// * `device` - The wgpu device
+/// * `queue` - The wgpu queue
 /// * `surface_format` - The surface texture format
 /// * `width` - Render target width
 /// * `height` - Render target height
@@ -507,8 +537,12 @@ pub fn create_minimal_pipeline(
     surface_format: wgpu::TextureFormat,
     width: u32,
     height: u32,
-) -> PassManager {
+) -> (PassManager, IblManager) {
     let mut manager = PassManager::new();
+
+    // Generate IBL textures from procedural sky
+    log::info!("Creating IBL manager with procedural sky...");
+    let ibl_manager = IblManager::new(device, queue);
 
     // Use HDR format for intermediate rendering
     let hdr_format = opaque_pass::HDR_FORMAT;
@@ -526,13 +560,13 @@ pub fn create_minimal_pipeline(
     manager.add_pass(opaque_pass);
 
     // Tonemap pass (final HDR to SDR conversion)
-    let tonemap_pass = TonemapPass::with_size(device, surface_format, width, height);
+    let tonemap_pass = TonemapPass::with_size(device, queue, surface_format, width, height);
     manager.add_pass(tonemap_pass);
 
     // Compile execution order
     manager.compile().expect("minimal pipeline compiles");
 
-    manager
+    (manager, ibl_manager)
 }
 
 #[cfg(test)]

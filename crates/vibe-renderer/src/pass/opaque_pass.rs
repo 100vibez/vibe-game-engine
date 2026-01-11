@@ -190,13 +190,9 @@ impl OpaquePass {
             enabled: true,
             pipeline: Some(pipeline),
             surface_format,
-            clear_color: true,
-            clear_color_value: wgpu::Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 1.0,
-            },
+            // Don't clear - skybox pass clears and renders first
+            clear_color: false,
+            clear_color_value: wgpu::Color::BLACK,
             default_textures,
             default_shadow_texture,
             default_shadow_view,
@@ -318,13 +314,15 @@ impl Node for OpaquePass {
         let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, lighting_buffer);
 
         // Create shadow bind group with defaults
+        // Note: Contact shadows need a separate depth texture from a previous pass,
+        // not the current depth target. Use default shadow view as placeholder.
         let shadow_bind_group = pipeline.create_shadow_bind_group(
             ctx.device,
             &self.default_shadow_view,
             &self.shadow_sampler,
             &self.default_shadow_buffer,
             &self.default_contact_shadow_buffer,
-            depth_view, // Use depth buffer for contact shadows
+            &self.default_shadow_view, // Placeholder for contact shadow depth
             &self.depth_sampler,
             &self.default_shadow_view, // CSM atlas (using default)
             &self.shadow_sampler,
@@ -379,7 +377,12 @@ impl Node for OpaquePass {
         pass.set_pipeline(&pipeline.pipeline);
         pass.set_bind_group(0, &camera_bind_group, &[]);
         pass.set_bind_group(1, &lighting_bind_group, &[]);
-        pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
+        // Use IBL from PassResources if available (proper IBL), otherwise use fallback
+        if let Some(ibl_bind_group) = resources.ibl_bind_group() {
+            pass.set_bind_group(5, ibl_bind_group.as_ref(), &[]);
+        } else {
+            pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
+        }
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
         // Render each draw call

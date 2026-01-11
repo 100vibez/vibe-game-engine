@@ -19,10 +19,12 @@ const MIN_ROUGHNESS: f32 = 0.04;
 // ============================================================================
 
 // Group 0: Camera data
+// NOTE: This struct must match CameraUniformPbr in uniforms.rs exactly!
 struct CameraUniform {
+    view: mat4x4<f32>,
+    projection: mat4x4<f32>,
     view_proj: mat4x4<f32>,
-    camera_position: vec3<f32>,
-    _padding: f32,
+    camera_position: vec4<f32>,
 }
 
 // Light structures
@@ -232,7 +234,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.uv = in.uv;
 
     // Calculate view direction (from surface to camera)
-    out.view_direction = normalize(camera.camera_position - out.world_position);
+    out.view_direction = normalize(camera.camera_position.xyz - out.world_position);
 
     return out;
 }
@@ -714,7 +716,7 @@ fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
 /// Returns positive distance from camera.
 fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
     // Simple distance calculation (more accurate would use view matrix)
-    return length(world_pos - camera.camera_position);
+    return length(world_pos - camera.camera_position.xyz);
 }
 
 // ============================================================================
@@ -1415,7 +1417,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Apply fog BEFORE tonemapping (in linear HDR space)
     // Note: Fog is applied after all lighting to correctly fade distant objects
-    final_color = apply_fog(final_color, in.world_position, camera.camera_position);
+    final_color = apply_fog(final_color, in.world_position, camera.camera_position.xyz);
 
     return vec4<f32>(final_color, alpha);
 }

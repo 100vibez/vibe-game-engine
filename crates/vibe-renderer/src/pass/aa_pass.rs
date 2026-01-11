@@ -234,10 +234,16 @@ impl Node for AAPass {
             return Ok(());
         }
 
-        // Get the LDR input
-        let ldr_arc = resources
-            .get_texture(resources::LDR_OUTPUT)
-            .ok_or_else(|| NodeError::MissingResource("ldr_output".into()))?;
+        // Get the LDR input (produced by tonemap pass when AA is enabled)
+        // If ldr_output isn't available, tonemap is rendering directly to surface
+        // so we skip AA processing
+        let ldr_arc = match resources.get_texture(resources::LDR_OUTPUT) {
+            Some(arc) => arc,
+            None => {
+                log::debug!("Skipping AA pass: ldr_output not available (tonemap renders directly to surface)");
+                return Ok(());
+            }
+        };
         let ldr_view: &wgpu::TextureView = &ldr_arc;
 
         // Get the surface output

@@ -13,7 +13,8 @@ use vibe_renderer::{
     pass::{PassManager, PassResources},
     settings::{AntiAliasingMode, RenderSettings},
     texture_utils::DefaultTextures,
-    GpuMesh, HdrRenderTarget, Material, MeshData, MeshSource, PrimitiveType, RenderContext,
+    GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource, PrimitiveType,
+    RenderContext,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -77,6 +78,9 @@ pub struct RenderState {
     /// PassManager for orchestrating render passes.
     pub pass_manager: PassManager,
 
+    /// IBL manager for image-based lighting.
+    pub ibl_manager: IblManager,
+
     /// Main depth texture.
     pub depth_texture: wgpu::Texture,
     /// Main depth texture view.
@@ -123,8 +127,8 @@ impl RenderState {
         // Create default render settings
         let settings = RenderSettings::default();
 
-        // Create PassManager with default pipeline
-        let pass_manager = create_default_pipeline(
+        // Create PassManager with default pipeline and IBL manager
+        let (pass_manager, ibl_manager) = create_default_pipeline(
             &context.device,
             &context.queue,
             &settings,
@@ -164,6 +168,7 @@ impl RenderState {
         Ok(Self {
             context,
             pass_manager,
+            ibl_manager,
             depth_texture,
             depth_view,
             hdr_target,
@@ -375,6 +380,9 @@ impl RenderState {
         pass_resources.add_buffer(resources::LIGHTING, Arc::new(lighting_buffer));
         pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
+
+        // Set IBL bind group for PBR rendering
+        pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
 
         // Create draw calls for each entity with a valid mesh
         let mut draw_calls = Vec::new();

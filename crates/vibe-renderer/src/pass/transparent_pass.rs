@@ -430,7 +430,8 @@ impl TransparentPass {
     }
 
     /// Creates a shadow bind group with defaults.
-    fn create_shadow_bind_group(&self, device: &Device, depth_view: &TextureView) -> BindGroup {
+    /// Note: Contact shadows need depth from a previous pass, not the current target.
+    fn create_shadow_bind_group(&self, device: &Device, _depth_view: &TextureView) -> BindGroup {
         create_shadow_bind_group(
             device,
             &self.shadow_bind_group_layout,
@@ -438,7 +439,7 @@ impl TransparentPass {
             &self.shadow_sampler,
             &self.default_shadow_buffer,
             &self.default_contact_shadow_buffer,
-            depth_view,
+            &self.default_shadow_view, // Placeholder for contact shadow depth
             &self.depth_sampler,
             &self.default_shadow_view, // CSM atlas (using default)
             &self.shadow_sampler,
@@ -564,7 +565,12 @@ impl Node for TransparentPass {
         pass.set_bind_group(0, &camera_bind_group, &[]);
         pass.set_bind_group(1, &lighting_bind_group, &[]);
         pass.set_bind_group(3, &shadow_bind_group, &[]);
-        pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
+        // Use IBL from PassResources if available (proper IBL), otherwise use fallback
+        if let Some(ibl_bind_group) = resources.ibl_bind_group() {
+            pass.set_bind_group(5, ibl_bind_group.as_ref(), &[]);
+        } else {
+            pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
+        }
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
         // Render each transparent draw call in sorted order (back to front)

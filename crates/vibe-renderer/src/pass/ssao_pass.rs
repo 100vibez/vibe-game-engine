@@ -185,11 +185,15 @@ impl Node for SsaoPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
 
-        // Get normal view from resources (optional - could use reconstructed normals)
-        // For now, we expect a normal texture to be provided
-        let normal_arc = resources
-            .get_texture("normals")
-            .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
+        // Get normal view from resources (optional - SSAO requires G-buffer normals)
+        // Skip SSAO if normals aren't available (scene doesn't have G-buffer)
+        let normal_arc = match resources.get_texture("normals") {
+            Some(arc) => arc,
+            None => {
+                log::debug!("Skipping SSAO pass: normals texture not available");
+                return Ok(());
+            }
+        };
         let normal_view: &wgpu::TextureView = &normal_arc;
 
         // Render SSAO
