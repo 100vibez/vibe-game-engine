@@ -29,7 +29,7 @@ fn main() {
 
     // Run the editor
     if let Err(e) = EditorApp::run() {
-        log::error!("Editor error: {}", e);
+        log::error!("Editor error: {e}");
         std::process::exit(1);
     }
 }

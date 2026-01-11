@@ -40,7 +40,7 @@ pub fn setup_auto_render(app: &mut crate::core::App) {
                         log::info!("Auto-render initialized with PBR lighting");
                     }
                     Err(e) => {
-                        log::error!("Failed to initialize auto-render: {}", e);
+                        log::error!("Failed to initialize auto-render: {e}");
                         return;
                     }
                 }
@@ -53,7 +53,7 @@ pub fn setup_auto_render(app: &mut crate::core::App) {
             let (width, height) = (pending_resize.0, pending_resize.1);
             if width > 0 && height > 0 {
                 if let Some(mut state) = world.get_resource_mut::<AutoRenderState>() {
-                    log::debug!("Handling resize to {}x{}", width, height);
+                    log::debug!("Handling resize to {width}x{height}");
                     state.context.resize(width, height);
                     state.resize(width, height);
                 }
@@ -103,7 +103,7 @@ pub(crate) fn render_frame(world: &mut World) {
         Ok(output) => output,
         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => return,
         Err(e) => {
-            log::error!("Surface error: {:?}", e);
+            log::error!("Surface error: {e:?}");
             return;
         }
     };
@@ -169,7 +169,7 @@ pub(crate) fn render_frame(world: &mut World) {
     // Update fog uniform from scene resource (or use default if not present)
     let fog_settings = world
         .get_resource::<FogSettings>()
-        .cloned()
+        .copied()
         .unwrap_or_default();
     let fog_uniform = FogUniform::from(&fog_settings);
     render_state.context.queue.write_buffer(
@@ -623,7 +623,7 @@ fn render_debug_overlay_pass(world: &mut World, view: &wgpu::TextureView) {
 
                 // Render text
                 if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
-                    log::warn!("Failed to render debug overlay: {:?}", e);
+                    log::warn!("Failed to render debug overlay: {e:?}");
                 }
             }
 

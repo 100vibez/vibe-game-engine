@@ -2,7 +2,7 @@
 //!
 //! These tests verify the end-to-end workflow of:
 //! - Creating projects with correct directory structure
-//! - Scanning assets and creating VMeta sidecar files
+//! - Scanning assets and creating `VMeta` sidecar files
 //! - Persisting and loading the asset registry
 //! - GUID persistence across sessions
 

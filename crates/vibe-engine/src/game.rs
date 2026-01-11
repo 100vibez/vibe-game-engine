@@ -73,6 +73,7 @@ impl Default for Game {
 
 impl Game {
     /// Creates a new game with default settings.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             app: App::new(),
@@ -178,11 +179,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
     }
 
     // Check if already spawned
-    if world
-        .get_resource::<SceneSpawned>()
-        .map(|s| s.0)
-        .unwrap_or(false)
-    {
+    if world.get_resource::<SceneSpawned>().is_some_and(|s| s.0) {
         return;
     }
 
@@ -193,11 +190,11 @@ fn load_and_spawn_scene_system(world: &mut World) {
     let scene_doc = match &initial_scene.0 {
         SceneSource::File(path) => match SceneDocument::load(path) {
             Ok(doc) => {
-                log::info!("Loaded scene from {:?}", path);
+                log::info!("Loaded scene from {path:?}");
                 doc
             }
             Err(e) => {
-                log::error!("Failed to load scene {:?}: {}", path, e);
+                log::error!("Failed to load scene {path:?}: {e}");
                 return;
             }
         },
@@ -207,7 +204,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
                 doc
             }
             Err(e) => {
-                log::error!("Failed to parse embedded scene: {}", e);
+                log::error!("Failed to parse embedded scene: {e}");
                 return;
             }
         },
@@ -229,7 +226,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
             world.insert_resource(id_map);
         }
         Err(e) => {
-            log::error!("Failed to spawn scene: {:?}", e);
+            log::error!("Failed to spawn scene: {e:?}");
             return;
         }
     }

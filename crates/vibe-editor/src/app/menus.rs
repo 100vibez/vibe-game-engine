@@ -25,7 +25,8 @@ impl EditorApp {
         };
 
         for event in events {
-            log::debug!("Menu item selected: {}", event.item_id);
+            let item_id = &event.item_id;
+            log::debug!("Menu item selected: {item_id}");
             self.handle_menu_action(&event.item_id);
         }
     }
@@ -182,7 +183,7 @@ impl EditorApp {
                 }
             }
 
-            _ => log::warn!("Unknown menu action: {}", item_id),
+            _ => log::warn!("Unknown menu action: {item_id}"),
         }
     }
 }

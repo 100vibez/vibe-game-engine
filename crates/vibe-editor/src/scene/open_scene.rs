@@ -68,7 +68,7 @@ impl OpenScene {
         }
     }
 
-    /// Creates an OpenScene from a file path.
+    /// Creates an `OpenScene` from a file path.
     ///
     /// Loads the scene document from disk and initializes all state.
     /// The scene starts clean (not dirty) since it matches the file.
@@ -76,24 +76,23 @@ impl OpenScene {
         let path = path.as_ref();
 
         // Read and parse the scene file
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| format!("Failed to read scene file: {}", e))?;
+        let content =
+            std::fs::read_to_string(path).map_err(|e| format!("Failed to read scene file: {e}"))?;
 
         let document: SceneDocument =
-            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {}", e))?;
+            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {e}"))?;
 
         // Derive display name from filename (handle .scene.json double extension)
-        let display_name = path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .map(|name| {
+        let display_name = path.file_name().and_then(|s| s.to_str()).map_or_else(
+            || "Unknown".to_string(),
+            |name| {
                 // Remove common scene extensions
                 name.trim_end_matches(".json")
                     .trim_end_matches(".scene")
                     .trim_end_matches(".vibe")
                     .to_string()
-            })
-            .unwrap_or_else(|| "Unknown".to_string());
+            },
+        );
 
         Ok(Self {
             document,
@@ -129,25 +128,24 @@ impl OpenScene {
     /// Internal save implementation.
     fn save_to_path(&mut self, path: PathBuf) -> Result<(), String> {
         let content = serde_json::to_string_pretty(&self.document)
-            .map_err(|e| format!("Failed to serialize scene: {}", e))?;
+            .map_err(|e| format!("Failed to serialize scene: {e}"))?;
 
-        std::fs::write(&path, content).map_err(|e| format!("Failed to write scene file: {}", e))?;
+        std::fs::write(&path, content).map_err(|e| format!("Failed to write scene file: {e}"))?;
 
         // Update state after successful save
         self.path = Some(path.clone());
         self.dirty = false;
 
         // Update display name from new path (handle .scene.json double extension)
-        self.display_name = path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .map(|name| {
+        self.display_name = path.file_name().and_then(|s| s.to_str()).map_or_else(
+            || "Unknown".to_string(),
+            |name| {
                 name.trim_end_matches(".json")
                     .trim_end_matches(".scene")
                     .trim_end_matches(".vibe")
                     .to_string()
-            })
-            .unwrap_or_else(|| "Unknown".to_string());
+            },
+        );
 
         // Also update the document name to match the file
         self.document.name = self.display_name.clone();
@@ -161,6 +159,7 @@ impl OpenScene {
     // -------------------------------------------------------------------------
 
     /// Returns whether the scene has unsaved changes.
+    #[must_use]
     pub fn is_dirty(&self) -> bool {
         self.dirty
     }
@@ -182,6 +181,7 @@ impl OpenScene {
     // -------------------------------------------------------------------------
 
     /// Returns the current selection.
+    #[must_use]
     pub fn selection(&self) -> &[Uuid] {
         &self.selection
     }
@@ -209,6 +209,7 @@ impl OpenScene {
     }
 
     /// Returns whether an entity is selected.
+    #[must_use]
     pub fn is_selected(&self, entity_id: Uuid) -> bool {
         self.selection.contains(&entity_id)
     }
@@ -218,6 +219,7 @@ impl OpenScene {
     // -------------------------------------------------------------------------
 
     /// Returns a reference to the command history.
+    #[must_use]
     pub fn command_history(&self) -> &CommandHistory {
         &self.command_history
     }
@@ -254,11 +256,13 @@ impl OpenScene {
     }
 
     /// Returns whether there are commands that can be undone.
+    #[must_use]
     pub fn can_undo(&self) -> bool {
         self.command_history.can_undo()
     }
 
     /// Returns whether there are commands that can be redone.
+    #[must_use]
     pub fn can_redo(&self) -> bool {
         self.command_history.can_redo()
     }
@@ -268,21 +272,25 @@ impl OpenScene {
     // -------------------------------------------------------------------------
 
     /// Returns the display name for this scene (shown in tabs).
+    #[must_use]
     pub fn display_name(&self) -> &str {
         &self.display_name
     }
 
     /// Returns the unique tab ID for this scene.
+    #[must_use]
     pub fn tab_id(&self) -> u64 {
         self.tab_id
     }
 
     /// Returns the file path if the scene has been saved.
+    #[must_use]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
     /// Returns the scene name from the document.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.document.name
     }
@@ -292,6 +300,7 @@ impl OpenScene {
     // -------------------------------------------------------------------------
 
     /// Returns a reference to the scene document.
+    #[must_use]
     pub fn document(&self) -> &SceneDocument {
         &self.document
     }

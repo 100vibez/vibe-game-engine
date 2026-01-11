@@ -177,11 +177,11 @@ impl EditorApp {
                 self.create_entity("Sphere");
             }
             ContextMenuEvent::DuplicateEntity(id) => {
-                log::info!("Duplicating entity: {:?}", id);
+                log::info!("Duplicating entity: {id:?}");
                 // TODO: Implement duplicate
             }
             ContextMenuEvent::DeleteEntity(id) => {
-                log::info!("Deleting entity: {:?}", id);
+                log::info!("Deleting entity: {id:?}");
                 self.delete_selected_entity();
             }
             ContextMenuEvent::CopyEntity(_id) => {
@@ -192,11 +192,11 @@ impl EditorApp {
                 self.paste_entities();
             }
             ContextMenuEvent::FocusOnEntity(id) => {
-                log::info!("Focusing on entity: {:?}", id);
+                log::info!("Focusing on entity: {id:?}");
                 self.focus_on_entity(id);
             }
             ContextMenuEvent::OpenInExplorer(path) => {
-                log::info!("Opening in explorer: {:?}", path);
+                log::info!("Opening in explorer: {path:?}");
                 #[cfg(target_os = "macos")]
                 {
                     let _ = std::process::Command::new("open")
@@ -246,7 +246,7 @@ impl EditorApp {
         if let Some(pos) = position {
             if let Some(viewport) = &mut self.viewport {
                 viewport.camera_mut().focus_on(pos);
-                log::info!("Focused on entity at {:?}", pos);
+                log::info!("Focused on entity at {pos:?}");
             }
         }
     }

@@ -29,7 +29,7 @@ impl EditorApp {
         for event in events {
             match event {
                 AssetBrowserEvent::Selected(ref path, asset_type) => {
-                    log::info!("Asset selected: {:?} ({:?})", path, asset_type);
+                    log::info!("Asset selected: {path:?} ({asset_type:?})");
                     // Store the selected asset path for inspector display
                     self.selected_asset_path = Some(path.clone());
                     // Clear entity selection - asset and entity selection are mutually exclusive
@@ -41,19 +41,19 @@ impl EditorApp {
                     self.handle_asset_opened(path, asset_type);
                 }
                 AssetBrowserEvent::FolderExpanded(path) => {
-                    log::debug!("Folder expanded: {:?}", path);
+                    log::debug!("Folder expanded: {path:?}");
                 }
                 AssetBrowserEvent::FolderCollapsed(path) => {
-                    log::debug!("Folder collapsed: {:?}", path);
+                    log::debug!("Folder collapsed: {path:?}");
                 }
                 AssetBrowserEvent::SearchChanged(query) => {
-                    log::debug!("Asset search: {}", query);
+                    log::debug!("Asset search: {query}");
                 }
                 AssetBrowserEvent::FilterChanged(filter) => {
-                    log::debug!("Asset filter changed: {:?}", filter);
+                    log::debug!("Asset filter changed: {filter:?}");
                 }
                 AssetBrowserEvent::DragStart { path, asset_type } => {
-                    log::debug!("Asset drag started: {:?} ({:?})", path, asset_type);
+                    log::debug!("Asset drag started: {path:?} ({asset_type:?})");
                 }
                 AssetBrowserEvent::DragMove {
                     path,
@@ -111,8 +111,9 @@ impl EditorApp {
         _asset_type: AssetType,
         position: glam::Vec2,
     ) {
-        // For now, log the actions. In the future, this would show an actual popup menu.
-        // The context menu system would need to be integrated with the UI framework.
+        let _ = self; // Reserved for future context menu state management
+                      // For now, log the actions. In the future, this would show an actual popup menu.
+                      // The context menu system would need to be integrated with the UI framework.
         log::info!(
             "Context menu for asset: {} at ({}, {})",
             path.display(),
@@ -130,8 +131,8 @@ impl EditorApp {
 
     /// Handles asset double-click/open events.
     ///
-    /// Uses the unified `open_scene()` method from scene_ops to ensure
-    /// scenes are properly added to SceneManager and tabs are created.
+    /// Uses the unified `open_scene()` method from `scene_ops` to ensure
+    /// scenes are properly added to `SceneManager` and tabs are created.
     fn handle_asset_opened(&mut self, path: PathBuf, asset_type: AssetType) {
         log::info!("Asset opened: {:?} ({:?})", path, asset_type);
         // Handle double-click based on asset type

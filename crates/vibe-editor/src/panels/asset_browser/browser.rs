@@ -51,7 +51,7 @@ pub struct AssetBrowser {
     pub(super) active_filter: AssetFilter,
     /// Cached flat list of all assets (non-folders) for filtering.
     pub(super) flat_assets: Vec<FlatAssetEntry>,
-    /// Cached filtered results (indices into flat_assets).
+    /// Cached filtered results (indices into `flat_assets`).
     pub(super) filtered_results: Vec<usize>,
     /// Whether search box is focused.
     pub(super) search_focused: bool,
@@ -359,21 +359,21 @@ impl AssetBrowser {
         }
     }
 
-    /// Returns the current filter query (deprecated, use search_query).
+    /// Returns the current filter query (deprecated, use `search_query`).
     #[deprecated(note = "Use search_query() instead")]
     #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn filter_query(&self) -> &str {
         &self.search_query
     }
 
-    /// Sets the filter query (deprecated, use set_search).
+    /// Sets the filter query (deprecated, use `set_search`).
     #[deprecated(note = "Use set_search() instead")]
     #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn set_filter(&mut self, query: impl Into<String>) {
         self.set_search(query);
     }
 
-    /// Clears the filter query (deprecated, use clear_search).
+    /// Clears the filter query (deprecated, use `clear_search`).
     #[deprecated(note = "Use clear_search() instead")]
     #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn clear_filter(&mut self) {
@@ -465,7 +465,7 @@ impl AssetBrowser {
     /// Converts entries to tree nodes for display.
     #[allow(dead_code)] // Public API for tree rendering
     pub fn to_tree_nodes(&self) -> Vec<TreeNode> {
-        self.entries.iter().map(|e| e.to_tree_node()).collect()
+        self.entries.iter().map(AssetEntry::to_tree_node).collect()
     }
 
     // =========================================================================

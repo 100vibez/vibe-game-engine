@@ -66,6 +66,7 @@ impl MenuItem {
     }
 
     /// Creates a separator menu item.
+    #[must_use]
     pub fn separator() -> Self {
         Self {
             id: String::new(),
@@ -89,18 +90,21 @@ impl MenuItem {
     }
 
     /// Sets whether this item is enabled.
+    #[must_use]
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
     /// Sets whether this item is checked.
+    #[must_use]
     pub fn with_checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
     }
 
     /// Returns the display label for this item.
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         match &self.kind {
             MenuItemKind::Action { label, .. } => Some(label),
@@ -110,6 +114,7 @@ impl MenuItem {
     }
 
     /// Returns the shortcut string if this is an action item.
+    #[must_use]
     pub fn shortcut(&self) -> Option<&str> {
         match &self.kind {
             MenuItemKind::Action { shortcut, .. } => shortcut.as_deref(),
@@ -118,16 +123,19 @@ impl MenuItem {
     }
 
     /// Returns `true` if this is a separator.
+    #[must_use]
     pub fn is_separator(&self) -> bool {
         matches!(self.kind, MenuItemKind::Separator)
     }
 
     /// Returns `true` if this is a submenu.
+    #[must_use]
     pub fn is_submenu(&self) -> bool {
         matches!(self.kind, MenuItemKind::Submenu { .. })
     }
 
     /// Returns the submenu items if this is a submenu.
+    #[must_use]
     pub fn submenu_items(&self) -> Option<&[MenuItem]> {
         match &self.kind {
             MenuItemKind::Submenu { items, .. } => Some(items),
@@ -162,7 +170,7 @@ mod tests {
             vec![MenuItem::action("file1", "File 1")],
         );
         assert!(submenu.is_submenu());
-        assert_eq!(submenu.submenu_items().map(|i| i.len()), Some(1));
+        assert_eq!(submenu.submenu_items().map(<[MenuItem]>::len), Some(1));
     }
 
     #[test]

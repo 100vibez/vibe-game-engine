@@ -8,9 +8,9 @@ use vibe_renderer::Material;
 
 /// GPU-compatible camera uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl CameraUniform:
-/// - view_proj: mat4x4<f32>
-/// - camera_position: vec3<f32>
+/// Layout matches `pbr_forward.wgsl` `CameraUniform`:
+/// - `view_proj`: mat4x4<f32>
+/// - `camera_position`: vec3<f32>
 /// - _padding: f32
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -35,16 +35,16 @@ impl PbrCameraUniform {
 
 /// GPU-compatible lighting uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl LightingUniform:
-/// - ambient_color: vec3<f32>
-/// - ambient_intensity: f32
-/// - num_directional_lights: u32
-/// - num_point_lights: u32
-/// - num_spot_lights: u32
+/// Layout matches `pbr_forward.wgsl` `LightingUniform`:
+/// - `ambient_color`: vec3<f32>
+/// - `ambient_intensity`: f32
+/// - `num_directional_lights`: u32
+/// - `num_point_lights`: u32
+/// - `num_spot_lights`: u32
 /// - _padding: u32
-/// - directional_lights: array<DirectionalLight, 4>
-/// - point_lights: array<PointLight, 64>
-/// - spot_lights: array<SpotLight, 32>
+/// - `directional_lights`: array<`DirectionalLight`, 4>
+/// - `point_lights`: array<`PointLight`, 64>
+/// - `spot_lights`: array<`SpotLight`, 32>
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct PbrLightingUniform {
@@ -213,13 +213,13 @@ impl PbrLightingUniform {
 
 /// GPU-compatible model uniform matching PBR shader layout.
 ///
-/// Layout matches pbr_forward.wgsl ModelUniform:
+/// Layout matches `pbr_forward.wgsl` `ModelUniform`:
 /// - model: mat4x4<f32>
-/// - normal_matrix: mat4x4<f32>
-/// - base_color: vec4<f32>
-/// - metallic_roughness: vec4<f32> (metallic, roughness, emissive_strength, normal_scale)
-/// - emissive_color: vec3<f32> + _padding: f32
-/// - texture_params: vec4<f32> (texture_flags, ao_strength, padding, padding)
+/// - `normal_matrix`: mat4x4<f32>
+/// - `base_color`: vec4<f32>
+/// - `metallic_roughness`: vec4<f32> (metallic, roughness, `emissive_strength`, `normal_scale`)
+/// - `emissive_color`: vec3<f32> + _padding: f32
+/// - `texture_params`: vec4<f32> (`texture_flags`, `ao_strength`, padding, padding)
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct PbrModelUniform {

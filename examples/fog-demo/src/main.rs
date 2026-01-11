@@ -97,7 +97,7 @@ fn create_fog_scene() -> SceneDocument {
             blue_material.clone()
         };
         scene
-            .spawn(&format!("Near Sphere {}", i))
+            .spawn(format!("Near Sphere {i}"))
             .position(x, 1.0, 5.0)
             .mesh_sphere()
             .material(material)
@@ -113,7 +113,7 @@ fn create_fog_scene() -> SceneDocument {
             white_material.clone()
         };
         scene
-            .spawn(&format!("Medium Sphere {}", i))
+            .spawn(format!("Medium Sphere {i}"))
             .position(x, 1.0, -10.0)
             .mesh_sphere()
             .material(material)
@@ -129,7 +129,7 @@ fn create_fog_scene() -> SceneDocument {
             red_material.clone()
         };
         scene
-            .spawn(&format!("Far Sphere {}", i))
+            .spawn(format!("Far Sphere {i}"))
             .position(x, 1.0, -25.0)
             .mesh_sphere()
             .material(material)
@@ -140,7 +140,7 @@ fn create_fog_scene() -> SceneDocument {
     for i in -6..=6 {
         let x = i as f32 * 4.0;
         scene
-            .spawn(&format!("Very Far Sphere {}", i))
+            .spawn(format!("Very Far Sphere {i}"))
             .position(x, 1.0, -40.0)
             .mesh_sphere()
             .material(white_material.clone())

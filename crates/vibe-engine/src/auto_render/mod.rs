@@ -6,7 +6,7 @@
 //!
 //! # Module Structure
 //!
-//! - [`state`] - AutoRenderState resource and core state management
+//! - [`state`] - `AutoRenderState` resource and core state management
 //! - [`gpu_init`] - GPU resource initialization
 //! - [`render_loop`] - Main render loop logic
 //! - [`extraction`] - Scene data extraction for rendering

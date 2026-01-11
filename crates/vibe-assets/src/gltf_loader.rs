@@ -527,7 +527,7 @@ mod tests {
 
                     if is_bad {
                         if bad_count < 5 {
-                            println!("Bad vertex {}: {:?}", i, pos);
+                            println!("Bad vertex {i}: {pos:?}");
                         }
                         bad_count += 1;
                     }

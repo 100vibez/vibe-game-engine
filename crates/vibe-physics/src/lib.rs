@@ -27,8 +27,6 @@ compile_error!("Either feature \"2d\" or \"3d\" must be enabled for vibe-physics
 // Internal rapier re-export (use advanced module for direct access)
 #[cfg(feature = "2d")]
 pub(crate) use rapier2d as rapier;
-#[cfg(feature = "3d")]
-pub(crate) use rapier3d as rapier;
 
 /// Advanced module for direct Rapier access.
 ///

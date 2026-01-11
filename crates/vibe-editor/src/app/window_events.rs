@@ -135,7 +135,7 @@ impl ApplicationHandler for EditorApp {
     }
 }
 
-/// Window event helper implementations for EditorApp.
+/// Window event helper implementations for `EditorApp`.
 impl EditorApp {
     /// Handles cursor moved events.
     pub(super) fn handle_cursor_moved(&mut self, position: winit::dpi::PhysicalPosition<f64>) {

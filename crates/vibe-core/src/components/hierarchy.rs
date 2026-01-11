@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 /// Persistent entity identifier that survives save/load cycles.
 ///
-/// Unlike bevy_ecs `Entity`, which is a runtime handle that changes between runs,
+/// Unlike `bevy_ecs` `Entity`, which is a runtime handle that changes between runs,
 /// `EntityId` provides a stable UUID that can be serialized and used to reference
 /// entities across sessions.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -13,16 +13,19 @@ pub struct EntityId(pub Uuid);
 
 impl EntityId {
     /// Creates a new random entity ID.
+    #[must_use]
     pub fn new() -> Self {
         Self(Uuid::new_v4())
     }
 
     /// Creates an entity ID from an existing UUID.
+    #[must_use]
     pub fn from_uuid(uuid: Uuid) -> Self {
         Self(uuid)
     }
 
     /// Gets the underlying UUID.
+    #[must_use]
     pub fn uuid(&self) -> Uuid {
         self.0
     }
@@ -41,27 +44,31 @@ impl Default for EntityId {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Parent(pub Entity);
 
-/// Serializable parent reference using persistent EntityId.
+/// Serializable parent reference using persistent `EntityId`.
 #[derive(Component, Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct ParentId(pub Option<Uuid>);
 
 impl ParentId {
     /// Creates a new parent reference.
+    #[must_use]
     pub fn new(parent: Option<Uuid>) -> Self {
         Self(parent)
     }
 
     /// Creates a root entity (no parent).
+    #[must_use]
     pub fn root() -> Self {
         Self(None)
     }
 
     /// Gets the parent UUID if present.
+    #[must_use]
     pub fn get(&self) -> Option<Uuid> {
         self.0
     }
 
     /// Returns true if this entity has no parent.
+    #[must_use]
     pub fn is_root(&self) -> bool {
         self.0.is_none()
     }
@@ -80,17 +87,19 @@ impl Default for ParentId {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Children(pub Vec<Entity>);
 
-/// Serializable children references using persistent EntityIds.
+/// Serializable children references using persistent `EntityIds`.
 #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ChildrenIds(pub Vec<Uuid>);
 
 impl Parent {
     /// Creates a new parent relationship
+    #[must_use]
     pub fn new(entity: Entity) -> Self {
         Self(entity)
     }
 
     /// Get the parent entity
+    #[must_use]
     pub fn get(&self) -> Entity {
         self.0
     }
@@ -98,6 +107,7 @@ impl Parent {
 
 impl Children {
     /// Creates an empty children list
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -113,11 +123,13 @@ impl Children {
     }
 
     /// Get the number of children
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Check if there are no children
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

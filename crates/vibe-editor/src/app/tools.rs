@@ -20,7 +20,7 @@ impl EditorApp {
         self.update_tool_button_highlighting();
         self.update_tool_mode_text();
 
-        log::info!("Gizmo mode: {:?}", mode);
+        log::info!("Gizmo mode: {mode:?}");
     }
 
     /// Updates the viewport overlay text to show the current tool mode.

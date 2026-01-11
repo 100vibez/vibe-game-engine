@@ -32,18 +32,20 @@ pub enum DockSplitDirection {
 
 impl DockSplitDirection {
     /// Returns true if this is a horizontal split.
+    #[must_use]
     pub fn is_horizontal(&self) -> bool {
         matches!(self, DockSplitDirection::Horizontal)
     }
 
     /// Returns true if this is a vertical split.
+    #[must_use]
     pub fn is_vertical(&self) -> bool {
         matches!(self, DockSplitDirection::Vertical)
     }
 }
 
 /// A node in the dock layout tree.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum DockNode {
     /// Split into two children.
     Split {
@@ -69,6 +71,7 @@ pub enum DockNode {
         panel: PanelId,
     },
     /// Empty placeholder.
+    #[default]
     Empty,
 }
 
@@ -81,6 +84,7 @@ impl DockNode {
     }
 
     /// Creates a new stack node with multiple panels.
+    #[must_use]
     pub fn stack(panels: Vec<PanelId>) -> Self {
         DockNode::Stack {
             active_index: 0,
@@ -89,6 +93,7 @@ impl DockNode {
     }
 
     /// Creates a new horizontal split node.
+    #[must_use]
     pub fn horizontal_split(first: DockNode, second: DockNode, ratio: f32) -> Self {
         DockNode::Split {
             direction: DockSplitDirection::Horizontal,
@@ -99,6 +104,7 @@ impl DockNode {
     }
 
     /// Creates a new vertical split node.
+    #[must_use]
     pub fn vertical_split(first: DockNode, second: DockNode, ratio: f32) -> Self {
         DockNode::Split {
             direction: DockSplitDirection::Vertical,
@@ -109,26 +115,31 @@ impl DockNode {
     }
 
     /// Returns true if this node is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         matches!(self, DockNode::Empty)
     }
 
     /// Returns true if this node is a leaf.
+    #[must_use]
     pub fn is_leaf(&self) -> bool {
         matches!(self, DockNode::Leaf { .. })
     }
 
     /// Returns true if this node is a split.
+    #[must_use]
     pub fn is_split(&self) -> bool {
         matches!(self, DockNode::Split { .. })
     }
 
     /// Returns true if this node is a stack.
+    #[must_use]
     pub fn is_stack(&self) -> bool {
         matches!(self, DockNode::Stack { .. })
     }
 
     /// Returns all panel IDs in this subtree.
+    #[must_use]
     pub fn panel_ids(&self) -> Vec<PanelId> {
         match self {
             DockNode::Split { first, second, .. } => {
@@ -143,6 +154,7 @@ impl DockNode {
     }
 
     /// Returns the number of panels in this subtree.
+    #[must_use]
     pub fn panel_count(&self) -> usize {
         match self {
             DockNode::Split { first, second, .. } => first.panel_count() + second.panel_count(),
@@ -153,6 +165,7 @@ impl DockNode {
     }
 
     /// Finds a panel by ID and returns a reference to the containing node.
+    #[must_use]
     pub fn find_panel(&self, panel_id: &str) -> Option<&DockNode> {
         match self {
             DockNode::Split { first, second, .. } => first
@@ -230,12 +243,6 @@ impl DockNode {
     }
 }
 
-impl Default for DockNode {
-    fn default() -> Self {
-        DockNode::Empty
-    }
-}
-
 /// A floating (undocked) panel.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FloatingPanel {
@@ -260,6 +267,7 @@ pub struct FloatingBounds {
 
 impl FloatingBounds {
     /// Creates new floating bounds.
+    #[must_use]
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             x,
@@ -270,6 +278,7 @@ impl FloatingBounds {
     }
 
     /// Converts to a Rect.
+    #[must_use]
     pub fn to_rect(&self) -> Rect {
         Rect::new(self.x, self.y, self.width, self.height)
     }
@@ -286,6 +295,7 @@ pub struct DockLayout {
 
 impl DockLayout {
     /// Creates a new empty layout.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             root: DockNode::Empty,
@@ -302,6 +312,7 @@ impl DockLayout {
     }
 
     /// Returns all panel IDs in the layout.
+    #[must_use]
     pub fn all_panels(&self) -> Vec<PanelId> {
         let mut ids = self.root.panel_ids();
         ids.extend(self.floating.iter().map(|f| f.panel.clone()));

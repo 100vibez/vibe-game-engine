@@ -27,6 +27,7 @@ pub struct ActionBindings {
 
 impl ActionBindings {
     /// Create a new empty action binding.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             bindings: Vec::new(),
@@ -34,24 +35,28 @@ impl ActionBindings {
     }
 
     /// Add a keyboard key binding.
+    #[must_use]
     pub fn with_key(mut self, key: KeyCode) -> Self {
         self.bindings.push(InputBinding::Key(key));
         self
     }
 
     /// Add a mouse button binding.
+    #[must_use]
     pub fn with_mouse_button(mut self, button: MouseButton) -> Self {
         self.bindings.push(InputBinding::MouseButton(button));
         self
     }
 
     /// Add touch as a binding.
+    #[must_use]
     pub fn with_touch(mut self) -> Self {
         self.bindings.push(InputBinding::Touch);
         self
     }
 
     /// Get all bindings for this action.
+    #[must_use]
     pub fn bindings(&self) -> &[InputBinding] {
         &self.bindings
     }
@@ -86,6 +91,7 @@ pub struct InputActions {
 
 impl InputActions {
     /// Create a new empty input action map.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             actions: HashMap::new(),
@@ -103,11 +109,13 @@ impl InputActions {
     }
 
     /// Get bindings for an action.
+    #[must_use]
     pub fn get_bindings(&self, name: &str) -> Option<&ActionBindings> {
         self.actions.get(name)
     }
 
     /// Check if an action is currently pressed (any binding is active).
+    #[must_use]
     pub fn pressed(
         &self,
         name: &str,
@@ -143,6 +151,7 @@ impl InputActions {
     }
 
     /// Check if an action was just pressed this frame.
+    #[must_use]
     pub fn just_pressed(
         &self,
         name: &str,
@@ -178,6 +187,7 @@ impl InputActions {
     }
 
     /// Check if an action was just released this frame.
+    #[must_use]
     pub fn just_released(
         &self,
         name: &str,

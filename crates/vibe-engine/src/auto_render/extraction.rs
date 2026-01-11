@@ -73,7 +73,7 @@ pub(crate) fn find_shadow_casting_light(lights: &CollectedLights) -> Option<&Dir
 
 /// Creates a frustum approximation for shadow mapping based on shadow distance.
 ///
-/// The shadow_distance parameter controls how far from the camera shadows extend.
+/// The `shadow_distance` parameter controls how far from the camera shadows extend.
 /// A larger value covers more area but reduces shadow quality (less texels per unit).
 ///
 /// # Arguments
@@ -105,7 +105,7 @@ pub(crate) fn create_shadow_frustum(shadow_distance: f32) -> FrustumCorners {
 
 /// Calculates the shadow light view-projection matrix and settings.
 ///
-/// Returns (light_view_proj, shadow_bias, shadow_resolution).
+/// Returns (`light_view_proj`, `shadow_bias`, `shadow_resolution`).
 pub(crate) fn calculate_shadow_settings(lights: &CollectedLights) -> (Mat4, f32, u32) {
     if let Some(light) = find_shadow_casting_light(lights) {
         // Use the light's shadow settings
@@ -164,7 +164,7 @@ pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> PbrLightingUni
 
 /// Collects camera data from the world.
 ///
-/// Returns (view_matrix, projection_matrix, camera_position).
+/// Returns (`view_matrix`, `projection_matrix`, `camera_position`).
 /// If no camera is found, returns a default camera looking at the origin.
 pub(crate) fn collect_camera_data(world: &mut World) -> (Mat4, Mat4, Vec3) {
     let camera_data: Option<(Mat4, Mat4, Vec3)> = {

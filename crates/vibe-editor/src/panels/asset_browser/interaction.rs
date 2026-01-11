@@ -78,7 +78,7 @@ impl AssetBrowser {
     }
 
     /// Finds which entry is at the given Y position in tree mode.
-    /// Returns (entry_id, depth, is_folder, is_on_arrow).
+    /// Returns (`entry_id`, `depth`, `is_folder`, `is_on_arrow`).
     pub(super) fn entry_at_y(&self, y: f32, click_x: f32) -> Option<(u64, usize, bool, bool)> {
         use super::types::AssetEntry;
 
@@ -135,7 +135,7 @@ impl AssetBrowser {
     // =========================================================================
 
     /// Determines scrollbar visibility without circular dependency.
-    /// Returns (needs_vertical, needs_horizontal).
+    /// Returns (`needs_vertical`, `needs_horizontal`).
     pub(super) fn scrollbar_visibility(&self) -> (bool, bool) {
         let rect = self.base.rect;
         let available_height = rect.height - self.header_height;
@@ -265,7 +265,7 @@ impl AssetBrowser {
     // =========================================================================
 
     /// Returns the raw content width without considering scrollbar visibility.
-    /// Used by scrollbar_visibility to avoid circular dependency.
+    /// Used by `scrollbar_visibility` to avoid circular dependency.
     pub(super) fn raw_content_width(&self) -> f32 {
         use super::types::AssetEntry;
 
@@ -402,8 +402,7 @@ impl AssetBrowser {
             let prev_char_boundary = self.search_query[..self.search_cursor]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
             self.search_query.remove(prev_char_boundary);
             self.search_cursor = prev_char_boundary;
             self.update_filtered_results();
@@ -418,10 +417,7 @@ impl AssetBrowser {
 
     /// Returns `true` if there is an active drag operation.
     pub fn is_dragging(&self) -> bool {
-        self.drag_state
-            .as_ref()
-            .map(|s| s.drag_active)
-            .unwrap_or(false)
+        self.drag_state.as_ref().is_some_and(|s| s.drag_active)
     }
 
     /// Returns the current drag state, if any.

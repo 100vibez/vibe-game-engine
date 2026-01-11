@@ -5,13 +5,13 @@
 //! in physically-based rendering.
 //!
 //! The BRDF LUT stores pre-computed values of the specular BRDF integral for
-//! different view angles (NdotV) and roughness values. This allows real-time
+//! different view angles (`NdotV`) and roughness values. This allows real-time
 //! approximation of environment lighting without expensive per-frame integration.
 //!
 //! # Algorithm
 //!
 //! The LUT is computed by numerically integrating the split-sum approximation:
-//! - x-axis (u): NdotV (cosine of angle between normal and view direction)
+//! - x-axis (u): `NdotV` (cosine of angle between normal and view direction)
 //! - y-axis (v): roughness (0 = smooth, 1 = rough)
 //! - R channel: scale factor for F0 (base reflectivity)
 //! - G channel: bias factor for F0
@@ -70,7 +70,7 @@ pub const DEFAULT_SAMPLE_COUNT: u32 = 128;
 /// This texture stores pre-computed scale and bias values for the Fresnel term
 /// in the split-sum approximation of the rendering equation for IBL.
 ///
-/// The texture uses RG16Float format:
+/// The texture uses `RG16Float` format:
 /// - R channel: F0 scale factor
 /// - G channel: F0 bias factor
 pub struct BrdfLut {
@@ -102,6 +102,7 @@ impl BrdfLut {
     /// # Performance
     ///
     /// GPU generation completes in milliseconds, compared to seconds on CPU.
+    #[must_use]
     pub fn generate(device: &Device, queue: &Queue) -> Self {
         Self::generate_gpu(device, queue, DEFAULT_BRDF_LUT_SIZE)
     }
@@ -117,17 +118,18 @@ impl BrdfLut {
     /// # Returns
     ///
     /// A `BrdfLut` instance containing the texture, view, and sampler.
+    #[must_use]
     pub fn generate_gpu(device: &Device, queue: &Queue, size: u32) -> Self {
         // Bytes per row must be aligned to 256 for buffer copies
         let bytes_per_pixel = 8; // Rg32Float = 2 * 4 bytes
         let unpadded_bytes_per_row = size * bytes_per_pixel;
         let align = 256u32;
-        let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+        let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
 
         // Create storage buffer for compute shader output
         let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("BRDF LUT Storage Buffer"),
-            size: (padded_bytes_per_row * size) as u64,
+            size: u64::from(padded_bytes_per_row * size),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -135,7 +137,7 @@ impl BrdfLut {
         // Create staging buffer for readback
         let staging_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("BRDF LUT Staging Buffer"),
-            size: (padded_bytes_per_row * size) as u64,
+            size: u64::from(padded_bytes_per_row * size),
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -158,11 +160,11 @@ impl BrdfLut {
 
         // Create compute shader that outputs to buffer instead of texture
         let shader_source = format!(
-            r#"
+            r"
 const PI: f32 = 3.14159265359;
 const SAMPLE_COUNT: u32 = 1024u;
-const SIZE: u32 = {}u;
-const PADDED_ROW_SIZE: u32 = {}u;
+const SIZE: u32 = {size}u;
+const PADDED_ROW_SIZE: u32 = {padded_bytes_per_row}u;
 
 @group(0) @binding(0)
 var<storage, read_write> output_buffer: array<vec2<f32>>;
@@ -243,8 +245,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     let idx = global_id.y * padded_row_elements + global_id.x;
     output_buffer[idx] = result;
 }}
-"#,
-            size, padded_bytes_per_row
+"
         );
 
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -290,7 +291,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             layout: Some(&pipeline_layout),
             module: &shader_module,
             entry_point: Some("main"),
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
 
@@ -309,8 +310,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             compute_pass.set_pipeline(&pipeline);
             compute_pass.set_bind_group(0, &bind_group, &[]);
 
-            let workgroups_x = (size + 7) / 8;
-            let workgroups_y = (size + 7) / 8;
+            let workgroups_x = size.div_ceil(8);
+            let workgroups_y = size.div_ceil(8);
             compute_pass.dispatch_workgroups(workgroups_x, workgroups_y, 1);
         }
 
@@ -320,7 +321,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             0,
             &staging_buffer,
             0,
-            (padded_bytes_per_row * size) as u64,
+            u64::from(padded_bytes_per_row * size),
         );
 
         // Submit compute work
@@ -395,7 +396,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             border_color: None,
         });
 
-        log::info!("BRDF LUT generated on GPU ({}x{})", size, size);
+        log::info!("BRDF LUT generated on GPU ({size}x{size})");
 
         Self {
             texture,
@@ -409,6 +410,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     ///
     /// This method is provided for compatibility but GPU generation is preferred.
     #[allow(dead_code)]
+    #[must_use]
     pub fn generate_cpu(device: &Device, queue: &Queue, size: u32, sample_count: u32) -> Self {
         // Generate LUT data on CPU
         let data = generate_brdf_lut_data(size, sample_count);
@@ -506,7 +508,7 @@ fn generate_brdf_lut_data(size: u32, sample_count: u32) -> Vec<u16> {
     data
 }
 
-/// Integrates the BRDF for a given NdotV and roughness.
+/// Integrates the BRDF for a given `NdotV` and roughness.
 ///
 /// Uses importance sampling of the GGX distribution to numerically integrate
 /// the split-sum approximation of the specular BRDF.
@@ -592,13 +594,13 @@ fn hammersley(i: u32, n: u32) -> glam::Vec2 {
 /// This creates a sequence that fills [0, 1] more uniformly than random numbers.
 fn radical_inverse_vdc(mut bits: u32) -> f32 {
     // Bit-reversal algorithm
-    bits = (bits << 16) | (bits >> 16);
+    bits = bits.rotate_right(16);
     bits = ((bits & 0x55555555) << 1) | ((bits & 0xAAAAAAAA) >> 1);
     bits = ((bits & 0x33333333) << 2) | ((bits & 0xCCCCCCCC) >> 2);
     bits = ((bits & 0x0F0F0F0F) << 4) | ((bits & 0xF0F0F0F0) >> 4);
     bits = ((bits & 0x00FF00FF) << 8) | ((bits & 0xFF00FF00) >> 8);
 
-    bits as f32 * 2.3283064365386963e-10 // 0x100000000 as f32
+    bits as f32 * 2.328_306_4e-10 // 0x100000000 as f32
 }
 
 /// Importance samples the GGX distribution.
@@ -673,10 +675,9 @@ fn f32_to_f16(value: f32) -> u16 {
         if mantissa != 0 {
             // NaN
             return ((sign << 15) | 0x7C00 | (mantissa >> 13)) as u16;
-        } else {
-            // Infinity
-            return ((sign << 15) | 0x7C00) as u16;
         }
+        // Infinity
+        return ((sign << 15) | 0x7C00) as u16;
     }
 
     // Adjust exponent from f32 bias (127) to f16 bias (15)
@@ -743,8 +744,7 @@ mod tests {
             let len = h.length();
             assert!(
                 (len - 1.0).abs() < 0.01,
-                "H should be normalized, got length {}",
-                len
+                "H should be normalized, got length {len}"
             );
         }
     }
@@ -780,15 +780,11 @@ mod tests {
             // Scale and bias should be non-negative
             assert!(
                 scale >= 0.0,
-                "Scale should be >= 0 for NdotV={}, r={}",
-                n_dot_v,
-                roughness
+                "Scale should be >= 0 for NdotV={n_dot_v}, r={roughness}"
             );
             assert!(
                 bias >= 0.0,
-                "Bias should be >= 0 for NdotV={}, r={}",
-                n_dot_v,
-                roughness
+                "Bias should be >= 0 for NdotV={n_dot_v}, r={roughness}"
             );
 
             // Scale + bias should not exceed 1.0 significantly (energy conservation)

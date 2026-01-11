@@ -43,10 +43,10 @@ impl EditorApp {
                     log::info!("Console cleared");
                 }
                 ConsolePanelEvent::FilterChanged(filter) => {
-                    log::debug!("Console filter changed: {:?}", filter);
+                    log::debug!("Console filter changed: {filter:?}");
                 }
                 ConsolePanelEvent::MessageClicked(index) => {
-                    log::debug!("Console message clicked: {}", index);
+                    log::debug!("Console message clicked: {index}");
                 }
             }
         }
@@ -95,7 +95,7 @@ impl EditorApp {
 
     /// Draws the menu bar dropdown overlay on top of all UI elements.
     ///
-    /// This populates the separate overlay_draw_list which gets rendered
+    /// This populates the separate `overlay_draw_list` which gets rendered
     /// after the main UI to ensure menus appear on top of everything.
     pub(crate) fn draw_menu_bar_overlay(&mut self) {
         use vibe_ui::draw::DrawContext;

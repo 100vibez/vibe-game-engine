@@ -32,6 +32,7 @@ mod window_events;
 use render_state::RenderState;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -58,7 +59,7 @@ use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::picking;
 use crate::preferences::EditorPreferences;
 use crate::recent_projects::RecentProjectsManager;
-use crate::scene::SceneManager;
+use crate::scene::{OpenScene, SceneManager};
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
 
@@ -75,6 +76,7 @@ pub enum PendingAction {
     /// Close a specific scene by index.
     CloseScene(usize),
     /// Open a scene file.
+    #[allow(dead_code)] // Reserved for file open workflow with save check
     OpenScene(std::path::PathBuf),
     /// Create a new scene.
     NewScene,
@@ -138,7 +140,7 @@ pub struct EditorApp {
     /// Handle to the inspector content container (for dynamic updates).
     inspector_content: Option<WidgetHandle>,
 
-    /// Mapping from TreeNodeId to entity Uuid (for selection sync).
+    /// Mapping from `TreeNodeId` to entity `Uuid` (for selection sync).
     tree_node_to_entity: HashMap<u64, Uuid>,
 
     /// Currently displayed entity in the inspector.
@@ -371,7 +373,7 @@ impl EditorApp {
         // Get the recent projects file path (relative to config dir)
         let config_dir = EditorPreferences::preferences_path()
             .parent()
-            .map(|p| p.to_path_buf())
+            .map(Path::to_path_buf)
             .unwrap_or_default();
         let recent_projects_path = config_dir.join(&preferences.project.recent_projects_path);
 
@@ -391,7 +393,7 @@ impl EditorApp {
         }
     }
 
-    /// Creates a LayoutManager from saved preferences.
+    /// Creates a `LayoutManager` from saved preferences.
     fn create_layout_manager(preferences: &EditorPreferences) -> LayoutManager {
         // If there's a saved custom layout, use it
         if let Some(layout) = &preferences.dock_layout {
@@ -455,7 +457,7 @@ impl EditorApp {
             .formats
             .iter()
             .copied()
-            .find(|f| f.is_srgb())
+            .find(wgpu::TextureFormat::is_srgb)
             .unwrap_or(surface_caps.formats[0]);
 
         // Prefer Opaque alpha mode - don't let desktop show through
@@ -896,8 +898,7 @@ impl EditorApp {
     fn is_gizmo_dragging(&self) -> bool {
         self.render_state
             .as_ref()
-            .map(|rs| rs.gizmo_renderer.is_dragging())
-            .unwrap_or(false)
+            .is_some_and(|rs| rs.gizmo_renderer.is_dragging())
     }
 
     /// Handles entity picking when the user clicks in the viewport.
@@ -963,8 +964,7 @@ impl EditorApp {
                 // Get entity name for logging
                 let entity_name = scene
                     .get_entity(result.entity_id)
-                    .map(|e| e.name.as_str())
-                    .unwrap_or("Unknown");
+                    .map_or("Unknown", |e| e.name.as_str());
 
                 log::info!(
                     "Picked entity '{}' (id: {:?}) at distance {:.2}, hit point: {:?}",
@@ -1069,8 +1069,7 @@ impl EditorApp {
     pub fn can_undo(&self) -> bool {
         self.scene_manager
             .active_scene()
-            .map(|s| s.can_undo())
-            .unwrap_or(false)
+            .is_some_and(OpenScene::can_undo)
     }
 
     /// Returns whether there are commands that can be redone.
@@ -1078,8 +1077,7 @@ impl EditorApp {
     pub fn can_redo(&self) -> bool {
         self.scene_manager
             .active_scene()
-            .map(|s| s.can_redo())
-            .unwrap_or(false)
+            .is_some_and(OpenScene::can_redo)
     }
 
     // NOTE: Entity operations moved to scene_ops.rs
@@ -1123,14 +1121,14 @@ impl EditorApp {
 
     /// Returns a reference to the active scene document.
     pub fn active_scene(&self) -> Option<&vibe_scene::SceneDocument> {
-        self.scene_manager.active_scene().map(|s| s.document())
+        self.scene_manager.active_scene().map(OpenScene::document)
     }
 
     /// Returns a mutable reference to the active scene document.
     pub fn active_scene_mut(&mut self) -> Option<&mut vibe_scene::SceneDocument> {
         self.scene_manager
             .active_scene_mut()
-            .map(|s| s.document_mut())
+            .map(OpenScene::document_mut)
     }
 
     /// Returns the selection for the active scene.
@@ -1138,8 +1136,7 @@ impl EditorApp {
         static EMPTY: &[uuid::Uuid] = &[];
         self.scene_manager
             .active_scene()
-            .map(|s| s.selection())
-            .unwrap_or(EMPTY)
+            .map_or(EMPTY, OpenScene::selection)
     }
 
     /// Sets the selection for the active scene.
@@ -1165,8 +1162,7 @@ impl EditorApp {
     pub fn is_active_scene_dirty(&self) -> bool {
         self.scene_manager
             .active_scene()
-            .map(|s| s.is_dirty())
-            .unwrap_or(false)
+            .is_some_and(OpenScene::is_dirty)
     }
 
     /// Marks the active scene as dirty (has unsaved changes).
@@ -1295,6 +1291,7 @@ impl EditorApp {
     /// Requests opening a scene, showing confirm save dialog if active scene is dirty.
     ///
     /// Returns true if the scene can be opened immediately.
+    #[allow(dead_code)] // Reserved for file open workflow with save check
     pub fn request_open_scene_with_save_check(
         &mut self,
         path: std::path::PathBuf,
@@ -1330,6 +1327,7 @@ impl EditorApp {
     }
 
     /// Returns whether the confirm save dialog is currently visible.
+    #[allow(dead_code)] // Public API for querying dialog state
     pub fn is_confirm_save_dialog_visible(&self) -> bool {
         self.confirm_save_dialog.is_visible()
     }

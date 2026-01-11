@@ -9,7 +9,7 @@ use super::super::EditorApp;
 impl EditorApp {
     /// Synchronizes the inspector panel with the currently selected entity or asset.
     ///
-    /// This method updates the PropertyGrid to show either:
+    /// This method updates the `PropertyGrid` to show either:
     /// - Asset properties when an asset is selected in the asset browser
     /// - Entity properties when an entity is selected in the hierarchy
     /// - A summary message when multiple entities are selected
@@ -137,23 +137,44 @@ impl EditorApp {
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 3 => {
                                         // Likely a Vec3
-                                        let x = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let x = arr
+                                            .first()
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let y = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let y = arr
+                                            .get(1)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let z = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let z = arr
+                                            .get(2)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
                                         PropertyValue::Vec3([x, y, z])
                                     }
                                     serde_json::Value::Array(arr) if arr.len() == 4 => {
                                         // Likely a Color
-                                        let r = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let r = arr
+                                            .first()
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let g = arr
+                                            .get(1)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0)
+                                        let b = arr
+                                            .get(2)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(0.0)
                                             as f32;
-                                        let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0)
+                                        let a = arr
+                                            .get(3)
+                                            .and_then(serde_json::Value::as_f64)
+                                            .unwrap_or(1.0)
                                             as f32;
                                         PropertyValue::Color([r, g, b, a])
                                     }
@@ -354,22 +375,21 @@ impl EditorApp {
         let asset_type = asset_path
             .extension()
             .and_then(|ext| ext.to_str())
-            .map(AssetType::from_extension)
-            .unwrap_or(AssetType::Unknown);
+            .map_or(AssetType::Unknown, AssetType::from_extension);
 
         // Get the display path (relative to project content directory if possible)
         let display_path = if let Some(project) = &self.current_project {
             // Try to make path relative to project content directory
             if let Some(content_dir) = project.paths.primary_content_dir() {
-                asset_path
-                    .strip_prefix(content_dir)
-                    .map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_else(|_| asset_path.to_string_lossy().to_string())
+                asset_path.strip_prefix(content_dir).map_or_else(
+                    |_| asset_path.to_string_lossy().to_string(),
+                    |p| p.to_string_lossy().to_string(),
+                )
             } else {
-                asset_path
-                    .strip_prefix(&project.root)
-                    .map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_else(|_| asset_path.to_string_lossy().to_string())
+                asset_path.strip_prefix(&project.root).map_or_else(
+                    |_| asset_path.to_string_lossy().to_string(),
+                    |p| p.to_string_lossy().to_string(),
+                )
             }
         } else {
             asset_path.to_string_lossy().to_string()
@@ -378,10 +398,10 @@ impl EditorApp {
         // Try to look up GUID from asset registry
         let guid_string = if let Some(registry) = &self.asset_registry {
             // Look up by the relative path stored in the registry
-            registry
-                .get_by_path(&display_path)
-                .map(|entry| entry.guid.to_string())
-                .unwrap_or_else(|| "Not in registry".to_string())
+            registry.get_by_path(&display_path).map_or_else(
+                || "Not in registry".to_string(),
+                |entry| entry.guid.to_string(),
+            )
         } else {
             "No registry loaded".to_string()
         };

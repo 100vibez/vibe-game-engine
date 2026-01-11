@@ -17,6 +17,16 @@ rustflags = [
     "-A", "clippy::module_name_repetitions",
     "-A", "clippy::missing_errors_doc",
     "-A", "clippy::missing_panics_doc",
+    # Graphics/game engine specific allowances
+    "-A", "clippy::cast_precision_loss",      # u32/i32 to f32 is ubiquitous in graphics
+    "-A", "clippy::cast_possible_truncation", # f32 to u32/u8 for pixel values
+    "-A", "clippy::cast_sign_loss",           # signed/unsigned conversions in math
+    "-A", "clippy::cast_lossless",            # explicit casts are clearer than .into()
+    "-A", "clippy::float_cmp",                # intentional float comparisons (0.0, 1.0 checks)
+    "-A", "clippy::similar_names",            # x, y, z, w, r, g, b, a variables
+    "-A", "clippy::many_single_char_names",   # same reason
+    "-A", "clippy::too_many_arguments",       # render functions often have many params
+    "-A", "clippy::too_many_lines",           # complex render passes can be long
 ]
 
 # Optimize for size in release builds (useful for wasm)

@@ -76,6 +76,7 @@ pub struct TaaPipeline {
 
 impl TaaPipeline {
     /// Creates a new TAA compute pipeline.
+    #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
@@ -100,7 +101,7 @@ impl TaaPipeline {
             layout: Some(&pipeline_layout),
             module: &shader_module,
             entry_point: Some("main"),
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
 
@@ -363,6 +364,7 @@ impl TaaPipeline {
     }
 
     /// Creates bind groups for TAA compute shader.
+    #[must_use]
     pub fn create_bind_groups(
         &self,
         device: &Device,
@@ -425,8 +427,8 @@ impl TaaPipeline {
             motion_view,
         );
 
-        let workgroup_x = (self.width + 7) / 8;
-        let workgroup_y = (self.height + 7) / 8;
+        let workgroup_x = self.width.div_ceil(8);
+        let workgroup_y = self.height.div_ceil(8);
 
         {
             let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {

@@ -1,6 +1,6 @@
-//! DockContainer widget - a flexible docking panel system.
+//! `DockContainer` widget - a flexible docking panel system.
 //!
-//! DockContainer manages a binary tree of panels that can be split, tabbed,
+//! `DockContainer` manages a binary tree of panels that can be split, tabbed,
 //! and rearranged. It provides a flexible workspace layout system commonly
 //! used in editors and IDEs.
 //!
@@ -64,7 +64,7 @@ pub use types::{
 
 /// A flexible docking panel container widget.
 ///
-/// DockContainer renders a binary tree layout of panels that can be:
+/// `DockContainer` renders a binary tree layout of panels that can be:
 /// - Split horizontally or vertically
 /// - Grouped into tabs
 /// - Rearranged via drag-and-drop (future)
@@ -130,6 +130,7 @@ pub struct DockContainer {
 
 impl DockContainer {
     /// Creates a new dock container with an empty layout.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("DockContainer"),
@@ -146,6 +147,7 @@ impl DockContainer {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout_style(mut self, style: LayoutStyle) -> Self {
         self.base.layout = style;
         self
@@ -158,30 +160,35 @@ impl DockContainer {
     }
 
     /// Sets the dock layout.
+    #[must_use]
     pub fn with_dock_layout(mut self, layout: DockLayout) -> Self {
         self.layout = layout;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.style.background = Some(color);
         self
     }
 
     /// Sets the splitter color.
+    #[must_use]
     pub fn with_splitter_color(mut self, color: Color) -> Self {
         self.style.splitter_color = Some(color);
         self
     }
 
     /// Sets the splitter hover color.
+    #[must_use]
     pub fn with_splitter_hover_color(mut self, color: Color) -> Self {
         self.style.splitter_hover_color = Some(color);
         self
     }
 
     /// Returns a reference to the current layout.
+    #[must_use]
     pub fn dock_layout(&self) -> &DockLayout {
         &self.layout
     }
@@ -218,11 +225,13 @@ impl DockContainer {
     }
 
     /// Returns the widget handle for a panel ID.
+    #[must_use]
     pub fn panel_widget(&self, panel_id: &str) -> Option<WidgetHandle> {
         self.panel_widgets.get(panel_id).copied()
     }
 
     /// Returns the computed bounds for a panel.
+    #[must_use]
     pub fn panel_bounds(&self, panel_id: &str) -> Option<Rect> {
         let path = find_panel_path(&self.layout.root, panel_id, vec![])?;
         self.node_layouts.get(&path).map(|nl| nl.rect)
@@ -245,9 +254,8 @@ impl DockContainer {
 
     /// Handles splitter drag.
     fn handle_splitter_drag(&mut self, pos: Vec2) {
-        let drag_state = match &mut self.drag_state {
-            Some(state) => state,
-            None => return,
+        let Some(drag_state) = &mut self.drag_state else {
+            return;
         };
 
         let path = drag_state.splitter_id.path.clone();
@@ -256,8 +264,7 @@ impl DockContainer {
         let parent_bounds = self
             .node_layouts
             .get(&path)
-            .map(|nl| nl.rect)
-            .unwrap_or(self.base.rect);
+            .map_or(self.base.rect, |nl| nl.rect);
 
         let (_new_ratio, ratio_delta) = drag_state.calculate_new_ratio(pos, parent_bounds);
         self.update_split_ratio(&path, ratio_delta);

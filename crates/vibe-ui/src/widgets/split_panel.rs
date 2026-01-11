@@ -1,6 +1,6 @@
-//! SplitPanel widget - a resizable split container.
+//! `SplitPanel` widget - a resizable split container.
 //!
-//! SplitPanel divides its area into two panes separated by a draggable splitter.
+//! `SplitPanel` divides its area into two panes separated by a draggable splitter.
 //! The split can be horizontal (left/right) or vertical (top/bottom).
 //!
 //! # Example
@@ -48,11 +48,13 @@ pub enum SplitDirection {
 
 impl SplitDirection {
     /// Returns true if this is a horizontal split.
+    #[must_use]
     pub fn is_horizontal(&self) -> bool {
         matches!(self, SplitDirection::Horizontal)
     }
 
     /// Returns true if this is a vertical split.
+    #[must_use]
     pub fn is_vertical(&self) -> bool {
         matches!(self, SplitDirection::Vertical)
     }
@@ -60,7 +62,7 @@ impl SplitDirection {
 
 /// A resizable split container widget.
 ///
-/// SplitPanel divides its area into two panes with a draggable splitter between them.
+/// `SplitPanel` divides its area into two panes with a draggable splitter between them.
 /// The splitter position is controlled by a ratio (0.0 to 1.0) representing how much
 /// space the first pane gets.
 ///
@@ -141,16 +143,19 @@ pub struct SplitPanel {
 
 impl SplitPanel {
     /// Creates a new horizontal split panel (left | right).
+    #[must_use]
     pub fn horizontal() -> Self {
         Self::new(SplitDirection::Horizontal)
     }
 
     /// Creates a new vertical split panel (top | bottom).
+    #[must_use]
     pub fn vertical() -> Self {
         Self::new(SplitDirection::Vertical)
     }
 
     /// Creates a new split panel with the specified direction.
+    #[must_use]
     pub fn new(direction: SplitDirection) -> Self {
         Self {
             base: WidgetBase::new("SplitPanel"),
@@ -174,6 +179,7 @@ impl SplitPanel {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -189,12 +195,14 @@ impl SplitPanel {
     ///
     /// The ratio determines how much space the first pane gets.
     /// A ratio of 0.3 means the first pane gets 30% of the space.
+    #[must_use]
     pub fn with_ratio(mut self, ratio: f32) -> Self {
         self.ratio = ratio.clamp(self.min_ratio, self.max_ratio);
         self
     }
 
     /// Sets the minimum and maximum ratio constraints.
+    #[must_use]
     pub fn with_ratio_constraints(mut self, min: f32, max: f32) -> Self {
         self.min_ratio = min.clamp(0.05, 0.5);
         self.max_ratio = max.clamp(0.5, 0.95);
@@ -203,6 +211,7 @@ impl SplitPanel {
     }
 
     /// Sets the first (left/top) child widget.
+    #[must_use]
     pub fn with_first(mut self, handle: WidgetHandle) -> Self {
         self.first = Some(handle);
         // Add to base.children for proper layout traversal
@@ -213,6 +222,7 @@ impl SplitPanel {
     }
 
     /// Sets the second (right/bottom) child widget.
+    #[must_use]
     pub fn with_second(mut self, handle: WidgetHandle) -> Self {
         self.second = Some(handle);
         // Add to base.children for proper layout traversal
@@ -223,29 +233,34 @@ impl SplitPanel {
     }
 
     /// Sets the splitter color.
+    #[must_use]
     pub fn with_splitter_color(mut self, color: Color) -> Self {
         self.splitter_color = Some(color);
         self
     }
 
     /// Sets the splitter hover color.
+    #[must_use]
     pub fn with_splitter_hover_color(mut self, color: Color) -> Self {
         self.splitter_hover_color = Some(color);
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Returns the split direction.
+    #[must_use]
     pub fn direction(&self) -> SplitDirection {
         self.direction
     }
 
     /// Returns the current ratio.
+    #[must_use]
     pub fn ratio(&self) -> f32 {
         self.ratio
     }
@@ -257,11 +272,13 @@ impl SplitPanel {
     }
 
     /// Returns the first child handle.
+    #[must_use]
     pub fn first(&self) -> Option<WidgetHandle> {
         self.first
     }
 
     /// Returns the second child handle.
+    #[must_use]
     pub fn second(&self) -> Option<WidgetHandle> {
         self.second
     }
@@ -297,21 +314,25 @@ impl SplitPanel {
     }
 
     /// Returns the computed rectangle for the first pane.
+    #[must_use]
     pub fn first_rect(&self) -> Rect {
         self.first_rect
     }
 
     /// Returns the computed rectangle for the second pane.
+    #[must_use]
     pub fn second_rect(&self) -> Rect {
         self.second_rect
     }
 
     /// Returns the computed rectangle for the splitter.
+    #[must_use]
     pub fn splitter_rect(&self) -> Rect {
         self.splitter_rect
     }
 
     /// Returns whether the splitter is currently being dragged.
+    #[must_use]
     pub fn is_dragging(&self) -> bool {
         self.dragging
     }

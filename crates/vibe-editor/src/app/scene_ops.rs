@@ -15,7 +15,7 @@ use crate::panels::LogLevel;
 use super::EditorApp;
 
 impl EditorApp {
-    /// Creates a new empty scene using SceneManager.
+    /// Creates a new empty scene using `SceneManager`.
     ///
     /// The scene is added to the tab bar and becomes active.
     pub(super) fn new_scene(&mut self) {
@@ -23,8 +23,8 @@ impl EditorApp {
         let scene = self.scene_manager.new_scene();
         let name = scene.display_name().to_string();
 
-        log::info!("Created new scene: {}", name);
-        self.log_to_console(LogLevel::Info, &format!("Created new scene: {}", name));
+        log::info!("Created new scene: {name}");
+        self.log_to_console(LogLevel::Info, &format!("Created new scene: {name}"));
 
         // Sync hierarchy tree with new scene
         self.sync_hierarchy_tree();
@@ -32,7 +32,7 @@ impl EditorApp {
         self.update_window_title();
     }
 
-    /// Opens a scene from a file path using SceneManager.
+    /// Opens a scene from a file path using `SceneManager`.
     ///
     /// If the scene is already open, it becomes active.
     /// Otherwise, a new tab is created for the scene.
@@ -44,8 +44,8 @@ impl EditorApp {
                 let name = scene.display_name().to_string();
                 let path_str = path.to_string_lossy();
 
-                let msg = format!("Opened scene: {} ({})", name, path_str);
-                log::info!("{}", msg);
+                let msg = format!("Opened scene: {name} ({path_str})");
+                log::info!("{msg}");
                 self.log_to_console(LogLevel::Info, &msg);
 
                 // Sync hierarchy tree with new scene
@@ -56,8 +56,8 @@ impl EditorApp {
                 self.update_window_title();
             }
             Err(e) => {
-                let msg = format!("Failed to open scene: {}", e);
-                log::error!("{}", msg);
+                let msg = format!("Failed to open scene: {e}");
+                log::error!("{msg}");
                 self.log_to_console(LogLevel::Error, &msg);
             }
         }
@@ -115,8 +115,8 @@ impl EditorApp {
                         .map(|p| p.to_string_lossy().to_string())
                         .unwrap_or_default();
                     let name = scene.display_name().to_string();
-                    let msg = format!("Saved scene: {}", name);
-                    log::info!("{}", msg);
+                    let msg = format!("Saved scene: {name}");
+                    log::info!("{msg}");
                     self.log_to_console(LogLevel::Info, &msg);
                     // Track recent file
                     self.add_to_recent_files(&path);
@@ -126,14 +126,14 @@ impl EditorApp {
                     self.last_autosave_time = Some(Instant::now());
                     // Also save the asset registry cache
                     if let Err(e) = self.save_asset_registry() {
-                        log::warn!("Failed to save asset registry: {}", e);
+                        log::warn!("Failed to save asset registry: {e}");
                     }
                     // Refresh asset browser to show the saved scene
                     self.refresh_asset_browser();
                 }
                 Err(e) => {
-                    let msg = format!("Failed to save scene: {}", e);
-                    log::error!("{}", msg);
+                    let msg = format!("Failed to save scene: {e}");
+                    log::error!("{msg}");
                     self.log_to_console(LogLevel::Error, &msg);
                 }
             }
@@ -151,11 +151,10 @@ impl EditorApp {
         }
 
         // Get default filename from active scene
-        let default_name = self
-            .scene_manager
-            .active_scene()
-            .map(|s| format!("{}.scene.json", s.display_name()))
-            .unwrap_or_else(|| "untitled.scene.json".to_string());
+        let default_name = self.scene_manager.active_scene().map_or_else(
+            || "untitled.scene.json".to_string(),
+            |s| format!("{}.scene.json", s.display_name()),
+        );
 
         // Get default directory from project (Content/Scenes)
         let default_dir = self.current_project.as_ref().map(|p| {
@@ -163,7 +162,7 @@ impl EditorApp {
             // Create directory if it doesn't exist
             if !scenes_dir.exists() {
                 if let Err(e) = std::fs::create_dir_all(&scenes_dir) {
-                    log::warn!("Failed to create Scenes directory: {}", e);
+                    log::warn!("Failed to create Scenes directory: {e}");
                 }
             }
             scenes_dir
@@ -186,21 +185,21 @@ impl EditorApp {
                 match scene.save_as(&path) {
                     Ok(()) => {
                         let name = scene.display_name().to_string();
-                        let msg = format!("Saved scene: {} ({})", name, path_str);
-                        log::info!("{}", msg);
+                        let msg = format!("Saved scene: {name} ({path_str})");
+                        log::info!("{msg}");
                         self.log_to_console(LogLevel::Info, &msg);
                         self.add_to_recent_files(&path_str);
                         self.update_window_title();
                         self.last_autosave_time = Some(Instant::now());
                         if let Err(e) = self.save_asset_registry() {
-                            log::warn!("Failed to save asset registry: {}", e);
+                            log::warn!("Failed to save asset registry: {e}");
                         }
                         // Refresh asset browser to show the saved scene
                         self.refresh_asset_browser();
                     }
                     Err(e) => {
-                        let msg = format!("Failed to save scene: {}", e);
-                        log::error!("{}", msg);
+                        let msg = format!("Failed to save scene: {e}");
+                        log::error!("{msg}");
                         self.log_to_console(LogLevel::Error, &msg);
                     }
                 }
@@ -225,8 +224,7 @@ impl EditorApp {
         let (is_dirty, has_path) = self
             .scene_manager
             .active_scene()
-            .map(|s| (s.is_dirty(), s.path().is_some()))
-            .unwrap_or((false, false));
+            .map_or((false, false), |s| (s.is_dirty(), s.path().is_some()));
 
         if !is_dirty || !has_path {
             return;
@@ -251,13 +249,13 @@ impl EditorApp {
                             .map(|p| p.to_string_lossy().to_string())
                             .unwrap_or_default();
                         self.last_autosave_time = Some(now);
-                        log::info!("Autosaved scene: {}", path);
-                        self.log_to_console(LogLevel::Info, &format!("Autosaved: {}", path));
+                        log::info!("Autosaved scene: {path}");
+                        self.log_to_console(LogLevel::Info, &format!("Autosaved: {path}"));
                         self.update_window_title();
                     }
                     Err(e) => {
-                        log::error!("Autosave failed: {}", e);
-                        self.log_to_console(LogLevel::Error, &format!("Autosave failed: {}", e));
+                        log::error!("Autosave failed: {e}");
+                        self.log_to_console(LogLevel::Error, &format!("Autosave failed: {e}"));
                     }
                 }
             }
@@ -285,14 +283,13 @@ impl EditorApp {
             let entity_name = self
                 .active_scene()
                 .and_then(|s| s.get_entity(entity_id))
-                .map(|e| e.name.clone())
-                .unwrap_or_else(|| "Unknown".to_string());
+                .map_or_else(|| "Unknown".to_string(), |e| e.name.clone());
 
             // Create and execute the delete command
             let command = Box::new(DeleteEntityCommand::new(entity_id, &entity_name));
             if self.execute_command(command) {
                 deleted_count += 1;
-                log::info!("Deleted entity '{}' ({})", entity_name, entity_id);
+                log::info!("Deleted entity '{entity_name}' ({entity_id})");
             }
         }
 
@@ -304,7 +301,7 @@ impl EditorApp {
             self.sync_inspector_panel();
 
             if count > 1 {
-                log::info!("Deleted {} entities", deleted_count);
+                log::info!("Deleted {deleted_count} entities");
             }
         }
     }
@@ -326,7 +323,7 @@ impl EditorApp {
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
-            log::info!("Created entity '{}'", name);
+            log::info!("Created entity '{name}'");
         } else {
             log::error!("Failed to execute create entity command");
         }
@@ -349,7 +346,7 @@ impl EditorApp {
         if self.execute_command(command) {
             // Sync UI
             self.sync_hierarchy_tree();
-            log::info!("Renamed entity '{}' to '{}'", old_name, new_name);
+            log::info!("Renamed entity '{old_name}' to '{new_name}'");
         }
     }
 

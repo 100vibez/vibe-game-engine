@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn test_handle_debug() {
         let handle: TextureHandle = TextureHandle::new(42, 7);
-        let debug_str = format!("{:?}", handle);
+        let debug_str = format!("{handle:?}");
         assert!(debug_str.contains("42"));
         assert!(debug_str.contains("7"));
     }

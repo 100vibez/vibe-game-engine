@@ -14,10 +14,10 @@ pub mod texture_formats {
     use wgpu::TextureFormat;
 
     /// HDR color texture format (history and output).
-    /// Rgba16Float is widely supported for both storage and render attachment.
+    /// `Rgba16Float` is widely supported for both storage and render attachment.
     pub const COLOR_HDR: TextureFormat = TextureFormat::Rgba16Float;
 
-    /// Linear depth texture format (R32Float for precision).
+    /// Linear depth texture format (`R32Float` for precision).
     /// Used as render attachment, read as sampled texture.
     pub const DEPTH_LINEAR: TextureFormat = TextureFormat::R32Float;
 
@@ -26,12 +26,12 @@ pub mod texture_formats {
     pub const NORMAL: TextureFormat = TextureFormat::Rgba16Float;
 
     /// Motion vectors format (2D UV-space motion).
-    /// Written as render attachment in GBuffer pass, read as sampled texture in TAA.
-    /// Rg16Float is fine here since we don't need storage binding for motion vectors.
+    /// Written as render attachment in `GBuffer` pass, read as sampled texture in TAA.
+    /// `Rg16Float` is fine here since we don't need storage binding for motion vectors.
     pub const MOTION: TextureFormat = TextureFormat::Rg16Float;
 
     /// Moments texture format (E[Y], E[Y^2] for variance tracking).
-    /// Uses Rgba16Float for guaranteed storage texture compatibility.
+    /// Uses `Rgba16Float` for guaranteed storage texture compatibility.
     /// Stores moments in .xy channels, .zw unused.
     pub const MOMENTS: TextureFormat = TextureFormat::Rgba16Float;
 
@@ -52,6 +52,7 @@ pub mod texture_formats {
     /// }
     /// ```
     #[inline]
+    #[must_use]
     pub fn supports_storage_write(device: &wgpu::Device, format: TextureFormat) -> bool {
         let features = device.features();
         let format_features = format.guaranteed_format_features(features);
@@ -66,7 +67,7 @@ use crate::hdr_target::HDR_TEXTURE_FORMAT;
 /// Creates a history texture for TAA accumulation.
 pub fn create_history_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(&format!("TAA History Texture {}", index)),
+        label: Some(&format!("TAA History Texture {index}")),
         size: wgpu::Extent3d {
             width,
             height,
@@ -103,12 +104,12 @@ pub fn create_motion_texture(device: &Device, width: u32, height: u32) -> Textur
     })
 }
 
-/// Creates a linear depth texture (R32Float).
+/// Creates a linear depth texture (`R32Float`).
 ///
 /// Used for depth-based disocclusion detection in AAA-style TAA.
 pub fn create_depth_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(&format!("TAA Linear Depth Texture {}", index)),
+        label: Some(&format!("TAA Linear Depth Texture {index}")),
         size: wgpu::Extent3d {
             width,
             height,
@@ -125,12 +126,12 @@ pub fn create_depth_texture(device: &Device, width: u32, height: u32, index: usi
     })
 }
 
-/// Creates a normal texture (Rgba16Float).
+/// Creates a normal texture (`Rgba16Float`).
 ///
 /// Stores view-space normals xyz in [-1,1] for disocclusion detection.
 pub fn create_normal_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(&format!("TAA Normal Texture {}", index)),
+        label: Some(&format!("TAA Normal Texture {index}")),
         size: wgpu::Extent3d {
             width,
             height,
@@ -147,12 +148,12 @@ pub fn create_normal_texture(device: &Device, width: u32, height: u32, index: us
     })
 }
 
-/// Creates a moments texture (Rgba16Float for storage compatibility).
+/// Creates a moments texture (`Rgba16Float` for storage compatibility).
 ///
 /// Stores temporal moments (E[Y], E[Y^2]) in .xy for variance-guided clamping.
 pub fn create_moments_texture(device: &Device, width: u32, height: u32, index: usize) -> Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(&format!("TAA Moments Texture {}", index)),
+        label: Some(&format!("TAA Moments Texture {index}")),
         size: wgpu::Extent3d {
             width,
             height,
@@ -170,7 +171,7 @@ pub fn create_moments_texture(device: &Device, width: u32, height: u32, index: u
     })
 }
 
-/// Creates a reactive mask texture (R8Unorm).
+/// Creates a reactive mask texture (`R8Unorm`).
 ///
 /// Used to mark pixels that should bypass TAA (particles, transparents).
 pub fn create_reactive_texture(device: &Device, width: u32, height: u32) -> Texture {
@@ -242,7 +243,7 @@ pub fn clear_motion_texture(queue: &Queue, texture: &Texture, width: u32, height
     clear_texture_rg16(queue, texture, width, height);
 }
 
-/// Clears a texture with Rg16Float or similar 4-byte-per-pixel format to zero.
+/// Clears a texture with `Rg16Float` or similar 4-byte-per-pixel format to zero.
 pub fn clear_texture_rg16(queue: &Queue, texture: &Texture, width: u32, height: u32) {
     let bytes_per_pixel = 4u32;
     let row_bytes = width * bytes_per_pixel;
@@ -273,7 +274,7 @@ pub fn clear_texture_rg16(queue: &Queue, texture: &Texture, width: u32, height: 
     );
 }
 
-/// Clears a texture with R32Float format to zero.
+/// Clears a texture with `R32Float` format to zero.
 pub fn clear_texture_r32(queue: &Queue, texture: &Texture, width: u32, height: u32) {
     let bytes_per_pixel = 4u32; // R32Float = 4 bytes
     let row_bytes = width * bytes_per_pixel;
@@ -303,7 +304,7 @@ pub fn clear_texture_r32(queue: &Queue, texture: &Texture, width: u32, height: u
     );
 }
 
-/// Clears a texture with Rgba16Float format to zero.
+/// Clears a texture with `Rgba16Float` format to zero.
 pub fn clear_texture_rgba16(queue: &Queue, texture: &Texture, width: u32, height: u32) {
     let bytes_per_pixel = 8u32; // Rgba16Float = 8 bytes
     let row_bytes = width * bytes_per_pixel;
@@ -333,7 +334,7 @@ pub fn clear_texture_rgba16(queue: &Queue, texture: &Texture, width: u32, height
     );
 }
 
-/// Clears a texture with R8Unorm format to zero.
+/// Clears a texture with `R8Unorm` format to zero.
 pub fn clear_texture_r8(queue: &Queue, texture: &Texture, width: u32, height: u32) {
     let bytes_per_pixel = 1u32; // R8Unorm = 1 byte
     let row_bytes = width * bytes_per_pixel;

@@ -17,6 +17,7 @@ pub struct EntityIdMap {
 
 impl EntityIdMap {
     /// Creates a new empty entity ID map.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -28,11 +29,13 @@ impl EntityIdMap {
     }
 
     /// Gets the Entity for a UUID.
+    #[must_use]
     pub fn get_entity(&self, id: Uuid) -> Option<Entity> {
         self.id_to_entity.get(&id).copied()
     }
 
     /// Gets the UUID for an Entity.
+    #[must_use]
     pub fn get_id(&self, entity: Entity) -> Option<Uuid> {
         self.entity_to_id.get(&entity).copied()
     }
@@ -64,11 +67,13 @@ impl EntityIdMap {
     }
 
     /// Returns the number of mappings.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.id_to_entity.len()
     }
 
     /// Returns true if there are no mappings.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.id_to_entity.is_empty()
     }
@@ -143,12 +148,12 @@ impl SceneSpawner {
     /// Spawns components from component data onto an entity.
     fn spawn_components(entity: &mut EntityWorldMut, components: &HashMap<String, ComponentData>) {
         use vibe_renderer::{
-            AmbientLight, Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
+            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
         };
 
         log::debug!("Spawning {} components", components.len());
         for (name, data) in components {
-            log::debug!("  Processing component: {}", name);
+            log::debug!("  Processing component: {name}");
             match name.as_str() {
                 "Camera" => match data.to_value::<Camera>() {
                     Ok(camera) => {
@@ -156,7 +161,7 @@ impl SceneSpawner {
                         entity.insert(camera);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize Camera component: {:?}", e);
+                        log::warn!("Failed to deserialize Camera component: {e:?}");
                     }
                 },
                 "Material" => match data.to_value::<Material>() {
@@ -168,7 +173,7 @@ impl SceneSpawner {
                         entity.insert(material);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize Material component: {:?}", e);
+                        log::warn!("Failed to deserialize Material component: {e:?}");
                     }
                 },
                 "Mesh" => match data.to_value::<Mesh>() {
@@ -177,7 +182,7 @@ impl SceneSpawner {
                         entity.insert(mesh);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize Mesh component: {:?}", e);
+                        log::warn!("Failed to deserialize Mesh component: {e:?}");
                     }
                 },
                 "DirectionalLight" => match data.to_value::<DirectionalLight>() {
@@ -190,7 +195,7 @@ impl SceneSpawner {
                         entity.insert(light);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize DirectionalLight component: {:?}", e);
+                        log::warn!("Failed to deserialize DirectionalLight component: {e:?}");
                     }
                 },
                 "AmbientLight" => {
@@ -213,7 +218,7 @@ impl SceneSpawner {
                         entity.insert(light);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize PointLight component: {:?}", e);
+                        log::warn!("Failed to deserialize PointLight component: {e:?}");
                     }
                 },
                 "SpotLight" => match data.to_value::<SpotLight>() {
@@ -222,7 +227,7 @@ impl SceneSpawner {
                         entity.insert(light);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize SpotLight component: {:?}", e);
+                        log::warn!("Failed to deserialize SpotLight component: {e:?}");
                     }
                 },
                 "Skybox" => match data.to_value::<Skybox>() {
@@ -231,11 +236,11 @@ impl SceneSpawner {
                         entity.insert(skybox);
                     }
                     Err(e) => {
-                        log::warn!("Failed to deserialize Skybox component: {:?}", e);
+                        log::warn!("Failed to deserialize Skybox component: {e:?}");
                     }
                 },
                 _ => {
-                    log::debug!("Unknown component type: {}", name);
+                    log::debug!("Unknown component type: {name}");
                 }
             }
         }
@@ -243,7 +248,7 @@ impl SceneSpawner {
 
     /// Despawns all entities that were spawned from a scene.
     pub fn despawn(world: &mut World, id_map: &EntityIdMap) {
-        for (_, entity) in &id_map.id_to_entity {
+        for entity in id_map.id_to_entity.values() {
             if world.get_entity(*entity).is_ok() {
                 world.despawn(*entity);
             }

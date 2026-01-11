@@ -196,16 +196,19 @@ impl EditorApp {
     }
 
     /// Returns the currently loaded project, if any.
+    #[allow(dead_code)] // Public API for accessing project state
     pub fn current_project(&self) -> Option<&ProjectState> {
         self.current_project.as_ref()
     }
 
     /// Returns the project name, or None if no project is loaded.
+    #[allow(dead_code)] // Public API for accessing project name
     pub fn project_name(&self) -> Option<&str> {
         self.current_project.as_ref().map(ProjectState::name)
     }
 
     /// Checks if a project is currently loaded.
+    #[allow(dead_code)] // Public API for checking project state
     pub fn has_project(&self) -> bool {
         self.current_project.is_some()
     }
@@ -215,6 +218,7 @@ impl EditorApp {
     /// This is determined by:
     /// 1. No project path passed via command line
     /// 2. Auto-load last project is disabled OR no last project exists
+    #[allow(dead_code)] // Public API for startup behavior queries
     pub fn should_show_project_browser_on_startup(&self) -> bool {
         self.show_project_browser_on_startup
     }
@@ -246,6 +250,7 @@ impl EditorApp {
     }
 
     /// Returns true if the project browser dialog is currently visible.
+    #[allow(dead_code)] // Public API for querying dialog state
     pub fn is_project_browser_visible(&self) -> bool {
         self.project_browser.is_visible()
     }
@@ -298,7 +303,7 @@ impl EditorApp {
     ///
     /// If a cached registry exists at `.vibe/AssetDb/registry.bin`, it loads that and then
     /// re-scans for any changes. Otherwise, it performs a full scan of all content directories.
-    /// Each asset gets a GUID via VMeta sidecar files (created if missing).
+    /// Each asset gets a GUID via `VMeta` sidecar files (created if missing).
     pub(crate) fn initialize_asset_registry(&mut self) {
         let Some(project) = &self.current_project else {
             log::debug!("No project loaded, skipping registry initialization");
@@ -387,13 +392,13 @@ impl EditorApp {
         if let Some(parent) = cache_path.parent() {
             if !parent.exists() {
                 std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("Failed to create cache directory: {}", e))?;
+                    .map_err(|e| format!("Failed to create cache directory: {e}"))?;
             }
         }
 
         registry
             .save_binary(&cache_path)
-            .map_err(|e| format!("Failed to save registry: {}", e))?;
+            .map_err(|e| format!("Failed to save registry: {e}"))?;
 
         log::info!(
             "Saved {} assets to registry cache at {}",
@@ -405,11 +410,13 @@ impl EditorApp {
     }
 
     /// Returns a reference to the asset registry, if loaded.
+    #[allow(dead_code)] // Public API for accessing asset registry
     pub fn asset_registry(&self) -> Option<&AssetRegistry> {
         self.asset_registry.as_ref()
     }
 
     /// Returns a mutable reference to the asset registry, if loaded.
+    #[allow(dead_code)] // Public API for modifying asset registry
     pub fn asset_registry_mut(&mut self) -> Option<&mut AssetRegistry> {
         self.asset_registry.as_mut()
     }
@@ -429,7 +436,7 @@ impl EditorApp {
         };
 
         let project_name = project.name().to_string();
-        log::info!("Saving project: {}", project_name);
+        log::info!("Saving project: {project_name}");
 
         let mut saved_count = 0;
         let mut unsaved_count = 0;
@@ -449,15 +456,15 @@ impl EditorApp {
                     match open_scene.save() {
                         Ok(()) => {
                             let name = open_scene.display_name().to_string();
-                            log::info!("Saved scene: {}", name);
+                            log::info!("Saved scene: {name}");
                             saved_count += 1;
                         }
                         Err(e) => {
                             let name = open_scene.display_name().to_string();
-                            log::error!("Failed to save scene {}: {}", name, e);
+                            log::error!("Failed to save scene {name}: {e}");
                             self.log_to_console(
                                 LogLevel::Error,
-                                &format!("Failed to save scene {}: {}", name, e),
+                                &format!("Failed to save scene {name}: {e}"),
                             );
                         }
                     }
@@ -478,10 +485,10 @@ impl EditorApp {
                     log::info!("Saved project descriptor: {}", toml_path.display());
                 }
                 Err(e) => {
-                    log::error!("Failed to save project descriptor: {}", e);
+                    log::error!("Failed to save project descriptor: {e}");
                     self.log_to_console(
                         LogLevel::Error,
-                        &format!("Failed to save project settings: {}", e),
+                        &format!("Failed to save project settings: {e}"),
                     );
                 }
             }
@@ -489,7 +496,7 @@ impl EditorApp {
 
         // Save asset registry
         if let Err(e) = self.save_asset_registry() {
-            log::warn!("Failed to save asset registry: {}", e);
+            log::warn!("Failed to save asset registry: {e}");
         }
 
         // Update window title (clears dirty indicators)
@@ -506,7 +513,7 @@ impl EditorApp {
         if unsaved_count > 0 {
             msg.push_str(&format!(", {} scenes need Save As", unsaved_count));
         }
-        log::info!("{}", msg);
+        log::info!("{msg}");
         self.log_to_console(LogLevel::Info, &msg);
     }
 }

@@ -58,6 +58,7 @@ impl Default for PhysicsConfig {
 
 impl PhysicsConfig {
     /// Creates a new physics config with default settings.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -71,24 +72,28 @@ impl PhysicsConfig {
 
     /// Sets the gravity vector.
     #[cfg(feature = "3d")]
+    #[must_use]
     pub fn with_gravity(mut self, gravity: Vec3) -> Self {
         self.gravity = gravity;
         self
     }
 
     /// Sets the timestep mode.
+    #[must_use]
     pub fn with_timestep(mut self, timestep: PhysicsTimestep) -> Self {
         self.timestep = timestep;
         self
     }
 
     /// Sets the number of solver iterations.
+    #[must_use]
     pub fn with_solver_iterations(mut self, iterations: u32) -> Self {
         self.solver_iterations = iterations;
         self
     }
 
     /// Returns the fixed timestep value, or a default if using variable timestep.
+    #[must_use]
     pub fn dt(&self) -> f32 {
         match self.timestep {
             PhysicsTimestep::Fixed(dt) => dt,

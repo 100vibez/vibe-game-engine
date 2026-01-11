@@ -61,6 +61,7 @@ impl ConfirmSaveDialog {
     }
 
     /// Hides the dialog.
+    #[allow(dead_code)] // Public API for programmatic dialog control
     pub fn hide(&mut self) {
         self.dialog.hide();
     }

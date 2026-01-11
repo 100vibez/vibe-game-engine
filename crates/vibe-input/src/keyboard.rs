@@ -107,6 +107,7 @@ pub struct Keyboard {
 
 impl Keyboard {
     /// Creates a new keyboard input tracker.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             key_states: HashMap::new(),
@@ -114,27 +115,25 @@ impl Keyboard {
     }
 
     /// Returns true if the specified key is currently pressed.
+    #[must_use]
     pub fn pressed(&self, key: KeyCode) -> bool {
-        self.key_states
-            .get(&key)
-            .map(|state| state.pressed)
-            .unwrap_or(false)
+        self.key_states.get(&key).is_some_and(|state| state.pressed)
     }
 
     /// Returns true if the specified key was just pressed this frame.
+    #[must_use]
     pub fn just_pressed(&self, key: KeyCode) -> bool {
         self.key_states
             .get(&key)
-            .map(|state| state.just_pressed)
-            .unwrap_or(false)
+            .is_some_and(|state| state.just_pressed)
     }
 
     /// Returns true if the specified key was just released this frame.
+    #[must_use]
     pub fn just_released(&self, key: KeyCode) -> bool {
         self.key_states
             .get(&key)
-            .map(|state| state.just_released)
-            .unwrap_or(false)
+            .is_some_and(|state| state.just_released)
     }
 
     /// Processes a key event from the windowing system.
@@ -144,7 +143,7 @@ impl Keyboard {
     /// * `key` - The key code that was pressed or released
     /// * `pressed` - True if the key was pressed, false if released
     pub fn process_key_event(&mut self, key: KeyCode, pressed: bool) {
-        let state = self.key_states.entry(key).or_insert_with(KeyState::default);
+        let state = self.key_states.entry(key).or_default();
 
         if pressed && !state.pressed {
             // Key was just pressed
@@ -159,7 +158,7 @@ impl Keyboard {
         }
     }
 
-    /// Clears the just_pressed and just_released states for all keys.
+    /// Clears the `just_pressed` and `just_released` states for all keys.
     ///
     /// This should be called at the end of each frame to reset the
     /// single-frame state flags.
@@ -171,7 +170,7 @@ impl Keyboard {
     }
 }
 
-/// Conversion from winit's KeyCode to our KeyCode.
+/// Conversion from winit's `KeyCode` to our `KeyCode`.
 impl From<winit::keyboard::KeyCode> for KeyCode {
     fn from(key: winit::keyboard::KeyCode) -> Self {
         match key {

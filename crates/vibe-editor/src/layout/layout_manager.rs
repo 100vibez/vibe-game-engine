@@ -22,6 +22,7 @@ pub struct LayoutManager {
 
 impl LayoutManager {
     /// Creates a new layout manager with the default layout.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             current: default_layout(),
@@ -32,6 +33,7 @@ impl LayoutManager {
     }
 
     /// Creates a layout manager with a specific preset.
+    #[must_use]
     pub fn with_preset(preset: LayoutPreset) -> Self {
         Self {
             current: preset.create_layout(),
@@ -42,6 +44,7 @@ impl LayoutManager {
     }
 
     /// Creates a layout manager with a custom layout.
+    #[must_use]
     pub fn with_layout(layout: DockLayout) -> Self {
         Self {
             current: layout,
@@ -52,6 +55,7 @@ impl LayoutManager {
     }
 
     /// Returns a reference to the current layout.
+    #[must_use]
     pub fn current_layout(&self) -> &DockLayout {
         &self.current
     }
@@ -63,16 +67,19 @@ impl LayoutManager {
     }
 
     /// Returns the panel registry.
+    #[must_use]
     pub fn registry(&self) -> &PanelRegistry {
         &self.registry
     }
 
     /// Returns whether the layout has been modified.
+    #[must_use]
     pub fn is_modified(&self) -> bool {
         self.modified
     }
 
     /// Returns the current preset, if any.
+    #[must_use]
     pub fn current_preset(&self) -> Option<LayoutPreset> {
         if self.modified {
             None
@@ -111,6 +118,7 @@ impl LayoutManager {
     }
 
     /// Returns the title for a panel ID.
+    #[must_use]
     pub fn panel_title<'a>(&'a self, id: &'a str) -> &'a str {
         self.registry.title(id)
     }

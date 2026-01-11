@@ -43,7 +43,7 @@ pub const PBR_INDIRECT_SHADER: &str = include_str!("../shaders/pbr_indirect.wgsl
 /// - Group 4: Material textures (fallback textures)
 /// - Group 5: IBL textures
 /// - Group 6: Fog uniform buffer
-/// - Group 7: GPU Scene storage buffers (objects, metadata, materials, visible_indices)
+/// - Group 7: GPU Scene storage buffers (objects, metadata, materials, `visible_indices`)
 ///
 /// # Example
 ///
@@ -105,6 +105,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A configured PBR indirect pipeline ready for GPU-driven rendering.
+    #[must_use]
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
@@ -188,7 +189,7 @@ impl PbrIndirectPipeline {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
                 buffers: &[Vertex::desc()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(FragmentState {
                 module: &shader_module,
@@ -198,7 +199,7 @@ impl PbrIndirectPipeline {
                     blend: Some(wgpu::BlendState::REPLACE),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -239,9 +240,9 @@ impl PbrIndirectPipeline {
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
-    /// * `object_data_buffer` - Buffer containing ObjectData (transforms)
-    /// * `object_metadata_buffer` - Buffer containing ObjectMetadata
-    /// * `material_buffer` - Buffer containing MaterialData
+    /// * `object_data_buffer` - Buffer containing `ObjectData` (transforms)
+    /// * `object_metadata_buffer` - Buffer containing `ObjectMetadata`
+    /// * `material_buffer` - Buffer containing `MaterialData`
     /// * `visible_indices_buffer` - Buffer containing visible object indices from culling
     ///
     /// # Returns
@@ -259,6 +260,7 @@ impl PbrIndirectPipeline {
     ///     &culling_pipeline.visible_indices_buffer(),
     /// );
     /// ```
+    #[must_use]
     pub fn create_scene_bind_group(
         &self,
         device: &Device,
@@ -287,6 +289,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 0 during rendering.
+    #[must_use]
     pub fn create_camera_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         bindings::create_camera_bind_group(
             device,
@@ -306,6 +309,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 1 during rendering.
+    #[must_use]
     pub fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         bindings::create_lighting_bind_group(
             device,
@@ -327,6 +331,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// An empty bind group for group 2.
+    #[must_use]
     pub fn create_empty_model_bind_group(&self, device: &Device) -> BindGroup {
         bindings::create_empty_bind_group(
             device,
@@ -350,6 +355,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 3 during rendering.
+    #[must_use]
     pub fn create_shadow_bind_group(
         &self,
         device: &Device,
@@ -386,6 +392,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 4 during rendering.
+    #[must_use]
     pub fn create_material_texture_bind_group(
         &self,
         device: &Device,
@@ -415,6 +422,7 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 6 during rendering.
+    #[must_use]
     pub fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         bindings::create_fog_bind_group(
             device,
@@ -428,6 +436,7 @@ impl PbrIndirectPipeline {
     ///
     /// This can be used to create IBL bind groups compatible with this pipeline.
     #[inline]
+    #[must_use]
     pub fn ibl_bind_group_layout(&self) -> &BindGroupLayout {
         &self.ibl_bind_group_layout
     }
@@ -436,6 +445,7 @@ impl PbrIndirectPipeline {
     ///
     /// This can be used to create scene bind groups compatible with this pipeline.
     #[inline]
+    #[must_use]
     pub fn scene_bind_group_layout(&self) -> &BindGroupLayout {
         &self.scene_bind_group_layout
     }

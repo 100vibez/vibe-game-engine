@@ -101,12 +101,14 @@ impl Color {
 
     /// Creates a new color with the given RGB values and alpha of 1.0.
     #[inline]
+    #[must_use]
     pub const fn rgb(r: f32, g: f32, b: f32) -> Self {
         Self { r, g, b, a: 1.0 }
     }
 
     /// Creates a new color with the given RGBA values.
     #[inline]
+    #[must_use]
     pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self { r, g, b, a }
     }
@@ -122,6 +124,7 @@ impl Color {
     /// let translucent_blue = Color::hex(0x0000FF80); // 50% transparent blue
     /// ```
     #[inline]
+    #[must_use]
     pub fn hex(hex: u32) -> Self {
         Self::rgba(
             ((hex >> 24) & 0xFF) as f32 / 255.0,
@@ -133,35 +136,45 @@ impl Color {
 
     /// Creates a color from RGB bytes (0-255) with alpha of 255.
     #[inline]
+    #[must_use]
     pub fn rgb_u8(r: u8, g: u8, b: u8) -> Self {
-        Self::rgba(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
+        Self::rgba(
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+            1.0,
+        )
     }
 
     /// Creates a color from RGBA bytes (0-255).
     #[inline]
+    #[must_use]
     pub fn rgba_u8(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self::rgba(
-            r as f32 / 255.0,
-            g as f32 / 255.0,
-            b as f32 / 255.0,
-            a as f32 / 255.0,
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+            f32::from(a) / 255.0,
         )
     }
 
     /// Creates a grayscale color with the given intensity.
     #[inline]
+    #[must_use]
     pub const fn grayscale(intensity: f32) -> Self {
         Self::rgb(intensity, intensity, intensity)
     }
 
     /// Returns the color with a new alpha value.
     #[inline]
+    #[must_use]
     pub const fn with_alpha(self, alpha: f32) -> Self {
         Self::rgba(self.r, self.g, self.b, alpha)
     }
 
     /// Linearly interpolates between two colors.
     #[inline]
+    #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         Self::rgba(
             self.r + (other.r - self.r) * t,
@@ -173,12 +186,14 @@ impl Color {
 
     /// Converts to an array [r, g, b, a].
     #[inline]
+    #[must_use]
     pub const fn to_array(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
 
     /// Converts to an RGB array [r, g, b].
     #[inline]
+    #[must_use]
     pub const fn to_rgb_array(self) -> [f32; 3] {
         [self.r, self.g, self.b]
     }

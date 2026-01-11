@@ -8,7 +8,7 @@ use crate::widgets::dialog::{Dialog, DialogResult};
 
 /// Manages dialog lifecycle and ensures modal behavior.
 ///
-/// The DialogManager maintains a stack of active dialogs, supporting nested dialogs.
+/// The `DialogManager` maintains a stack of active dialogs, supporting nested dialogs.
 /// When a dialog is open, it intercepts all events to ensure modal behavior.
 ///
 /// # Example
@@ -47,6 +47,7 @@ pub struct DialogManager {
 
 impl DialogManager {
     /// Creates a new dialog manager.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             dialog_stack: Vec::new(),
@@ -101,16 +102,19 @@ impl DialogManager {
     }
 
     /// Returns the currently active dialog handle.
+    #[must_use]
     pub fn active_dialog(&self) -> Option<WidgetHandle> {
         self.dialog_stack.last().copied()
     }
 
     /// Returns true if any dialog is open.
+    #[must_use]
     pub fn has_active_dialog(&self) -> bool {
         !self.dialog_stack.is_empty()
     }
 
     /// Returns the number of open dialogs.
+    #[must_use]
     pub fn dialog_count(&self) -> usize {
         self.dialog_stack.len()
     }
@@ -165,6 +169,7 @@ impl DialogManager {
     }
 
     /// Checks if a specific dialog has a result ready.
+    #[must_use]
     pub fn has_result(&self, handle: WidgetHandle, ui: &UiContext) -> bool {
         if let Some(dialog) = ui.get::<Dialog>(handle) {
             *dialog.result() != DialogResult::Pending
@@ -174,6 +179,7 @@ impl DialogManager {
     }
 
     /// Gets the result of a specific dialog without taking it.
+    #[must_use]
     pub fn peek_result(&self, handle: WidgetHandle, ui: &UiContext) -> Option<DialogResult> {
         ui.get::<Dialog>(handle).map(|d| d.result().clone())
     }

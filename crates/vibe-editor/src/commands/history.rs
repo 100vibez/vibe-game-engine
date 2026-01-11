@@ -300,7 +300,7 @@ mod tests {
         let mut scene = SceneDocument::new("Test");
 
         for i in 0..5 {
-            let cmd = Box::new(CreateEntityCommand::new(format!("Entity{}", i)));
+            let cmd = Box::new(CreateEntityCommand::new(format!("Entity{i}")));
             history.execute(cmd, &mut scene);
         }
 

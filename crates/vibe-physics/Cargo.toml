@@ -21,3 +21,6 @@ serde.workspace = true
 # Physics backends (feature-gated)
 rapier2d = { workspace = true, optional = true }
 rapier3d = { workspace = true, optional = true }
+
+[lints]
+workspace = true

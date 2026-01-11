@@ -8,7 +8,7 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 /// Creates a camera bind group layout for PBR rendering.
 ///
 /// Layout: Group 0
-/// - Binding 0: Camera uniform buffer (view, projection, view_proj, camera_position)
+/// - Binding 0: Camera uniform buffer (view, projection, `view_proj`, `camera_position`)
 pub fn create_camera_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),

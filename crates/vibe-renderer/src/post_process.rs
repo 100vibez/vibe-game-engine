@@ -330,6 +330,7 @@ impl PostProcessPipeline {
     ///     wgpu::TextureFormat::Bgra8UnormSrgb,
     /// );
     /// ```
+    #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
@@ -396,6 +397,7 @@ impl PostProcessPipeline {
     /// * `height` - Initial height in pixels
     /// * `output_format` - The swapchain texture format
     /// * `settings` - Custom post-processing settings
+    #[must_use]
     pub fn with_settings(
         device: &Device,
         queue: &Queue,

@@ -82,7 +82,7 @@ impl ContextMenuState {
         self.position = position;
         self.kind = kind.clone();
         self.items = build_menu_items(&kind, !self.clipboard.is_empty());
-        log::debug!("Context menu opened at {:?} with kind {:?}", position, kind);
+        log::debug!("Context menu opened at {position:?} with kind {kind:?}");
     }
 
     /// Closes the context menu.
@@ -140,8 +140,9 @@ impl ContextMenuState {
     /// Sets the copied entity (legacy - copies single entity by ID).
     #[deprecated(note = "Use set_clipboard instead")]
     pub fn set_copied_entity(&mut self, _entity_id: Option<Uuid>) {
-        // This is now a no-op since we need EntityData, not just Uuid
-        // The actual copy is done in EditorApp::copy_selected_entities()
+        let _ = self; // Deprecated no-op method
+                      // This is now a no-op since we need EntityData, not just Uuid
+                      // The actual copy is done in EditorApp::copy_selected_entities()
     }
 
     /// Returns the copied entity (legacy - returns first copied entity ID).

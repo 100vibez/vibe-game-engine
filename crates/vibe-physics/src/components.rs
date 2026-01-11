@@ -254,7 +254,7 @@ mod dim2 {
 
 #[cfg(feature = "3d")]
 mod dim3 {
-    use super::*;
+    use super::{Component, Deserialize, Serialize, Vec3};
 
     /// 3D collider shapes.
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,6 +280,7 @@ mod dim3 {
 
     impl ColliderShape {
         /// Creates a box collider with the given half-extents.
+        #[must_use]
         pub fn cuboid(half_x: f32, half_y: f32, half_z: f32) -> Self {
             Self::Box {
                 half_extents: Vec3::new(half_x, half_y, half_z),
@@ -287,11 +288,13 @@ mod dim3 {
         }
 
         /// Creates a sphere collider.
+        #[must_use]
         pub fn sphere(radius: f32) -> Self {
             Self::Sphere { radius }
         }
 
         /// Creates a capsule collider.
+        #[must_use]
         pub fn capsule(half_height: f32, radius: f32) -> Self {
             Self::Capsule {
                 half_height,
@@ -300,6 +303,7 @@ mod dim3 {
         }
 
         /// Creates a cylinder collider.
+        #[must_use]
         pub fn cylinder(half_height: f32, radius: f32) -> Self {
             Self::Cylinder {
                 half_height,
@@ -337,6 +341,7 @@ mod dim3 {
 
     impl Collider {
         /// Creates a new collider with the given shape.
+        #[must_use]
         pub fn new(shape: ColliderShape) -> Self {
             Self {
                 shape,
@@ -345,44 +350,52 @@ mod dim3 {
         }
 
         /// Creates a box collider.
+        #[must_use]
         pub fn cuboid(half_x: f32, half_y: f32, half_z: f32) -> Self {
             Self::new(ColliderShape::cuboid(half_x, half_y, half_z))
         }
 
         /// Creates a sphere collider.
+        #[must_use]
         pub fn sphere(radius: f32) -> Self {
             Self::new(ColliderShape::sphere(radius))
         }
 
         /// Creates a capsule collider.
+        #[must_use]
         pub fn capsule(half_height: f32, radius: f32) -> Self {
             Self::new(ColliderShape::capsule(half_height, radius))
         }
 
         /// Creates a cylinder collider.
+        #[must_use]
         pub fn cylinder(half_height: f32, radius: f32) -> Self {
             Self::new(ColliderShape::cylinder(half_height, radius))
         }
 
         /// Sets this collider as a sensor.
+        #[must_use]
         pub fn sensor(mut self) -> Self {
             self.sensor = true;
             self
         }
 
         /// Sets the friction coefficient.
+        #[must_use]
         pub fn with_friction(mut self, friction: f32) -> Self {
             self.friction = friction;
             self
         }
 
         /// Sets the restitution (bounciness).
+        #[must_use]
         pub fn with_restitution(mut self, restitution: f32) -> Self {
             self.restitution = restitution;
             self
         }
 
         /// Sets the density.
+        #[must_use]
         pub fn with_density(mut self, density: f32) -> Self {
             self.density = density;
             self
@@ -400,11 +413,13 @@ mod dim3 {
 
     impl Velocity {
         /// Creates a new velocity.
+        #[must_use]
         pub fn new(linear: Vec3, angular: Vec3) -> Self {
             Self { linear, angular }
         }
 
         /// Creates a velocity with only linear component.
+        #[must_use]
         pub fn linear(linear: Vec3) -> Self {
             Self {
                 linear,
@@ -424,6 +439,7 @@ mod dim3 {
 
     impl ExternalForce {
         /// Creates a new external force.
+        #[must_use]
         pub fn new(force: Vec3, torque: Vec3) -> Self {
             Self { force, torque }
         }
@@ -440,6 +456,7 @@ mod dim3 {
 
     impl ExternalImpulse {
         /// Creates a new impulse.
+        #[must_use]
         pub fn new(impulse: Vec3, torque_impulse: Vec3) -> Self {
             Self {
                 impulse,
@@ -448,6 +465,7 @@ mod dim3 {
         }
 
         /// Creates an impulse with only linear component.
+        #[must_use]
         pub fn linear(impulse: Vec3) -> Self {
             Self {
                 impulse,
@@ -475,6 +493,7 @@ mod dim3 {
 
     impl LockedAxes {
         /// Lock all axes.
+        #[must_use]
         pub fn all() -> Self {
             Self {
                 translation_x: true,
@@ -487,6 +506,7 @@ mod dim3 {
         }
 
         /// Lock all rotation axes.
+        #[must_use]
         pub fn rotation_locked() -> Self {
             Self {
                 rotation_x: true,
@@ -532,6 +552,7 @@ impl Default for Damping {
 
 impl Damping {
     /// Creates new damping values.
+    #[must_use]
     pub fn new(linear: f32, angular: f32) -> Self {
         Self { linear, angular }
     }
@@ -557,6 +578,7 @@ impl Default for CollisionGroups {
 
 impl CollisionGroups {
     /// Creates collision groups with specific membership and filter.
+    #[must_use]
     pub fn new(memberships: u32, filters: u32) -> Self {
         Self {
             memberships,

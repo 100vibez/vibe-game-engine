@@ -32,3 +32,6 @@ tempfile = "3"
 [features]
 default = []
 mmap = ["dep:memmap2"]
+
+[lints]
+workspace = true

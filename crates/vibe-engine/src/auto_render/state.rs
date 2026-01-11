@@ -80,7 +80,7 @@ pub struct AutoRenderState {
     pub plane_mesh: GpuMesh,
     /// Texture cache: path -> (GPU texture, texture view)
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
-    /// Material bind group cache: (base_color_path, mr_path, normal_path) -> bind group
+    /// Material bind group cache: (`base_color_path`, `mr_path`, `normal_path`) -> bind group
     pub material_bind_group_cache:
         HashMap<(Option<String>, Option<String>, Option<String>), wgpu::BindGroup>,
     // Skybox resources
@@ -139,12 +139,12 @@ pub struct AutoRenderState {
     /// Empty model bind group for indirect rendering (group 2 is unused).
     pub indirect_empty_model_bind_group: Option<wgpu::BindGroup>,
 
-    /// Mapping from ECS Entity to GPU scene ObjectId.
+    /// Mapping from ECS Entity to GPU scene `ObjectId`.
     /// Used to track which entities have been added to the GPU scene.
     pub entity_to_object: HashMap<Entity, ObjectId>,
 
     /// Whether to use GPU-driven rendering path.
-    /// When true, render_frame() uses render_scene_indirect() instead of per-object draws.
+    /// When true, `render_frame()` uses `render_scene_indirect()` instead of per-object draws.
     /// Note: Currently disabled; per-object rendering is used instead.
     pub use_gpu_rendering: bool,
 }
@@ -266,7 +266,7 @@ impl AutoRenderState {
         let texture_data = match TextureLoader::load_from_file(path) {
             Ok(tex) => tex,
             Err(e) => {
-                log::warn!("Failed to load texture '{}': {}", path, e);
+                log::warn!("Failed to load texture '{path}': {e}");
                 return None;
             }
         };
@@ -365,22 +365,19 @@ impl AutoRenderState {
             .base_color_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_white_view);
+            .map_or(&self.default_white_view, |(_, view)| view);
 
         let mr_view = material
             .metallic_roughness_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_mr_view);
+            .map_or(&self.default_mr_view, |(_, view)| view);
 
         let normal_view = material
             .normal_texture
             .as_ref()
             .and_then(|p| self.texture_cache.get(p))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_normal_view);
+            .map_or(&self.default_normal_view, |(_, view)| view);
 
         // Create bind group
         let bind_group = self.pbr_pipeline.create_material_texture_bind_group(

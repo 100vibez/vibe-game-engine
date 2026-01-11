@@ -10,7 +10,7 @@ use super::super::EditorApp;
 impl EditorApp {
     /// Synchronizes the hierarchy tree widget with the current scene.
     ///
-    /// This method converts the scene's entity hierarchy into TreeNode structures
+    /// This method converts the scene's entity hierarchy into `TreeNode` structures
     /// and updates the Tree widget. It should be called after any scene changes.
     pub(crate) fn sync_hierarchy_tree(&mut self) {
         // Clear the entity mapping

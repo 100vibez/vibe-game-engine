@@ -17,7 +17,7 @@
 //! - [`handle`]: Type-safe resource handles with generation counters
 //! - [`resource`]: Resource descriptors and the resource registry
 //! - [`pass`]: Render and compute pass builders
-//! - [`graph`]: Main RenderGraph struct for building graphs
+//! - [`graph`]: Main `RenderGraph` struct for building graphs
 //! - [`compiler`]: Graph compilation with topological sorting
 //! - [`executor`]: Graph execution with resource pooling
 //! - [`aliasing`]: Resource aliasing for memory optimization

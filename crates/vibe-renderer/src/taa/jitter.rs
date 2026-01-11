@@ -20,6 +20,7 @@ use glam::Mat4;
 ///
 /// A value in the range [0, 1).
 #[inline]
+#[must_use]
 pub fn halton(index: u32, base: u32) -> f32 {
     let mut f = 1.0;
     let mut r = 0.0;
@@ -45,6 +46,7 @@ pub fn halton(index: u32, base: u32) -> f32 {
 ///
 /// A 2D jitter offset in pixels.
 #[inline]
+#[must_use]
 pub fn get_jitter_offset(frame: u32, num_samples: u32) -> [f32; 2] {
     let idx = (frame % num_samples) + 1; // Halton is 1-indexed
     [halton(idx, 2) - 0.5, halton(idx, 3) - 0.5]
@@ -133,9 +135,7 @@ mod tests {
             for j in 0..4 {
                 assert!(
                     (proj.col(i)[j] - original.col(i)[j]).abs() < 0.0001,
-                    "Matrix changed with zero jitter at ({}, {})",
-                    i,
-                    j
+                    "Matrix changed with zero jitter at ({i}, {j})"
                 );
             }
         }

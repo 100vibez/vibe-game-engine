@@ -20,27 +20,32 @@ impl GlobalTransform {
         matrix: Mat4::IDENTITY,
     };
 
-    /// Creates a GlobalTransform from a transformation matrix
+    /// Creates a `GlobalTransform` from a transformation matrix
+    #[must_use]
     pub fn from_matrix(matrix: Mat4) -> Self {
         Self { matrix }
     }
 
     /// Get the world-space transformation matrix
+    #[must_use]
     pub fn matrix(&self) -> Mat4 {
         self.matrix
     }
 
     /// Extract world position
+    #[must_use]
     pub fn position(&self) -> Vec3 {
         self.matrix.w_axis.xyz()
     }
 
     /// Extract world rotation
+    #[must_use]
     pub fn rotation(&self) -> Quat {
         Quat::from_mat4(&self.matrix)
     }
 
     /// Extract world scale (approximate, may not be accurate for skewed transforms)
+    #[must_use]
     pub fn scale(&self) -> Vec3 {
         let x_scale = self.matrix.x_axis.xyz().length();
         let y_scale = self.matrix.y_axis.xyz().length();

@@ -31,7 +31,7 @@ impl EditorApp {
 
         // Save to disk
         if let Err(e) = self.preferences.save() {
-            log::error!("Failed to save preferences: {}", e);
+            log::error!("Failed to save preferences: {e}");
         } else {
             log::info!("Preferences saved (including layout)");
         }
@@ -42,7 +42,7 @@ impl EditorApp {
         self.preferences.add_recent_file(path);
         // Save immediately so recent files persist even if editor crashes
         if let Err(e) = self.preferences.save() {
-            log::warn!("Failed to save preferences after adding recent file: {}", e);
+            log::warn!("Failed to save preferences after adding recent file: {e}");
         }
     }
 }

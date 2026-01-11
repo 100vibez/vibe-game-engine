@@ -24,3 +24,6 @@ serde_json.workspace = true
 uuid.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+
+[lints]
+workspace = true

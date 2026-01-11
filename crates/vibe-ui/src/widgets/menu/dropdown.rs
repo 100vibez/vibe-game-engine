@@ -44,6 +44,7 @@ pub struct Menu {
 
 impl Menu {
     /// Creates a new empty menu.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Menu").with_focusable(true),
@@ -59,48 +60,56 @@ impl Menu {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets the menu items.
+    #[must_use]
     pub fn with_items(mut self, items: Vec<MenuItem>) -> Self {
         self.items = items;
         self
     }
 
     /// Adds a menu item.
+    #[must_use]
     pub fn with_item(mut self, item: MenuItem) -> Self {
         self.items.push(item);
         self
     }
 
     /// Sets the row height.
+    #[must_use]
     pub fn with_row_height(mut self, height: f32) -> Self {
         self.metrics.row_height = height;
         self
     }
 
     /// Sets the minimum width.
+    #[must_use]
     pub fn with_min_width(mut self, width: f32) -> Self {
         self.metrics.min_width = width;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
@@ -108,26 +117,31 @@ impl Menu {
 
     // Public getters for metrics (for backward compatibility)
     /// Height of each menu item row.
+    #[must_use]
     pub fn row_height(&self) -> f32 {
         self.metrics.row_height
     }
 
     /// Height of separator items.
+    #[must_use]
     pub fn separator_height(&self) -> f32 {
         self.metrics.separator_height
     }
 
     /// Horizontal padding.
+    #[must_use]
     pub fn padding_h(&self) -> f32 {
         self.metrics.padding_h
     }
 
     /// Minimum width of the menu.
+    #[must_use]
     pub fn min_width(&self) -> f32 {
         self.metrics.min_width
     }
 
     /// Returns the menu items.
+    #[must_use]
     pub fn items(&self) -> &[MenuItem] {
         &self.items
     }
@@ -148,6 +162,7 @@ impl Menu {
     }
 
     /// Returns `true` if the menu is visible.
+    #[must_use]
     pub fn is_visible(&self) -> bool {
         self.state.is_visible
     }
@@ -163,11 +178,13 @@ impl Menu {
     }
 
     /// Returns the currently hovered item index.
+    #[must_use]
     pub fn hovered_index(&self) -> Option<usize> {
         self.state.hovered_index
     }
 
     /// Returns the open submenu index.
+    #[must_use]
     pub fn open_submenu(&self) -> Option<usize> {
         self.state.open_submenu
     }
@@ -178,21 +195,24 @@ impl Menu {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty()
     }
 
     /// Returns a reference to pending events without consuming them.
+    #[must_use]
     pub fn pending_events(&self) -> &[MenuEvent] {
         &self.pending_events
     }
 
     /// Returns the calculated dropdown rect at a given position.
+    #[must_use]
     pub fn dropdown_rect_at(&self, dropdown_pos: Vec2, font_size: f32) -> Rect {
         layout::calculate_menu_rect(&self.items, dropdown_pos, font_size, &self.metrics)
     }
 
-    /// Handles an event for the menu at a specific position (used by MenuBar).
+    /// Handles an event for the menu at a specific position (used by `MenuBar`).
     ///
     /// Returns true if the event was handled, false otherwise.
     pub fn handle_event_at(
@@ -219,7 +239,7 @@ impl Menu {
         )
     }
 
-    /// Draws the menu at a specific position (used by MenuBar).
+    /// Draws the menu at a specific position (used by `MenuBar`).
     pub fn draw_at(&self, ctx: &mut DrawContext, position: Vec2) {
         if !self.state.is_visible {
             return;
@@ -324,6 +344,7 @@ impl Menu {
     }
 
     /// Activates the item at the given index.
+    #[allow(dead_code)] // Reserved for keyboard navigation support
     fn activate_item(&mut self, index: usize) {
         if let Some(event) = controller::activate_item(&self.items, index, &mut self.state) {
             self.pending_events.push(event);

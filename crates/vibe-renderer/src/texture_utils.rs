@@ -51,6 +51,7 @@ use wgpu::{Device, Queue, Texture, TextureDescriptor, TextureView};
 ///     [0, 0, 0, 255],
 /// );
 /// ```
+#[must_use]
 pub fn create_solid_color_texture(
     device: &Device,
     queue: &Queue,
@@ -117,6 +118,7 @@ pub fn create_solid_color_texture(
 /// ```ignore
 /// let (normal_tex, normal_view) = create_default_normal_texture(&device, &queue);
 /// ```
+#[must_use]
 pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture, TextureView) {
     // Normal maps should be stored in linear space, not sRGB
     let texture = device.create_texture(&TextureDescriptor {
@@ -177,6 +179,7 @@ pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture
 /// # Returns
 ///
 /// A tuple containing the metallic-roughness texture and its default view.
+#[must_use]
 pub fn create_default_metallic_roughness_texture(
     device: &Device,
     queue: &Queue,
@@ -235,6 +238,7 @@ pub fn create_default_metallic_roughness_texture(
 /// # Returns
 ///
 /// A sampler configured for material texture sampling.
+#[must_use]
 pub fn create_material_sampler(device: &Device) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("Material Sampler"),
@@ -284,6 +288,7 @@ impl DefaultTextures {
     /// # Returns
     ///
     /// A `DefaultTextures` instance containing all fallback textures and sampler.
+    #[must_use]
     pub fn new(device: &Device, queue: &Queue) -> Self {
         let (white_texture, white_view) =
             create_solid_color_texture(device, queue, [255, 255, 255, 255]);

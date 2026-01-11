@@ -614,10 +614,9 @@ impl ResourceRegistry {
     pub fn create_texture(&mut self, device: &Device, desc: TextureDesc<'_>) -> TextureHandle {
         let texture = device.create_texture(&desc.to_wgpu());
         let view = texture.create_view(&TextureViewDescriptor::default());
-        let label: Cow<'static, str> = desc
-            .label
-            .map(|s| Cow::Owned(s.to_string()))
-            .unwrap_or(Cow::Borrowed("Unnamed Texture"));
+        let label: Cow<'static, str> = desc.label.map_or(Cow::Borrowed("Unnamed Texture"), |s| {
+            Cow::Owned(s.to_string())
+        });
 
         if let Some(free_index) = self.free_textures.pop() {
             let entry = &mut self.textures[free_index as usize];
@@ -660,10 +659,9 @@ impl ResourceRegistry {
     ) -> TextureHandle {
         let texture = device.create_texture(&desc.to_wgpu());
         let view = texture.create_view(view_desc);
-        let label: Cow<'static, str> = desc
-            .label
-            .map(|s| Cow::Owned(s.to_string()))
-            .unwrap_or(Cow::Borrowed("Unnamed Texture"));
+        let label: Cow<'static, str> = desc.label.map_or(Cow::Borrowed("Unnamed Texture"), |s| {
+            Cow::Owned(s.to_string())
+        });
 
         if let Some(free_index) = self.free_textures.pop() {
             let entry = &mut self.textures[free_index as usize];
@@ -754,10 +752,9 @@ impl ResourceRegistry {
     /// A handle to the created buffer.
     pub fn create_buffer(&mut self, device: &Device, desc: BufferDesc<'_>) -> BufferHandle {
         let buffer = device.create_buffer(&desc.to_wgpu());
-        let label: Cow<'static, str> = desc
-            .label
-            .map(|s| Cow::Owned(s.to_string()))
-            .unwrap_or(Cow::Borrowed("Unnamed Buffer"));
+        let label: Cow<'static, str> = desc.label.map_or(Cow::Borrowed("Unnamed Buffer"), |s| {
+            Cow::Owned(s.to_string())
+        });
 
         if let Some(free_index) = self.free_buffers.pop() {
             let entry = &mut self.buffers[free_index as usize];
@@ -830,10 +827,9 @@ impl ResourceRegistry {
     /// A handle to the created sampler.
     pub fn create_sampler(&mut self, device: &Device, desc: SamplerDesc<'_>) -> SamplerHandle {
         let sampler = device.create_sampler(&desc.to_wgpu());
-        let label: Cow<'static, str> = desc
-            .label
-            .map(|s| Cow::Owned(s.to_string()))
-            .unwrap_or(Cow::Borrowed("Unnamed Sampler"));
+        let label: Cow<'static, str> = desc.label.map_or(Cow::Borrowed("Unnamed Sampler"), |s| {
+            Cow::Owned(s.to_string())
+        });
 
         if let Some(free_index) = self.free_samplers.pop() {
             let entry = &mut self.samplers[free_index as usize];
@@ -929,7 +925,7 @@ impl ResourceRegistry {
 ///
 /// This is used when passes need specific views into textures,
 /// such as specific mip levels or array layers.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct TextureViewDesc<'a> {
     /// Debug label.
     pub label: Option<&'a str>,
@@ -947,22 +943,8 @@ pub struct TextureViewDesc<'a> {
     pub array_layer_count: Option<u32>,
 }
 
-impl Default for TextureViewDesc<'_> {
-    fn default() -> Self {
-        Self {
-            label: None,
-            format: None,
-            dimension: None,
-            base_mip_level: 0,
-            mip_level_count: None,
-            base_array_layer: 0,
-            array_layer_count: None,
-        }
-    }
-}
-
 impl TextureViewDesc<'_> {
-    /// Converts to a wgpu TextureViewDescriptor.
+    /// Converts to a wgpu `TextureViewDescriptor`.
     #[must_use]
     pub fn to_wgpu(&self) -> TextureViewDescriptor<'_> {
         TextureViewDescriptor {

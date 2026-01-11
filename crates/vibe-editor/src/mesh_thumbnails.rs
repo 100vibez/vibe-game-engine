@@ -55,7 +55,7 @@ struct ThumbnailUniforms {
     base_color: [f32; 4],
     /// Light direction (normalized).
     light_dir: [f32; 4],
-    /// Flags: x = has_texture (0.0 or 1.0), y/z/w = unused.
+    /// Flags: x = `has_texture` (0.0 or 1.0), y/z/w = unused.
     flags: [f32; 4],
 }
 
@@ -302,7 +302,7 @@ impl MeshThumbnailRenderer {
         texture_bind_group: Option<&wgpu::BindGroup>,
     ) -> Vec<u8> {
         // Filter out bad vertices and reindex
-        let (filtered_mesh, min, max) = self.filter_and_compute_bounds(mesh_data);
+        let (filtered_mesh, min, max) = Self::filter_and_compute_bounds(mesh_data);
 
         log::debug!(
             "Mesh thumbnail: {} -> {} vertices, {} indices",
@@ -319,7 +319,7 @@ impl MeshThumbnailRenderer {
         let radius = extent.length() * 0.5;
 
         // Compute view-projection matrix
-        let view_proj = self.compute_camera(center, radius);
+        let view_proj = Self::compute_camera(center, radius);
 
         // Determine if we have a texture
         let has_texture = texture_bind_group.is_some();
@@ -480,7 +480,7 @@ impl MeshThumbnailRenderer {
     ///
     /// Returns a new mesh with only valid vertices and updated indices,
     /// along with the bounding box (min, max).
-    fn filter_and_compute_bounds(&self, mesh_data: &MeshData) -> (MeshData, Vec3, Vec3) {
+    fn filter_and_compute_bounds(mesh_data: &MeshData) -> (MeshData, Vec3, Vec3) {
         let mut min = Vec3::splat(f32::MAX);
         let mut max = Vec3::splat(f32::MIN);
 
@@ -578,7 +578,7 @@ impl MeshThumbnailRenderer {
     }
 
     /// Computes the camera view-projection matrix for thumbnail rendering.
-    fn compute_camera(&self, center: Vec3, radius: f32) -> Mat4 {
+    fn compute_camera(center: Vec3, radius: f32) -> Mat4 {
         // Ensure minimum radius
         let radius = radius.max(0.1);
 
@@ -639,11 +639,11 @@ impl MeshThumbnailRenderer {
         let primitive = mesh.primitives.first()?;
 
         // Convert to MeshData
-        let mesh_data = self.primitive_to_mesh_data(primitive);
+        let mesh_data = Self::primitive_to_mesh_data(primitive);
 
         // Get material color and texture
         let (base_color, texture_index) =
-            self.get_material_color_and_texture(&scene, primitive.material_index);
+            Self::get_material_color_and_texture(&scene, primitive.material_index);
 
         // Try to load texture if available
         let texture_bind_group = texture_index.and_then(|idx| {
@@ -741,27 +741,23 @@ impl MeshThumbnailRenderer {
         Some(bind_group)
     }
 
-    /// Converts a GLTF primitive to MeshData.
-    fn primitive_to_mesh_data(&self, primitive: &GltfPrimitive) -> MeshData {
+    /// Converts a GLTF primitive to `MeshData`.
+    fn primitive_to_mesh_data(primitive: &GltfPrimitive) -> MeshData {
         let num_vertices = primitive.positions.len();
 
         log::debug!(
             "Converting primitive: {} positions, {} normals, {} uvs, {} indices",
             num_vertices,
-            primitive.normals.as_ref().map(|n| n.len()).unwrap_or(0),
-            primitive.uvs.as_ref().map(|u| u.len()).unwrap_or(0),
-            primitive.indices.as_ref().map(|i| i.len()).unwrap_or(0)
+            primitive.normals.as_ref().map_or(0, Vec::len),
+            primitive.uvs.as_ref().map_or(0, Vec::len),
+            primitive.indices.as_ref().map_or(0, Vec::len)
         );
 
         let vertices: Vec<Vertex> = (0..num_vertices)
             .map(|i| {
                 let position = primitive.positions[i];
-                let normal = primitive
-                    .normals
-                    .as_ref()
-                    .map(|n| n[i])
-                    .unwrap_or([0.0, 1.0, 0.0]);
-                let uv = primitive.uvs.as_ref().map(|u| u[i]).unwrap_or([0.0, 0.0]);
+                let normal = primitive.normals.as_ref().map_or([0.0, 1.0, 0.0], |n| n[i]);
+                let uv = primitive.uvs.as_ref().map_or([0.0, 0.0], |u| u[i]);
 
                 Vertex {
                     position,
@@ -782,7 +778,6 @@ impl MeshThumbnailRenderer {
 
     /// Gets the material color and texture index for a primitive.
     fn get_material_color_and_texture(
-        &self,
         scene: &GltfScene,
         material_index: Option<usize>,
     ) -> ([f32; 4], Option<usize>) {

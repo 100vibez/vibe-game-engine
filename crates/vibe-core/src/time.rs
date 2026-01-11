@@ -31,12 +31,14 @@ pub struct Time {
 
 impl Time {
     /// Creates a new Time instance with zero values.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Returns the time elapsed since the last frame.
     #[inline]
+    #[must_use]
     pub fn delta(&self) -> Duration {
         self.delta
     }
@@ -46,24 +48,28 @@ impl Time {
     /// This is a convenience method for use in gameplay code that typically
     /// works with floating-point values.
     #[inline]
+    #[must_use]
     pub fn delta_secs(&self) -> f32 {
         self.delta.as_secs_f32()
     }
 
     /// Returns the total time elapsed since the application started.
     #[inline]
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.elapsed
     }
 
     /// Returns the total time elapsed since the application started in seconds as f32.
     #[inline]
+    #[must_use]
     pub fn elapsed_secs(&self) -> f32 {
         self.elapsed.as_secs_f32()
     }
 
     /// Returns the total number of frames that have been rendered.
     #[inline]
+    #[must_use]
     pub fn frame_count(&self) -> u64 {
         self.frame_count
     }

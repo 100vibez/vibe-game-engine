@@ -133,7 +133,7 @@ impl GpuScene {
         // Create object data buffer
         let object_data_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Object Data Buffer"),
-            size: object_capacity as u64 * std::mem::size_of::<ObjectData>() as u64,
+            size: u64::from(object_capacity) * std::mem::size_of::<ObjectData>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -141,7 +141,7 @@ impl GpuScene {
         // Create object metadata buffer
         let object_metadata_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Object Metadata Buffer"),
-            size: object_capacity as u64 * std::mem::size_of::<ObjectMetadata>() as u64,
+            size: u64::from(object_capacity) * std::mem::size_of::<ObjectMetadata>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -149,7 +149,7 @@ impl GpuScene {
         // Create material buffer
         let material_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Material Buffer"),
-            size: material_capacity as u64 * std::mem::size_of::<MaterialData>() as u64,
+            size: u64::from(material_capacity) * std::mem::size_of::<MaterialData>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -315,7 +315,7 @@ impl GpuScene {
         }
 
         // Immediate upload for single material
-        let offset = id.index() as u64 * std::mem::size_of::<MaterialData>() as u64;
+        let offset = u64::from(id.index()) * std::mem::size_of::<MaterialData>() as u64;
         if offset < self.material_buffer.size() {
             queue.write_buffer(&self.material_buffer, offset, bytemuck::bytes_of(material));
             self.dirty_materials.remove(&id.index());
@@ -558,7 +558,7 @@ impl GpuScene {
             let idx = index as usize;
             if idx < self.object_data.len() {
                 // Upload object data
-                let offset = index as u64 * std::mem::size_of::<ObjectData>() as u64;
+                let offset = u64::from(index) * std::mem::size_of::<ObjectData>() as u64;
                 queue.write_buffer(
                     &self.object_data_buffer,
                     offset,
@@ -566,7 +566,7 @@ impl GpuScene {
                 );
 
                 // Upload object metadata
-                let meta_offset = index as u64 * std::mem::size_of::<ObjectMetadata>() as u64;
+                let meta_offset = u64::from(index) * std::mem::size_of::<ObjectMetadata>() as u64;
                 queue.write_buffer(
                     &self.object_metadata_buffer,
                     meta_offset,
@@ -580,7 +580,7 @@ impl GpuScene {
         for &index in &self.dirty_materials {
             let idx = index as usize;
             if idx < self.materials.len() {
-                let offset = index as u64 * std::mem::size_of::<MaterialData>() as u64;
+                let offset = u64::from(index) * std::mem::size_of::<MaterialData>() as u64;
                 queue.write_buffer(
                     &self.material_buffer,
                     offset,
@@ -609,7 +609,7 @@ impl GpuScene {
         // Create new object data buffer
         self.object_data_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Object Data Buffer"),
-            size: new_capacity as u64 * std::mem::size_of::<ObjectData>() as u64,
+            size: u64::from(new_capacity) * std::mem::size_of::<ObjectData>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -617,7 +617,7 @@ impl GpuScene {
         // Create new object metadata buffer
         self.object_metadata_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Object Metadata Buffer"),
-            size: new_capacity as u64 * std::mem::size_of::<ObjectMetadata>() as u64,
+            size: u64::from(new_capacity) * std::mem::size_of::<ObjectMetadata>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -642,7 +642,7 @@ impl GpuScene {
 
         self.material_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("GPU Scene Material Buffer"),
-            size: new_capacity as u64 * std::mem::size_of::<MaterialData>() as u64,
+            size: u64::from(new_capacity) * std::mem::size_of::<MaterialData>() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

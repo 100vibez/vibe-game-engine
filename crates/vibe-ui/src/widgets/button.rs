@@ -44,18 +44,21 @@ impl Button {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets a custom background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets a custom text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
@@ -71,11 +74,13 @@ impl Button {
     }
 
     /// Returns `true` if the button is currently hovered.
+    #[must_use]
     pub fn is_hovered(&self) -> bool {
         self.hovered
     }
 
     /// Returns `true` if the button is currently pressed.
+    #[must_use]
     pub fn is_pressed(&self) -> bool {
         self.pressed
     }
@@ -156,12 +161,10 @@ impl Widget for Button {
             theme.background_active
         } else if self.pressed {
             self.background
-                .map(|c| c.lerp(Color::BLACK, 0.2))
-                .unwrap_or(theme.accent_active)
+                .map_or(theme.accent_active, |c| c.lerp(Color::BLACK, 0.2))
         } else if self.hovered {
             self.background
-                .map(|c| c.lerp(Color::WHITE, 0.1))
-                .unwrap_or(theme.accent_hover)
+                .map_or(theme.accent_hover, |c| c.lerp(Color::WHITE, 0.1))
         } else {
             self.background.unwrap_or(theme.accent)
         };
@@ -170,10 +173,10 @@ impl Widget for Button {
         ctx.rounded_rect(rect, bg_color, theme.border_radius);
 
         // Draw text
-        let text_color = if !self.base.enabled {
-            theme.foreground_disabled
-        } else {
+        let text_color = if self.base.enabled {
             self.text_color.unwrap_or(Color::WHITE)
+        } else {
+            theme.foreground_disabled
         };
 
         // Center text in button

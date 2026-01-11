@@ -27,6 +27,7 @@ pub struct InputManager;
 
 impl InputManager {
     /// Creates a new input manager instance.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }

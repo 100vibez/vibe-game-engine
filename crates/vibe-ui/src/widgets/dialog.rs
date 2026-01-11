@@ -40,6 +40,7 @@ pub struct DialogButton {
 
 impl DialogButton {
     /// Creates an OK button (Enter key binding).
+    #[must_use]
     pub fn ok() -> Self {
         Self {
             id: "ok".into(),
@@ -51,6 +52,7 @@ impl DialogButton {
     }
 
     /// Creates a Cancel button (Escape key binding).
+    #[must_use]
     pub fn cancel() -> Self {
         Self {
             id: "cancel".into(),
@@ -73,6 +75,7 @@ impl DialogButton {
     }
 
     /// Sets the button as primary.
+    #[must_use]
     pub fn with_primary(mut self, primary: bool) -> Self {
         self.primary = primary;
         self
@@ -85,12 +88,14 @@ impl DialogButton {
     }
 
     /// Sets whether Enter activates this button.
+    #[must_use]
     pub fn with_confirm(mut self, is_confirm: bool) -> Self {
         self.is_confirm = is_confirm;
         self
     }
 
     /// Sets whether Escape activates this button.
+    #[must_use]
     pub fn with_cancel(mut self, is_cancel: bool) -> Self {
         self.is_cancel = is_cancel;
         self
@@ -195,72 +200,84 @@ impl Dialog {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets the content widget handle.
+    #[must_use]
     pub fn with_content(mut self, content: WidgetHandle) -> Self {
         self.content = Some(content);
         self
     }
 
     /// Sets the dialog size.
+    #[must_use]
     pub fn with_size(mut self, width: f32, height: f32) -> Self {
         self.size = Size::new(width, height);
         self
     }
 
     /// Adds a button to the dialog.
+    #[must_use]
     pub fn with_button(mut self, button: DialogButton) -> Self {
         self.buttons.push(button);
         self
     }
 
     /// Adds OK and Cancel buttons.
+    #[must_use]
     pub fn with_ok_cancel(self) -> Self {
         self.with_button(DialogButton::ok())
             .with_button(DialogButton::cancel())
     }
 
     /// Sets whether to show backdrop.
+    #[must_use]
     pub fn with_backdrop(mut self, show: bool) -> Self {
         self.show_backdrop = show;
         self
     }
 
     /// Sets the backdrop color.
+    #[must_use]
     pub fn with_backdrop_color(mut self, color: Color) -> Self {
         self.backdrop_color = color;
         self
     }
 
     /// Sets the title bar height.
+    #[must_use]
     pub fn with_title_bar_height(mut self, height: f32) -> Self {
         self.title_bar_height = height;
         self
     }
 
     /// Sets the button area height.
+    #[must_use]
     pub fn with_button_area_height(mut self, height: f32) -> Self {
         self.button_area_height = height;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the title bar color.
+    #[must_use]
     pub fn with_title_bar_color(mut self, color: Color) -> Self {
         self.title_bar_color = Some(color);
         self
     }
 
     /// Sets the border color.
+    #[must_use]
     pub fn with_border_color(mut self, color: Color) -> Self {
         self.border_color = Some(color);
         self
@@ -296,11 +313,13 @@ impl Dialog {
     }
 
     /// Returns whether the dialog is visible.
+    #[must_use]
     pub fn is_visible(&self) -> bool {
         self.is_visible
     }
 
     /// Returns the dialog result.
+    #[must_use]
     pub fn result(&self) -> &DialogResult {
         &self.result
     }
@@ -311,11 +330,13 @@ impl Dialog {
     }
 
     /// Returns the content widget handle.
+    #[must_use]
     pub fn content(&self) -> Option<WidgetHandle> {
         self.content
     }
 
     /// Returns the dialog rect.
+    #[must_use]
     pub fn dialog_rect(&self) -> Rect {
         Rect::new(
             self.position.x,
@@ -336,6 +357,7 @@ impl Dialog {
     }
 
     /// Returns the content area rect.
+    #[must_use]
     pub fn content_rect(&self) -> Rect {
         Rect::new(
             self.position.x + self.padding,
@@ -372,12 +394,11 @@ impl Dialog {
 
     /// Finds the button index at the given position.
     fn button_at_position(&self, position: Vec2) -> Option<usize> {
-        for (i, _) in self.buttons.iter().enumerate() {
-            if self.button_rect(i).contains(position) {
-                return Some(i);
-            }
-        }
-        None
+        self.buttons
+            .iter()
+            .enumerate()
+            .map(|(i, _)| i)
+            .find(|&i| self.button_rect(i).contains(position))
     }
 
     /// Finds the confirm button index.

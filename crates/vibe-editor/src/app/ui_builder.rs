@@ -52,7 +52,7 @@ impl EditorApp {
     ///
     /// This creates the entire UI structure including:
     /// - Top toolbar with file operations, tool buttons, and play controls
-    /// - DockContainer with hierarchy, assets, viewport, console, inspector panels
+    /// - `DockContainer` with hierarchy, assets, viewport, console, inspector panels
     /// - Bottom status bar
     pub(crate) fn build_ui(&mut self) {
         let colors = EditorColors::new();
@@ -750,10 +750,10 @@ impl EditorApp {
             )
     }
 
-    /// Rebuilds the dock layout from the current LayoutManager state.
+    /// Rebuilds the dock layout from the current `LayoutManager` state.
     ///
     /// This is called when a layout preset is applied or the layout is reset.
-    /// It updates the DockContainer's layout without rebuilding the entire UI.
+    /// It updates the `DockContainer`'s layout without rebuilding the entire UI.
     pub(crate) fn rebuild_dock_layout(&mut self) {
         if let Some(dock_handle) = self.dock_container {
             if let Some(dock_container) = self.ui.get_mut::<DockContainer>(dock_handle) {
@@ -790,7 +790,7 @@ impl EditorApp {
         }
     }
 
-    /// Syncs the DockContainer's layout back to the LayoutManager.
+    /// Syncs the `DockContainer`'s layout back to the `LayoutManager`.
     ///
     /// This should be called before saving preferences to capture any
     /// changes made by dragging splitters.
@@ -824,11 +824,11 @@ impl EditorApp {
             .iter()
             .enumerate()
             .map(|(i, path)| {
-                let display_name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| path.to_string_lossy().to_string());
-                MenuItem::action(format!("file.recent.{}", i), &display_name)
+                let display_name = path.file_name().map_or_else(
+                    || path.to_string_lossy().to_string(),
+                    |n| n.to_string_lossy().to_string(),
+                );
+                MenuItem::action(format!("file.recent.{i}"), &display_name)
             })
             .collect()
     }

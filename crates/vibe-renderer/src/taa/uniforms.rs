@@ -82,6 +82,7 @@ pub struct TaaParams {
 
 impl TaaParams {
     /// Creates TAA params from settings and screen dimensions.
+    #[must_use]
     pub fn new(settings: &TaaSettings, width: u32, height: u32) -> Self {
         Self {
             inv_size: [1.0 / width as f32, 1.0 / height as f32],
@@ -209,7 +210,7 @@ impl TaaCameraUniform {
 
     /// Updates the camera uniform for a new frame.
     ///
-    /// This method stores the current view_proj as prev_view_proj before updating.
+    /// This method stores the current `view_proj` as `prev_view_proj` before updating.
     ///
     /// # Arguments
     ///

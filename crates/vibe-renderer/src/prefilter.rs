@@ -70,7 +70,7 @@ pub const DEFAULT_PREFILTER_SAMPLE_COUNT: u32 = 64;
 /// - Mip 0: Near-mirror reflection (roughness ≈ 0)
 /// - Higher mips: Progressively blurred reflections (higher roughness)
 ///
-/// The texture uses RGBA16Float format for HDR support.
+/// The texture uses `RGBA16Float` format for HDR support.
 pub struct PrefilterMap {
     /// The GPU texture storing the pre-filtered cube map with mip levels.
     pub texture: Texture,
@@ -182,10 +182,7 @@ impl PrefilterMap {
         });
 
         log::info!(
-            "Prefilter map generated on GPU ({}x{}, {} mip levels)",
-            base_size,
-            base_size,
-            mip_levels
+            "Prefilter map generated on GPU ({base_size}x{base_size}, {mip_levels} mip levels)"
         );
 
         Self {
@@ -331,9 +328,9 @@ fn generate_mip_level_gpu(
     let bytes_per_pixel = 16u32;
     let unpadded_bytes_per_row = size * bytes_per_pixel;
     let align = 256u32;
-    let padded_bytes_per_row = (unpadded_bytes_per_row + align - 1) / align * align;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
 
-    let buffer_size = (padded_bytes_per_row * size * 6) as u64;
+    let buffer_size = u64::from(padded_bytes_per_row * size * 6);
     let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Prefilter Mip Storage Buffer"),
         size: buffer_size,
@@ -351,7 +348,7 @@ fn generate_mip_level_gpu(
     let sample_count = if roughness < 0.1 { 512u32 } else { 256u32 };
 
     let shader_source = format!(
-        r#"
+        r"
 const PI: f32 = 3.14159265359;
 const SAMPLE_COUNT: u32 = {sample_count}u;
 const SIZE: u32 = {size}u;
@@ -450,11 +447,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     let idx = face * SIZE * padded_row_elements + global_id.y * padded_row_elements + global_id.x;
     output_buffer[idx] = vec4<f32>(prefiltered, 1.0);
 }}
-"#,
-        sample_count = sample_count,
-        size = size,
-        padded_bytes_per_row = padded_bytes_per_row,
-        roughness = roughness
+"
     );
 
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -496,7 +489,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         layout: Some(&pipeline_layout),
         module: &shader_module,
         entry_point: Some("main"),
-        compilation_options: Default::default(),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
         cache: None,
     });
 
@@ -511,7 +504,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
-        pass.dispatch_workgroups((size + 7) / 8, (size + 7) / 8, 6);
+        pass.dispatch_workgroups(size.div_ceil(8), size.div_ceil(8), 6);
     }
 
     encoder.copy_buffer_to_buffer(&storage_buffer, 0, &staging_buffer, 0, buffer_size);
@@ -579,7 +572,7 @@ struct SourceCubeMapData {
     size: u32,
 }
 
-/// Reads source cubemap data from a CubeMapTexture.
+/// Reads source cubemap data from a `CubeMapTexture`.
 ///
 /// Since we can't read back from GPU textures directly in a portable way,
 /// this generates a procedural sky environment for filtering.
@@ -885,13 +878,13 @@ fn hammersley(i: u32, n: u32) -> glam::Vec2 {
 
 /// Computes the radical inverse in base 2 (Van der Corput sequence).
 fn radical_inverse_vdc(mut bits: u32) -> f32 {
-    bits = (bits << 16) | (bits >> 16);
+    bits = bits.rotate_right(16);
     bits = ((bits & 0x5555_5555) << 1) | ((bits & 0xAAAA_AAAA) >> 1);
     bits = ((bits & 0x3333_3333) << 2) | ((bits & 0xCCCC_CCCC) >> 2);
     bits = ((bits & 0x0F0F_0F0F) << 4) | ((bits & 0xF0F0_F0F0) >> 4);
     bits = ((bits & 0x00FF_00FF) << 8) | ((bits & 0xFF00_FF00) >> 8);
 
-    bits as f32 * 2.328_306_436_538_696_3e-10 // 1.0 / 0x100000000 as f32
+    bits as f32 * 2.328_306_4e-10 // 1.0 / 0x100000000 as f32
 }
 
 /// Importance samples the GGX distribution.
@@ -992,8 +985,7 @@ mod tests {
             let len = h.length();
             assert!(
                 (len - 1.0).abs() < 0.01,
-                "H should be normalized, got length {}",
-                len
+                "H should be normalized, got length {len}"
             );
         }
     }

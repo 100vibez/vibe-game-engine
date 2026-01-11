@@ -985,7 +985,7 @@ impl<'a> ComputePassContext<'a> {
     ///
     /// # Returns
     ///
-    /// A wgpu ComputePass ready for dispatch commands.
+    /// A wgpu `ComputePass` ready for dispatch commands.
     pub fn begin_compute_pass(&mut self, label: &str) -> wgpu::ComputePass<'_> {
         self.encoder
             .begin_compute_pass(&wgpu::ComputePassDescriptor {

@@ -55,6 +55,7 @@ pub struct UiContext {
 
 impl UiContext {
     /// Creates a new UI context.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             widgets: HashMap::new(),
@@ -74,6 +75,7 @@ impl UiContext {
     }
 
     /// Creates a new UI context with a custom theme.
+    #[must_use]
     pub fn with_theme(theme: Theme) -> Self {
         let mut ctx = Self::new();
         ctx.theme = theme;
@@ -86,6 +88,7 @@ impl UiContext {
     }
 
     /// Returns a reference to the current theme.
+    #[must_use]
     pub fn theme(&self) -> &Theme {
         &self.theme
     }
@@ -176,11 +179,13 @@ impl UiContext {
     }
 
     /// Returns the root widget handle.
+    #[must_use]
     pub fn root(&self) -> WidgetHandle {
         self.root
     }
 
     /// Gets a reference to a widget.
+    #[must_use]
     pub fn get<W: Widget>(&self, handle: WidgetHandle) -> Option<&W> {
         self.widgets
             .get(&handle)
@@ -195,13 +200,16 @@ impl UiContext {
     }
 
     /// Gets a reference to a widget as a trait object.
+    #[must_use]
     pub fn widget(&self, handle: WidgetHandle) -> Option<&dyn Widget> {
-        self.widgets.get(&handle).map(|w| w.as_ref())
+        self.widgets.get(&handle).map(std::convert::AsRef::as_ref)
     }
 
     /// Gets a mutable reference to a widget as a trait object.
     pub fn widget_mut(&mut self, handle: WidgetHandle) -> Option<&mut dyn Widget> {
-        self.widgets.get_mut(&handle).map(|w| w.as_mut())
+        self.widgets
+            .get_mut(&handle)
+            .map(std::convert::AsMut::as_mut)
     }
 
     /// Sets the focus to a specific widget.
@@ -222,6 +230,7 @@ impl UiContext {
     }
 
     /// Returns the currently focused widget.
+    #[must_use]
     pub fn focus(&self) -> Option<WidgetHandle> {
         self.focus
     }
@@ -463,6 +472,7 @@ impl UiContext {
     }
 
     /// Performs hit testing to find the widget at a position.
+    #[must_use]
     pub fn hit_test(&self, position: Vec2) -> Option<WidgetHandle> {
         if self.root.is_none() {
             return None;
@@ -530,6 +540,7 @@ impl UiContext {
     }
 
     /// Returns a reference to the draw list.
+    #[must_use]
     pub fn draw_list(&self) -> &DrawList {
         &self.draw_list
     }
@@ -543,11 +554,13 @@ impl UiContext {
     }
 
     /// Returns the current UI size.
+    #[must_use]
     pub fn size(&self) -> Size {
         self.size
     }
 
     /// Returns the currently requested cursor icon.
+    #[must_use]
     pub fn cursor(&self) -> CursorIcon {
         self.cursor
     }

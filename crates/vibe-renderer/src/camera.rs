@@ -145,6 +145,7 @@ pub struct Camera {
 }
 
 impl Camera {
+    #[must_use]
     pub fn perspective(fov_degrees: f32, aspect: f32, near: f32, far: f32) -> Self {
         // Convert fov to radians
         let fov = fov_degrees.to_radians();
@@ -160,6 +161,7 @@ impl Camera {
         }
     }
 
+    #[must_use]
     pub fn orthographic(size: f32, aspect: f32, near: f32, far: f32) -> Self {
         // Create orthographic projection
         let half_width = size * aspect * 0.5;
@@ -178,6 +180,7 @@ impl Camera {
         }
     }
 
+    #[must_use]
     pub fn projection_matrix(&self) -> Mat4 {
         // Return projection matrix based on projection type
         // Use glam::Mat4::perspective_rh or orthographic_rh
@@ -236,6 +239,7 @@ pub struct CameraUniform {
 }
 
 impl CameraUniform {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             view_proj: Mat4::IDENTITY.to_cols_array_2d(),

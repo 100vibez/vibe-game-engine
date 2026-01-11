@@ -63,9 +63,8 @@ fn draw_node(
     hover_splitter: Option<&SplitterId>,
     dragging_splitter: Option<&SplitterId>,
 ) {
-    let layout = match layouts.get(&path) {
-        Some(l) => l,
-        None => return,
+    let Some(layout) = layouts.get(&path) else {
+        return;
     };
 
     match node {

@@ -1,9 +1,9 @@
 //! Simple Scene - Demonstrates the high-level Vibe API.
 //!
 //! This example shows how to create a scene programmatically using the
-//! EntityBuilder fluent API and then render it with the Game builder.
+//! `EntityBuilder` fluent API and then render it with the Game builder.
 //!
-//! The EntityBuilder API makes scene creation readable and concise,
+//! The `EntityBuilder` API makes scene creation readable and concise,
 //! while the Game builder handles all the rendering automatically.
 
 use vibe_engine::prelude::*;
@@ -23,7 +23,7 @@ fn main() {
         .run();
 }
 
-/// Creates a scene using the high-level EntityBuilder API.
+/// Creates a scene using the high-level `EntityBuilder` API.
 ///
 /// This demonstrates how the fluent API makes scene creation readable and concise.
 fn create_scene() -> SceneDocument {
@@ -35,7 +35,7 @@ fn create_scene() -> SceneDocument {
         .position(0.0, 3.0, 6.0)
         .looking_at(Vec3::ZERO)
         .build();
-    log::info!("Camera: {}", camera_id);
+    log::info!("Camera: {camera_id}");
 
     // Spawn a red cube at the origin
     let cube_id = scene
@@ -43,7 +43,7 @@ fn create_scene() -> SceneDocument {
         .position(0.0, 0.5, 0.0)
         .color(Color::RED)
         .build();
-    log::info!("Red cube: {}", cube_id);
+    log::info!("Red cube: {cube_id}");
 
     // Spawn a green sphere to the right
     let sphere_id = scene
@@ -51,7 +51,7 @@ fn create_scene() -> SceneDocument {
         .position(2.0, 0.5, 0.0)
         .color(Color::GREEN)
         .build();
-    log::info!("Green sphere: {}", sphere_id);
+    log::info!("Green sphere: {sphere_id}");
 
     // Spawn a blue cube to the left
     let blue_cube_id = scene
@@ -59,7 +59,7 @@ fn create_scene() -> SceneDocument {
         .position(-2.0, 0.5, 0.0)
         .color(Color::BLUE)
         .build();
-    log::info!("Blue cube: {}", blue_cube_id);
+    log::info!("Blue cube: {blue_cube_id}");
 
     // Spawn a ground plane
     let ground_id = scene
@@ -68,7 +68,7 @@ fn create_scene() -> SceneDocument {
         .scale(10.0, 1.0, 10.0)
         .color(Color::GRAY)
         .build();
-    log::info!("Ground: {}", ground_id);
+    log::info!("Ground: {ground_id}");
 
     // Spawn a yellow cube above (for visual interest)
     let yellow_cube_id = scene
@@ -76,7 +76,7 @@ fn create_scene() -> SceneDocument {
         .position(0.0, 2.0, 0.0)
         .color(Color::YELLOW)
         .build();
-    log::info!("Yellow cube: {}", yellow_cube_id);
+    log::info!("Yellow cube: {yellow_cube_id}");
 
     log::info!(
         "Scene created with {} entities using the high-level EntityBuilder API!",

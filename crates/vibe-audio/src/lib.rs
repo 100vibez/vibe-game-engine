@@ -21,6 +21,7 @@ pub struct AudioEngine;
 
 impl AudioEngine {
     /// Creates a new audio engine instance.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }

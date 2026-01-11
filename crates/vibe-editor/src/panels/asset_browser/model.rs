@@ -123,7 +123,7 @@ impl AssetBrowser {
                 let mut current = folder_path.as_str();
                 while !current.is_empty() {
                     all_folders.insert(current.to_string());
-                    current = current.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+                    current = current.rsplit_once('/').map_or("", |(p, _)| p);
                 }
             }
         }
@@ -137,8 +137,7 @@ impl AssetBrowser {
             let full_path = self.root_path.join(folder_path);
             let name = folder_path
                 .rsplit_once('/')
-                .map(|(_, name)| name)
-                .unwrap_or(folder_path)
+                .map_or(folder_path.as_str(), |(_, name)| name)
                 .to_string();
 
             let folder_entry = AssetEntry {

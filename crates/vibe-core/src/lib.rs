@@ -56,7 +56,6 @@ pub use window_handle::WindowHandle;
 pub use bevy_ecs::world::World;
 
 // uuid is used internally, exposed through vibe_engine::advanced
-pub(crate) use uuid;
 
 /// Version information for the core crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -67,42 +67,49 @@ pub mod convert3d {
 
     /// Convert glam Vec3 to nalgebra Vector3.
     #[inline]
+    #[must_use]
     pub fn vec3_to_na(v: Vec3) -> Vector3<Real> {
         Vector3::new(v.x, v.y, v.z)
     }
 
     /// Convert nalgebra Vector3 to glam Vec3.
     #[inline]
+    #[must_use]
     pub fn na_to_vec3(v: &Vector3<Real>) -> Vec3 {
         Vec3::new(v.x, v.y, v.z)
     }
 
     /// Convert glam Vec3 to nalgebra Point3.
     #[inline]
+    #[must_use]
     pub fn vec3_to_point(v: Vec3) -> Point3<Real> {
         Point3::new(v.x, v.y, v.z)
     }
 
     /// Convert nalgebra Point3 to glam Vec3.
     #[inline]
+    #[must_use]
     pub fn point_to_vec3(p: &Point3<Real>) -> Vec3 {
         Vec3::new(p.x, p.y, p.z)
     }
 
-    /// Convert glam Quat to nalgebra UnitQuaternion.
+    /// Convert glam Quat to nalgebra `UnitQuaternion`.
     #[inline]
+    #[must_use]
     pub fn quat_to_na(q: Quat) -> UnitQuaternion<Real> {
         UnitQuaternion::new_normalize(Quaternion::new(q.w, q.x, q.y, q.z))
     }
 
-    /// Convert nalgebra UnitQuaternion to glam Quat.
+    /// Convert nalgebra `UnitQuaternion` to glam Quat.
     #[inline]
+    #[must_use]
     pub fn na_to_quat(q: &UnitQuaternion<Real>) -> Quat {
         Quat::from_xyzw(q.i, q.j, q.k, q.w)
     }
 
     /// Convert position and rotation to rapier Isometry3.
     #[inline]
+    #[must_use]
     pub fn to_isometry(position: Vec3, rotation: Quat) -> Isometry<Real> {
         Isometry::from_parts(
             Translation::from(vec3_to_na(position)),
@@ -112,6 +119,7 @@ pub mod convert3d {
 
     /// Extract position and rotation from rapier Isometry3.
     #[inline]
+    #[must_use]
     pub fn from_isometry(iso: &Isometry<Real>) -> (Vec3, Quat) {
         let pos = Vec3::new(iso.translation.x, iso.translation.y, iso.translation.z);
         let rot = na_to_quat(&iso.rotation);

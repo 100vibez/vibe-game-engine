@@ -72,7 +72,7 @@ fn taa_toggle_system(world: &mut World) {
         return;
     }
 
-    log::info!("Key press detected: T={}, F={}", t_pressed, f_pressed);
+    log::info!("Key press detected: T={t_pressed}, F={f_pressed}");
 
     // Get render state and toggle
     let Some(mut render_state) = world.get_resource_mut::<AutoRenderState>() else {

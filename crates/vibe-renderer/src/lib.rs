@@ -171,6 +171,7 @@ pub struct Renderer;
 
 impl Renderer {
     /// Creates a new renderer instance.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }

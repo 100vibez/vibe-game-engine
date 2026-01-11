@@ -55,8 +55,8 @@ All foundational features complete:
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Confirm save dialog | Medium | Not started |
-| 3D mesh thumbnails | Medium | Not started |
+| Confirm save dialog | Medium | Complete |
+| 3D mesh thumbnails | Medium | Complete |
 | Tab drag reordering | Low | Not started |
 | Per-scene camera memory | Low | Not started |
 

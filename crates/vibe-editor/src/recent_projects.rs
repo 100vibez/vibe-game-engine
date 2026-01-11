@@ -41,12 +41,13 @@ pub struct RecentProject {
 }
 
 impl RecentProject {
-    /// Creates a new RecentProject with the current time as last_opened.
+    /// Creates a new `RecentProject` with the current time as `last_opened`.
     ///
     /// # Arguments
     ///
     /// * `name` - The project name
     /// * `path` - Path to the project root directory
+    #[must_use]
     pub fn new(name: String, path: PathBuf) -> Self {
         Self {
             name,
@@ -94,6 +95,7 @@ impl RecentProjectsManager {
     /// # Arguments
     ///
     /// * `max_projects` - Maximum number of projects to track
+    #[must_use]
     pub fn new(max_projects: usize) -> Self {
         Self {
             projects: Vec::new(),
@@ -139,6 +141,7 @@ impl RecentProjectsManager {
     /// Returns a slice of the recent projects.
     ///
     /// Projects are ordered with most recent first.
+    #[must_use]
     pub fn projects(&self) -> &[RecentProject] {
         &self.projects
     }
@@ -146,7 +149,7 @@ impl RecentProjectsManager {
     /// Loads recent projects from a JSON file.
     ///
     /// If the file doesn't exist or cannot be parsed, returns a new empty
-    /// manager with the specified max_projects.
+    /// manager with the specified `max_projects`.
     ///
     /// # Arguments
     ///
@@ -157,10 +160,10 @@ impl RecentProjectsManager {
     /// A `Result` containing the loaded manager or an error message.
     pub fn load(path: &Path) -> Result<Self, String> {
         let content = std::fs::read_to_string(path)
-            .map_err(|e| format!("Failed to read recent projects file: {}", e))?;
+            .map_err(|e| format!("Failed to read recent projects file: {e}"))?;
 
         let manager: Self = serde_json::from_str(&content)
-            .map_err(|e| format!("Failed to parse recent projects: {}", e))?;
+            .map_err(|e| format!("Failed to parse recent projects: {e}"))?;
 
         log::info!("Loaded {} recent projects from {:?}", manager.len(), path);
         Ok(manager)
@@ -181,32 +184,35 @@ impl RecentProjectsManager {
         // Create parent directory if it doesn't exist
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| format!("Failed to create directory for recent projects: {}", e))?;
+                .map_err(|e| format!("Failed to create directory for recent projects: {e}"))?;
         }
 
         // Serialize to JSON with pretty formatting
         let content = serde_json::to_string_pretty(self)
-            .map_err(|e| format!("Failed to serialize recent projects: {}", e))?;
+            .map_err(|e| format!("Failed to serialize recent projects: {e}"))?;
 
         // Write to file
         std::fs::write(path, content)
-            .map_err(|e| format!("Failed to write recent projects to {:?}: {}", path, e))?;
+            .map_err(|e| format!("Failed to write recent projects to {path:?}: {e}"))?;
 
         log::info!("Saved {} recent projects to {:?}", self.len(), path);
         Ok(())
     }
 
     /// Returns the number of recent projects.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.projects.len()
     }
 
     /// Returns true if there are no recent projects.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.projects.is_empty()
     }
 
     /// Returns the maximum number of projects to track.
+    #[must_use]
     pub fn max_projects(&self) -> usize {
         self.max_projects
     }
@@ -222,6 +228,7 @@ impl RecentProjectsManager {
     }
 
     /// Returns the most recently opened project, if any.
+    #[must_use]
     pub fn most_recent(&self) -> Option<&RecentProject> {
         self.projects.first()
     }
@@ -256,9 +263,9 @@ impl Default for RecentProjectsManager {
     }
 }
 
-/// Serde helper module for SystemTime serialization.
+/// Serde helper module for `SystemTime` serialization.
 ///
-/// Serializes SystemTime as milliseconds since UNIX_EPOCH for JSON compatibility.
+/// Serializes `SystemTime` as milliseconds since `UNIX_EPOCH` for JSON compatibility.
 mod system_time_serde {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};

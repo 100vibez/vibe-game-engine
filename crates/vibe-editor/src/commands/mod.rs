@@ -54,6 +54,7 @@ pub use transform::TransformChangeCommand;
 pub use hierarchy::PasteEntitiesCommand;
 
 // Re-export component commands
+#[allow(unused_imports)] // Public API for component manipulation commands
 pub use component::{AddComponentCommand, RemoveComponentCommand};
 
 // Re-export asset commands

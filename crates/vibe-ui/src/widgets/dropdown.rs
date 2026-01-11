@@ -50,6 +50,7 @@ impl Default for Dropdown {
 
 impl Dropdown {
     /// Creates a new empty dropdown.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Dropdown"),
@@ -66,12 +67,14 @@ impl Dropdown {
     }
 
     /// Sets the options for the dropdown.
+    #[must_use]
     pub fn with_options(mut self, options: Vec<impl Into<String>>) -> Self {
-        self.options = options.into_iter().map(|s| s.into()).collect();
+        self.options = options.into_iter().map(std::convert::Into::into).collect();
         self
     }
 
     /// Sets the initially selected option index.
+    #[must_use]
     pub fn with_selected(mut self, index: usize) -> Self {
         self.selected = index.min(self.options.len().saturating_sub(1));
         self
@@ -84,38 +87,45 @@ impl Dropdown {
     }
 
     /// Sets a custom background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets a custom text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Returns the list of options.
+    #[must_use]
     pub fn options(&self) -> &[String] {
         &self.options
     }
 
     /// Sets the options.
     pub fn set_options(&mut self, options: Vec<impl Into<String>>) {
-        self.options = options.into_iter().map(|s| s.into()).collect();
+        self.options = options.into_iter().map(std::convert::Into::into).collect();
         if self.selected >= self.options.len() {
             self.selected = self.options.len().saturating_sub(1);
         }
     }
 
     /// Returns the currently selected index.
+    #[must_use]
     pub fn selected(&self) -> usize {
         self.selected
     }
 
     /// Returns the currently selected option text, if any.
+    #[must_use]
     pub fn selected_text(&self) -> Option<&str> {
-        self.options.get(self.selected).map(|s| s.as_str())
+        self.options
+            .get(self.selected)
+            .map(std::string::String::as_str)
     }
 
     /// Sets the selected index.
@@ -128,6 +138,7 @@ impl Dropdown {
     }
 
     /// Returns true if the selection changed since last call to `take_changed`.
+    #[must_use]
     pub fn is_changed(&self) -> bool {
         self.changed
     }
@@ -140,6 +151,7 @@ impl Dropdown {
     }
 
     /// Returns whether the dropdown is currently open.
+    #[must_use]
     pub fn is_open(&self) -> bool {
         self.is_open
     }
@@ -195,7 +207,8 @@ impl Dropdown {
 
     /// Draws a small downward-pointing arrow.
     fn draw_arrow(&self, ctx: &mut DrawContext, x: f32, y: f32, size: f32, color: Color) {
-        // Draw a simple chevron/arrow using small rectangles
+        let _ = self; // Reserved for future style configuration
+                      // Draw a simple chevron/arrow using small rectangles
         let half = size / 2.0;
         let thickness = 2.0;
 
@@ -252,10 +265,10 @@ impl Widget for Dropdown {
                     }
                 }
 
-                if was_hovered != self.is_hovered {
-                    EventResponse::Handled
-                } else {
+                if was_hovered == self.is_hovered {
                     EventResponse::Ignored
+                } else {
+                    EventResponse::Handled
                 }
             }
 
@@ -280,11 +293,10 @@ impl Widget for Dropdown {
                         // Click on button while open - close it
                         self.close();
                         return EventResponse::Handled;
-                    } else {
-                        // Click outside - close
-                        self.close();
-                        return EventResponse::Handled;
                     }
+                    // Click outside - close
+                    self.close();
+                    return EventResponse::Handled;
                 } else if rect.contains(*position) {
                     // Click on closed dropdown - open it
                     self.open();

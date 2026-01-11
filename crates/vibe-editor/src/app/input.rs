@@ -209,14 +209,16 @@ impl EditorApp {
                 let entity_id = selection[0];
                 self.active_scene()
                     .and_then(|scene| scene.get_entity(entity_id))
-                    .map(|entity| format!("Selected: {}", entity.name))
-                    .unwrap_or_else(|| "1 entity selected".to_string())
+                    .map_or_else(
+                        || "1 entity selected".to_string(),
+                        |entity| format!("Selected: {}", entity.name),
+                    )
             } else {
                 format!("{} entities selected", selection_count)
             }
         };
 
-        let entity_count = self.active_scene().map(|s| s.entities.len()).unwrap_or(0);
+        let entity_count = self.active_scene().map_or(0, |s| s.entities.len());
 
         // Update selection info
         if let Some(handle) = self.status_selection_text {
@@ -228,7 +230,7 @@ impl EditorApp {
         // Update entity count
         if let Some(handle) = self.status_entity_count_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                text.set_text(format!("Entities: {}", entity_count));
+                text.set_text(format!("Entities: {entity_count}"));
             }
         }
 
@@ -279,8 +281,8 @@ impl EditorApp {
     ///
     /// Title format:
     /// - No project: "Vibe Editor"
-    /// - Project only: "Vibe Editor - [ProjectName]"
-    /// - Project + Scene: "Vibe Editor - [ProjectName] - [SceneName]*"
+    /// - Project only: "Vibe Editor - \[ProjectName\]"
+    /// - Project + Scene: "Vibe Editor - \[ProjectName\] - \[SceneName\]*"
     pub(super) fn update_window_title(&self) {
         if let Some(window) = &self.window {
             let title = match (self.current_project.as_ref(), self.active_scene()) {

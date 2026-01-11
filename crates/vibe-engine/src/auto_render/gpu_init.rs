@@ -44,7 +44,7 @@ impl AutoRenderState {
     /// Creates a new auto-render state from a window.
     pub fn new(window: &winit::window::Window) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new(window))
-            .map_err(|e| format!("Failed to create render context: {}", e))?;
+            .map_err(|e| format!("Failed to create render context: {e}"))?;
 
         let depth_format = wgpu::TextureFormat::Depth32Float;
 

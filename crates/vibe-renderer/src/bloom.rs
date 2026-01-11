@@ -118,9 +118,9 @@ impl Default for BloomSettings {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct BloomParams {
-    /// Brightness threshold (x), knee (y), texel_size_x (z), texel_size_y (w).
+    /// Brightness threshold (x), knee (y), `texel_size_x` (z), `texel_size_y` (w).
     threshold_knee_texel: [f32; 4],
-    /// Intensity (x), mip_level (y), is_first_downsample (z), padding (w).
+    /// Intensity (x), `mip_level` (y), `is_first_downsample` (z), padding (w).
     intensity_mip_first: [f32; 4],
 }
 
@@ -218,6 +218,7 @@ impl BloomPipeline {
     /// let settings = BloomSettings::default();
     /// let bloom = BloomPipeline::new(&device, 1920, 1080, &settings);
     /// ```
+    #[must_use]
     pub fn new(device: &Device, width: u32, height: u32, settings: &BloomSettings) -> Self {
         // Create bind group layout for bloom passes
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -273,7 +274,7 @@ impl BloomPipeline {
                 module: &shader_module,
                 entry_point: Some("vs_fullscreen"),
                 buffers: &[],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader_module,
@@ -283,7 +284,7 @@ impl BloomPipeline {
                     blend: Some(wgpu::BlendState::REPLACE),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -308,7 +309,7 @@ impl BloomPipeline {
                 module: &shader_module,
                 entry_point: Some("vs_fullscreen"),
                 buffers: &[],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader_module,
@@ -330,7 +331,7 @@ impl BloomPipeline {
                     }),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -415,7 +416,7 @@ impl BloomPipeline {
             mip_height = mip_height.max(1);
 
             let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(&format!("Bloom Mip {}", i)),
+                label: Some(&format!("Bloom Mip {i}")),
                 size: wgpu::Extent3d {
                     width: mip_width,
                     height: mip_height,
@@ -547,7 +548,7 @@ impl BloomPipeline {
 
             // Create bind group for this pass
             let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("Bloom Downsample Bind Group {}", i)),
+                label: Some(&format!("Bloom Downsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
@@ -568,7 +569,7 @@ impl BloomPipeline {
             // Run downsample pass
             {
                 let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(&format!("Bloom Downsample Pass {}", i)),
+                    label: Some(&format!("Bloom Downsample Pass {i}")),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.mip_views[i],
                         resolve_target: None,
@@ -611,7 +612,7 @@ impl BloomPipeline {
 
             // Create bind group for this pass
             let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("Bloom Upsample Bind Group {}", i)),
+                label: Some(&format!("Bloom Upsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
@@ -632,7 +633,7 @@ impl BloomPipeline {
             // Run upsample pass (additive blend with target)
             {
                 let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(&format!("Bloom Upsample Pass {}", i)),
+                    label: Some(&format!("Bloom Upsample Pass {i}")),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.mip_views[i],
                         resolve_target: None,
@@ -667,11 +668,13 @@ impl BloomPipeline {
     /// # Returns
     ///
     /// A reference to the bloom result texture view.
+    #[must_use]
     pub fn result_view(&self) -> &TextureView {
         &self.mip_views[0]
     }
 
     /// Returns the current bloom settings.
+    #[must_use]
     pub fn settings(&self) -> &BloomSettings {
         &self.settings
     }
@@ -679,6 +682,7 @@ impl BloomPipeline {
     /// Returns the bind group layout for bloom passes.
     ///
     /// This can be used if you want to create custom bind groups.
+    #[must_use]
     pub fn bind_group_layout(&self) -> &BindGroupLayout {
         &self.bind_group_layout
     }

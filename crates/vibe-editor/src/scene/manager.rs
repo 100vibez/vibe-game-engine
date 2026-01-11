@@ -1,6 +1,6 @@
 //! Scene manager for handling multiple open scenes.
 //!
-//! The SceneManager maintains a collection of open scenes and tracks which
+//! The `SceneManager` maintains a collection of open scenes and tracks which
 //! one is currently active (displayed in the viewport). It provides the
 //! core multi-document functionality for the editor.
 
@@ -10,7 +10,7 @@ use super::OpenScene;
 
 /// Manages multiple open scenes in the editor.
 ///
-/// The SceneManager is the central authority for scene state. It tracks
+/// The `SceneManager` is the central authority for scene state. It tracks
 /// all open scenes, which one is active, and provides methods for common
 /// operations like creating, opening, closing, and switching scenes.
 pub struct SceneManager {
@@ -26,7 +26,8 @@ pub struct SceneManager {
 }
 
 impl SceneManager {
-    /// Creates a new empty SceneManager.
+    /// Creates a new empty `SceneManager`.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             open_scenes: Vec::new(),
@@ -101,7 +102,7 @@ impl SceneManager {
     /// Closes the scene at the given index.
     ///
     /// Returns the closed scene, or None if the index is invalid.
-    /// Updates active_index appropriately after closing.
+    /// Updates `active_index` appropriately after closing.
     pub fn close_scene(&mut self, index: usize) -> Option<OpenScene> {
         if index >= self.open_scenes.len() {
             return None;
@@ -147,6 +148,7 @@ impl SceneManager {
     // -------------------------------------------------------------------------
 
     /// Returns a reference to the active scene, if any.
+    #[must_use]
     pub fn active_scene(&self) -> Option<&OpenScene> {
         self.active_index.map(|i| &self.open_scenes[i])
     }
@@ -157,6 +159,7 @@ impl SceneManager {
     }
 
     /// Returns the index of the active scene.
+    #[must_use]
     pub fn active_index(&self) -> Option<usize> {
         self.active_index
     }
@@ -221,33 +224,39 @@ impl SceneManager {
     // -------------------------------------------------------------------------
 
     /// Returns the number of open scenes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.open_scenes.len()
     }
 
     /// Returns true if no scenes are open.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.open_scenes.is_empty()
     }
 
     /// Finds a scene by its file path.
+    #[must_use]
     pub fn find_by_path(&self, path: &Path) -> Option<usize> {
         self.open_scenes
             .iter()
-            .position(|s| s.path().map(|p| p == path).unwrap_or(false))
+            .position(|s| s.path().is_some_and(|p| p == path))
     }
 
     /// Finds a scene by its tab ID.
+    #[must_use]
     pub fn find_by_tab_id(&self, tab_id: u64) -> Option<usize> {
         self.open_scenes.iter().position(|s| s.tab_id() == tab_id)
     }
 
     /// Returns true if any open scene has unsaved changes.
+    #[must_use]
     pub fn has_unsaved_changes(&self) -> bool {
-        self.open_scenes.iter().any(|s| s.is_dirty())
+        self.open_scenes.iter().any(OpenScene::is_dirty)
     }
 
     /// Returns a list of all scenes with unsaved changes.
+    #[must_use]
     pub fn dirty_scenes(&self) -> Vec<(usize, &OpenScene)> {
         self.open_scenes
             .iter()
@@ -257,6 +266,7 @@ impl SceneManager {
     }
 
     /// Returns a reference to the scene at the given index.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&OpenScene> {
         self.open_scenes.get(index)
     }
@@ -290,6 +300,7 @@ impl SceneManager {
     // -------------------------------------------------------------------------
 
     /// Returns tab information for all open scenes (for rendering the tab bar).
+    #[must_use]
     pub fn tab_info(&self) -> Vec<TabInfo> {
         self.open_scenes
             .iter()

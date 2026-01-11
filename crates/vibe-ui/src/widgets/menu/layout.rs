@@ -154,6 +154,7 @@ pub fn title_x_position(
 }
 
 /// Calculates the width of a menu title.
+#[allow(dead_code)] // Public API for custom menu layout calculations
 pub fn title_width(title: &str, font_size: f32, metrics: &MenuBarMetrics) -> f32 {
     let char_width = font_size * 0.6;
     title.len() as f32 * char_width + metrics.title_padding * 2.0
