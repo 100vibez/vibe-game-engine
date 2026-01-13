@@ -23,7 +23,7 @@ mod hiz;
 pub use hiz::{HizParams, HizPyramid, HizPyramidPipeline};
 
 /// Format used for the HiZ pyramid texture.
-pub const HIZ_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+pub const HIZ_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 /// Workgroup size for HiZ compute shader.
 pub const HIZ_WORKGROUP_SIZE: u32 = 8;

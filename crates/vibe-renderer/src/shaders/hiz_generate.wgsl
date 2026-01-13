@@ -14,7 +14,7 @@ struct HizParams {
 }
 
 @group(0) @binding(0) var src_texture: texture_2d<f32>;
-@group(1) @binding(0) var dst_texture: texture_storage_2d<r32float, write>;
+@group(1) @binding(0) var dst_texture: texture_storage_2d<rgba16float, write>;
 @group(2) @binding(0) var<uniform> params: HizParams;
 
 // Sample depth, returning max value for out-of-bounds coordinates
@@ -23,7 +23,7 @@ fn sample_depth(coord: vec2<i32>, src_size: vec2<i32>) -> f32 {
         // Return max depth for out-of-bounds (conservative for min reduction)
         return 1.0;
     }
-    return textureLoad(src_texture, coord, 0).r;
+    return textureLoad(src_texture, coord, i32(params.src_mip_level)).r;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -36,7 +36,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     // Calculate source dimensions (2x destination, clamped to actual texture size)
-    let src_dims = textureDimensions(src_texture);
+    let src_dims = textureDimensions(src_texture, i32(params.src_mip_level));
     let src_size = vec2<i32>(i32(src_dims.x), i32(src_dims.y));
 
     // Sample 2x2 block from source
