@@ -1,20 +1,21 @@
-//! Render state using PassManager-based rendering.
+//! Render state for render graph-driven rendering.
 //!
 //! This module provides `RenderState`, a slim resource that manages GPU context
-//! and orchestrates rendering through vibe-renderer's PassManager.
+//! and orchestrates rendering through vibe-renderer's render graph executor.
 
 use bevy_ecs::prelude::*;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
-    create_default_pipeline, create_material_texture_bind_group,
-    create_material_texture_bind_group_layout,
-    pass::{PassManager, PassResources},
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    graph::{GraphExecuteError, GraphExecutor, GraphImports},
+    pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
     texture_utils::DefaultTextures,
-    GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource, PrimitiveType,
-    RenderContext,
+    ForwardPlusBuilder, GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource,
+    PipelineBuilder, PipelineResources, PrimitiveType, RenderContext, RenderPipelineConfig,
+    RenderWorldData,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -48,6 +49,13 @@ impl PrimitiveMeshes {
     }
 }
 
+#[allow(dead_code)]
+struct GraphPipelineState {
+    executor: GraphExecutor,
+    resources: PipelineResources,
+    frame_resources: Arc<Mutex<PassResources>>,
+}
+
 /// Material cache key for bind group lookups.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct MaterialKey {
@@ -66,17 +74,14 @@ impl From<&Material> for MaterialKey {
     }
 }
 
-/// Render state resource using PassManager for orchestration.
+/// Render state resource using the render graph executor.
 ///
 /// This is a slim wrapper around GPU resources that delegates actual rendering
-/// to vibe-renderer's PassManager. It replaces the monolithic AutoRenderState.
+/// to vibe-renderer's render graph. It replaces the monolithic AutoRenderState.
 #[derive(Resource)]
 pub struct RenderState {
     /// Core GPU context (device, queue, surface config).
     pub context: RenderContext,
-
-    /// PassManager for orchestrating render passes.
-    pub pass_manager: PassManager,
 
     /// IBL manager for image-based lighting.
     pub ibl_manager: IblManager,
@@ -109,6 +114,10 @@ pub struct RenderState {
 
     /// Current render settings.
     pub settings: RenderSettings,
+    /// Pipeline configuration used to build the render graph.
+    pub pipeline_config: RenderPipelineConfig,
+    /// Render graph pipeline state (executor + handles).
+    graph_pipeline: GraphPipelineState,
 
     /// Frame counter.
     frame_index: u64,
@@ -116,7 +125,10 @@ pub struct RenderState {
 
 impl RenderState {
     /// Creates a new render state from a window.
-    pub fn new(window: &winit::window::Window) -> Result<Self, String> {
+    pub fn new(
+        window: &winit::window::Window,
+        pipeline_config: RenderPipelineConfig,
+    ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new(window))
             .map_err(|e| format!("Failed to create render context: {}", e))?;
 
@@ -124,24 +136,37 @@ impl RenderState {
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
 
-        // Create default render settings
-        let settings = RenderSettings::default();
+        // Create render settings from pipeline configuration.
+        let settings = settings_from_pipeline_config(&pipeline_config);
 
-        // Create PassManager with default pipeline and IBL manager
-        let (pass_manager, ibl_manager) = create_default_pipeline(
+        let ibl_manager = IblManager::new(&context.device, &context.queue);
+
+        let graph_pipeline = build_graph_pipeline(
             &context.device,
             &context.queue,
-            &settings,
-            surface_format,
+            &pipeline_config,
             width,
             height,
-        );
+            surface_format,
+        )
+        .map_err(|err| {
+            log::warn!("Graph pipeline build failed: {}", err);
+            err
+        })?;
+
+        let (target_width, target_height) =
+            scaled_dimensions(width, height, pipeline_config.output.scale);
 
         // Create depth texture
-        let (depth_texture, depth_view) = create_depth_texture(&context.device, width, height);
+        let (depth_texture, depth_view) = create_depth_texture(
+            &context.device,
+            target_width,
+            target_height,
+            pipeline_config.output.depth_format,
+        );
 
         // Create HDR render target
-        let hdr_target = HdrRenderTarget::new(&context.device, width, height);
+        let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
 
         // Create primitive meshes
         let primitive_meshes = PrimitiveMeshes::new(&context.device);
@@ -160,14 +185,13 @@ impl RenderState {
         text_renderer.set_screen_size(width, height);
 
         log::info!(
-            "RenderState initialized with PassManager ({}x{})",
+            "RenderState initialized with RenderGraph ({}x{})",
             width,
             height
         );
 
         Ok(Self {
             context,
-            pass_manager,
             ibl_manager,
             depth_texture,
             depth_view,
@@ -179,6 +203,8 @@ impl RenderState {
             material_bind_group_layout,
             text_renderer,
             settings,
+            pipeline_config,
+            graph_pipeline,
             frame_index: 0,
         })
     }
@@ -189,17 +215,37 @@ impl RenderState {
             return;
         }
 
+        let (target_width, target_height) =
+            scaled_dimensions(width, height, self.pipeline_config.output.scale);
+
         // Resize depth texture
-        let (depth_texture, depth_view) = create_depth_texture(&self.context.device, width, height);
+        let (depth_texture, depth_view) = create_depth_texture(
+            &self.context.device,
+            target_width,
+            target_height,
+            self.pipeline_config.output.depth_format,
+        );
         self.depth_texture = depth_texture;
         self.depth_view = depth_view;
 
         // Resize HDR target
-        self.hdr_target = HdrRenderTarget::new(&self.context.device, width, height);
+        self.hdr_target = HdrRenderTarget::new(&self.context.device, target_width, target_height);
 
-        // Notify passes of resize
-        self.pass_manager
-            .on_resize(width, height, &self.context.device);
+        match build_graph_pipeline(
+            &self.context.device,
+            &self.context.queue,
+            &self.pipeline_config,
+            width,
+            height,
+            self.context.surface_format(),
+        ) {
+            Ok(pipeline) => {
+                self.graph_pipeline = pipeline;
+            }
+            Err(err) => {
+                log::warn!("Graph pipeline rebuild failed: {}", err);
+            }
+        }
 
         // Update text renderer
         self.text_renderer.set_screen_size(width, height);
@@ -304,10 +350,59 @@ impl RenderState {
         self.texture_cache.get(path).map(|(_, view)| view)
     }
 
-    /// Updates render settings and notifies passes.
+    /// Updates render settings.
     pub fn update_settings(&mut self, settings: RenderSettings) {
-        self.settings = settings.clone();
-        self.pass_manager.on_settings_changed(&settings);
+        self.settings = settings;
+    }
+
+    /// Updates the pipeline configuration and returns whether a rebuild is needed.
+    pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
+        if self.pipeline_config == config {
+            return false;
+        }
+
+        self.pipeline_config = config;
+        true
+    }
+
+    /// Rebuilds the render graph from the current pipeline configuration.
+    pub fn rebuild_pipeline(&mut self) {
+        let settings = settings_from_pipeline_config(&self.pipeline_config);
+        let (surface_width, surface_height) = self.dimensions();
+        let (width, height) = scaled_dimensions(
+            surface_width,
+            surface_height,
+            self.pipeline_config.output.scale,
+        );
+        let surface_format = self.context.surface_format();
+
+        let (depth_texture, depth_view) = create_depth_texture(
+            &self.context.device,
+            width,
+            height,
+            self.pipeline_config.output.depth_format,
+        );
+        self.depth_texture = depth_texture;
+        self.depth_view = depth_view;
+        self.hdr_target = HdrRenderTarget::new(&self.context.device, width, height);
+        self.ibl_manager = IblManager::new(&self.context.device, &self.context.queue);
+        self.settings = settings;
+
+        match build_graph_pipeline(
+            &self.context.device,
+            &self.context.queue,
+            &self.pipeline_config,
+            width,
+            height,
+            surface_format,
+        ) {
+            Ok(pipeline) => {
+                self.graph_pipeline = pipeline;
+            }
+            Err(err) => {
+                log::warn!("Graph pipeline rebuild failed: {}", err);
+            }
+        }
     }
 
     /// Prepares PassResources for the current frame.
@@ -315,15 +410,16 @@ impl RenderState {
     /// This method creates GPU buffers from the extracted scene data and
     /// adds them to the PassResources for use by render passes.
     /// It also creates material bind groups for entities with custom textures.
-    pub fn prepare_resources(
+    pub(crate) fn prepare_resources(
         &mut self,
         surface_view: &wgpu::TextureView,
         scene_data: &super::extraction::ExtractedSceneData,
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{
-            calculate_shadow_settings, create_camera_buffer, create_lighting_buffer,
-            create_shadow_buffer, create_skybox_buffer,
+            calculate_shadow_settings, create_camera_buffer, create_contact_shadow_buffer,
+            create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
+            find_shadow_casting_light,
         };
         use glam::Vec4;
         use std::sync::Arc;
@@ -331,7 +427,12 @@ impl RenderState {
         use vibe_renderer::ModelUniformPbr;
         use wgpu::util::DeviceExt;
 
-        let (width, height) = self.dimensions();
+        let (surface_width, surface_height) = self.dimensions();
+        let (width, height) = scaled_dimensions(
+            surface_width,
+            surface_height,
+            self.pipeline_config.output.scale,
+        );
 
         let mut pass_resources = PassResources {
             target_size: (width, height),
@@ -340,6 +441,7 @@ impl RenderState {
             surface_format: self.context.surface_format(),
             ..Default::default()
         };
+        pass_resources.settings = self.settings.clone();
 
         // Set core views
         pass_resources.surface_view = Some(Arc::new(surface_view.clone()));
@@ -347,24 +449,52 @@ impl RenderState {
         pass_resources.hdr_view = Some(Arc::new(self.hdr_target.view.clone()));
 
         // Add texture views to named textures for passes that need them
-        pass_resources
-            .textures
-            .borrow_mut()
-            .insert("hdr".to_string(), Arc::new(self.hdr_target.view.clone()));
-        pass_resources
-            .textures
-            .borrow_mut()
-            .insert("depth".to_string(), Arc::new(self.depth_view.clone()));
+        pass_resources.textures.borrow_mut().insert(
+            resources::HDR_COLOR.to_string(),
+            Arc::new(self.hdr_target.view.clone()),
+        );
+        pass_resources.textures.borrow_mut().insert(
+            resources::DEPTH.to_string(),
+            Arc::new(self.depth_view.clone()),
+        );
+
+        if !self.settings.shadows.enabled
+            && scene_data
+                .lights
+                .directional
+                .iter()
+                .any(|light| light.cast_shadows)
+        {
+            log::warn!(
+                "Shadow-casting lights are present, but shadows are disabled in the pipeline config"
+            );
+        }
 
         // Create scene data buffers
         let camera_buffer = create_camera_buffer(&self.context.device, &scene_data.camera);
         let lighting_buffer = create_lighting_buffer(&self.context.device, &scene_data.lighting);
-        let shadow_buffer = create_shadow_buffer(&self.context.device, &scene_data.lights);
+        let shadow_buffer = create_shadow_buffer(
+            &self.context.device,
+            &scene_data.lights,
+            self.settings.shadows.enabled,
+        );
+        let contact_shadow_buffer =
+            create_contact_shadow_buffer(&self.context.device, &self.settings.shadows);
 
         // Calculate and set light view-projection matrix for shadow pass
         let (light_view_proj, _shadow_bias, _shadow_resolution) =
             calculate_shadow_settings(&scene_data.lights);
         pass_resources.set_light_view_proj(light_view_proj);
+        pass_resources.set_camera_position(scene_data.camera.position);
+        pass_resources.set_camera_matrices(
+            scene_data.camera.view,
+            scene_data.camera.projection,
+            scene_data.camera.near,
+            scene_data.camera.far,
+        );
+        let shadow_light_direction = find_shadow_casting_light(&scene_data.lights)
+            .map(|light| -light.direction.normalize_or_zero());
+        pass_resources.set_shadow_light_direction(shadow_light_direction);
 
         // Create skybox buffer (use procedural sky with intensity from scene or default)
         let skybox_intensity = scene_data.skybox_intensity.unwrap_or(1.0);
@@ -379,6 +509,7 @@ impl RenderState {
         pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
         pass_resources.add_buffer(resources::LIGHTING, Arc::new(lighting_buffer));
         pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
+        pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
 
         // Set IBL bind group for PBR rendering
@@ -531,6 +662,45 @@ impl RenderState {
         self.frame_index
     }
 
+    pub(crate) fn render_graph_frame(
+        &mut self,
+        output_view: &wgpu::TextureView,
+        scene_data: &super::extraction::ExtractedSceneData,
+        delta_time: f32,
+    ) -> Result<(), GraphExecuteError> {
+        let prepared = self.prepare_resources(output_view, scene_data, delta_time);
+        {
+            let mut frame_resources = self
+                .graph_pipeline
+                .frame_resources
+                .lock()
+                .expect("graph frame resources lock poisoned");
+            sync_graph_frame_resources(&mut frame_resources, &prepared);
+        }
+
+        let mut textures = HashMap::new();
+        textures.insert(
+            self.graph_pipeline.resources.output,
+            Arc::new(output_view.clone()),
+        );
+        textures.insert(
+            self.graph_pipeline.resources.hdr,
+            Arc::new(self.hdr_target.view.clone()),
+        );
+        textures.insert(
+            self.graph_pipeline.resources.depth,
+            Arc::new(self.depth_view.clone()),
+        );
+        let buffers = HashMap::new();
+        let imports = GraphImports::new(&textures, &buffers);
+
+        self.graph_pipeline.executor.execute_with_imports(
+            &self.context.device,
+            &self.context.queue,
+            &imports,
+        )
+    }
+
     // ===== Anti-Aliasing Convenience Methods =====
 
     /// Returns true if TAA is enabled.
@@ -554,7 +724,6 @@ impl RenderState {
             AntiAliasingMode::Off
         };
         self.settings.anti_aliasing = new_mode;
-        self.pass_manager.on_settings_changed(&self.settings);
     }
 
     /// Enables or disables FXAA.
@@ -568,13 +737,11 @@ impl RenderState {
             AntiAliasingMode::Off
         };
         self.settings.anti_aliasing = new_mode;
-        self.pass_manager.on_settings_changed(&self.settings);
     }
 
     /// Sets the anti-aliasing mode directly.
     pub fn set_anti_aliasing(&mut self, mode: AntiAliasingMode) {
         self.settings.anti_aliasing = mode;
-        self.pass_manager.on_settings_changed(&self.settings);
     }
 
     /// Returns the current anti-aliasing mode.
@@ -583,11 +750,73 @@ impl RenderState {
     }
 }
 
+fn build_graph_pipeline(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    config: &RenderPipelineConfig,
+    width: u32,
+    height: u32,
+    surface_format: wgpu::TextureFormat,
+) -> Result<GraphPipelineState, String> {
+    let builder = ForwardPlusBuilder::default();
+    let world = RenderWorldData {
+        frame_index: 0,
+        target_size: (width, height),
+        surface_format,
+    };
+
+    let pipeline = builder
+        .build(device, queue, config, &world)
+        .map_err(|err| err.to_string())?;
+
+    Ok(GraphPipelineState {
+        executor: GraphExecutor::new(pipeline.graph),
+        resources: pipeline.resources,
+        frame_resources: pipeline.frame_resources,
+    })
+}
+
+fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources) {
+    target.target_size = source.target_size;
+    target.frame_index = source.frame_index;
+    target.delta_time = source.delta_time;
+    target.surface_format = source.surface_format;
+    target.draw_calls = source.draw_calls.clone();
+    target.light_view_proj = source.light_view_proj;
+    target.camera_view = source.camera_view;
+    target.camera_projection = source.camera_projection;
+    target.camera_near = source.camera_near;
+    target.camera_far = source.camera_far;
+    target.shadow_light_direction = source.shadow_light_direction;
+    target.camera_position = source.camera_position;
+    target.ibl_bind_group = source.ibl_bind_group.clone();
+    target.settings = source.settings.clone();
+    target.buffers = std::cell::RefCell::new(source.buffers.borrow().clone());
+    target.surface_view = None;
+    target.depth_view = None;
+    target.hdr_view = None;
+    target.textures.borrow_mut().clear();
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+fn scaled_dimensions(surface_width: u32, surface_height: u32, scale: f32) -> (u32, u32) {
+    let clamped = scale.max(0.0);
+    (
+        ((surface_width as f32) * clamped).round().max(1.0) as u32,
+        ((surface_height as f32) * clamped).round().max(1.0) as u32,
+    )
+}
+
 /// Creates a depth texture and view for the given dimensions.
 fn create_depth_texture(
     device: &wgpu::Device,
     width: u32,
     height: u32,
+    format: wgpu::TextureFormat,
 ) -> (wgpu::Texture, wgpu::TextureView) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Render Depth Texture"),
@@ -599,10 +828,80 @@ fn create_depth_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Depth32Float,
+        format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     (texture, view)
+}
+
+fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSettings {
+    let mut settings = RenderSettings::default();
+
+    settings.shadows.enabled = config.features.shadows;
+    settings.effects.ssr.enabled = config.features.ssr;
+    settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
+    settings.post_processing.bloom.enabled = config.features.bloom;
+
+    if config.features.taa {
+        settings.anti_aliasing = AntiAliasingMode::TAA;
+    } else if config.features.fxaa {
+        settings.anti_aliasing = AntiAliasingMode::FXAA;
+    } else {
+        settings.anti_aliasing = AntiAliasingMode::Off;
+    }
+
+    if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
+        settings.debug_mode = match mode.to_ascii_lowercase().as_str() {
+            "shadow_cascades" => Some(vibe_renderer::settings::DebugVisualization::ShadowCascades),
+            "shadow_atlas" => Some(vibe_renderer::settings::DebugVisualization::ShadowAtlas),
+            "hiz" => Some(vibe_renderer::settings::DebugVisualization::HiZ),
+            "depth" => Some(vibe_renderer::settings::DebugVisualization::Depth),
+            "overdraw" => Some(vibe_renderer::settings::DebugVisualization::Overdraw),
+            _ => settings.debug_mode,
+        };
+    }
+    if let Ok(mip) = std::env::var("VIBE_DEBUG_HIZ_MIP") {
+        if let Ok(mip) = mip.parse::<u32>() {
+            settings.debug_hiz_mip = mip;
+        }
+    }
+
+    settings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_from_pipeline_config_applies_feature_flags() {
+        let mut config = RenderPipelineConfig::default();
+        config.features.shadows = false;
+        config.features.ssao = false;
+        config.features.ssr = false;
+        config.features.bloom = false;
+        config.features.taa = false;
+        config.features.fxaa = true;
+
+        let settings = settings_from_pipeline_config(&config);
+
+        assert!(!settings.shadows.enabled);
+        assert!(!settings.post_processing.ambient_occlusion.enabled);
+        assert!(!settings.effects.ssr.enabled);
+        assert!(!settings.post_processing.bloom.enabled);
+        assert_eq!(settings.anti_aliasing, AntiAliasingMode::FXAA);
+    }
+
+    #[test]
+    fn settings_from_pipeline_config_prefers_taa_over_fxaa() {
+        let mut config = RenderPipelineConfig::default();
+        config.features.taa = true;
+        config.features.fxaa = true;
+
+        let settings = settings_from_pipeline_config(&config);
+
+        assert_eq!(settings.anti_aliasing, AntiAliasingMode::TAA);
+    }
 }

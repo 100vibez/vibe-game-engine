@@ -41,7 +41,7 @@ pub mod math;
 mod convenience;
 pub use convenience::DefaultPlugins;
 
-// Render system using PassManager-based pipeline
+// Render system using render graph pipeline
 pub mod render;
 
 // Re-export commonly used render types
@@ -84,10 +84,12 @@ pub mod prelude {
     };
 
     // ===== RENDER SETTINGS =====
+    pub use crate::render::RenderPipelineConfigResource;
     pub use crate::renderer::settings::{
         AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
         VsyncMode,
     };
+    pub use crate::renderer::RenderPipelineConfig;
 
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};

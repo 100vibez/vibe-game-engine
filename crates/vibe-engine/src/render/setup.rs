@@ -1,8 +1,10 @@
-//! Render setup and frame rendering using PassManager.
+//! Render setup and frame rendering using the render graph.
 //!
 //! This module provides `setup_renderer` which integrates the vibe-renderer
-//! PassManager with vibe-engine's game loop.
+//! render graph executor with vibe-engine's game loop.
 
+use super::capture::{capture_surface_texture, RenderCaptureRequest};
+use super::RenderPipelineConfigResource;
 use bevy_ecs::prelude::*;
 use glam::Vec2;
 use vibe_core::PendingResize;
@@ -14,21 +16,28 @@ use super::extraction::extract_scene_data;
 use super::overlay::DebugOverlay;
 use super::state::RenderState;
 
-/// Sets up the PassManager-based renderer for the Game builder.
+/// Sets up the render graph-based renderer for the Game builder.
 ///
-/// This replaces `setup_auto_render` with a modular PassManager-based approach.
+/// This replaces `setup_auto_render` with a modular render graph approach.
 pub fn setup_renderer(app: &mut crate::core::App) {
     let mut render_initialized = false;
+    if let Some(request) = RenderCaptureRequest::from_env() {
+        app.insert_resource(request);
+    }
 
     app.set_render_callback(move |world| {
         // Initialize renderer on first frame
         if !render_initialized {
             if let Some(window_handle) = world.get_resource::<WindowHandle>() {
-                match RenderState::new(window_handle.window()) {
+                let config = world
+                    .get_resource::<RenderPipelineConfigResource>()
+                    .cloned()
+                    .unwrap_or_default();
+                match RenderState::new(window_handle.window(), config.0) {
                     Ok(state) => {
                         world.insert_resource(state);
                         render_initialized = true;
-                        log::info!("PassManager-based renderer initialized");
+                        log::info!("RenderGraph-based renderer initialized");
                     }
                     Err(e) => {
                         log::error!("Failed to initialize renderer: {}", e);
@@ -57,7 +66,7 @@ pub fn setup_renderer(app: &mut crate::core::App) {
     });
 }
 
-/// Renders a frame using the PassManager-based pipeline.
+/// Renders a frame using the render graph pipeline.
 fn render_frame(world: &mut World) {
     // Get render state and aspect ratio
     let aspect = {
@@ -67,19 +76,33 @@ fn render_frame(world: &mut World) {
         state.aspect_ratio()
     };
 
-    // Extract all scene data from ECS in a single pass
-    let scene_data = extract_scene_data(world, aspect);
+    let pipeline_config = world
+        .get_resource::<RenderPipelineConfigResource>()
+        .cloned();
 
-    // Get delta time from time resource (or use default)
+    let overlay_lines: Option<Vec<String>> = world
+        .get_resource::<DebugOverlay>()
+        .filter(|d| !d.lines.is_empty())
+        .map(|d| d.lines.clone());
+
+    let scene_data = extract_scene_data(world, aspect);
     let delta_time = world
         .get_resource::<vibe_core::Time>()
         .map(|t| t.delta_secs())
         .unwrap_or(0.016);
 
+    let capture_request = world.get_resource::<RenderCaptureRequest>().cloned();
+
     // Get mutable render state, acquire surface texture, and prepare resources
     let Some(mut render_state) = world.get_resource_mut::<RenderState>() else {
         return;
     };
+
+    if let Some(config) = pipeline_config {
+        if render_state.update_pipeline_config(config.0) {
+            render_state.rebuild_pipeline();
+        }
+    }
 
     let output = match render_state.context.get_current_texture() {
         Ok(output) => output,
@@ -94,118 +117,117 @@ fn render_frame(world: &mut World) {
         .texture
         .create_view(&wgpu::TextureViewDescriptor::default());
 
-    // Prepare PassResources for this frame with scene data
-    let mut resources = render_state.prepare_resources(&view, &scene_data, delta_time);
-
-    // Log entity count for debugging (only on first frame with entities)
-    let entity_count = resources.draw_calls().len();
-    if entity_count > 0 {
-        log::debug!(
-            "Rendering {} draw calls, {} directional lights, {} point lights",
-            entity_count,
-            scene_data.lighting.num_directional,
-            scene_data.lighting.num_point,
-        );
-    }
-
-    // Drop mutable borrow to re-acquire it later
-    drop(render_state);
-
-    // Execute PassManager to render the scene
-    if let Some(mut render_state) = world.get_resource_mut::<RenderState>() {
-        let device = render_state.context.device.clone();
-        let queue = render_state.context.queue.clone();
-
-        // Create command encoder for the frame
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Frame Encoder"),
-        });
-
-        // Execute all render passes (including TonemapPass which outputs to surface)
-        if let Err(e) =
-            render_state
-                .pass_manager
-                .execute(&device, &queue, &mut encoder, &mut resources)
-        {
-            log::warn!("PassManager execution error: {:?}", e);
-        }
-
-        // Submit commands (TonemapPass handles HDR -> surface conversion)
-        queue.submit(std::iter::once(encoder.finish()));
-
-        // Increment frame counter
-        render_state.next_frame();
+    if let Err(err) = render_state.render_graph_frame(&view, &scene_data, delta_time) {
+        log::warn!("Render graph execution error: {}", err);
     }
 
     // Render debug overlay
-    render_debug_overlay(world, &view);
+    if let Some(lines) = overlay_lines {
+        render_debug_overlay(&mut render_state, &view, &lines);
+    }
+
+    let mut capture_completed = false;
+    if let Some(request) = capture_request {
+        if request.should_capture(render_state.frame_index()) {
+            let (width, height) = render_state.dimensions();
+            let format = render_state.context.surface_format();
+            match capture_surface_texture(
+                &render_state.context.device,
+                &render_state.context.queue,
+                &output.texture,
+                format,
+                width,
+                height,
+                &request.path,
+            ) {
+                Ok(()) => {
+                    log::info!(
+                        "Captured frame {} -> {:?}",
+                        render_state.frame_index(),
+                        request.path
+                    );
+                    capture_completed = true;
+                }
+                Err(err) => {
+                    log::error!(
+                        "Failed to capture frame {}: {}",
+                        render_state.frame_index(),
+                        err
+                    );
+                }
+            }
+        }
+    }
 
     output.present();
+    render_state.next_frame();
+
+    drop(render_state);
+    if capture_completed {
+        if let Some(mut resource) = world.get_resource_mut::<RenderCaptureRequest>() {
+            resource.captured = true;
+        }
+    }
 }
 
 /// Renders the debug overlay if there are any lines to display.
-fn render_debug_overlay(world: &mut World, view: &wgpu::TextureView) {
-    let overlay_lines: Option<Vec<String>> = world
-        .get_resource::<DebugOverlay>()
-        .filter(|d| !d.lines.is_empty())
-        .map(|d| d.lines.clone());
+fn render_debug_overlay(
+    render_state: &mut RenderState,
+    view: &wgpu::TextureView,
+    lines: &[String],
+) {
+    let device = render_state.context.device.clone();
+    let queue = render_state.context.queue.clone();
 
-    if let Some(lines) = overlay_lines {
-        if let Some(mut render_state) = world.get_resource_mut::<RenderState>() {
-            let device = render_state.context.device.clone();
-            let queue = render_state.context.queue.clone();
+    // Build draw list from debug overlay lines
+    let mut draw_list = DrawList::new();
+    let font_size = 16.0;
+    let line_height = 20.0;
+    let padding = 10.0;
 
-            // Build draw list from debug overlay lines
-            let mut draw_list = DrawList::new();
-            let font_size = 16.0;
-            let line_height = 20.0;
-            let padding = 10.0;
+    for (i, line) in lines.iter().enumerate() {
+        let y = padding + (i as f32) * line_height;
+        draw_list.text(
+            line.clone(),
+            Vec2::new(padding, y),
+            font_size,
+            vibe_ui::theme::Color::new(1.0, 1.0, 1.0, 1.0),
+        );
+    }
 
-            for (i, line) in lines.iter().enumerate() {
-                let y = padding + (i as f32) * line_height;
-                draw_list.text(
-                    line.clone(),
-                    Vec2::new(padding, y),
-                    font_size,
-                    vibe_ui::theme::Color::new(1.0, 1.0, 1.0, 1.0),
-                );
-            }
+    // Prepare text renderer
+    render_state
+        .text_renderer
+        .prepare(&device, &queue, &draw_list);
 
-            // Prepare text renderer
-            render_state
-                .text_renderer
-                .prepare(&device, &queue, &draw_list);
+    // Create render pass for overlay
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("Debug Overlay Encoder"),
+    });
 
-            // Create render pass for overlay
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("Debug Overlay Encoder"),
-            });
+    {
+        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Debug Overlay Pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load, // Don't clear, just overlay
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
 
-            {
-                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Debug Overlay Pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Load, // Don't clear, just overlay
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-
-                // Render text
-                if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
-                    log::warn!("Failed to render debug overlay: {:?}", e);
-                }
-            }
-
-            queue.submit(std::iter::once(encoder.finish()));
+        // Render text
+        if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
+            log::warn!("Failed to render debug overlay: {:?}", e);
         }
     }
+
+    queue.submit(std::iter::once(encoder.finish()));
 }

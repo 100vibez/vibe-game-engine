@@ -33,9 +33,11 @@
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
+use crate::render::RenderPipelineConfigResource;
 use crate::scene::{SceneDocument, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
+use vibe_renderer::RenderPipelineConfig;
 
 /// Source of scene data.
 #[derive(Clone)]
@@ -63,6 +65,7 @@ pub struct Game {
     width: u32,
     height: u32,
     initial_scene: Option<SceneSource>,
+    pipeline_config: Option<RenderPipelineConfig>,
 }
 
 impl Default for Game {
@@ -80,6 +83,7 @@ impl Game {
             width: 1280,
             height: 720,
             initial_scene: None,
+            pipeline_config: None,
         }
     }
 
@@ -137,6 +141,12 @@ impl Game {
         self
     }
 
+    /// Sets the render pipeline configuration used at startup.
+    pub fn render_pipeline_config(mut self, config: RenderPipelineConfig) -> Self {
+        self.pipeline_config = Some(config);
+        self
+    }
+
     /// Runs the game.
     ///
     /// This method does not return until the game exits.
@@ -153,13 +163,20 @@ impl Game {
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);
 
+        let config = self
+            .pipeline_config
+            .take()
+            .unwrap_or_else(RenderPipelineConfig::default);
+        self.app
+            .insert_resource(RenderPipelineConfigResource(config));
+
         // Set up initial scene loading and spawning
         if let Some(scene_source) = self.initial_scene {
             self.app.insert_resource(InitialScene(scene_source));
             self.app.add_system(load_and_spawn_scene_system);
         }
 
-        // Set up PassManager-based rendering
+        // Set up render graph-based rendering
         setup_renderer(&mut self.app);
 
         self.app.run();

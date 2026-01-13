@@ -118,7 +118,7 @@ pub fn calculate_shadow_settings(lights: &CollectedLights) -> (Mat4, f32, u32) {
 /// Builds the lighting uniform from collected lights.
 ///
 /// Uses vibe-renderer's `LightingUniform` type which is compatible with the
-/// PassManager-based rendering pipeline.
+/// Render graph-based rendering pipeline.
 pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUniform {
     let mut uniform = LightingUniform::new();
 
@@ -168,6 +168,8 @@ pub(crate) struct CameraData {
     pub view: Mat4,
     pub projection: Mat4,
     pub position: Vec3,
+    pub near: f32,
+    pub far: f32,
 }
 
 /// Collects camera data from the world.
@@ -181,9 +183,9 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
             // Look at origin from camera position
             // TODO: Add a 'target' field to Camera component for proper look-at support
             let view = Mat4::look_at_rh(transform.position, Vec3::ZERO, Vec3::Y);
-            let projection = match &camera.projection {
+            let (projection, near, far) = match &camera.projection {
                 vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
-                    Mat4::perspective_rh(*fov, aspect, *near, *far)
+                    (Mat4::perspective_rh(*fov, aspect, *near, *far), *near, *far)
                 }
                 vibe_renderer::Projection::Orthographic {
                     left,
@@ -192,12 +194,18 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
                     top,
                     near,
                     far,
-                } => Mat4::orthographic_rh(*left, *right, *bottom, *top, *near, *far),
+                } => (
+                    Mat4::orthographic_rh(*left, *right, *bottom, *top, *near, *far),
+                    *near,
+                    *far,
+                ),
             };
             CameraData {
                 view,
                 projection,
                 position: transform.position,
+                near,
+                far,
             }
         })
     };
@@ -206,11 +214,15 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
     camera_data.unwrap_or_else(|| {
         let camera_pos = Vec3::new(0.0, 5.0, 10.0);
         let view = Mat4::look_at_rh(camera_pos, Vec3::ZERO, Vec3::Y);
-        let projection = Mat4::perspective_rh(60.0_f32.to_radians(), aspect, 0.1, 1000.0);
+        let near = 0.1;
+        let far = 1000.0;
+        let projection = Mat4::perspective_rh(60.0_f32.to_radians(), aspect, near, far);
         CameraData {
             view,
             projection,
             position: camera_pos,
+            near,
+            far,
         }
     })
 }
@@ -241,7 +253,10 @@ pub(crate) fn get_skybox_intensity(world: &mut World) -> Option<f32> {
 // GPU Buffer Creation
 // ============================================================================
 
-use vibe_renderer::{CameraUniformPbr, ModelUniformPbr, ShadowDataUniform, SkyboxUniform};
+use vibe_renderer::{
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, ModelUniformPbr, ShadowDataUniform,
+    SkyboxUniform,
+};
 use wgpu::{util::DeviceExt, Buffer, Device};
 
 /// Creates a GPU buffer containing the camera uniform data.
@@ -278,14 +293,40 @@ pub(crate) fn create_lighting_buffer(device: &Device, lighting: &LightingUniform
 ///
 /// The buffer contains the light's view-projection matrix and shadow parameters,
 /// ready to be bound to the PBR shader's shadow bind group.
-pub(crate) fn create_shadow_buffer(device: &Device, lights: &CollectedLights) -> Buffer {
-    let (light_view_proj, shadow_bias, shadow_resolution) = calculate_shadow_settings(lights);
+pub(crate) fn create_shadow_buffer(
+    device: &Device,
+    lights: &CollectedLights,
+    shadows_enabled: bool,
+) -> Buffer {
+    let (light_view_proj, shadow_bias, mut shadow_resolution) = calculate_shadow_settings(lights);
+
+    if !shadows_enabled || find_shadow_casting_light(lights).is_none() {
+        shadow_resolution = 0;
+    }
+
     let uniform =
         ShadowDataUniform::from_components(light_view_proj, shadow_resolution, shadow_bias);
 
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Shadow Data Uniform Buffer"),
         contents: bytemuck::bytes_of(&uniform),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// Creates a GPU buffer containing contact shadow parameters.
+pub(crate) fn create_contact_shadow_buffer(
+    device: &Device,
+    settings: &vibe_renderer::settings::ShadowSettings,
+) -> Buffer {
+    let mut contact = ContactShadowUniform::from(&settings.contact_shadows);
+    if !settings.enabled {
+        contact.enabled = 0;
+    }
+
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Contact Shadow Uniform Buffer"),
+        contents: bytemuck::bytes_of(&contact),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     })
 }
