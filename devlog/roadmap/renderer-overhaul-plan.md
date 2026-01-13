@@ -4,8 +4,8 @@
 **Created:** January 2026
 **Branch:** `feature/renderer-phase2-overhaul`
 
-**Single source of truth:** This file is the authoritative task list for the renderer overhaul.
-Other renderer plans/roadmaps should link here and avoid duplicating tasks.
+> Status: superseded for active renderer overhaul tasks. Use
+> `devlog/roadmap/render-engine.md` as the single source of truth.
 
 ---
 
