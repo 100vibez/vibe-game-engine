@@ -1,5 +1,8 @@
 # Pass Implementation Plan
 
+> Status: superseded for active renderer overhaul tasks. Use
+> `devlog/roadmap/render-engine.md` as the single source of truth.
+
 ## Overview
 
 This document outlines the parallel implementation strategy for completing the render graph pass architecture and replacing `auto_render`.
@@ -98,7 +101,7 @@ Each pass must have:
 
 ```
 crates/vibe-renderer/src/pass/
-├── mod.rs              # PassManager, Node trait, create_default_pipeline
+├── mod.rs              # Node trait exports and pass re-exports
 ├── node.rs             # Node trait, PassResources
 ├── shadow_pass.rs      # ✅ Done
 ├── skybox_pass.rs      # ✅ Done

@@ -7,6 +7,9 @@
 
 ---
 
+> Status: superseded for active renderer overhaul tasks. Use
+> `devlog/roadmap/render-engine.md` as the single source of truth.
+
 ## Executive Summary
 
 This roadmap transforms Vibe from a **mid-scale forward renderer** into an **AAA-capable rendering engine**. The upgrade is organized into 6 phases over approximately 12-18 months of development.

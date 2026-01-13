@@ -7,6 +7,10 @@
 
 ---
 
+> Status: superseded for active work. The single task list is now maintained in
+> `devlog/roadmap/render-engine.md`. This document is retained for
+> historical reference only.
+
 ## Executive Summary
 
 This document synthesizes research from:

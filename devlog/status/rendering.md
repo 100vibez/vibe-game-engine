@@ -1,10 +1,18 @@
 # Rendering Engine - Current State
 
-**Last Updated:** January 4, 2026
+**Last Updated:** January 11, 2026
 
 ## Status Summary
 
 The Vibe rendering engine has a **production-ready AAA foundation** with modern PBR rendering, IBL, shadows, post-processing, TAA, Fog, Contact Shadows, and now **GPU-Driven Rendering Infrastructure** (Phase 1 Foundation complete).
+
+---
+
+## Render Graph Overhaul (Phase 2)
+
+**Status:** In progress. Core pass wiring complete with depth prepass + HiZ compute integration and HiZ debug visualization. RenderGraph is now the sole execution path (PassManager removed). Example compilation works under the graph; runtime parity checks still pending after a clean rebuild (stale incremental artifacts caused prior link failures).
+
+Parity harness scaffolding is now available via `devlog/testing/render-parity-checklist.md`, and screenshot capture can be enabled with `VIBE_RENDER_CAPTURE_PATH`. Pass resource validation can be toggled in debug builds with `VIBE_VALIDATE_PASSES`.
 
 ---
 
@@ -258,7 +266,7 @@ dir = vec2(
 - `RenderGraph` - Builder for frame rendering
 - `RenderPassBuilder` / `ComputePassBuilder` - Fluent API for pass declaration
 - `ResourceHandle` - Type-safe handles with generation counters
-- `CompiledGraph` - Optimized execution order with automatic barriers
+- `CompiledGraph` - Dependency-ordered execution with lifetime analysis (barrier planning TBD)
 - `ResourcePool` - Texture/buffer reuse across frames
 - `AliasingOptimizer` - Memory savings via resource aliasing
 
