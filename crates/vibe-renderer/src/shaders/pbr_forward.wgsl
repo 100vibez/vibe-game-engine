@@ -29,48 +29,32 @@ struct CameraUniform {
 
 // Light structures
 struct DirectionalLight {
-    direction: vec3<f32>,
-    _padding0: f32,
-    color: vec3<f32>,
-    intensity: f32,
+    direction: vec4<f32>,
+    color: vec4<f32>,
 }
 
 struct PointLight {
-    position: vec3<f32>,
-    range: f32,
-    color: vec3<f32>,
-    intensity: f32,
+    position: vec4<f32>,
+    color: vec4<f32>,
 }
 
 struct SpotLight {
-    position: vec3<f32>,
-    range: f32,
-    direction: vec3<f32>,
-    inner_cone_cos: f32,
-    color: vec3<f32>,
-    outer_cone_cos: f32,
-    intensity: f32,
-    _padding0: f32,
-    _padding1: f32,
-    _padding2: f32,
+    position: vec4<f32>,
+    direction: vec4<f32>,
+    color: vec4<f32>,
+    params: vec4<f32>,
 }
 
 // Group 1: Lighting data
 struct LightingUniform {
-    // Ambient light
-    ambient_color: vec3<f32>,
-    ambient_intensity: f32,
-
-    // Light counts
-    num_directional_lights: u32,
-    num_point_lights: u32,
-    num_spot_lights: u32,
-    _padding: u32,
-
-    // Light arrays
+    ambient_color: vec4<f32>,
     directional_lights: array<DirectionalLight, 4>,
     point_lights: array<PointLight, 64>,
     spot_lights: array<SpotLight, 32>,
+    num_directional: u32,
+    num_point: u32,
+    num_spot: u32,
+    _padding: u32,
 }
 
 // Group 2: Model/Material data
@@ -147,7 +131,7 @@ struct ContactShadowParams {
 @group(3) @binding(1) var shadow_sampler: sampler_comparison;
 @group(3) @binding(2) var<uniform> shadow_data: ShadowData;
 @group(3) @binding(3) var<uniform> contact_shadow: ContactShadowParams;
-@group(3) @binding(4) var depth_texture: texture_depth_2d;
+@group(3) @binding(4) var depth_texture: texture_2d<f32>;
 @group(3) @binding(5) var depth_sampler: sampler;
 // CSM bindings (bindings 6-8)
 @group(3) @binding(6) var csm_atlas: texture_depth_2d;
@@ -490,6 +474,10 @@ fn spot_light_falloff(
 /// world_pos: World-space position of the fragment
 /// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
 fn sample_shadow_pcf(world_pos: vec3<f32>) -> f32 {
+    if shadow_data.shadow_map_size <= 0.0 {
+        return 1.0;
+    }
+
     // Transform world position to light clip space
     let light_pos = shadow_data.light_view_proj * vec4<f32>(world_pos, 1.0);
 
@@ -715,8 +703,8 @@ fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
 /// Calculate view-space depth from world position.
 /// Returns positive distance from camera.
 fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
-    // Simple distance calculation (more accurate would use view matrix)
-    return length(world_pos - camera.camera_position.xyz);
+    let view_pos = camera.view * vec4(world_pos, 1.0);
+    return -view_pos.z;
 }
 
 // ============================================================================
@@ -778,7 +766,13 @@ fn contact_shadow_ray_march(
         }
 
         // Sample the depth buffer at this screen position
-        let sampled_depth = textureSample(depth_texture, depth_sampler, screen.xy);
+        let dims = textureDimensions(depth_texture);
+        let uv = screen.xy * vec2<f32>(f32(dims.x), f32(dims.y));
+        let coord = vec2<i32>(
+            clamp(i32(uv.x), 0, i32(dims.x) - 1),
+            clamp(i32(uv.y), 0, i32(dims.y) - 1),
+        );
+        let sampled_depth = textureLoad(depth_texture, coord, 0).r;
 
         // Calculate depth difference
         // Positive = ray is behind scene geometry
@@ -1146,13 +1140,13 @@ fn calculate_directional_lights(
 ) -> vec3<f32> {
     var result = vec3<f32>(0.0);
 
-    let count = min(lighting.num_directional_lights, MAX_DIRECTIONAL_LIGHTS);
+    let count = min(lighting.num_directional, MAX_DIRECTIONAL_LIGHTS);
     for (var i = 0u; i < count; i = i + 1u) {
         let light = lighting.directional_lights[i];
 
         // Light direction points toward the light (opposite of light's direction)
-        let L = normalize(-light.direction);
-        let radiance = light.color * light.intensity;
+        let L = normalize(-light.direction.xyz);
+        let radiance = light.color.xyz;
 
         var contribution = calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
 
@@ -1183,23 +1177,23 @@ fn calculate_point_lights(
 ) -> vec3<f32> {
     var result = vec3<f32>(0.0);
 
-    let count = min(lighting.num_point_lights, MAX_POINT_LIGHTS);
+    let count = min(lighting.num_point, MAX_POINT_LIGHTS);
     for (var i = 0u; i < count; i = i + 1u) {
         let light = lighting.point_lights[i];
 
         // Calculate light direction and distance
-        let light_vec = light.position - world_pos;
+        let light_vec = light.position.xyz - world_pos;
         let distance = length(light_vec);
         let L = normalize(light_vec);
 
         // Early out if beyond range
-        if distance > light.range {
+        if distance > light.position.w {
             continue;
         }
 
         // Calculate attenuation
-        let attenuation = point_light_attenuation(distance, light.range);
-        let radiance = light.color * light.intensity * attenuation;
+        let attenuation = point_light_attenuation(distance, light.position.w);
+        let radiance = light.color.xyz * attenuation;
 
         result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
@@ -1219,22 +1213,22 @@ fn calculate_spot_lights(
 ) -> vec3<f32> {
     var result = vec3<f32>(0.0);
 
-    let count = min(lighting.num_spot_lights, MAX_SPOT_LIGHTS);
+    let count = min(lighting.num_spot, MAX_SPOT_LIGHTS);
     for (var i = 0u; i < count; i = i + 1u) {
         let light = lighting.spot_lights[i];
 
         // Calculate light direction and distance
-        let light_vec = light.position - world_pos;
+        let light_vec = light.position.xyz - world_pos;
         let distance = length(light_vec);
         let L = normalize(light_vec);
 
         // Early out if beyond range
-        if distance > light.range {
+        if distance > light.position.w {
             continue;
         }
 
         // Calculate spot falloff
-        let spot_falloff = spot_light_falloff(-L, light.direction, light.inner_cone_cos, light.outer_cone_cos);
+        let spot_falloff = spot_light_falloff(-L, light.direction.xyz, light.params.x, light.params.y);
 
         // Skip if outside cone
         if spot_falloff <= 0.0 {
@@ -1242,10 +1236,10 @@ fn calculate_spot_lights(
         }
 
         // Calculate distance attenuation
-        let distance_attenuation = point_light_attenuation(distance, light.range);
+        let distance_attenuation = point_light_attenuation(distance, light.position.w);
 
         // Combined radiance
-        let radiance = light.color * light.intensity * distance_attenuation * spot_falloff;
+        let radiance = light.color.xyz * distance_attenuation * spot_falloff;
 
         result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
@@ -1375,11 +1369,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Sample shadow map for directional light shadows
     // Use CSM if cascades are configured, otherwise fall back to legacy shadow map
-    var shadow_factor: f32;
+    var shadow_factor: f32 = 1.0;
     if csm.cascade_count > 0u {
         // Use Cascaded Shadow Maps for better quality over large distances
         shadow_factor = sample_csm(in.world_position, view_depth);
-    } else {
+    } else if shadow_data.shadow_map_size > 0.0 {
         // Fall back to legacy single shadow map with PCF
         shadow_factor = sample_shadow_pcf(in.world_position);
     }
@@ -1398,7 +1392,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Ambient lighting (simple approximation)
     // Note: Ambient is NOT affected by shadows (indirect lighting approximation)
-    let ambient = lighting.ambient_color * lighting.ambient_intensity * albedo;
+    let ambient = lighting.ambient_color.xyz * albedo;
 
     // IBL (Image-Based Lighting) contribution
     // Specular IBL: environment reflections on metallic surfaces

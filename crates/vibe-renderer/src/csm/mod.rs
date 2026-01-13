@@ -19,7 +19,7 @@
 //!
 //! // Calculate cascade matrices each frame
 //! let splits = CascadeSplits::calculate(&config, camera);
-//! splits.calculate_light_matrices(camera, light_dir);
+//! splits.calculate_light_matrices(camera_view, camera_proj, camera_near, camera_far, light_dir);
 //!
 //! // Render shadow passes
 //! for (i, cascade) in splits.cascades.iter().enumerate() {

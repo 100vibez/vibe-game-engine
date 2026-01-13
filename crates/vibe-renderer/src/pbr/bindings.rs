@@ -72,7 +72,7 @@ pub fn create_model_bind_group_layout(device: &Device, label: &str) -> BindGroup
 /// - Binding 1: Shadow sampler (comparison)
 /// - Binding 2: Shadow data uniform
 /// - Binding 3: Contact shadow uniform
-/// - Binding 4: Depth texture for contact shadow ray marching
+/// - Binding 4: Depth texture for contact shadow ray marching (R32Float)
 /// - Binding 5: Depth sampler
 /// - Binding 6: CSM atlas texture (depth 2D) - cascaded shadow map atlas
 /// - Binding 7: CSM sampler (comparison)
@@ -126,7 +126,7 @@ pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGrou
                 binding: 4,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
                     view_dimension: wgpu::TextureViewDimension::D2,
                     multisampled: false,
                 },

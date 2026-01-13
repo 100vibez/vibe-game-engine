@@ -88,6 +88,18 @@ impl Default for CsmUniform {
 }
 
 impl CsmUniform {
+    /// Creates a disabled CSM uniform (no active cascades).
+    #[must_use]
+    pub fn disabled() -> Self {
+        Self {
+            cascades: [CsmCascadeUniform::default(); MAX_CASCADES],
+            cascade_count: 0,
+            shadow_bias: 0.0,
+            pcf_kernel_size: 1,
+            blend_enabled: 0,
+        }
+    }
+
     /// Creates a CSM uniform from calculated cascade splits.
     pub fn from_splits(splits: &CascadeSplits) -> Self {
         let mut uniform = Self {

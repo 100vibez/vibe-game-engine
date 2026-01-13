@@ -1,6 +1,8 @@
 //! Cascade split calculation and light matrix computation for CSM.
 
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec2, Vec3, Vec4};
+
+use crate::shadow::OPENGL_TO_WGPU_MATRIX;
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of shadow cascades supported.
@@ -227,6 +229,8 @@ impl CascadeSplits {
         &mut self,
         camera_view: Mat4,
         camera_proj: Mat4,
+        camera_near: f32,
+        camera_far: f32,
         light_dir: Vec3,
     ) {
         let camera_inv_view_proj = (camera_proj * camera_view).inverse();
@@ -237,7 +241,13 @@ impl CascadeSplits {
             let far = cascade.far;
 
             // Get frustum corners for this cascade in world space
-            let corners = Self::get_frustum_corners_world(camera_inv_view_proj, near, far);
+            let corners = Self::get_frustum_corners_world(
+                camera_inv_view_proj,
+                camera_near,
+                camera_far,
+                near,
+                far,
+            );
 
             // Calculate cascade center
             let center = corners.iter().fold(Vec3::ZERO, |acc, &c| acc + c) / 8.0;
@@ -260,6 +270,23 @@ impl CascadeSplits {
             min_bounds -= padding;
             max_bounds += padding;
 
+            // Stabilize the projection by snapping to the shadow texel grid.
+            // This reduces shimmering when the camera moves.
+            let extent = max_bounds - min_bounds;
+            let texel_size = Vec2::new(
+                extent.x / self.config.cascade_resolution as f32,
+                extent.y / self.config.cascade_resolution as f32,
+            );
+            let center = (min_bounds + max_bounds) * 0.5;
+            let snapped_center = Vec3::new(
+                (center.x / texel_size.x).round() * texel_size.x,
+                (center.y / texel_size.y).round() * texel_size.y,
+                center.z,
+            );
+            let snap_offset = snapped_center - center;
+            min_bounds += snap_offset;
+            max_bounds += snap_offset;
+
             // Create orthographic projection that fits the bounding box
             // Note: Z is flipped for depth buffer (near = max_z, far = min_z)
             let light_proj = Mat4::orthographic_rh(
@@ -271,36 +298,54 @@ impl CascadeSplits {
                 -min_bounds.z + 100.0,
             );
 
-            cascade.view_proj = light_proj * light_view;
+            cascade.view_proj = OPENGL_TO_WGPU_MATRIX * light_proj * light_view;
         }
     }
 
     /// Gets the 8 frustum corners in world space for a given near/far range.
-    fn get_frustum_corners_world(inv_view_proj: Mat4, _near: f32, _far: f32) -> [Vec3; 8] {
-        // NDC corners (clip space)
-        let ndc_corners = [
+    fn get_frustum_corners_world(
+        inv_view_proj: Mat4,
+        camera_near: f32,
+        camera_far: f32,
+        cascade_near: f32,
+        cascade_far: f32,
+    ) -> [Vec3; 8] {
+        // NDC corners in WebGPU clip space (z = 0 to 1).
+        let ndc_near = [
             Vec4::new(-1.0, -1.0, 0.0, 1.0), // Near bottom-left
             Vec4::new(1.0, -1.0, 0.0, 1.0),  // Near bottom-right
             Vec4::new(-1.0, 1.0, 0.0, 1.0),  // Near top-left
             Vec4::new(1.0, 1.0, 0.0, 1.0),   // Near top-right
+        ];
+
+        let ndc_far = [
             Vec4::new(-1.0, -1.0, 1.0, 1.0), // Far bottom-left
             Vec4::new(1.0, -1.0, 1.0, 1.0),  // Far bottom-right
             Vec4::new(-1.0, 1.0, 1.0, 1.0),  // Far top-left
             Vec4::new(1.0, 1.0, 1.0, 1.0),   // Far top-right
         ];
 
-        let mut world_corners = [Vec3::ZERO; 8];
+        let mut near_corners = [Vec3::ZERO; 4];
+        let mut far_corners = [Vec3::ZERO; 4];
 
-        for (i, ndc) in ndc_corners.iter().enumerate() {
-            let world = inv_view_proj * *ndc;
-            world_corners[i] = world.truncate() / world.w;
+        for i in 0..4 {
+            let near_world = inv_view_proj * ndc_near[i];
+            let far_world = inv_view_proj * ndc_far[i];
+            near_corners[i] = near_world.truncate() / near_world.w;
+            far_corners[i] = far_world.truncate() / far_world.w;
         }
 
-        // Interpolate between camera near/far and cascade near/far
-        // This is a simplification; for accuracy, we'd need camera near/far
-        // For now, we use the corners directly as they represent the full frustum
+        let range = (camera_far - camera_near).max(0.0001);
+        let t_near = (cascade_near - camera_near) / range;
+        let t_far = (cascade_far - camera_near) / range;
 
-        world_corners
+        let mut corners = [Vec3::ZERO; 8];
+        for i in 0..4 {
+            corners[i] = near_corners[i] + (far_corners[i] - near_corners[i]) * t_near;
+            corners[i + 4] = near_corners[i] + (far_corners[i] - near_corners[i]) * t_far;
+        }
+
+        corners
     }
 
     /// Returns the cascade index for a given view-space depth.

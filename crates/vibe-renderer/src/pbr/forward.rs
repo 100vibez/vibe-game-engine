@@ -41,6 +41,7 @@ pub const PBR_FORWARD_SHADER: &str = include_str!("../shaders/pbr_forward.wgsl")
 ///     &device,
 ///     surface_format,
 ///     Some(wgpu::TextureFormat::Depth32Float),
+///     true,
 /// );
 ///
 /// // During rendering
@@ -92,12 +93,14 @@ impl PbrPipeline {
     ///     &device,
     ///     wgpu::TextureFormat::Bgra8UnormSrgb,
     ///     Some(wgpu::TextureFormat::Depth32Float),
+    ///     true,
     /// );
     /// ```
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
         depth_format: Option<TextureFormat>,
+        depth_write_enabled: bool,
     ) -> Self {
         // Create bind group layouts
         let camera_bind_group_layout =
@@ -139,8 +142,8 @@ impl PbrPipeline {
         // Configure depth stencil state if depth format is provided
         let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
             format,
-            depth_write_enabled: true,
-            depth_compare: wgpu::CompareFunction::Less,
+            depth_write_enabled,
+            depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
