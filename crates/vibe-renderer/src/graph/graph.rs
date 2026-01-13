@@ -21,7 +21,7 @@
 //! let mut graph = RenderGraph::new();
 //!
 //! // Import external resources
-//! let swapchain = graph.import_texture("swapchain", &swapchain_view);
+//! let swapchain = graph.import_texture("swapchain", Arc::new(swapchain_view.clone()));
 //! let depth = graph.create_texture("depth", TextureDesc::depth_buffer(1920, 1080));
 //!
 //! // Add render passes
@@ -44,7 +44,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wgpu::{Buffer, Device, Queue, TextureView};
+use wgpu::{Buffer, Device, Queue, Texture, TextureView};
 
 use super::compiler::{CompileError, CompiledGraph};
 use super::handle::{BufferHandle, Generation, TextureHandle};
@@ -61,6 +61,15 @@ pub type RenderPassCallback =
 /// Callback type for compute pass execution.
 pub type ComputePassCallback =
     Box<dyn Fn(&mut ComputePassExecutionContext<'_>) + Send + Sync + 'static>;
+
+/// Texture resource entry used during graph execution.
+#[derive(Clone, Debug)]
+pub struct TextureResource {
+    /// Underlying texture (available for transient resources).
+    pub texture: Option<Arc<Texture>>,
+    /// Default view for the texture.
+    pub view: Arc<TextureView>,
+}
 
 /// A pass in the render graph.
 #[derive(Debug)]
@@ -158,7 +167,7 @@ pub struct ImportedTexture {
     /// Debug name for the texture.
     pub name: Cow<'static, str>,
     /// The external texture view.
-    pub view: Arc<TextureView>,
+    pub view: Option<Arc<TextureView>>,
 }
 
 /// Information about an imported buffer.
@@ -167,7 +176,7 @@ pub struct ImportedBuffer {
     /// Debug name for the buffer.
     pub name: Cow<'static, str>,
     /// The external buffer.
-    pub buffer: Arc<Buffer>,
+    pub buffer: Option<Arc<Buffer>>,
 }
 
 /// Information about a transient texture (created by the graph).
@@ -209,7 +218,7 @@ pub struct TransientBuffer {
 /// let mut graph = RenderGraph::new();
 ///
 /// // Import swapchain texture
-/// let output = graph.import_texture("output", &swapchain_view);
+/// let output = graph.import_texture("output", Arc::new(swapchain_view.clone()));
 ///
 /// // Create depth buffer
 /// let depth = graph.create_texture("depth", TextureDesc::depth_buffer(1920, 1080));
@@ -292,7 +301,7 @@ impl RenderGraph {
     /// # Example
     ///
     /// ```ignore
-    /// let swapchain = graph.import_texture("swapchain", swapchain_view);
+    /// let swapchain = graph.import_texture("swapchain", Arc::new(swapchain_view.clone()));
     /// ```
     pub fn import_texture(
         &mut self,
@@ -306,7 +315,30 @@ impl RenderGraph {
             handle,
             ImportedTexture {
                 name: name.into(),
-                view,
+                view: Some(view),
+            },
+        );
+
+        handle
+    }
+
+    /// Declares an external texture without providing a view yet.
+    ///
+    /// Use this when the actual texture view is only known at execution time
+    /// (for example, the swapchain view for the current frame). The view must
+    /// be supplied via execution-time imports.
+    pub fn import_texture_placeholder(
+        &mut self,
+        name: impl Into<Cow<'static, str>>,
+    ) -> TextureHandle {
+        let handle = TextureHandle::new(self.next_texture_index, self.generation);
+        self.next_texture_index += 1;
+
+        self.imported_textures.insert(
+            handle,
+            ImportedTexture {
+                name: name.into(),
+                view: None,
             },
         );
 
@@ -330,7 +362,7 @@ impl RenderGraph {
     /// # Example
     ///
     /// ```ignore
-    /// let camera_buffer = graph.import_buffer("camera", camera_uniform);
+    /// let camera_buffer = graph.import_buffer("camera", Arc::new(camera_uniform.clone()));
     /// ```
     pub fn import_buffer(
         &mut self,
@@ -344,7 +376,28 @@ impl RenderGraph {
             handle,
             ImportedBuffer {
                 name: name.into(),
-                buffer,
+                buffer: Some(buffer),
+            },
+        );
+
+        handle
+    }
+
+    /// Declares an external buffer without providing the buffer yet.
+    ///
+    /// Use this for resources that are supplied at execution time.
+    pub fn import_buffer_placeholder(
+        &mut self,
+        name: impl Into<Cow<'static, str>>,
+    ) -> BufferHandle {
+        let handle = BufferHandle::new(self.next_buffer_index, self.generation);
+        self.next_buffer_index += 1;
+
+        self.imported_buffers.insert(
+            handle,
+            ImportedBuffer {
+                name: name.into(),
+                buffer: None,
             },
         );
 
@@ -681,7 +734,7 @@ pub struct RenderPassExecutionContext<'a> {
     /// The command encoder.
     pub encoder: &'a mut wgpu::CommandEncoder,
     /// Texture views indexed by handle.
-    pub textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
+    pub textures: &'a HashMap<TextureHandle, TextureResource>,
     /// Buffers indexed by handle.
     pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
     /// The render pass descriptor.
@@ -692,7 +745,23 @@ impl<'a> RenderPassExecutionContext<'a> {
     /// Gets a texture view by handle.
     #[must_use]
     pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures.get(&handle).map(|v| v.as_ref())
+        self.textures
+            .get(&handle)
+            .map(|resource| resource.view.as_ref())
+    }
+
+    /// Gets the texture resource by handle.
+    #[must_use]
+    pub fn get_texture_resource(&self, handle: TextureHandle) -> Option<&TextureResource> {
+        self.textures.get(&handle)
+    }
+
+    /// Gets the underlying texture by handle if available.
+    #[must_use]
+    pub fn get_texture_object(&self, handle: TextureHandle) -> Option<&Texture> {
+        self.textures
+            .get(&handle)
+            .and_then(|resource| resource.texture.as_deref())
     }
 
     /// Gets a buffer by handle.
@@ -714,7 +783,7 @@ pub struct ComputePassExecutionContext<'a> {
     /// The command encoder.
     pub encoder: &'a mut wgpu::CommandEncoder,
     /// Texture views indexed by handle.
-    pub textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
+    pub textures: &'a HashMap<TextureHandle, TextureResource>,
     /// Buffers indexed by handle.
     pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
     /// The compute pass descriptor.
@@ -725,7 +794,23 @@ impl<'a> ComputePassExecutionContext<'a> {
     /// Gets a texture view by handle.
     #[must_use]
     pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures.get(&handle).map(|v| v.as_ref())
+        self.textures
+            .get(&handle)
+            .map(|resource| resource.view.as_ref())
+    }
+
+    /// Gets the texture resource by handle.
+    #[must_use]
+    pub fn get_texture_resource(&self, handle: TextureHandle) -> Option<&TextureResource> {
+        self.textures.get(&handle)
+    }
+
+    /// Gets the underlying texture by handle if available.
+    #[must_use]
+    pub fn get_texture_object(&self, handle: TextureHandle) -> Option<&Texture> {
+        self.textures
+            .get(&handle)
+            .and_then(|resource| resource.texture.as_deref())
     }
 
     /// Gets a buffer by handle.

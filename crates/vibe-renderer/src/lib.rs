@@ -41,6 +41,8 @@ mod light_uniform;
 pub mod pass;
 mod pbr;
 mod pipeline;
+mod pipeline_builder;
+mod pipeline_config;
 mod plugin;
 mod prefilter;
 mod render_world;
@@ -104,6 +106,14 @@ pub use pbr::{
     ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
+pub use pipeline_builder::{
+    CompiledPipeline, ForwardPlusBuilder, PipelineBuildError, PipelineBuilder, PipelineResources,
+    RenderWorldData,
+};
+pub use pipeline_config::{
+    ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings, QualityTier,
+    RenderPipelineConfig, TemporalSettings,
+};
 pub use prefilter::{
     PrefilterMap, DEFAULT_PREFILTER_MIP_LEVELS, DEFAULT_PREFILTER_SAMPLE_COUNT,
     DEFAULT_PREFILTER_SIZE,
@@ -192,10 +202,9 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    create_default_pipeline, create_minimal_pipeline, resources, AAMode, AAPass, BloomPass,
-    DepthPrepass, DrawCall, Node, NodeContext, NodeError, NodeId, OpaquePass, PassManager,
-    PassResources, ShadowPass, SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass,
-    DEPTH_PREPASS_FORMAT, HDR_FORMAT,
+    resources, AAMode, AAPass, BloomPass, DepthPrepass, DrawCall, Node, NodeContext, NodeError,
+    NodeId, OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
+    TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 
 /// Version information for the renderer crate.

@@ -435,8 +435,12 @@ pub enum DebugVisualization {
     AmbientOcclusion,
     /// Visualize depth buffer.
     Depth,
+    /// Visualize HiZ pyramid mip 0 (override via `debug_hiz_mip`).
+    HiZ,
     /// Visualize shadow cascades.
     ShadowCascades,
+    /// Visualize shadow atlas depth.
+    ShadowAtlas,
     /// Visualize light clusters (Forward+).
     LightClusters,
     /// Visualize light count per cluster.
@@ -494,6 +498,8 @@ pub struct RenderSettings {
 
     /// Debug visualization mode. `None` for normal rendering.
     pub debug_mode: Option<DebugVisualization>,
+    /// HiZ debug mip level to display when `debug_mode` is `HiZ`.
+    pub debug_hiz_mip: u32,
 }
 
 impl Default for RenderSettings {
@@ -510,6 +516,7 @@ impl Default for RenderSettings {
             target_framerate: None,
             vsync: VsyncMode::On,
             debug_mode: None,
+            debug_hiz_mip: 0,
         }
     }
 }
@@ -685,7 +692,7 @@ impl RenderSettings {
                 enabled: true,
                 intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 4,
             },
             ambient_occlusion: AOSettings {
@@ -765,7 +772,7 @@ impl RenderSettings {
                 enabled: true,
                 intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 5,
             },
             ambient_occlusion: AOSettings {
@@ -845,7 +852,7 @@ impl RenderSettings {
                 enabled: true,
                 intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.0,  // Hard threshold to avoid bloom on non-HDR content
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 6,
             },
             ambient_occlusion: AOSettings {

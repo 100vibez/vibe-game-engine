@@ -63,6 +63,8 @@ pub struct SsrPass {
     height: u32,
     /// Linear sampler for G-buffer sampling.
     gbuffer_sampler: Option<Sampler>,
+    /// Point sampler for HiZ sampling.
+    hiz_sampler: Option<Sampler>,
     /// Current frame index for temporal jittering.
     frame_index: u32,
 }
@@ -92,6 +94,17 @@ impl SsrPass {
             ..Default::default()
         });
 
+        let hiz_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("SSR HiZ Sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+
         Self {
             enabled: settings.enabled,
             pipeline: Some(pipeline),
@@ -99,6 +112,7 @@ impl SsrPass {
             width,
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
+            hiz_sampler: Some(hiz_sampler),
             frame_index: 0,
         }
     }
@@ -202,6 +216,10 @@ impl Node for SsrPass {
             .gbuffer_sampler
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("gbuffer_sampler".into()))?;
+        let hiz_sampler = self
+            .hiz_sampler
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("hiz_sampler".into()))?;
 
         // Get required resources
         let depth_view = resources
@@ -242,10 +260,6 @@ impl Node for SsrPass {
         };
         let roughness_view: &wgpu::TextureView = &roughness_arc;
 
-        // Note: We need the HizPyramid struct for creating bind groups.
-        // In a full implementation, this would be passed through resources.
-        // For now, we demonstrate the pass structure without the actual HiZ object.
-
         // Create SSR parameters
         let ssr_params = self.create_ssr_params();
 
@@ -265,26 +279,19 @@ impl Node for SsrPass {
 
         let output_bind_group = pipeline.create_output_bind_group(ctx.device);
 
-        // Note: HiZ bind group creation requires the actual HizPyramid struct.
-        // In a full implementation, we would get it from resources or pass it in.
-        // For now, we skip the actual trace call since we need the HiZ bind group.
+        let hiz_bind_group =
+            pipeline.create_hiz_bind_group_from_view(ctx.device, hiz_view, hiz_sampler);
 
-        // The trace would be called like this:
-        // pipeline.trace(
-        //     ctx.encoder,
-        //     ctx.queue,
-        //     &ssr_params,
-        //     &camera_params,
-        //     &params_bind_group,
-        //     &gbuffer_bind_group,
-        //     &hiz_bind_group,
-        //     &output_bind_group,
-        // );
-
-        // For now, just demonstrate the setup
-        let _ = (ssr_params, camera_params);
-        let _ = (params_bind_group, gbuffer_bind_group, output_bind_group);
-        let _ = hiz_view;
+        pipeline.trace(
+            ctx.encoder,
+            ctx.queue,
+            &ssr_params,
+            &camera_params,
+            &params_bind_group,
+            &gbuffer_bind_group,
+            &hiz_bind_group,
+            &output_bind_group,
+        );
 
         Ok(())
     }
@@ -335,6 +342,7 @@ impl std::fmt::Debug for SsrPass {
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_gbuffer_sampler", &self.gbuffer_sampler.is_some())
+            .field("has_hiz_sampler", &self.hiz_sampler.is_some())
             .field("frame_index", &self.frame_index)
             .finish()
     }

@@ -159,14 +159,16 @@ pub use pass::{
 pub use graph::{
     ComputePassCallback, ComputePassExecutionContext, ComputePassNode, ImportedBuffer,
     ImportedTexture, PassNode, RenderGraph, RenderPassCallback, RenderPassExecutionContext,
-    RenderPassNode, TransientBuffer, TransientTexture,
+    RenderPassNode, TextureResource, TransientBuffer, TransientTexture,
 };
 
 // Re-export compiler types
 pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, ResourceLifetimes};
 
 // Re-export executor types
-pub use executor::{PooledBuffer, PooledTexture, ResourcePool};
+pub use executor::{
+    GraphExecuteError, GraphExecutor, GraphImports, PooledBuffer, PooledTexture, ResourcePool,
+};
 
 // Re-export aliasing types
 pub use aliasing::{

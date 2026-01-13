@@ -27,7 +27,12 @@
 //! ```ignore
 //! use vibe_renderer::pass::OpaquePass;
 //!
-//! let opaque_pass = OpaquePass::new(&device, &queue, surface_format);
+//! let opaque_pass = OpaquePass::new(
+//!     &device,
+//!     &queue,
+//!     surface_format,
+//!     wgpu::TextureFormat::Depth32Float,
+//! );
 //! manager.add_pass(opaque_pass);
 //! ```
 
@@ -40,10 +45,9 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
-use crate::pbr::{ModelUniformPbr, PbrPipeline, ShadowDataUniform};
+use crate::pbr::{PbrPipeline, ShadowDataUniform};
 use crate::settings::RenderSettings;
 use crate::texture_utils::DefaultTextures;
-use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -108,12 +112,14 @@ impl OpaquePass {
     /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
     #[must_use]
-    pub fn new(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
-        let pipeline = PbrPipeline::new(
-            device,
-            surface_format,
-            Some(wgpu::TextureFormat::Depth32Float),
-        );
+    pub fn new(
+        device: &Device,
+        queue: &Queue,
+        surface_format: TextureFormat,
+        depth_format: TextureFormat,
+    ) -> Self {
+        // Depth prepass already writes depth; keep depth read-only for this pass.
+        let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
@@ -171,7 +177,7 @@ impl OpaquePass {
         // Default CSM buffer
         let default_csm_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Default CSM Buffer"),
-            contents: bytemuck::bytes_of(&CsmUniform::default()),
+            contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
 
@@ -310,23 +316,44 @@ impl Node for OpaquePass {
         }
 
         // Create bind groups for this frame
-        let camera_bind_group = pipeline.create_camera_bind_group(ctx.device, camera_buffer);
-        let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, lighting_buffer);
+        let camera_bind_group =
+            pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+        let lighting_bind_group =
+            pipeline.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
 
-        // Create shadow bind group with defaults
+        let shadow_data_buffer = resources.get_buffer(resources::SHADOW_DATA);
+        let shadow_data_buffer = shadow_data_buffer
+            .as_deref()
+            .unwrap_or(&self.default_shadow_buffer);
+        let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
+        let contact_shadow_buffer = contact_shadow_buffer
+            .as_deref()
+            .unwrap_or(&self.default_contact_shadow_buffer);
+        let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
+        let shadow_atlas_view = shadow_atlas_view
+            .as_deref()
+            .unwrap_or(&self.default_shadow_view);
+        let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
+        let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
+        let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
+        let csm_uniform_buffer = csm_uniform_buffer
+            .as_deref()
+            .unwrap_or(&self.default_csm_buffer);
+
+        // Create shadow bind group with best available resources.
         // Note: Contact shadows need a separate depth texture from a previous pass,
         // not the current depth target. Use default shadow view as placeholder.
         let shadow_bind_group = pipeline.create_shadow_bind_group(
             ctx.device,
-            &self.default_shadow_view,
+            shadow_atlas_view,
             &self.shadow_sampler,
-            &self.default_shadow_buffer,
-            &self.default_contact_shadow_buffer,
-            &self.default_shadow_view, // Placeholder for contact shadow depth
+            shadow_data_buffer,
+            contact_shadow_buffer,
+            contact_depth_view,
             &self.depth_sampler,
-            &self.default_shadow_view, // CSM atlas (using default)
+            shadow_atlas_view,
             &self.shadow_sampler,
-            &self.default_csm_buffer,
+            csm_uniform_buffer,
         );
 
         // Create default material texture bind group
@@ -363,7 +390,7 @@ impl Node for OpaquePass {
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: depth_view,
                 depth_ops: Some(Operations {
-                    load: LoadOp::Clear(1.0),
+                    load: LoadOp::Load,
                     store: StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -425,7 +452,11 @@ impl Node for OpaquePass {
     }
 
     fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::SHADOW_ATLAS, resources::DEPTH]
+        vec![
+            resources::SHADOW_ATLAS,
+            resources::DEPTH,
+            resources::HIZ_PYRAMID,
+        ]
     }
 
     fn outputs(&self) -> Vec<&'static str> {

@@ -30,9 +30,10 @@
 //! compiled.execute(&device, &queue);
 //! ```
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 use thiserror::Error;
+use wgpu::{BufferUsages, TextureUsages};
 
 use super::graph::{PassNode, RenderGraph};
 use super::handle::{BufferHandle, TextureHandle};
@@ -66,6 +67,21 @@ pub enum CompileError {
         resource_name: String,
         /// Names of passes that write to it.
         pass_names: Vec<String>,
+    },
+
+    /// A resource is used with incompatible usage flags.
+    #[error(
+        "Pass '{pass_name}' uses {resource_type} '{resource_name}' with missing usage {required}"
+    )]
+    InvalidUsage {
+        /// Name of the pass with the invalid usage.
+        pass_name: String,
+        /// Name of the resource.
+        resource_name: String,
+        /// Resource type ("texture" or "buffer").
+        resource_type: &'static str,
+        /// Required usage flags.
+        required: String,
     },
 
     /// The graph is empty (no passes).
@@ -300,6 +316,79 @@ impl DependencyGraph {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccessType {
+    Read,
+    Write,
+}
+
+#[derive(Default)]
+struct HazardState {
+    last_write: Option<usize>,
+    reads_since_write: Vec<usize>,
+}
+
+impl HazardState {
+    fn register_access(
+        &mut self,
+        pass_idx: usize,
+        access: AccessType,
+        dep_graph: &mut DependencyGraph,
+    ) {
+        match access {
+            AccessType::Read => {
+                if let Some(last_write) = self.last_write {
+                    dep_graph.add_edge(last_write, pass_idx);
+                }
+                if !self.reads_since_write.contains(&pass_idx) {
+                    self.reads_since_write.push(pass_idx);
+                }
+            }
+            AccessType::Write => {
+                if let Some(last_write) = self.last_write {
+                    dep_graph.add_edge(last_write, pass_idx);
+                }
+                for &reader in &self.reads_since_write {
+                    dep_graph.add_edge(reader, pass_idx);
+                }
+                self.reads_since_write.clear();
+                self.last_write = Some(pass_idx);
+            }
+        }
+    }
+}
+
+fn add_resource_hazard_edges(passes: &[PassNode], dep_graph: &mut DependencyGraph) {
+    let mut texture_hazards: HashMap<TextureHandle, HazardState> = HashMap::new();
+    let mut buffer_hazards: HashMap<BufferHandle, HazardState> = HashMap::new();
+
+    for (pass_idx, pass) in passes.iter().enumerate() {
+        let mut texture_accesses: HashMap<TextureHandle, AccessType> = HashMap::new();
+        for &texture in pass.read_textures() {
+            texture_accesses.entry(texture).or_insert(AccessType::Read);
+        }
+        for texture in pass.write_textures() {
+            texture_accesses.insert(texture, AccessType::Write);
+        }
+        for (handle, access) in texture_accesses {
+            let state = texture_hazards.entry(handle).or_default();
+            state.register_access(pass_idx, access, dep_graph);
+        }
+
+        let mut buffer_accesses: HashMap<BufferHandle, AccessType> = HashMap::new();
+        for &buffer in pass.read_buffers() {
+            buffer_accesses.entry(buffer).or_insert(AccessType::Read);
+        }
+        for &buffer in pass.write_buffers() {
+            buffer_accesses.insert(buffer, AccessType::Write);
+        }
+        for (handle, access) in buffer_accesses {
+            let state = buffer_hazards.entry(handle).or_default();
+            state.register_access(pass_idx, access, dep_graph);
+        }
+    }
+}
+
 /// Compiles a render graph into an executable form.
 ///
 /// This function performs dependency analysis and topological sorting to
@@ -346,47 +435,18 @@ pub fn compile(graph: RenderGraph) -> Result<CompiledGraph, CompileError> {
     // Collect pass names for error messages
     let pass_names: Vec<String> = passes.iter().map(|p| p.name().to_string()).collect();
 
-    // Build writer maps: resource -> pass index that writes to it
-    let mut texture_writers: HashMap<TextureHandle, Vec<usize>> = HashMap::new();
-    let mut buffer_writers: HashMap<BufferHandle, Vec<usize>> = HashMap::new();
-
-    for (pass_idx, pass) in passes.iter().enumerate() {
-        for texture in pass.write_textures() {
-            texture_writers.entry(texture).or_default().push(pass_idx);
-        }
-        for &buffer in pass.write_buffers() {
-            buffer_writers.entry(buffer).or_default().push(pass_idx);
-        }
-    }
+    validate_resources(
+        &passes,
+        &imported_textures,
+        &imported_buffers,
+        &transient_textures,
+        &transient_buffers,
+        &pass_names,
+    )?;
 
     // Build dependency graph
     let mut dep_graph = DependencyGraph::new(pass_count);
-
-    for (pass_idx, pass) in passes.iter().enumerate() {
-        // Add dependencies for texture reads
-        for &texture in pass.read_textures() {
-            if let Some(writers) = texture_writers.get(&texture) {
-                for &writer_idx in writers {
-                    if writer_idx != pass_idx {
-                        // Writer must execute before this pass
-                        dep_graph.add_edge(writer_idx, pass_idx);
-                    }
-                }
-            }
-        }
-
-        // Add dependencies for buffer reads
-        for &buffer in pass.read_buffers() {
-            if let Some(writers) = buffer_writers.get(&buffer) {
-                for &writer_idx in writers {
-                    if writer_idx != pass_idx {
-                        // Writer must execute before this pass
-                        dep_graph.add_edge(writer_idx, pass_idx);
-                    }
-                }
-            }
-        }
-    }
+    add_resource_hazard_edges(&passes, &mut dep_graph);
 
     // Perform topological sort
     let execution_order = dep_graph.topological_sort(&pass_names)?;
@@ -458,59 +518,256 @@ pub fn compile(graph: RenderGraph) -> Result<CompiledGraph, CompileError> {
     })
 }
 
-/// Validates that all resources referenced by passes exist in the graph.
-///
-/// This is called during compilation to catch missing resources early.
-#[allow(dead_code)]
 fn validate_resources(
     passes: &[PassNode],
-    imported_textures: &HashSet<TextureHandle>,
-    transient_textures: &HashSet<TextureHandle>,
-    imported_buffers: &HashSet<BufferHandle>,
-    transient_buffers: &HashSet<BufferHandle>,
+    imported_textures: &HashMap<TextureHandle, super::graph::ImportedTexture>,
+    imported_buffers: &HashMap<BufferHandle, super::graph::ImportedBuffer>,
+    transient_textures: &HashMap<TextureHandle, super::graph::TransientTexture>,
+    transient_buffers: &HashMap<BufferHandle, super::graph::TransientBuffer>,
+    pass_names: &[String],
 ) -> Result<(), CompileError> {
-    for pass in passes {
-        // Check read textures
-        for &texture in pass.read_textures() {
-            if !imported_textures.contains(&texture) && !transient_textures.contains(&texture) {
-                return Err(CompileError::MissingResource {
-                    pass_name: pass.name().to_string(),
-                    resource_type: "texture",
-                });
-            }
-        }
+    let is_texture_valid = |handle| {
+        imported_textures.contains_key(&handle) || transient_textures.contains_key(&handle)
+    };
+    let is_buffer_valid =
+        |handle| imported_buffers.contains_key(&handle) || transient_buffers.contains_key(&handle);
 
-        // Check write textures
-        for texture in pass.write_textures() {
-            if !imported_textures.contains(&texture) && !transient_textures.contains(&texture) {
-                return Err(CompileError::MissingResource {
-                    pass_name: pass.name().to_string(),
-                    resource_type: "texture",
-                });
-            }
-        }
+    let texture_usage = |handle| transient_textures.get(&handle).map(|tex| tex.desc.usage);
+    let buffer_usage = |handle| transient_buffers.get(&handle).map(|buf| buf.desc.usage);
 
-        // Check read buffers
-        for &buffer in pass.read_buffers() {
-            if !imported_buffers.contains(&buffer) && !transient_buffers.contains(&buffer) {
-                return Err(CompileError::MissingResource {
-                    pass_name: pass.name().to_string(),
-                    resource_type: "buffer",
-                });
-            }
-        }
+    let texture_name = |handle| {
+        transient_textures
+            .get(&handle)
+            .map(|tex| tex.name.to_string())
+            .or_else(|| {
+                imported_textures
+                    .get(&handle)
+                    .map(|tex| tex.name.to_string())
+            })
+            .unwrap_or_else(|| "<unnamed>".to_string())
+    };
 
-        // Check write buffers
-        for &buffer in pass.write_buffers() {
-            if !imported_buffers.contains(&buffer) && !transient_buffers.contains(&buffer) {
-                return Err(CompileError::MissingResource {
-                    pass_name: pass.name().to_string(),
-                    resource_type: "buffer",
-                });
+    let buffer_name = |handle| {
+        transient_buffers
+            .get(&handle)
+            .map(|buf| buf.name.to_string())
+            .or_else(|| {
+                imported_buffers
+                    .get(&handle)
+                    .map(|buf| buf.name.to_string())
+            })
+            .unwrap_or_else(|| "<unnamed>".to_string())
+    };
+
+    for (pass_idx, pass) in passes.iter().enumerate() {
+        let pass_name = pass_names
+            .get(pass_idx)
+            .cloned()
+            .unwrap_or_else(|| pass.name().to_string());
+
+        match pass {
+            PassNode::Render(node) => {
+                for attachment in &node.desc.color_attachments {
+                    if !is_texture_valid(attachment.texture) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "texture",
+                        });
+                    }
+                    validate_texture_usage(
+                        &pass_name,
+                        transient_textures,
+                        attachment.texture,
+                        TextureUsages::RENDER_ATTACHMENT,
+                    )?;
+                }
+
+                if let Some(depth) = &node.desc.depth_attachment {
+                    if !is_texture_valid(depth.texture) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "texture",
+                        });
+                    }
+                    validate_texture_usage(
+                        &pass_name,
+                        transient_textures,
+                        depth.texture,
+                        TextureUsages::RENDER_ATTACHMENT,
+                    )?;
+                }
+
+                for &texture in node.desc.read_textures.iter() {
+                    if !is_texture_valid(texture) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "texture",
+                        });
+                    }
+                    if let Some(usage) = texture_usage(texture) {
+                        if !usage.intersects(
+                            TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+                        ) {
+                            return Err(CompileError::InvalidUsage {
+                                pass_name: pass_name.clone(),
+                                resource_name: texture_name(texture),
+                                resource_type: "texture",
+                                required: format!(
+                                    "{:?}",
+                                    TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING
+                                ),
+                            });
+                        }
+                    }
+                }
+
+                for &buffer in node.desc.read_buffers.iter() {
+                    if !is_buffer_valid(buffer) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "buffer",
+                        });
+                    }
+                    if let Some(usage) = buffer_usage(buffer) {
+                        if !usage.intersects(BufferUsages::UNIFORM | BufferUsages::STORAGE) {
+                            return Err(CompileError::InvalidUsage {
+                                pass_name: pass_name.clone(),
+                                resource_name: buffer_name(buffer),
+                                resource_type: "buffer",
+                                required: format!(
+                                    "{:?}",
+                                    BufferUsages::UNIFORM | BufferUsages::STORAGE
+                                ),
+                            });
+                        }
+                    }
+                }
+            }
+            PassNode::Compute(node) => {
+                for &texture in node.desc.read_textures.iter() {
+                    if !is_texture_valid(texture) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "texture",
+                        });
+                    }
+                    if let Some(usage) = texture_usage(texture) {
+                        if !usage.intersects(
+                            TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+                        ) {
+                            return Err(CompileError::InvalidUsage {
+                                pass_name: pass_name.clone(),
+                                resource_name: texture_name(texture),
+                                resource_type: "texture",
+                                required: format!(
+                                    "{:?}",
+                                    TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING
+                                ),
+                            });
+                        }
+                    }
+                }
+
+                for &texture in node.desc.write_textures.iter() {
+                    if !is_texture_valid(texture) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "texture",
+                        });
+                    }
+                    validate_texture_usage(
+                        &pass_name,
+                        transient_textures,
+                        texture,
+                        TextureUsages::STORAGE_BINDING,
+                    )?;
+                }
+
+                for &buffer in node.desc.read_buffers.iter() {
+                    if !is_buffer_valid(buffer) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "buffer",
+                        });
+                    }
+                    if let Some(usage) = buffer_usage(buffer) {
+                        if !usage.intersects(BufferUsages::UNIFORM | BufferUsages::STORAGE) {
+                            return Err(CompileError::InvalidUsage {
+                                pass_name: pass_name.clone(),
+                                resource_name: buffer_name(buffer),
+                                resource_type: "buffer",
+                                required: format!(
+                                    "{:?}",
+                                    BufferUsages::UNIFORM | BufferUsages::STORAGE
+                                ),
+                            });
+                        }
+                    }
+                }
+
+                for &buffer in node.desc.write_buffers.iter() {
+                    if !is_buffer_valid(buffer) {
+                        return Err(CompileError::MissingResource {
+                            pass_name,
+                            resource_type: "buffer",
+                        });
+                    }
+                    if let Some(usage) = buffer_usage(buffer) {
+                        if !usage.contains(BufferUsages::STORAGE) {
+                            return Err(CompileError::InvalidUsage {
+                                pass_name: pass_name.clone(),
+                                resource_name: buffer_name(buffer),
+                                resource_type: "buffer",
+                                required: format!("{:?}", BufferUsages::STORAGE),
+                            });
+                        }
+                    }
+                }
             }
         }
     }
 
+    // Validate multiple writers (buffers only).
+    let mut buffer_writers: HashMap<BufferHandle, Vec<usize>> = HashMap::new();
+    for (pass_idx, pass) in passes.iter().enumerate() {
+        for &buffer in pass.write_buffers() {
+            buffer_writers.entry(buffer).or_default().push(pass_idx);
+        }
+    }
+
+    for (handle, writers) in buffer_writers {
+        if writers.len() > 1 {
+            let pass_names = writers
+                .iter()
+                .filter_map(|&idx| pass_names.get(idx).cloned())
+                .collect::<Vec<_>>();
+            let resource_name = buffer_name(handle);
+            return Err(CompileError::MultipleWriters {
+                resource_name,
+                pass_names,
+            });
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_texture_usage(
+    pass_name: &str,
+    transient_textures: &HashMap<TextureHandle, super::graph::TransientTexture>,
+    handle: TextureHandle,
+    required: TextureUsages,
+) -> Result<(), CompileError> {
+    if let Some(tex) = transient_textures.get(&handle) {
+        if !tex.desc.usage.contains(required) {
+            return Err(CompileError::InvalidUsage {
+                pass_name: pass_name.to_string(),
+                resource_name: tex.name.to_string(),
+                resource_type: "texture",
+                required: format!("{required:?}"),
+            });
+        }
+    }
     Ok(())
 }
 
@@ -619,6 +876,69 @@ mod tests {
             order.iter().position(|&p| p == "Pass C").unwrap()
                 > order.iter().position(|&p| p == "Pass B").unwrap()
         );
+    }
+
+    #[test]
+    fn test_compile_orders_reads_before_write() {
+        let mut graph = RenderGraph::new();
+
+        let shared = graph.create_texture("Shared", TextureDesc::hdr_target(64, 64));
+        let output_a = graph.create_texture("Output A", TextureDesc::hdr_target(64, 64));
+        let output_b = graph.create_texture("Output B", TextureDesc::hdr_target(64, 64));
+
+        graph.add_render_pass_no_callback(
+            RenderPassBuilder::new("Pass A")
+                .add_color_attachment(output_a, Some([0.0, 0.0, 0.0, 1.0]))
+                .read(shared)
+                .build(),
+        );
+
+        graph.add_render_pass_no_callback(
+            RenderPassBuilder::new("Pass B")
+                .add_color_attachment(output_b, Some([0.0, 0.0, 0.0, 1.0]))
+                .read(shared)
+                .build(),
+        );
+
+        graph.add_render_pass_no_callback(
+            RenderPassBuilder::new("Pass C")
+                .add_color_attachment(shared, Some([0.0, 0.0, 0.0, 1.0]))
+                .build(),
+        );
+
+        let compiled = graph.compile().unwrap();
+        let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
+
+        let pass_a = order.iter().position(|&p| p == "Pass A").unwrap();
+        let pass_b = order.iter().position(|&p| p == "Pass B").unwrap();
+        let pass_c = order.iter().position(|&p| p == "Pass C").unwrap();
+
+        assert!(pass_c > pass_a);
+        assert!(pass_c > pass_b);
+    }
+
+    #[test]
+    fn test_compile_orders_write_after_write() {
+        let mut graph = RenderGraph::new();
+
+        let shared = graph.create_texture("Shared", TextureDesc::hdr_target(64, 64));
+
+        graph.add_render_pass_no_callback(
+            RenderPassBuilder::new("Pass A")
+                .add_color_attachment(shared, Some([0.0, 0.0, 0.0, 1.0]))
+                .build(),
+        );
+
+        graph.add_render_pass_no_callback(
+            RenderPassBuilder::new("Pass B")
+                .add_color_attachment(shared, Some([0.0, 0.0, 0.0, 1.0]))
+                .build(),
+        );
+
+        let compiled = graph.compile().unwrap();
+        let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
+
+        assert_eq!(order, vec!["Pass A", "Pass B"]);
     }
 
     #[test]

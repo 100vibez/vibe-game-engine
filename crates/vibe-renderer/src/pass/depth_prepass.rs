@@ -19,22 +19,151 @@
 //! ```ignore
 //! use vibe_renderer::pass::DepthPrepass;
 //!
-//! let depth_prepass = DepthPrepass::new(&device, width, height, true);
+//! let depth_prepass = DepthPrepass::new(
+//!     &device,
+//!     width,
+//!     height,
+//!     true,
+//!     wgpu::TextureFormat::Depth32Float,
+//! );
 //! manager.add_pass(depth_prepass);
 //! ```
 
+use std::sync::Arc;
+
 use wgpu::{
-    Device, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
-    Texture, TextureFormat, TextureView,
+    BindGroup, BindGroupLayout, Device, LoadOp, Operations, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
 };
 
 use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
 use crate::settings::RenderSettings;
+use crate::shader;
+use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
 /// Depth format used for the prepass.
 pub const DEPTH_PREPASS_FORMAT: TextureFormat = TextureFormat::Depth32Float;
+/// Embedded depth prepass shader source.
+pub const DEPTH_PREPASS_SHADER: &str = include_str!("../shaders/depth_prepass.wgsl");
+
+struct DepthPrepassPipeline {
+    pipeline: RenderPipeline,
+    camera_bind_group_layout: BindGroupLayout,
+    model_bind_group_layout: BindGroupLayout,
+}
+
+impl DepthPrepassPipeline {
+    fn new(device: &Device, depth_format: TextureFormat) -> Self {
+        let camera_bind_group_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Depth Prepass Camera Bind Group Layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let model_bind_group_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Depth Prepass Model Bind Group Layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Depth Prepass Pipeline Layout"),
+            bind_group_layouts: &[&camera_bind_group_layout, &model_bind_group_layout],
+            immediate_size: 0,
+        });
+
+        let shader_module =
+            shader::create_shader_module(device, DEPTH_PREPASS_SHADER, "Depth Prepass Shader");
+
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Depth Prepass Pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader_module,
+                entry_point: Some("vs_main"),
+                buffers: &[Vertex::desc()],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader_module,
+                entry_point: Some("fs_main"),
+                targets: &[],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: Some(wgpu::Face::Back),
+                polygon_mode: wgpu::PolygonMode::Fill,
+                unclipped_depth: false,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: depth_format,
+                depth_write_enabled: true,
+                depth_compare: wgpu::CompareFunction::Less,
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            multiview_mask: None,
+            cache: None,
+        });
+
+        Self {
+            pipeline,
+            camera_bind_group_layout,
+            model_bind_group_layout,
+        }
+    }
+
+    fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Depth Prepass Camera Bind Group"),
+            layout: &self.camera_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    }
+
+    fn create_model_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Depth Prepass Model Bind Group"),
+            layout: &self.model_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    }
+}
 
 /// Depth prepass for early-Z culling and `HiZ` pyramid generation.
 ///
@@ -62,6 +191,10 @@ pub struct DepthPrepass {
     hiz_pyramid: Option<HizPyramid>,
     /// `HiZ` generation pipeline (if enabled).
     hiz_pipeline: Option<HizPyramidPipeline>,
+    /// Depth-only pipeline.
+    depth_pipeline: Option<DepthPrepassPipeline>,
+    /// Depth buffer format.
+    depth_format: TextureFormat,
     /// Current render target dimensions.
     width: u32,
     height: u32,
@@ -77,7 +210,13 @@ impl DepthPrepass {
     /// * `height` - Render target height
     /// * `enable_hiz` - Whether to generate `HiZ` pyramid
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32, enable_hiz: bool) -> Self {
+    pub fn new(
+        device: &Device,
+        width: u32,
+        height: u32,
+        enable_hiz: bool,
+        depth_format: TextureFormat,
+    ) -> Self {
         let mut pass = Self {
             enabled: true,
             hiz_enabled: enable_hiz,
@@ -85,8 +224,10 @@ impl DepthPrepass {
             depth_view: None,
             hiz_pyramid: None,
             hiz_pipeline: None,
+            depth_pipeline: None,
             width,
             height,
+            depth_format,
         };
 
         pass.create_resources(device);
@@ -106,7 +247,7 @@ impl DepthPrepass {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_PREPASS_FORMAT,
+            format: self.depth_format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
@@ -125,6 +266,10 @@ impl DepthPrepass {
         if self.hiz_enabled {
             self.hiz_pyramid = Some(HizPyramid::new(device, self.width, self.height));
             self.hiz_pipeline = Some(HizPyramidPipeline::new(device));
+        }
+
+        if self.depth_pipeline.is_none() {
+            self.depth_pipeline = Some(DepthPrepassPipeline::new(device, self.depth_format));
         }
     }
 
@@ -172,14 +317,31 @@ impl DepthPrepass {
     }
 
     /// Renders the depth prepass.
-    fn render_depth(&self, ctx: &mut NodeContext<'_>) -> Result<(), NodeError> {
-        let depth_view = self
+    fn render_depth(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+    ) -> Result<(), NodeError> {
+        let depth_view = resources
             .depth_view
             .as_ref()
+            .map(Arc::as_ref)
+            .or_else(|| self.depth_view.as_ref())
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
-        // Begin depth-only render pass
-        let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let pipeline = self
+            .depth_pipeline
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("depth_prepass_pipeline".into()))?;
+
+        let camera_buffer = resources
+            .get_buffer(resources::CAMERA)
+            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+
+        let camera_bind_group =
+            pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+
+        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Depth Prepass"),
             color_attachments: &[],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
@@ -195,24 +357,36 @@ impl DepthPrepass {
             multiview_mask: None,
         });
 
-        // TODO: Render opaque geometry with depth-only shader
-        // This requires access to the scene's opaque geometry and a depth-only
-        // variant of the vertex shader. For now, the pass clears the depth buffer.
-        //
-        // Typical implementation would:
-        // 1. Set depth-only pipeline (vertex shader only, no fragment output)
-        // 2. Iterate through visible opaque meshes
-        // 3. Set per-object uniforms (model transform)
-        // 4. Draw indexed primitives
+        if resources.draw_calls.is_empty() {
+            return Ok(());
+        }
+
+        pass.set_pipeline(&pipeline.pipeline);
+        pass.set_bind_group(0, &camera_bind_group, &[]);
+
+        for draw_call in &resources.draw_calls {
+            let model_bind_group =
+                pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
+            pass.set_bind_group(1, &model_bind_group, &[]);
+            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
+            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+        }
 
         Ok(())
     }
 
     /// Generates the `HiZ` pyramid from the depth buffer.
-    fn generate_hiz(&self, ctx: &mut NodeContext<'_>) -> Result<(), NodeError> {
-        let depth_view = self
+    fn generate_hiz(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+    ) -> Result<(), NodeError> {
+        let depth_view = resources
             .depth_view
             .as_ref()
+            .map(Arc::as_ref)
+            .or_else(|| self.depth_view.as_ref())
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
         let hiz_pyramid = self
@@ -227,6 +401,10 @@ impl DepthPrepass {
 
         // Generate `HiZ` pyramid using compute shader
         hiz_pipeline.generate(ctx.encoder, ctx.device, ctx.queue, depth_view, hiz_pyramid);
+        resources.add_texture_output(
+            resources::HIZ_PYRAMID,
+            Arc::new(hiz_pyramid.full_view.clone()),
+        );
 
         Ok(())
     }
@@ -237,17 +415,17 @@ impl Node for DepthPrepass {
         "depth_prepass"
     }
 
-    fn run(&self, ctx: &mut NodeContext<'_>, _resources: &PassResources) -> Result<(), NodeError> {
+    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         if !self.enabled {
             return Ok(());
         }
 
         // Render depth
-        self.render_depth(ctx)?;
+        self.render_depth(ctx, resources)?;
 
         // Generate `HiZ` pyramid if enabled
         if self.hiz_enabled {
-            self.generate_hiz(ctx)?;
+            self.generate_hiz(ctx, resources)?;
         }
 
         Ok(())

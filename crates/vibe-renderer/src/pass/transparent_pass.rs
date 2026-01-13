@@ -33,7 +33,12 @@
 //! ```ignore
 //! use vibe_renderer::pass::TransparentPass;
 //!
-//! let transparent_pass = TransparentPass::new(&device, surface_format);
+//! let transparent_pass = TransparentPass::new(
+//!     &device,
+//!     &queue,
+//!     surface_format,
+//!     wgpu::TextureFormat::Depth32Float,
+//! );
 //! manager.add_pass(transparent_pass);
 //! ```
 
@@ -138,8 +143,13 @@ impl TransparentPass {
     /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
     #[must_use]
-    pub fn new(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
-        Self::with_queue(device, queue, surface_format)
+    pub fn new(
+        device: &Device,
+        queue: &Queue,
+        surface_format: TextureFormat,
+        depth_format: TextureFormat,
+    ) -> Self {
+        Self::with_queue(device, queue, surface_format, depth_format)
     }
 
     /// Creates a new transparent pass with explicit queue.
@@ -150,7 +160,12 @@ impl TransparentPass {
     /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
     #[must_use]
-    pub fn with_queue(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
+    pub fn with_queue(
+        device: &Device,
+        queue: &Queue,
+        surface_format: TextureFormat,
+        depth_format: TextureFormat,
+    ) -> Self {
         // Create bind group layouts (same as PBR pipeline)
         let camera_bind_group_layout =
             create_camera_bind_group_layout(device, "Transparent Camera Layout");
@@ -232,7 +247,7 @@ impl TransparentPass {
                 conservative: false,
             },
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
+                format: depth_format,
                 // Read depth for testing, but don't write
                 // (transparent objects shouldn't occlude each other)
                 depth_write_enabled: false,
@@ -305,7 +320,7 @@ impl TransparentPass {
         // Default CSM buffer
         let default_csm_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Transparent Default CSM Buffer"),
-            contents: bytemuck::bytes_of(&CsmUniform::default()),
+            contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
 
@@ -429,21 +444,30 @@ impl TransparentPass {
         )
     }
 
-    /// Creates a shadow bind group with defaults.
+    /// Creates a shadow bind group with best available resources.
     /// Note: Contact shadows need depth from a previous pass, not the current target.
-    fn create_shadow_bind_group(&self, device: &Device, _depth_view: &TextureView) -> BindGroup {
+    fn create_shadow_bind_group(
+        &self,
+        device: &Device,
+        shadow_view: &TextureView,
+        contact_depth_view: &TextureView,
+        shadow_data_buffer: &Buffer,
+        contact_shadow_buffer: &Buffer,
+        csm_atlas_view: &TextureView,
+        csm_uniform_buffer: &Buffer,
+    ) -> BindGroup {
         create_shadow_bind_group(
             device,
             &self.shadow_bind_group_layout,
-            &self.default_shadow_view,
+            shadow_view,
             &self.shadow_sampler,
-            &self.default_shadow_buffer,
-            &self.default_contact_shadow_buffer,
-            &self.default_shadow_view, // Placeholder for contact shadow depth
+            shadow_data_buffer,
+            contact_shadow_buffer,
+            contact_depth_view,
             &self.depth_sampler,
-            &self.default_shadow_view, // CSM atlas (using default)
+            csm_atlas_view,
             &self.shadow_sampler,
-            &self.default_csm_buffer,
+            csm_uniform_buffer,
             "Transparent Shadow Bind Group",
         )
     }
@@ -527,9 +551,36 @@ impl Node for TransparentPass {
         let sorted_indices = Self::sort_back_to_front(camera_position, &positions);
 
         // Create bind groups for this frame
-        let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer);
-        let lighting_bind_group = self.create_lighting_bind_group(ctx.device, lighting_buffer);
-        let shadow_bind_group = self.create_shadow_bind_group(ctx.device, depth_view);
+        let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+        let lighting_bind_group =
+            self.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
+        let shadow_data_buffer = resources.get_buffer(resources::SHADOW_DATA);
+        let shadow_data_buffer = shadow_data_buffer
+            .as_deref()
+            .unwrap_or(&self.default_shadow_buffer);
+        let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
+        let contact_shadow_buffer = contact_shadow_buffer
+            .as_deref()
+            .unwrap_or(&self.default_contact_shadow_buffer);
+        let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
+        let shadow_atlas_view = shadow_atlas_view
+            .as_deref()
+            .unwrap_or(&self.default_shadow_view);
+        let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
+        let csm_uniform_buffer = csm_uniform_buffer
+            .as_deref()
+            .unwrap_or(&self.default_csm_buffer);
+        let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
+        let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
+        let shadow_bind_group = self.create_shadow_bind_group(
+            ctx.device,
+            shadow_atlas_view,
+            contact_depth_view,
+            shadow_data_buffer,
+            contact_shadow_buffer,
+            shadow_atlas_view,
+            csm_uniform_buffer,
+        );
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
         let fog_bind_group = self.create_fog_bind_group(ctx.device);
 
@@ -611,7 +662,11 @@ impl Node for TransparentPass {
 
     fn inputs(&self) -> Vec<&'static str> {
         // Reads HDR color (to blend into) and depth (for testing)
-        vec![resources::HDR_COLOR, resources::DEPTH]
+        vec![
+            resources::HDR_COLOR,
+            resources::DEPTH,
+            resources::HIZ_PYRAMID,
+        ]
     }
 
     fn outputs(&self) -> Vec<&'static str> {

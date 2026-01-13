@@ -394,17 +394,27 @@ impl SsrPipeline {
 
     /// Creates a HiZ bind group.
     pub fn create_hiz_bind_group(&self, device: &Device, hiz: &HizPyramid) -> BindGroup {
+        self.create_hiz_bind_group_from_view(device, &hiz.full_view, &hiz.sampler)
+    }
+
+    /// Creates a HiZ bind group from explicit view and sampler.
+    pub fn create_hiz_bind_group_from_view(
+        &self,
+        device: &Device,
+        hiz_view: &TextureView,
+        sampler: &Sampler,
+    ) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR HiZ Bind Group"),
             layout: &self.hiz_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&hiz.full_view),
+                    resource: wgpu::BindingResource::TextureView(hiz_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&hiz.sampler),
+                    resource: wgpu::BindingResource::Sampler(sampler),
                 },
             ],
         })

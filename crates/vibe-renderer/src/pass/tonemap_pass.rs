@@ -140,7 +140,10 @@ impl TonemapPass {
     ///
     /// The texture is properly initialized to black (all zeros) to avoid
     /// undefined behavior when sampling uninitialized GPU memory.
-    fn create_fallback_bloom_texture(device: &Device, queue: &Queue) -> (wgpu::Texture, TextureView) {
+    fn create_fallback_bloom_texture(
+        device: &Device,
+        queue: &Queue,
+    ) -> (wgpu::Texture, TextureView) {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Fallback Bloom Texture"),
             size: wgpu::Extent3d {

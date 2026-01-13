@@ -13,7 +13,7 @@ use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, TextureFormat, Text
 
 use crate::settings::RenderSettings;
 
-/// Unique identifier for a node in the pass manager.
+/// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NodeId(pub u32);
 
@@ -82,17 +82,17 @@ pub struct NodeContext<'a> {
 ///
 /// # Interior Mutability
 ///
-/// The `textures` field uses `RefCell` to allow passes to add output textures
-/// during their `run()` method, even though `PassResources` is passed by
-/// immutable reference. This is necessary because passes like `BloomPass`
-/// produce output textures that subsequent passes (like `TonemapPass`) need
-/// to consume.
+/// The `textures` and `buffers` fields use `RefCell` to allow passes to add output
+/// resources during their `run()` method, even though `PassResources` is passed by
+/// immutable reference. This is necessary because passes like `BloomPass` and
+/// `ShadowPass` produce outputs that subsequent passes need to consume.
 pub struct PassResources {
     /// Named texture views available to passes.
     /// Uses RefCell for interior mutability so passes can add outputs during run().
     pub textures: RefCell<HashMap<String, Arc<TextureView>>>,
     /// Named buffers available to passes.
-    pub buffers: HashMap<String, Arc<Buffer>>,
+    /// Uses RefCell for interior mutability so passes can add outputs during run().
+    pub buffers: RefCell<HashMap<String, Arc<Buffer>>>,
     /// The swapchain/surface texture view for final output.
     pub surface_view: Option<Arc<TextureView>>,
     /// Main depth buffer view.
@@ -113,18 +113,30 @@ pub struct PassResources {
     /// Light view-projection matrix for shadow mapping.
     /// Used by the shadow pass to render from the light's perspective.
     pub light_view_proj: glam::Mat4,
+    /// Camera view matrix for effects that need camera-space transforms.
+    pub camera_view: glam::Mat4,
+    /// Camera projection matrix for depth conversions.
+    pub camera_projection: glam::Mat4,
+    /// Camera near plane distance.
+    pub camera_near: f32,
+    /// Camera far plane distance.
+    pub camera_far: f32,
+    /// Direction of the first shadow-casting directional light (if any).
+    pub shadow_light_direction: Option<glam::Vec3>,
     /// Camera position in world space for depth sorting.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
     /// Contains BRDF LUT, irradiance map, and prefilter map.
     pub ibl_bind_group: Option<Arc<BindGroup>>,
+    /// Current render settings snapshot for pass decisions.
+    pub settings: RenderSettings,
 }
 
 impl Default for PassResources {
     fn default() -> Self {
         Self {
             textures: RefCell::new(HashMap::new()),
-            buffers: HashMap::new(),
+            buffers: RefCell::new(HashMap::new()),
             surface_view: None,
             depth_view: None,
             hdr_view: None,
@@ -134,8 +146,14 @@ impl Default for PassResources {
             surface_format: TextureFormat::Bgra8UnormSrgb,
             draw_calls: Vec::new(),
             light_view_proj: glam::Mat4::IDENTITY,
+            camera_view: glam::Mat4::IDENTITY,
+            camera_projection: glam::Mat4::IDENTITY,
+            camera_near: 0.1,
+            camera_far: 1000.0,
+            shadow_light_direction: None,
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
+            settings: RenderSettings::default(),
         }
     }
 }
@@ -187,13 +205,18 @@ impl PassResources {
 
     /// Adds a named buffer.
     pub fn add_buffer(&mut self, name: impl Into<String>, buffer: Arc<Buffer>) {
-        self.buffers.insert(name.into(), buffer);
+        self.buffers.borrow_mut().insert(name.into(), buffer);
     }
 
     /// Gets a named buffer.
     #[must_use]
-    pub fn get_buffer(&self, name: &str) -> Option<&Arc<Buffer>> {
-        self.buffers.get(name)
+    pub fn get_buffer(&self, name: &str) -> Option<Arc<Buffer>> {
+        self.buffers.borrow().get(name).cloned()
+    }
+
+    /// Adds a named buffer during pass execution (uses interior mutability).
+    pub fn add_buffer_output(&self, name: impl Into<String>, buffer: Arc<Buffer>) {
+        self.buffers.borrow_mut().insert(name.into(), buffer);
     }
 
     /// Returns the render target width.
@@ -221,6 +244,25 @@ impl PassResources {
     /// Sets the light view-projection matrix for shadow rendering.
     pub fn set_light_view_proj(&mut self, light_view_proj: glam::Mat4) {
         self.light_view_proj = light_view_proj;
+    }
+
+    /// Sets camera matrices and clip planes for this frame.
+    pub fn set_camera_matrices(
+        &mut self,
+        view: glam::Mat4,
+        projection: glam::Mat4,
+        near: f32,
+        far: f32,
+    ) {
+        self.camera_view = view;
+        self.camera_projection = projection;
+        self.camera_near = near;
+        self.camera_far = far;
+    }
+
+    /// Sets the primary shadow-casting light direction for this frame.
+    pub fn set_shadow_light_direction(&mut self, direction: Option<glam::Vec3>) {
+        self.shadow_light_direction = direction;
     }
 
     /// Returns the light view-projection matrix.
@@ -394,6 +436,8 @@ pub mod resources {
     pub const ENTITIES: &str = "entities";
     /// Shadow data uniform buffer (light view-proj, bias, resolution).
     pub const SHADOW_DATA: &str = "shadow_data";
+    /// Contact shadow uniform buffer.
+    pub const CONTACT_SHADOW: &str = "contact_shadow";
     /// Skybox uniform buffer (inv_view_proj, camera position, params).
     pub const SKYBOX: &str = "skybox";
 
@@ -497,13 +541,13 @@ pub trait Node: Send + Sync + Any {
     /// Returns the name of this node.
     ///
     /// This name is used for debugging, profiling, and looking up nodes
-    /// in the pass manager. It should be unique within a pipeline.
+    /// in the render pipeline. It should be unique within a pipeline.
     fn name(&self) -> &str;
 
     /// Executes the node's GPU work.
     ///
     /// This method is called once per frame in the order determined by
-    /// the pass manager. It should record GPU commands to the encoder.
+    /// the render pipeline. It should record GPU commands to the encoder.
     ///
     /// # Arguments
     ///

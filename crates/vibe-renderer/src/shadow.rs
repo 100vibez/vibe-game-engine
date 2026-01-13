@@ -45,6 +45,13 @@ pub const DEFAULT_SHADOW_MAP_SIZE: u32 = 2048;
 
 /// Depth texture format used for shadow maps.
 pub const SHADOW_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
+/// Converts OpenGL clip space (-1..1 Z) to WebGPU clip space (0..1 Z).
+pub const OPENGL_TO_WGPU_MATRIX: Mat4 = Mat4::from_cols_array_2d(&[
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 0.5, 0.0],
+    [0.0, 0.0, 0.5, 1.0],
+]);
 
 /// PCF (Percentage-Closer Filtering) quality preset for shadow softness.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -326,8 +333,8 @@ impl ShadowPipeline {
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 strip_index_format: None,
                 front_face: wgpu::FrontFace::Ccw,
-                // Use front-face culling for shadow maps to reduce shadow acne
-                cull_mode: Some(wgpu::Face::Front),
+                // Avoid culling until winding consistency is verified across refactors.
+                cull_mode: None,
                 polygon_mode: wgpu::PolygonMode::Fill,
                 unclipped_depth: false,
                 conservative: false,
@@ -592,6 +599,7 @@ pub fn calculate_light_view_proj(
     let far = (-min.z + padding).max(near + 0.1); // Ensure far > near
 
     let light_proj = Mat4::orthographic_rh(min.x, max.x, min.y, max.y, near, far);
+    let light_proj = OPENGL_TO_WGPU_MATRIX * light_proj;
 
     // Return combined view-projection matrix
     light_proj * light_view

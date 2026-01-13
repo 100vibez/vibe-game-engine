@@ -15,7 +15,12 @@
 //! ```ignore
 //! use vibe_renderer::pass::SkyboxPass;
 //!
-//! let skybox_pass = SkyboxPass::new(&device, &queue, surface_format);
+//! let skybox_pass = SkyboxPass::new(
+//!     &device,
+//!     &queue,
+//!     surface_format,
+//!     wgpu::TextureFormat::Depth32Float,
+//! );
 //! manager.add_pass(skybox_pass);
 //! ```
 
@@ -60,12 +65,13 @@ impl SkyboxPass {
     /// * `device` - The wgpu device
     /// * `queue` - The wgpu queue (needed to initialize default cube map)
     /// * `surface_format` - The surface texture format
-    pub fn new(device: &Device, queue: &Queue, surface_format: TextureFormat) -> Self {
-        let pipeline = SkyboxPipeline::new(
-            device,
-            surface_format,
-            Some(wgpu::TextureFormat::Depth32Float),
-        );
+    pub fn new(
+        device: &Device,
+        queue: &Queue,
+        surface_format: TextureFormat,
+        depth_format: TextureFormat,
+    ) -> Self {
+        let pipeline = SkyboxPipeline::new(device, surface_format, Some(depth_format));
 
         // Create a default 1x1 cube map for procedural sky rendering.
         // The shader needs a valid texture bound even when using procedural sky.
@@ -139,7 +145,8 @@ impl Node for SkyboxPass {
             .ok_or_else(|| NodeError::MissingResource("skybox_buffer".into()))?;
 
         // Create uniform bind group for this frame
-        let uniform_bind_group = pipeline.create_uniform_bind_group(ctx.device, skybox_buffer);
+        let uniform_bind_group =
+            pipeline.create_uniform_bind_group(ctx.device, skybox_buffer.as_ref());
 
         // Begin render pass
         {

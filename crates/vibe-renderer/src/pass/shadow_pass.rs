@@ -20,16 +20,17 @@
 //! // Create with CSM enabled
 //! let shadow_pass = ShadowPass::new(&device, &shadow_settings);
 //!
-//! // Add to pass manager
+//! // Add to the render graph as a pass
 //! manager.add_pass(shadow_pass);
 //! ```
 
+use std::sync::{Arc, RwLock};
 use wgpu::{
     util::DeviceExt, Buffer, CommandEncoder, Device, LoadOp, Operations, Queue,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler, StoreOp, Texture, TextureView,
 };
 
-use crate::csm::{CascadeSplits, CsmConfig, CsmUniform, DEFAULT_CASCADE_RESOLUTION};
+use crate::csm::{CascadeSplits, CsmConfig, CsmUniform};
 use crate::settings::{RenderSettings, ShadowSettings};
 use crate::shadow::{ShadowLightUniform, ShadowMap, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 
@@ -75,14 +76,12 @@ pub struct ShadowPass {
     csm_atlas: Option<Texture>,
     /// CSM atlas view.
     csm_atlas_view: Option<TextureView>,
-    /// Views for each cascade (into the atlas).
-    cascade_views: Vec<TextureView>,
     /// CSM uniform buffer.
     csm_uniform_buffer: Option<Buffer>,
     /// CSM uniform data (for CPU-side updates).
-    csm_uniform: CsmUniform,
+    csm_uniform: RwLock<CsmUniform>,
     /// Current cascade splits.
-    cascade_splits: Option<CascadeSplits>,
+    cascade_splits: RwLock<Option<CascadeSplits>>,
 
     /// Shadow render pipeline.
     shadow_pipeline: Option<ShadowPipeline>,
@@ -115,10 +114,9 @@ impl ShadowPass {
             csm_config: settings.csm.clone(),
             csm_atlas: None,
             csm_atlas_view: None,
-            cascade_views: Vec::new(),
             csm_uniform_buffer: None,
-            csm_uniform: CsmUniform::default(),
-            cascade_splits: None,
+            csm_uniform: RwLock::new(CsmUniform::default()),
+            cascade_splits: RwLock::new(None),
             shadow_pipeline: None,
             shadow_sampler: None,
             atlas_resolution: settings.resolution,
@@ -189,16 +187,16 @@ impl ShadowPass {
 
     /// Creates the CSM atlas and cascade views.
     fn create_csm_atlas(&mut self, device: &Device) {
-        let cascade_count = self.csm_config.cascade_count as u32;
-        let cascade_res = DEFAULT_CASCADE_RESOLUTION;
+        let cascade_res = self.csm_config.cascade_resolution;
+        let atlas_size = cascade_res.saturating_mul(2);
 
-        // Create atlas as a 2D texture array (one layer per cascade)
+        // Create atlas as a single 2D texture (2x2 layout).
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("CSM Shadow Atlas"),
             size: wgpu::Extent3d {
-                width: cascade_res,
-                height: cascade_res,
-                depth_or_array_layers: cascade_count,
+                width: atlas_size,
+                height: atlas_size,
+                depth_or_array_layers: 1,
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -211,22 +209,8 @@ impl ShadowPass {
         // Create view for the entire atlas
         let atlas_view = texture.create_view(&wgpu::TextureViewDescriptor {
             label: Some("CSM Atlas View"),
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         });
-
-        // Create views for each cascade layer
-        let mut cascade_views = Vec::with_capacity(cascade_count as usize);
-        for i in 0..cascade_count {
-            let view = texture.create_view(&wgpu::TextureViewDescriptor {
-                label: Some(&format!("CSM Cascade {i} View")),
-                dimension: Some(wgpu::TextureViewDimension::D2),
-                base_array_layer: i,
-                array_layer_count: Some(1),
-                ..Default::default()
-            });
-            cascade_views.push(view);
-        }
 
         // Create uniform buffer
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -236,9 +220,17 @@ impl ShadowPass {
             mapped_at_creation: false,
         });
 
+        *self
+            .csm_uniform
+            .write()
+            .expect("shadow pass csm uniform lock poisoned") = CsmUniform::default();
+        *self
+            .cascade_splits
+            .write()
+            .expect("shadow pass cascade splits lock poisoned") = None;
+
         self.csm_atlas = Some(texture);
         self.csm_atlas_view = Some(atlas_view);
-        self.cascade_views = cascade_views;
         self.csm_uniform_buffer = Some(uniform_buffer);
     }
 
@@ -297,7 +289,7 @@ impl ShadowPass {
     ///
     /// Call this with camera and light information before running the pass.
     pub fn update_cascades(
-        &mut self,
+        &self,
         queue: &Queue,
         camera_near: f32,
         camera_far: f32,
@@ -313,17 +305,30 @@ impl ShadowPass {
         let mut splits = CascadeSplits::calculate(&self.csm_config, camera_near, camera_far);
 
         // Calculate light matrices for each cascade
-        splits.calculate_light_matrices(camera_view, camera_proj, light_direction);
+        splits.calculate_light_matrices(
+            camera_view,
+            camera_proj,
+            camera_near,
+            camera_far,
+            light_direction,
+        );
 
         // Update uniform data
-        self.csm_uniform = CsmUniform::from_splits(&splits);
+        let mut uniform = self
+            .csm_uniform
+            .write()
+            .expect("shadow pass csm uniform lock poisoned");
+        *uniform = CsmUniform::from_splits(&splits);
 
         // Upload to GPU
         if let Some(buffer) = &self.csm_uniform_buffer {
-            queue.write_buffer(buffer, 0, bytemuck::bytes_of(&self.csm_uniform));
+            queue.write_buffer(buffer, 0, bytemuck::bytes_of(&*uniform));
         }
 
-        self.cascade_splits = Some(splits);
+        *self
+            .cascade_splits
+            .write()
+            .expect("shadow pass cascade splits lock poisoned") = Some(splits);
     }
 
     /// Renders shadows for a single light (Single mode).
@@ -434,8 +439,11 @@ impl ShadowPass {
         resources: &PassResources,
         device: &Device,
     ) -> Result<(), NodeError> {
-        let splits = self
+        let splits_ref = self
             .cascade_splits
+            .read()
+            .expect("shadow pass cascade splits lock poisoned");
+        let splits = splits_ref
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("cascade_splits".into()))?;
 
@@ -444,31 +452,42 @@ impl ShadowPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("shadow_pipeline".into()))?;
 
-        // Render each cascade
+        let atlas_view = self
+            .csm_atlas_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("csm_atlas_view".into()))?;
+
+        let cascade_res = self.csm_config.cascade_resolution;
+
+        // Clear the atlas once before rendering cascades.
+        {
+            let _clear_pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("CSM Atlas Clear"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: atlas_view,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.0),
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+        }
+
+        // Render each cascade.
         for (i, cascade) in splits.cascades.iter().enumerate() {
-            if i >= self.cascade_views.len() || i >= splits.config.cascade_count as usize {
+            if i >= splits.config.cascade_count as usize {
                 break;
             }
 
-            let view = &self.cascade_views[i];
+            let tile_x = (i % 2) as u32 * cascade_res;
+            let tile_y = (i / 2) as u32 * cascade_res;
 
-            // Skip if no draw calls - just clear the cascade
             if resources.draw_calls.is_empty() {
-                let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                    label: Some(&format!("CSM Cascade {i} Pass (Clear Only)")),
-                    color_attachments: &[],
-                    depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                        view,
-                        depth_ops: Some(Operations {
-                            load: LoadOp::Clear(1.0),
-                            store: StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
                 continue;
             }
 
@@ -488,9 +507,9 @@ impl ShadowPass {
                 label: Some(&format!("CSM Cascade {i} Pass")),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view,
+                    view: atlas_view,
                     depth_ops: Some(Operations {
-                        load: LoadOp::Clear(1.0),
+                        load: LoadOp::Load,
                         store: StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -503,6 +522,15 @@ impl ShadowPass {
             // Set pipeline and light bind group (shared across all draw calls for this cascade)
             pass.set_pipeline(&shadow_pipeline.pipeline);
             pass.set_bind_group(0, &light_bind_group, &[]);
+            pass.set_viewport(
+                tile_x as f32,
+                tile_y as f32,
+                cascade_res as f32,
+                cascade_res as f32,
+                0.0,
+                1.0,
+            );
+            pass.set_scissor_rect(tile_x, tile_y, cascade_res, cascade_res);
 
             // Render each shadow-casting draw call
             for draw_call in &resources.draw_calls {
@@ -536,12 +564,44 @@ impl Node for ShadowPass {
             return Ok(());
         }
 
+        if let Some(view) = self.shadow_atlas_view() {
+            resources.add_texture_output(resources::SHADOW_ATLAS, Arc::new(view.clone()));
+        }
+        if let Some(buffer) = self.csm_uniform_buffer() {
+            resources.add_buffer_output(resources::CSM_UNIFORM, Arc::new(buffer.clone()));
+        }
+        if let Some(buffer) = resources.get_buffer(resources::SHADOW_DATA) {
+            resources.add_buffer_output(resources::SHADOW_DATA, Arc::clone(&buffer));
+        } else {
+            log::warn!("Shadow pass missing SHADOW_DATA buffer");
+        }
+
         match self.mode {
             ShadowMode::Single => self.render_single_shadow(ctx.encoder, resources, ctx.device),
             ShadowMode::Csm => {
+                if let Some(light_dir) = resources.shadow_light_direction {
+                    self.update_cascades(
+                        ctx.queue,
+                        resources.camera_near,
+                        resources.camera_far,
+                        resources.camera_view,
+                        resources.camera_projection,
+                        light_dir,
+                    );
+                } else if let Some(buffer) = self.csm_uniform_buffer.as_ref() {
+                    let uniform = CsmUniform::disabled();
+                    ctx.queue
+                        .write_buffer(buffer, 0, bytemuck::bytes_of(&uniform));
+                    return Ok(());
+                }
                 // Skip CSM rendering if cascade_splits aren't configured
                 // This allows scenes without explicit CSM setup to render without errors
-                if self.cascade_splits.is_none() {
+                if self
+                    .cascade_splits
+                    .read()
+                    .expect("shadow pass cascade splits lock poisoned")
+                    .is_none()
+                {
                     log::debug!("Skipping CSM shadow pass: cascade_splits not configured");
                     return Ok(());
                 }
@@ -581,7 +641,11 @@ impl Node for ShadowPass {
     }
 
     fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::SHADOW_ATLAS, resources::CSM_UNIFORM]
+        vec![
+            resources::SHADOW_ATLAS,
+            resources::CSM_UNIFORM,
+            resources::SHADOW_DATA,
+        ]
     }
 
     fn is_enabled(&self) -> bool {
