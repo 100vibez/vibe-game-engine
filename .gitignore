@@ -57,3 +57,10 @@ temp/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Auto Claude data directory
+.auto-claude/
+
+# Debug captures
+captures/
+screenshots/
