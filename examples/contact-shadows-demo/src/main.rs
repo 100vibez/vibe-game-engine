@@ -19,11 +19,14 @@ fn main() {
     log::info!("Contact Shadows Demo - Fine Shadow Detail");
 
     let scene = create_contact_shadows_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
 
     Game::new()
         .title("Contact Shadows Demo")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 

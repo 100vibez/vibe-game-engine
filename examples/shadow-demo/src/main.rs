@@ -20,11 +20,14 @@ fn main() {
     log::info!("Shadow Demo - Shadow Mapping Showcase");
 
     let scene = create_shadow_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
 
     Game::new()
         .title("Shadow Demo")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 

@@ -41,11 +41,14 @@ fn main() {
     log::info!("  - Ultra: 4 cascades, 500m distance, 4096px");
 
     let scene = create_csm_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
 
     Game::new()
         .title("CSM Demo - Cascaded Shadow Maps")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 

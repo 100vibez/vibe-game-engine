@@ -27,8 +27,12 @@
 //! ```
 
 use std::f32::consts::PI;
+use vibe_engine::advanced::ecs::Local;
+use vibe_engine::advanced::render_settings::DebugVisualization;
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::FeatureToggles;
 use vibe_engine::renderer::Material;
+use vibe_engine::RenderState;
 
 fn main() {
     env_logger::init();
@@ -43,11 +47,14 @@ fn main() {
     log::info!("  - Ultra: 128 steps, full-res, roughness < 0.7");
 
     let scene = create_ssr_scene();
+    let pipeline_config = ssr_pipeline_config();
 
     Game::new()
         .title("SSR Demo - Screen-Space Reflections")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(pipeline_config)
+        .plugin(HizDebugPlugin)
         .run();
 }
 
@@ -259,4 +266,36 @@ fn create_ssr_scene() -> SceneDocument {
     log::info!("  - Roughness gradient spheres (0.0 to 0.8)");
 
     scene
+}
+
+fn ssr_pipeline_config() -> RenderPipelineConfig {
+    let mut config = RenderPipelineConfig::default();
+    config.features = FeatureToggles {
+        ssr: true,
+        ..FeatureToggles::default()
+    };
+    config
+}
+
+struct HizDebugPlugin;
+
+impl Plugin for HizDebugPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_system(enable_hiz_debug);
+    }
+}
+
+fn enable_hiz_debug(state: Option<ResMut<RenderState>>, mut done: Local<bool>) {
+    if *done {
+        return;
+    }
+    let Some(mut state) = state else {
+        return;
+    };
+
+    let mut settings = state.settings.clone();
+    settings.debug_mode = Some(DebugVisualization::HiZ);
+    settings.debug_hiz_mip = 0;
+    state.update_settings(settings);
+    *done = true;
 }
