@@ -5,13 +5,12 @@
 //! - Widget creation and configuration
 //! - Theme application
 
-#![allow(dead_code)]
-
 use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 use vibe_ui::theme::Color;
 use vibe_ui::widgets::dock_container::DockContainer;
 use vibe_ui::widgets::menu::{Menu, MenuBar, MenuItem};
+use vibe_ui::widgets::TabControl;
 
 use crate::layout::panel_registry::panels;
 use crate::layout::LayoutPreset;
@@ -53,7 +52,7 @@ impl EditorApp {
     ///
     /// This creates the entire UI structure including:
     /// - Top toolbar with file operations, tool buttons, and play controls
-    /// - DockContainer with hierarchy, assets, viewport, console, inspector panels
+    /// - `DockContainer` with hierarchy, assets, viewport, console, inspector panels
     /// - Bottom status bar
     pub(crate) fn build_ui(&mut self) {
         let colors = EditorColors::new();
@@ -360,7 +359,12 @@ impl EditorApp {
     }
 
     /// Builds the viewport panel.
+    ///
+    /// The viewport panel consists of:
+    /// - A tab bar at the top (28px height) for switching between open scenes
+    /// - A content container below (flex-grow: 1.0) for the 3D viewport
     fn build_viewport_panel(&mut self) -> WidgetHandle {
+        // Outer container - Column layout for tab bar + viewport content
         let panel = self.ui.add_widget(
             Container::new().with_name("Viewport").with_layout(
                 LayoutStyle::new()
@@ -371,9 +375,39 @@ impl EditorApp {
             ),
         );
 
+        // Scene tab bar - for switching between multiple open scenes
+        // Using a distinct color (#3d3d50) so tab bar is visible even with no tabs
+        let tab_bar_bg = Color::from_hex("#3d3d50").expect("valid hex color");
+        let scene_tabs = self.ui.add_child(
+            panel,
+            TabControl::new()
+                .with_name("SceneTabBar")
+                .with_tab_height(28.0)
+                .with_tab_bar_background(tab_bar_bg)
+                .with_layout(
+                    LayoutStyle::new()
+                        .flex()
+                        .width(Dimension::percent(1.0))
+                        .height_px(28.0),
+                ),
+        );
+        self.scene_tabs = Some(scene_tabs);
+
+        // Viewport content container - holds the 3D viewport and overlays
+        let viewport_content = self.ui.add_child(
+            panel,
+            Container::new().with_name("ViewportContent").with_layout(
+                LayoutStyle::new()
+                    .flex()
+                    .column()
+                    .flex_grow(1.0)
+                    .width(Dimension::percent(1.0)),
+            ),
+        );
+
         // Tool mode indicator (simple text overlay)
         let tool_mode_text = self.ui.add_child(
-            panel,
+            viewport_content,
             Text::new("Move (W)")
                 .with_color(Color::new(1.0, 1.0, 1.0, 0.8))
                 .with_layout(LayoutStyle::new().margin_px(8.0)),
@@ -626,6 +660,11 @@ impl EditorApp {
                 "Open Project...",
                 format!("{}+Shift+O", cmd),
             ),
+            MenuItem::action_with_shortcut(
+                "file.save_project",
+                "Save Project",
+                format!("{}+Shift+P", cmd),
+            ),
             MenuItem::separator(),
             // Scene operations
             MenuItem::action_with_shortcut("file.new", "New Scene", format!("{}+N", cmd)),
@@ -711,10 +750,10 @@ impl EditorApp {
             )
     }
 
-    /// Rebuilds the dock layout from the current LayoutManager state.
+    /// Rebuilds the dock layout from the current `LayoutManager` state.
     ///
     /// This is called when a layout preset is applied or the layout is reset.
-    /// It updates the DockContainer's layout without rebuilding the entire UI.
+    /// It updates the `DockContainer`'s layout without rebuilding the entire UI.
     pub(crate) fn rebuild_dock_layout(&mut self) {
         if let Some(dock_handle) = self.dock_container {
             if let Some(dock_container) = self.ui.get_mut::<DockContainer>(dock_handle) {
@@ -751,7 +790,7 @@ impl EditorApp {
         }
     }
 
-    /// Syncs the DockContainer's layout back to the LayoutManager.
+    /// Syncs the `DockContainer`'s layout back to the `LayoutManager`.
     ///
     /// This should be called before saving preferences to capture any
     /// changes made by dragging splitters.
@@ -766,6 +805,7 @@ impl EditorApp {
     }
 
     /// Syncs and saves the current layout (call on app close).
+    #[allow(dead_code)] // Will be called from window close handler in Phase 2
     pub(crate) fn save_current_layout(&mut self) {
         self.sync_dock_layout_to_manager();
         self.save_layout_to_preferences();
@@ -784,11 +824,11 @@ impl EditorApp {
             .iter()
             .enumerate()
             .map(|(i, path)| {
-                let display_name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| path.to_string_lossy().to_string());
-                MenuItem::action(format!("file.recent.{}", i), &display_name)
+                let display_name = path.file_name().map_or_else(
+                    || path.to_string_lossy().to_string(),
+                    |n| n.to_string_lossy().to_string(),
+                );
+                MenuItem::action(format!("file.recent.{i}"), &display_name)
             })
             .collect()
     }

@@ -174,9 +174,9 @@ pub struct ResourceAllocations {
 /// memory aliasing between non-overlapping resources.
 #[derive(Debug, Default, Clone)]
 pub struct ResourceLifetimes {
-    /// Texture lifetimes: (first_use_pass, last_use_pass).
+    /// Texture lifetimes: (`first_use_pass`, `last_use_pass`).
     pub texture_lifetimes: HashMap<TextureHandle, (usize, usize)>,
-    /// Buffer lifetimes: (first_use_pass, last_use_pass).
+    /// Buffer lifetimes: (`first_use_pass`, `last_use_pass`).
     pub buffer_lifetimes: HashMap<BufferHandle, (usize, usize)>,
 }
 
@@ -299,7 +299,7 @@ impl DependencyGraph {
                             pass_names
                                 .get(i)
                                 .cloned()
-                                .unwrap_or_else(|| format!("Pass {}", i)),
+                                .unwrap_or_else(|| format!("Pass {i}")),
                         )
                     } else {
                         None
@@ -829,7 +829,7 @@ mod tests {
         assert_eq!(compiled.pass_count(), 2);
 
         // Pass A should come before Pass B
-        let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
+        let order: Vec<&str> = compiled.execution_order().map(PassNode::name).collect();
         assert_eq!(order, vec!["Pass A", "Pass B"]);
     }
 
@@ -867,7 +867,7 @@ mod tests {
         assert_eq!(compiled.pass_count(), 3);
 
         // Pass C should come after both A and B
-        let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
+        let order: Vec<&str> = compiled.execution_order().map(PassNode::name).collect();
         assert!(
             order.iter().position(|&p| p == "Pass C").unwrap()
                 > order.iter().position(|&p| p == "Pass A").unwrap()
@@ -987,7 +987,7 @@ mod tests {
         let compiled = graph.compile().unwrap();
         assert_eq!(compiled.pass_count(), 4);
 
-        let order: Vec<&str> = compiled.execution_order().map(|p| p.name()).collect();
+        let order: Vec<&str> = compiled.execution_order().map(PassNode::name).collect();
 
         // Lighting must come after Shadow and GBuffer
         let lighting_pos = order.iter().position(|&p| p == "Lighting").unwrap();
@@ -1102,7 +1102,7 @@ mod tests {
         graph.add_edge(1, 2); // 1 -> 2
         graph.add_edge(2, 3); // 2 -> 3
 
-        let names: Vec<String> = (0..4).map(|i| format!("Pass {}", i)).collect();
+        let names: Vec<String> = (0..4).map(|i| format!("Pass {i}")).collect();
         let order = graph.topological_sort(&names).unwrap();
 
         // 0 and 1 can be in any order, but must come before 2

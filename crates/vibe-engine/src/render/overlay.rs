@@ -14,6 +14,7 @@ pub struct DebugOverlay {
 
 impl DebugOverlay {
     /// Creates an empty debug overlay.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }

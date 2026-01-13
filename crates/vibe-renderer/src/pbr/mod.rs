@@ -11,9 +11,9 @@
 //!
 //! # Bind Group Layout
 //!
-//! - Group 0: Camera uniform (view, projection, view_proj, camera_position)
+//! - Group 0: Camera uniform (view, projection, `view_proj`, `camera_position`)
 //! - Group 1: Lighting uniform (ambient, directional/point/spot lights)
-//! - Group 2: Model uniform (transform, normal_matrix, PBR material properties)
+//! - Group 2: Model uniform (transform, `normal_matrix`, PBR material properties)
 //! - Group 3: Shadow data (shadow map, sampler, uniforms, contact shadows)
 //! - Group 4: Material textures (base color, metallic-roughness, normal map)
 //! - Group 5: IBL textures (BRDF LUT, irradiance map, prefilter map)

@@ -70,7 +70,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
 
     for i in -2..=2 {
         scene
-            .spawn(&format!("Ground Sphere {}", i + 3))
+            .spawn(format!("Ground Sphere {}", i + 3))
             .position(i as f32 * 2.0, 0.5, -2.0)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
@@ -127,7 +127,7 @@ fn create_contact_shadows_scene() -> SceneDocument {
     for i in 0..5 {
         for j in 0..3 {
             scene
-                .spawn(&format!("Tiny {}_{}", i, j))
+                .spawn(format!("Tiny {i}_{j}"))
                 .position(1.0 + i as f32 * 0.4, 0.1, 1.0 + j as f32 * 0.4)
                 .scale(0.15, 0.15, 0.15)
                 .mesh_sphere()

@@ -31,3 +31,6 @@ vibe-input = { path = "../vibe-input" }
 
 [dev-dependencies]
 env_logger = "0.11"
+
+[lints]
+workspace = true

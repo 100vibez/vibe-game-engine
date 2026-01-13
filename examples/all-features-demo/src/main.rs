@@ -10,7 +10,7 @@
 //! - **Shadows** - Directional light shadow mapping
 //! - **Emissive/Bloom** - Self-illuminating materials with HDR bloom effects
 //! - **Skybox** - Procedural sky providing environment reflections
-//! - **Normal Mapping** - Surface detail through normal_scale variations
+//! - **Normal Mapping** - Surface detail through `normal_scale` variations
 //! - **SSAO** - Screen-space ambient occlusion with corner/crevice geometry
 //! - **FXAA** - Anti-aliasing test with high-contrast edges
 //!
@@ -600,7 +600,7 @@ fn create_fxaa_test_zone(scene: &mut SceneDocument) {
 // NORMAL MAPPING EXHIBIT
 // =============================================================================
 
-/// Creates normal mapping exhibit with various normal_scale values.
+/// Creates normal mapping exhibit with various `normal_scale` values.
 fn create_normal_mapping_exhibit(scene: &mut SceneDocument) {
     let base_x = 5.0;
     let base_z = 5.0;

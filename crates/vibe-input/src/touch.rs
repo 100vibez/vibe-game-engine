@@ -42,6 +42,7 @@ pub struct Touches {
 
 impl Touches {
     /// Creates a new empty Touches resource.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             active: HashMap::new(),
@@ -56,26 +57,31 @@ impl Touches {
     }
 
     /// Gets a specific touch by its ID.
+    #[must_use]
     pub fn get(&self, id: u64) -> Option<&Touch> {
         self.active.get(&id)
     }
 
     /// Returns touches that just started this frame.
+    #[must_use]
     pub fn just_started(&self) -> &[Touch] {
         &self.just_started
     }
 
     /// Returns touches that just ended this frame.
+    #[must_use]
     pub fn just_ended(&self) -> &[Touch] {
         &self.just_ended
     }
 
     /// Returns the first active touch, useful for single-touch interactions.
+    #[must_use]
     pub fn first(&self) -> Option<&Touch> {
         self.active.values().next()
     }
 
     /// Returns true if there are any active touches.
+    #[must_use]
     pub fn is_touching(&self) -> bool {
         !self.active.is_empty()
     }
@@ -109,7 +115,7 @@ impl Touches {
         }
     }
 
-    /// Clear frame-specific state (just_started and just_ended lists).
+    /// Clear frame-specific state (`just_started` and `just_ended` lists).
     /// This should be called at the beginning or end of each frame.
     pub fn clear_frame_state(&mut self) {
         self.just_started.clear();
@@ -117,7 +123,7 @@ impl Touches {
     }
 }
 
-/// Conversion from winit's TouchPhase to our TouchPhase.
+/// Conversion from winit's `TouchPhase` to our `TouchPhase`.
 impl From<winit::event::TouchPhase> for TouchPhase {
     fn from(phase: winit::event::TouchPhase) -> Self {
         match phase {

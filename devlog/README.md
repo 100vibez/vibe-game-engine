@@ -12,11 +12,11 @@ Development coordination documents for the Vibe Game Engine project.
 |------|--------|---------|
 | Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
 | Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
-| Editor | 🔄 In Progress | [status/editor.md](status/editor.md) |
-| UI Framework | 🔄 In Progress | [status/ui.md](status/ui.md) |
+| Editor | ✅ Complete | [status/editor.md](status/editor.md) |
+| UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
 | Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
 
-**Latest:** Asset pack system v1 complete - binary pack format, zstd/lz4 compression, GUID-based identity, 291 tests passing. See [status/assets.md](status/assets.md).
+**Latest:** Renderer Phase 2 overhaul complete - pipeline builder, debug visualizations, HiZ fix. See [status/rendering.md](status/rendering.md).
 
 ---
 
@@ -55,50 +55,39 @@ devlog/
     └── ...
 ```
 
+### status/
+**"What can this system do?"** - Feature lists with completion status, key capabilities, file locations. Concise, scannable.
+
+### roadmap/
+**"What's coming next?"** - Committed future direction with phases and priorities.
+
+### research/
+**"What are we exploring?"** - Specs, analysis, ideas. May or may not lead to implementation.
+
+### archive/
+**"What was built?"** - Completed work, implementation plans, detailed design docs. Historical reference.
+
+### testing/
+**"How do we verify?"** - Manual test checklists and procedures.
+
 ---
 
 ## Quick Links
 
-### Current Work
-- [Rendering Status](status/rendering.md) - TAA, Fog, Contact Shadows, GPU-Driven
-- [Assets Status](status/assets.md) - Pack system, compression, GUID identity
-- [Editor Status](status/editor.md) - Viewport, hierarchy, inspector, asset browser
-- [UI Framework](status/ui.md) - Widgets, layout, events
+**Status:** [Editor](status/editor.md) | [Rendering](status/rendering.md) | [Assets](status/assets.md) | [UI](status/ui.md)
 
-### Roadmaps
-- [Rendering Roadmap](roadmap/rendering.md) - CSM, SSR, Clustered Lighting, Volumetrics
-- [Editor Roadmap](roadmap/editor.md) - Docking, play mode, prefabs
-- [Engine Roadmap](roadmap/engine.md) - Audio, scripting, networking
+**Roadmap:** [Editor](roadmap/editor.md) | [Rendering](roadmap/rendering.md) | [Engine](roadmap/engine.md)
 
-### Testing
-- [Manual Testing Guide](testing/manual-project-assets.md) - Project/asset integration tests
-- [Quick Checklist](testing/quick-checklist.md) - Fast verification checklist
-
-### Reference
-- [Changelog](../CHANGELOG.md) - Timeline of major changes
-- [Contributing](../CONTRIBUTING.md) - Code style and development process
-- [Git Workflow](../GIT_WORKFLOW.md) - Branching strategy and worktrees
-- [Code Health](status/code-health.md) - Current code metrics
+**Testing:** [Project/Assets](testing/manual-project-assets.md) | [Quick Checklist](testing/quick-checklist.md)
 
 ---
 
 ## For AI Agents
 
-1. **Read first:** Check `status/` files before starting work
-2. **Update status:** Mark tasks in-progress/completed as you work
-3. **Archive completed:** Move finished work details to `archive/`
-4. **Stay in scope:** Only modify files related to your assigned task
-
----
-
-## Legend
-
-| Symbol | Meaning |
-|--------|---------|
-| ✅ | Completed |
-| 🔄 | In Progress |
-| 📋 | Planned |
-| ⏸️ | Blocked |
+1. Check `status/` before starting work
+2. Put implementation plans in `roadmap/`
+3. Move completed work to `archive/`
+4. Stay in scope of assigned task
 
 ---
 

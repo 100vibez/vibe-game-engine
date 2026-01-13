@@ -4,13 +4,15 @@
 //! thumbnails for various asset types in the editor. Thumbnails are stored
 //! both in memory and on disk for faster loading across sessions.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 use std::time::SystemTime;
+
+use crate::mesh_thumbnails::MeshThumbnailRenderer;
 
 use image::{DynamicImage, GenericImageView};
 use thiserror::Error;
@@ -84,6 +86,7 @@ pub struct ThumbnailEntry {
 
 impl ThumbnailEntry {
     /// Creates a new thumbnail entry with the given data.
+    #[must_use]
     pub fn new(texture_data: Vec<u8>, width: u32, height: u32, last_modified: SystemTime) -> Self {
         Self {
             texture_data,
@@ -95,6 +98,7 @@ impl ThumbnailEntry {
     }
 
     /// Creates a placeholder entry indicating the thumbnail is loading.
+    #[must_use]
     pub fn loading() -> Self {
         Self {
             texture_data: Vec::new(),
@@ -106,6 +110,7 @@ impl ThumbnailEntry {
     }
 
     /// Creates a placeholder entry indicating the thumbnail failed to load.
+    #[must_use]
     pub fn failed() -> Self {
         Self {
             texture_data: Vec::new(),
@@ -147,6 +152,7 @@ struct ThumbnailRequest {
 /// - Disk caching for persistence across sessions
 /// - Background generation of thumbnails to avoid blocking the main thread
 /// - Cache invalidation based on file modification times
+/// - 3D mesh thumbnail rendering (GPU-based, main thread)
 pub struct ThumbnailCache {
     /// In-memory cache of thumbnails, keyed by file path.
     textures: HashMap<PathBuf, ThumbnailEntry>,
@@ -160,6 +166,10 @@ pub struct ThumbnailCache {
     request_sender: Option<Sender<ThumbnailRequest>>,
     /// Receiver for completed thumbnails from the background thread.
     result_receiver: Option<Receiver<ThumbnailMessage>>,
+    /// Mesh thumbnail renderer (GPU-based, requires wgpu device).
+    mesh_renderer: Option<MeshThumbnailRenderer>,
+    /// Queue of mesh files waiting for thumbnail generation.
+    mesh_queue: VecDeque<PathBuf>,
 }
 
 impl ThumbnailCache {
@@ -167,16 +177,18 @@ impl ThumbnailCache {
     ///
     /// The cache directory is located at `~/.vibe-editor/thumbnails/`.
     /// If the directory cannot be created, thumbnails will only be cached in memory.
+    #[must_use]
     pub fn new() -> Self {
         let cache_dir = Self::default_cache_dir();
         Self::with_cache_dir(cache_dir)
     }
 
     /// Creates a new thumbnail cache with a custom cache directory.
+    #[must_use]
     pub fn with_cache_dir(cache_dir: PathBuf) -> Self {
         // Ensure cache directory exists
         if let Err(e) = fs::create_dir_all(&cache_dir) {
-            log::warn!("Failed to create thumbnail cache directory: {}", e);
+            log::warn!("Failed to create thumbnail cache directory: {e}");
         }
 
         // Set up background thread for thumbnail generation
@@ -195,12 +207,15 @@ impl ThumbnailCache {
             thumbnail_size: DEFAULT_THUMBNAIL_SIZE,
             request_sender: Some(request_sender),
             result_receiver: Some(result_receiver),
+            mesh_renderer: None,
+            mesh_queue: VecDeque::new(),
         }
     }
 
     /// Returns the default cache directory path.
     ///
     /// Uses the platform-specific config directory (e.g., `~/.vibe-editor/thumbnails/`).
+    #[must_use]
     pub fn default_cache_dir() -> PathBuf {
         dirs_next::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
@@ -214,8 +229,156 @@ impl ThumbnailCache {
     }
 
     /// Returns the current thumbnail size.
+    #[must_use]
     pub fn thumbnail_size(&self) -> u32 {
         self.thumbnail_size
+    }
+
+    /// Sets the mesh thumbnail renderer.
+    ///
+    /// This must be called with a renderer created from the wgpu device
+    /// before mesh thumbnails can be generated.
+    pub fn set_mesh_renderer(&mut self, renderer: MeshThumbnailRenderer) {
+        self.mesh_renderer = Some(renderer);
+    }
+
+    /// Returns true if mesh thumbnail rendering is available.
+    #[must_use]
+    pub fn has_mesh_renderer(&self) -> bool {
+        self.mesh_renderer.is_some()
+    }
+
+    /// Requests a mesh thumbnail for the given path.
+    ///
+    /// The mesh thumbnail will be generated on the main thread during
+    /// `generate_pending_mesh_thumbnails()` calls.
+    pub fn request_mesh_thumbnail(&mut self, path: &Path) {
+        if !Self::is_supported_mesh(path) {
+            return;
+        }
+
+        // Check if already cached in memory
+        if let Some(entry) = self.textures.get(path) {
+            if entry.status == ThumbnailStatus::Ready {
+                return;
+            }
+        }
+
+        // Check if already in queue
+        if self.mesh_queue.iter().any(|p| p == path) {
+            return;
+        }
+
+        // Check if already pending (being processed)
+        if self.pending.contains_key(path) {
+            return;
+        }
+
+        // Try to load from disk cache first
+        if let Ok(modified) = fs::metadata(path).and_then(|m| m.modified()) {
+            if let Some(entry) = self.load_from_disk_cache(path, modified) {
+                self.textures.insert(path.to_path_buf(), entry);
+                return;
+            }
+        }
+
+        // Add to queue for GPU generation
+        log::info!("Adding mesh to thumbnail queue: {path:?}");
+        self.mesh_queue.push_back(path.to_path_buf());
+    }
+
+    /// Gets all cached mesh thumbnails that the browser hasn't received yet.
+    /// Call this to get thumbnails that were loaded from disk cache.
+    #[must_use]
+    pub fn get_ready_mesh_thumbnails(&self) -> Vec<(PathBuf, ThumbnailEntry)> {
+        self.textures
+            .iter()
+            .filter(|(path, entry)| {
+                entry.status == ThumbnailStatus::Ready && Self::is_supported_mesh(path)
+            })
+            .map(|(path, entry)| (path.clone(), entry.clone()))
+            .collect()
+    }
+
+    /// Generates pending mesh thumbnails using the GPU.
+    ///
+    /// This should be called from the main thread each frame.
+    /// Generates up to `max_per_frame` thumbnails to avoid blocking.
+    ///
+    /// Returns the paths and entries of newly generated thumbnails.
+    pub fn generate_pending_mesh_thumbnails(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        max_per_frame: usize,
+    ) -> Vec<(PathBuf, ThumbnailEntry)> {
+        let mut completed = Vec::new();
+
+        let Some(renderer) = &self.mesh_renderer else {
+            log::warn!("No mesh renderer available for thumbnail generation");
+            return completed;
+        };
+
+        if !self.mesh_queue.is_empty() {
+            log::debug!(
+                "Generating mesh thumbnails, queue size: {}",
+                self.mesh_queue.len()
+            );
+        }
+
+        for _ in 0..max_per_frame {
+            let Some(path) = self.mesh_queue.pop_front() else {
+                break;
+            };
+
+            // Get file modification time
+            let modified = match fs::metadata(&path).and_then(|m| m.modified()) {
+                Ok(t) => t,
+                Err(e) => {
+                    log::warn!("Failed to get metadata for mesh {:?}: {}", path, e);
+                    self.textures.insert(path, ThumbnailEntry::failed());
+                    continue;
+                }
+            };
+
+            // Render the mesh
+            match renderer.render_gltf(device, queue, &path) {
+                Some(pixels) => {
+                    let size = crate::mesh_thumbnails::MESH_THUMBNAIL_SIZE;
+                    let entry = ThumbnailEntry::new(pixels.clone(), size, size, modified);
+
+                    // Save to disk cache
+                    if let Err(e) =
+                        Self::save_to_disk_cache(&path, &pixels, size, size, &self.cache_dir)
+                    {
+                        log::warn!("Failed to save mesh thumbnail to disk: {}", e);
+                    }
+
+                    completed.push((path.clone(), entry.clone()));
+                    self.textures.insert(path, entry);
+                }
+                None => {
+                    log::warn!("Failed to render mesh thumbnail for {path:?}");
+                    self.textures.insert(path, ThumbnailEntry::failed());
+                }
+            }
+        }
+
+        completed
+    }
+
+    /// Returns the number of pending mesh thumbnails.
+    #[must_use]
+    pub fn mesh_queue_count(&self) -> usize {
+        self.mesh_queue.len()
+    }
+
+    /// Checks if a file is a supported mesh format for thumbnails.
+    #[must_use]
+    pub fn is_supported_mesh(path: &Path) -> bool {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| matches!(ext.to_lowercase().as_str(), "gltf" | "glb"))
     }
 
     /// Polls for completed thumbnail generations from the background thread.
@@ -230,13 +393,13 @@ impl ThumbnailCache {
             while let Ok(message) = receiver.try_recv() {
                 match message {
                     ThumbnailMessage::Ready { path, entry } => {
-                        log::debug!("Thumbnail ready for: {:?}", path);
+                        log::debug!("Thumbnail ready for: {path:?}");
                         self.pending.remove(&path);
                         ready.push((path.clone(), entry.clone()));
                         self.textures.insert(path, entry);
                     }
                     ThumbnailMessage::Failed { path } => {
-                        log::warn!("Thumbnail generation failed for: {:?}", path);
+                        log::warn!("Thumbnail generation failed for: {path:?}");
                         self.pending.remove(&path);
                         self.textures.insert(path.clone(), ThumbnailEntry::failed());
                     }
@@ -258,7 +421,7 @@ impl ThumbnailCache {
         let needs_request = {
             // Check if already in cache and valid
             if let Some(entry) = self.textures.get(path) {
-                if self.is_cache_valid(path, entry) {
+                if Self::is_cache_valid(path, entry) {
                     false // No request needed, cache is valid
                 } else {
                     true // Cache is stale, need to regenerate
@@ -283,6 +446,7 @@ impl ThumbnailCache {
     }
 
     /// Gets a thumbnail if it's already cached, without triggering generation.
+    #[must_use]
     pub fn get_cached(&self, path: &Path) -> Option<&ThumbnailEntry> {
         self.textures
             .get(path)
@@ -290,6 +454,7 @@ impl ThumbnailCache {
     }
 
     /// Returns the status of a thumbnail for the given path.
+    #[must_use]
     pub fn status(&self, path: &Path) -> ThumbnailStatus {
         if let Some(entry) = self.textures.get(path) {
             entry.status
@@ -305,7 +470,7 @@ impl ThumbnailCache {
     /// This is called automatically by `get()` when a thumbnail is not cached.
     pub fn request_thumbnail(&mut self, path: &Path) {
         if !Self::is_supported_image(path) {
-            log::debug!("Unsupported image type for thumbnail: {:?}", path);
+            log::debug!("Unsupported image type for thumbnail: {path:?}");
             return;
         }
 
@@ -368,30 +533,32 @@ impl ThumbnailCache {
     }
 
     /// Returns the number of cached thumbnails.
+    #[must_use]
     pub fn cached_count(&self) -> usize {
         self.textures.len()
     }
 
     /// Returns the number of pending thumbnail requests.
+    #[must_use]
     pub fn pending_count(&self) -> usize {
         self.pending.len()
     }
 
     /// Checks if a file extension is supported for thumbnail generation.
+    #[must_use]
     pub fn is_supported_image(path: &Path) -> bool {
         path.extension()
             .and_then(|e| e.to_str())
-            .map(|ext| {
+            .is_some_and(|ext| {
                 matches!(
                     ext.to_lowercase().as_str(),
                     "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif" | "tiff" | "tif"
                 )
             })
-            .unwrap_or(false)
     }
 
     /// Checks if the cached entry is still valid based on file modification time.
-    fn is_cache_valid(&self, path: &Path, entry: &ThumbnailEntry) -> bool {
+    fn is_cache_valid(path: &Path, entry: &ThumbnailEntry) -> bool {
         if entry.status != ThumbnailStatus::Ready {
             return false;
         }
@@ -453,7 +620,7 @@ impl ThumbnailCache {
     /// Returns the cache file path for a given source file.
     fn cache_path_for(&self, path: &Path) -> Option<PathBuf> {
         let hash = Self::compute_path_hash(path)?;
-        Some(self.cache_dir.join(format!("{}.{}", hash, CACHE_EXTENSION)))
+        Some(self.cache_dir.join(format!("{hash}.{CACHE_EXTENSION}")))
     }
 
     /// Computes a hash string for the given path (used as cache filename).
@@ -558,7 +725,7 @@ impl ThumbnailCache {
     ) -> ThumbnailResult<()> {
         let hash = Self::compute_path_hash(source_path).ok_or_else(|| ThumbnailError::HashError)?;
 
-        let cache_path = cache_dir.join(format!("{}.{}", hash, CACHE_EXTENSION));
+        let cache_path = cache_dir.join(format!("{hash}.{CACHE_EXTENSION}"));
 
         // Ensure cache directory exists
         fs::create_dir_all(cache_dir)?;
@@ -619,6 +786,7 @@ pub fn generate_thumbnail_sync(path: &Path, size: u32) -> ThumbnailResult<Thumbn
 /// Returns a placeholder thumbnail of the given size with a solid color.
 ///
 /// Useful for displaying while the actual thumbnail is loading.
+#[must_use]
 pub fn placeholder_thumbnail(size: u32, color: [u8; 4]) -> ThumbnailEntry {
     let pixel_count = (size * size) as usize;
     let mut texture_data = Vec::with_capacity(pixel_count * 4);

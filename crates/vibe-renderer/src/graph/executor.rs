@@ -332,7 +332,7 @@ impl CompiledGraph {
         }
     }
 
-    /// Executes the compiled graph using a ResourceRegistry.
+    /// Executes the compiled graph using a `ResourceRegistry`.
     ///
     /// This method integrates with the existing resource registry system,
     /// allowing render graph resources to coexist with manually managed resources.
@@ -765,9 +765,8 @@ impl ResourcePool {
     /// Call this at the end of each frame to make resources available
     /// for the next frame.
     pub fn recycle(&mut self) {
-        self.available_textures
-            .extend(self.in_use_textures.drain(..));
-        self.available_buffers.extend(self.in_use_buffers.drain(..));
+        self.available_textures.append(&mut self.in_use_textures);
+        self.available_buffers.append(&mut self.in_use_buffers);
     }
 
     /// Clears all resources from the pool.

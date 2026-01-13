@@ -36,7 +36,7 @@ impl LineVertex {
 
     /// Creates a new vertex with alpha fading applied based on distance from grid edge.
     ///
-    /// The `effective_boundary` is the actual visual boundary of the grid (grid_size - margin).
+    /// The `effective_boundary` is the actual visual boundary of the grid (`grid_size` - margin).
     pub fn with_edge_fade(position: Vec3, mut color: [f32; 4], effective_boundary: f32) -> Self {
         // Calculate distance from effective edge for both X and Z
         let edge_dist_x = effective_boundary - position.x.abs();
@@ -161,7 +161,7 @@ impl GridRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 buffers: &[LineVertex::desc()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -171,7 +171,7 @@ impl GridRenderer {
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::LineList,

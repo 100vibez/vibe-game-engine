@@ -61,6 +61,7 @@ impl App {
     /// Creates a new application with an empty world and schedule.
     ///
     /// The `Time`, `Keyboard`, `Mouse`, and `Touches` resources are automatically inserted.
+    #[must_use]
     pub fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(Time::default());
@@ -143,7 +144,8 @@ impl App {
     /// app.add_plugin(MyPlugin);
     /// ```
     pub fn add_plugin<P: crate::Plugin>(&mut self, plugin: P) -> &mut Self {
-        log::debug!("Adding plugin: {}", plugin.name());
+        let name = plugin.name();
+        log::debug!("Adding plugin: {name}");
         plugin.build(self);
         self
     }
@@ -226,7 +228,7 @@ impl Default for App {
     }
 }
 
-/// Internal struct that implements winit's ApplicationHandler.
+/// Internal struct that implements winit's `ApplicationHandler`.
 struct AppRunner {
     app: App,
     window: Option<Arc<Window>>,
@@ -266,7 +268,9 @@ impl ApplicationHandler for AppRunner {
                 .insert_resource(WindowHandle::new_from_arc(Arc::clone(&window)));
             self.window_initialized = true;
 
-            log::info!("Window created: {}x{}", config.width, config.height);
+            let width = config.width;
+            let height = config.height;
+            log::info!("Window created: {width}x{height}");
         }
     }
 
@@ -282,7 +286,9 @@ impl ApplicationHandler for AppRunner {
                 event_loop.exit();
             }
             WindowEvent::Resized(size) => {
-                log::debug!("Window resized to {}x{}", size.width, size.height);
+                let width = size.width;
+                let height = size.height;
+                log::debug!("Window resized to {width}x{height}");
                 // Store new size as a resource so the render system can pick it up
                 self.app
                     .world

@@ -84,8 +84,8 @@ pub struct Material {
     pub ao_texture: Option<String>,
 
     // Backward compatibility alias
-    /// Alias for base_color to maintain backward compatibility.
-    /// Deprecated: Use base_color instead.
+    /// Alias for `base_color` to maintain backward compatibility.
+    /// Deprecated: Use `base_color` instead.
     #[serde(skip_serializing, skip_deserializing)]
     #[deprecated(since = "0.2.0", note = "Use base_color instead")]
     pub color: Vec4,
@@ -97,6 +97,7 @@ impl Material {
     /// # Arguments
     ///
     /// * `base_color` - The RGBA base color
+    #[must_use]
     pub fn new(base_color: Vec4) -> Self {
         Self {
             base_color,
@@ -118,6 +119,7 @@ impl Material {
     ///
     /// let red = Material::color(Vec4::new(1.0, 0.0, 0.0, 1.0));
     /// ```
+    #[must_use]
     pub fn color(color: Vec4) -> Self {
         Self {
             base_color: color,
@@ -132,6 +134,7 @@ impl Material {
     /// * `r` - Red component (0.0 - 1.0)
     /// * `g` - Green component (0.0 - 1.0)
     /// * `b` - Blue component (0.0 - 1.0)
+    #[must_use]
     pub fn from_rgb(r: f32, g: f32, b: f32) -> Self {
         Self {
             base_color: Vec4::new(r, g, b, 1.0),
@@ -159,6 +162,7 @@ impl Material {
     /// // Rough iron
     /// let iron = Material::metallic(Vec4::new(0.56, 0.57, 0.58, 1.0), 1.0, 0.7);
     /// ```
+    #[must_use]
     pub fn metallic(color: Vec4, metallic: f32, roughness: f32) -> Self {
         Self {
             base_color: color,
@@ -185,6 +189,7 @@ impl Material {
     /// // Neon green glow
     /// let neon = Material::emissive(Vec4::ONE, Vec3::new(0.0, 1.0, 0.3), 5.0);
     /// ```
+    #[must_use]
     pub fn emissive(color: Vec4, emissive_color: Vec3, intensity: f32) -> Self {
         Self {
             base_color: color,
@@ -195,62 +200,73 @@ impl Material {
     }
 
     /// Creates a red material.
+    #[must_use]
     pub fn red() -> Self {
         Self::from_rgb(1.0, 0.2, 0.2)
     }
 
     /// Creates a green material.
+    #[must_use]
     pub fn green() -> Self {
         Self::from_rgb(0.2, 1.0, 0.2)
     }
 
     /// Creates a blue material.
+    #[must_use]
     pub fn blue() -> Self {
         Self::from_rgb(0.2, 0.2, 1.0)
     }
 
     /// Creates a white material.
+    #[must_use]
     pub fn white() -> Self {
         Self::from_rgb(1.0, 1.0, 1.0)
     }
 
     /// Sets a texture path for base color.
+    #[must_use]
     pub fn with_base_color_texture(mut self, path: impl Into<String>) -> Self {
         self.base_color_texture = Some(path.into());
         self
     }
 
     /// Sets a texture path for metallic-roughness.
+    #[must_use]
     pub fn with_metallic_roughness_texture(mut self, path: impl Into<String>) -> Self {
         self.metallic_roughness_texture = Some(path.into());
         self
     }
 
     /// Sets a texture path for normal map.
+    #[must_use]
     pub fn with_normal_texture(mut self, path: impl Into<String>) -> Self {
         self.normal_texture = Some(path.into());
         self
     }
 
     /// Sets a texture path for emissive.
+    #[must_use]
     pub fn with_emissive_texture(mut self, path: impl Into<String>) -> Self {
         self.emissive_texture = Some(path.into());
         self
     }
 
     /// Sets a texture path for ambient occlusion.
+    #[must_use]
     pub fn with_ao_texture(mut self, path: impl Into<String>) -> Self {
         self.ao_texture = Some(path.into());
         self
     }
 
     /// Sets the alpha cutoff for alpha testing.
+    #[must_use]
     pub fn with_alpha_cutoff(mut self, cutoff: f32) -> Self {
         self.alpha_cutoff = Some(cutoff);
         self
     }
 
     /// Computes the final emissive color (emissive * intensity).
+    #[must_use]
     pub fn computed_emissive(&self) -> Vec3 {
         self.emissive * self.emissive_intensity
     }
@@ -284,17 +300,17 @@ impl Default for Material {
 /// This struct is designed to be uploaded to a GPU uniform buffer.
 /// All fields are aligned for GPU compatibility.
 ///
-/// Note: The struct layout must match the WGSL ModelUniform struct exactly.
-/// The normal_matrix is the inverse transpose of the model matrix, used to
+/// Note: The struct layout must match the WGSL `ModelUniform` struct exactly.
+/// The `normal_matrix` is the inverse transpose of the model matrix, used to
 /// correctly transform normals and tangents to world space.
 ///
 /// Layout:
 /// - model: mat4x4 (64 bytes)
-/// - normal_matrix: mat4x4 (64 bytes)
-/// - base_color: vec4 (16 bytes)
-/// - metallic_roughness: vec4 - x=metallic, y=roughness, z=emissive_strength, w=normal_scale (16 bytes)
-/// - emissive_color: vec4 - xyz=emissive color, w=padding (16 bytes)
-/// - texture_params: vec4 - x=texture_flags (as f32 bit pattern), y=ao_strength, z,w=padding (16 bytes)
+/// - `normal_matrix`: mat4x4 (64 bytes)
+/// - `base_color`: vec4 (16 bytes)
+/// - `metallic_roughness`: vec4 - x=metallic, y=roughness, `z=emissive_strength`, `w=normal_scale` (16 bytes)
+/// - `emissive_color`: vec4 - xyz=emissive color, w=padding (16 bytes)
+/// - `texture_params`: vec4 - `x=texture_flags` (as f32 bit pattern), `y=ao_strength`, z,w=padding (16 bytes)
 ///
 /// Total: 192 bytes
 #[repr(C)]
@@ -309,22 +325,23 @@ pub struct ModelUniform {
     /// Base color (RGBA).
     pub base_color: [f32; 4],
 
-    /// Packed metallic/roughness/emissive_strength/normal_scale.
-    /// x = metallic, y = roughness, z = emissive_strength, w = normal_scale
+    /// Packed `metallic/roughness/emissive_strength/normal_scale`.
+    /// x = metallic, y = roughness, z = `emissive_strength`, w = `normal_scale`
     pub metallic_roughness: [f32; 4],
 
     /// Emissive color (RGB) with padding in w.
     pub emissive_color: [f32; 4],
 
     /// Texture parameters.
-    /// x = texture_flags (stored as f32 bit pattern, cast from u32)
-    /// y = ao_strength
+    /// x = `texture_flags` (stored as f32 bit pattern, cast from u32)
+    /// y = `ao_strength`
     /// z, w = padding
     pub texture_params: [f32; 4],
 }
 
 impl ModelUniform {
     /// Creates a new model uniform with identity matrix and default material properties.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             model: glam::Mat4::IDENTITY.to_cols_array_2d(),
@@ -343,6 +360,7 @@ impl ModelUniform {
     /// # Arguments
     ///
     /// * `material` - The material to extract properties from
+    #[must_use]
     pub fn from_material(material: &Material) -> Self {
         // Calculate texture flags based on which textures are present
         let mut texture_flags: u32 = 0;
@@ -388,6 +406,7 @@ impl ModelUniform {
     }
 
     /// Sets the model matrix and computes the normal matrix (inverse transpose).
+    #[must_use]
     pub fn with_model(mut self, model: glam::Mat4) -> Self {
         self.model = model.to_cols_array_2d();
         // Compute normal matrix as inverse transpose of model matrix
@@ -399,17 +418,20 @@ impl ModelUniform {
     }
 
     /// Sets the texture flags.
+    #[must_use]
     pub fn with_texture_flags(mut self, flags: u32) -> Self {
         self.texture_params[0] = f32::from_bits(flags);
         self
     }
 
     /// Gets the texture flags.
+    #[must_use]
     pub fn texture_flags(&self) -> u32 {
         self.texture_params[0].to_bits()
     }
 
     /// Sets whether normal mapping is enabled by updating the texture flags.
+    #[must_use]
     pub fn with_normal_map(mut self, enabled: bool) -> Self {
         let mut flags = self.texture_flags();
         if enabled {
@@ -506,6 +528,7 @@ pub struct MaterialTextures {
 
 impl MaterialTextures {
     /// Creates a new empty `MaterialTextures` with no textures bound.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -513,6 +536,7 @@ impl MaterialTextures {
     /// Returns the texture flags indicating which textures are present.
     ///
     /// This value should be passed to the shader via `ModelUniformPbr::texture_flags`.
+    #[must_use]
     pub fn texture_flags(&self) -> u32 {
         let mut flags = TextureFlags::NONE;
 
@@ -536,30 +560,35 @@ impl MaterialTextures {
     }
 
     /// Sets the base color texture.
+    #[must_use]
     pub fn with_base_color(mut self, view: Arc<TextureView>) -> Self {
         self.base_color = Some(view);
         self
     }
 
     /// Sets the metallic-roughness texture.
+    #[must_use]
     pub fn with_metallic_roughness(mut self, view: Arc<TextureView>) -> Self {
         self.metallic_roughness = Some(view);
         self
     }
 
     /// Sets the normal map texture.
+    #[must_use]
     pub fn with_normal(mut self, view: Arc<TextureView>) -> Self {
         self.normal = Some(view);
         self
     }
 
     /// Sets the emissive texture.
+    #[must_use]
     pub fn with_emissive(mut self, view: Arc<TextureView>) -> Self {
         self.emissive = Some(view);
         self
     }
 
     /// Sets the occlusion texture.
+    #[must_use]
     pub fn with_occlusion(mut self, view: Arc<TextureView>) -> Self {
         self.occlusion = Some(view);
         self
@@ -572,7 +601,7 @@ impl MaterialTextures {
 /// - Model transformation matrix
 /// - Base color
 ///
-/// Layout matches unlit.wgsl ModelUniform:
+/// Layout matches unlit.wgsl `ModelUniform`:
 /// - model: mat4x4 (64 bytes)
 /// - color: vec4 (16 bytes)
 ///
@@ -588,6 +617,7 @@ pub struct UnlitModelUniform {
 
 impl UnlitModelUniform {
     /// Creates a new unlit model uniform with identity matrix and white color.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             model: glam::Mat4::IDENTITY.to_cols_array_2d(),
@@ -596,6 +626,7 @@ impl UnlitModelUniform {
     }
 
     /// Creates an unlit model uniform with the given color.
+    #[must_use]
     pub fn with_color(color: [f32; 4]) -> Self {
         Self {
             model: glam::Mat4::IDENTITY.to_cols_array_2d(),
@@ -604,6 +635,7 @@ impl UnlitModelUniform {
     }
 
     /// Sets the model matrix.
+    #[must_use]
     pub fn with_model(mut self, model: glam::Mat4) -> Self {
         self.model = model.to_cols_array_2d();
         self

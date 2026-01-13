@@ -73,7 +73,7 @@ fn create_ibl_scene() -> SceneDocument {
         let x = (i as f32 - 2.0) * 1.5;
 
         scene
-            .spawn(&format!("Metal Roughness {}", i))
+            .spawn(format!("Metal Roughness {i}"))
             .position(x, 1.0, 2.0)
             .mesh_sphere()
             .material(Material {
@@ -93,7 +93,7 @@ fn create_ibl_scene() -> SceneDocument {
         let x = (i as f32 - 2.0) * 1.5;
 
         scene
-            .spawn(&format!("Metallic {}", i))
+            .spawn(format!("Metallic {i}"))
             .position(x, 1.0, -1.0)
             .mesh_sphere()
             .material(Material {

@@ -27,7 +27,7 @@ pub const TAB_BAR_HEIGHT: f32 = 28.0;
 ///
 /// # Returns
 ///
-/// A HashMap mapping paths to their computed NodeLayout.
+/// A `HashMap` mapping paths to their computed `NodeLayout`.
 pub fn compute_layout(root: &DockNode, bounds: Rect) -> HashMap<Vec<bool>, NodeLayout> {
     let mut layouts = HashMap::new();
     compute_node_layout(root, bounds, vec![], &mut layouts);
@@ -100,7 +100,7 @@ fn compute_node_layout(
 ///
 /// # Returns
 ///
-/// A tuple of (first_rect, splitter_rect, second_rect).
+/// A tuple of (`first_rect`, `splitter_rect`, `second_rect`).
 pub fn compute_split_rects(
     bounds: Rect,
     direction: DockSplitDirection,
@@ -205,6 +205,7 @@ pub fn find_panel_path(node: &DockNode, panel_id: &str, path: Vec<bool>) -> Opti
 /// # Returns
 ///
 /// The bounds for the panel, or None if not found.
+#[allow(dead_code)] // Public API for querying dock panel positions
 pub fn get_panel_bounds(
     root: &DockNode,
     panel_id: &str,

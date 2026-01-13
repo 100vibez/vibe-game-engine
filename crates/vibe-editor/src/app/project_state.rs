@@ -82,20 +82,13 @@ impl EditorApp {
         self.log_to_console(LogLevel::Info, &format!("Opened project: {project_name}"));
 
         // Load the default scene if one is configured and exists
+        // Uses unified open_scene() to ensure SceneManager and tabs are updated
         if let Some(scene_path) = default_scene_path {
             if scene_path.exists() {
                 let scene_path_str = scene_path.to_string_lossy().to_string();
-                if let Err(e) = self.state.open_scene(&scene_path_str) {
-                    log::warn!("Failed to load default scene: {e}");
-                    self.log_to_console(
-                        LogLevel::Warn,
-                        &format!("Could not load default scene: {e}"),
-                    );
-                } else {
-                    log::info!("Loaded default scene: {scene_path_str}");
-                    self.sync_hierarchy_tree();
-                    self.sync_inspector_panel();
-                }
+                log::info!("Loading default scene: {scene_path_str}");
+                // Use unified open_scene() from scene_ops
+                self.open_scene(&scene_path_str);
             } else {
                 log::debug!("Default scene not found at: {}", scene_path.display());
             }
@@ -203,16 +196,19 @@ impl EditorApp {
     }
 
     /// Returns the currently loaded project, if any.
+    #[allow(dead_code)] // Public API for accessing project state
     pub fn current_project(&self) -> Option<&ProjectState> {
         self.current_project.as_ref()
     }
 
     /// Returns the project name, or None if no project is loaded.
+    #[allow(dead_code)] // Public API for accessing project name
     pub fn project_name(&self) -> Option<&str> {
         self.current_project.as_ref().map(ProjectState::name)
     }
 
     /// Checks if a project is currently loaded.
+    #[allow(dead_code)] // Public API for checking project state
     pub fn has_project(&self) -> bool {
         self.current_project.is_some()
     }
@@ -222,6 +218,7 @@ impl EditorApp {
     /// This is determined by:
     /// 1. No project path passed via command line
     /// 2. Auto-load last project is disabled OR no last project exists
+    #[allow(dead_code)] // Public API for startup behavior queries
     pub fn should_show_project_browser_on_startup(&self) -> bool {
         self.show_project_browser_on_startup
     }
@@ -253,6 +250,7 @@ impl EditorApp {
     }
 
     /// Returns true if the project browser dialog is currently visible.
+    #[allow(dead_code)] // Public API for querying dialog state
     pub fn is_project_browser_visible(&self) -> bool {
         self.project_browser.is_visible()
     }
@@ -305,7 +303,7 @@ impl EditorApp {
     ///
     /// If a cached registry exists at `.vibe/AssetDb/registry.bin`, it loads that and then
     /// re-scans for any changes. Otherwise, it performs a full scan of all content directories.
-    /// Each asset gets a GUID via VMeta sidecar files (created if missing).
+    /// Each asset gets a GUID via `VMeta` sidecar files (created if missing).
     pub(crate) fn initialize_asset_registry(&mut self) {
         let Some(project) = &self.current_project else {
             log::debug!("No project loaded, skipping registry initialization");
@@ -394,13 +392,13 @@ impl EditorApp {
         if let Some(parent) = cache_path.parent() {
             if !parent.exists() {
                 std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("Failed to create cache directory: {}", e))?;
+                    .map_err(|e| format!("Failed to create cache directory: {e}"))?;
             }
         }
 
         registry
             .save_binary(&cache_path)
-            .map_err(|e| format!("Failed to save registry: {}", e))?;
+            .map_err(|e| format!("Failed to save registry: {e}"))?;
 
         log::info!(
             "Saved {} assets to registry cache at {}",
@@ -412,12 +410,110 @@ impl EditorApp {
     }
 
     /// Returns a reference to the asset registry, if loaded.
+    #[allow(dead_code)] // Public API for accessing asset registry
     pub fn asset_registry(&self) -> Option<&AssetRegistry> {
         self.asset_registry.as_ref()
     }
 
     /// Returns a mutable reference to the asset registry, if loaded.
+    #[allow(dead_code)] // Public API for modifying asset registry
     pub fn asset_registry_mut(&mut self) -> Option<&mut AssetRegistry> {
         self.asset_registry.as_mut()
+    }
+
+    /// Saves the current project: all open scenes, project settings, and asset registry.
+    ///
+    /// This performs a complete project save:
+    /// 1. Saves all dirty scenes to their file paths (prompts Save As for unsaved scenes)
+    /// 2. Saves the project descriptor (vibe.project.toml)
+    /// 3. Saves the asset registry cache
+    pub fn save_project(&mut self) {
+        // Check if we have a project loaded
+        let Some(project) = &self.current_project else {
+            log::warn!("No project loaded to save");
+            self.log_to_console(LogLevel::Warn, "No project loaded to save");
+            return;
+        };
+
+        let project_name = project.name().to_string();
+        log::info!("Saving project: {project_name}");
+
+        let mut saved_count = 0;
+        let mut unsaved_count = 0;
+
+        // Save all dirty scenes via SceneManager
+        let dirty_scene_indices: Vec<usize> = self
+            .scene_manager
+            .iter_enumerated()
+            .filter(|(_, s)| s.is_dirty())
+            .map(|(i, _)| i)
+            .collect();
+
+        for index in dirty_scene_indices {
+            if let Some(open_scene) = self.scene_manager.get_mut(index) {
+                if open_scene.path().is_some() {
+                    // Scene has a path - save it
+                    match open_scene.save() {
+                        Ok(()) => {
+                            let name = open_scene.display_name().to_string();
+                            log::info!("Saved scene: {name}");
+                            saved_count += 1;
+                        }
+                        Err(e) => {
+                            let name = open_scene.display_name().to_string();
+                            log::error!("Failed to save scene {name}: {e}");
+                            self.log_to_console(
+                                LogLevel::Error,
+                                &format!("Failed to save scene {name}: {e}"),
+                            );
+                        }
+                    }
+                } else {
+                    // Scene has no path - needs Save As
+                    let name = open_scene.display_name().to_string();
+                    log::info!("Scene '{}' has no path, skipping (use Save Scene As)", name);
+                    unsaved_count += 1;
+                }
+            }
+        }
+
+        // Save project descriptor
+        if let Some(project) = &self.current_project {
+            let toml_path = project.root.join("vibe.project.toml");
+            match project.descriptor.save(&toml_path) {
+                Ok(()) => {
+                    log::info!("Saved project descriptor: {}", toml_path.display());
+                }
+                Err(e) => {
+                    log::error!("Failed to save project descriptor: {e}");
+                    self.log_to_console(
+                        LogLevel::Error,
+                        &format!("Failed to save project settings: {e}"),
+                    );
+                }
+            }
+        }
+
+        // Save asset registry
+        if let Err(e) = self.save_asset_registry() {
+            log::warn!("Failed to save asset registry: {e}");
+        }
+
+        // Update window title (clears dirty indicators)
+        self.update_window_title();
+
+        // Refresh asset browser to show any newly saved scenes
+        self.refresh_asset_browser();
+
+        // Log summary
+        let mut msg = format!("Project '{}' saved", project_name);
+        if saved_count > 0 {
+            msg.push_str(&format!(", {} scenes saved", saved_count));
+        }
+        if unsaved_count > 0 {
+            msg.push_str(&format!(", {} scenes need Save As", unsaved_count));
+        }
+        log::info!("{msg}");
+        self.log_to_console(LogLevel::Info, &msg);
     }
 }

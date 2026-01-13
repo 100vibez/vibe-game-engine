@@ -1,4 +1,4 @@
-//! TabControl widget - a tabbed interface container.
+//! `TabControl` widget - a tabbed interface container.
 
 use glam::Vec2;
 
@@ -28,7 +28,7 @@ const SCROLL_BUTTON_WIDTH: f32 = 20.0;
 /// Scroll amount per click.
 const SCROLL_AMOUNT: f32 = 50.0;
 
-/// A single tab within a TabControl.
+/// A single tab within a `TabControl`.
 #[derive(Debug, Clone)]
 pub struct Tab {
     /// Unique identifier for this tab.
@@ -73,6 +73,7 @@ impl Tab {
     }
 
     /// Sets whether this tab is closable.
+    #[must_use]
     pub fn with_closable(mut self, closable: bool) -> Self {
         self.closable = closable;
         self
@@ -99,7 +100,7 @@ pub struct TabClosedEvent {
 
 /// A tabbed interface container widget.
 ///
-/// TabControl provides a tab bar at the top with clickable tabs,
+/// `TabControl` provides a tab bar at the top with clickable tabs,
 /// and a content area below that shows the active tab's content.
 ///
 /// # Example
@@ -167,6 +168,7 @@ pub struct TabControl {
 
 impl TabControl {
     /// Creates a new empty tab control.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("TabControl"),
@@ -190,6 +192,7 @@ impl TabControl {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -202,24 +205,28 @@ impl TabControl {
     }
 
     /// Sets the tab bar height.
+    #[must_use]
     pub fn with_tab_height(mut self, height: f32) -> Self {
         self.tab_height = height;
         self
     }
 
     /// Sets the tab bar background color.
+    #[must_use]
     pub fn with_tab_bar_background(mut self, color: Color) -> Self {
         self.tab_bar_background = Some(color);
         self
     }
 
     /// Sets the content area background color.
+    #[must_use]
     pub fn with_content_background(mut self, color: Color) -> Self {
         self.content_background = Some(color);
         self
     }
 
     /// Sets the active tab indicator color.
+    #[must_use]
     pub fn with_active_indicator(mut self, color: Color) -> Self {
         self.active_tab_indicator = Some(color);
         self
@@ -392,11 +399,13 @@ impl TabControl {
     }
 
     /// Returns the index of the active tab, if any.
+    #[must_use]
     pub fn active_tab(&self) -> Option<usize> {
         self.active_tab
     }
 
     /// Returns the ID of the active tab, if any.
+    #[must_use]
     pub fn active_tab_id(&self) -> Option<&str> {
         self.active_tab
             .and_then(|i| self.tabs.get(i))
@@ -404,6 +413,7 @@ impl TabControl {
     }
 
     /// Returns the content handle for the active tab, if any.
+    #[must_use]
     pub fn active_content(&self) -> Option<WidgetHandle> {
         self.active_tab
             .and_then(|i| self.tabs.get(i))
@@ -411,11 +421,13 @@ impl TabControl {
     }
 
     /// Returns the number of tabs.
+    #[must_use]
     pub fn tab_count(&self) -> usize {
         self.tabs.len()
     }
 
     /// Returns a reference to a tab by index.
+    #[must_use]
     pub fn tab(&self, index: usize) -> Option<&Tab> {
         self.tabs.get(index)
     }
@@ -451,6 +463,7 @@ impl TabControl {
     }
 
     /// Returns the rectangle for the content area.
+    #[must_use]
     pub fn content_rect(&self) -> Rect {
         let rect = self.base.rect;
         Rect::new(
@@ -463,6 +476,7 @@ impl TabControl {
 
     /// Calculates the width of a single tab.
     fn calc_tab_width(&self, tab: &Tab, font_size: f32) -> f32 {
+        let _ = self; // Reserved for future tab style configuration
         let char_width = font_size * 0.6;
         let text_width = tab.title.len() as f32 * char_width;
         let close_width = if tab.closable {
@@ -528,6 +542,7 @@ impl TabControl {
 
     /// Returns the rectangle for a tab's close button.
     fn close_button_rect(&self, tab_rect: &Rect) -> Rect {
+        let _ = self; // Reserved for future button size configuration
         let x = tab_rect.x + tab_rect.width - TAB_PADDING_H - CLOSE_BUTTON_SIZE;
         let y = tab_rect.y + (tab_rect.height - CLOSE_BUTTON_SIZE) * 0.5;
         Rect::new(x, y, CLOSE_BUTTON_SIZE, CLOSE_BUTTON_SIZE)

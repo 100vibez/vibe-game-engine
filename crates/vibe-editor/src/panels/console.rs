@@ -465,8 +465,9 @@ impl ConsolePanel {
 
     /// Ensures the filtered indices are up to date.
     fn ensure_filter_updated(&self) {
-        // Since this is called from immutable context, we use interior mutability pattern
-        // by making the update happen in update_filter which is called before drawing.
+        let _ = self; // Placeholder for interior mutability pattern
+                      // Since this is called from immutable context, we use interior mutability pattern
+                      // by making the update happen in update_filter which is called before drawing.
     }
 
     /// Updates the filtered indices.
@@ -1193,7 +1194,7 @@ mod tests {
         let mut panel = ConsolePanel::new().with_max_messages(5);
 
         for i in 0..10 {
-            panel.info(format!("Message {}", i));
+            panel.info(format!("Message {i}"));
         }
 
         assert_eq!(panel.message_count(), 5);

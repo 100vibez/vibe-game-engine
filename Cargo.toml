@@ -91,3 +91,23 @@ opt-level = 2
 [profile.release]
 lto = true
 codegen-units = 1
+
+# Workspace-wide lint configuration
+# Graphics/game engines have specific patterns that trigger pedantic lints
+[workspace.lints.clippy]
+# Casting between numeric types is common and intentional in graphics code
+cast_precision_loss = "allow"      # u32/i32 to f32 is ubiquitous in graphics
+cast_possible_truncation = "allow" # f32 to u32/u8 for pixel values
+cast_sign_loss = "allow"           # signed/unsigned conversions in math
+cast_lossless = "allow"            # explicit casts are clearer than .into()
+
+# Float comparisons are sometimes intentional (0.0, 1.0 checks)
+float_cmp = "allow"
+
+# Common in graphics/math code
+similar_names = "allow"            # x, y, z, w, r, g, b, a variables
+many_single_char_names = "allow"   # same reason
+
+# These are valid but noisy in graphics code
+too_many_arguments = "allow"       # render functions often have many params
+too_many_lines = "allow"           # complex render passes can be long

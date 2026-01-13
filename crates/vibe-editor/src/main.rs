@@ -8,10 +8,12 @@ mod entity_renderer;
 mod gizmo;
 mod grid;
 pub mod layout;
+mod mesh_thumbnails;
 mod panels;
 mod picking;
 pub mod preferences;
-mod state;
+pub mod recent_projects;
+pub mod scene;
 pub mod thumbnails;
 mod viewport;
 
@@ -27,7 +29,7 @@ fn main() {
 
     // Run the editor
     if let Err(e) = EditorApp::run() {
-        log::error!("Editor error: {}", e);
+        log::error!("Editor error: {e}");
         std::process::exit(1);
     }
 }

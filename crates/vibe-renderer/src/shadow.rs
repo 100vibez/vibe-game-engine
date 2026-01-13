@@ -69,6 +69,7 @@ pub enum PcfQuality {
 
 impl PcfQuality {
     /// Returns the kernel size for this PCF quality level.
+    #[must_use]
     pub fn kernel_size(&self) -> u32 {
         match self {
             PcfQuality::Hard => 1,
@@ -114,6 +115,7 @@ impl ShadowMap {
     /// ```ignore
     /// let shadow_map = ShadowMap::new(&device, 2048);
     /// ```
+    #[must_use]
     pub fn new(device: &Device, size: u32) -> Self {
         let texture = create_shadow_texture(device, size);
         let view = texture.create_view(&TextureViewDescriptor::default());
@@ -176,6 +178,7 @@ impl ShadowMapArray {
     /// let splits = vec![0.05, 0.15, 0.5, 1.0];
     /// let csm = ShadowMapArray::new(&device, 2048, splits);
     /// ```
+    #[must_use]
     pub fn new(device: &Device, size: u32, cascade_splits: Vec<f32>) -> Self {
         let cascades = cascade_splits
             .iter()
@@ -189,6 +192,7 @@ impl ShadowMapArray {
     }
 
     /// Returns the number of cascades in this shadow map array.
+    #[must_use]
     pub fn cascade_count(&self) -> usize {
         self.cascades.len()
     }
@@ -197,6 +201,7 @@ impl ShadowMapArray {
     ///
     /// Uses a practical split distribution that balances shadow quality
     /// between near and far regions.
+    #[must_use]
     pub fn default_cascades(device: &Device, size: u32) -> Self {
         // Practical CSM split values for most scenes
         let cascade_splits = vec![0.05, 0.15, 0.5, 1.0];
@@ -223,6 +228,7 @@ impl<'a> ShadowPassDescriptor<'a> {
     ///
     /// * `shadow_map` - The shadow map to render into
     /// * `light_view_proj` - The light's view-projection matrix
+    #[must_use]
     pub fn new(shadow_map: &'a ShadowMap, light_view_proj: Mat4) -> Self {
         Self {
             shadow_map,
@@ -266,6 +272,7 @@ impl ShadowPipeline {
     /// # Arguments
     ///
     /// * `device` - The wgpu device to create the pipeline on
+    #[must_use]
     pub fn new(device: &Device) -> Self {
         // Create bind group layout for light uniform (group 0)
         // Contains the light's view-projection matrix
@@ -319,7 +326,7 @@ impl ShadowPipeline {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
                 buffers: &[Vertex::desc()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             // No fragment shader for depth-only pass (optional optimization)
             // We include a minimal fragment shader for compatibility
@@ -327,7 +334,7 @@ impl ShadowPipeline {
                 module: &shader_module,
                 entry_point: Some("fs_main"),
                 targets: &[], // No color targets
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -373,6 +380,7 @@ impl ShadowPipeline {
     ///
     /// * `device` - The wgpu device
     /// * `buffer` - Buffer containing the light view-projection matrix (Mat4)
+    #[must_use]
     pub fn create_light_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Light Bind Group"),
@@ -390,6 +398,7 @@ impl ShadowPipeline {
     ///
     /// * `device` - The wgpu device
     /// * `buffer` - Buffer containing the model matrix (Mat4)
+    #[must_use]
     pub fn create_model_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Model Bind Group"),
@@ -415,6 +424,7 @@ pub use crate::shader::SHADOW_SHADER;
 /// # Returns
 ///
 /// A depth texture configured for shadow mapping.
+#[must_use]
 pub fn create_shadow_texture(device: &Device, size: u32) -> Texture {
     device.create_texture(&TextureDescriptor {
         label: Some("Shadow Map Texture"),
@@ -451,6 +461,7 @@ pub fn create_shadow_texture(device: &Device, size: u32) -> Texture {
 /// ```ignore
 /// let shadow_map = create_shadow_map(&device, 2048);
 /// ```
+#[must_use]
 pub fn create_shadow_map(device: &Device, size: u32) -> ShadowMap {
     ShadowMap::new(device, size)
 }
@@ -467,6 +478,7 @@ pub fn create_shadow_map(device: &Device, size: u32) -> ShadowMap {
 /// # Returns
 ///
 /// A sampler configured for shadow map comparison sampling.
+#[must_use]
 pub fn create_shadow_sampler(device: &Device) -> Sampler {
     device.create_sampler(&SamplerDescriptor {
         label: Some("Shadow Map Sampler"),
@@ -496,6 +508,7 @@ pub struct FrustumCorners {
 
 impl FrustumCorners {
     /// Returns all 8 corners as an array.
+    #[must_use]
     pub fn as_array(&self) -> [Vec3; 8] {
         [
             self.near[0],
@@ -510,6 +523,7 @@ impl FrustumCorners {
     }
 
     /// Computes the center of the frustum.
+    #[must_use]
     pub fn center(&self) -> Vec3 {
         let corners = self.as_array();
         corners.iter().fold(Vec3::ZERO, |acc, &c| acc + c) / 8.0
@@ -540,6 +554,7 @@ impl FrustumCorners {
 /// let frustum = calculate_frustum_corners(&camera, &transform);
 /// let light_vp = calculate_light_view_proj(&sun, &frustum);
 /// ```
+#[must_use]
 pub fn calculate_light_view_proj(
     light: &DirectionalLight,
     frustum_corners: &FrustumCorners,
@@ -556,7 +571,7 @@ pub fn calculate_light_view_proj(
     let max_distance = corners
         .iter()
         .map(|c| (*c - center).length())
-        .fold(0.0_f32, |a, b| a.max(b));
+        .fold(0.0_f32, f32::max);
 
     let light_pos = center - light_dir * max_distance * 2.0;
 
@@ -617,6 +632,7 @@ pub struct ShadowLightUniform {
 
 impl ShadowLightUniform {
     /// Creates a new light uniform with the given view-projection matrix.
+    #[must_use]
     pub fn new(light_view_proj: Mat4) -> Self {
         Self {
             light_view_proj: light_view_proj.to_cols_array_2d(),
@@ -644,6 +660,7 @@ pub struct ShadowModelUniform {
 
 impl ShadowModelUniform {
     /// Creates a new model uniform with the given model matrix.
+    #[must_use]
     pub fn new(model: Mat4) -> Self {
         Self {
             model: model.to_cols_array_2d(),

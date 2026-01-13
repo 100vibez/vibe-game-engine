@@ -29,6 +29,7 @@ pub struct MeshHandle(pub(crate) usize);
 impl MeshHandle {
     /// Returns the internal ID of this handle.
     #[inline]
+    #[must_use]
     pub fn id(&self) -> usize {
         self.0
     }
@@ -44,6 +45,7 @@ pub struct TextureHandle(pub(crate) usize);
 impl TextureHandle {
     /// Returns the internal ID of this handle.
     #[inline]
+    #[must_use]
     pub fn id(&self) -> usize {
         self.0
     }
@@ -87,7 +89,7 @@ pub struct RenderWorld {
 }
 
 impl RenderWorld {
-    /// Creates a new RenderWorld from a RenderContext.
+    /// Creates a new `RenderWorld` from a `RenderContext`.
     pub fn new(context: RenderContext) -> Self {
         Self {
             context,
@@ -98,7 +100,7 @@ impl RenderWorld {
         }
     }
 
-    /// Loads a mesh from MeshData, returning an opaque handle.
+    /// Loads a mesh from `MeshData`, returning an opaque handle.
     pub fn load_mesh(&mut self, data: &MeshData) -> MeshHandle {
         let gpu_mesh = GpuMesh::from_mesh_data(&self.context.device, data);
         let handle = MeshHandle(self.meshes.len());
@@ -146,7 +148,7 @@ impl RenderWorld {
             PrimitiveType::Cube => self.primitive_cache.cube = Some(handle),
             PrimitiveType::Plane => self.primitive_cache.plane = Some(handle),
             PrimitiveType::Sphere { subdivisions: 16 } => {
-                self.primitive_cache.sphere_16 = Some(handle)
+                self.primitive_cache.sphere_16 = Some(handle);
             }
             _ => {}
         }
@@ -242,6 +244,7 @@ pub struct Renderable {
 
 impl Renderable {
     /// Creates a new visible renderable.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             mesh_handle: None,
@@ -250,6 +253,7 @@ impl Renderable {
     }
 
     /// Creates a renderable with a pre-assigned mesh handle.
+    #[must_use]
     pub fn with_mesh(handle: MeshHandle) -> Self {
         Self {
             mesh_handle: Some(handle),

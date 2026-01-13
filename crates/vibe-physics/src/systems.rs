@@ -14,7 +14,7 @@ use crate::config::PhysicsConfig;
 use crate::world::PhysicsWorld;
 
 #[cfg(feature = "3d")]
-use crate::convert::convert3d::*;
+use crate::convert::convert3d::na_to_quat;
 
 /// System to spawn rigid bodies in Rapier for new entities.
 pub fn sync_new_bodies(
@@ -93,7 +93,7 @@ pub fn sync_new_bodies(
             world.body_to_entity.insert(handle, entity);
         }
 
-        log::debug!("Created rigid body for entity {:?}", entity);
+        log::debug!("Created rigid body for entity {entity:?}");
     }
 }
 
@@ -222,7 +222,7 @@ pub fn sync_new_colliders(
             collider_to_entity.insert(handle, entity);
         }
 
-        log::debug!("Created collider for entity {:?}", entity);
+        log::debug!("Created collider for entity {entity:?}");
     }
 }
 
@@ -258,7 +258,7 @@ pub fn sync_removed_bodies(
                 true,
             );
             world.body_to_entity.remove(&handle);
-            log::debug!("Removed rigid body for entity {:?}", entity);
+            log::debug!("Removed rigid body for entity {entity:?}");
         }
     }
 
@@ -274,7 +274,7 @@ pub fn sync_removed_bodies(
 
             colliders.remove(handle, island_manager, bodies, true);
             world.collider_to_entity.remove(&handle);
-            log::debug!("Removed collider for entity {:?}", entity);
+            log::debug!("Removed collider for entity {entity:?}");
         }
     }
 }
@@ -336,7 +336,7 @@ pub fn apply_forces(
         .collect();
 
     // Apply one-shot impulses
-    for (entity, impulse_data) in impulses.iter() {
+    for (entity, impulse_data) in &impulses {
         #[cfg(feature = "2d")]
         let has_impulse = impulse_data.0 != Vec2::ZERO || impulse_data.1 != 0.0;
         #[cfg(feature = "3d")]
@@ -370,7 +370,7 @@ pub fn apply_forces(
     }
 
     // Clear impulses after application
-    for (entity, mut impulse) in impulse_query.iter_mut() {
+    for (entity, mut impulse) in &mut impulse_query {
         // Check if this entity was in our impulses list
         if impulses.iter().any(|(e, _)| *e == entity) {
             #[cfg(feature = "2d")]
@@ -475,7 +475,7 @@ pub fn sync_transforms_to_ecs(
     world: Res<PhysicsWorld>,
     mut query: Query<(Entity, &mut Transform, &RigidBodyType)>,
 ) {
-    for (entity, mut transform, rigid_body_type) in query.iter_mut() {
+    for (entity, mut transform, rigid_body_type) in &mut query {
         // Only sync dynamic and kinematic bodies
         if *rigid_body_type == RigidBodyType::Static {
             continue;
@@ -510,7 +510,7 @@ pub fn sync_velocities_from_rapier(
     world: Res<PhysicsWorld>,
     mut query: Query<(Entity, &mut Velocity)>,
 ) {
-    for (entity, mut velocity) in query.iter_mut() {
+    for (entity, mut velocity) in &mut query {
         if let Some(handle) = world.entity_to_body.get(&entity).copied() {
             if let Some(body) = world.bodies.get(handle) {
                 let linvel = body.linvel();

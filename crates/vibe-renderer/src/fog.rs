@@ -68,7 +68,7 @@ pub enum FogMode {
 ///
 /// - **Linear**: Fog factor = (end - distance) / (end - start)
 /// - **Exponential**: Fog factor = exp(-density * distance)
-/// - **ExponentialSquared**: Fog factor = exp(-(density * distance)^2)
+/// - **`ExponentialSquared`**: Fog factor = exp(-(density * distance)^2)
 ///
 /// # Height Fog
 ///
@@ -254,7 +254,7 @@ impl From<&FogSettings> for FogUniform {
             FogMode::Exponential => 1,
             FogMode::ExponentialSquared => 2,
         };
-        let enabled: u32 = if settings.enabled { 1 } else { 0 };
+        let enabled: u32 = u32::from(settings.enabled);
 
         Self {
             color_density: [
@@ -286,6 +286,7 @@ impl From<&FogSettings> for FogUniform {
 /// # Returns
 ///
 /// A bind group layout for fog data.
+#[must_use]
 pub fn create_fog_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Fog Bind Group Layout"),
@@ -313,6 +314,7 @@ pub fn create_fog_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLay
 /// # Returns
 ///
 /// A bind group for fog data.
+#[must_use]
 pub fn create_fog_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,

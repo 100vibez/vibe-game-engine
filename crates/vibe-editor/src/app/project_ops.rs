@@ -19,6 +19,7 @@ pub struct ProjectState {
     /// Project root directory.
     pub root: PathBuf,
     /// Whether project has unsaved changes.
+    #[allow(dead_code)] // Reserved for project dirty tracking
     pub dirty: bool,
 }
 
@@ -31,6 +32,7 @@ pub enum ProjectError {
 
     /// Failed to load project descriptor.
     #[error("Failed to load project: {0}")]
+    #[allow(dead_code)] // Reserved for detailed project load error handling
     LoadError(String),
 
     /// Failed to create project.
@@ -156,9 +158,9 @@ impl ProjectState {
         let descriptor = ProjectDescriptor::new(name);
 
         // Save the project file
-        descriptor.save(&project_file).map_err(|e| {
-            ProjectError::CreateError(format!("Failed to save project file: {}", e))
-        })?;
+        descriptor
+            .save(&project_file)
+            .map_err(|e| ProjectError::CreateError(format!("Failed to save project file: {e}")))?;
 
         // Resolve paths
         let paths = ResolvedPaths::from_project(project_root, &descriptor.paths);
@@ -230,22 +232,26 @@ impl ProjectState {
 
     /// Gets the project version from the descriptor.
     #[must_use]
+    #[allow(dead_code)] // Public API for accessing project version
     pub fn version(&self) -> &str {
         &self.descriptor.project.version
     }
 
     /// Marks the project as having unsaved changes.
+    #[allow(dead_code)] // Reserved for project dirty tracking
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
     }
 
     /// Marks the project as saved (no unsaved changes).
+    #[allow(dead_code)] // Reserved for project dirty tracking
     pub fn mark_clean(&mut self) {
         self.dirty = false;
     }
 
     /// Checks if the project has unsaved changes.
     #[must_use]
+    #[allow(dead_code)] // Reserved for project dirty tracking
     pub fn is_dirty(&self) -> bool {
         self.dirty
     }
@@ -255,6 +261,7 @@ impl ProjectState {
     /// # Errors
     ///
     /// Returns `ProjectError` if the file cannot be written.
+    #[allow(dead_code)] // Reserved for project save workflow
     pub fn save(&mut self) -> Result<(), ProjectError> {
         let project_file = self.root.join(PROJECT_FILE_NAME);
         self.descriptor.save(&project_file)?;
@@ -265,6 +272,7 @@ impl ProjectState {
 
     /// Gets the path to the project file (`vibe.project.toml`).
     #[must_use]
+    #[allow(dead_code)] // Public API for accessing project file path
     pub fn project_file_path(&self) -> PathBuf {
         self.root.join(PROJECT_FILE_NAME)
     }

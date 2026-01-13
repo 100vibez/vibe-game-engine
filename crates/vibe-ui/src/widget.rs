@@ -24,6 +24,7 @@ pub struct Rect {
 
 impl Rect {
     /// Creates a new rectangle.
+    #[must_use]
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             x,
@@ -34,6 +35,7 @@ impl Rect {
     }
 
     /// Creates a rectangle from position and size.
+    #[must_use]
     pub fn from_pos_size(pos: Vec2, size: Vec2) -> Self {
         Self {
             x: pos.x,
@@ -44,26 +46,31 @@ impl Rect {
     }
 
     /// Returns the top-left position.
+    #[must_use]
     pub fn position(&self) -> Vec2 {
         Vec2::new(self.x, self.y)
     }
 
     /// Returns the size.
+    #[must_use]
     pub fn size(&self) -> Vec2 {
         Vec2::new(self.width, self.height)
     }
 
     /// Returns the center point.
+    #[must_use]
     pub fn center(&self) -> Vec2 {
         Vec2::new(self.x + self.width * 0.5, self.y + self.height * 0.5)
     }
 
     /// Returns the bottom-right corner.
+    #[must_use]
     pub fn max(&self) -> Vec2 {
         Vec2::new(self.x + self.width, self.y + self.height)
     }
 
     /// Returns `true` if the point is inside the rectangle.
+    #[must_use]
     pub fn contains(&self, point: Vec2) -> bool {
         point.x >= self.x
             && point.x < self.x + self.width
@@ -72,6 +79,7 @@ impl Rect {
     }
 
     /// Returns the intersection of two rectangles, or `None` if they don't overlap.
+    #[must_use]
     pub fn intersection(&self, other: &Rect) -> Option<Rect> {
         let x1 = self.x.max(other.x);
         let y1 = self.y.max(other.y);
@@ -110,10 +118,12 @@ pub struct Size {
 }
 
 impl Size {
+    #[must_use]
     pub fn new(width: f32, height: f32) -> Self {
         Self { width, height }
     }
 
+    #[must_use]
     pub fn zero() -> Self {
         Self::new(0.0, 0.0)
     }
@@ -188,6 +198,7 @@ impl WidgetBase {
     }
 
     /// Sets whether the widget is focusable.
+    #[must_use]
     pub fn with_focusable(mut self, focusable: bool) -> Self {
         self.focusable = focusable;
         self
@@ -232,25 +243,28 @@ pub struct EventContext<'a> {
     pub theme: &'a crate::theme::Theme,
 }
 
-impl<'a> EventContext<'a> {
+impl EventContext<'_> {
     /// Returns `true` if a drag operation is in progress.
+    #[must_use]
     pub fn is_dragging(&self) -> bool {
         self.dragging
     }
 
     /// Returns the drag delta since the drag started.
+    #[must_use]
     pub fn drag_delta(&self) -> Vec2 {
         self.drag_start
-            .map(|start| self.mouse_position - start)
-            .unwrap_or(Vec2::ZERO)
+            .map_or(Vec2::ZERO, |start| self.mouse_position - start)
     }
 
     /// Returns `true` if this widget currently has focus.
+    #[must_use]
     pub fn has_focus(&self) -> bool {
         self.focus == Some(self.target)
     }
 
     /// Returns `true` if the mouse is over this widget.
+    #[must_use]
     pub fn is_hovered(&self) -> bool {
         self.hover == Some(self.target)
     }
@@ -258,7 +272,7 @@ impl<'a> EventContext<'a> {
 
 /// The core trait that all UI widgets implement.
 pub trait Widget: 'static {
-    /// Returns the Rust TypeId for downcasting.
+    /// Returns the Rust `TypeId` for downcasting.
     fn type_id(&self) -> TypeId {
         TypeId::of::<Self>()
     }
@@ -305,7 +319,7 @@ pub trait Widget: 'static {
 
     /// Returns custom layout bounds for a child widget.
     ///
-    /// Container widgets like SplitPanel that manage their own child layout
+    /// Container widgets like `SplitPanel` that manage their own child layout
     /// can override this method to provide custom bounds for children.
     /// Returns `None` by default, meaning taffy computes the child's layout.
     fn child_bounds(&self, _child: WidgetHandle) -> Option<Rect> {

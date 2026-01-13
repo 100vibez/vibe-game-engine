@@ -185,7 +185,7 @@ impl EntityRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 buffers: &[EntityVertex::desc()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -195,7 +195,7 @@ impl EntityRenderer {
                     blend: Some(wgpu::BlendState::REPLACE),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -327,10 +327,22 @@ impl EntityRenderer {
             let color = if let Some(material_data) = entity.components.get("Material") {
                 if let Some(color_arr) = material_data.get("color") {
                     if let Some(arr) = color_arr.as_array() {
-                        let r = arr.first().and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
-                        let g = arr.get(1).and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
-                        let b = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.5) as f32;
-                        let a = arr.get(3).and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
+                        let r = arr
+                            .first()
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.5) as f32;
+                        let g = arr
+                            .get(1)
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.5) as f32;
+                        let b = arr
+                            .get(2)
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.5) as f32;
+                        let a = arr
+                            .get(3)
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(1.0) as f32;
                         [r, g, b, a]
                     } else {
                         [0.5, 0.5, 0.5, 1.0]
@@ -370,7 +382,7 @@ impl EntityRenderer {
         }
     }
 
-    /// Renders all prepared entities. Must call prepare() before the render pass.
+    /// Renders all prepared entities. Must call `prepare()` before the render pass.
     pub fn render<'a>(&'a self, render_pass: &mut wgpu::RenderPass<'a>) {
         if self.prepared_entity_count == 0 {
             return;

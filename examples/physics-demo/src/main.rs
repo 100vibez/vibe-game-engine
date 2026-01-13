@@ -109,7 +109,7 @@ fn main() {
                         log::info!("Renderer initialized!");
                     }
                     Err(e) => {
-                        log::error!("Failed to initialize renderer: {}", e);
+                        log::error!("Failed to initialize renderer: {e}");
                         return;
                     }
                 }
@@ -128,7 +128,7 @@ fn main() {
 /// Initialize the renderer
 fn initialize_renderer(window: &winit::window::Window) -> Result<RenderState, String> {
     let context = pollster::block_on(RenderContext::new(window))
-        .map_err(|e| format!("Failed to create render context: {}", e))?;
+        .map_err(|e| format!("Failed to create render context: {e}"))?;
 
     let pipeline = UnlitPipeline::new_with_depth(
         &context.device,
@@ -247,10 +247,7 @@ fn render_frame(world: &mut World) {
     // Collect render data first (to avoid borrow conflicts)
     let entities_to_render: Vec<(Transform, PhysicsRenderable)> = {
         let mut query = world.query::<(&Transform, &PhysicsRenderable)>();
-        query
-            .iter(world)
-            .map(|(t, r)| (t.clone(), r.clone()))
-            .collect()
+        query.iter(world).map(|(t, r)| (*t, r.clone())).collect()
     };
 
     let Some(render_state) = world.get_resource::<RenderState>() else {
@@ -261,7 +258,7 @@ fn render_frame(world: &mut World) {
         Ok(output) => output,
         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => return,
         Err(e) => {
-            log::error!("Surface error: {:?}", e);
+            log::error!("Surface error: {e:?}");
             return;
         }
     };

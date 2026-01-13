@@ -105,6 +105,7 @@ impl Default for SsaoSettings {
 
 impl SsaoSettings {
     /// Creates settings for high quality SSAO (more samples, larger radius).
+    #[must_use]
     pub fn high_quality() -> Self {
         Self {
             radius: 0.75,
@@ -118,6 +119,7 @@ impl SsaoSettings {
 
     /// Creates settings for low quality SSAO (fewer samples, smaller radius).
     /// Suitable for lower-end hardware.
+    #[must_use]
     pub fn low_quality() -> Self {
         Self {
             radius: 0.3,
@@ -130,6 +132,7 @@ impl SsaoSettings {
     }
 
     /// Creates settings for medium quality SSAO.
+    #[must_use]
     pub fn medium_quality() -> Self {
         Self::default()
     }
@@ -146,7 +149,7 @@ pub struct SsaoParams {
     /// 64 samples maximum.
     pub samples: [[f32; 4]; MAX_SSAO_SAMPLES],
 
-    /// Number of samples to use (clamped to MAX_SSAO_SAMPLES).
+    /// Number of samples to use (clamped to `MAX_SSAO_SAMPLES`).
     pub sample_count: u32,
 
     /// Sample radius in view space.
@@ -158,7 +161,7 @@ pub struct SsaoParams {
     /// AO intensity multiplier.
     pub intensity: f32,
 
-    /// Scale factor for noise texture (screen_size / noise_size).
+    /// Scale factor for noise texture (`screen_size` / `noise_size`).
     pub noise_scale: [f32; 2],
 
     /// Padding for alignment.
@@ -286,6 +289,7 @@ impl SsaoPipeline {
     /// # Returns
     ///
     /// A new `SsaoPipeline` instance.
+    #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
@@ -516,7 +520,7 @@ impl SsaoPipeline {
                 module: &ssao_shader,
                 entry_point: Some("vs_main"),
                 buffers: &[],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &ssao_shader,
@@ -526,7 +530,7 @@ impl SsaoPipeline {
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -551,7 +555,7 @@ impl SsaoPipeline {
                 module: &blur_shader,
                 entry_point: Some("vs_main"),
                 buffers: &[],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &blur_shader,
@@ -561,7 +565,7 @@ impl SsaoPipeline {
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -895,16 +899,19 @@ impl SsaoPipeline {
     }
 
     /// Returns a reference to the SSAO texture view.
+    #[must_use]
     pub fn texture_view(&self) -> &TextureView {
         &self.ssao_texture_view
     }
 
     /// Returns the current settings.
+    #[must_use]
     pub fn settings(&self) -> &SsaoSettings {
         &self.settings
     }
 
     /// Returns whether SSAO is enabled.
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.settings.enabled
     }
@@ -928,12 +935,13 @@ struct BlurDirection {
 ///
 /// # Arguments
 ///
-/// * `count` - Number of samples to generate (clamped to MAX_SSAO_SAMPLES)
+/// * `count` - Number of samples to generate (clamped to `MAX_SSAO_SAMPLES`)
 ///
 /// # Returns
 ///
 /// A vector of sample points as [x, y, z, w] where xyz is the direction
 /// and w is unused.
+#[must_use]
 pub fn generate_hemisphere_samples(count: u32) -> Vec<[f32; 4]> {
     let count = count.min(MAX_SSAO_SAMPLES as u32) as usize;
     let mut samples = Vec::with_capacity(count);
@@ -1055,7 +1063,7 @@ fn hammersley(i: u32, n: u32) -> (f32, f32) {
 
 /// Computes the radical inverse in base 2 (Van der Corput sequence).
 fn radical_inverse_vdc(mut bits: u32) -> f32 {
-    bits = (bits << 16) | (bits >> 16);
+    bits = bits.rotate_right(16);
     bits = ((bits & 0x5555_5555) << 1) | ((bits & 0xAAAA_AAAA) >> 1);
     bits = ((bits & 0x3333_3333) << 2) | ((bits & 0xCCCC_CCCC) >> 2);
     bits = ((bits & 0x0F0F_0F0F) << 4) | ((bits & 0xF0F0_F0F0) >> 4);

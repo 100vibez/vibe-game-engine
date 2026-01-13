@@ -21,6 +21,7 @@ pub struct Panel {
 
 impl Panel {
     /// Creates a new panel.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Panel"),
@@ -32,6 +33,7 @@ impl Panel {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -44,24 +46,28 @@ impl Panel {
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the border color.
+    #[must_use]
     pub fn with_border(mut self, color: Color) -> Self {
         self.border_color = Some(color);
         self
     }
 
     /// Sets the border width.
+    #[must_use]
     pub fn with_border_width(mut self, width: f32) -> Self {
         self.border_width = width;
         self
     }
 
     /// Sets the corner radius.
+    #[must_use]
     pub fn with_corner_radius(mut self, radius: f32) -> Self {
         self.corner_radius = radius;
         self

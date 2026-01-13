@@ -31,18 +31,21 @@ impl Text {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_color(mut self, color: Color) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Sets the font size.
+    #[must_use]
     pub fn with_font_size(mut self, size: f32) -> Self {
         self.font_size = Some(size);
         self

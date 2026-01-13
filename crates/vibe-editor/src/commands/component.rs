@@ -28,7 +28,7 @@ impl AddComponentCommand {
         component_data: ComponentData,
     ) -> Self {
         Self {
-            description: format!("Add {} to '{}'", component_name, entity_name),
+            description: format!("Add {component_name} to '{entity_name}'"),
             target_entity_id: entity_id,
             component_name,
             component_data,
@@ -107,7 +107,7 @@ impl RemoveComponentCommand {
     /// Creates a new remove component command.
     pub fn new(entity_id: Uuid, entity_name: &str, component_name: String) -> Self {
         Self {
-            description: format!("Remove {} from '{}'", component_name, entity_name),
+            description: format!("Remove {component_name} from '{entity_name}'"),
             target_entity_id: entity_id,
             component_name,
             removed_data: None,

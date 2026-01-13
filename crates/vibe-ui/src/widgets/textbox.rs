@@ -1,4 +1,4 @@
-//! TextBox widget - single-line text input.
+//! `TextBox` widget - single-line text input.
 
 use glam::Vec2;
 
@@ -42,6 +42,7 @@ pub struct TextBox {
 
 impl TextBox {
     /// Creates a new empty textbox.
+    #[must_use]
     pub fn new() -> Self {
         let mut base = WidgetBase::new("TextBox");
         base.focusable = true;
@@ -78,36 +79,42 @@ impl TextBox {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
     }
 
     /// Sets a custom background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets a custom text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Sets a custom placeholder color.
+    #[must_use]
     pub fn with_placeholder_color(mut self, color: Color) -> Self {
         self.placeholder_color = Some(color);
         self
     }
 
     /// Sets a custom border color.
+    #[must_use]
     pub fn with_border_color(mut self, color: Color) -> Self {
         self.border_color = Some(color);
         self
     }
 
     /// Returns the current text content.
+    #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -120,6 +127,7 @@ impl TextBox {
     }
 
     /// Returns the placeholder text.
+    #[must_use]
     pub fn placeholder(&self) -> &str {
         &self.placeholder
     }
@@ -130,11 +138,13 @@ impl TextBox {
     }
 
     /// Returns `true` if the textbox is focused.
+    #[must_use]
     pub fn is_focused(&self) -> bool {
         self.focused
     }
 
     /// Returns `true` if the textbox is hovered.
+    #[must_use]
     pub fn is_hovered(&self) -> bool {
         self.hovered
     }
@@ -158,6 +168,7 @@ impl TextBox {
     }
 
     /// Returns the current cursor position.
+    #[must_use]
     pub fn cursor_position(&self) -> usize {
         self.cursor_pos
     }
@@ -168,6 +179,7 @@ impl TextBox {
     }
 
     /// Returns the selection range, if any.
+    #[must_use]
     pub fn selection(&self) -> Option<(usize, usize)> {
         self.selection_start.map(|start| {
             if start < self.cursor_pos {
@@ -192,6 +204,7 @@ impl TextBox {
     }
 
     /// Returns the selected text, if any.
+    #[must_use]
     pub fn selected_text(&self) -> Option<&str> {
         self.selection().map(|(start, end)| &self.text[start..end])
     }
@@ -222,6 +235,7 @@ impl TextBox {
     }
 
     /// Inserts a string at the cursor position.
+    #[allow(dead_code)] // Reserved for paste functionality
     fn insert_str(&mut self, s: &str) {
         // Delete selection first if present
         self.delete_selection();
@@ -243,8 +257,7 @@ impl TextBox {
             let prev_char_boundary = self.text[..self.cursor_pos]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
 
             self.text.remove(prev_char_boundary);
             self.cursor_pos = prev_char_boundary;
@@ -279,8 +292,7 @@ impl TextBox {
             let prev_char_boundary = self.text[..self.cursor_pos]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
 
             self.cursor_pos = prev_char_boundary;
             self.reset_cursor_blink();
@@ -300,8 +312,7 @@ impl TextBox {
             let next_char_boundary = self.text[self.cursor_pos..]
                 .char_indices()
                 .nth(1)
-                .map(|(i, _)| self.cursor_pos + i)
-                .unwrap_or(self.text.len());
+                .map_or(self.text.len(), |(i, _)| self.cursor_pos + i);
 
             self.cursor_pos = next_char_boundary;
             self.reset_cursor_blink();
@@ -371,8 +382,7 @@ impl TextBox {
         self.text
             .char_indices()
             .nth(char_index)
-            .map(|(i, _)| i)
-            .unwrap_or(self.text.len())
+            .map_or(self.text.len(), |(i, _)| i)
     }
 
     /// Converts a key code to a character, if applicable.
@@ -538,11 +548,11 @@ impl Widget for TextBox {
 
             UiEvent::CharInput { char } if self.focused => {
                 // Handle character input (preferred over KeyDown for text)
-                if !char.is_control() {
+                if char.is_control() {
+                    EventResponse::Ignored
+                } else {
                     self.insert_char(*char);
                     EventResponse::Handled
-                } else {
-                    EventResponse::Ignored
                 }
             }
 
@@ -570,10 +580,10 @@ impl Widget for TextBox {
         let font_size = theme.font_size;
 
         // Determine background color based on state
-        let bg_color = if !self.base.enabled {
-            theme.background_active
-        } else {
+        let bg_color = if self.base.enabled {
             self.background.unwrap_or(theme.background_secondary)
+        } else {
+            theme.background_active
         };
 
         // Determine border color based on state
@@ -620,10 +630,10 @@ impl Widget for TextBox {
             );
         } else {
             // Draw text content
-            let text_color = if !self.base.enabled {
-                theme.foreground_disabled
-            } else {
+            let text_color = if self.base.enabled {
                 self.text_color.unwrap_or(theme.foreground)
+            } else {
+                theme.foreground_disabled
             };
             ctx.text(&self.text, Vec2::new(text_x, text_y), font_size, text_color);
         }

@@ -67,7 +67,7 @@ pub struct CubeMapTexture {
 impl CubeMapTexture {
     /// Creates a new empty cube map texture.
     ///
-    /// The texture is created with RGBA8UnormSrgb format and can be populated
+    /// The texture is created with `RGBA8UnormSrgb` format and can be populated
     /// using `write_face` or `write_all_faces`.
     ///
     /// # Arguments
@@ -80,6 +80,7 @@ impl CubeMapTexture {
     /// ```ignore
     /// let cube_map = CubeMapTexture::new(&device, 512);
     /// ```
+    #[must_use]
     pub fn new(device: &Device, size: u32) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Cube Map Texture"),
@@ -202,6 +203,7 @@ impl CubeMapTexture {
 /// # Returns
 ///
 /// A new empty `CubeMapTexture`.
+#[must_use]
 pub fn create_cube_map_texture(device: &Device, width: u32, _height: u32) -> CubeMapTexture {
     CubeMapTexture::new(device, width)
 }
@@ -233,6 +235,7 @@ pub fn create_cube_map_texture(device: &Device, width: u32, _height: u32) -> Cub
 /// ];
 /// let cube_map = create_cube_map_from_faces(&device, &queue, faces, 512, 512);
 /// ```
+#[must_use]
 pub fn create_cube_map_from_faces(
     device: &Device,
     queue: &Queue,
@@ -283,11 +286,13 @@ impl Default for Skybox {
 
 impl Skybox {
     /// Creates a new skybox with default settings (procedural sky).
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a skybox with procedural gradient sky.
+    #[must_use]
     pub fn procedural() -> Self {
         Self {
             texture: None,
@@ -296,12 +301,14 @@ impl Skybox {
     }
 
     /// Sets the intensity (brightness multiplier) for the skybox.
+    #[must_use]
     pub fn with_intensity(mut self, intensity: f32) -> Self {
         self.intensity = intensity;
         self
     }
 
     /// Sets the cube map texture for the skybox.
+    #[must_use]
     pub fn with_texture(mut self, handle: CubeMapTextureHandle) -> Self {
         self.texture = Some(handle);
         self
@@ -329,12 +336,13 @@ pub struct SkyboxUniform {
     pub inv_view_proj: [[f32; 4]; 4],
     /// Camera position in world space (xyz) with padding (w).
     pub camera_position: [f32; 4],
-    /// Skybox parameters: x = intensity, y = use_texture (0 or 1), z, w = padding.
+    /// Skybox parameters: x = intensity, y = `use_texture` (0 or 1), z, w = padding.
     pub params: [f32; 4],
 }
 
 impl SkyboxUniform {
     /// Creates a new skybox uniform with default values.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             inv_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
@@ -388,7 +396,7 @@ impl Default for SkyboxUniform {
 /// # Rendering
 ///
 /// The skybox should be rendered first, before any geometry, with depth
-/// testing using LessEqual comparison so that geometry properly occludes it.
+/// testing using `LessEqual` comparison so that geometry properly occludes it.
 ///
 /// # Example
 ///
@@ -426,6 +434,7 @@ impl SkyboxPipeline {
     /// # Returns
     ///
     /// A configured skybox pipeline ready for rendering.
+    #[must_use]
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
@@ -501,7 +510,7 @@ impl SkyboxPipeline {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
                 buffers: &[], // No vertex buffers - vertices generated in shader
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(FragmentState {
                 module: &shader_module,
@@ -511,7 +520,7 @@ impl SkyboxPipeline {
                     blend: Some(wgpu::BlendState::REPLACE),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -549,6 +558,7 @@ impl SkyboxPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 0 during rendering.
+    #[must_use]
     pub fn create_uniform_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Skybox Uniform Bind Group"),
@@ -570,6 +580,7 @@ impl SkyboxPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 1 during rendering.
+    #[must_use]
     pub fn create_texture_bind_group(
         &self,
         device: &Device,
@@ -605,6 +616,7 @@ impl SkyboxPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 1 during rendering.
+    #[must_use]
     pub fn create_texture_bind_group_with_view(
         &self,
         device: &Device,
@@ -641,6 +653,7 @@ impl SkyboxPipeline {
 /// # Returns
 ///
 /// A minimal cube map texture that can be bound to the shader.
+#[must_use]
 pub fn create_default_cube_map(device: &Device, queue: &Queue) -> CubeMapTexture {
     let cube_map = CubeMapTexture::new(device, 1);
 

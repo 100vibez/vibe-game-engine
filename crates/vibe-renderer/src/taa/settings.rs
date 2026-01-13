@@ -29,7 +29,7 @@ pub const DEFAULT_MOTION_SENSITIVITY: f32 = 0.10;
 pub const DEFAULT_REACTIVE_SCALE: f32 = 1.0;
 
 /// Relative depth rejection threshold.
-/// Pixels with depth difference > (curr_depth * this) are disoccluded.
+/// Pixels with depth difference > (`curr_depth` * this) are disoccluded.
 pub const DEFAULT_DEPTH_REJECT_REL: f32 = 0.01;
 
 /// Absolute depth rejection threshold (world units or linear depth).
@@ -53,10 +53,10 @@ pub const DEFAULT_CLIP_K: f32 = 1.25;
 pub const DEFAULT_CLIP_K_HIST: f32 = 1.75;
 
 // Legacy constants for backward compatibility
-/// Default feedback factor (legacy - use feedback_min/max instead).
+/// Default feedback factor (legacy - use `feedback_min/max` instead).
 pub const DEFAULT_FEEDBACK_FACTOR: f32 = 0.9;
 
-/// Default variance gamma (legacy - use clip_k instead).
+/// Default variance gamma (legacy - use `clip_k` instead).
 pub const DEFAULT_VARIANCE_GAMMA: f32 = 1.25;
 
 /// TAA configuration settings.
@@ -121,7 +121,7 @@ pub struct TaaSettings {
     // Disocclusion Detection
     // =========================================================================
     /// Relative depth rejection threshold.
-    /// Pixels with depth difference > (curr_depth * this) are considered disoccluded.
+    /// Pixels with depth difference > (`curr_depth` * this) are considered disoccluded.
     /// Range: 0.001-0.1. Lower = more aggressive rejection.
     pub depth_reject_rel: f32,
 
@@ -156,7 +156,7 @@ pub struct TaaSettings {
     // =========================================================================
     // HDR / Exposure
     // =========================================================================
-    /// Exposure ratio for history compensation (prev_exposure / curr_exposure).
+    /// Exposure ratio for history compensation (`prev_exposure` / `curr_exposure`).
     /// Set to 1.0 if not using pre-exposure pipeline.
     pub exposure_ratio: f32,
 }

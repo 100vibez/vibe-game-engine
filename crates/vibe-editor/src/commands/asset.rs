@@ -67,9 +67,9 @@ impl AddAssetToSceneCommand {
             .to_string();
 
         let description = match asset_kind {
-            DroppedAssetKind::Mesh => format!("Add mesh '{}'", asset_name),
-            DroppedAssetKind::Texture => format!("Add texture plane '{}'", asset_name),
-            DroppedAssetKind::Scene => format!("Import scene '{}'", asset_name),
+            DroppedAssetKind::Mesh => format!("Add mesh '{asset_name}'"),
+            DroppedAssetKind::Texture => format!("Add texture plane '{asset_name}'"),
+            DroppedAssetKind::Scene => format!("Import scene '{asset_name}'"),
         };
 
         Self {
@@ -162,11 +162,11 @@ impl AddAssetToSceneCommand {
     fn import_scene(&self) -> Result<Vec<EntityData>, String> {
         // Read the scene file
         let content = std::fs::read_to_string(&self.asset_path)
-            .map_err(|e| format!("Failed to read scene file: {}", e))?;
+            .map_err(|e| format!("Failed to read scene file: {e}"))?;
 
         // Parse the scene document
         let imported_scene: SceneDocument =
-            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {}", e))?;
+            serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {e}"))?;
 
         if imported_scene.entities.is_empty() {
             return Err("Scene file contains no entities".to_string());
@@ -224,7 +224,7 @@ impl Command for AddAssetToSceneCommand {
             DroppedAssetKind::Scene => match self.import_scene() {
                 Ok(entities) => entities,
                 Err(e) => {
-                    log::error!("Failed to import scene: {}", e);
+                    log::error!("Failed to import scene: {e}");
                     return false;
                 }
             },

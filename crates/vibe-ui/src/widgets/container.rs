@@ -15,6 +15,7 @@ pub struct Container {
 
 impl Container {
     /// Creates a new container.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("Container"),
@@ -22,6 +23,7 @@ impl Container {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self

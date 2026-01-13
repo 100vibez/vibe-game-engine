@@ -66,6 +66,7 @@ pub struct DrawList {
 
 impl DrawList {
     /// Creates a new empty draw list.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -175,16 +176,19 @@ impl DrawList {
     }
 
     /// Returns the current clip rectangle, if any.
+    #[must_use]
     pub fn current_clip(&self) -> Option<Rect> {
         self.clip_stack.last().copied()
     }
 
     /// Returns the number of commands.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.commands.len()
     }
 
     /// Returns `true` if there are no commands.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.commands.is_empty()
     }

@@ -67,6 +67,7 @@ impl FrustumPlane {
     ///
     /// A normalized plane with unit normal.
     #[inline]
+    #[must_use]
     pub fn new(normal: Vec3, d: f32) -> Self {
         let len = normal.length();
         if len > f32::EPSILON {
@@ -83,6 +84,7 @@ impl FrustumPlane {
     ///
     /// The plane is automatically normalized.
     #[inline]
+    #[must_use]
     pub fn from_vec4(v: Vec4) -> Self {
         Self::new(v.truncate(), v.w)
     }
@@ -91,6 +93,7 @@ impl FrustumPlane {
     ///
     /// This format is suitable for GPU uniform buffers.
     #[inline]
+    #[must_use]
     pub fn as_vec4(&self) -> Vec4 {
         Vec4::new(self.normal.x, self.normal.y, self.normal.z, self.d)
     }
@@ -107,6 +110,7 @@ impl FrustumPlane {
     /// * Negative if the point is on the opposite side (outside for frustum planes)
     /// * Zero if the point is on the plane
     #[inline]
+    #[must_use]
     pub fn signed_distance(&self, point: Vec3) -> f32 {
         self.normal.dot(point) + self.d
     }
@@ -116,6 +120,7 @@ impl FrustumPlane {
     /// For frustum planes (with inward-pointing normals), this returns
     /// true if the point is inside the half-space bounded by this plane.
     #[inline]
+    #[must_use]
     pub fn is_point_inside(&self, point: Vec3) -> bool {
         self.signed_distance(point) >= 0.0
     }
@@ -132,6 +137,7 @@ impl FrustumPlane {
     /// * `true` if the sphere intersects or is inside the positive half-space
     /// * `false` if the sphere is completely in the negative half-space
     #[inline]
+    #[must_use]
     pub fn intersects_sphere(&self, center: Vec3, radius: f32) -> bool {
         self.signed_distance(center) >= -radius
     }
@@ -199,6 +205,7 @@ impl Frustum {
     /// - Top plane:    c.w - c.y >= 0  =>  row4 - row2
     /// - Near plane:   c.z >= 0        =>  row3 (for wgpu 0-to-1 depth)
     /// - Far plane:    c.w - c.z >= 0  =>  row4 - row3
+    #[must_use]
     pub fn from_view_proj(view_proj: &Mat4) -> Self {
         // Extract rows from the matrix (column-major, so we transpose conceptually)
         let row1 = Vec4::new(
@@ -264,6 +271,7 @@ impl Frustum {
     ///
     /// Each Vec4 contains (normal.x, normal.y, normal.z, d).
     #[inline]
+    #[must_use]
     pub fn as_vec4_array(&self) -> [Vec4; 6] {
         [
             self.planes[0].as_vec4(),
@@ -277,6 +285,7 @@ impl Frustum {
 
     /// Gets a plane by index.
     #[inline]
+    #[must_use]
     pub fn plane(&self, index: FrustumPlaneIndex) -> &FrustumPlane {
         &self.planes[index as usize]
     }
@@ -293,6 +302,7 @@ impl Frustum {
     ///
     /// `true` if the point is inside or on the frustum boundary.
     #[inline]
+    #[must_use]
     pub fn contains_point(&self, point: Vec3) -> bool {
         for plane in &self.planes {
             if !plane.is_point_inside(point) {
@@ -317,6 +327,7 @@ impl Frustum {
     /// * `true` if the sphere is at least partially inside the frustum
     /// * `false` if the sphere is completely outside any plane
     #[inline]
+    #[must_use]
     pub fn intersects_sphere(&self, center: Vec3, radius: f32) -> bool {
         for plane in &self.planes {
             if !plane.intersects_sphere(center, radius) {
@@ -339,6 +350,7 @@ impl Frustum {
     ///
     /// * `true` if the AABB is at least partially inside the frustum
     /// * `false` if the AABB is completely outside any plane
+    #[must_use]
     pub fn intersects_aabb(&self, min: Vec3, max: Vec3) -> bool {
         for plane in &self.planes {
             // Find the "positive vertex" - the corner most in the direction of the plane normal
@@ -411,8 +423,7 @@ mod tests {
             let normal_len = plane.normal.length();
             assert!(
                 (normal_len - 1.0).abs() < 0.001,
-                "Plane normal should be normalized, got length {}",
-                normal_len
+                "Plane normal should be normalized, got length {normal_len}"
             );
         }
     }

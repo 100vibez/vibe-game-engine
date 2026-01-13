@@ -19,6 +19,7 @@ pub struct Vertex {
 }
 
 impl Vertex {
+    #[must_use]
     pub fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,

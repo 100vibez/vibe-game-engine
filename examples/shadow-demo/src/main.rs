@@ -73,7 +73,7 @@ fn create_shadow_scene() -> SceneDocument {
         let z = angle.sin() * 3.0;
 
         scene
-            .spawn(&format!("Pillar {}", i + 1))
+            .spawn(format!("Pillar {}", i + 1))
             .position(x, 1.5, z)
             .scale(0.5, 3.0, 0.5)
             .mesh_cube()
@@ -175,7 +175,7 @@ fn create_shadow_scene() -> SceneDocument {
         let x = -4.0 + (i as f32) * 0.8;
         let height = 1.0 + (i as f32) * 0.5; // Floating at different heights
         scene
-            .spawn(&format!("Small Cube {}", i + 1))
+            .spawn(format!("Small Cube {}", i + 1))
             .position(x, height, 4.0)
             .scale(0.5, 0.6, 0.5)
             .mesh_cube()
@@ -192,7 +192,7 @@ fn create_shadow_scene() -> SceneDocument {
     };
     for (i, height) in [1.0, 2.0, 3.5].iter().enumerate() {
         scene
-            .spawn(&format!("Floating Sphere {}", i + 1))
+            .spawn(format!("Floating Sphere {}", i + 1))
             .position(4.0, *height, 3.0 - (i as f32))
             .scale(0.4, 0.4, 0.4)
             .mesh_sphere()

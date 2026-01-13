@@ -211,7 +211,7 @@ impl From<&ContactShadowSettings> for ContactShadowUniform {
             thickness: settings.thickness,
             steps: settings.steps,
             intensity: settings.intensity,
-            enabled: if settings.enabled { 1 } else { 0 },
+            enabled: u32::from(settings.enabled),
             _padding: [0.0; 7],
         }
     }
@@ -238,7 +238,7 @@ impl ContactShadowUniform {
             thickness,
             steps,
             intensity,
-            enabled: if enabled { 1 } else { 0 },
+            enabled: u32::from(enabled),
             _padding: [0.0; 7],
         }
     }
@@ -249,12 +249,12 @@ impl ContactShadowUniform {
         self.thickness = settings.thickness;
         self.steps = settings.steps;
         self.intensity = settings.intensity;
-        self.enabled = if settings.enabled { 1 } else { 0 };
+        self.enabled = u32::from(settings.enabled);
     }
 
     /// Sets the enabled state.
     pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = if enabled { 1 } else { 0 };
+        self.enabled = u32::from(enabled);
     }
 }
 

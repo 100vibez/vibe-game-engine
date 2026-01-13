@@ -2,14 +2,21 @@
 
 #![allow(dead_code)]
 
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use vibe_assets::AssetRegistry;
+
 use super::browser::AssetBrowser;
-use super::types::{AssetEntry, AssetFilter, FlatAssetEntry};
+use super::types::{AssetEntry, AssetFilter, AssetType, FlatAssetEntry};
 
 impl AssetBrowser {
     /// Refreshes the asset list by re-scanning the directory.
+    ///
+    /// This is the filesystem-only fallback that scans the root directory
+    /// without using the asset registry. Assets populated this way will not
+    /// have GUIDs assigned.
     pub fn refresh(&mut self) {
         self.entries.clear();
         self.node_to_path.clear();
@@ -37,6 +44,165 @@ impl AssetBrowser {
         );
     }
 
+    /// Refreshes the asset list from the asset registry.
+    ///
+    /// This populates the browser with assets from the registry, maintaining
+    /// a hierarchical folder structure. Each asset will have its GUID set.
+    ///
+    /// Unlike `refresh()` which scans the filesystem directly, this method
+    /// uses the registry as the source of truth for available assets.
+    ///
+    /// # Arguments
+    ///
+    /// * `registry` - The asset registry containing all known project assets.
+    pub fn refresh_from_registry(&mut self, registry: &AssetRegistry) {
+        self.entries.clear();
+        self.node_to_path.clear();
+        self.flat_assets.clear();
+        self.next_id = 1;
+
+        // Build a tree structure from the flat registry entries
+        // We need to organize assets by their directory structure
+        let mut folder_map: HashMap<String, Vec<AssetEntry>> = HashMap::new();
+
+        for entry in registry.iter() {
+            let id = self.next_id;
+            self.next_id += 1;
+
+            let asset_entry = AssetEntry::from_registry_entry(
+                id,
+                entry.guid,
+                &entry.source_path,
+                entry.asset_type,
+                &self.root_path,
+            );
+
+            // Store mapping for node ID -> path
+            self.node_to_path.insert(id, asset_entry.path.clone());
+
+            // Determine the parent directory for this asset
+            let parent_dir = entry
+                .source_path
+                .rsplit_once('/')
+                .map(|(parent, _)| parent.to_string())
+                .unwrap_or_default();
+
+            folder_map.entry(parent_dir).or_default().push(asset_entry);
+        }
+
+        // Build the folder hierarchy
+        self.entries = self.build_folder_hierarchy(&folder_map);
+
+        // Sort entries: folders first, then alphabetically
+        self.sort_entries();
+
+        // Build flat asset list for filtering
+        self.build_flat_assets();
+
+        // Update filtered results
+        self.update_filtered_results();
+
+        log::debug!(
+            "Asset browser refreshed from registry: {} entries, {} assets from {:?}",
+            self.entries.len(),
+            self.flat_assets.len(),
+            self.root_path
+        );
+    }
+
+    /// Builds a hierarchical folder structure from the flat folder map.
+    fn build_folder_hierarchy(
+        &mut self,
+        folder_map: &HashMap<String, Vec<AssetEntry>>,
+    ) -> Vec<AssetEntry> {
+        // Collect all unique folder paths
+        let mut all_folders: HashSet<String> = HashSet::new();
+        for folder_path in folder_map.keys() {
+            if !folder_path.is_empty() {
+                // Add this folder and all parent folders
+                let mut current = folder_path.as_str();
+                while !current.is_empty() {
+                    all_folders.insert(current.to_string());
+                    current = current.rsplit_once('/').map_or("", |(p, _)| p);
+                }
+            }
+        }
+
+        // Create folder entries for each unique folder
+        let mut folder_entries: HashMap<String, AssetEntry> = HashMap::new();
+        for folder_path in &all_folders {
+            let id = self.next_id;
+            self.next_id += 1;
+
+            let full_path = self.root_path.join(folder_path);
+            let name = folder_path
+                .rsplit_once('/')
+                .map_or(folder_path.as_str(), |(_, name)| name)
+                .to_string();
+
+            let folder_entry = AssetEntry {
+                id,
+                path: full_path.clone(),
+                name,
+                asset_type: AssetType::Folder,
+                expanded: false,
+                children: Vec::new(),
+                guid: None,
+            };
+
+            self.node_to_path.insert(id, full_path);
+            folder_entries.insert(folder_path.clone(), folder_entry);
+        }
+
+        // Now build the tree by assigning children to their parent folders
+        // Start with root-level items
+        let mut root_entries: Vec<AssetEntry> = Vec::new();
+
+        // Add root-level assets (those with empty parent directory)
+        if let Some(root_assets) = folder_map.get("") {
+            root_entries.extend(root_assets.clone());
+        }
+
+        // Process folders in sorted order (by depth, shortest first)
+        let mut sorted_folders: Vec<_> = all_folders.iter().collect();
+        sorted_folders.sort_by_key(|p| p.matches('/').count());
+
+        for folder_path in sorted_folders {
+            let parent_path = folder_path
+                .rsplit_once('/')
+                .map(|(p, _)| p.to_string())
+                .unwrap_or_default();
+
+            // Get assets for this folder
+            let folder_assets = folder_map.get(folder_path).cloned().unwrap_or_default();
+
+            if let Some(folder_entry) = folder_entries.get_mut(folder_path) {
+                folder_entry.children.extend(folder_assets);
+            }
+
+            // If this is a root-level folder, add to root entries
+            // Otherwise, add to parent folder
+            if parent_path.is_empty() {
+                if let Some(folder_entry) = folder_entries.remove(folder_path) {
+                    root_entries.push(folder_entry);
+                }
+            } else if let Some(folder_entry) = folder_entries.remove(folder_path) {
+                if let Some(parent_folder) = folder_entries.get_mut(&parent_path) {
+                    parent_folder.children.push(folder_entry);
+                }
+            }
+        }
+
+        // Expand root-level folders by default
+        for entry in &mut root_entries {
+            if entry.is_folder() {
+                entry.expanded = true;
+            }
+        }
+
+        root_entries
+    }
+
     /// Builds the flat asset list from the tree structure.
     pub(super) fn build_flat_assets(&mut self) {
         fn collect_assets(
@@ -52,6 +218,7 @@ impl AssetBrowser {
                         name: entry.name.clone(),
                         relative_path: entry.relative_path(root),
                         asset_type: entry.asset_type,
+                        guid: entry.guid,
                     });
                 }
                 collect_assets(&entry.children, root, flat_assets);

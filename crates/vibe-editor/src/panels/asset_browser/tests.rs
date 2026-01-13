@@ -151,6 +151,7 @@ fn test_asset_entry_folder() {
         asset_type: AssetType::Folder,
         expanded: false,
         children: Vec::new(),
+        guid: None,
     };
     assert!(entry.is_folder());
     assert!(!entry.has_children());
@@ -166,6 +167,7 @@ fn test_asset_entry_with_children() {
         asset_type: AssetType::Folder,
         expanded: false,
         children: Vec::new(),
+        guid: None,
     };
     parent.children.push(child);
 

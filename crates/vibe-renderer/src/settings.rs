@@ -68,11 +68,13 @@ pub enum QualityLevel {
 
 impl QualityLevel {
     /// Returns the numeric value of this quality level.
+    #[must_use]
     pub fn as_u8(self) -> u8 {
         self as u8
     }
 
     /// Creates a quality level from a numeric value, clamping to valid range.
+    #[must_use]
     pub fn from_u8(value: u8) -> Self {
         match value {
             0 => Self::Low,
@@ -105,12 +107,12 @@ pub enum AntiAliasingMode {
 /// Vertical sync mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum VsyncMode {
-    /// VSync disabled, uncapped framerate.
+    /// `VSync` disabled, uncapped framerate.
     Off,
-    /// VSync enabled, caps to display refresh rate.
+    /// `VSync` enabled, caps to display refresh rate.
     #[default]
     On,
-    /// Adaptive VSync: enabled when above target, disabled when below.
+    /// Adaptive `VSync`: enabled when above target, disabled when below.
     Adaptive,
 }
 
@@ -126,7 +128,7 @@ pub enum Tonemapping {
     ACES,
     /// Filmic tonemapping with shoulder and toe.
     Filmic,
-    /// AgX tonemapping (modern alternative to ACES).
+    /// `AgX` tonemapping (modern alternative to ACES).
     AgX,
 }
 
@@ -417,9 +419,10 @@ impl Default for EffectSettings {
 }
 
 /// Debug visualization modes for development.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum DebugVisualization {
     /// No debug visualization.
+    #[default]
     None,
     /// Visualize world-space normals.
     Normals,
@@ -449,12 +452,6 @@ pub enum DebugVisualization {
     Overdraw,
     /// Wireframe overlay.
     Wireframe,
-}
-
-impl Default for DebugVisualization {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// Main render settings configuration.
@@ -523,6 +520,7 @@ impl Default for RenderSettings {
 
 impl RenderSettings {
     /// Creates render settings with the specified quality preset applied.
+    #[must_use]
     pub fn with_preset(preset: QualityPreset) -> Self {
         let mut settings = Self::default();
         settings.apply_preset(preset);
@@ -550,6 +548,7 @@ impl RenderSettings {
     /// Returns the effective quality preset based on current settings.
     ///
     /// If settings have been modified from a preset, returns `Custom`.
+    #[must_use]
     pub fn effective_preset(&self) -> QualityPreset {
         // Check if current settings match any preset
         let low = Self::with_preset(QualityPreset::Low);

@@ -157,6 +157,12 @@ impl EditorApp {
         // Handle console panel events
         self.handle_console_events();
 
+        // Handle scene tab events (switching/closing tabs)
+        self.handle_scene_tab_events();
+
+        // Sync scene tabs with SceneManager
+        self.sync_scene_tabs();
+
         // Handle asset browser events
         self.handle_asset_browser_events();
 
@@ -174,6 +180,9 @@ impl EditorApp {
 
         // Check for Create Project dialog results
         self.check_create_project_result();
+
+        // Check for Confirm Save dialog results
+        self.check_confirm_save_result();
 
         // Handle Project Browser dialog events
         self.handle_project_browser_events();
@@ -229,6 +238,9 @@ impl EditorApp {
         // Draw Project Browser dialog (specialized dialog)
         self.draw_project_browser_dialog();
 
+        // Draw Confirm Save dialog (specialized dialog)
+        self.draw_confirm_save_dialog();
+
         // Get viewport camera matrices (before borrowing render_state)
         let view_proj = if let Some(viewport) = &self.viewport {
             let aspect = if let Some(bounds) = &viewport_bounds {
@@ -242,8 +254,8 @@ impl EditorApp {
         };
 
         // Get scene and selection for entity rendering (clone scene to avoid borrow issues)
-        let scene_clone = self.state.scene().cloned();
-        let selection = self.state.selection().to_vec();
+        let scene_clone = self.active_scene().cloned();
+        let selection = self.active_selection().to_vec();
 
         let render_state = match &mut self.render_state {
             Some(rs) => rs,
@@ -261,7 +273,7 @@ impl EditorApp {
                 return;
             }
             Err(e) => {
-                log::error!("Surface error: {:?}", e);
+                log::error!("Surface error: {e:?}");
                 return;
             }
         };

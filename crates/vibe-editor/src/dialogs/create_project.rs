@@ -53,8 +53,7 @@ impl InputField {
             let prev = self.text[..self.cursor]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
             self.text.remove(prev);
             self.cursor = prev;
             self.reset_blink();
@@ -73,8 +72,7 @@ impl InputField {
             self.cursor = self.text[..self.cursor]
                 .char_indices()
                 .next_back()
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+                .map_or(0, |(i, _)| i);
             self.reset_blink();
         }
     }
@@ -84,8 +82,7 @@ impl InputField {
             self.cursor = self.text[self.cursor..]
                 .char_indices()
                 .nth(1)
-                .map(|(i, _)| self.cursor + i)
-                .unwrap_or(self.text.len());
+                .map_or(self.text.len(), |(i, _)| self.cursor + i);
             self.reset_blink();
         }
     }
@@ -137,8 +134,7 @@ impl CreateProjectDialog {
         // Default project path
         let default_path = dirs_next::document_dir()
             .or_else(dirs_next::home_dir)
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "~/Projects".into());
+            .map_or_else(|| "~/Projects".into(), |p| p.to_string_lossy().into_owned());
 
         Self {
             dialog,
@@ -410,6 +406,7 @@ impl CreateProjectDialog {
         input: &InputField,
         placeholder: &str,
     ) {
+        let _ = self; // Reserved for future dialog style configuration
         let theme = ctx.theme;
         let padding = 8.0;
         let font_size = theme.font_size;

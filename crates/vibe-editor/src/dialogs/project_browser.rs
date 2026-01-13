@@ -1,7 +1,5 @@
 //! Project Browser dialog - displays and allows selecting recent projects.
 
-#![allow(dead_code)]
-
 use std::path::PathBuf;
 use std::time::{Instant, SystemTime};
 
@@ -12,7 +10,7 @@ use vibe_ui::widget::{Rect, Size};
 use vibe_ui::widgets::{Dialog, DialogButton, DialogResult};
 use vibe_ui::Theme;
 
-use crate::state::RecentProject;
+use crate::recent_projects::RecentProject;
 
 /// Time window for detecting double-clicks (in seconds).
 const DOUBLE_CLICK_TIME: f32 = 0.3;
@@ -247,11 +245,9 @@ impl ProjectBrowserDialog {
                     if let Some(idx) = self.project_at_position(*position) {
                         // Check for double-click
                         let now = Instant::now();
-                        let is_double_click = self
-                            .last_click_time
-                            .map(|t| now.duration_since(t).as_secs_f32() < DOUBLE_CLICK_TIME)
-                            .unwrap_or(false)
-                            && self.last_click_index == Some(idx);
+                        let is_double_click = self.last_click_time.is_some_and(|t| {
+                            now.duration_since(t).as_secs_f32() < DOUBLE_CLICK_TIME
+                        }) && self.last_click_index == Some(idx);
 
                         if is_double_click {
                             // Double-click: open project
@@ -495,7 +491,7 @@ impl Default for ProjectBrowserDialog {
     }
 }
 
-/// Formats a SystemTime as a human-readable relative time string.
+/// Formats a `SystemTime` as a human-readable relative time string.
 fn format_relative_time(time: SystemTime) -> String {
     let Ok(elapsed) = time.elapsed() else {
         return "Unknown".to_string();

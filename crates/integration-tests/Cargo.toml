@@ -15,3 +15,6 @@ tempfile = "3.10"
 
 [dev-dependencies]
 # None needed - all tests run with cargo test
+
+[lints]
+workspace = true

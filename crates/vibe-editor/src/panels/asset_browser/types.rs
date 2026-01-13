@@ -6,11 +6,10 @@
 //! - Asset entry structures
 //! - Events
 
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use glam::Vec2;
+use vibe_assets::{AssetGuid, AssetTypeId};
 use vibe_ui::widgets::tree::TreeNode;
 
 /// Supported asset types.
@@ -57,6 +56,7 @@ impl AssetType {
     }
 
     /// Returns the display name for this asset type.
+    #[allow(dead_code)] // Public API for UI display
     pub fn display_name(&self) -> &'static str {
         match self {
             AssetType::Folder => "Folder",
@@ -72,6 +72,38 @@ impl AssetType {
     /// Returns true if this is a supported asset type (not Unknown or Folder).
     pub fn is_asset(&self) -> bool {
         !matches!(self, AssetType::Folder | AssetType::Unknown)
+    }
+
+    /// Returns true if this asset type supports thumbnail generation.
+    #[allow(dead_code)] // Public API for thumbnail generation decisions
+    pub fn supports_thumbnail(&self) -> bool {
+        matches!(
+            self,
+            AssetType::Png | AssetType::Jpg | AssetType::Gltf | AssetType::Glb
+        )
+    }
+
+    /// Returns true if this is a 3D mesh asset type.
+    #[allow(dead_code)] // Public API for asset type queries
+    pub fn is_mesh(&self) -> bool {
+        matches!(self, AssetType::Gltf | AssetType::Glb)
+    }
+
+    /// Converts from the vibe-assets `AssetTypeId` to the browser's `AssetType`.
+    ///
+    /// This is used when populating the browser from the asset registry.
+    pub fn from_asset_type_id(type_id: AssetTypeId) -> Self {
+        match type_id {
+            AssetTypeId::Mesh => AssetType::Gltf, // Registry doesn't distinguish Gltf/Glb
+            AssetTypeId::Texture2D | AssetTypeId::TextureCube => AssetType::Png, // Registry doesn't distinguish Png/Jpg
+            AssetTypeId::Scene | AssetTypeId::Prefab => AssetType::VibeScene,
+            AssetTypeId::Material
+            | AssetTypeId::Shader
+            | AssetTypeId::Audio
+            | AssetTypeId::Animation
+            | AssetTypeId::BufferBlob
+            | AssetTypeId::Unknown => AssetType::Unknown,
+        }
     }
 }
 
@@ -141,6 +173,11 @@ pub struct AssetEntry {
     pub expanded: bool,
     /// Child entries (for folders).
     pub children: Vec<AssetEntry>,
+    /// Persistent GUID from the asset registry (if available).
+    ///
+    /// This is `Some` when the asset has been registered in the asset registry
+    /// (has a .vmeta file with a valid GUID). `None` for folders or unregistered assets.
+    pub guid: Option<AssetGuid>,
 }
 
 impl AssetEntry {
@@ -158,8 +195,7 @@ impl AssetEntry {
         } else {
             path.extension()
                 .and_then(|e| e.to_str())
-                .map(AssetType::from_extension)
-                .unwrap_or(AssetType::Unknown)
+                .map_or(AssetType::Unknown, AssetType::from_extension)
         };
 
         Self {
@@ -169,6 +205,43 @@ impl AssetEntry {
             asset_type,
             expanded: false,
             children: Vec::new(),
+            guid: None,
+        }
+    }
+
+    /// Creates a new asset entry from an asset registry entry.
+    ///
+    /// This is used when populating the browser from the asset registry.
+    pub fn from_registry_entry(
+        id: u64,
+        guid: AssetGuid,
+        source_path: &str,
+        type_id: AssetTypeId,
+        base_path: &Path,
+    ) -> Self {
+        let path = base_path.join(source_path);
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Unknown")
+            .to_string();
+
+        // Try to get more specific asset type from file extension if available
+        let asset_type = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(AssetType::from_extension)
+            .filter(|t| *t != AssetType::Unknown)
+            .unwrap_or_else(|| AssetType::from_asset_type_id(type_id));
+
+        Self {
+            id,
+            path,
+            name,
+            asset_type,
+            expanded: false,
+            children: Vec::new(),
+            guid: Some(guid),
         }
     }
 
@@ -182,13 +255,14 @@ impl AssetEntry {
         !self.children.is_empty()
     }
 
-    /// Converts this entry to a TreeNode for display.
+    /// Converts this entry to a `TreeNode` for display.
+    #[allow(dead_code)] // Used by to_tree_nodes() public API
     pub fn to_tree_node(&self) -> TreeNode {
         let label = format!("{} {}", self.asset_type.icon(), self.name);
         let mut node = TreeNode::new(self.id, label).with_expanded(self.expanded);
 
         if !self.children.is_empty() {
-            let children: Vec<TreeNode> = self.children.iter().map(|c| c.to_tree_node()).collect();
+            let children: Vec<TreeNode> = self.children.iter().map(Self::to_tree_node).collect();
             node = node.with_children(children);
         }
 
@@ -199,8 +273,13 @@ impl AssetEntry {
     pub fn relative_path(&self, root: &Path) -> String {
         self.path
             .strip_prefix(root)
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| self.name.clone())
+            .map_or_else(|_| self.name.clone(), |p| p.to_string_lossy().to_string())
+    }
+
+    /// Returns true if this entry has a valid GUID from the asset registry.
+    #[allow(dead_code)] // Public API for GUID status checks
+    pub fn has_guid(&self) -> bool {
+        self.guid.is_some()
     }
 }
 
@@ -217,6 +296,16 @@ pub struct FlatAssetEntry {
     pub relative_path: String,
     /// Asset type.
     pub asset_type: AssetType,
+    /// Persistent GUID from the asset registry (if available).
+    pub guid: Option<AssetGuid>,
+}
+
+impl FlatAssetEntry {
+    /// Returns true if this entry has a valid GUID from the asset registry.
+    #[allow(dead_code)] // Public API for GUID status checks
+    pub fn has_guid(&self) -> bool {
+        self.guid.is_some()
+    }
 }
 
 /// Events emitted by the asset browser.
@@ -261,6 +350,15 @@ pub enum AssetBrowserEvent {
     },
     /// Drag was cancelled (e.g., focus lost).
     DragCancelled,
+    /// Context menu requested (right-click on asset).
+    ContextMenu {
+        /// Path to the asset.
+        path: PathBuf,
+        /// Type of the asset.
+        asset_type: AssetType,
+        /// Screen position where context menu should appear.
+        position: Vec2,
+    },
 }
 
 /// State for an active drag operation from the asset browser.
@@ -273,6 +371,7 @@ pub struct AssetDragState {
     /// Display name of the asset (for drag preview).
     pub name: String,
     /// Position where drag started.
+    #[allow(dead_code)] // Reserved for drag delta calculations
     pub start_position: Vec2,
     /// Current mouse position.
     pub current_position: Vec2,

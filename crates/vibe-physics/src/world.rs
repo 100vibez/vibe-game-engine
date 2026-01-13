@@ -16,7 +16,7 @@ use rapier3d::prelude::*;
 #[cfg(feature = "2d")]
 use crate::convert::convert2d::*;
 #[cfg(feature = "3d")]
-use crate::convert::convert3d::*;
+use crate::convert::convert3d::{vec3_to_na, vec3_to_point};
 
 /// The physics world resource containing all Rapier state.
 #[derive(Resource)]
@@ -50,6 +50,7 @@ impl Default for PhysicsWorld {
 
 impl PhysicsWorld {
     /// Creates a new empty physics world.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             bodies: RigidBodySet::new(),
@@ -70,26 +71,31 @@ impl PhysicsWorld {
     }
 
     /// Returns the rigid body handle for an entity, if it exists.
+    #[must_use]
     pub fn body_handle(&self, entity: Entity) -> Option<RigidBodyHandle> {
         self.entity_to_body.get(&entity).copied()
     }
 
     /// Returns the collider handle for an entity, if it exists.
+    #[must_use]
     pub fn collider_handle(&self, entity: Entity) -> Option<ColliderHandle> {
         self.entity_to_collider.get(&entity).copied()
     }
 
     /// Returns the entity for a rigid body handle, if it exists.
+    #[must_use]
     pub fn body_entity(&self, handle: RigidBodyHandle) -> Option<Entity> {
         self.body_to_entity.get(&handle).copied()
     }
 
     /// Returns the entity for a collider handle, if it exists.
+    #[must_use]
     pub fn collider_entity(&self, handle: ColliderHandle) -> Option<Entity> {
         self.collider_to_entity.get(&handle).copied()
     }
 
     /// Returns a reference to the rigid body set.
+    #[must_use]
     pub fn bodies(&self) -> &RigidBodySet {
         &self.bodies
     }
@@ -100,6 +106,7 @@ impl PhysicsWorld {
     }
 
     /// Returns a reference to the collider set.
+    #[must_use]
     pub fn colliders(&self) -> &ColliderSet {
         &self.colliders
     }
@@ -139,6 +146,7 @@ impl PhysicsWorld {
 
     /// Casts a ray and returns the first hit.
     #[cfg(feature = "3d")]
+    #[must_use]
     pub fn ray_cast(
         &self,
         origin: Vec3,
@@ -195,6 +203,7 @@ impl PhysicsWorld {
 
     /// Finds all entities at a given point.
     #[cfg(feature = "3d")]
+    #[must_use]
     pub fn point_intersections(&self, point: Vec3) -> Vec<Entity> {
         let point = vec3_to_point(point);
         let mut entities = Vec::new();

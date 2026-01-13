@@ -196,7 +196,7 @@ fn create_corner_pillars(scene: &mut SceneDocument) {
 
     for (i, &(x, _, z)) in positions.iter().enumerate() {
         scene
-            .spawn(&format!("Pillar {}", i + 1))
+            .spawn(format!("Pillar {}", i + 1))
             .position(x, 1.5, z)
             .scale(0.5, 3.0, 0.5)
             .mesh_cube()
@@ -221,7 +221,7 @@ fn create_distributed_spheres(scene: &mut SceneDocument) {
         let x = angle.cos() * radius;
         let z = angle.sin() * radius;
         scene
-            .spawn(&format!("Ring Sphere {}", i + 1))
+            .spawn(format!("Ring Sphere {}", i + 1))
             .position(x, 0.4, z)
             .scale(0.4, 0.4, 0.4)
             .mesh_sphere()
@@ -241,7 +241,7 @@ fn create_distributed_spheres(scene: &mut SceneDocument) {
 
     for (i, &(x, y, z)) in outer_positions.iter().enumerate() {
         scene
-            .spawn(&format!("Outer Sphere {}", i + 1))
+            .spawn(format!("Outer Sphere {}", i + 1))
             .position(x, y, z)
             .scale(0.5, 0.5, 0.5)
             .mesh_sphere()
@@ -335,7 +335,7 @@ fn create_chandelier_lights(scene: &mut SceneDocument) {
         let chandelier_light = PointLight::new(color, 6.0).with_intensity(0.8);
 
         scene
-            .spawn(&format!("Chandelier Light {}", i + 1))
+            .spawn(format!("Chandelier Light {}", i + 1))
             .position(x, chandelier_height, z)
             .component("PointLight", &chandelier_light)
             .build();
@@ -350,7 +350,7 @@ fn create_chandelier_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Chandelier Bulb {}", i + 1))
+            .spawn(format!("Chandelier Bulb {}", i + 1))
             .position(x, chandelier_height, z)
             .scale(0.1, 0.1, 0.1)
             .mesh_sphere()
@@ -377,7 +377,7 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
         let street_lamp = PointLight::new(lamp_color, 8.0).with_intensity(1.2);
 
         scene
-            .spawn(&format!("Street Lamp {}", i + 1))
+            .spawn(format!("Street Lamp {}", i + 1))
             .position(x, y, z)
             .component("PointLight", &street_lamp)
             .build();
@@ -390,7 +390,7 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Lamp Post {}", i + 1))
+            .spawn(format!("Lamp Post {}", i + 1))
             .position(x, 1.75, z)
             .scale(0.1, 3.5, 0.1)
             .mesh_cube()
@@ -407,7 +407,7 @@ fn create_street_lamp_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("Lamp Head {}", i + 1))
+            .spawn(format!("Lamp Head {}", i + 1))
             .position(x, y, z)
             .scale(0.2, 0.15, 0.2)
             .mesh_sphere()
@@ -431,7 +431,7 @@ fn create_colorful_accent_lights(scene: &mut SceneDocument) {
         let accent_light = PointLight::new(color, 4.0).with_intensity(1.5);
 
         scene
-            .spawn(&format!("{} Accent Light", name))
+            .spawn(format!("{name} Accent Light"))
             .position(x, y, z)
             .component("PointLight", &accent_light)
             .build();
@@ -446,7 +446,7 @@ fn create_colorful_accent_lights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("{} Orb", name))
+            .spawn(format!("{name} Orb"))
             .position(x, y, z)
             .scale(0.15, 0.15, 0.15)
             .mesh_sphere()
@@ -509,7 +509,7 @@ fn create_stage_spotlights(scene: &mut SceneDocument) {
             ..Default::default()
         };
         scene
-            .spawn(&format!("{} Housing", name))
+            .spawn(format!("{name} Housing"))
             .position(position.x, position.y, position.z)
             .scale(0.3, 0.2, 0.3)
             .mesh_cube()

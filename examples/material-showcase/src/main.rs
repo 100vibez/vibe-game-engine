@@ -75,11 +75,7 @@ fn create_material_showcase() -> SceneDocument {
     let spacing = 1.4;
     let offset = (grid_size as f32 - 1.0) * spacing / 2.0;
 
-    log::info!(
-        "Creating {}x{} metallic/roughness matrix...",
-        grid_size,
-        grid_size
-    );
+    log::info!("Creating {grid_size}x{grid_size} metallic/roughness matrix...");
 
     for row in 0..grid_size {
         for col in 0..grid_size {
@@ -90,7 +86,7 @@ fn create_material_showcase() -> SceneDocument {
             let z = row as f32 * spacing - offset - 2.0;
 
             scene
-                .spawn(&format!("M{:.1}_R{:.1}", metallic, roughness))
+                .spawn(format!("M{metallic:.1}_R{roughness:.1}"))
                 .position(x, 0.0, z)
                 .uniform_scale(0.5)
                 .mesh_sphere()

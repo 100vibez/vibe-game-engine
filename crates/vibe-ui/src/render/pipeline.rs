@@ -42,6 +42,7 @@ pub struct UiVertex {
 
 impl UiVertex {
     /// Vertex buffer layout descriptor.
+    #[must_use]
     pub fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: mem::size_of::<UiVertex>() as wgpu::BufferAddress,
@@ -108,6 +109,7 @@ pub struct UiPipeline {
     pipeline: RenderPipeline,
 
     /// Bind group layout.
+    #[allow(dead_code)] // Kept alive for wgpu resource lifetime
     bind_group_layout: BindGroupLayout,
 
     /// Global uniform buffer.
@@ -125,7 +127,7 @@ pub struct UiPipeline {
     /// Current screen size (logical pixels for coordinate transform).
     screen_size: [f32; 2],
 
-    /// Physical screen size (for scissor rects on HiDPI displays).
+    /// Physical screen size (for scissor rects on `HiDPI` displays).
     physical_size: [u32; 2],
 
     /// Vertices for current frame.
@@ -151,6 +153,7 @@ struct DrawBatch {
 
 impl UiPipeline {
     /// Creates a new UI pipeline.
+    #[must_use]
     pub fn new(device: &Device, format: TextureFormat) -> Self {
         // Create shader module
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -188,7 +191,7 @@ impl UiPipeline {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 buffers: &[UiVertex::desc()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -198,7 +201,7 @@ impl UiPipeline {
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -444,16 +447,19 @@ impl UiPipeline {
     }
 
     /// Returns the number of vertices in the current frame.
+    #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.vertices.len()
     }
 
     /// Returns the number of indices in the current frame.
+    #[must_use]
     pub fn index_count(&self) -> usize {
         self.indices.len()
     }
 
     /// Returns the number of batches in the current frame.
+    #[must_use]
     pub fn batch_count(&self) -> usize {
         self.batches.len()
     }

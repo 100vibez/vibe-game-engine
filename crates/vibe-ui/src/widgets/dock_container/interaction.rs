@@ -132,7 +132,7 @@ impl SplitterDragState {
     ///
     /// # Returns
     ///
-    /// A tuple of (new_ratio, ratio_delta).
+    /// A tuple of (`new_ratio`, `ratio_delta`).
     pub fn calculate_new_ratio(&mut self, pos: Vec2, parent_bounds: Rect) -> (f32, f32) {
         let (mouse_coord, total_size) = match self.direction {
             DockSplitDirection::Horizontal => (pos.x, parent_bounds.width - SPLITTER_SIZE),

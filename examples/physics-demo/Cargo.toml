@@ -21,3 +21,6 @@ winit.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 rand = "0.9"
+
+[lints]
+workspace = true

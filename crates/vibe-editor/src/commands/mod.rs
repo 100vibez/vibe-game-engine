@@ -50,11 +50,12 @@ pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 // Re-export transform command
 pub use transform::TransformChangeCommand;
 
-// Re-export component commands
-pub use component::{AddComponentCommand, RemoveComponentCommand};
-
 // Re-export hierarchy commands
 pub use hierarchy::PasteEntitiesCommand;
+
+// Re-export component commands
+#[allow(unused_imports)] // Public API for component manipulation commands
+pub use component::{AddComponentCommand, RemoveComponentCommand};
 
 // Re-export asset commands
 pub use asset::{AddAssetToSceneCommand, DroppedAssetKind};

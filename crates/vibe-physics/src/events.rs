@@ -9,14 +9,15 @@ pub struct CollisionStarted {
     pub entity_a: Entity,
     /// Second entity in the collision.
     pub entity_b: Entity,
-    /// Whether entity_a's collider is a sensor.
+    /// Whether `entity_a`'s collider is a sensor.
     pub sensor_a: bool,
-    /// Whether entity_b's collider is a sensor.
+    /// Whether `entity_b`'s collider is a sensor.
     pub sensor_b: bool,
 }
 
 impl CollisionStarted {
     /// Creates a new collision started event.
+    #[must_use]
     pub fn new(entity_a: Entity, entity_b: Entity) -> Self {
         Self {
             entity_a,
@@ -27,11 +28,13 @@ impl CollisionStarted {
     }
 
     /// Returns true if either collider is a sensor.
+    #[must_use]
     pub fn is_sensor_collision(&self) -> bool {
         self.sensor_a || self.sensor_b
     }
 
     /// Returns the other entity given one entity in the collision.
+    #[must_use]
     pub fn other(&self, entity: Entity) -> Option<Entity> {
         if entity == self.entity_a {
             Some(self.entity_b)
@@ -54,11 +57,13 @@ pub struct CollisionStopped {
 
 impl CollisionStopped {
     /// Creates a new collision stopped event.
+    #[must_use]
     pub fn new(entity_a: Entity, entity_b: Entity) -> Self {
         Self { entity_a, entity_b }
     }
 
     /// Returns the other entity given one entity in the collision.
+    #[must_use]
     pub fn other(&self, entity: Entity) -> Option<Entity> {
         if entity == self.entity_a {
             Some(self.entity_b)
@@ -83,6 +88,7 @@ pub struct ContactForceEvent {
 
 impl ContactForceEvent {
     /// Creates a new contact force event.
+    #[must_use]
     pub fn new(entity_a: Entity, entity_b: Entity, total_force_magnitude: f32) -> Self {
         Self {
             entity_a,

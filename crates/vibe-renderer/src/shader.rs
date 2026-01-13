@@ -26,6 +26,7 @@ pub const SKYBOX_SHADER: &str = include_str!("shaders/skybox.wgsl");
 /// # Returns
 ///
 /// A compiled shader module ready for use in render pipelines
+#[must_use]
 pub fn create_shader_module(device: &Device, source: &str, label: &str) -> ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),

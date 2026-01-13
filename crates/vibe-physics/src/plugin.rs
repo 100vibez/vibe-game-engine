@@ -55,6 +55,7 @@ pub struct PhysicsPluginWithConfig {
 
 impl PhysicsPluginWithConfig {
     /// Creates a new physics plugin with the given configuration.
+    #[must_use]
     pub fn new(config: PhysicsConfig) -> Self {
         Self { config }
     }

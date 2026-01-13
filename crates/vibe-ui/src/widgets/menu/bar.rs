@@ -21,7 +21,7 @@ use super::layout::{self, MenuBarMetrics};
 /// ## Styling
 ///
 /// The menu bar and dropdown menus are styled to match professional dark-themed
-/// applications like VSCode, Blender, and Unreal Engine. Key styling features:
+/// applications like `VSCode`, Blender, and Unreal Engine. Key styling features:
 ///
 /// - Dark background matching the toolbar
 /// - Visible hover states with lighter backgrounds
@@ -60,6 +60,7 @@ impl MenuBar {
     /// - 26px bar height for comfortable clicking
     /// - 12px horizontal padding around menu titles
     /// - 2px spacing between menu titles
+    #[must_use]
     pub fn new() -> Self {
         Self {
             base: WidgetBase::new("MenuBar").with_focusable(true),
@@ -77,6 +78,7 @@ impl MenuBar {
     }
 
     /// Sets the layout style.
+    #[must_use]
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
         self.base.layout = layout;
         self
@@ -89,42 +91,49 @@ impl MenuBar {
     }
 
     /// Sets the bar height.
+    #[must_use]
     pub fn with_bar_height(mut self, height: f32) -> Self {
         self.metrics.bar_height = height;
         self
     }
 
     /// Sets the title padding.
+    #[must_use]
     pub fn with_title_padding(mut self, padding: f32) -> Self {
         self.metrics.title_padding = padding;
         self
     }
 
     /// Sets the spacing between menu titles.
+    #[must_use]
     pub fn with_title_spacing(mut self, spacing: f32) -> Self {
         self.metrics.title_spacing = spacing;
         self
     }
 
     /// Sets the background color.
+    #[must_use]
     pub fn with_background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[must_use]
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Sets the active color.
+    #[must_use]
     pub fn with_active_color(mut self, color: Color) -> Self {
         self.active_color = Some(color);
         self
     }
 
     /// Sets the text color.
+    #[must_use]
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
@@ -132,21 +141,25 @@ impl MenuBar {
 
     // Public getters for metrics (for backward compatibility)
     /// Height of the menu bar.
+    #[must_use]
     pub fn bar_height(&self) -> f32 {
         self.metrics.bar_height
     }
 
     /// Horizontal padding around menu titles.
+    #[must_use]
     pub fn title_padding(&self) -> f32 {
         self.metrics.title_padding
     }
 
     /// Spacing between menu titles.
+    #[must_use]
     pub fn title_spacing(&self) -> f32 {
         self.metrics.title_spacing
     }
 
     /// Returns the menus.
+    #[must_use]
     pub fn menus(&self) -> &[(String, Menu)] {
         &self.menus
     }
@@ -162,6 +175,7 @@ impl MenuBar {
     }
 
     /// Returns the active menu index.
+    #[must_use]
     pub fn active_menu(&self) -> Option<usize> {
         self.active_menu
     }
@@ -201,6 +215,7 @@ impl MenuBar {
     }
 
     /// Returns `true` if any menu is open.
+    #[must_use]
     pub fn is_menu_open(&self) -> bool {
         self.active_menu.is_some()
     }
@@ -215,6 +230,7 @@ impl MenuBar {
     }
 
     /// Returns `true` if there are pending events.
+    #[must_use]
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty() || self.menus.iter().any(|(_, m)| m.has_events())
     }
@@ -355,9 +371,7 @@ impl Widget for MenuBar {
                 // Click outside both menu bar and dropdown - close menu
                 if self.is_menu_mode {
                     // Check if click is in dropdown rect
-                    let in_dropdown = dropdown_rect
-                        .map(|r| r.contains(*position))
-                        .unwrap_or(false);
+                    let in_dropdown = dropdown_rect.is_some_and(|r| r.contains(*position));
                     if !in_dropdown {
                         self.close_menu();
                         return EventResponse::Handled;

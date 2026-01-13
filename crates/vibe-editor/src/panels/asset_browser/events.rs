@@ -41,6 +41,13 @@ impl AssetBrowser {
                 ..
             } => self.handle_mouse_up(*position),
 
+            UiEvent::MouseButton {
+                button: MouseButton::Right,
+                state: ButtonState::Pressed,
+                position,
+                modifiers: _,
+            } => self.handle_right_click(*position),
+
             UiEvent::MouseWheel { delta, position } => self.handle_mouse_wheel(*delta, *position),
 
             UiEvent::FocusLost => self.handle_focus_lost(),
@@ -428,5 +435,59 @@ impl AssetBrowser {
         self.dragging_hscrollbar = false;
         self.cancel_drag();
         EventResponse::Handled
+    }
+
+    /// Handles right-click events for context menu.
+    fn handle_right_click(&mut self, position: Vec2) -> EventResponse {
+        let rect = self.base.rect;
+        if !rect.contains(position) {
+            return EventResponse::Ignored;
+        }
+
+        // Check if right-clicked in content area
+        let content_rect = self.content_rect();
+        if !content_rect.contains(position) {
+            return EventResponse::Ignored;
+        }
+
+        let local_x = position.x - content_rect.x;
+        let local_y = position.y - content_rect.y + self.scroll_offset;
+
+        if self.is_filtering() {
+            // Flat list mode
+            let row = (local_y / self.row_height).floor() as usize;
+            if row < self.filtered_results.len() {
+                let asset_idx = self.filtered_results[row];
+                if let Some(asset) = self.flat_assets.get(asset_idx) {
+                    // Only show context menu for actual assets, not folders
+                    if asset.asset_type.is_asset() {
+                        self.pending_events.push(AssetBrowserEvent::ContextMenu {
+                            path: asset.path.clone(),
+                            asset_type: asset.asset_type,
+                            position,
+                        });
+                        return EventResponse::Handled;
+                    }
+                }
+            }
+        } else {
+            // Tree view mode
+            if let Some((id, _depth, is_folder, _is_on_arrow)) = self.entry_at_y(local_y, local_x) {
+                // Get entry info
+                if let Some(entry) = self.find_entry_by_id(id) {
+                    // Only show context menu for actual assets, not folders
+                    if !is_folder && entry.asset_type.is_asset() {
+                        self.pending_events.push(AssetBrowserEvent::ContextMenu {
+                            path: entry.path.clone(),
+                            asset_type: entry.asset_type,
+                            position,
+                        });
+                        return EventResponse::Handled;
+                    }
+                }
+            }
+        }
+
+        EventResponse::Ignored
     }
 }

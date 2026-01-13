@@ -25,7 +25,8 @@ impl EditorApp {
         };
 
         for event in events {
-            log::debug!("Menu item selected: {}", event.item_id);
+            let item_id = &event.item_id;
+            log::debug!("Menu item selected: {item_id}");
             self.handle_menu_action(&event.item_id);
         }
     }
@@ -37,8 +38,8 @@ impl EditorApp {
             None => return,
         };
 
-        let can_undo = self.command_history.can_undo();
-        let can_redo = self.command_history.can_redo();
+        let can_undo = self.can_undo();
+        let can_redo = self.can_redo();
 
         if let Some(menu_bar) = self.ui.get_mut::<MenuBar>(menu_bar_handle) {
             // Edit menu is at index 1 (File=0, Edit=1, Window=2, Help=3)
@@ -60,17 +61,26 @@ impl EditorApp {
             // File menu - Project operations
             "file.new_project" => self.show_create_project_dialog(),
             "file.open_project" => self.show_open_project_dialog(),
+            "file.save_project" => self.save_project(),
 
             // File menu - Scene operations
-            "file.new" => self.new_scene(),
+            "file.new" => {
+                let screen_size = self.ui.size();
+                if self.request_new_scene_with_save_check(screen_size) {
+                    self.new_scene();
+                }
+            }
             "file.open" => self.show_open_dialog(),
             "file.save" => self.save_scene(),
             "file.save_as" => self.show_save_as_dialog(),
             "file.exit" => {
-                // Save preferences and request exit
+                // Save preferences and check for unsaved changes
                 self.save_preferences();
-                self.exit_requested = true;
-                log::info!("Exit requested via menu");
+                let screen_size = self.ui.size();
+                if self.request_exit_with_save_check(screen_size) {
+                    self.exit_requested = true;
+                    log::info!("Exit requested via menu");
+                }
             }
 
             // Edit menu
@@ -96,9 +106,9 @@ impl EditorApp {
             "edit.delete" => self.delete_selected_entity(),
             "edit.select_all" => {
                 // Select all entities in scene
-                if let Some(scene) = self.state.scene() {
+                if let Some(scene) = self.active_scene() {
                     let all_ids: Vec<_> = scene.entities.iter().map(|e| e.id).collect();
-                    self.state.set_selection(all_ids);
+                    self.set_active_selection(all_ids);
                     self.sync_hierarchy_tree();
                     self.sync_inspector_panel();
                     log::info!("Selected all entities");
@@ -173,7 +183,7 @@ impl EditorApp {
                 }
             }
 
-            _ => log::warn!("Unknown menu action: {}", item_id),
+            _ => log::warn!("Unknown menu action: {item_id}"),
         }
     }
 }

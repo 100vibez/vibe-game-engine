@@ -176,9 +176,12 @@ impl AssetBrowser {
                 let icon_x = content_rect.x + Self::PADDING - hscroll;
                 let icon_y = row_y + (self.row_height - font_size) * 0.5;
 
-                // Check if we should draw a thumbnail for this image asset
-                let is_image = matches!(asset.asset_type, AssetType::Png | AssetType::Jpg);
-                let thumbnail_drawn = if self.show_thumbnails && is_image {
+                // Check if we should draw a thumbnail for this asset (images and meshes)
+                let supports_thumbnail = matches!(
+                    asset.asset_type,
+                    AssetType::Png | AssetType::Jpg | AssetType::Gltf | AssetType::Glb
+                );
+                let thumbnail_drawn = if self.show_thumbnails && supports_thumbnail {
                     if let Some((width, height, data)) = self.thumbnail_data.get(&asset.path) {
                         // Draw a colored rectangle representing the thumbnail
                         let thumb_size = font_size;

@@ -115,12 +115,12 @@ pub struct ModelUniformPbr {
     pub normal_matrix: [[f32; 4]; 4],
     /// Base color (RGBA). Albedo for dielectrics, F0 for metals.
     pub base_color: [f32; 4],
-    /// Metallic factor (x), roughness factor (y), emissive strength (z), normal_scale (w).
+    /// Metallic factor (x), roughness factor (y), emissive strength (z), `normal_scale` (w).
     pub metallic_roughness: [f32; 4],
     /// Emissive color (xyz) with padding (w).
     pub emissive_color: [f32; 4],
-    /// Texture flags (x), ao_strength (y), padding (z, w).
-    /// Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
+    /// Texture flags (x), `ao_strength` (y), padding (z, w).
+    /// Flags: bit 0 = `base_color`, bit 1 = `metallic_roughness`, bit 2 = normal,
     ///        bit 3 = emissive, bit 4 = occlusion
     pub texture_params: [f32; 4],
 }

@@ -69,7 +69,7 @@ pub fn activate_item(items: &[MenuItem], index: usize, state: &mut MenuState) ->
         } else {
             state.open_submenu = Some(index);
         }
-        log::debug!("Submenu toggled at index {}", index);
+        log::debug!("Submenu toggled at index {index}");
         None
     } else {
         // Action item
@@ -218,7 +218,7 @@ pub fn handle_key_down(
 }
 
 /// Handles a click at the given position.
-/// Returns a tuple of (was_handled, optional_event).
+/// Returns a tuple of (`was_handled`, `optional_event`).
 pub fn handle_click(
     position: Vec2,
     rect: Rect,
@@ -254,7 +254,7 @@ pub fn handle_click(
     }
 }
 
-/// Handles an event for the menu at a specific position (used by MenuBar).
+/// Handles an event for the menu at a specific position (used by `MenuBar`).
 /// Returns true if the event was handled, false otherwise.
 pub fn handle_event_at(
     event: &UiEvent,

@@ -8,8 +8,6 @@
 //! - `grid_view` - Flat list rendering, header drawing
 //! - `events` - Event handling (mouse, keyboard, drag-and-drop)
 
-#![allow(dead_code)]
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -53,7 +51,7 @@ pub struct AssetBrowser {
     pub(super) active_filter: AssetFilter,
     /// Cached flat list of all assets (non-folders) for filtering.
     pub(super) flat_assets: Vec<FlatAssetEntry>,
-    /// Cached filtered results (indices into flat_assets).
+    /// Cached filtered results (indices into `flat_assets`).
     pub(super) filtered_results: Vec<usize>,
     /// Whether search box is focused.
     pub(super) search_focused: bool,
@@ -114,6 +112,7 @@ pub struct AssetBrowser {
     /// Horizontal scroll offset when drag started.
     pub(super) drag_start_hscroll: f32,
     /// Estimated maximum content width (updated during drawing).
+    #[allow(dead_code)] // Reserved for horizontal scrollbar sizing
     pub(super) max_content_width: f32,
     /// Whether the browser has a valid project loaded.
     /// When false, shows a placeholder message instead of assets.
@@ -141,7 +140,7 @@ impl AssetBrowser {
         let root_path = root_path.into();
         let current_path = root_path.clone();
 
-        let mut browser = Self {
+        let browser = Self {
             base: WidgetBase::new("AssetBrowser").with_focusable(true),
             root_path,
             current_path,
@@ -195,6 +194,9 @@ impl AssetBrowser {
     // =========================================================================
     // Builder Methods
     // =========================================================================
+    // Note: These builder methods form part of the public API for AssetBrowser
+    // configuration. They're not all used yet but are provided for consistency
+    // and future extensibility.
 
     /// Sets the layout style.
     pub fn with_layout(mut self, layout: LayoutStyle) -> Self {
@@ -209,36 +211,42 @@ impl AssetBrowser {
     }
 
     /// Sets the indentation.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_indent(mut self, indent: f32) -> Self {
         self.indent = indent;
         self
     }
 
     /// Sets the text color.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
     /// Sets the selection color.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_selection_color(mut self, color: Color) -> Self {
         self.selection_color = Some(color);
         self
     }
 
     /// Sets the hover color.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_hover_color(mut self, color: Color) -> Self {
         self.hover_color = Some(color);
         self
     }
 
     /// Sets whether to show hidden files.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_show_hidden(mut self, show: bool) -> Self {
         self.show_hidden = show;
         self
     }
 
     /// Sets whether to show thumbnails for image assets.
+    #[allow(dead_code)] // Public API for customization
     pub fn with_show_thumbnails(mut self, show: bool) -> Self {
         self.show_thumbnails = show;
         self
@@ -247,13 +255,17 @@ impl AssetBrowser {
     // =========================================================================
     // Public Accessors
     // =========================================================================
+    // Note: These accessors form part of the public API. Some are used internally,
+    // others are provided for external code to query/modify widget state.
 
     /// Returns whether thumbnails are enabled for display.
+    #[allow(dead_code)] // Public API
     pub fn show_thumbnails(&self) -> bool {
         self.show_thumbnails
     }
 
     /// Sets whether to show thumbnails for image assets.
+    #[allow(dead_code)] // Public API
     pub fn set_show_thumbnails(&mut self, show: bool) {
         self.show_thumbnails = show;
     }
@@ -264,16 +276,19 @@ impl AssetBrowser {
     }
 
     /// Gets thumbnail data for a specific asset path, if available.
+    #[allow(dead_code)] // Public API for thumbnail rendering
     pub fn get_thumbnail(&self, path: &Path) -> Option<&(u32, u32, Vec<u8>)> {
         self.thumbnail_data.get(path)
     }
 
     /// Checks if thumbnail data exists for a path.
+    #[allow(dead_code)] // Public API for thumbnail caching
     pub fn has_thumbnail(&self, path: &Path) -> bool {
         self.thumbnail_data.contains_key(path)
     }
 
     /// Clears all cached thumbnail data.
+    #[allow(dead_code)] // Public API for cache management
     pub fn clear_thumbnails(&mut self) {
         self.thumbnail_data.clear();
     }
@@ -290,22 +305,38 @@ impl AssetBrowser {
             .collect()
     }
 
+    /// Returns paths of mesh assets that need thumbnails.
+    pub fn get_mesh_paths_needing_thumbnails(&self) -> Vec<PathBuf> {
+        self.flat_assets
+            .iter()
+            .filter(|asset| {
+                matches!(asset.asset_type, AssetType::Gltf | AssetType::Glb)
+                    && !self.thumbnail_data.contains_key(&asset.path)
+            })
+            .map(|asset| asset.path.clone())
+            .collect()
+    }
+
     /// Returns the currently selected asset path.
+    #[allow(dead_code)] // Public API for selection tracking
     pub fn selected(&self) -> Option<&PathBuf> {
         self.selected.as_ref()
     }
 
     /// Sets the selected asset path.
+    #[allow(dead_code)] // Public API for selection management
     pub fn set_selected(&mut self, path: Option<PathBuf>) {
         self.selected = path;
     }
 
     /// Returns the current search query.
+    #[allow(dead_code)] // Public API for query inspection
     pub fn search_query(&self) -> &str {
         &self.search_query
     }
 
     /// Sets the search query and updates filtered results.
+    #[allow(dead_code)] // Public API for search control
     pub fn set_search(&mut self, query: impl Into<String>) {
         let query = query.into();
         if self.search_query != query {
@@ -328,25 +359,29 @@ impl AssetBrowser {
         }
     }
 
-    /// Returns the current filter query (deprecated, use search_query).
+    /// Returns the current filter query (deprecated, use `search_query`).
     #[deprecated(note = "Use search_query() instead")]
+    #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn filter_query(&self) -> &str {
         &self.search_query
     }
 
-    /// Sets the filter query (deprecated, use set_search).
+    /// Sets the filter query (deprecated, use `set_search`).
     #[deprecated(note = "Use set_search() instead")]
+    #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn set_filter(&mut self, query: impl Into<String>) {
         self.set_search(query);
     }
 
-    /// Clears the filter query (deprecated, use clear_search).
+    /// Clears the filter query (deprecated, use `clear_search`).
     #[deprecated(note = "Use clear_search() instead")]
+    #[allow(dead_code)] // Deprecated but kept for backwards compatibility
     pub fn clear_filter(&mut self) {
         self.clear_search();
     }
 
     /// Returns the active asset type filter.
+    #[allow(dead_code)] // Public API for filter inspection
     pub fn active_filter(&self) -> AssetFilter {
         self.active_filter
     }
@@ -367,11 +402,13 @@ impl AssetBrowser {
     }
 
     /// Returns true if there are pending events.
+    #[allow(dead_code)] // Public API for event polling
     pub fn has_events(&self) -> bool {
         !self.pending_events.is_empty()
     }
 
     /// Gets the root path.
+    #[allow(dead_code)] // Public API for path inspection
     pub fn root_path(&self) -> &Path {
         &self.root_path
     }
@@ -398,6 +435,7 @@ impl AssetBrowser {
     /// Clears the browser to show an empty/no-project state.
     ///
     /// This removes all entries and shows a placeholder message.
+    #[allow(dead_code)] // Public API for project lifecycle
     pub fn clear_project(&mut self) {
         self.has_project = false;
         self.entries.clear();
@@ -413,18 +451,21 @@ impl AssetBrowser {
     }
 
     /// Returns whether the browser has a valid project loaded.
+    #[allow(dead_code)] // Public API for project state
     pub fn has_project(&self) -> bool {
         self.has_project
     }
 
     /// Updates the current time (call this each frame for double-click detection).
+    #[allow(dead_code)] // Public API for timing updates
     pub fn update_time(&mut self, current_time_ms: u64) {
         self.current_time = current_time_ms;
     }
 
     /// Converts entries to tree nodes for display.
+    #[allow(dead_code)] // Public API for tree rendering
     pub fn to_tree_nodes(&self) -> Vec<TreeNode> {
-        self.entries.iter().map(|e| e.to_tree_node()).collect()
+        self.entries.iter().map(AssetEntry::to_tree_node).collect()
     }
 
     // =========================================================================
@@ -449,6 +490,7 @@ impl AssetBrowser {
     }
 
     /// Expands a folder by ID.
+    #[allow(dead_code)] // Public API for folder navigation
     pub fn expand_folder(&mut self, id: u64) {
         let path = if let Some(entry) = self.find_entry_by_id_mut(id) {
             if entry.is_folder() && !entry.expanded {
@@ -467,6 +509,7 @@ impl AssetBrowser {
     }
 
     /// Collapses a folder by ID.
+    #[allow(dead_code)] // Public API for folder navigation
     pub fn collapse_folder(&mut self, id: u64) {
         let path = if let Some(entry) = self.find_entry_by_id_mut(id) {
             if entry.is_folder() && entry.expanded {
@@ -485,6 +528,7 @@ impl AssetBrowser {
     }
 
     /// Expands all folders.
+    #[allow(dead_code)] // Public API for bulk folder operations
     pub fn expand_all(&mut self) {
         fn expand_recursive(entries: &mut [AssetEntry]) {
             for entry in entries {
@@ -498,6 +542,7 @@ impl AssetBrowser {
     }
 
     /// Collapses all folders.
+    #[allow(dead_code)] // Public API for bulk folder operations
     pub fn collapse_all(&mut self) {
         fn collapse_recursive(entries: &mut [AssetEntry]) {
             for entry in entries {
