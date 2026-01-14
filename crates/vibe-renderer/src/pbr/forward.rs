@@ -396,11 +396,11 @@ impl PbrPipeline {
     ///
     /// # Bind Group Layout
     ///
-    /// - Binding 0: BRDF LUT texture (texture_2d<f32>)
+    /// - Binding 0: BRDF LUT texture (`texture_2d<f32>`)
     /// - Binding 1: BRDF LUT sampler (sampler)
-    /// - Binding 2: Irradiance map (texture_cube<f32>) for diffuse IBL
+    /// - Binding 2: Irradiance map (`texture_cube<f32>`) for diffuse IBL
     /// - Binding 3: IBL sampler (sampler) - shared sampler for IBL cube maps
-    /// - Binding 4: Pre-filtered environment map (texture_cube<f32>) for specular IBL
+    /// - Binding 4: Pre-filtered environment map (`texture_cube<f32>`) for specular IBL
     ///
     /// # Note
     ///

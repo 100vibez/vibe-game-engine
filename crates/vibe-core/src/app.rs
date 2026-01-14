@@ -143,6 +143,7 @@ impl App {
     /// app.add_plugin(CorePlugin);
     /// app.add_plugin(MyPlugin);
     /// ```
+    #[allow(clippy::needless_pass_by_value)]
     pub fn add_plugin<P: crate::Plugin>(&mut self, plugin: P) -> &mut Self {
         let name = plugin.name();
         log::debug!("Adding plugin: {name}");

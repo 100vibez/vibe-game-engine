@@ -144,7 +144,7 @@ pub struct TaaSettings {
     pub clip_k: f32,
 
     /// History moments clip factor.
-    /// Controls temporal variance bounds from E[Y], E[Y^2].
+    /// Controls temporal variance bounds from E\[Y\], E\[Y^2\].
     /// Range: 1.0-3.0. Higher = more permissive temporal bounds.
     pub clip_k_hist: f32,
 

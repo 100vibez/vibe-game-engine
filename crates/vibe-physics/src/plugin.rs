@@ -97,7 +97,7 @@ mod tests {
         assert_eq!(plugin.config.gravity, Vec3::new(0.0, -20.0, 0.0));
     }
 
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     #[test]
     fn test_plugin_with_config_2d() {
         use glam::Vec2;

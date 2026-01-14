@@ -595,10 +595,10 @@ fn hammersley(i: u32, n: u32) -> glam::Vec2 {
 fn radical_inverse_vdc(mut bits: u32) -> f32 {
     // Bit-reversal algorithm
     bits = bits.rotate_right(16);
-    bits = ((bits & 0x55555555) << 1) | ((bits & 0xAAAAAAAA) >> 1);
-    bits = ((bits & 0x33333333) << 2) | ((bits & 0xCCCCCCCC) >> 2);
-    bits = ((bits & 0x0F0F0F0F) << 4) | ((bits & 0xF0F0F0F0) >> 4);
-    bits = ((bits & 0x00FF00FF) << 8) | ((bits & 0xFF00FF00) >> 8);
+    bits = ((bits & 0x5555_5555) << 1) | ((bits & 0xAAAA_AAAA) >> 1);
+    bits = ((bits & 0x3333_3333) << 2) | ((bits & 0xCCCC_CCCC) >> 2);
+    bits = ((bits & 0x0F0F_0F0F) << 4) | ((bits & 0xF0F0_F0F0) >> 4);
+    bits = ((bits & 0x00FF_00FF) << 8) | ((bits & 0xFF00_FF00) >> 8);
 
     bits as f32 * 2.328_306_4e-10 // 0x100000000 as f32
 }
@@ -668,7 +668,7 @@ fn f32_to_f16(value: f32) -> u16 {
     let bits = value.to_bits();
     let sign = (bits >> 31) & 1;
     let exp = ((bits >> 23) & 0xFF) as i32;
-    let mantissa = bits & 0x7FFFFF;
+    let mantissa = bits & 0x007F_FFFF;
 
     if exp == 255 {
         // Infinity or NaN
@@ -695,7 +695,7 @@ fn f32_to_f16(value: f32) -> u16 {
             return (sign << 15) as u16;
         }
         // Denormal
-        let mant = (mantissa | 0x800000) >> (1 - new_exp + 13);
+        let mant = (mantissa | 0x0080_0000) >> (1 - new_exp + 13);
         return ((sign << 15) | mant) as u16;
     }
 

@@ -122,9 +122,9 @@ fn test_scanning_creates_vmeta_files() {
         .expect("Should have content dir");
 
     // Create test assets
-    create_test_asset(&content_dir, "texture.png", &[0x89, 0x50, 0x4E, 0x47]); // PNG magic
-    create_test_asset(&content_dir, "model.glb", &[0x67, 0x6C, 0x54, 0x46]); // glTF magic
-    create_test_asset(&content_dir, "Scenes/main.scene", b"{}");
+    create_test_asset(content_dir, "texture.png", &[0x89, 0x50, 0x4E, 0x47]); // PNG magic
+    create_test_asset(content_dir, "model.glb", &[0x67, 0x6C, 0x54, 0x46]); // glTF magic
+    create_test_asset(content_dir, "Scenes/main.scene", b"{}");
 
     // Verify no VMeta files exist yet
     assert!(
@@ -135,7 +135,7 @@ fn test_scanning_creates_vmeta_files() {
     // Scan the content directory
     let mut registry = AssetRegistry::new();
     registry
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan directory");
 
     // Verify VMeta files were created
@@ -168,13 +168,13 @@ fn test_registry_contains_scanned_assets() {
         .expect("Should have content dir");
 
     // Create test assets
-    create_test_asset(&content_dir, "asset1.png", &[0x89, 0x50, 0x4E, 0x47]);
-    create_test_asset(&content_dir, "asset2.glb", &[0x67, 0x6C, 0x54, 0x46]);
+    create_test_asset(content_dir, "asset1.png", &[0x89, 0x50, 0x4E, 0x47]);
+    create_test_asset(content_dir, "asset2.glb", &[0x67, 0x6C, 0x54, 0x46]);
 
     // Scan
     let mut registry = AssetRegistry::new();
     registry
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan");
 
     // Verify entries exist
@@ -208,12 +208,12 @@ fn test_guid_persistence_across_sessions() {
         .expect("Should have content dir");
 
     // Create test asset
-    create_test_asset(&content_dir, "persistent.png", &[0x89, 0x50, 0x4E, 0x47]);
+    create_test_asset(content_dir, "persistent.png", &[0x89, 0x50, 0x4E, 0x47]);
 
     // First scan - creates VMeta with GUID
     let mut registry1 = AssetRegistry::new();
     registry1
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan");
 
     // Paths are stored relative to scan root
@@ -225,7 +225,7 @@ fn test_guid_persistence_across_sessions() {
     // Second scan - should use existing VMeta and preserve GUID
     let mut registry2 = AssetRegistry::new();
     registry2
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan again");
 
     let guid2 = registry2
@@ -256,14 +256,14 @@ fn test_registry_save_and_load_roundtrip() {
         .expect("Should have content dir");
 
     // Create test assets
-    create_test_asset(&content_dir, "asset1.png", &[0x89, 0x50, 0x4E, 0x47]);
-    create_test_asset(&content_dir, "asset2.glb", &[0x67, 0x6C, 0x54, 0x46]);
-    create_test_asset(&content_dir, "sub/asset3.jpg", &[0xFF, 0xD8, 0xFF]);
+    create_test_asset(content_dir, "asset1.png", &[0x89, 0x50, 0x4E, 0x47]);
+    create_test_asset(content_dir, "asset2.glb", &[0x67, 0x6C, 0x54, 0x46]);
+    create_test_asset(content_dir, "sub/asset3.jpg", &[0xFF, 0xD8, 0xFF]);
 
     // Scan and populate registry
     let mut registry = AssetRegistry::new();
     registry
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan");
     assert_eq!(registry.len(), 3);
 
@@ -301,12 +301,12 @@ fn test_registry_incremental_scan_after_load() {
         .expect("Should have content dir");
 
     // Create initial assets
-    create_test_asset(&content_dir, "initial.png", &[0x89, 0x50, 0x4E, 0x47]);
+    create_test_asset(content_dir, "initial.png", &[0x89, 0x50, 0x4E, 0x47]);
 
     // First scan
     let mut registry = AssetRegistry::new();
     registry
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to scan");
     assert_eq!(registry.len(), 1);
 
@@ -317,7 +317,7 @@ fn test_registry_incremental_scan_after_load() {
         .expect("Failed to save");
 
     // Add a new asset
-    create_test_asset(&content_dir, "new_asset.glb", &[0x67, 0x6C, 0x54, 0x46]);
+    create_test_asset(content_dir, "new_asset.glb", &[0x67, 0x6C, 0x54, 0x46]);
 
     // Load cached registry
     let mut loaded = AssetRegistry::load_binary(&registry_path).expect("Failed to load");
@@ -325,7 +325,7 @@ fn test_registry_incremental_scan_after_load() {
 
     // Rescan - should find the new asset
     loaded
-        .scan_directory(&content_dir, true)
+        .scan_directory(content_dir, true)
         .expect("Failed to rescan");
     assert_eq!(
         loaded.len(),

@@ -283,7 +283,7 @@ impl Default for ToneMappingUniform {
 /// # Bind Groups
 ///
 /// - Group 0:
-///   - Binding 0: HDR texture (`texture_2d`<f32>)
+///   - Binding 0: HDR texture (`texture_2d<f32>`)
 ///   - Binding 1: HDR sampler (sampler)
 ///   - Binding 2: Tone mapping uniform buffer
 ///

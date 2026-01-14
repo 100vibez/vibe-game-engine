@@ -171,10 +171,10 @@ pub const DEFAULT_OBJECT_CAPACITY: u32 = 1024;
 pub const DEFAULT_MATERIAL_CAPACITY: u32 = 256;
 
 /// Default initial capacity for vertex buffers (in vertices).
-pub const DEFAULT_VERTEX_CAPACITY: u32 = 65536;
+pub const DEFAULT_VERTEX_CAPACITY: u32 = 65_536;
 
 /// Default initial capacity for index buffers (in indices).
-pub const DEFAULT_INDEX_CAPACITY: u32 = 262144;
+pub const DEFAULT_INDEX_CAPACITY: u32 = 262_144;
 
 #[cfg(test)]
 mod tests {

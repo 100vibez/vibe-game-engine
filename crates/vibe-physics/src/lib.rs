@@ -25,7 +25,7 @@
 compile_error!("Either feature \"2d\" or \"3d\" must be enabled for vibe-physics");
 
 // Internal rapier re-export (use advanced module for direct access)
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 pub(crate) use rapier2d as rapier;
 
 /// Advanced module for direct Rapier access.
@@ -34,9 +34,8 @@ pub(crate) use rapier2d as rapier;
 /// change between minor versions. Use the high-level vibe-physics types
 /// when possible.
 pub mod advanced {
-    //! Direct access to Rapier physics engine types.
 
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub use rapier2d;
     #[cfg(feature = "3d")]
     pub use rapier3d;

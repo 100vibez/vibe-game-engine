@@ -3,17 +3,17 @@
 use bevy_ecs::prelude::*;
 use std::collections::HashMap;
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
 #[cfg(feature = "3d")]
 use glam::Vec3;
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use rapier2d::prelude::*;
 #[cfg(feature = "3d")]
 use rapier3d::prelude::*;
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use crate::convert::convert2d::*;
 #[cfg(feature = "3d")]
 use crate::convert::convert3d::{vec3_to_na, vec3_to_point};
@@ -117,7 +117,7 @@ impl PhysicsWorld {
     }
 
     /// Casts a ray and returns the first hit.
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub fn ray_cast(
         &self,
         origin: Vec2,
@@ -184,7 +184,7 @@ impl PhysicsWorld {
     }
 
     /// Finds all entities at a given point.
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub fn point_intersections(&self, point: Vec2) -> Vec<Entity> {
         let point = vec2_to_point(point);
         let mut entities = Vec::new();
@@ -222,7 +222,7 @@ impl PhysicsWorld {
 }
 
 /// Result of a ray cast query.
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 #[derive(Debug, Clone)]
 pub struct RayHit {
     /// The entity that was hit.

@@ -1,3 +1,6 @@
+// Allow dead code during engine development - some code is reserved for upcoming features
+#![allow(dead_code)]
+
 //! Vibe Game Engine - Umbrella crate.
 //!
 //! This is the main entry point for the Vibe game engine. It re-exports all

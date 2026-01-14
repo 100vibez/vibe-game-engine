@@ -15,6 +15,3 @@ pub use config::RenderPipelineConfigResource;
 pub use overlay::DebugOverlay;
 pub use setup::setup_renderer;
 pub use state::RenderState;
-
-// Re-export extraction utilities for internal use
-pub(crate) use extraction::{extract_scene_data, CameraData, ExtractedSceneData};

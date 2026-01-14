@@ -52,7 +52,7 @@ impl RenderContext {
     ///     Ok(())
     /// }
     /// ```
-    /// Creates a new render context from an Arc<Window>.
+    /// Creates a new render context from an `Arc<Window>`.
     pub async fn new_from_arc(window: Arc<Window>) -> Result<Self, RenderError> {
         Self::new(&window).await
     }

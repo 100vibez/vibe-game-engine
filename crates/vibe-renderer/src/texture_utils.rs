@@ -99,7 +99,7 @@ pub fn create_solid_color_texture(
 /// Creates a default 1x1 normal map texture representing a flat surface.
 ///
 /// The color (128, 128, 255) in tangent-space normal mapping represents a
-/// normal pointing straight up (0, 0, 1) after the conversion from [0,1] to [-1,1]:
+/// normal pointing straight up (0, 0, 1) after the conversion from \[0,1\] to \[-1,1\]:
 /// - R: 128/255 * 2 - 1 = ~0 (X component)
 /// - G: 128/255 * 2 - 1 = ~0 (Y component)
 /// - B: 255/255 * 2 - 1 = 1 (Z component, pointing up)

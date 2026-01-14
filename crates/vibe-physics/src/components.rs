@@ -3,7 +3,7 @@
 use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
 #[cfg(feature = "3d")]
 use glam::Vec3;
@@ -31,7 +31,7 @@ pub enum RigidBodyType {
 // 2D Components
 // =============================================================================
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 mod dim2 {
     use super::*;
 
@@ -476,6 +476,7 @@ mod dim3 {
 
     /// 3D axis locking.
     #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[allow(clippy::struct_excessive_bools)]
     pub struct LockedAxes {
         /// Lock X translation.
         pub translation_x: bool,
@@ -570,8 +571,8 @@ pub struct CollisionGroups {
 impl Default for CollisionGroups {
     fn default() -> Self {
         Self {
-            memberships: 0xFFFFFFFF,
-            filters: 0xFFFFFFFF,
+            memberships: 0xFFFF_FFFF,
+            filters: 0xFFFF_FFFF,
         }
     }
 }
@@ -602,7 +603,8 @@ pub enum Ccd {
 pub struct Sensor;
 
 // Re-export dimension-specific types
-#[cfg(feature = "2d")]
+// When both features are enabled, prefer 3d (since it's the default)
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 pub use dim2::*;
 #[cfg(feature = "3d")]
 pub use dim3::*;

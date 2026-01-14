@@ -630,10 +630,10 @@ impl ThumbnailCache {
         let path_str = canonical.to_string_lossy();
 
         // Simple FNV-1a hash
-        let mut hash: u64 = 0xcbf29ce484222325;
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         for byte in path_str.as_bytes() {
             hash ^= *byte as u64;
-            hash = hash.wrapping_mul(0x100000001b3);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
         }
 
         Some(format!("{:016x}", hash))
@@ -941,7 +941,7 @@ mod tests {
         assert_eq!(hash1, hash2);
 
         // Different paths should produce different hashes (with high probability)
-        let hash3 = ThumbnailCache::compute_path_hash(Path::new("/tmp/other.png"));
+        let _hash3 = ThumbnailCache::compute_path_hash(Path::new("/tmp/other.png"));
         // Note: We can't assert hash1 != hash3 because hash1/hash3 might be None
         // if canonicalize fails (paths don't exist)
     }

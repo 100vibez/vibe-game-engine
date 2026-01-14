@@ -1,7 +1,7 @@
 //! Conversion utilities between glam and nalgebra/rapier types.
 
 // 2D conversions
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 pub mod convert2d {
     use glam::Vec2;
     use rapier2d::math::{Isometry, Real, Rotation};
@@ -128,14 +128,14 @@ pub mod convert3d {
 }
 
 // Re-export the appropriate module based on feature
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 pub use convert2d::*;
 #[cfg(feature = "3d")]
 pub use convert3d::*;
 
 #[cfg(test)]
 mod tests {
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     mod tests_2d {
         use crate::convert::convert2d::*;
         use glam::Vec2;
