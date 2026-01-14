@@ -297,7 +297,7 @@ impl Default for FxaaParams {
 ///
 /// # Bind Group Layout
 ///
-/// - Group 0, Binding 0: Input texture (`texture_2d`<f32>)
+/// - Group 0, Binding 0: Input texture (`texture_2d<f32>`)
 /// - Group 0, Binding 1: Input sampler (linear filtering)
 /// - Group 0, Binding 2: FXAA params uniform buffer
 ///

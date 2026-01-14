@@ -10,10 +10,13 @@ Development coordination documents for the Vibe Game Engine project.
 
 | Area | Status | Details |
 |------|--------|---------|
-| Rendering | Complete | [status/rendering.md](status/rendering.md) |
-| Assets | Complete | [status/assets.md](status/assets.md) |
-| Editor | Complete | [status/editor.md](status/editor.md) |
-| UI Framework | Complete | [status/ui.md](status/ui.md) |
+| Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
+| Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
+| Editor | ✅ Complete | [status/editor.md](status/editor.md) |
+| UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
+| Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
+
+**Latest:** Renderer Phase 2 overhaul complete - pipeline builder, debug visualizations, HiZ fix. See [status/rendering.md](status/rendering.md).
 
 ---
 
@@ -21,12 +24,35 @@ Development coordination documents for the Vibe Game Engine project.
 
 ```
 devlog/
-├── status/         # Current capabilities (4 files)
-├── roadmap/        # Future plans (3 files)
-├── research/       # Exploratory work (12 files)
-├── archive/        # Completed work (16 files)
-├── testing/        # Test procedures (2 files)
-└── code-health.md  # Code quality metrics
+├── README.md           # This file
+│
+├── status/             # Current state (what IS)
+│   ├── rendering.md    # Rendering capabilities
+│   ├── assets.md       # Asset pack system
+│   ├── editor.md       # Editor features
+│   ├── ui.md           # UI framework widgets
+│   ├── ui-docking.md   # Docking system status
+│   └── code-health.md  # Code quality metrics
+│
+├── roadmap/            # Future plans (what WILL BE)
+│   ├── rendering.md    # AAA rendering phases
+│   ├── editor.md       # Editor features planned
+│   └── engine.md       # Engine features planned
+│
+├── archive/            # Completed work (what WAS)
+│   ├── foundation.md   # Core engine setup
+│   ├── physics.md      # Rapier integration
+│   ├── pbr.md          # PBR implementation
+│   └── ...             # Other completed work
+│
+├── testing/            # Manual test procedures
+│   ├── manual-project-assets.md  # Project/asset integration tests
+│   └── quick-checklist.md        # Quick verification checklist
+│
+└── research/           # Ideas & analysis
+    ├── antialiasing.md
+    ├── taa-research.md
+    └── ...
 ```
 
 ### status/

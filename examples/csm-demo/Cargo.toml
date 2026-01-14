@@ -1,0 +1,11 @@
+[package]
+name = "csm-demo"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Cascaded Shadow Maps demonstration for Vibe engine"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+env_logger = "0.11"
+log = "0.4"

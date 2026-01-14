@@ -22,7 +22,7 @@ impl WindowHandle {
         }
     }
 
-    /// Creates a new `WindowHandle` from an Arc<Window>.
+    /// Creates a new `WindowHandle` from an `Arc<Window>`.
     #[must_use]
     pub fn new_from_arc(window: Arc<Window>) -> Self {
         Self { window }

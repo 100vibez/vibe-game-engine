@@ -1,0 +1,436 @@
+//! Tonemap Pass for HDR to SDR conversion.
+//!
+//! The `TonemapPass` converts high dynamic range (HDR) rendered images to
+//! low dynamic range (LDR) for display. It applies exposure, gamma correction,
+//! and a tonemapping curve to compress the HDR values into displayable range.
+//!
+//! # Supported Operators
+//!
+//! - **Reinhard**: Simple global operator
+//! - **Reinhard Extended**: Configurable white point
+//! - **ACES Filmic**: Industry-standard cinematic curve (default)
+//! - **Uncharted 2**: Filmic curve for games
+//! - **Linear**: Passthrough for debugging
+//!
+//! # Usage
+//!
+//! ```ignore
+//! use vibe_renderer::pass::TonemapPass;
+//! use vibe_renderer::settings::Tonemapping;
+//!
+//! let tonemap_pass = TonemapPass::new(&device, &queue, surface_format);
+//! manager.add_pass(tonemap_pass);
+//! ```
+//!
+//! # Inputs
+//!
+//! - `hdr_color`: HDR color buffer from main rendering
+//! - `bloom_texture`: Bloom texture from `BloomPass` (optional, adds glow)
+//!
+//! # Outputs
+//!
+//! - Writes directly to the surface view for final display
+
+use std::sync::Arc;
+
+use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
+
+use crate::settings::{RenderSettings, Tonemapping};
+use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
+
+use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+
+/// Tonemap pass for HDR to SDR conversion.
+///
+/// This pass applies tonemapping to convert HDR rendered content to
+/// displayable LDR values. It combines the HDR scene with bloom and
+/// applies exposure, gamma correction, and a tonemapping curve.
+///
+/// # Outputs
+///
+/// - Writes directly to the surface view for final display
+pub struct TonemapPass {
+    /// Whether tonemapping is enabled.
+    enabled: bool,
+    /// The tonemapping pipeline.
+    pipeline: ToneMappingPipeline,
+    /// Uniform buffer for tonemapping parameters.
+    uniform_buffer: Buffer,
+    /// Current tonemapping uniform data.
+    uniform: ToneMappingUniform,
+    /// Current tonemapping mode.
+    mode: Tonemapping,
+    /// Current exposure value.
+    exposure: f32,
+    /// Current gamma value.
+    gamma: f32,
+    /// Current bloom intensity.
+    bloom_intensity: f32,
+    /// Output texture format.
+    output_format: TextureFormat,
+    /// Fallback black texture for when bloom is not available.
+    fallback_bloom_texture: Option<wgpu::Texture>,
+    /// Fallback black texture view.
+    fallback_bloom_view: Option<Arc<TextureView>>,
+    /// Current width.
+    width: u32,
+    /// Current height.
+    height: u32,
+}
+
+impl TonemapPass {
+    /// Creates a new tonemap pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue (needed to initialize fallback texture)
+    /// * `output_format` - The texture format of the output
+    #[must_use]
+    pub fn new(device: &Device, queue: &Queue, output_format: TextureFormat) -> Self {
+        let pipeline = ToneMappingPipeline::new(device, output_format);
+        let uniform = ToneMappingUniform::default_aces();
+        let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
+
+        // Create fallback black texture for when bloom is not available
+        let (fallback_bloom_texture, fallback_bloom_view) =
+            Self::create_fallback_bloom_texture(device, queue);
+
+        Self {
+            enabled: true,
+            pipeline,
+            uniform_buffer,
+            uniform,
+            mode: Tonemapping::None, // Use LINEAR for LDR content
+            exposure: 1.0,
+            gamma: 2.2,
+            bloom_intensity: 1.0,
+            output_format,
+            fallback_bloom_texture: Some(fallback_bloom_texture),
+            fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
+            width: 0,
+            height: 0,
+        }
+    }
+
+    /// Creates a new tonemap pass with initial dimensions.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue (needed to initialize fallback texture)
+    /// * `output_format` - The texture format of the output
+    /// * `width` - Initial render target width
+    /// * `height` - Initial render target height
+    #[must_use]
+    pub fn with_size(
+        device: &Device,
+        queue: &Queue,
+        output_format: TextureFormat,
+        width: u32,
+        height: u32,
+    ) -> Self {
+        let mut pass = Self::new(device, queue, output_format);
+        pass.width = width;
+        pass.height = height;
+        pass
+    }
+
+    /// Creates a fallback 1x1 black texture for when bloom is not available.
+    ///
+    /// The texture is properly initialized to black (all zeros) to avoid
+    /// undefined behavior when sampling uninitialized GPU memory.
+    fn create_fallback_bloom_texture(
+        device: &Device,
+        queue: &Queue,
+    ) -> (wgpu::Texture, TextureView) {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Fallback Bloom Texture"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            // Need COPY_DST to write initial data
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+
+        // Initialize to black (all zeros) - Rgba16Float is 8 bytes per pixel (4 * 2 bytes)
+        let black_data: [u8; 8] = [0; 8];
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &black_data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(8), // 1 pixel * 8 bytes
+                rows_per_image: Some(1),
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        (texture, view)
+    }
+
+    /// Converts settings enum to pipeline mode.
+    fn convert_mode(mode: Tonemapping) -> ToneMappingMode {
+        match mode {
+            Tonemapping::None => ToneMappingMode::Linear,
+            Tonemapping::Reinhard => ToneMappingMode::Reinhard,
+            Tonemapping::ACES | Tonemapping::AgX => ToneMappingMode::ACES,
+            Tonemapping::Filmic => ToneMappingMode::Uncharted2,
+        }
+    }
+
+    /// Sets whether tonemapping is enabled.
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    /// Sets the tonemapping mode.
+    pub fn set_mode(&mut self, mode: Tonemapping) {
+        self.mode = mode;
+        let pipeline_mode = Self::convert_mode(mode);
+        self.uniform.set_mode(pipeline_mode);
+    }
+
+    /// Sets the exposure value.
+    ///
+    /// # Arguments
+    ///
+    /// * `exposure` - Exposure multiplier (typically 0.1 to 10.0)
+    pub fn set_exposure(&mut self, exposure: f32) {
+        self.exposure = exposure;
+        self.uniform.set_exposure(exposure);
+    }
+
+    /// Sets the gamma correction value.
+    ///
+    /// # Arguments
+    ///
+    /// * `gamma` - Gamma value (typically 2.2 for sRGB displays)
+    pub fn set_gamma(&mut self, gamma: f32) {
+        self.gamma = gamma;
+        self.uniform.set_gamma(gamma);
+    }
+
+    /// Sets the bloom intensity.
+    ///
+    /// # Arguments
+    ///
+    /// * `intensity` - Bloom effect multiplier (0.0 to 2.0)
+    pub fn set_bloom_intensity(&mut self, intensity: f32) {
+        self.bloom_intensity = intensity;
+        self.uniform.set_bloom_intensity(intensity);
+    }
+
+    /// Returns the current exposure value.
+    #[must_use]
+    pub fn exposure(&self) -> f32 {
+        self.exposure
+    }
+
+    /// Returns the current gamma value.
+    #[must_use]
+    pub fn gamma(&self) -> f32 {
+        self.gamma
+    }
+
+    /// Returns the current bloom intensity.
+    #[must_use]
+    pub fn bloom_intensity(&self) -> f32 {
+        self.bloom_intensity
+    }
+
+    /// Returns the current tonemapping mode.
+    #[must_use]
+    pub fn mode(&self) -> Tonemapping {
+        self.mode
+    }
+
+    /// Returns a reference to the underlying pipeline.
+    #[must_use]
+    pub fn pipeline(&self) -> &ToneMappingPipeline {
+        &self.pipeline
+    }
+
+    /// Returns a reference to the uniform buffer.
+    #[must_use]
+    pub fn uniform_buffer(&self) -> &Buffer {
+        &self.uniform_buffer
+    }
+
+    /// Updates the uniform buffer with current settings.
+    pub fn update_uniform_buffer(&self, queue: &wgpu::Queue) {
+        ToneMappingPipeline::update_uniform_buffer(queue, &self.uniform_buffer, &self.uniform);
+    }
+}
+
+impl Node for TonemapPass {
+    fn name(&self) -> &str {
+        "tonemap"
+    }
+
+    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+        if !self.enabled {
+            return Ok(());
+        }
+
+        // Get the HDR color view
+        let hdr_view = resources
+            .hdr_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
+
+        // Get the bloom texture - use fallback if not available
+        // IMPORTANT: When using fallback, we must disable bloom because the
+        // fallback texture contains uninitialized (garbage) data!
+        let (bloom_arc, using_fallback) = match resources.get_texture(resources::BLOOM_TEXTURE) {
+            Some(arc) => (arc, false),
+            None => (
+                self.fallback_bloom_view
+                    .clone()
+                    .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?,
+                true,
+            ),
+        };
+        let bloom_view: &TextureView = &bloom_arc;
+
+        // Output directly to the surface view
+        let output_view = resources
+            .surface_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
+
+        // Update uniform buffer - disable bloom if using fallback texture
+        let mut uniform = self.uniform;
+        if using_fallback {
+            uniform.set_bloom_intensity(0.0);
+        }
+        ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
+
+        // Create bind group
+        let bind_group =
+            self.pipeline
+                .create_bind_group(ctx.device, hdr_view, bloom_view, &self.uniform_buffer);
+
+        // Render tonemapping directly to surface
+        self.pipeline.render(ctx.encoder, &bind_group, output_view);
+
+        Ok(())
+    }
+
+    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+        let pp = &settings.post_processing;
+        self.enabled = pp.enabled;
+        self.set_mode(pp.tonemapping);
+        self.set_bloom_intensity(pp.bloom.intensity);
+
+        // Apply color grading exposure if enabled
+        if pp.color_grading.enabled {
+            self.set_exposure(2.0_f32.powf(pp.color_grading.exposure));
+        } else {
+            self.set_exposure(1.0);
+        }
+    }
+
+    fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {
+        self.width = width;
+        self.height = height;
+    }
+
+    fn inputs(&self) -> Vec<&'static str> {
+        vec![resources::HDR_COLOR, resources::BLOOM_TEXTURE]
+    }
+
+    fn outputs(&self) -> Vec<&'static str> {
+        // Outputs directly to surface, not to an intermediate texture
+        Vec::new()
+    }
+
+    fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+}
+
+impl std::fmt::Debug for TonemapPass {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TonemapPass")
+            .field("enabled", &self.enabled)
+            .field("mode", &self.mode)
+            .field("exposure", &self.exposure)
+            .field("gamma", &self.gamma)
+            .field("bloom_intensity", &self.bloom_intensity)
+            .field("output_format", &self.output_format)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_resource_constants() {
+        // Verify resource constants have expected values
+        assert_eq!(
+            resources::HDR_COLOR,
+            "hdr_color",
+            "HDR color resource should be named correctly"
+        );
+        assert_eq!(
+            resources::BLOOM_TEXTURE,
+            "bloom_texture",
+            "Bloom texture resource should be named correctly"
+        );
+    }
+
+    #[test]
+    fn test_mode_conversion() {
+        assert!(matches!(
+            TonemapPass::convert_mode(Tonemapping::ACES),
+            ToneMappingMode::ACES
+        ));
+        assert!(matches!(
+            TonemapPass::convert_mode(Tonemapping::Reinhard),
+            ToneMappingMode::Reinhard
+        ));
+        assert!(matches!(
+            TonemapPass::convert_mode(Tonemapping::None),
+            ToneMappingMode::Linear
+        ));
+        assert!(matches!(
+            TonemapPass::convert_mode(Tonemapping::Filmic),
+            ToneMappingMode::Uncharted2
+        ));
+    }
+
+    #[test]
+    fn test_uniform_updates() {
+        // Test that uniform values are set correctly
+        let uniform = ToneMappingUniform::new(ToneMappingMode::ACES)
+            .with_exposure(2.0)
+            .with_gamma(2.4)
+            .with_bloom_intensity(0.5);
+
+        assert!((uniform.exposure - 2.0).abs() < 0.001);
+        assert!((uniform.gamma - 2.4).abs() < 0.001);
+        assert!((uniform.bloom_intensity - 0.5).abs() < 0.001);
+    }
+}

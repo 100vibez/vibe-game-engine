@@ -29,6 +29,7 @@
 //!     &device,
 //!     surface_format,
 //!     Some(wgpu::TextureFormat::Depth32Float),
+//!     true,
 //! );
 //!
 //! // Create bind groups for rendering
@@ -43,6 +44,14 @@ mod indirect;
 mod uniforms;
 
 // Re-export public types from submodules
+pub use bindings::{
+    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group,
+    create_fog_bind_group_layout, create_ibl_bind_group, create_ibl_bind_group_layout,
+    create_lighting_bind_group, create_lighting_bind_group_layout,
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    create_model_bind_group, create_model_bind_group_layout, create_shadow_bind_group,
+    create_shadow_bind_group_layout,
+};
 pub use forward::{PbrPipeline, PBR_FORWARD_SHADER};
 pub use indirect::{IndirectDrawCommand, PbrIndirectPipeline, PBR_INDIRECT_SHADER};
 pub use uniforms::{CameraUniformPbr, ModelUniformPbr, ShadowDataUniform};

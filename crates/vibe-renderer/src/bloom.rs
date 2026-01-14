@@ -37,6 +37,8 @@
 //! - [Call of Duty: Advanced Warfare - Next Generation Post-Processing](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/)
 //! - [LearnOpenGL: Bloom](https://learnopengl.com/Advanced-Lighting/Bloom)
 
+use std::sync::Arc;
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, Texture,
@@ -184,8 +186,8 @@ pub struct BloomPipeline {
     sampler: Sampler,
     /// Intermediate textures at each mip level.
     mip_textures: Vec<Texture>,
-    /// Texture views for each mip level.
-    mip_views: Vec<TextureView>,
+    /// Texture views for each mip level (wrapped in Arc for sharing with PassResources).
+    mip_views: Vec<Arc<TextureView>>,
     /// Bind groups for downsample passes.
     downsample_bind_groups: Vec<BindGroup>,
     /// Bind groups for upsample passes.
@@ -431,7 +433,7 @@ impl BloomPipeline {
                 view_formats: &[],
             });
 
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+            let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
 
             self.mip_textures.push(texture);
             self.mip_views.push(view);
@@ -671,6 +673,18 @@ impl BloomPipeline {
     #[must_use]
     pub fn result_view(&self) -> &TextureView {
         &self.mip_views[0]
+    }
+
+    /// Returns the bloom result texture view as an Arc for sharing with PassResources.
+    ///
+    /// This method is used by BloomPass to register its output with PassResources
+    /// so that TonemapPass can consume it.
+    ///
+    /// # Returns
+    ///
+    /// An Arc-wrapped reference to the bloom result texture view.
+    pub fn result_view_arc(&self) -> Arc<TextureView> {
+        Arc::clone(&self.mip_views[0])
     }
 
     /// Returns the current bloom settings.

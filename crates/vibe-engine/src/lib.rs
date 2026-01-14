@@ -1,3 +1,6 @@
+// Allow dead code during engine development - some code is reserved for upcoming features
+#![allow(dead_code)]
+
 //! Vibe Game Engine - Umbrella crate.
 //!
 //! This is the main entry point for the Vibe game engine. It re-exports all
@@ -41,8 +44,11 @@ pub mod math;
 mod convenience;
 pub use convenience::DefaultPlugins;
 
-// Auto-render system for scene-driven games
-pub mod auto_render;
+// Render system using render graph pipeline
+pub mod render;
+
+// Re-export commonly used render types
+pub use render::{setup_renderer, DebugOverlay, RenderState};
 
 // Game builder for scene-driven development
 mod game;
@@ -79,6 +85,14 @@ pub mod prelude {
         Camera, Material, Mesh, MeshHandle, MeshSource, PrimitiveType, Projection, RenderPlugin,
         RenderWorld, Renderable, TextureHandle,
     };
+
+    // ===== RENDER SETTINGS =====
+    pub use crate::render::RenderPipelineConfigResource;
+    pub use crate::renderer::settings::{
+        AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
+        VsyncMode,
+    };
+    pub use crate::renderer::RenderPipelineConfig;
 
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
@@ -167,6 +181,13 @@ pub mod advanced {
 
     /// Camera uniform for shader binding.
     pub use crate::renderer::CameraUniform;
+
+    /// Detailed render settings for fine-grained control.
+    pub mod render_settings {
+        pub use crate::renderer::csm::CsmConfig;
+        pub use crate::renderer::settings::*;
+        pub use crate::renderer::ssr::SsrSettings;
+    }
 }
 
 /// Version information for the entire engine.

@@ -262,7 +262,7 @@ mod tests {
 
     #[test]
     fn test_color_hex() {
-        let color = Color::hex(0xFF0000FF);
+        let color = Color::hex(0xFF00_00FF);
         assert_eq!(color.r, 1.0);
         assert_eq!(color.g, 0.0);
         assert_eq!(color.b, 0.0);

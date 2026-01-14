@@ -30,7 +30,7 @@ pub mod texture_formats {
     /// `Rg16Float` is fine here since we don't need storage binding for motion vectors.
     pub const MOTION: TextureFormat = TextureFormat::Rg16Float;
 
-    /// Moments texture format (E[Y], E[Y^2] for variance tracking).
+    /// Moments texture format (E\[Y\], E\[Y^2\] for variance tracking).
     /// Uses `Rgba16Float` for guaranteed storage texture compatibility.
     /// Stores moments in .xy channels, .zw unused.
     pub const MOMENTS: TextureFormat = TextureFormat::Rgba16Float;

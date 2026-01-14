@@ -21,12 +21,41 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wgpu::{Buffer, CommandEncoder, Device, Queue, TextureView};
+use thiserror::Error;
+use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureView};
 
 use super::compiler::CompiledGraph;
-use super::graph::{ComputePassExecutionContext, PassNode, RenderPassExecutionContext};
+use super::graph::{
+    ComputePassExecutionContext, PassNode, RenderPassExecutionContext, TextureResource,
+};
 use super::handle::{BufferHandle, TextureHandle};
 use super::resource::ResourceRegistry;
+
+/// Imported resources supplied at execution time.
+#[derive(Debug)]
+pub struct GraphImports<'a> {
+    pub textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
+    pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
+}
+
+impl<'a> GraphImports<'a> {
+    #[must_use]
+    pub fn new(
+        textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
+        buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
+    ) -> Self {
+        Self { textures, buffers }
+    }
+}
+
+/// Errors that can occur while executing a compiled graph.
+#[derive(Debug, Error)]
+pub enum GraphExecuteError {
+    #[error("missing imported texture: {name} ({handle:?})")]
+    MissingImportedTexture { handle: TextureHandle, name: String },
+    #[error("missing imported buffer: {name} ({handle:?})")]
+    MissingImportedBuffer { handle: BufferHandle, name: String },
+}
 
 impl CompiledGraph {
     /// Executes the compiled render graph.
@@ -46,7 +75,14 @@ impl CompiledGraph {
     /// compiled.execute(&device, &queue);
     /// ```
     pub fn execute(&self, device: &Device, queue: &Queue) {
-        self.execute_with_pool(device, queue, &mut ResourcePool::new());
+        let mut pool = ResourcePool::new();
+        let empty_textures = HashMap::new();
+        let empty_buffers = HashMap::new();
+        let imports = GraphImports::new(&empty_textures, &empty_buffers);
+
+        if let Err(err) = self.execute_with_pool_and_imports(device, queue, &mut pool, &imports) {
+            log::error!("Render graph execution failed: {}", err);
+        }
     }
 
     /// Executes the compiled render graph with a reusable resource pool.
@@ -70,74 +106,13 @@ impl CompiledGraph {
     /// compiled.execute_with_pool(&device, &queue, &mut pool);
     /// ```
     pub fn execute_with_pool(&self, device: &Device, queue: &Queue, pool: &mut ResourcePool) {
-        if self.passes.is_empty() {
-            return;
+        let empty_textures = HashMap::new();
+        let empty_buffers = HashMap::new();
+        let imports = GraphImports::new(&empty_textures, &empty_buffers);
+
+        if let Err(err) = self.execute_with_pool_and_imports(device, queue, pool, &imports) {
+            log::error!("Render graph execution failed: {}", err);
         }
-
-        // Build resource maps
-        let mut texture_views: HashMap<TextureHandle, Arc<TextureView>> = HashMap::new();
-        let mut buffers: HashMap<BufferHandle, Arc<Buffer>> = HashMap::new();
-
-        // Add imported resources
-        for (&handle, imported) in &self.imported_textures {
-            texture_views.insert(handle, imported.view.clone());
-        }
-        for (&handle, imported) in &self.imported_buffers {
-            buffers.insert(handle, imported.buffer.clone());
-        }
-
-        // Allocate transient resources from pool
-        for (&handle, transient) in &self.transient_textures {
-            let view =
-                pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
-            texture_views.insert(handle, view);
-        }
-        for (&handle, transient) in &self.transient_buffers {
-            let buffer = pool.acquire_buffer(device, &transient.desc);
-            buffers.insert(handle, buffer);
-        }
-
-        // Create command encoder
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Render Graph Encoder"),
-        });
-
-        // Execute passes in order
-        for &pass_idx in &self.execution_order {
-            let pass = &self.passes[pass_idx];
-
-            match pass {
-                PassNode::Render(render_node) => {
-                    if let Some(callback) = &render_node.callback {
-                        let mut ctx = RenderPassExecutionContext {
-                            device,
-                            queue,
-                            encoder: &mut encoder,
-                            textures: &texture_views,
-                            buffers: &buffers,
-                            pass_desc: &render_node.desc,
-                        };
-                        callback(&mut ctx);
-                    }
-                }
-                PassNode::Compute(compute_node) => {
-                    if let Some(callback) = &compute_node.callback {
-                        let mut ctx = ComputePassExecutionContext {
-                            device,
-                            queue,
-                            encoder: &mut encoder,
-                            textures: &texture_views,
-                            buffers: &buffers,
-                            pass_desc: &compute_node.desc,
-                        };
-                        callback(&mut ctx);
-                    }
-                }
-            }
-        }
-
-        // Submit commands
-        queue.submit(std::iter::once(encoder.finish()));
     }
 
     /// Executes the compiled graph with a provided command encoder.
@@ -175,34 +150,154 @@ impl CompiledGraph {
         encoder: &mut CommandEncoder,
         pool: &mut ResourcePool,
     ) {
+        let empty_textures = HashMap::new();
+        let empty_buffers = HashMap::new();
+        let imports = GraphImports::new(&empty_textures, &empty_buffers);
+
+        if let Err(err) = self.execute_into_with_imports(device, queue, encoder, pool, &imports) {
+            log::error!("Render graph execution failed: {}", err);
+        }
+    }
+
+    /// Executes the compiled graph with execution-time imports.
+    pub fn execute_with_imports(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        imports: &GraphImports<'_>,
+    ) -> Result<(), GraphExecuteError> {
+        self.execute_with_pool_and_imports(device, queue, &mut ResourcePool::new(), imports)
+    }
+
+    /// Executes the compiled graph with a resource pool and execution-time imports.
+    pub fn execute_with_pool_and_imports(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        pool: &mut ResourcePool,
+        imports: &GraphImports<'_>,
+    ) -> Result<(), GraphExecuteError> {
         if self.passes.is_empty() {
-            return;
+            return Ok(());
         }
 
-        // Build resource maps
-        let mut texture_views: HashMap<TextureHandle, Arc<TextureView>> = HashMap::new();
+        let (textures, buffers) = self.build_resource_maps(device, pool, imports)?;
+
+        // Create command encoder
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Render Graph Encoder"),
+        });
+
+        self.execute_passes(device, queue, &mut encoder, &textures, &buffers);
+
+        // Submit commands
+        queue.submit(std::iter::once(encoder.finish()));
+        Ok(())
+    }
+
+    /// Executes the compiled graph into a provided command encoder with imports.
+    pub fn execute_into_with_imports(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        pool: &mut ResourcePool,
+        imports: &GraphImports<'_>,
+    ) -> Result<(), GraphExecuteError> {
+        if self.passes.is_empty() {
+            return Ok(());
+        }
+
+        let (textures, buffers) = self.build_resource_maps(device, pool, imports)?;
+        self.execute_passes(device, queue, encoder, &textures, &buffers);
+        Ok(())
+    }
+
+    fn build_resource_maps(
+        &self,
+        device: &Device,
+        pool: &mut ResourcePool,
+        imports: &GraphImports<'_>,
+    ) -> Result<
+        (
+            HashMap<TextureHandle, TextureResource>,
+            HashMap<BufferHandle, Arc<Buffer>>,
+        ),
+        GraphExecuteError,
+    > {
+        let mut textures: HashMap<TextureHandle, TextureResource> = HashMap::new();
         let mut buffers: HashMap<BufferHandle, Arc<Buffer>> = HashMap::new();
 
-        // Add imported resources
+        // Add imported resources (execution-time imports override stored imports).
         for (&handle, imported) in &self.imported_textures {
-            texture_views.insert(handle, imported.view.clone());
-        }
-        for (&handle, imported) in &self.imported_buffers {
-            buffers.insert(handle, imported.buffer.clone());
+            if let Some(view) = imports.textures.get(&handle) {
+                textures.insert(
+                    handle,
+                    TextureResource {
+                        texture: None,
+                        view: view.clone(),
+                    },
+                );
+                continue;
+            }
+
+            if let Some(view) = imported.view.as_ref() {
+                textures.insert(
+                    handle,
+                    TextureResource {
+                        texture: None,
+                        view: view.clone(),
+                    },
+                );
+                continue;
+            }
+
+            return Err(GraphExecuteError::MissingImportedTexture {
+                handle,
+                name: imported.name.to_string(),
+            });
         }
 
-        // Allocate transient resources from pool
-        for (&handle, transient) in &self.transient_textures {
-            let view =
-                pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
-            texture_views.insert(handle, view);
+        for (&handle, imported) in &self.imported_buffers {
+            if let Some(buffer) = imports.buffers.get(&handle) {
+                buffers.insert(handle, buffer.clone());
+                continue;
+            }
+
+            if let Some(buffer) = imported.buffer.as_ref() {
+                buffers.insert(handle, buffer.clone());
+                continue;
+            }
+
+            return Err(GraphExecuteError::MissingImportedBuffer {
+                handle,
+                name: imported.name.to_string(),
+            });
         }
+
+        // Allocate transient resources from pool.
+        for (&handle, transient) in &self.transient_textures {
+            let resource =
+                pool.acquire_texture(device, &transient.desc, &self.resource_lifetimes, handle);
+            textures.insert(handle, resource);
+        }
+
         for (&handle, transient) in &self.transient_buffers {
             let buffer = pool.acquire_buffer(device, &transient.desc);
             buffers.insert(handle, buffer);
         }
 
-        // Execute passes in order
+        Ok((textures, buffers))
+    }
+
+    fn execute_passes(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        textures: &HashMap<TextureHandle, TextureResource>,
+        buffers: &HashMap<BufferHandle, Arc<Buffer>>,
+    ) {
         for &pass_idx in &self.execution_order {
             let pass = &self.passes[pass_idx];
 
@@ -213,8 +308,8 @@ impl CompiledGraph {
                             device,
                             queue,
                             encoder,
-                            textures: &texture_views,
-                            buffers: &buffers,
+                            textures,
+                            buffers,
                             pass_desc: &render_node.desc,
                         };
                         callback(&mut ctx);
@@ -226,8 +321,8 @@ impl CompiledGraph {
                             device,
                             queue,
                             encoder,
-                            textures: &texture_views,
-                            buffers: &buffers,
+                            textures,
+                            buffers,
                             pass_desc: &compute_node.desc,
                         };
                         callback(&mut ctx);
@@ -259,15 +354,37 @@ impl CompiledGraph {
         }
 
         // Build resource maps
-        let mut texture_views: HashMap<TextureHandle, Arc<TextureView>> = HashMap::new();
+        let mut textures: HashMap<TextureHandle, TextureResource> = HashMap::new();
         let mut buffers: HashMap<BufferHandle, Arc<Buffer>> = HashMap::new();
 
         // Add imported resources
         for (&handle, imported) in &self.imported_textures {
-            texture_views.insert(handle, imported.view.clone());
+            let Some(view) = imported.view.as_ref() else {
+                log::error!(
+                    "Render graph execute_with_registry missing imported texture: {} ({:?})",
+                    imported.name,
+                    handle
+                );
+                return;
+            };
+            textures.insert(
+                handle,
+                TextureResource {
+                    texture: None,
+                    view: view.clone(),
+                },
+            );
         }
         for (&handle, imported) in &self.imported_buffers {
-            buffers.insert(handle, imported.buffer.clone());
+            let Some(buffer) = imported.buffer.as_ref() else {
+                log::error!(
+                    "Render graph execute_with_registry missing imported buffer: {} ({:?})",
+                    imported.name,
+                    handle
+                );
+                return;
+            };
+            buffers.insert(handle, buffer.clone());
         }
 
         // Create transient resources using registry
@@ -276,9 +393,15 @@ impl CompiledGraph {
             // Create a new texture and view wrapped in Arc
             // Note: This is a simplification; in practice, we'd integrate
             // more tightly with the registry's view management
-            let texture = device.create_texture(&transient.desc.to_wgpu());
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            texture_views.insert(handle, Arc::new(view));
+            let texture = Arc::new(device.create_texture(&transient.desc.to_wgpu()));
+            let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
+            textures.insert(
+                handle,
+                TextureResource {
+                    texture: Some(texture),
+                    view,
+                },
+            );
         }
         for (&handle, transient) in &self.transient_buffers {
             let buffer = device.create_buffer(&transient.desc.to_wgpu());
@@ -301,7 +424,7 @@ impl CompiledGraph {
                             device,
                             queue,
                             encoder: &mut encoder,
-                            textures: &texture_views,
+                            textures: &textures,
                             buffers: &buffers,
                             pass_desc: &render_node.desc,
                         };
@@ -314,7 +437,7 @@ impl CompiledGraph {
                             device,
                             queue,
                             encoder: &mut encoder,
-                            textures: &texture_views,
+                            textures: &textures,
                             buffers: &buffers,
                             pass_desc: &compute_node.desc,
                         };
@@ -326,6 +449,132 @@ impl CompiledGraph {
 
         // Submit commands
         queue.submit(std::iter::once(encoder.finish()));
+    }
+}
+
+/// Wrapper that executes a compiled render graph with a persistent resource pool.
+///
+/// This keeps transient resources alive across frames and handles pool recycling
+/// after each execution. It is the recommended way to run a compiled graph in
+/// a real-time render loop.
+#[derive(Debug)]
+pub struct GraphExecutor {
+    compiled: CompiledGraph,
+    pool: ResourcePool,
+    frame_index: u64,
+}
+
+impl GraphExecutor {
+    /// Creates a new graph executor with a fresh resource pool.
+    #[must_use]
+    pub fn new(compiled: CompiledGraph) -> Self {
+        Self {
+            compiled,
+            pool: ResourcePool::new(),
+            frame_index: 0,
+        }
+    }
+
+    /// Returns the compiled graph.
+    #[must_use]
+    pub fn compiled(&self) -> &CompiledGraph {
+        &self.compiled
+    }
+
+    /// Replaces the compiled graph and clears pooled resources.
+    pub fn replace_graph(&mut self, compiled: CompiledGraph) {
+        self.compiled = compiled;
+        self.pool.clear();
+        self.frame_index = 0;
+    }
+
+    /// Returns the number of passes in the compiled graph.
+    #[must_use]
+    pub fn pass_count(&self) -> usize {
+        self.compiled.pass_count()
+    }
+
+    /// Returns true when the graph has passes to execute.
+    #[must_use]
+    pub fn should_execute(&self) -> bool {
+        self.compiled.pass_count() > 0
+    }
+
+    /// Executes the compiled graph and recycles pooled resources.
+    pub fn execute(&mut self, device: &Device, queue: &Queue) {
+        if !self.should_execute() {
+            return;
+        }
+
+        let empty_textures = HashMap::new();
+        let empty_buffers = HashMap::new();
+        let imports = GraphImports::new(&empty_textures, &empty_buffers);
+
+        if let Err(err) =
+            self.compiled
+                .execute_with_pool_and_imports(device, queue, &mut self.pool, &imports)
+        {
+            log::error!("Render graph execution failed: {}", err);
+        }
+        self.pool.recycle();
+        self.frame_index = self.frame_index.wrapping_add(1);
+    }
+
+    /// Executes the compiled graph into an external command encoder.
+    pub fn execute_into(&mut self, device: &Device, queue: &Queue, encoder: &mut CommandEncoder) {
+        if !self.should_execute() {
+            return;
+        }
+
+        let empty_textures = HashMap::new();
+        let empty_buffers = HashMap::new();
+        let imports = GraphImports::new(&empty_textures, &empty_buffers);
+
+        if let Err(err) = self.compiled.execute_into_with_imports(
+            device,
+            queue,
+            encoder,
+            &mut self.pool,
+            &imports,
+        ) {
+            log::error!("Render graph execution failed: {}", err);
+        }
+        self.pool.recycle();
+        self.frame_index = self.frame_index.wrapping_add(1);
+    }
+
+    /// Executes the compiled graph with execution-time imports.
+    pub fn execute_with_imports(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        imports: &GraphImports<'_>,
+    ) -> Result<(), GraphExecuteError> {
+        if !self.should_execute() {
+            return Ok(());
+        }
+
+        self.compiled
+            .execute_with_pool_and_imports(device, queue, &mut self.pool, imports)?;
+        self.pool.recycle();
+        self.frame_index = self.frame_index.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Returns the current frame index for the executor.
+    #[must_use]
+    pub fn frame_index(&self) -> u64 {
+        self.frame_index
+    }
+
+    /// Clears all pooled resources.
+    pub fn clear_pool(&mut self) {
+        self.pool.clear();
+    }
+
+    /// Trims pooled resources to the specified limits.
+    pub fn trim_pool(&mut self, max_textures: usize, max_buffers: usize) {
+        self.pool.trim(max_textures, max_buffers);
     }
 }
 
@@ -373,7 +622,7 @@ pub struct ResourcePool {
 #[derive(Debug)]
 pub struct PooledTexture {
     /// The GPU texture.
-    pub texture: wgpu::Texture,
+    pub texture: Arc<Texture>,
     /// The texture view.
     pub view: Arc<TextureView>,
     /// Texture format.
@@ -419,29 +668,31 @@ impl ResourcePool {
     /// * `handle` - The texture handle (for lifetime lookup)
     ///
     /// # Returns
-    ///
-    /// An Arc-wrapped texture view.
+    /// A texture resource with view and optional texture handle.
     pub fn acquire_texture(
         &mut self,
         device: &Device,
         desc: &super::resource::TextureDesc<'_>,
         _lifetimes: &super::compiler::ResourceLifetimes,
         _handle: TextureHandle,
-    ) -> Arc<TextureView> {
+    ) -> TextureResource {
         // Try to find a compatible texture in the pool
         if let Some(index) = self.find_compatible_texture(desc) {
             let pooled = self.available_textures.swap_remove(index);
-            let view = pooled.view.clone();
+            let resource = TextureResource {
+                texture: Some(pooled.texture.clone()),
+                view: pooled.view.clone(),
+            };
             self.in_use_textures.push(pooled);
-            return view;
+            return resource;
         }
 
         // Create a new texture
-        let texture = device.create_texture(&desc.to_wgpu());
+        let texture = Arc::new(device.create_texture(&desc.to_wgpu()));
         let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
 
         self.in_use_textures.push(PooledTexture {
-            texture,
+            texture: texture.clone(),
             view: view.clone(),
             format: desc.format,
             width: desc.width,
@@ -450,7 +701,10 @@ impl ResourcePool {
             sample_count: desc.sample_count,
         });
 
-        view
+        TextureResource {
+            texture: Some(texture),
+            view,
+        }
     }
 
     /// Acquires a buffer from the pool or creates a new one.
@@ -585,6 +839,7 @@ impl ResourcePool {
 mod tests {
     use super::*;
     use crate::graph::resource::{BufferDesc, TextureDesc};
+    use crate::graph::{RenderGraph, RenderPassBuilder};
 
     #[test]
     fn test_resource_pool_new() {
@@ -660,5 +915,29 @@ mod tests {
 
         // Larger buffer can be used for smaller allocation
         assert!(desc3.size >= desc1.size);
+    }
+
+    #[test]
+    fn graph_executor_tracks_pass_count() {
+        let mut graph = RenderGraph::new();
+        graph.add_render_pass_no_callback(RenderPassBuilder::new("Empty").build());
+        let compiled = graph.compile().expect("graph compiles");
+
+        let executor = GraphExecutor::new(compiled);
+        assert_eq!(executor.pass_count(), 1);
+        assert!(executor.should_execute());
+    }
+
+    #[test]
+    fn graph_executor_reset_clears_pool_and_frame_index() {
+        let graph = RenderGraph::new();
+        let compiled = graph.compile().expect("graph compiles");
+
+        let mut executor = GraphExecutor::new(compiled);
+        executor.replace_graph(RenderGraph::new().compile().expect("graph compiles"));
+
+        assert_eq!(executor.frame_index(), 0);
+        assert_eq!(executor.pass_count(), 0);
+        assert!(!executor.should_execute());
     }
 }

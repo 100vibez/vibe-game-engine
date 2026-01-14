@@ -71,7 +71,7 @@ fn sample_ao(uv: vec2<f32>) -> f32 {
 
 /// Sample depth at UV coordinates.
 fn sample_depth(uv: vec2<f32>) -> f32 {
-    return textureSampleLevel(depth_texture, point_sampler, uv, 0.0);
+    return textureSample(depth_texture, point_sampler, uv);
 }
 
 /// Gaussian weight function for blur.

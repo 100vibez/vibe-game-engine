@@ -3,7 +3,7 @@
 use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
 #[cfg(feature = "3d")]
 use glam::Vec3;
@@ -27,7 +27,7 @@ impl Default for PhysicsTimestep {
 #[derive(Resource, Debug, Clone, Serialize, Deserialize)]
 pub struct PhysicsConfig {
     /// Gravity vector.
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub gravity: Vec2,
     #[cfg(feature = "3d")]
     pub gravity: Vec3,
@@ -45,7 +45,7 @@ pub struct PhysicsConfig {
 impl Default for PhysicsConfig {
     fn default() -> Self {
         Self {
-            #[cfg(feature = "2d")]
+            #[cfg(all(feature = "2d", not(feature = "3d")))]
             gravity: Vec2::new(0.0, -9.81),
             #[cfg(feature = "3d")]
             gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -64,7 +64,8 @@ impl PhysicsConfig {
     }
 
     /// Sets the gravity vector.
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[must_use]
     pub fn with_gravity(mut self, gravity: Vec2) -> Self {
         self.gravity = gravity;
         self
@@ -109,7 +110,7 @@ mod tests {
     #[test]
     fn test_default_config() {
         let config = PhysicsConfig::default();
-        #[cfg(feature = "2d")]
+        #[cfg(all(feature = "2d", not(feature = "3d")))]
         assert_eq!(config.gravity, Vec2::new(0.0, -9.81));
         #[cfg(feature = "3d")]
         assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));

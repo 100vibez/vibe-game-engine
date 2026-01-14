@@ -172,6 +172,7 @@ impl Keyboard {
 
 /// Conversion from winit's `KeyCode` to our `KeyCode`.
 impl From<winit::keyboard::KeyCode> for KeyCode {
+    #[allow(clippy::match_same_arms)]
     fn from(key: winit::keyboard::KeyCode) -> Self {
         match key {
             // Letters

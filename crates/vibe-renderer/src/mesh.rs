@@ -346,29 +346,37 @@ impl MeshData {
     }
 }
 
-/// GPU-side mesh with vertex and index buffers
+/// GPU-side mesh with vertex and index buffers.
+///
+/// Buffers are wrapped in `Arc` to allow efficient sharing with draw calls
+/// without copying the underlying GPU buffers.
 pub struct GpuMesh {
-    pub vertex_buffer: wgpu::Buffer,
-    pub index_buffer: wgpu::Buffer,
+    pub vertex_buffer: std::sync::Arc<wgpu::Buffer>,
+    pub index_buffer: std::sync::Arc<wgpu::Buffer>,
     pub num_indices: u32,
 }
 
 impl GpuMesh {
     #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
+        use std::sync::Arc;
         use wgpu::util::DeviceExt;
 
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Vertex Buffer"),
-            contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
+        let vertex_buffer = Arc::new(device.create_buffer_init(
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("Vertex Buffer"),
+                contents: bytemuck::cast_slice(&data.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            },
+        ));
 
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Index Buffer"),
-            contents: bytemuck::cast_slice(&data.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let index_buffer = Arc::new(
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Index Buffer"),
+                contents: bytemuck::cast_slice(&data.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
+        );
 
         Self {
             vertex_buffer,

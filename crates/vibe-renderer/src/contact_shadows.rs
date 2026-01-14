@@ -168,7 +168,7 @@ impl ContactShadowSettings {
 /// - Total size: 48 bytes
 /// - Alignment: 4 bytes (f32 alignment)
 ///
-/// WGSL struct has vec3<f32> padding which, combined with the enabled u32,
+/// WGSL struct has `vec3<f32>` padding which, combined with the enabled u32,
 /// requires the struct to be 48 bytes total to match alignment.
 ///
 /// ```text

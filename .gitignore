@@ -60,3 +60,7 @@ temp/
 
 # Auto Claude data directory
 .auto-claude/
+
+# Debug captures
+captures/
+screenshots/

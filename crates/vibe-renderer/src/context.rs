@@ -52,7 +52,7 @@ impl RenderContext {
     ///     Ok(())
     /// }
     /// ```
-    /// Creates a new render context from an Arc<Window>.
+    /// Creates a new render context from an `Arc<Window>`.
     pub async fn new_from_arc(window: Arc<Window>) -> Result<Self, RenderError> {
         Self::new(&window).await
     }
@@ -119,7 +119,7 @@ impl RenderContext {
 
         // Configure the surface
         let surface_config = SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             format: surface_format,
             width: size.width,
             height: size.height,

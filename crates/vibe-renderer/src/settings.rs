@@ -26,6 +26,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::contact_shadows::ContactShadowSettings;
+use crate::csm::CsmConfig;
+use crate::ssr::SsrSettings;
 
 /// Overall quality preset for render settings.
 ///
@@ -117,12 +119,12 @@ pub enum VsyncMode {
 /// Tonemapping operator for HDR to SDR conversion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum Tonemapping {
-    /// No tonemapping (clamp only).
+    /// No tonemapping (clamp only). Best for LDR content.
+    #[default]
     None,
     /// Reinhard tonemapping.
     Reinhard,
-    /// ACES filmic tonemapping (industry standard).
-    #[default]
+    /// ACES filmic tonemapping (industry standard). Best for HDR content.
     ACES,
     /// Filmic tonemapping with shoulder and toe.
     Filmic,
@@ -163,6 +165,8 @@ pub struct ShadowSettings {
     pub normal_bias: f32,
     /// Contact shadow settings for fine shadow detail.
     pub contact_shadows: ContactShadowSettings,
+    /// Cascaded shadow map configuration.
+    pub csm: CsmConfig,
 }
 
 impl Default for ShadowSettings {
@@ -177,6 +181,7 @@ impl Default for ShadowSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::default(),
+            csm: CsmConfig::medium(),
         }
     }
 }
@@ -230,9 +235,13 @@ impl Default for BloomSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            intensity: 0.5,
+            // Low intensity to avoid overwhelming the scene
+            intensity: 0.04,
+            // Higher threshold ensures only truly bright pixels bloom (HDR values > 1.0)
             threshold: 1.0,
-            soft_knee: 0.5,
+            // Zero knee = hard threshold, no soft transition
+            // This ensures pixels below threshold contribute NOTHING to bloom
+            soft_knee: 0.0,
             blur_passes: 5,
         }
     }
@@ -337,7 +346,7 @@ impl Default for PostProcessSettings {
             hdr: true,
             bloom: BloomSettings::default(),
             ambient_occlusion: AOSettings::default(),
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -384,10 +393,8 @@ pub struct EffectSettings {
     pub decal_quality: QualityLevel,
     /// Enable volumetric effects (fog, god rays).
     pub volumetrics_enabled: bool,
-    /// Screen-space reflections enabled.
-    pub ssr_enabled: bool,
-    /// SSR quality level (if enabled).
-    pub ssr_quality: QualityLevel,
+    /// Screen-space reflections configuration.
+    pub ssr: SsrSettings,
     /// Motion blur enabled.
     pub motion_blur_enabled: bool,
     /// Motion blur sample count.
@@ -403,8 +410,7 @@ impl Default for EffectSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::Medium,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -432,8 +438,12 @@ pub enum DebugVisualization {
     AmbientOcclusion,
     /// Visualize depth buffer.
     Depth,
+    /// Visualize HiZ pyramid mip 0 (override via `debug_hiz_mip`).
+    HiZ,
     /// Visualize shadow cascades.
     ShadowCascades,
+    /// Visualize shadow atlas depth.
+    ShadowAtlas,
     /// Visualize light clusters (Forward+).
     LightClusters,
     /// Visualize light count per cluster.
@@ -485,6 +495,8 @@ pub struct RenderSettings {
 
     /// Debug visualization mode. `None` for normal rendering.
     pub debug_mode: Option<DebugVisualization>,
+    /// HiZ debug mip level to display when `debug_mode` is `HiZ`.
+    pub debug_hiz_mip: u32,
 }
 
 impl Default for RenderSettings {
@@ -501,6 +513,7 @@ impl Default for RenderSettings {
             target_framerate: None,
             vsync: VsyncMode::On,
             debug_mode: None,
+            debug_hiz_mip: 0,
         }
     }
 }
@@ -581,6 +594,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Low),
+            csm: CsmConfig::low(),
         };
 
         // Lighting: minimal
@@ -633,8 +647,7 @@ impl RenderSettings {
             particle_density: 0.5,
             decal_quality: QualityLevel::Low,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Low,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 4,
             dof_enabled: false,
@@ -657,6 +670,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Medium),
+            csm: CsmConfig::medium(),
         };
 
         // Lighting: balanced
@@ -675,9 +689,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.4,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 4,
             },
             ambient_occlusion: AOSettings {
@@ -688,7 +702,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -713,8 +727,7 @@ impl RenderSettings {
             particle_density: 0.75,
             decal_quality: QualityLevel::Medium,
             volumetrics_enabled: false,
-            ssr_enabled: false,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::disabled(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -737,6 +750,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::High),
+            csm: CsmConfig::high(),
         };
 
         // Lighting: high quality
@@ -755,9 +769,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.5,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 5,
             },
             ambient_occlusion: AOSettings {
@@ -768,7 +782,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -793,8 +807,7 @@ impl RenderSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::High,
             volumetrics_enabled: true,
-            ssr_enabled: true,
-            ssr_quality: QualityLevel::Medium,
+            ssr: SsrSettings::medium(),
             motion_blur_enabled: false,
             motion_blur_samples: 8,
             dof_enabled: false,
@@ -817,6 +830,7 @@ impl RenderSettings {
             bias: 0.005,
             normal_bias: 0.02,
             contact_shadows: ContactShadowSettings::from_quality(QualityLevel::Ultra),
+            csm: CsmConfig::ultra(),
         };
 
         // Lighting: maximum quality
@@ -835,9 +849,9 @@ impl RenderSettings {
             hdr: true,
             bloom: BloomSettings {
                 enabled: true,
-                intensity: 0.5,
+                intensity: 0.04,
                 threshold: 1.0,
-                soft_knee: 0.5,
+                soft_knee: 0.0, // Hard threshold to avoid bloom on non-HDR content
                 blur_passes: 6,
             },
             ambient_occlusion: AOSettings {
@@ -848,7 +862,7 @@ impl RenderSettings {
                 intensity: 1.0,
                 power: 2.0,
             },
-            tonemapping: Tonemapping::ACES,
+            tonemapping: Tonemapping::None,
             color_grading: ColorGradingSettings::default(),
             vignette_intensity: 0.0,
             chromatic_aberration: 0.0,
@@ -873,8 +887,7 @@ impl RenderSettings {
             particle_density: 1.0,
             decal_quality: QualityLevel::Ultra,
             volumetrics_enabled: true,
-            ssr_enabled: true,
-            ssr_quality: QualityLevel::High,
+            ssr: SsrSettings::high(),
             motion_blur_enabled: true,
             motion_blur_samples: 16,
             dof_enabled: true,

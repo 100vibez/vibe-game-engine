@@ -1,3 +1,6 @@
+// Allow dead code during renderer development - some fields are reserved for upcoming features
+#![allow(dead_code)]
+
 //! WebGPU-based 3D rendering for Vibe.
 //!
 //! This crate provides rendering capabilities including:
@@ -20,27 +23,35 @@
 //! - [`RenderContext`] - Direct wgpu state access
 
 // Module declarations
+mod blit;
 mod bloom;
 mod brdf_lut;
 mod camera;
 pub mod contact_shadows;
 mod context;
+pub mod csm;
 pub mod culling;
+pub mod depth_prepass;
 mod error;
 pub mod fog;
 mod fxaa;
 pub mod graph;
 mod hdr_target;
+pub mod ibl;
 mod irradiance;
 mod light;
 mod light_uniform;
+pub mod pass;
 mod pbr;
 mod pipeline;
+mod pipeline_builder;
+mod pipeline_config;
 mod plugin;
 mod prefilter;
 mod render_world;
 pub mod scene;
 mod ssao;
+pub mod ssr;
 mod taa;
 mod tonemapping;
 
@@ -90,12 +101,22 @@ pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LE
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
+pub use ibl::IblManager;
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
     ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
+pub use pipeline_builder::{
+    CompiledPipeline, ForwardPlusBuilder, PipelineBuildError, PipelineBuilder, PipelineResources,
+    RenderWorldData,
+};
+pub use pipeline_config::{
+    ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings, QualityTier,
+    RenderPipelineConfig, TemporalSettings,
+};
 pub use prefilter::{
     PrefilterMap, DEFAULT_PREFILTER_MIP_LEVELS, DEFAULT_PREFILTER_SAMPLE_COUNT,
     DEFAULT_PREFILTER_SIZE,
@@ -106,6 +127,7 @@ pub use texture_utils::{
 };
 
 // HDR and post-processing exports
+pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use post_process::{PostProcessPipeline, PostProcessSettings};
 pub use tonemapping::{
@@ -141,6 +163,17 @@ pub use taa::{
     TAA_SHADER,
 };
 
+// Depth prepass and HiZ exports
+pub use depth_prepass::{
+    HizParams, HizPyramid, HizPyramidPipeline, HIZ_FORMAT, HIZ_WORKGROUP_SIZE,
+};
+
+// Cascaded Shadow Maps exports
+pub use csm::{
+    CascadeData, CascadeSplits, CsmConfig, CsmParams, CsmUniform, DEFAULT_CASCADE_DISTANCES,
+    DEFAULT_CASCADE_RESOLUTION, DEFAULT_CSM_ATLAS_SIZE, MAX_CASCADES,
+};
+
 // SSAO exports
 pub use ssao::{
     generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
@@ -161,6 +194,20 @@ pub use culling::{
     CullUniforms, CullingConfig, DrawIndexedIndirect, Frustum, FrustumPlane, FrustumPlaneIndex,
     GpuCullingPipeline, MeshDescriptor, ObjectData, DEFAULT_MAX_MESHES, DEFAULT_MAX_OBJECTS,
     GPU_CULL_SHADER, WORKGROUP_SIZE,
+};
+
+// Screen-Space Reflections exports
+pub use ssr::{
+    SsrCameraParams, SsrParams, SsrPipeline, SsrResolvePipeline, SsrSettings,
+    DEFAULT_SSR_MAX_DISTANCE, DEFAULT_SSR_MAX_STEPS, DEFAULT_SSR_REFINEMENT_STEPS,
+    DEFAULT_SSR_THICKNESS, SSR_WORKGROUP_SIZE,
+};
+
+// Render Pass exports (Node-based architecture)
+pub use pass::{
+    resources, AAMode, AAPass, BloomPass, DepthPrepass, DrawCall, Node, NodeContext, NodeError,
+    NodeId, OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
+    TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 
 /// Version information for the renderer crate.

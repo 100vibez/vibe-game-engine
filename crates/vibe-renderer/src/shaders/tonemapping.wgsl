@@ -196,27 +196,11 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 // Fragment Shader
 // ============================================================================
 
-/// Fragment shader that samples HDR texture and applies tone mapping.
+/// Fragment shader - pure passthrough, no processing.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Sample HDR texture
-    var hdr = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
-
-    // Sample bloom texture and add to HDR
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
-    hdr = hdr + bloom * params.bloom_intensity;
-
-    // Apply exposure
-    hdr = hdr * params.exposure;
-
-    // Apply tone mapping
-    let ldr = apply_tonemapping(hdr, params.mode, params.white_point);
-
-    // Note: No manual gamma correction here!
-    // The output format (Bgra8UnormSrgb) automatically converts linear to sRGB.
-    // Applying gamma here would result in double gamma correction.
-
-    return vec4<f32>(ldr, 1.0);
+    let color = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
+    return vec4<f32>(color, 1.0);
 }
 
 // ============================================================================

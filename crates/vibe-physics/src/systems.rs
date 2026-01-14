@@ -1,8 +1,11 @@
 //! Physics systems.
 
+// Bevy ECS system functions take ownership of their parameters by design
+#![allow(clippy::needless_pass_by_value)]
+
 use bevy_ecs::prelude::*;
 
-#[cfg(feature = "2d")]
+#[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
 #[cfg(feature = "3d")]
 use glam::Vec3;
@@ -27,7 +30,7 @@ pub fn sync_new_bodies(
             continue;
         }
 
-        #[cfg(feature = "2d")]
+        #[cfg(all(feature = "2d", not(feature = "3d")))]
         {
             use rapier2d::prelude::*;
 
@@ -111,7 +114,7 @@ pub fn sync_new_colliders(
         // Get the body handle if it exists
         let body_handle = world.entity_to_body.get(&entity).copied();
 
-        #[cfg(feature = "2d")]
+        #[cfg(all(feature = "2d", not(feature = "3d")))]
         {
             use crate::components::ColliderShape;
             use rapier2d::prelude::*;
@@ -291,7 +294,7 @@ pub fn apply_forces(
         .map(|(e, f)| {
             (
                 e,
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 (f.force, f.torque),
                 #[cfg(feature = "3d")]
                 (f.force, f.torque),
@@ -303,7 +306,7 @@ pub fn apply_forces(
     for (entity, force_data) in forces {
         if let Some(handle) = world.entity_to_body.get(&entity).copied() {
             if let Some(body) = world.bodies.get_mut(handle) {
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
                     use rapier2d::prelude::*;
                     let (force, torque) = force_data;
@@ -327,7 +330,7 @@ pub fn apply_forces(
         .map(|(e, i)| {
             (
                 e,
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 (i.impulse, i.torque_impulse),
                 #[cfg(feature = "3d")]
                 (i.impulse, i.torque_impulse),
@@ -337,7 +340,7 @@ pub fn apply_forces(
 
     // Apply one-shot impulses
     for (entity, impulse_data) in &impulses {
-        #[cfg(feature = "2d")]
+        #[cfg(all(feature = "2d", not(feature = "3d")))]
         let has_impulse = impulse_data.0 != Vec2::ZERO || impulse_data.1 != 0.0;
         #[cfg(feature = "3d")]
         let has_impulse = impulse_data.0 != Vec3::ZERO || impulse_data.1 != Vec3::ZERO;
@@ -348,7 +351,7 @@ pub fn apply_forces(
 
         if let Some(handle) = world.entity_to_body.get(entity).copied() {
             if let Some(body) = world.bodies.get_mut(handle) {
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
                     use rapier2d::prelude::*;
                     let (impulse, torque_impulse) = *impulse_data;
@@ -373,7 +376,7 @@ pub fn apply_forces(
     for (entity, mut impulse) in &mut impulse_query {
         // Check if this entity was in our impulses list
         if impulses.iter().any(|(e, _)| *e == entity) {
-            #[cfg(feature = "2d")]
+            #[cfg(all(feature = "2d", not(feature = "3d")))]
             {
                 impulse.impulse = Vec2::ZERO;
                 impulse.torque_impulse = 0.0;
@@ -397,7 +400,7 @@ pub fn physics_step(config: Res<PhysicsConfig>, mut world: ResMut<PhysicsWorld>)
     world.integration_parameters.dt = config.dt();
     world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
 
-    #[cfg(feature = "2d")]
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
     {
         use rapier2d::prelude::*;
 
@@ -486,7 +489,7 @@ pub fn sync_transforms_to_ecs(
                 let pos = body.translation();
                 let rot = body.rotation();
 
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
                     transform.position.x = pos.x;
                     transform.position.y = pos.y;
@@ -516,7 +519,7 @@ pub fn sync_velocities_from_rapier(
                 let linvel = body.linvel();
                 let angvel = body.angvel();
 
-                #[cfg(feature = "2d")]
+                #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
                     velocity.linear = Vec2::new(linvel.x, linvel.y);
                     velocity.angular = angvel;

@@ -26,6 +26,7 @@ Timeline of major development milestones for Vibe Game Engine.
 - **DialogManager** - Dialog lifecycle management, event routing, stack support for nested dialogs
 - **Dropdown Widget** - Selection widget with expandable options list, keyboard navigation (Up/Down/Enter)
 - **Create Project Dialog** - Editor dialog with text inputs for project name and location
+- **Renderer Overhaul (Phase 2)** - Render graph pipeline builder, modular pass system with resource declarations, debug visualization passes (depth/HiZ/overdraw/shadow cascades), HiZ pyramid generation fix (per-mip uniform buffers), improved CSM/PBR integration, frame capture system, and runtime configuration hooks
 
 ### In Progress
 

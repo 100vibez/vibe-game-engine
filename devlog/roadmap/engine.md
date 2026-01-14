@@ -33,7 +33,7 @@ Completed January 2026. See [post-processing.md](../archive/post-processing.md).
 
 ### Future Rendering
 
-See [rendering.md](rendering.md) for comprehensive AAA rendering roadmap including:
+See [render-engine.md](render-engine.md) for the comprehensive rendering roadmap including:
 - TAA (Temporal Anti-Aliasing)
 - SSR (Screen-Space Reflections)
 - Volumetric Lighting

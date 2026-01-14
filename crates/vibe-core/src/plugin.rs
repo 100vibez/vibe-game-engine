@@ -20,7 +20,7 @@ use crate::App;
 ///         // Add systems, resources, etc.
 ///     }
 ///
-///     fn name(&self) -> &str {
+///     fn name(&self) -> &'static str {
 ///         "MyPlugin"
 ///     }
 /// }
@@ -60,7 +60,7 @@ mod tests {
                 app.insert_resource(TestResource(42));
             }
 
-            fn name(&self) -> &str {
+            fn name(&self) -> &'static str {
                 "TestPlugin"
             }
         }

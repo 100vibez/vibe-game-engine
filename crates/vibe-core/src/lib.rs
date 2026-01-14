@@ -16,18 +16,16 @@
 //! ```no_run
 //! use vibe_core::{App, CorePlugin, WindowConfig};
 //!
-//! fn main() {
-//!     let mut app = App::new();
-//!     app.add_plugin(CorePlugin)
-//!        .insert_resource(WindowConfig {
-//!            title: "My Game".to_string(),
-//!            width: 1920,
-//!            height: 1080,
-//!            resizable: true,
-//!            vsync: true,
-//!        });
-//!     app.run();
-//! }
+//! let mut app = App::new();
+//! app.add_plugin(CorePlugin)
+//!    .insert_resource(WindowConfig {
+//!        title: "My Game".to_string(),
+//!        width: 1920,
+//!        height: 1080,
+//!        resizable: true,
+//!        vsync: true,
+//!    });
+//! app.run();
 //! ```
 
 // Module declarations

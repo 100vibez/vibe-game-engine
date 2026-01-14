@@ -11,6 +11,7 @@ use bevy_ecs::prelude::*;
 ///
 /// This ensures that child entities move with their parents and maintain their
 /// relative positions, rotations, and scales.
+#[allow(clippy::needless_pass_by_value)]
 pub fn propagate_transforms(
     // Root entities (no parent)
     root_query: Query<(Entity, &Transform, Option<&Children>), Without<Parent>>,

@@ -1,0 +1,864 @@
+//! Render graph pipeline builder interfaces.
+//!
+//! The pipeline builder translates a validated configuration into a render graph
+//! definition and compiles it into an executable graph.
+
+use thiserror::Error;
+
+use crate::depth_prepass::{HizPyramidPipeline, HIZ_FORMAT};
+use crate::graph::{
+    BufferDesc, CompiledGraph, ComputePassBuilder, DepthAttachmentDesc, RenderGraph,
+    RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
+};
+use crate::pass::{
+    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, HizDebugPass, Node, NodeContext,
+    NodeError, OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass,
+    SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass, HDR_FORMAT,
+};
+use crate::pipeline_config::{ConfigError, RenderPipelineConfig};
+use crate::settings::AntiAliasingMode;
+use crate::settings::{BloomSettings, ShadowSettings};
+use crate::ssao::SsaoSettings;
+use crate::ssr::SsrSettings;
+use std::sync::{Arc, Mutex, OnceLock};
+use wgpu::TextureUsages;
+
+/// Minimal extracted render data required by pipeline builders.
+///
+/// This is a placeholder to keep builder interfaces stable while the
+/// render world extraction is migrated to a dedicated render world.
+#[derive(Debug, Clone)]
+pub struct RenderWorldData {
+    pub frame_index: u64,
+    pub target_size: (u32, u32),
+    pub surface_format: wgpu::TextureFormat,
+}
+
+impl Default for RenderWorldData {
+    fn default() -> Self {
+        Self {
+            frame_index: 0,
+            target_size: (0, 0),
+            surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        }
+    }
+}
+
+/// Compiled pipeline output from a builder.
+pub struct CompiledPipeline {
+    pub graph: CompiledGraph,
+    pub resources: PipelineResources,
+    pub frame_resources: Arc<Mutex<PassResources>>,
+}
+
+/// Key resource handles produced by a pipeline build.
+#[derive(Debug, Clone)]
+pub struct PipelineResources {
+    pub output: TextureHandle,
+    pub hdr: TextureHandle,
+    pub depth: TextureHandle,
+    pub hiz_pyramid: Option<TextureHandle>,
+    pub motion_vectors: Option<TextureHandle>,
+    pub ldr_output: Option<TextureHandle>,
+    pub history: Vec<TextureHandle>,
+}
+
+/// Errors returned while building a render pipeline.
+#[derive(Debug, Error)]
+pub enum PipelineBuildError {
+    #[error("invalid pipeline config: {0}")]
+    InvalidConfig(#[from] ConfigError),
+    #[error("graph compilation failed: {0}")]
+    GraphCompileFailed(String),
+    #[error("pipeline builder not implemented")]
+    NotImplemented,
+    #[error("invalid target size {0}x{1}")]
+    InvalidTargetSize(u32, u32),
+}
+
+/// Builder interface for render pipelines.
+pub trait PipelineBuilder {
+    fn build(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        config: &RenderPipelineConfig,
+        world: &RenderWorldData,
+    ) -> Result<CompiledPipeline, PipelineBuildError>;
+}
+
+/// Forward+ pipeline builder skeleton.
+#[derive(Debug, Default)]
+pub struct ForwardPlusBuilder;
+
+impl PipelineBuilder for ForwardPlusBuilder {
+    fn build(
+        &self,
+        _device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        config: &RenderPipelineConfig,
+        world: &RenderWorldData,
+    ) -> Result<CompiledPipeline, PipelineBuildError> {
+        build_forward_plus_pipeline(config, world)
+    }
+}
+
+fn build_forward_plus_pipeline(
+    config: &RenderPipelineConfig,
+    world: &RenderWorldData,
+) -> Result<CompiledPipeline, PipelineBuildError> {
+    config.validate()?;
+
+    let (width, height) = world.target_size;
+    if width == 0 || height == 0 {
+        return Err(PipelineBuildError::InvalidTargetSize(width, height));
+    }
+
+    let scaled_width = ((width as f32) * config.output.scale).round().max(1.0) as u32;
+    let scaled_height = ((height as f32) * config.output.scale).round().max(1.0) as u32;
+
+    let mut graph = RenderGraph::new();
+    let surface_format = world.surface_format;
+    let depth_format = config.output.depth_format;
+
+    let output = graph.import_texture_placeholder("output");
+    let depth = graph.import_texture_placeholder("depth");
+    let hdr = graph.import_texture_placeholder("hdr");
+
+    let mut motion_vectors = None;
+    let mut ldr_output = None;
+    let mut history = Vec::new();
+
+    if config.temporal.enabled {
+        let motion_desc =
+            TextureDesc::new_2d(scaled_width, scaled_height, wgpu::TextureFormat::Rg16Float)
+                .with_label("motion_vectors")
+                .with_usage(
+                    wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::STORAGE_BINDING,
+                );
+        motion_vectors = Some(graph.create_texture("motion_vectors", motion_desc));
+
+        let history_usage = wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST;
+
+        for index in 0..config.temporal.history_length {
+            let name = format!("history_{index}");
+            let desc = TextureDesc::hdr_target(scaled_width, scaled_height)
+                .with_label("history")
+                .with_usage(history_usage);
+            history.push(graph.create_texture(name, desc));
+        }
+    }
+
+    let aa_mode = if config.features.taa {
+        AntiAliasingMode::TAA
+    } else if config.features.fxaa {
+        AntiAliasingMode::FXAA
+    } else {
+        AntiAliasingMode::Off
+    };
+    let fxaa_enabled = matches!(aa_mode, AntiAliasingMode::FXAA);
+    if fxaa_enabled {
+        let desc =
+            TextureDesc::new_2d(scaled_width, scaled_height, surface_format).with_label("ldr");
+        ldr_output = Some(graph.create_texture("ldr_output", desc));
+    }
+
+    let hiz_enabled = config.features.ssr
+        || config.features.ssao
+        || matches!(
+            std::env::var("VIBE_DEBUG_MODE")
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .as_str(),
+            "hiz"
+        );
+    let hiz_pyramid = if hiz_enabled {
+        let hiz_desc = TextureDesc::new_2d(scaled_width, scaled_height, HIZ_FORMAT)
+            .with_label("hiz_pyramid")
+            .with_usage(
+                TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::STORAGE_BINDING
+                    | TextureUsages::RENDER_ATTACHMENT
+                    | TextureUsages::COPY_DST
+                    | TextureUsages::COPY_SRC,
+            )
+            .with_mip_levels(hiz_mip_count(scaled_width, scaled_height));
+        Some(graph.create_texture("hiz_pyramid", hiz_desc))
+    } else {
+        None
+    };
+
+    let pipeline_resources = PipelineResources {
+        output,
+        hdr,
+        depth,
+        hiz_pyramid,
+        motion_vectors,
+        ldr_output,
+        history,
+    };
+
+    let frame_resources = Arc::new(Mutex::new(PassResources::new(scaled_width, scaled_height)));
+
+    let order_shadow = if config.features.shadows {
+        Some(graph.create_buffer("order_shadow", BufferDesc::uniform(4)))
+    } else {
+        None
+    };
+    let order_skybox = graph.create_buffer("order_skybox", BufferDesc::uniform(4));
+    let order_opaque = graph.create_buffer("order_opaque", BufferDesc::uniform(4));
+    let order_transparent = graph.create_buffer("order_transparent", BufferDesc::uniform(4));
+    let order_post = graph.create_buffer("order_post", BufferDesc::uniform(4));
+    let order_ssao = if config.features.ssao {
+        Some(graph.create_buffer("order_ssao", BufferDesc::uniform(4)))
+    } else {
+        None
+    };
+    let order_ssr = if config.features.ssr {
+        Some(graph.create_buffer("order_ssr", BufferDesc::uniform(4)))
+    } else {
+        None
+    };
+    let order_bloom = graph.create_buffer("order_bloom", BufferDesc::uniform(4));
+    let order_aa = graph.create_buffer("order_aa", BufferDesc::uniform(4));
+
+    if config.features.shadows {
+        let shadow_settings = ShadowSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        let shadow_node = Arc::new(Mutex::new(None::<ShadowPass>));
+        let shadow_builder = RenderPassBuilder::new("shadows").write_buffer(
+            order_shadow.expect("shadow order buffer should exist when shadows are enabled"),
+        );
+        let shadow_pass = shadow_builder.build();
+        graph.add_render_pass(
+            shadow_pass,
+            make_node_callback(
+                "shadows",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                shadow_node,
+                move |ctx| ShadowPass::new(ctx.device, &shadow_settings),
+            ),
+        );
+    }
+
+    let depth_prepass_node = Arc::new(Mutex::new(None::<DepthPrepass>));
+    let mut depth_prepass_builder = RenderPassBuilder::new("depth_prepass")
+        .set_depth_attachment_desc(DepthAttachmentDesc::clear(depth))
+        .write(depth)
+        .write_buffer(order_skybox);
+    if let Some(order_shadow) = order_shadow {
+        depth_prepass_builder = depth_prepass_builder.read_buffer(order_shadow);
+    }
+    let depth_prepass = depth_prepass_builder.build();
+    graph.add_render_pass(
+        depth_prepass,
+        make_node_callback(
+            "depth_prepass",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            depth_prepass_node,
+            move |ctx| {
+                DepthPrepass::new(
+                    ctx.device,
+                    scaled_width,
+                    scaled_height,
+                    hiz_enabled,
+                    depth_format,
+                )
+            },
+        ),
+    );
+
+    if let Some(hiz_handle) = pipeline_resources.hiz_pyramid {
+        let hiz_pipeline = Arc::new(Mutex::new(None::<HizPyramidPipeline>));
+        let hiz_pass = ComputePassBuilder::new("hiz_generate")
+            .read(depth)
+            .write(hiz_handle)
+            .build();
+        graph.add_compute_pass(hiz_pass, move |ctx| {
+            let mut pipeline_guard = hiz_pipeline
+                .lock()
+                .expect("graph hiz pipeline lock poisoned");
+            if pipeline_guard.is_none() {
+                *pipeline_guard = Some(HizPyramidPipeline::new(ctx.device));
+            }
+            let pipeline = pipeline_guard
+                .as_ref()
+                .expect("hiz pipeline should be initialized");
+
+            let Some(depth_resource) = ctx.get_texture_resource(depth) else {
+                log::warn!("Render graph pass 'hiz_generate' missing depth view");
+                return;
+            };
+            let depth_view = Arc::clone(&depth_resource.view);
+            let Some(hiz_resource) = ctx.get_texture_resource(hiz_handle) else {
+                log::warn!("Render graph pass 'hiz_generate' missing hiz resource");
+                return;
+            };
+            let Some(hiz_texture) = hiz_resource.texture.as_ref().map(Arc::clone) else {
+                log::warn!("Render graph pass 'hiz_generate' missing hiz texture handle");
+                return;
+            };
+
+            pipeline.generate_from_texture(
+                ctx.encoder,
+                ctx.device,
+                ctx.queue,
+                depth_view.as_ref(),
+                hiz_texture.as_ref(),
+                scaled_width,
+                scaled_height,
+            );
+        });
+    }
+
+    let skybox_node = Arc::new(Mutex::new(None::<SkyboxPass>));
+    let skybox_pass = RenderPassBuilder::new("skybox")
+        .add_color_attachment(hdr, None)
+        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
+        .write(hdr)
+        .read_buffer(order_skybox)
+        .write_buffer(order_opaque)
+        .build();
+    graph.add_render_pass(
+        skybox_pass,
+        make_node_callback(
+            "skybox",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            skybox_node,
+            move |ctx| SkyboxPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    let opaque_node = Arc::new(Mutex::new(None::<OpaquePass>));
+    let opaque_pass = RenderPassBuilder::new("opaque")
+        .add_color_attachment(hdr, None)
+        .set_depth_attachment_desc(DepthAttachmentDesc::load(depth))
+        .write_many([hdr, depth])
+        .read_buffer(order_opaque)
+        .write_buffer(order_transparent)
+        .build();
+    graph.add_render_pass(
+        opaque_pass,
+        make_node_callback(
+            "opaque",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            opaque_node,
+            move |ctx| OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    let transparent_node = Arc::new(Mutex::new(None::<TransparentPass>));
+    let transparent_pass = RenderPassBuilder::new("transparent")
+        .add_color_attachment(hdr, None)
+        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
+        .read(depth)
+        .write(hdr)
+        .read_buffer(order_transparent)
+        .write_buffer(order_post)
+        .build();
+    graph.add_render_pass(
+        transparent_pass,
+        make_node_callback(
+            "transparent",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            transparent_node,
+            move |ctx| TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    let mut post_order = order_post;
+    if config.features.ssao {
+        let ssao_settings = SsaoSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        let ssao_node = Arc::new(Mutex::new(None::<SsaoPass>));
+        let ssao_order = order_ssao.expect("SSAO order buffer should exist when enabled");
+        let ssao_pass = RenderPassBuilder::new("ssao")
+            .read(depth)
+            .read_buffer(post_order)
+            .write_buffer(ssao_order)
+            .build();
+        graph.add_render_pass(
+            ssao_pass,
+            make_node_callback(
+                "ssao",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                ssao_node,
+                move |ctx| {
+                    SsaoPass::new(
+                        ctx.device,
+                        ctx.queue,
+                        scaled_width,
+                        scaled_height,
+                        &ssao_settings,
+                    )
+                },
+            ),
+        );
+        post_order = ssao_order;
+    }
+
+    if config.features.ssr {
+        let ssr_settings = SsrSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
+        let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
+        let mut ssr_builder = RenderPassBuilder::new("ssr")
+            .read(hdr)
+            .read(depth)
+            .read_buffer(post_order)
+            .write_buffer(ssr_order);
+        if let Some(hiz_handle) = pipeline_resources.hiz_pyramid {
+            ssr_builder = ssr_builder.read(hiz_handle);
+        }
+        let ssr_pass = ssr_builder.build();
+        graph.add_render_pass(
+            ssr_pass,
+            make_node_callback(
+                "ssr",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                ssr_node,
+                move |ctx| SsrPass::new(ctx.device, scaled_width, scaled_height, &ssr_settings),
+            ),
+        );
+        post_order = ssr_order;
+    }
+
+    let bloom_dependency = if config.features.bloom {
+        let bloom_settings = BloomSettings::default();
+        let bloom_node = Arc::new(Mutex::new(None::<BloomPass>));
+        let bloom_tag = graph.create_texture("bloom_dependency", TextureDesc::hdr_target(1, 1));
+        let bloom_pass = RenderPassBuilder::new("bloom")
+            .read(hdr)
+            .read_buffer(post_order)
+            .write_buffer(order_bloom)
+            .write(bloom_tag)
+            .build();
+        graph.add_render_pass(
+            bloom_pass,
+            make_node_callback(
+                "bloom",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                bloom_node,
+                move |ctx| BloomPass::new(ctx.device, scaled_width, scaled_height, &bloom_settings),
+            ),
+        );
+        Some(bloom_tag)
+    } else {
+        None
+    };
+
+    let aa_node = Arc::new(Mutex::new(None::<AAPass>));
+    let mut aa_builder = RenderPassBuilder::new("aa");
+    if fxaa_enabled {
+        if let Some(ldr_output) = ldr_output {
+            aa_builder = aa_builder.read(ldr_output).write(output);
+        }
+        aa_builder = aa_builder.read_buffer(order_aa);
+    } else {
+        aa_builder = aa_builder.read(hdr).write_buffer(order_aa);
+        if config.features.bloom {
+            aa_builder = aa_builder.read_buffer(order_bloom);
+        } else {
+            aa_builder = aa_builder.read_buffer(post_order);
+        }
+    }
+    let aa_pass = aa_builder.build();
+    graph.add_render_pass(
+        aa_pass,
+        make_node_callback(
+            "aa",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            aa_node,
+            move |ctx| {
+                AAPass::new(
+                    ctx.device,
+                    ctx.queue,
+                    scaled_width,
+                    scaled_height,
+                    surface_format,
+                    aa_mode,
+                )
+            },
+        ),
+    );
+
+    let depth_debug_node = Arc::new(Mutex::new(None::<DepthDebugPass>));
+    let depth_debug_pass = RenderPassBuilder::new("depth_debug")
+        .add_color_attachment(hdr, Some([0.0, 0.0, 0.0, 1.0]))
+        .read(depth)
+        .build();
+    graph.add_render_pass(
+        depth_debug_pass,
+        make_node_callback(
+            "depth_debug",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            depth_debug_node,
+            move |ctx| DepthDebugPass::new(ctx.device, HDR_FORMAT),
+        ),
+    );
+
+    let hiz_debug_node = Arc::new(Mutex::new(None::<HizDebugPass>));
+    let mut hiz_debug_builder = RenderPassBuilder::new("hiz_debug")
+        .add_color_attachment(hdr, Some([0.0, 0.0, 0.0, 1.0]))
+        .read(hdr);
+    if let Some(hiz_handle) = pipeline_resources.hiz_pyramid {
+        hiz_debug_builder = hiz_debug_builder.read(hiz_handle);
+    }
+    let hiz_debug_pass = hiz_debug_builder.build();
+    graph.add_render_pass(
+        hiz_debug_pass,
+        make_node_callback(
+            "hiz_debug",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            hiz_debug_node,
+            move |ctx| HizDebugPass::new(ctx.device, HDR_FORMAT),
+        ),
+    );
+
+    let shadow_debug_node = Arc::new(Mutex::new(None::<ShadowDebugPass>));
+    let mut shadow_debug_builder = RenderPassBuilder::new("shadow_debug")
+        .add_color_attachment(hdr, Some([0.0, 0.0, 0.0, 1.0]))
+        .read(hdr)
+        .read(depth);
+    if let Some(order_shadow) = order_shadow {
+        shadow_debug_builder = shadow_debug_builder.read_buffer(order_shadow);
+    }
+    let shadow_debug_pass = shadow_debug_builder.build();
+    graph.add_render_pass(
+        shadow_debug_pass,
+        make_node_callback(
+            "shadow_debug",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            shadow_debug_node,
+            move |ctx| ShadowDebugPass::new(ctx.device, HDR_FORMAT),
+        ),
+    );
+
+    let overdraw_debug_node = Arc::new(Mutex::new(None::<OverdrawDebugPass>));
+    let overdraw_debug_pass = RenderPassBuilder::new("overdraw_debug")
+        .add_color_attachment(hdr, Some([0.0, 0.0, 0.0, 1.0]))
+        .read(hdr)
+        .read(depth)
+        .build();
+    graph.add_render_pass(
+        overdraw_debug_pass,
+        make_node_callback(
+            "overdraw_debug",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            overdraw_debug_node,
+            move |ctx| OverdrawDebugPass::new(ctx.device, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    let tonemap_node = Arc::new(Mutex::new(None::<TonemapPass>));
+    let tonemap_output = ldr_output.unwrap_or(output);
+    let mut tonemap_builder = RenderPassBuilder::new("tonemap")
+        .add_color_attachment(tonemap_output, None)
+        .read(hdr)
+        .write(tonemap_output);
+    if fxaa_enabled {
+        if config.features.bloom {
+            tonemap_builder = tonemap_builder.read_buffer(order_bloom);
+        } else {
+            tonemap_builder = tonemap_builder.read_buffer(post_order);
+        }
+        tonemap_builder = tonemap_builder.write_buffer(order_aa);
+    } else {
+        tonemap_builder = tonemap_builder.read_buffer(order_aa);
+    }
+    if let Some(bloom_tag) = bloom_dependency {
+        tonemap_builder = tonemap_builder.read(bloom_tag);
+    }
+    let tonemap_pass = tonemap_builder.build();
+    graph.add_render_pass(
+        tonemap_pass,
+        make_node_callback(
+            "tonemap",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            tonemap_node,
+            move |ctx| {
+                TonemapPass::with_size(
+                    ctx.device,
+                    ctx.queue,
+                    surface_format,
+                    scaled_width,
+                    scaled_height,
+                )
+            },
+        ),
+    );
+
+    let compiled = graph
+        .compile()
+        .map_err(|err| PipelineBuildError::GraphCompileFailed(err.to_string()))?;
+
+    Ok(CompiledPipeline {
+        graph: compiled,
+        resources: pipeline_resources,
+        frame_resources,
+    })
+}
+
+fn make_node_callback<N, F>(
+    pass_name: &'static str,
+    frame_resources: Arc<Mutex<PassResources>>,
+    handles: PipelineResources,
+    node: Arc<Mutex<Option<N>>>,
+    init: F,
+) -> crate::graph::RenderPassCallback
+where
+    N: Node + 'static,
+    F: for<'a> Fn(&RenderPassExecutionContext<'a>) -> N + Send + Sync + 'static,
+{
+    Box::new(move |ctx| {
+        let mut resources = frame_resources
+            .lock()
+            .expect("graph frame resources lock poisoned");
+        update_pass_resources(&mut resources, ctx, &handles, pass_name);
+
+        let mut node_guard = node.lock().expect("graph pass lock poisoned");
+        if node_guard.is_none() {
+            *node_guard = Some(init(ctx));
+        }
+
+        let node_ref = node_guard
+            .as_mut()
+            .expect("graph pass should be initialized");
+
+        if validation_enabled() && node_ref.is_enabled() {
+            if let Err(err) = validate_pass_inputs(pass_name, node_ref, &resources) {
+                log::error!("{}", err);
+                debug_assert!(false, "{err}");
+                return;
+            }
+        }
+
+        let mut node_ctx = NodeContext {
+            device: ctx.device,
+            queue: ctx.queue,
+            encoder: ctx.encoder,
+            frame_index: resources.frame_index,
+            delta_time: resources.delta_time,
+            surface_format: resources.surface_format,
+        };
+
+        node_ref.on_settings_changed(&resources.settings);
+
+        if let Err(err) = node_ref.run(&mut node_ctx, &resources) {
+            log::warn!("Render graph pass '{}' failed: {}", pass_name, err);
+        }
+    })
+}
+
+fn update_pass_resources(
+    pass_resources: &mut PassResources,
+    ctx: &RenderPassExecutionContext<'_>,
+    handles: &PipelineResources,
+    pass_name: &'static str,
+) {
+    let ldr_view = handles
+        .ldr_output
+        .and_then(|handle| ctx.get_texture_resource(handle))
+        .map(|resource| Arc::clone(&resource.view));
+    if let Some(view) = ldr_view.as_ref() {
+        pass_resources.add_texture(resources::LDR_OUTPUT, Arc::clone(view));
+    }
+
+    if let Some(view) = ctx
+        .get_texture_resource(handles.output)
+        .map(|resource| Arc::clone(&resource.view))
+    {
+        let use_ldr_surface = pass_name == "tonemap" && ldr_view.is_some();
+        if use_ldr_surface {
+            if let Some(view) = ldr_view.as_ref() {
+                pass_resources.set_surface_view(Arc::clone(view));
+            }
+        } else {
+            pass_resources.set_surface_view(Arc::clone(&view));
+        }
+    } else {
+        log::warn!("Render graph pass '{}' missing output view", pass_name);
+    }
+
+    if let Some(view) = ctx
+        .get_texture_resource(handles.hdr)
+        .map(|resource| Arc::clone(&resource.view))
+    {
+        pass_resources.set_hdr_view(Arc::clone(&view));
+        pass_resources.add_texture(resources::HDR_COLOR, Arc::clone(&view));
+    } else {
+        log::warn!("Render graph pass '{}' missing HDR view", pass_name);
+    }
+
+    if let Some(view) = ctx
+        .get_texture_resource(handles.depth)
+        .map(|resource| Arc::clone(&resource.view))
+    {
+        pass_resources.set_depth_view(Arc::clone(&view));
+        pass_resources.add_texture(resources::DEPTH, Arc::clone(&view));
+    } else {
+        log::warn!("Render graph pass '{}' missing depth view", pass_name);
+    }
+
+    if let Some(handle) = handles.hiz_pyramid {
+        if let Some(view) = ctx
+            .get_texture_resource(handle)
+            .map(|resource| Arc::clone(&resource.view))
+        {
+            pass_resources.add_texture(resources::HIZ_PYRAMID, Arc::clone(&view));
+        }
+    }
+
+    if let Some(handle) = handles.motion_vectors {
+        if let Some(view) = ctx
+            .get_texture_resource(handle)
+            .map(|resource| Arc::clone(&resource.view))
+        {
+            pass_resources.add_texture(resources::MOTION_VECTORS, Arc::clone(&view));
+        }
+    }
+}
+
+fn validate_pass_inputs(
+    pass_name: &str,
+    node: &dyn Node,
+    resources: &PassResources,
+) -> Result<(), NodeError> {
+    let missing: Vec<&'static str> = node
+        .inputs()
+        .into_iter()
+        .filter(|name| !resource_present(resources, name))
+        .collect();
+
+    if missing.is_empty() {
+        return Ok(());
+    }
+
+    let missing_list = missing.join(", ");
+    Err(NodeError::MissingResource(format!(
+        "pass '{pass_name}' missing inputs: {missing_list}"
+    )))
+}
+
+fn resource_present(resources: &PassResources, name: &str) -> bool {
+    resources.get_texture(name).is_some() || resources.get_buffer(name).is_some()
+}
+
+fn validation_enabled() -> bool {
+    if !cfg!(debug_assertions) {
+        return false;
+    }
+
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("VIBE_VALIDATE_PASSES").is_some())
+}
+
+fn hiz_mip_count(width: u32, height: u32) -> u32 {
+    let max_dim = width.max(height).max(1);
+    (max_dim as f32).log2().floor() as u32 + 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forward_plus_builder_rejects_invalid_config() {
+        let builder = ForwardPlusBuilder::default();
+        let mut config = RenderPipelineConfig::default();
+        config.features.taa = true;
+        config.features.fxaa = true;
+
+        let error = config.validate().expect_err("expected config error");
+        assert_eq!(error, ConfigError::ConflictingAntiAliasing);
+
+        let _ = builder;
+    }
+
+    #[test]
+    fn forward_plus_builder_compiles_minimal_graph() {
+        let config = RenderPipelineConfig::default();
+        let world = RenderWorldData {
+            frame_index: 0,
+            target_size: (1280, 720),
+            surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        };
+
+        let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+
+        assert_eq!(pipeline.graph.pass_count(), 10);
+        assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
+        assert!(pipeline.resources.motion_vectors.is_none());
+        assert!(pipeline.resources.history.is_empty());
+    }
+
+    #[test]
+    fn forward_plus_builder_allocates_temporal_resources() {
+        let mut config = RenderPipelineConfig::default();
+        config.temporal.enabled = true;
+        config.temporal.history_length = 3;
+        let world = RenderWorldData {
+            frame_index: 0,
+            target_size: (1280, 720),
+            surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        };
+
+        let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        assert!(pipeline.resources.motion_vectors.is_some());
+        assert_eq!(pipeline.resources.history.len(), 3);
+    }
+
+    #[test]
+    fn validate_pass_inputs_reports_missing() {
+        struct TestNode;
+
+        impl Node for TestNode {
+            fn name(&self) -> &str {
+                "test"
+            }
+
+            fn run(
+                &self,
+                _ctx: &mut NodeContext<'_>,
+                _resources: &PassResources,
+            ) -> Result<(), NodeError> {
+                Ok(())
+            }
+
+            fn inputs(&self) -> Vec<&'static str> {
+                vec![resources::DEPTH, resources::CAMERA]
+            }
+        }
+
+        let resources = PassResources::default();
+        let error = validate_pass_inputs("test", &TestNode, &resources)
+            .expect_err("expected missing resource error");
+
+        assert!(matches!(error, NodeError::MissingResource(_)));
+    }
+}

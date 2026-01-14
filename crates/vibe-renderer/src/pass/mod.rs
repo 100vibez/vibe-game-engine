@@ -1,0 +1,86 @@
+//! High-level render pass implementations for the Vibe renderer.
+//!
+//! This module provides reusable, self-contained render pass implementations
+//! that can be composed to build rendering pipelines. Each pass implements
+//! the [`Node`] trait, allowing them to be added to a render graph.
+//!
+//! # Architecture
+//!
+//! The pass system is built on top of the low-level [`graph`](crate::graph) module:
+//!
+//! - **Node trait**: Defines the interface for render passes
+//! - **Pass implementations**: Self-contained passes (Shadow, Opaque, etc.)
+//!
+//! # Available Passes
+//!
+//! | Pass | Description |
+//! |------|-------------|
+//! | [`ShadowPass`] | Shadow map rendering (single + CSM) |
+//! | [`SkyboxPass`] | Procedural/cubemap skybox |
+//! | [`OpaquePass`] | PBR forward rendering for opaque geometry |
+//! | [`TransparentPass`] | Sorted transparent geometry |
+//! | [`BloomPass`] | Bloom extraction and blur |
+//! | [`TonemapPass`] | HDR to SDR conversion |
+//! | [`AAPass`] | Anti-aliasing (TAA/FXAA) |
+//!
+//! # Example
+//!
+//! ```ignore
+//! use vibe_renderer::pass::{Node, NodeContext, NodeError, PassResources};
+//!
+//! struct CustomPass;
+//!
+//! impl Node for CustomPass {
+//!     fn name(&self) -> &str {
+//!         "custom"
+//!     }
+//!
+//!     fn run(&self, _ctx: &mut NodeContext<'_>, _resources: &PassResources) -> Result<(), NodeError> {
+//!         Ok(())
+//!     }
+//! }
+//! ```
+//!
+//! # Design Goals
+//!
+//! - **Modularity**: Each pass is self-contained with its own resources
+//! - **Configurability**: Passes can be added, removed, or reordered
+//! - **Reusability**: Standard passes work out of the box
+//! - **Extensibility**: Users can implement custom passes via the Node trait
+
+mod node;
+
+// Pass implementations
+mod aa_pass;
+mod bloom_pass;
+mod depth_debug_pass;
+mod depth_prepass;
+mod hiz_debug_pass;
+mod opaque_pass;
+mod overdraw_debug_pass;
+mod shadow_debug_pass;
+mod shadow_pass;
+mod skybox_pass;
+mod ssao_pass;
+mod ssr_pass;
+mod tonemap_pass;
+mod transparent_pass;
+
+// Re-export the Node trait and related types
+pub use node::{resources, DrawCall, Node, NodeContext, NodeError, NodeId, PassResources};
+
+// Re-export pass implementations
+pub use aa_pass::{AAMode, AAPass};
+pub use bloom_pass::BloomPass;
+pub use depth_debug_pass::DepthDebugPass;
+pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};
+pub use hiz_debug_pass::HizDebugPass;
+pub use opaque_pass::{OpaquePass, HDR_FORMAT};
+pub use overdraw_debug_pass::OverdrawDebugPass;
+pub use shadow_debug_pass::ShadowDebugPass;
+pub use shadow_pass::ShadowPass;
+pub use skybox_pass::SkyboxPass;
+pub use ssao_pass::SsaoPass;
+pub use ssr_pass::SsrPass;
+pub use tonemap_pass::TonemapPass;
+pub use transparent_pass::TransparentPass;
