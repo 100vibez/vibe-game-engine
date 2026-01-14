@@ -93,7 +93,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: cargo doc (deny warnings)
-        run: cargo doc --no-deps -D warnings
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
   security:
     name: Security (audit + deny)
