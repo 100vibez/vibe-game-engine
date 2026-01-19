@@ -27,12 +27,12 @@
 //! ```
 
 use std::f32::consts::PI;
-use vibe_engine::advanced::ecs::Local;
 use vibe_engine::advanced::render_settings::DebugVisualization;
+use vibe_engine::core::World;
 use vibe_engine::prelude::*;
+use vibe_engine::render::{DebugOverlay, RenderPipelineConfigResource};
 use vibe_engine::renderer::FeatureToggles;
 use vibe_engine::renderer::Material;
-use vibe_engine::RenderState;
 
 fn main() {
     env_logger::init();
@@ -54,7 +54,9 @@ fn main() {
         .window_size(1280, 720)
         .scene_document(scene)
         .render_pipeline_config(pipeline_config)
-        .plugin(HizDebugPlugin)
+        .resource(FlyCameraSettings::with_arrow_keys())
+        .plugin(FlyCameraPlugin)
+        .plugin(SsrDebugTogglePlugin)
         .run();
 }
 
@@ -272,30 +274,134 @@ fn ssr_pipeline_config() -> RenderPipelineConfig {
     let mut config = RenderPipelineConfig::default();
     config.features = FeatureToggles {
         ssr: true,
+        taa: false, // Disabled for debugging - TAA jitter can interfere with SSR position reconstruction
         ..FeatureToggles::default()
     };
+    // Use high quality (full resolution) SSR to debug stretching issue
+    config.quality.ssr = vibe_engine::renderer::QualityTier::High;
     config
 }
 
-struct HizDebugPlugin;
+/// Plugin that toggles SSR/HiZ/TAA at runtime.
+struct SsrDebugTogglePlugin;
 
-impl Plugin for HizDebugPlugin {
+impl Plugin for SsrDebugTogglePlugin {
     fn build(&self, app: &mut App) {
-        app.add_system(enable_hiz_debug);
+        app.insert_resource(DebugOverlay::new());
+        app.add_system(ssr_toggle_system);
+        app.add_system(update_overlay_system);
     }
 }
 
-fn enable_hiz_debug(state: Option<ResMut<RenderState>>, mut done: Local<bool>) {
-    if *done {
+fn ssr_toggle_system(world: &mut World) {
+    let (h_pressed, r_pressed, a_pressed, d_pressed) = {
+        let Some(keyboard) = world.get_resource::<Keyboard>() else {
+            return;
+        };
+        (
+            keyboard.just_pressed(KeyCode::H),
+            keyboard.just_pressed(KeyCode::R),
+            keyboard.just_pressed(KeyCode::A),
+            keyboard.just_pressed(KeyCode::D),
+        )
+    };
+
+    if !h_pressed && !r_pressed && !a_pressed && !d_pressed {
         return;
     }
-    let Some(mut state) = state else {
+
+    let Some(mut config_resource) = world.get_resource_mut::<RenderPipelineConfigResource>() else {
+        log::warn!("Could not get RenderPipelineConfigResource!");
+        return;
+    };
+    let mut config = config_resource.config().clone();
+    let mut rebuild = false;
+
+    if a_pressed {
+        let (next_taa, next_fxaa, next_label) = if config.features.taa {
+            (false, true, "FXAA")
+        } else if config.features.fxaa {
+            (false, false, "Off")
+        } else {
+            (true, false, "TAA")
+        };
+        config.features.taa = next_taa;
+        config.features.fxaa = next_fxaa;
+        rebuild = true;
+        log::info!("AA mode: {}", next_label);
+    }
+
+    if r_pressed {
+        config.features.ssr = !config.features.ssr;
+        rebuild = true;
+        log::info!("SSR: {}", if config.features.ssr { "ON" } else { "OFF" });
+    }
+
+    if h_pressed {
+        config.debug.mode = if matches!(config.debug.mode, Some(DebugVisualization::HiZ)) {
+            None
+        } else {
+            Some(DebugVisualization::HiZ)
+        };
+        config.debug.hiz_mip = 0;
+        rebuild = true;
+        log::info!(
+            "HiZ Debug: {}",
+            if config.debug.mode.is_some() {
+                "ON"
+            } else {
+                "OFF"
+            }
+        );
+    }
+
+    if rebuild {
+        config_resource.set(config);
+    }
+    if d_pressed {
+        let mut config = config_resource.config().clone();
+        config.debug.ssr_debug_mode = (config.debug.ssr_debug_mode + 1) % 4;
+        log::info!("SSR Debug Mode: {}", config.debug.ssr_debug_mode);
+        config_resource.set(config);
+    }
+}
+
+fn update_overlay_system(world: &mut World) {
+    let (aa_mode, ssr_enabled, hiz_enabled, ssr_debug_mode) = {
+        let Some(config_resource) = world.get_resource::<RenderPipelineConfigResource>() else {
+            return;
+        };
+        let config = config_resource.config();
+        let aa_mode = if config.features.taa {
+            "TAA"
+        } else if config.features.fxaa {
+            "FXAA"
+        } else {
+            "Off"
+        };
+        (
+            aa_mode,
+            config.features.ssr,
+            matches!(config.debug.mode, Some(DebugVisualization::HiZ)),
+            config.debug.ssr_debug_mode,
+        )
+    };
+
+    let Some(mut overlay) = world.get_resource_mut::<DebugOverlay>() else {
         return;
     };
 
-    let mut settings = state.settings.clone();
-    settings.debug_mode = Some(DebugVisualization::HiZ);
-    settings.debug_hiz_mip = 0;
-    state.update_settings(settings);
-    *done = true;
+    overlay.clear();
+    overlay.add_line("SSR Demo - Debug Toggles");
+    overlay.add_line("");
+    overlay.add_line(format!(
+        "SSR: {} (Press R)",
+        if ssr_enabled { "ON " } else { "OFF" }
+    ));
+    overlay.add_line(format!(
+        "HiZ Debug: {} (Press H)",
+        if hiz_enabled { "ON " } else { "OFF" }
+    ));
+    overlay.add_line(format!("AA: {} (Press A)", aa_mode));
+    overlay.add_line(format!("SSR Debug: {} (Press D)", ssr_debug_mode));
 }

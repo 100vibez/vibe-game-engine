@@ -631,6 +631,8 @@ pub struct PooledTexture {
     pub width: u32,
     /// Texture height.
     pub height: u32,
+    /// Number of mip levels.
+    pub mip_level_count: u32,
     /// Texture usage flags.
     pub usage: wgpu::TextureUsages,
     /// Sample count.
@@ -697,6 +699,7 @@ impl ResourcePool {
             format: desc.format,
             width: desc.width,
             height: desc.height,
+            mip_level_count: desc.mip_level_count,
             usage: desc.usage,
             sample_count: desc.sample_count,
         });
@@ -748,6 +751,7 @@ impl ResourcePool {
             pooled.format == desc.format
                 && pooled.width == desc.width
                 && pooled.height == desc.height
+                && pooled.mip_level_count == desc.mip_level_count
                 && pooled.usage.contains(desc.usage)
                 && pooled.sample_count == desc.sample_count
         })

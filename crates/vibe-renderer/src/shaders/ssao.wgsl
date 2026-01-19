@@ -137,9 +137,9 @@ fn fs_main(in: VertexOutput) -> @location(0) f32 {
     // Reconstruct view-space position
     let position = reconstruct_position(in.uv, depth);
 
-    // Sample world-space normal and convert from [0, 1] to [-1, 1]
+    // Sample view-space normal from GBuffer (already in [-1, 1] range)
     let normal_sample = textureSampleLevel(normal_texture, point_sampler, in.uv, 0.0);
-    let normal = normalize(normal_sample.xyz * 2.0 - 1.0);
+    let normal = normalize(normal_sample.xyz);
 
     // Sample noise texture to get random rotation vector
     let noise_uv = in.uv * params.noise_scale;

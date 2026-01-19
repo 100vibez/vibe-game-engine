@@ -124,14 +124,10 @@ pub struct SsrCameraParams {
     pub projection: [[f32; 4]; 4],
     /// Inverse projection matrix.
     pub inv_projection: [[f32; 4]; 4],
-    /// Camera position in world space.
-    pub camera_position: [f32; 3],
-    /// Near plane distance.
-    pub near: f32,
-    /// Far plane distance.
-    pub far: f32,
-    /// Padding for alignment.
-    pub _padding: [f32; 3],
+    /// Camera position in world space (xyz) and near plane (w).
+    pub camera_position: [f32; 4],
+    /// Far plane distance (x), remaining components unused.
+    pub far_and_pad: [f32; 4],
 }
 
 impl Default for SsrCameraParams {
@@ -140,10 +136,8 @@ impl Default for SsrCameraParams {
             view: [[0.0; 4]; 4],
             projection: [[0.0; 4]; 4],
             inv_projection: [[0.0; 4]; 4],
-            camera_position: [0.0; 3],
-            near: 0.1,
-            far: 1000.0,
-            _padding: [0.0; 3],
+            camera_position: [0.0, 0.0, 0.0, 0.1],
+            far_and_pad: [1000.0, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -166,11 +160,7 @@ mod tests {
 
     #[test]
     fn test_ssr_camera_params_size() {
-        // 3 mat4x4 (192) + 8 floats (32) = 224 bytes? Let's check
-        // Actually: 3*64 + 3*4 + 4 + 4 + 3*4 = 192 + 12 + 4 + 4 + 12 = 224
-        // But we need 160... let me recalculate
-        // view: 64, projection: 64, inv_projection: 64, camera_position: 12, near: 4, far: 4, padding: 12
-        // Total = 224 bytes
+        // 3 mat4x4 (192) + vec4 (16) + vec4 (16) = 224 bytes
         assert_eq!(std::mem::size_of::<SsrCameraParams>(), 224);
     }
 

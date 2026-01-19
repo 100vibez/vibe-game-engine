@@ -35,7 +35,7 @@
 use std::f32::consts::{PI, TAU};
 use vibe_engine::advanced::math::EulerRot;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{Material, Skybox};
+use vibe_engine::renderer::{FeatureToggles, Material, Skybox};
 
 fn main() {
     env_logger::init();
@@ -55,11 +55,22 @@ fn main() {
     log::info!("");
 
     let scene = create_museum_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features = FeatureToggles {
+        shadows: true,
+        ssao: true,
+        ssr: true,
+        bloom: true,
+        taa: true,
+        fxaa: false,
+        gpu_culling: false,
+    };
 
     Game::new()
         .title("All Features Demo - Vibe Engine Showcase")
         .window_size(1600, 900)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 

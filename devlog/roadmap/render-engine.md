@@ -46,6 +46,14 @@ Last verified against code in `crates/vibe-engine/` and `crates/vibe-renderer/`.
 
 ## Next Phases (Detailed)
 
+## Feature Test Matrix (Examples + Flags)
+
+- `examples/ssr-demo`: `ssr = true`, `taa = true` (SSR + HiZ + TAA stability)
+- `examples/post-processing-demo`: `ssao = true`, `bloom = true`, `fxaa = true` (SSAO + post)
+- `examples/taa-demo`: `taa = true` (motion vectors + TAA resolve)
+- `examples/all-features-demo`: `shadows = true`, `ssao = true`, `ssr = true`,
+  `bloom = true`, `taa = true` (full graph smoke)
+
 ### Phase 0: Render Graph Parity + Validation (short-term)
 
 **Goal:** Make the graph path stable across all examples and reduce debug-only overhead.

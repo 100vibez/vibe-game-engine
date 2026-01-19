@@ -12,10 +12,11 @@ use vibe_renderer::{
     graph::{GraphExecuteError, GraphExecutor, GraphImports},
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
+    ssr::SsrSettings,
     texture_utils::DefaultTextures,
     ForwardPlusBuilder, GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource,
-    PipelineBuilder, PipelineResources, PrimitiveType, RenderContext, RenderPipelineConfig,
-    RenderWorldData,
+    PipelineBuilder, PipelineResources, PrimitiveType, QualityTier, RenderContext,
+    RenderPipelineConfig, RenderWorldData,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -121,6 +122,13 @@ pub struct RenderState {
 
     /// Frame counter.
     frame_index: u64,
+
+    /// Previous frame's view matrix (for temporal effects).
+    prev_view: glam::Mat4,
+    /// Previous frame's view-projection matrix (unjittered, for motion vectors).
+    prev_view_proj: glam::Mat4,
+    /// TAA frame index for jitter pattern (wraps after sequence length).
+    taa_frame_index: u32,
 }
 
 impl RenderState {
@@ -129,6 +137,7 @@ impl RenderState {
         window: &winit::window::Window,
         pipeline_config: RenderPipelineConfig,
     ) -> Result<Self, String> {
+        let pipeline_config = pipeline_config.normalized();
         let context = pollster::block_on(RenderContext::new(window))
             .map_err(|e| format!("Failed to create render context: {}", e))?;
 
@@ -206,6 +215,9 @@ impl RenderState {
             pipeline_config,
             graph_pipeline,
             frame_index: 0,
+            prev_view: glam::Mat4::IDENTITY,
+            prev_view_proj: glam::Mat4::IDENTITY,
+            taa_frame_index: 0,
         })
     }
 
@@ -357,6 +369,7 @@ impl RenderState {
 
     /// Updates the pipeline configuration and returns whether a rebuild is needed.
     pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
+        let config = config.normalized();
         if self.pipeline_config == config {
             return false;
         }
@@ -419,12 +432,13 @@ impl RenderState {
         use super::extraction::{
             calculate_shadow_settings, create_camera_buffer, create_contact_shadow_buffer,
             create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
-            find_shadow_casting_light,
+            find_shadow_casting_light, CameraData,
         };
         use glam::Vec4;
         use std::sync::Arc;
         use vibe_renderer::pass::{resources, DrawCall};
         use vibe_renderer::ModelUniformPbr;
+        use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
         use wgpu::util::DeviceExt;
 
         let (surface_width, surface_height) = self.dimensions();
@@ -471,7 +485,30 @@ impl RenderState {
         }
 
         // Create scene data buffers
-        let camera_buffer = create_camera_buffer(&self.context.device, &scene_data.camera);
+        let mut camera_for_buffer = CameraData {
+            view: scene_data.camera.view,
+            projection: scene_data.camera.projection,
+            position: scene_data.camera.position,
+            near: scene_data.camera.near,
+            far: scene_data.camera.far,
+        };
+        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+            const TAA_SEQUENCE_LENGTH: u32 = 16;
+            let jitter_px = get_jitter_offset(self.taa_frame_index, TAA_SEQUENCE_LENGTH);
+            apply_jitter_to_projection(
+                &mut camera_for_buffer.projection,
+                jitter_px,
+                width as f32,
+                height as f32,
+            );
+            let jitter_ndc = [
+                2.0 * jitter_px[0] / width as f32,
+                2.0 * jitter_px[1] / height as f32,
+            ];
+            pass_resources.set_taa_jitter(jitter_ndc, self.taa_frame_index);
+        }
+
+        let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
         let lighting_buffer = create_lighting_buffer(&self.context.device, &scene_data.lighting);
         let shadow_buffer = create_shadow_buffer(
             &self.context.device,
@@ -488,10 +525,15 @@ impl RenderState {
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
             scene_data.camera.view,
-            scene_data.camera.projection,
+            camera_for_buffer.projection,
             scene_data.camera.near,
             scene_data.camera.far,
         );
+        pass_resources.set_camera_projection_unjittered(scene_data.camera.projection);
+
+        // Set camera history for motion vector generation
+        pass_resources.set_prev_camera_matrices(self.prev_view, self.prev_view_proj);
+
         let shadow_light_direction = find_shadow_casting_light(&scene_data.lights)
             .map(|light| -light.direction.normalize_or_zero());
         pass_resources.set_shadow_light_direction(shadow_light_direction);
@@ -514,6 +556,10 @@ impl RenderState {
 
         // Set IBL bind group for PBR rendering
         pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
+        pass_resources.ibl_prefilter_view =
+            Some(Arc::new(self.ibl_manager.prefilter_map().view.clone()));
+        pass_resources.ibl_prefilter_sampler =
+            Some(Arc::new(self.ibl_manager.prefilter_map().sampler.clone()));
 
         // Create draw calls for each entity with a valid mesh
         let mut draw_calls = Vec::new();
@@ -582,6 +628,19 @@ impl RenderState {
             }
         }
         pass_resources.set_draw_calls(draw_calls);
+
+        // Store current frame's camera matrices for next frame's motion vectors
+        // This needs to be the unjittered view-projection
+        let current_view_proj = scene_data.camera.projection * scene_data.camera.view;
+        self.prev_view = scene_data.camera.view;
+        self.prev_view_proj = current_view_proj;
+
+        // Increment TAA frame index for next frame's jitter pattern
+        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+            // Halton sequence typically uses 8 or 16 samples
+            const TAA_SEQUENCE_LENGTH: u32 = 16;
+            self.taa_frame_index = (self.taa_frame_index + 1) % TAA_SEQUENCE_LENGTH;
+        }
 
         pass_resources
     }
@@ -785,17 +844,26 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.light_view_proj = source.light_view_proj;
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
+    target.camera_projection_unjittered = source.camera_projection_unjittered;
     target.camera_near = source.camera_near;
     target.camera_far = source.camera_far;
     target.shadow_light_direction = source.shadow_light_direction;
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
+    target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
+    target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.settings = source.settings.clone();
     target.buffers = std::cell::RefCell::new(source.buffers.borrow().clone());
     target.surface_view = None;
     target.depth_view = None;
     target.hdr_view = None;
     target.textures.borrow_mut().clear();
+
+    // Copy camera history for motion vectors
+    target.prev_view = source.prev_view;
+    target.prev_view_proj = source.prev_view_proj;
+    target.jitter_offset = source.jitter_offset;
+    target.taa_frame_index = source.taa_frame_index;
 }
 
 #[allow(
@@ -840,9 +908,10 @@ fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSetting
     let mut settings = RenderSettings::default();
 
     settings.shadows.enabled = config.features.shadows;
-    settings.effects.ssr.enabled = config.features.ssr;
     settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
     settings.post_processing.bloom.enabled = config.features.bloom;
+    settings.debug_mode = config.debug.mode;
+    settings.debug_hiz_mip = config.debug.hiz_mip;
 
     if config.features.taa {
         settings.anti_aliasing = AntiAliasingMode::TAA;
@@ -851,6 +920,17 @@ fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSetting
     } else {
         settings.anti_aliasing = AntiAliasingMode::Off;
     }
+
+    let mut ssr_settings = match config.quality.ssr {
+        QualityTier::Low => SsrSettings::low(),
+        QualityTier::Medium => SsrSettings::medium(),
+        QualityTier::High => SsrSettings::high(),
+        QualityTier::Ultra => SsrSettings::ultra(),
+    };
+    ssr_settings.enabled = config.features.ssr;
+    ssr_settings.debug_mode = config.debug.ssr_debug_mode;
+    ssr_settings.jitter_enabled = config.features.taa;
+    settings.effects.ssr = ssr_settings;
 
     if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
         settings.debug_mode = match mode.to_ascii_lowercase().as_str() {

@@ -47,6 +47,10 @@ pub struct SsrSettings {
 
     /// Intensity multiplier for SSR contribution.
     pub intensity: f32,
+
+    /// Debug visualization mode for SSR resolve.
+    /// 0 = off, 1 = mask, 2 = hit_uv, 3 = hit_depth
+    pub debug_mode: u32,
 }
 
 impl Default for SsrSettings {
@@ -62,6 +66,7 @@ impl Default for SsrSettings {
             roughness_threshold: 0.5,
             edge_fade_distance: 0.1,
             intensity: 1.0,
+            debug_mode: 0,
         }
     }
 }
@@ -98,6 +103,7 @@ impl SsrSettings {
             refinement_steps: 12,
             half_resolution: false,
             roughness_threshold: 0.6,
+            thickness: 0.5,
             ..Default::default()
         }
     }

@@ -30,8 +30,12 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
+use crate::blit::BlitPipeline;
 use crate::settings::RenderSettings;
-use crate::ssr::{SsrCameraParams, SsrParams, SsrPipeline, SsrSettings};
+use crate::ssr::{
+    SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
+};
+use crate::HDR_FORMAT;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -63,6 +67,14 @@ pub struct SsrPass {
     height: u32,
     /// Linear sampler for G-buffer sampling.
     gbuffer_sampler: Option<Sampler>,
+    /// Blit pipeline for copying scene color.
+    blit_pipeline: Option<BlitPipeline>,
+    /// Scene color copy for SSR resolve input.
+    scene_copy_view: Option<TextureView>,
+    /// Scene color copy texture.
+    scene_copy_texture: Option<wgpu::Texture>,
+    /// Resolve pipeline for compositing SSR.
+    resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
     hiz_sampler: Option<Sampler>,
     /// Current frame index for temporal jittering.
@@ -81,6 +93,10 @@ impl SsrPass {
     #[must_use]
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
         let pipeline = SsrPipeline::new(device, width, height, settings);
+        let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
+        let mut blit_pipeline = BlitPipeline::new(device, HDR_FORMAT);
+        blit_pipeline.set_apply_tonemap(false);
+        let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
 
         // Create G-buffer sampler
         let gbuffer_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -112,6 +128,10 @@ impl SsrPass {
             width,
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
+            blit_pipeline: Some(blit_pipeline),
+            scene_copy_view: Some(scene_copy_view),
+            scene_copy_texture: Some(scene_copy_texture),
+            resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
             frame_index: 0,
         }
@@ -263,8 +283,19 @@ impl Node for SsrPass {
         // Create SSR parameters
         let ssr_params = self.create_ssr_params();
 
-        // Create camera parameters (would come from camera system)
-        let camera_params = SsrCameraParams::default();
+        let projection = resources.camera_projection;
+        let camera_params = SsrCameraParams {
+            view: resources.camera_view.to_cols_array_2d(),
+            projection: projection.to_cols_array_2d(),
+            inv_projection: projection.inverse().to_cols_array_2d(),
+            camera_position: [
+                resources.camera_position.x,
+                resources.camera_position.y,
+                resources.camera_position.z,
+                resources.camera_near,
+            ],
+            far_and_pad: [resources.camera_far, 0.0, 0.0, 0.0],
+        };
 
         // Create bind groups
         let params_bind_group = pipeline.create_params_bind_group(ctx.device);
@@ -293,6 +324,71 @@ impl Node for SsrPass {
             &output_bind_group,
         );
 
+        let resolve_pipeline = self
+            .resolve_pipeline
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("ssr_resolve_pipeline".into()))?;
+        let hdr_view = resources
+            .hdr_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
+        let scene_copy_view = self
+            .scene_copy_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("ssr_scene_copy".into()))?;
+        let blit_pipeline = self
+            .blit_pipeline
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("ssr_scene_blit".into()))?;
+        let prefilter_view = resources
+            .ibl_prefilter_view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("ibl_prefilter_view".into()))?;
+        let prefilter_sampler = resources
+            .ibl_prefilter_sampler
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("ibl_prefilter_sampler".into()))?;
+
+        blit_pipeline.blit(
+            ctx.encoder,
+            ctx.queue,
+            ctx.device,
+            hdr_view,
+            scene_copy_view,
+        );
+
+        let resolve_params =
+            SsrResolveParams::new(self.width, self.height, true, self.settings.debug_mode);
+        let resolve_params_bind_group = resolve_pipeline.create_params_bind_group(ctx.device);
+        let resolve_ssr_bind_group = resolve_pipeline.create_ssr_bind_group(
+            ctx.device,
+            &pipeline.output_textures.hit_uv_view,
+            &pipeline.output_textures.mask_view,
+            &pipeline.result_sampler,
+        );
+        let resolve_scene_bind_group =
+            resolve_pipeline.create_scene_bind_group(ctx.device, scene_copy_view, gbuffer_sampler);
+        let resolve_gbuffer_bind_group = resolve_pipeline.create_gbuffer_bind_group(
+            ctx.device,
+            roughness_view,
+            normal_view,
+            gbuffer_sampler,
+        );
+        let resolve_ibl_bind_group =
+            resolve_pipeline.create_ibl_bind_group(ctx.device, prefilter_view, prefilter_sampler);
+
+        resolve_pipeline.resolve(
+            ctx.encoder,
+            ctx.queue,
+            hdr_view,
+            &resolve_params,
+            &resolve_params_bind_group,
+            &resolve_ssr_bind_group,
+            &resolve_scene_bind_group,
+            &resolve_gbuffer_bind_group,
+            &resolve_ibl_bind_group,
+        );
+
         Ok(())
     }
 
@@ -311,8 +407,15 @@ impl Node for SsrPass {
         self.width = width;
         self.height = height;
 
+        let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
+        self.scene_copy_texture = Some(scene_copy_texture);
+        self.scene_copy_view = Some(scene_copy_view);
+
         if let Some(pipeline) = &mut self.pipeline {
             pipeline.resize(device, width, height);
+        }
+        if let Some(pipeline) = &mut self.resolve_pipeline {
+            *pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
         }
     }
 
@@ -331,6 +434,25 @@ impl Node for SsrPass {
     fn is_enabled(&self) -> bool {
         self.enabled
     }
+}
+
+fn create_scene_copy(device: &Device, width: u32, height: u32) -> (wgpu::Texture, TextureView) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("SSR Scene Copy"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: HDR_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    (texture, view)
 }
 
 impl std::fmt::Debug for SsrPass {
