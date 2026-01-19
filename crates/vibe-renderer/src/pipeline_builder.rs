@@ -11,12 +11,13 @@ use crate::graph::{
     RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
 use crate::pass::{
-    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, HizDebugPass, Node, NodeContext,
-    NodeError, OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass,
-    SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass, HDR_FORMAT,
+    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
+    MotionVectorsPass, Node, NodeContext, NodeError, OpaquePass, OverdrawDebugPass, PassResources,
+    ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass,
+    HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
-use crate::pipeline_config::{ConfigError, RenderPipelineConfig};
-use crate::settings::AntiAliasingMode;
+use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
+use crate::settings::{AntiAliasingMode, DebugVisualization};
 use crate::settings::{BloomSettings, ShadowSettings};
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -61,6 +62,10 @@ pub struct PipelineResources {
     pub motion_vectors: Option<TextureHandle>,
     pub ldr_output: Option<TextureHandle>,
     pub history: Vec<TextureHandle>,
+    /// View-space normals texture (for SSAO, SSR).
+    pub normals: Option<TextureHandle>,
+    /// Material roughness texture (for SSR).
+    pub roughness: Option<TextureHandle>,
 }
 
 /// Errors returned while building a render pipeline.
@@ -129,15 +134,15 @@ fn build_forward_plus_pipeline(
     let mut ldr_output = None;
     let mut history = Vec::new();
 
-    if config.temporal.enabled {
-        let motion_desc =
-            TextureDesc::new_2d(scaled_width, scaled_height, wgpu::TextureFormat::Rg16Float)
-                .with_label("motion_vectors")
-                .with_usage(
-                    wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING
-                        | wgpu::TextureUsages::STORAGE_BINDING,
-                );
+    let temporal_enabled = config.temporal.enabled || config.features.taa;
+    if temporal_enabled {
+        let motion_desc = TextureDesc::new_2d(scaled_width, scaled_height, MOTION_VECTORS_FORMAT)
+            .with_label("motion_vectors")
+            .with_usage(
+                wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::STORAGE_BINDING,
+            );
         motion_vectors = Some(graph.create_texture("motion_vectors", motion_desc));
 
         let history_usage = wgpu::TextureUsages::RENDER_ATTACHMENT
@@ -161,15 +166,19 @@ fn build_forward_plus_pipeline(
     } else {
         AntiAliasingMode::Off
     };
-    let fxaa_enabled = matches!(aa_mode, AntiAliasingMode::FXAA);
-    if fxaa_enabled {
+    let aa_needs_ldr = matches!(aa_mode, AntiAliasingMode::FXAA | AntiAliasingMode::TAA);
+    if aa_needs_ldr {
         let desc =
             TextureDesc::new_2d(scaled_width, scaled_height, surface_format).with_label("ldr");
         ldr_output = Some(graph.create_texture("ldr_output", desc));
     }
 
+    // GBuffer is needed for SSAO and SSR (provides normals and roughness)
+    let needs_gbuffer = config.features.ssao || config.features.ssr;
+
     let hiz_enabled = config.features.ssr
         || config.features.ssao
+        || matches!(config.debug.mode, Some(DebugVisualization::HiZ))
         || matches!(
             std::env::var("VIBE_DEBUG_MODE")
                 .unwrap_or_default()
@@ -193,6 +202,26 @@ fn build_forward_plus_pipeline(
         None
     };
 
+    // Create normals texture when GBuffer is needed
+    let normals = if needs_gbuffer {
+        let normals_desc = TextureDesc::new_2d(scaled_width, scaled_height, NORMALS_FORMAT)
+            .with_label("normals")
+            .with_usage(TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING);
+        Some(graph.create_texture("normals", normals_desc))
+    } else {
+        None
+    };
+
+    // Create roughness texture when GBuffer is needed
+    let roughness = if needs_gbuffer {
+        let roughness_desc = TextureDesc::new_2d(scaled_width, scaled_height, ROUGHNESS_FORMAT)
+            .with_label("roughness")
+            .with_usage(TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING);
+        Some(graph.create_texture("roughness", roughness_desc))
+    } else {
+        None
+    };
+
     let pipeline_resources = PipelineResources {
         output,
         hdr,
@@ -201,6 +230,8 @@ fn build_forward_plus_pipeline(
         motion_vectors,
         ldr_output,
         history,
+        normals,
+        roughness,
     };
 
     let frame_resources = Arc::new(Mutex::new(PassResources::new(scaled_width, scaled_height)));
@@ -249,33 +280,136 @@ fn build_forward_plus_pipeline(
         );
     }
 
-    let depth_prepass_node = Arc::new(Mutex::new(None::<DepthPrepass>));
-    let mut depth_prepass_builder = RenderPassBuilder::new("depth_prepass")
-        .set_depth_attachment_desc(DepthAttachmentDesc::clear(depth))
-        .write(depth)
-        .write_buffer(order_skybox);
-    if let Some(order_shadow) = order_shadow {
-        depth_prepass_builder = depth_prepass_builder.read_buffer(order_shadow);
+    // Use GBuffer pass when SSAO or SSR is enabled (provides normals + roughness)
+    // Otherwise use simple depth prepass
+    if needs_gbuffer {
+        let gbuffer_node = Arc::new(Mutex::new(None::<GBufferPass>));
+        let normals_handle = normals.expect("normals handle should exist when GBuffer is needed");
+        let roughness_handle =
+            roughness.expect("roughness handle should exist when GBuffer is needed");
+        let mut gbuffer_builder = RenderPassBuilder::new("gbuffer")
+            .set_depth_attachment_desc(DepthAttachmentDesc::clear(depth))
+            .write(depth)
+            .write(normals_handle)
+            .write(roughness_handle)
+            .write_buffer(order_skybox);
+        if let Some(order_shadow) = order_shadow {
+            gbuffer_builder = gbuffer_builder.read_buffer(order_shadow);
+        }
+        let gbuffer_pass = gbuffer_builder.build();
+        graph.add_render_pass(
+            gbuffer_pass,
+            make_node_callback(
+                "gbuffer",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                gbuffer_node,
+                move |ctx| {
+                    GBufferPass::new(
+                        ctx.device,
+                        scaled_width,
+                        scaled_height,
+                        hiz_enabled,
+                        depth_format,
+                    )
+                },
+            ),
+        );
+    } else {
+        let depth_prepass_node = Arc::new(Mutex::new(None::<DepthPrepass>));
+        let mut depth_prepass_builder = RenderPassBuilder::new("depth_prepass")
+            .set_depth_attachment_desc(DepthAttachmentDesc::clear(depth))
+            .write(depth)
+            .write_buffer(order_skybox);
+        if let Some(order_shadow) = order_shadow {
+            depth_prepass_builder = depth_prepass_builder.read_buffer(order_shadow);
+        }
+        let depth_prepass = depth_prepass_builder.build();
+        graph.add_render_pass(
+            depth_prepass,
+            make_node_callback(
+                "depth_prepass",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                depth_prepass_node,
+                move |ctx| {
+                    DepthPrepass::new(
+                        ctx.device,
+                        scaled_width,
+                        scaled_height,
+                        hiz_enabled,
+                        depth_format,
+                    )
+                },
+            ),
+        );
     }
-    let depth_prepass = depth_prepass_builder.build();
-    graph.add_render_pass(
-        depth_prepass,
-        make_node_callback(
-            "depth_prepass",
-            Arc::clone(&frame_resources),
-            pipeline_resources.clone(),
-            depth_prepass_node,
-            move |ctx| {
-                DepthPrepass::new(
-                    ctx.device,
-                    scaled_width,
-                    scaled_height,
-                    hiz_enabled,
-                    depth_format,
-                )
-            },
-        ),
-    );
+
+    // Add motion vectors pass when TAA is enabled
+    if config.features.taa {
+        if let Some(motion_handle) = motion_vectors {
+            let motion_vectors_node = Arc::new(Mutex::new(None::<MotionVectorsPass>));
+            let motion_pass = ComputePassBuilder::new("motion_vectors")
+                .read(depth)
+                .write(motion_handle)
+                .build();
+            graph.add_compute_pass(motion_pass, {
+                let frame_resources = Arc::clone(&frame_resources);
+                let pipeline_resources = pipeline_resources.clone();
+                move |ctx| {
+                    let resources = frame_resources
+                        .lock()
+                        .expect("graph frame resources lock poisoned");
+
+                    let mut node_guard = motion_vectors_node
+                        .lock()
+                        .expect("motion vectors node lock poisoned");
+                    if node_guard.is_none() {
+                        *node_guard = Some(MotionVectorsPass::new(
+                            ctx.device,
+                            scaled_width,
+                            scaled_height,
+                        ));
+                    }
+
+                    let node = node_guard
+                        .as_ref()
+                        .expect("motion vectors pass should be initialized");
+
+                    // Get depth texture from resources
+                    let Some(depth_resource) = ctx.get_texture_resource(pipeline_resources.depth)
+                    else {
+                        log::warn!("Motion vectors pass missing depth texture");
+                        return;
+                    };
+                    let depth_view = Arc::clone(&depth_resource.view);
+
+                    // Add depth to PassResources for the pass to use
+                    resources.add_texture_output(resources::DEPTH, depth_view);
+
+                    if let Some(motion_resource) = ctx
+                        .get_texture_resource(motion_handle)
+                        .map(|resource| Arc::clone(&resource.view))
+                    {
+                        resources.add_texture_output(resources::MOTION_VECTORS, motion_resource);
+                    }
+
+                    let mut node_ctx = NodeContext {
+                        device: ctx.device,
+                        queue: ctx.queue,
+                        encoder: ctx.encoder,
+                        frame_index: resources.frame_index,
+                        delta_time: resources.delta_time,
+                        surface_format: resources.surface_format,
+                    };
+
+                    if let Err(err) = node.run(&mut node_ctx, &resources) {
+                        log::warn!("Motion vectors pass failed: {}", err);
+                    }
+                }
+            });
+        }
+    }
 
     if let Some(hiz_handle) = pipeline_resources.hiz_pyramid {
         let hiz_pipeline = Arc::new(Mutex::new(None::<HizPyramidPipeline>));
@@ -413,10 +547,14 @@ fn build_forward_plus_pipeline(
     }
 
     if config.features.ssr {
-        let ssr_settings = SsrSettings {
-            enabled: true,
-            ..Default::default()
+        let mut ssr_settings = match config.quality.ssr {
+            QualityTier::Low => SsrSettings::low(),
+            QualityTier::Medium => SsrSettings::medium(),
+            QualityTier::High => SsrSettings::high(),
+            QualityTier::Ultra => SsrSettings::ultra(),
         };
+        ssr_settings.enabled = true;
+        ssr_settings.jitter_enabled = false;
         let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
         let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
         let mut ssr_builder = RenderPassBuilder::new("ssr")
@@ -468,10 +606,9 @@ fn build_forward_plus_pipeline(
 
     let aa_node = Arc::new(Mutex::new(None::<AAPass>));
     let mut aa_builder = RenderPassBuilder::new("aa");
-    if fxaa_enabled {
-        if let Some(ldr_output) = ldr_output {
-            aa_builder = aa_builder.read(ldr_output).write(output);
-        }
+    if aa_needs_ldr {
+        let ldr_handle = ldr_output.expect("ldr_output should exist when AA needs LDR");
+        aa_builder = aa_builder.read(ldr_handle).write(output);
         aa_builder = aa_builder.read_buffer(order_aa);
     } else {
         aa_builder = aa_builder.read(hdr).write_buffer(order_aa);
@@ -580,7 +717,7 @@ fn build_forward_plus_pipeline(
         .add_color_attachment(tonemap_output, None)
         .read(hdr)
         .write(tonemap_output);
-    if fxaa_enabled {
+    if aa_needs_ldr {
         if config.features.bloom {
             tonemap_builder = tonemap_builder.read_buffer(order_bloom);
         } else {
@@ -740,6 +877,24 @@ fn update_pass_resources(
             .map(|resource| Arc::clone(&resource.view))
         {
             pass_resources.add_texture(resources::MOTION_VECTORS, Arc::clone(&view));
+        }
+    }
+
+    if let Some(handle) = handles.normals {
+        if let Some(view) = ctx
+            .get_texture_resource(handle)
+            .map(|resource| Arc::clone(&resource.view))
+        {
+            pass_resources.add_texture(resources::NORMALS, Arc::clone(&view));
+        }
+    }
+
+    if let Some(handle) = handles.roughness {
+        if let Some(view) = ctx
+            .get_texture_resource(handle)
+            .map(|resource| Arc::clone(&resource.view))
+        {
+            pass_resources.add_texture(resources::ROUGHNESS, Arc::clone(&view));
         }
     }
 }

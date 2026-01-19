@@ -25,8 +25,10 @@ pub struct SsrResolveParams {
     pub max_roughness_mip: f32,
     /// SSR enabled flag (0 = disabled, 1 = enabled).
     pub ssr_enabled: u32,
+    /// Debug mode (0 = off, 1 = mask, 2 = hit_uv, 3 = hit_depth).
+    pub debug_mode: u32,
     /// Padding for 16-byte alignment.
-    pub _padding: [f32; 2],
+    pub _padding: u32,
 }
 
 impl Default for SsrResolveParams {
@@ -36,20 +38,22 @@ impl Default for SsrResolveParams {
             inv_screen_size: [1.0 / 1920.0, 1.0 / 1080.0],
             max_roughness_mip: 5.0,
             ssr_enabled: 1,
-            _padding: [0.0; 2],
+            debug_mode: 0,
+            _padding: 0,
         }
     }
 }
 
 impl SsrResolveParams {
     /// Creates resolve params for the given screen dimensions.
-    pub fn new(width: u32, height: u32, enabled: bool) -> Self {
+    pub fn new(width: u32, height: u32, enabled: bool, debug_mode: u32) -> Self {
         Self {
             screen_size: [width as f32, height as f32],
             inv_screen_size: [1.0 / width as f32, 1.0 / height as f32],
             max_roughness_mip: 5.0,
             ssr_enabled: if enabled { 1 } else { 0 },
-            _padding: [0.0; 2],
+            debug_mode,
+            _padding: 0,
         }
     }
 }
@@ -451,17 +455,17 @@ mod tests {
 
     #[test]
     fn test_ssr_resolve_params_size() {
-        // Should be 32 bytes (8 floats/u32)
+        // Should be 32 bytes
         assert_eq!(std::mem::size_of::<SsrResolveParams>(), 32);
     }
 
     #[test]
     fn test_ssr_resolve_params_new() {
-        let params = SsrResolveParams::new(1920, 1080, true);
+        let params = SsrResolveParams::new(1920, 1080, true, 0);
         assert_eq!(params.screen_size, [1920.0, 1080.0]);
         assert_eq!(params.ssr_enabled, 1);
 
-        let params_disabled = SsrResolveParams::new(1920, 1080, false);
+        let params_disabled = SsrResolveParams::new(1920, 1080, false, 0);
         assert_eq!(params_disabled.ssr_enabled, 0);
     }
 }

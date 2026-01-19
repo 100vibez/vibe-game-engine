@@ -12,9 +12,10 @@ struct BlitParams {
     exposure: f32,
     /// Gamma correction value (typically 2.2).
     gamma: f32,
+    /// Whether to apply tonemapping (1 = on, 0 = off).
+    apply_tonemap: u32,
     /// Padding for alignment.
-    _padding0: f32,
-    _padding1: f32,
+    _padding0: u32,
 }
 
 // ============================================================================
@@ -74,12 +75,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Sample source texture
     let hdr = textureSample(src_texture, src_sampler, in.uv).rgb;
 
-    // Apply exposure
-    let exposed = hdr * params.exposure;
-
-    // Apply ACES tonemapping
-    let tonemapped = aces_tonemap(exposed);
+    var color = hdr;
+    if params.apply_tonemap != 0u {
+        // Apply exposure
+        let exposed = color * params.exposure;
+        color = aces_tonemap(exposed);
+    }
 
     // Output is sRGB format, so linear values are automatically converted
-    return vec4<f32>(tonemapped, 1.0);
+    return vec4<f32>(color, 1.0);
 }

@@ -12,7 +12,8 @@ struct ResolveParams {
     inv_screen_size: vec2<f32>,
     max_roughness_mip: f32,
     ssr_enabled: u32,
-    _padding: vec2<f32>,
+    debug_mode: u32,
+    _padding: u32,
 }
 
 // ============================================================================
@@ -107,19 +108,32 @@ fn sample_ibl_fallback(normal: vec3<f32>, view_dir: vec3<f32>, roughness: f32) -
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
 
+    // Base scene color
+    let scene_color_sample = textureSample(scene_color, scene_sampler, uv).rgb;
+
     // Sample SSR results
     let hit_data = textureSample(ssr_hit_uv, ssr_sampler, uv);
     let hit_uv = hit_data.xy;
+    let hit_depth = hit_data.z;
     let ssr_confidence = textureSample(ssr_mask, ssr_sampler, uv).r;
 
     // Sample GBuffer
     let roughness = textureSample(gbuffer_roughness, gbuffer_sampler, uv).r;
-    let normal = normalize(textureSample(gbuffer_normal, gbuffer_sampler, uv).xyz * 2.0 - 1.0);
+    let normal = normalize(textureSample(gbuffer_normal, gbuffer_sampler, uv).xyz);
+
+    if params.debug_mode == 1u {
+        return vec4<f32>(vec3<f32>(ssr_confidence), 1.0);
+    }
+    if params.debug_mode == 2u {
+        return vec4<f32>(hit_uv, 0.0, 1.0);
+    }
+    if params.debug_mode == 3u {
+        return vec4<f32>(vec3<f32>(hit_depth), 1.0);
+    }
 
     // Early out if SSR is disabled
     if params.ssr_enabled == 0u {
-        // Return black (no reflection contribution in this pass)
-        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+        return vec4<f32>(scene_color_sample, 1.0);
     }
 
     // Sample SSR reflection
@@ -137,6 +151,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // High confidence = more SSR, low confidence = more IBL
     let final_reflection = mix(ibl_color, ssr_color, ssr_confidence);
 
-    // Output reflection color with confidence as alpha
-    return vec4<f32>(final_reflection, max(ssr_confidence, 0.1));
+    // Blend reflections onto the existing scene color using roughness as a weight.
+    let reflect_weight = clamp((1.0 - roughness) * ssr_confidence, 0.0, 1.0);
+    let final_color = mix(scene_color_sample, final_reflection, reflect_weight);
+
+    return vec4<f32>(final_color, 1.0);
 }

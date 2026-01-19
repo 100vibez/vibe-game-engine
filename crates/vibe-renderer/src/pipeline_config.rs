@@ -6,6 +6,8 @@
 
 use thiserror::Error;
 
+use crate::settings::DebugVisualization;
+
 /// Template defining the high-level pipeline structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PipelineTemplate {
@@ -114,6 +116,7 @@ pub struct RenderPipelineConfig {
     pub quality: QualitySettings,
     pub output: OutputSettings,
     pub temporal: TemporalSettings,
+    pub debug: DebugSettings,
 }
 
 impl Default for RenderPipelineConfig {
@@ -124,6 +127,25 @@ impl Default for RenderPipelineConfig {
             quality: QualitySettings::default(),
             output: OutputSettings::default(),
             temporal: TemporalSettings::default(),
+            debug: DebugSettings::default(),
+        }
+    }
+}
+
+/// Debugging configuration for pipeline build.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DebugSettings {
+    pub mode: Option<DebugVisualization>,
+    pub hiz_mip: u32,
+    pub ssr_debug_mode: u32,
+}
+
+impl Default for DebugSettings {
+    fn default() -> Self {
+        Self {
+            mode: None,
+            hiz_mip: 0,
+            ssr_debug_mode: 0,
         }
     }
 }
@@ -140,6 +162,15 @@ pub enum ConfigError {
 }
 
 impl RenderPipelineConfig {
+    /// Returns a normalized configuration that enforces internal invariants.
+    #[must_use]
+    pub fn normalized(mut self) -> Self {
+        if self.features.taa {
+            self.features.fxaa = false;
+        }
+        self
+    }
+
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {

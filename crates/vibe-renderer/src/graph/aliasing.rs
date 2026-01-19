@@ -123,8 +123,8 @@ impl TextureCompatibility {
             return false;
         }
 
-        // Mip levels must be compatible (larger can contain smaller)
-        if a.mip_level_count < b.mip_level_count && b.mip_level_count < a.mip_level_count {
+        // Mip levels must match to keep render attachment views valid.
+        if a.mip_level_count != b.mip_level_count {
             return false;
         }
 

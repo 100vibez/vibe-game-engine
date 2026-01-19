@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, TextureFormat, TextureView};
+use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
 use crate::settings::RenderSettings;
 
@@ -117,6 +117,8 @@ pub struct PassResources {
     pub camera_view: glam::Mat4,
     /// Camera projection matrix for depth conversions.
     pub camera_projection: glam::Mat4,
+    /// Unjittered camera projection matrix (for motion vectors, etc.).
+    pub camera_projection_unjittered: glam::Mat4,
     /// Camera near plane distance.
     pub camera_near: f32,
     /// Camera far plane distance.
@@ -128,8 +130,20 @@ pub struct PassResources {
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
     /// Contains BRDF LUT, irradiance map, and prefilter map.
     pub ibl_bind_group: Option<Arc<BindGroup>>,
+    /// Prefilter cubemap view for SSR resolve.
+    pub ibl_prefilter_view: Option<Arc<TextureView>>,
+    /// Prefilter sampler for SSR resolve.
+    pub ibl_prefilter_sampler: Option<Arc<Sampler>>,
     /// Current render settings snapshot for pass decisions.
     pub settings: RenderSettings,
+    /// Previous frame's view-projection matrix (unjittered) for motion vectors.
+    pub prev_view_proj: glam::Mat4,
+    /// Previous frame's view matrix for temporal effects.
+    pub prev_view: glam::Mat4,
+    /// TAA jitter offset in normalized device coordinates [-1, 1].
+    pub jitter_offset: [f32; 2],
+    /// Frame counter for TAA jitter pattern (Halton sequence index).
+    pub taa_frame_index: u32,
 }
 
 impl Default for PassResources {
@@ -148,12 +162,19 @@ impl Default for PassResources {
             light_view_proj: glam::Mat4::IDENTITY,
             camera_view: glam::Mat4::IDENTITY,
             camera_projection: glam::Mat4::IDENTITY,
+            camera_projection_unjittered: glam::Mat4::IDENTITY,
             camera_near: 0.1,
             camera_far: 1000.0,
             shadow_light_direction: None,
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
+            ibl_prefilter_view: None,
+            ibl_prefilter_sampler: None,
             settings: RenderSettings::default(),
+            prev_view_proj: glam::Mat4::IDENTITY,
+            prev_view: glam::Mat4::IDENTITY,
+            jitter_offset: [0.0, 0.0],
+            taa_frame_index: 0,
         }
     }
 }
@@ -260,6 +281,11 @@ impl PassResources {
         self.camera_far = far;
     }
 
+    /// Sets the unjittered camera projection matrix for this frame.
+    pub fn set_camera_projection_unjittered(&mut self, projection: glam::Mat4) {
+        self.camera_projection_unjittered = projection;
+    }
+
     /// Sets the primary shadow-casting light direction for this frame.
     pub fn set_shadow_light_direction(&mut self, direction: Option<glam::Vec3>) {
         self.shadow_light_direction = direction;
@@ -294,6 +320,40 @@ impl PassResources {
     #[must_use]
     pub fn ibl_bind_group(&self) -> Option<&Arc<BindGroup>> {
         self.ibl_bind_group.as_ref()
+    }
+
+    /// Sets the previous frame's camera matrices for temporal effects.
+    ///
+    /// # Arguments
+    ///
+    /// * `prev_view` - Previous frame's view matrix
+    /// * `prev_view_proj` - Previous frame's view-projection matrix (unjittered)
+    pub fn set_prev_camera_matrices(&mut self, prev_view: glam::Mat4, prev_view_proj: glam::Mat4) {
+        self.prev_view = prev_view;
+        self.prev_view_proj = prev_view_proj;
+    }
+
+    /// Sets the TAA jitter parameters for this frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `jitter_offset` - Jitter offset in NDC [-1, 1]
+    /// * `frame_index` - Frame counter for Halton sequence
+    pub fn set_taa_jitter(&mut self, jitter_offset: [f32; 2], frame_index: u32) {
+        self.jitter_offset = jitter_offset;
+        self.taa_frame_index = frame_index;
+    }
+
+    /// Returns the previous frame's view-projection matrix.
+    #[must_use]
+    pub fn prev_view_proj(&self) -> glam::Mat4 {
+        self.prev_view_proj
+    }
+
+    /// Returns the TAA jitter offset in NDC.
+    #[must_use]
+    pub fn jitter_offset(&self) -> [f32; 2] {
+        self.jitter_offset
     }
 }
 
@@ -456,6 +516,13 @@ pub mod resources {
     pub const DEPTH: &str = "depth";
     /// Hierarchical-Z pyramid.
     pub const HIZ_PYRAMID: &str = "hiz_pyramid";
+
+    // ===== GBuffer Resources =====
+
+    /// View-space normals texture (Rgba16Float).
+    pub const NORMALS: &str = "normals";
+    /// Material roughness texture (R8Unorm).
+    pub const ROUGHNESS: &str = "roughness";
 
     // ===== Color Targets =====
 

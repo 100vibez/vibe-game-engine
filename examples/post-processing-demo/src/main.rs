@@ -26,11 +26,16 @@ fn main() {
     log::info!("Post-Processing Demo - HDR, Bloom, Tone Mapping, SSAO, FXAA");
 
     let scene = create_postfx_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features.ssao = true;
+    config.features.bloom = true;
+    config.features.fxaa = true;
 
     Game::new()
         .title("Post-Processing Demo")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 

@@ -30,7 +30,7 @@ mod settings;
 mod uniforms;
 
 pub use pipeline::SsrPipeline;
-pub use resolve::SsrResolvePipeline;
+pub use resolve::{SsrResolveParams, SsrResolvePipeline};
 pub use settings::SsrSettings;
 pub use uniforms::{SsrCameraParams, SsrParams};
 

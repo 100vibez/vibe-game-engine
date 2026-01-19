@@ -15,9 +15,9 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VsOut {
         vec2<f32>(-1.0, 3.0),
     );
     var uvs = array<vec2<f32>, 3>(
-        vec2<f32>(0.0, 0.0),
-        vec2<f32>(2.0, 0.0),
-        vec2<f32>(0.0, 2.0),
+        vec2<f32>(0.0, 1.0),
+        vec2<f32>(2.0, 1.0),
+        vec2<f32>(0.0, -1.0),
     );
 
     var out: VsOut;
@@ -30,6 +30,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VsOut {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let dims = textureDimensions(depth_texture);
     let uv = clamp(in.uv, vec2<f32>(0.0), vec2<f32>(1.0));
+    // UV (0,0) is top-left; depth texture row 0 is the top.
     let coord_f = uv * vec2<f32>(dims);
     let coord = clamp(vec2<i32>(coord_f), vec2<i32>(0), vec2<i32>(i32(dims.x - 1u), i32(dims.y - 1u)));
     let depth = textureLoad(depth_texture, coord, 0);

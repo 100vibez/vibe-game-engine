@@ -3,6 +3,7 @@
 //! This module provides the main rendering integration between vibe-engine's ECS
 //! and vibe-renderer's render graph pipeline.
 
+mod camera_controls;
 mod capture;
 mod config;
 mod extraction;
@@ -10,6 +11,7 @@ mod overlay;
 mod setup;
 mod state;
 
+pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use capture::RenderCaptureRequest;
 pub use config::RenderPipelineConfigResource;
 pub use overlay::DebugOverlay;

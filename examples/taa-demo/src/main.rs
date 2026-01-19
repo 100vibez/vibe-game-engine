@@ -34,11 +34,14 @@ fn main() {
     log::info!("  F - Toggle FXAA on/off");
 
     let scene = create_taa_scene();
+    let mut config = RenderPipelineConfig::default();
+    config.features.taa = true;
 
     Game::new()
         .title("TAA Demo - [T] Toggle TAA | [F] Toggle FXAA")
         .window_size(1280, 720)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .plugin(TaaTogglePlugin)
         .run();
 }

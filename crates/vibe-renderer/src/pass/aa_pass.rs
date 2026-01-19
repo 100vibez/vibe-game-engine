@@ -27,8 +27,11 @@
 //!
 //! - Writes to surface (final output)
 
+use std::sync::Mutex;
+
 use wgpu::{Device, Queue, TextureFormat};
 
+use crate::blit::BlitPipeline;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::settings::{AntiAliasingMode, RenderSettings};
 use crate::taa::{TaaPipeline, TaaSettings};
@@ -80,7 +83,9 @@ pub struct AAPass {
     /// FXAA pipeline.
     fxaa_pipeline: FxaaPipeline,
     /// TAA pipeline.
-    taa_pipeline: TaaPipeline,
+    taa_pipeline: Mutex<TaaPipeline>,
+    /// Blit pipeline for presenting TAA output.
+    blit_pipeline: BlitPipeline,
     /// FXAA settings.
     fxaa_settings: FxaaSettings,
     /// TAA settings.
@@ -119,12 +124,15 @@ impl AAPass {
 
         let fxaa_pipeline = FxaaPipeline::new(device, surface_format, fxaa_settings);
         let taa_pipeline = TaaPipeline::new(device, queue, width, height, &taa_settings);
+        let mut blit_pipeline = BlitPipeline::new(device, surface_format);
+        blit_pipeline.set_apply_tonemap(false);
 
         Self {
             enabled: !matches!(aa_mode, AAMode::Off),
             mode: aa_mode,
             fxaa_pipeline,
-            taa_pipeline,
+            taa_pipeline: Mutex::new(taa_pipeline),
+            blit_pipeline,
             fxaa_settings,
             taa_settings,
             width,
@@ -160,7 +168,9 @@ impl AAPass {
     /// Updates TAA settings.
     pub fn update_taa_settings(&mut self, settings: TaaSettings) {
         self.taa_settings = settings;
-        self.taa_pipeline.update_settings(settings);
+        if let Ok(mut pipeline) = self.taa_pipeline.lock() {
+            pipeline.update_settings(settings);
+        }
     }
 
     /// Returns the current FXAA settings.
@@ -183,16 +193,20 @@ impl AAPass {
 
     /// Returns a reference to the TAA pipeline.
     #[must_use]
-    pub fn taa_pipeline(&self) -> &TaaPipeline {
-        &self.taa_pipeline
+    pub fn taa_pipeline(&self) -> std::sync::MutexGuard<'_, TaaPipeline> {
+        self.taa_pipeline
+            .lock()
+            .expect("taa pipeline mutex poisoned")
     }
 
     /// Returns a mutable reference to the TAA pipeline.
     ///
     /// This is needed for TAA-specific operations like getting jitter offsets.
     #[must_use]
-    pub fn taa_pipeline_mut(&mut self) -> &mut TaaPipeline {
-        &mut self.taa_pipeline
+    pub fn taa_pipeline_mut(&self) -> std::sync::MutexGuard<'_, TaaPipeline> {
+        self.taa_pipeline
+            .lock()
+            .expect("taa pipeline mutex poisoned")
     }
 
     /// Returns the current TAA jitter offset.
@@ -201,7 +215,10 @@ impl AAPass {
     #[must_use]
     pub fn get_taa_jitter(&self) -> [f32; 2] {
         if matches!(self.mode, AAMode::TAA) {
-            self.taa_pipeline.get_current_jitter()
+            self.taa_pipeline
+                .lock()
+                .expect("taa pipeline mutex poisoned")
+                .get_current_jitter()
         } else {
             [0.0, 0.0]
         }
@@ -266,16 +283,35 @@ impl Node for AAPass {
                 );
             }
             AAMode::TAA => {
-                // TAA requires motion vectors and mutable pipeline access
-                // The actual TAA render needs to be done by the integration
-                // layer that has mutable access to the pipeline.
-                //
-                // For now, we validate resources are available.
-                let _motion_view = resources.get_texture(resources::MOTION_VECTORS);
+                let depth_view = resources.get_texture(resources::DEPTH);
+                let normal_view = resources.get_texture(resources::NORMALS);
+                let motion_view = resources.get_texture(resources::MOTION_VECTORS);
 
-                // TAA uses compute shaders and writes to history buffer
-                // The integration should call:
-                // self.taa_pipeline.render(device, encoder, queue, ldr_view, depth, normal, motion);
+                let mut taa_pipeline = self
+                    .taa_pipeline
+                    .lock()
+                    .expect("taa pipeline mutex poisoned");
+                if taa_pipeline.width() != self.width || taa_pipeline.height() != self.height {
+                    taa_pipeline.resize(ctx.device, ctx.queue, self.width, self.height);
+                }
+
+                let resolved_view = taa_pipeline.render(
+                    ctx.device,
+                    ctx.encoder,
+                    ctx.queue,
+                    ldr_view,
+                    depth_view.as_deref(),
+                    normal_view.as_deref(),
+                    motion_view.as_deref(),
+                );
+
+                self.blit_pipeline.blit(
+                    ctx.encoder,
+                    ctx.queue,
+                    ctx.device,
+                    resolved_view,
+                    surface_view,
+                );
             }
             AAMode::Off => {
                 // No AA, just pass through

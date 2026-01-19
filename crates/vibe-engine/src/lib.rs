@@ -48,7 +48,7 @@ pub use convenience::DefaultPlugins;
 pub mod render;
 
 // Re-export commonly used render types
-pub use render::{setup_renderer, DebugOverlay, RenderState};
+pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSettings, RenderState};
 
 // Game builder for scene-driven development
 mod game;
@@ -87,7 +87,7 @@ pub mod prelude {
     };
 
     // ===== RENDER SETTINGS =====
-    pub use crate::render::RenderPipelineConfigResource;
+    pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderPipelineConfigResource};
     pub use crate::renderer::settings::{
         AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
         VsyncMode,

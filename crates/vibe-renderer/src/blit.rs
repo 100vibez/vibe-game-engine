@@ -19,8 +19,10 @@ pub struct BlitParams {
     pub exposure: f32,
     /// Gamma correction value (default: 2.2, but typically unused with sRGB output).
     pub gamma: f32,
+    /// Whether to apply tonemapping (1 = on, 0 = off).
+    pub apply_tonemap: u32,
     /// Padding for 16-byte alignment.
-    _padding: [f32; 2],
+    _padding: u32,
 }
 
 impl Default for BlitParams {
@@ -28,7 +30,8 @@ impl Default for BlitParams {
         Self {
             exposure: 1.0,
             gamma: 2.2,
-            _padding: [0.0; 2],
+            apply_tonemap: 1,
+            _padding: 0,
         }
     }
 }
@@ -168,6 +171,11 @@ impl BlitPipeline {
     /// Sets the exposure value.
     pub fn set_exposure(&mut self, exposure: f32) {
         self.params.exposure = exposure;
+    }
+
+    /// Enables or disables tonemapping during blit.
+    pub fn set_apply_tonemap(&mut self, enabled: bool) {
+        self.params.apply_tonemap = u32::from(enabled);
     }
 
     /// Returns the current exposure value.
