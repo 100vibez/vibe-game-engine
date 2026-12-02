@@ -37,8 +37,8 @@ cargo run -p skybox-demo
 3. Blends colors based on elevation angle:
    - Above horizon: horizon → zenith gradient
    - Below horizon: horizon → ground gradient
-4. Adds sun disk and atmospheric glow
-5. Applies Reinhard tonemapping and gamma correction
+
+The sky is drawn in HDR. Tone mapping is applied to the whole image later.
 
 ### Rendering Order
 

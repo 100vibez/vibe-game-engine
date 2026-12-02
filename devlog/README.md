@@ -10,13 +10,13 @@ Development coordination documents for the Vibe Game Engine project.
 
 | Area | Status | Details |
 |------|--------|---------|
-| Rendering | ✅ AAA Foundation | [status/rendering.md](status/rendering.md) |
+| Rendering | Main features work and are tested; known gaps are listed | [status/rendering.md](status/rendering.md) |
 | Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
 | Editor | ✅ Complete | [status/editor.md](status/editor.md) |
 | UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
-| Code Health | 🔄 Refactoring | [status/code-health.md](status/code-health.md) |
+| Code Health | 🔄 Refactoring | [code-health.md](code-health.md) |
 
-**Latest:** Renderer Phase 2 overhaul complete - pipeline builder, debug visualizations, HiZ fix. See [status/rendering.md](status/rendering.md).
+**Latest (2026-12-03):** Every rendering feature has an automated test, and most of the broken ones are fixed. See [status/rendering.md](status/rendering.md).
 
 ---
 
@@ -30,12 +30,10 @@ devlog/
 │   ├── rendering.md    # Rendering capabilities
 │   ├── assets.md       # Asset pack system
 │   ├── editor.md       # Editor features
-│   ├── ui.md           # UI framework widgets
-│   ├── ui-docking.md   # Docking system status
-│   └── code-health.md  # Code quality metrics
+│   └── ui.md           # UI framework widgets
 │
 ├── roadmap/            # Future plans (what WILL BE)
-│   ├── rendering.md    # AAA rendering phases
+│   ├── render-engine.md # Rendering phases
 │   ├── editor.md       # Editor features planned
 │   └── engine.md       # Engine features planned
 │
@@ -76,7 +74,7 @@ devlog/
 
 **Status:** [Editor](status/editor.md) | [Rendering](status/rendering.md) | [Assets](status/assets.md) | [UI](status/ui.md)
 
-**Roadmap:** [Editor](roadmap/editor.md) | [Rendering](roadmap/rendering.md) | [Engine](roadmap/engine.md)
+**Roadmap:** [Editor](roadmap/editor.md) | [Rendering](roadmap/render-engine.md) | [Engine](roadmap/engine.md)
 
 **Testing:** [Project/Assets](testing/manual-project-assets.md) | [Quick Checklist](testing/quick-checklist.md)
 
@@ -91,4 +89,4 @@ devlog/
 
 ---
 
-*Last Updated: January 2026*
+*Last updated: December 2026*

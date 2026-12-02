@@ -1,204 +1,39 @@
 # vibe-renderer
 
-WebGPU-based 3D rendering for the Vibe game engine.
+The renderer of the Vibe game engine, built on `wgpu`.
 
-## Overview
+Most games do not use this crate directly. `vibe-engine` collects cameras, meshes, materials and lights from the ECS and passes them to it. See the [rendering guide](../../docs/rendering/overview.md) for how to use the renderer from a game, and [rendering status](../../devlog/status/rendering.md) for what works.
 
-`vibe-renderer` provides GPU rendering capabilities:
+## What is in this crate
 
-- **WebGPU Backend** - Cross-platform GPU access via `wgpu`
-- **Camera System** - Perspective and orthographic projections
-- **Mesh Rendering** - Vertex buffers, index buffers, primitives
-- **Material System** - Colors and surface properties
-- **Shader Pipeline** - WGSL shader compilation and management
+| Module or type | Contents |
+|---|---|
+| `Camera`, `Mesh`, `Material`, `DirectionalLight`, `PointLight`, `SpotLight`, `AmbientLight` | Components and resources that describe a scene |
+| `RenderPipelineConfig` | Which effects to use, and at what quality |
+| `ForwardPlusBuilder` | Turns a configuration into a list of passes |
+| `graph` | Runs passes in order and manages their textures |
+| `pass` | One type per pass, such as `OpaquePass` or `SsaoPass` |
+| `csm`, `local_shadows`, `contact_shadows` | Shadows of the sun, of point and spot lights, and where objects touch |
+| `ibl` | Textures for light from the sky |
+| `ssr`, `fog`, `skybox` | The effects of the same name |
+| `RenderContext` | GPU device and window surface. `new_headless` works without a window |
+| `shaders/` | WGSL sources, compiled into the binary |
 
-## Features
+`culling`, `scene` and the indirect PBR pipeline are not connected to the renderer yet.
 
-### Components
+## Conventions
 
-| Component | Description |
-|-----------|-------------|
-| `Camera` | Camera projection and clear color |
-| `Mesh` | 3D geometry (primitives or assets) |
-| `Material` | Surface color and PBR properties |
+- Right-handed world space with +Y up. Cameras look along -Z.
+- Depth runs from 0 at the near plane to 1 at the far plane. Depth values are not linear, so shaders convert them to distances before comparing them.
+- Shading uses linear HDR colours. Tone mapping runs last, before anti-aliasing.
+- A struct shared with a shader needs the same layout on both sides. The Rust definitions have tests for their size.
 
-### Types
+## Adding or changing a feature
 
-| Type | Description |
-|------|-------------|
-| `RenderContext` | GPU device, queue, surface |
-| `Vertex` | Position, normal, UV |
-| `MeshData` | CPU-side mesh data |
-| `GpuMesh` | GPU-uploaded mesh buffers |
-| `UnlitPipeline` | Basic unlit render pipeline |
-| `Projection` | Perspective/Orthographic enum |
-
-## Usage
-
-### Plugin Setup
-
-```rust
-use vibe_core::prelude::*;
-use vibe_renderer::RenderPlugin;
-
-fn main() {
-    App::new()
-        .add_plugin(CorePlugin)
-        .add_plugin(RenderPlugin)
-        .run();
-}
-```
-
-### Camera
-
-```rust
-// Perspective camera
-commands.spawn((
-    Name::new("Camera"),
-    Transform::from_xyz(0.0, 5.0, 10.0).looking_at(Vec3::ZERO),
-    Camera {
-        projection: Projection::Perspective {
-            fov: 60.0,
-            near: 0.1,
-            far: 1000.0,
-        },
-        clear_color: [0.1, 0.1, 0.1, 1.0],
-    },
-));
-
-// Orthographic camera
-commands.spawn((
-    Name::new("Ortho Camera"),
-    Transform::from_xyz(0.0, 10.0, 0.0).looking_at(Vec3::ZERO),
-    Camera {
-        projection: Projection::Orthographic {
-            left: -10.0,
-            right: 10.0,
-            bottom: -10.0,
-            top: 10.0,
-            near: 0.1,
-            far: 100.0,
-        },
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-    },
-));
-```
-
-### Meshes
-
-```rust
-// Primitive meshes
-let cube = Mesh::cube();
-let plane = Mesh::plane();
-
-// From asset path
-let mesh = Mesh::from_asset("models/character.gltf");
-
-// Spawn renderable entity
-commands.spawn((
-    Name::new("Cube"),
-    Transform::default(),
-    Mesh::cube(),
-    Material::default(),
-));
-```
-
-### Materials
-
-```rust
-// Basic color
-let mat = Material::new([1.0, 0.0, 0.0, 1.0]); // Red
-
-// With properties
-let mat = Material {
-    color: [0.8, 0.8, 0.8, 1.0],
-    metallic: 0.5,
-    roughness: 0.3,
-    emissive: [0.0, 0.0, 0.0],
-};
-```
-
-### Procedural Meshes
-
-```rust
-// Create mesh data
-let vertices = vec![
-    Vertex { position: [-1.0, 0.0, -1.0], normal: [0.0, 1.0, 0.0], uv: [0.0, 0.0] },
-    Vertex { position: [1.0, 0.0, -1.0], normal: [0.0, 1.0, 0.0], uv: [1.0, 0.0] },
-    Vertex { position: [1.0, 0.0, 1.0], normal: [0.0, 1.0, 0.0], uv: [1.0, 1.0] },
-    Vertex { position: [-1.0, 0.0, 1.0], normal: [0.0, 1.0, 0.0], uv: [0.0, 1.0] },
-];
-let indices = vec![0, 1, 2, 0, 2, 3];
-
-let mesh_data = MeshData { vertices, indices };
-```
-
-## Shader System
-
-### Built-in Shaders
-
-- **Unlit** - Simple color without lighting
-- **Textured** - With texture sampling (planned)
-- **PBR** - Physically-based rendering (planned)
-
-### Custom Shaders
-
-```wgsl
-// Custom WGSL shader
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) color: vec4<f32>,
-}
-
-@vertex
-fn vs_main(@location(0) pos: vec3<f32>) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = camera.view_proj * vec4(pos, 1.0);
-    out.color = vec4(1.0, 0.0, 0.0, 1.0);
-    return out;
-}
-
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return in.color;
-}
-```
-
-## Serialization
-
-Components support JSON for editor integration:
-
-```rust
-// MeshSource enum
-let source = MeshSource::Primitive(PrimitiveType::Cube);
-let source = MeshSource::Asset("models/tree.gltf".to_string());
-
-// Serialization
-let json = serde_json::to_string(&material)?;
-```
-
-## Platform Support
-
-| Platform | Backend |
-|----------|---------|
-| Windows | DirectX 12 |
-| macOS | Metal |
-| Linux | Vulkan |
-| Web | WebGPU (planned) |
-
-## Dependencies
-
-- `wgpu` - WebGPU implementation
-- `bytemuck` - Safe transmutation for GPU buffers
-- `vibe-core` - Core ECS and transforms
-
-## Performance Tips
-
-1. **Batch similar materials** - Minimize state changes
-2. **Use index buffers** - Share vertices efficiently
-3. **Cull off-screen objects** - Don't render invisible geometry
-4. **LOD for distant objects** - Reduce polygon count with distance
+1. Add or change a test in `crates/vibe-engine/tests/render_features/`. It should fail without your change.
+2. Add the pass in `pipeline_builder.rs`, and declare what it reads and writes. Passes run in the order they are added.
+3. Update the rendering guide and [rendering status](../../devlog/status/rendering.md).
 
 ## License
 
-MIT License - see LICENSE file in repository root.
+MIT License - see the LICENSE file in the repository root.

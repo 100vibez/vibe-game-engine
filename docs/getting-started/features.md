@@ -12,36 +12,21 @@ An overview of Vibe Game Engine's current capabilities.
 | **Transform Hierarchy** | Parent-child relationships with world transform propagation |
 | **Fixed Timestep** | Deterministic game loop with configurable tick rate |
 | **Scene Serialization** | JSON-based scene format for saving and loading |
-| **Asset Pipeline** | GLTF mesh loading, PNG/JPG textures, HDR environments |
+| **Asset Pipeline** | glTF mesh loading, PNG and JPG textures |
 
 ---
 
 ## Rendering
 
-### PBR (Physically Based Rendering)
+| Area | Features |
+|------|----------|
+| Lighting | Physically based shading; directional, point and spot lights; light from a built-in sky |
+| Shadows | Cascaded shadow maps, point and spot light shadows, contact shadows |
+| Materials | Five texture types, transparency, alpha cutoff |
+| Effects | SSAO, screen-space reflections, bloom, fog |
+| Final image | ACES, Filmic or Reinhard tone mapping; exposure; FXAA or TAA |
 
-- Metallic-roughness workflow
-- Multi-light support (directional, point, spot)
-- Normal mapping
-- Shadow mapping with PCF filtering
-
-### Image-Based Lighting (IBL)
-
-- HDR environment maps
-- GPU-computed irradiance maps (diffuse IBL)
-- GPU-computed pre-filtered environment maps (specular IBL)
-- BRDF LUT integration
-
-### Post-Processing
-
-- HDR rendering pipeline (RGBA16Float)
-- Bloom with configurable threshold and intensity
-- Tone mapping (ACES, Reinhard, Uncharted2, AgX)
-- FXAA anti-aliasing
-- TAA (Temporal Anti-Aliasing)
-- SSAO (Screen-Space Ambient Occlusion)
-- Fog (linear, exponential, height-based)
-- Contact shadows
+See the [rendering guide](../rendering/overview.md) for how to use them and for their limits.
 
 ---
 

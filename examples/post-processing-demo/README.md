@@ -50,7 +50,7 @@ cargo run -p post-processing-demo
 
 ## Notes
 
-- SSAO is implemented but not integrated (requires G-buffer normals)
+- SSAO darkens the corners between the walls and the stacked boxes
 - Bloom threshold is set to 1.0 - only pixels brighter than 1.0 bloom
-- Default bloom intensity is 0.3 for subtle effect
+- Bloom strength is fixed at 0.04 of the bright areas' light
 - FXAA uses medium quality preset by default
