@@ -129,6 +129,8 @@ pub struct RenderState {
     prev_view_proj: glam::Mat4,
     /// TAA frame index for jitter pattern (wraps after sequence length).
     taa_frame_index: u32,
+    /// Whether the last frame had shadow-casting lights while shadows were disabled.
+    shadow_mismatch: bool,
 }
 
 impl RenderState {
@@ -218,6 +220,7 @@ impl RenderState {
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,
+            shadow_mismatch: false,
         })
     }
 
@@ -472,13 +475,16 @@ impl RenderState {
             Arc::new(self.depth_view.clone()),
         );
 
-        if !self.settings.shadows.enabled
+        // Warn only when the mismatch starts, not on every frame it lasts.
+        let shadow_mismatch = !self.settings.shadows.enabled
             && scene_data
                 .lights
                 .directional
                 .iter()
-                .any(|light| light.cast_shadows)
-        {
+                .any(|light| light.cast_shadows);
+        let mismatch_started = shadow_mismatch && !self.shadow_mismatch;
+        self.shadow_mismatch = shadow_mismatch;
+        if mismatch_started {
             log::warn!(
                 "Shadow-casting lights are present, but shadows are disabled in the pipeline config"
             );
