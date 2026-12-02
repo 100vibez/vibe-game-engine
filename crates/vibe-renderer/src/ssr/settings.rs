@@ -103,7 +103,6 @@ impl SsrSettings {
             refinement_steps: 12,
             half_resolution: false,
             roughness_threshold: 0.6,
-            thickness: 0.5,
             ..Default::default()
         }
     }

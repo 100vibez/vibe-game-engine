@@ -23,7 +23,10 @@ mod hiz;
 pub use hiz::{HizParams, HizPyramid, HizPyramidPipeline};
 
 /// Format used for the HiZ pyramid texture.
-pub const HIZ_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+///
+/// Standard depth values crowd towards 1.0, where 16-bit floats are too coarse
+/// to separate surfaces, so the pyramid keeps full 32-bit precision.
+pub const HIZ_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 /// Workgroup size for HiZ compute shader.
 pub const HIZ_WORKGROUP_SIZE: u32 = 8;

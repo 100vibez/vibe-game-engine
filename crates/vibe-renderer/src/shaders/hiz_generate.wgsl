@@ -14,7 +14,7 @@ struct HizParams {
 }
 
 @group(0) @binding(0) var src_texture: texture_2d<f32>;
-@group(1) @binding(0) var dst_texture: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(0) var dst_texture: texture_storage_2d<r32float, write>;
 @group(2) @binding(0) var<uniform> params: HizParams;
 
 // Sample depth, returning max value for out-of-bounds coordinates
