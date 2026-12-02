@@ -21,11 +21,15 @@ concurrency:
 jobs:
   # Decides whether the Rust jobs need to run. A pull request that touches
   # only documentation skips them; a skipped job counts as passed.
+  #
+  # The jobs below run unless an output is exactly 'false'. If this job fails,
+  # its outputs are empty and everything runs, instead of code passing untested.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
+      doctests: ${{ steps.filter.outputs.doctests }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,19 +42,28 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           rust=true
+          doctests=true
           if [ "$EVENT" = "pull_request" ]; then
+            # On its own line, so that a failing diff stops the script. Without
+            # rename detection, a moved file counts at its old place too.
+            files=$(git diff --name-only --no-renames "$BASE...$HEAD")
             pattern='^(crates/|examples/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)'
-            if ! git diff --name-only "$BASE...$HEAD" | grep -Eq "$pattern"; then
+            if ! grep -Eq "$pattern" <<< "$files"; then
               rust=false
+              # The samples in the rendering guide are doctests of vibe-engine.
+              if ! grep -q '^docs/rendering/' <<< "$files"; then
+                doctests=false
+              fi
             fi
           fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
-          echo "Rust jobs needed: $rust"
+          echo "doctests=$doctests" >> "$GITHUB_OUTPUT"
+          echo "Rust jobs needed: $rust, doctests needed: $doctests"
 
   fmt:
     name: Format (rustfmt)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +86,7 @@ jobs:
   clippy:
     name: Lint (clippy)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -101,7 +114,7 @@ jobs:
   test:
     name: Tests (nextest)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -137,7 +150,7 @@ jobs:
   doctest:
     name: Doctests
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.doctests != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -165,7 +178,7 @@ jobs:
   doc:
     name: Docs (rustdoc warnings = errors)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -191,7 +204,7 @@ jobs:
   security:
     name: Security (audit + deny)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
