@@ -72,13 +72,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Sample depth
     let depth = textureLoad(depth_texture, pixel_coord, 0);
 
-    // Handle sky/background (depth = 1.0 or very close)
-    // For sky, assume zero motion (static background)
-    if (depth > 0.9999) {
-        textureStore(motion_output, pixel_coord, vec4<f32>(0.0, 0.0, 0.0, 0.0));
-        return;
-    }
-
     // Reconstruct world position
     let world_pos = reconstruct_world_position(current_uv, depth, params.inv_view_proj);
 

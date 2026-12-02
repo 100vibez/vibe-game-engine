@@ -89,7 +89,8 @@ impl TonemapPass {
     #[must_use]
     pub fn new(device: &Device, queue: &Queue, output_format: TextureFormat) -> Self {
         let pipeline = ToneMappingPipeline::new(device, output_format);
-        let uniform = ToneMappingUniform::default_aces();
+        let mut uniform = ToneMappingUniform::default_aces();
+        uniform.encode_srgb = if output_format.is_srgb() { 0.0 } else { 1.0 };
         let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
 
         // Create fallback black texture for when bloom is not available

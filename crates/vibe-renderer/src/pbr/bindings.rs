@@ -179,6 +179,8 @@ pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGrou
 /// - Binding 1: Metallic-roughness texture
 /// - Binding 2: Normal map texture
 /// - Binding 3: Material sampler
+/// - Binding 4: Emissive texture
+/// - Binding 5: Occlusion texture
 pub fn create_material_texture_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
@@ -221,6 +223,28 @@ pub fn create_material_texture_bind_group_layout(device: &Device, label: &str) -
                 binding: 3,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            // binding 4: emissive_texture (texture_2d<f32>)
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            // binding 5: occlusion_texture (texture_2d<f32>)
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
                 count: None,
             },
         ],
@@ -294,19 +318,54 @@ pub fn create_ibl_bind_group_layout(device: &Device) -> BindGroupLayout {
 ///
 /// Layout: Group 6
 /// - Binding 0: Fog uniform buffer
+/// - Binding 1: Screen-space ambient occlusion texture
+/// - Binding 2: Shadow maps of point and spot lights
+/// - Binding 3: Uniform buffer for those shadow maps
 pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
     })
 }
 
@@ -528,36 +587,45 @@ pub fn create_shadow_bind_group_legacy(
     )
 }
 
+/// Texture views of a material. Unused slots need a fallback texture.
+pub struct MaterialTextureViews<'a> {
+    /// Base colour, with opacity in alpha.
+    pub base_color: &'a TextureView,
+    /// Roughness in green and metallic in blue.
+    pub metallic_roughness: &'a TextureView,
+    /// Tangent-space normal map.
+    pub normal: &'a TextureView,
+    /// Emitted light.
+    pub emissive: &'a TextureView,
+    /// Ambient occlusion in red.
+    pub occlusion: &'a TextureView,
+}
+
 /// Creates a material texture bind group.
 pub fn create_material_texture_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    base_color_view: &TextureView,
-    metallic_roughness_view: &TextureView,
-    normal_view: &TextureView,
+    views: &MaterialTextureViews<'_>,
     sampler: &Sampler,
     label: &str,
 ) -> BindGroup {
+    let texture = |binding, view| wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::TextureView(view),
+    };
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(base_color_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(metallic_roughness_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(normal_view),
-            },
+            texture(0, views.base_color),
+            texture(1, views.metallic_roughness),
+            texture(2, views.normal),
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::Sampler(sampler),
             },
+            texture(4, views.emissive),
+            texture(5, views.occlusion),
         ],
     })
 }
@@ -598,20 +666,46 @@ pub fn create_ibl_bind_group(
     })
 }
 
-/// Creates a fog bind group.
+/// Resources that are shared by everything drawn in a frame (group 6).
+pub struct FrameEffects<'a> {
+    /// Buffer containing `FogUniform` data.
+    pub fog: &'a Buffer,
+    /// Screen-space ambient occlusion, or white for none.
+    pub occlusion: &'a TextureView,
+    /// Depth texture array with the shadow maps of point and spot lights.
+    pub local_shadow_maps: &'a TextureView,
+    /// Buffer containing `LocalShadowUniform` data.
+    pub local_shadows: &'a Buffer,
+}
+
+/// Creates the bind group for fog and other per-frame effects.
 pub fn create_fog_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    buffer: &Buffer,
+    effects: &FrameEffects<'_>,
     label: &str,
 ) -> BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: effects.fog.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(effects.occlusion),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(effects.local_shadow_maps),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: effects.local_shadows.as_entire_binding(),
+            },
+        ],
     })
 }
 

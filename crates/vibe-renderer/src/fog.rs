@@ -229,7 +229,7 @@ pub struct FogUniform {
     pub color_density: [f32; 4],
     /// Start distance (x), end distance (y), height falloff (z), base height (w).
     pub distance_params: [f32; 4],
-    /// Mode (x as u32), enabled (y as u32), padding (z, w).
+    /// Mode (x), enabled (y), padding (z, w).
     pub mode_enabled: [f32; 4],
 }
 
@@ -269,7 +269,7 @@ impl From<&FogSettings> for FogUniform {
                 settings.height_falloff,
                 settings.base_height,
             ],
-            mode_enabled: [f32::from_bits(mode), f32::from_bits(enabled), 0.0, 0.0],
+            mode_enabled: [mode as f32, enabled as f32, 0.0, 0.0],
         }
     }
 }
@@ -404,8 +404,8 @@ mod tests {
         assert_eq!(uniform.distance_params[3], -2.0);
 
         // Check mode and enabled
-        assert_eq!(f32::to_bits(uniform.mode_enabled[0]), 0); // Linear = 0
-        assert_eq!(f32::to_bits(uniform.mode_enabled[1]), 1); // enabled = true
+        assert_eq!(uniform.mode_enabled[0], 0.0); // Linear = 0
+        assert_eq!(uniform.mode_enabled[1], 1.0); // enabled = true
     }
 
     #[test]
@@ -423,9 +423,9 @@ mod tests {
             ..Default::default()
         };
 
-        assert_eq!(f32::to_bits(FogUniform::from(&linear).mode_enabled[0]), 0);
-        assert_eq!(f32::to_bits(FogUniform::from(&exp).mode_enabled[0]), 1);
-        assert_eq!(f32::to_bits(FogUniform::from(&exp2).mode_enabled[0]), 2);
+        assert_eq!(FogUniform::from(&linear).mode_enabled[0], 0.0);
+        assert_eq!(FogUniform::from(&exp).mode_enabled[0], 1.0);
+        assert_eq!(FogUniform::from(&exp2).mode_enabled[0], 2.0);
     }
 
     #[test]

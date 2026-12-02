@@ -4,8 +4,10 @@
 //! including entities, lights, and camera data.
 
 use bevy_ecs::prelude::*;
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3};
+use vibe_core::{Parent, Transform};
 use vibe_renderer::{
+    fog::FogSettings,
     shadow::{calculate_light_view_proj, FrustumCorners, DEFAULT_SHADOW_MAP_SIZE},
     AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LightingUniform, Material,
     Mesh, MeshSource, PointLight, PointLightUniform, SpotLight, SpotLightUniform,
@@ -14,9 +16,26 @@ use vibe_renderer::{
 /// Data needed to render an entity.
 #[derive(Clone)]
 pub(crate) struct RenderableEntity {
-    pub transform: vibe_core::Transform,
+    /// World transform, with parent transforms applied.
+    pub transform: Mat4,
     pub material: Material,
     pub mesh_source: MeshSource,
+}
+
+/// Returns an entity's world transform, with all parent transforms applied.
+fn world_transform(world: &World, entity: Entity) -> Mat4 {
+    let local = |entity| {
+        world
+            .get::<Transform>(entity)
+            .map_or(Mat4::IDENTITY, Transform::to_matrix)
+    };
+    let mut matrix = local(entity);
+    let mut current = entity;
+    while let Some(parent) = world.get::<Parent>(current) {
+        matrix = local(parent.0) * matrix;
+        current = parent.0;
+    }
+    matrix
 }
 
 /// Light data collected from the world.
@@ -40,19 +59,25 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
 
     // Collect point lights with their positions
     let point: Vec<_> = {
-        let mut query = world.query::<(&vibe_core::Transform, &PointLight)>();
+        let mut query = world.query_filtered::<(Entity, &PointLight), With<Transform>>();
         query
             .iter(world)
-            .map(|(t, light)| (t.position, light.clone()))
+            .map(|(entity, light)| {
+                let position = world_transform(world, entity).w_axis.truncate();
+                (position, light.clone())
+            })
             .collect()
     };
 
     // Collect spot lights with their positions
     let spot: Vec<_> = {
-        let mut query = world.query::<(&vibe_core::Transform, &SpotLight)>();
+        let mut query = world.query_filtered::<(Entity, &SpotLight), With<Transform>>();
         query
             .iter(world)
-            .map(|(t, light)| (t.position, light.clone()))
+            .map(|(entity, light)| {
+                let position = world_transform(world, entity).w_axis.truncate();
+                (position, light.clone())
+            })
             .collect()
     };
 
@@ -130,8 +155,14 @@ pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUnifor
         uniform.set_ambient(Vec3::new(0.1, 0.1, 0.1), 1.0);
     }
 
-    // Add directional lights
-    for light in &lights.directional {
+    // Add directional lights. The shader applies the shadow map to the first
+    // one, so the light that casts it has to come first.
+    let caster = find_shadow_casting_light(lights);
+    let others = lights
+        .directional
+        .iter()
+        .filter(|light| !caster.is_some_and(|caster| std::ptr::eq(caster, *light)));
+    for light in caster.into_iter().chain(others) {
         let light_uniform = DirectionalLightUniform::from_component(light);
         uniform.add_directional_light(light_uniform);
     }
@@ -178,11 +209,12 @@ pub(crate) struct CameraData {
 /// If no camera is found, returns a default camera looking at the origin.
 pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
     let camera_data: Option<CameraData> = {
-        let mut query = world.query::<(&vibe_core::Transform, &Camera)>();
-        query.iter(world).next().map(|(transform, camera)| {
-            // Look at origin from camera position
-            // TODO: Add a 'target' field to Camera component for proper look-at support
-            let view = Mat4::look_at_rh(transform.position, Vec3::ZERO, Vec3::Y);
+        let mut query = world.query_filtered::<(Entity, &Camera), With<Transform>>();
+        query.iter(world).next().map(|(entity, camera)| {
+            // The camera looks along its local -Z axis. Scale does not apply.
+            let (_, rotation, position) =
+                world_transform(world, entity).to_scale_rotation_translation();
+            let view = Mat4::from_rotation_translation(rotation, position).inverse();
             let (projection, near, far) = match &camera.projection {
                 vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
                     (Mat4::perspective_rh(*fov, aspect, *near, *far), *near, *far)
@@ -203,7 +235,7 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
             CameraData {
                 view,
                 projection,
-                position: transform.position,
+                position,
                 near,
                 far,
             }
@@ -229,11 +261,11 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
 
 /// Collects all renderable entities from the world.
 pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEntity> {
-    let mut query = world.query::<(&vibe_core::Transform, &Mesh, &Material)>();
+    let mut query = world.query_filtered::<(Entity, &Mesh, &Material), With<Transform>>();
     let entities: Vec<_> = query
         .iter(world)
-        .map(|(transform, mesh, material)| RenderableEntity {
-            transform: *transform,
+        .map(|(entity, mesh, material)| RenderableEntity {
+            transform: world_transform(world, entity),
             material: material.clone(),
             mesh_source: mesh.source.clone(),
         })
@@ -254,8 +286,7 @@ pub(crate) fn get_skybox_intensity(world: &mut World) -> Option<f32> {
 // ============================================================================
 
 use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, ModelUniformPbr, ShadowDataUniform,
-    SkyboxUniform,
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, ShadowDataUniform, SkyboxUniform,
 };
 use wgpu::{util::DeviceExt, Buffer, Device};
 
@@ -357,54 +388,6 @@ pub(crate) fn create_skybox_buffer(
     })
 }
 
-/// Creates a GPU buffer containing entity instance data (transforms + materials).
-///
-/// Each entity's transform is converted to a ModelUniformPbr and packed into
-/// a storage buffer for instanced rendering.
-///
-/// Returns the buffer and the number of entities.
-pub(crate) fn create_entity_buffer(
-    device: &Device,
-    entities: &[RenderableEntity],
-) -> (Buffer, usize) {
-    let uniforms: Vec<ModelUniformPbr> = entities
-        .iter()
-        .map(|entity| {
-            let model = entity.transform.to_matrix();
-            let base_color = Vec4::new(
-                entity.material.base_color.x,
-                entity.material.base_color.y,
-                entity.material.base_color.z,
-                1.0,
-            );
-
-            ModelUniformPbr::from_components(
-                model,
-                base_color,
-                entity.material.metallic,
-                entity.material.roughness,
-                entity.material.emissive,
-                entity.material.emissive_intensity,
-            )
-        })
-        .collect();
-
-    // Create buffer even if empty (with minimum size for valid binding)
-    let contents = if uniforms.is_empty() {
-        bytemuck::bytes_of(&ModelUniformPbr::new()).to_vec()
-    } else {
-        bytemuck::cast_slice(&uniforms).to_vec()
-    };
-
-    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Entity Instance Buffer"),
-        contents: &contents,
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-    });
-
-    (buffer, entities.len())
-}
-
 /// Aggregated scene data extracted from ECS, ready for GPU upload.
 ///
 /// This struct holds all the data needed to render a frame, collected from
@@ -420,6 +403,8 @@ pub(crate) struct ExtractedSceneData {
     pub entities: Vec<RenderableEntity>,
     /// Skybox intensity if present.
     pub skybox_intensity: Option<f32>,
+    /// Fog settings. Fog is off if the scene has none.
+    pub fog: FogSettings,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -432,6 +417,10 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let lighting = build_lighting_uniform(&lights);
     let entities = collect_renderable_entities(world);
     let skybox_intensity = get_skybox_intensity(world);
+    let fog = world
+        .get_resource::<FogSettings>()
+        .copied()
+        .unwrap_or_default();
 
     ExtractedSceneData {
         camera,
@@ -439,5 +428,6 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         lights,
         entities,
         skybox_intensity,
+        fog,
     }
 }

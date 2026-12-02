@@ -17,6 +17,10 @@ pub const SSR_RESOLVE_SHADER: &str = include_str!("../shaders/ssr_resolve.wgsl")
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct SsrResolveParams {
+    /// Inverse projection matrix, for view directions.
+    pub inv_projection: [[f32; 4]; 4],
+    /// Inverse view matrix, for world-space reflections.
+    pub inv_view: [[f32; 4]; 4],
     /// Screen dimensions.
     pub screen_size: [f32; 2],
     /// Inverse screen dimensions (1/width, 1/height).
@@ -31,27 +35,22 @@ pub struct SsrResolveParams {
     pub _padding: u32,
 }
 
-impl Default for SsrResolveParams {
-    fn default() -> Self {
-        Self {
-            screen_size: [1920.0, 1080.0],
-            inv_screen_size: [1.0 / 1920.0, 1.0 / 1080.0],
-            max_roughness_mip: 5.0,
-            ssr_enabled: 1,
-            debug_mode: 0,
-            _padding: 0,
-        }
-    }
-}
-
 impl SsrResolveParams {
-    /// Creates resolve params for the given screen dimensions.
-    pub fn new(width: u32, height: u32, enabled: bool, debug_mode: u32) -> Self {
+    /// Creates resolve params for the given screen size and camera.
+    pub fn new(
+        width: u32,
+        height: u32,
+        view: glam::Mat4,
+        projection: glam::Mat4,
+        debug_mode: u32,
+    ) -> Self {
         Self {
+            inv_projection: projection.inverse().to_cols_array_2d(),
+            inv_view: view.inverse().to_cols_array_2d(),
             screen_size: [width as f32, height as f32],
             inv_screen_size: [1.0 / width as f32, 1.0 / height as f32],
             max_roughness_mip: 5.0,
-            ssr_enabled: if enabled { 1 } else { 0 },
+            ssr_enabled: 1,
             debug_mode,
             _padding: 0,
         }
@@ -455,17 +454,15 @@ mod tests {
 
     #[test]
     fn test_ssr_resolve_params_size() {
-        // Should be 32 bytes
-        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 32);
+        // Two matrices and two vec4s
+        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 160);
     }
 
     #[test]
     fn test_ssr_resolve_params_new() {
-        let params = SsrResolveParams::new(1920, 1080, true, 0);
+        let view = glam::Mat4::from_translation(glam::Vec3::X);
+        let params = SsrResolveParams::new(1920, 1080, view, glam::Mat4::IDENTITY, 0);
         assert_eq!(params.screen_size, [1920.0, 1080.0]);
-        assert_eq!(params.ssr_enabled, 1);
-
-        let params_disabled = SsrResolveParams::new(1920, 1080, false, 0);
-        assert_eq!(params_disabled.ssr_enabled, 0);
+        assert_eq!(params.inv_view[3], [-1.0, 0.0, 0.0, 1.0]);
     }
 }

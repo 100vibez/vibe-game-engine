@@ -27,6 +27,8 @@
 //! manager.add_pass(ssao_pass);
 //! ```
 
+use std::sync::Arc;
+
 use wgpu::{Device, Queue, TextureView};
 
 use crate::settings::RenderSettings;
@@ -196,11 +198,21 @@ impl Node for SsaoPass {
         };
         let normal_view: &wgpu::TextureView = &normal_arc;
 
-        // Render SSAO
-        let _ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);
+        let projection = resources.camera_projection;
+        pipeline.update_camera(
+            ctx.queue,
+            &SsaoCameraUniform {
+                proj: projection.to_cols_array_2d(),
+                inverse_proj: projection.inverse().to_cols_array_2d(),
+                near: resources.camera_near,
+                far: resources.camera_far,
+                ..Default::default()
+            },
+        );
 
-        // The output is now available in the pipeline's texture_view
-        // Other passes can access it through the SsaoPass or via resources
+        // The opaque pass reads the result to dim indirect light.
+        let ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);
+        resources.add_texture_output(resources::AO_TEXTURE, Arc::new(ao_view.clone()));
 
         Ok(())
     }

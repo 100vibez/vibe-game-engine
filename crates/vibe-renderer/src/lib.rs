@@ -41,6 +41,7 @@ pub mod ibl;
 mod irradiance;
 mod light;
 mod light_uniform;
+pub mod local_shadows;
 pub mod pass;
 mod pbr;
 mod pipeline;
@@ -59,6 +60,7 @@ pub mod post_process;
 
 pub mod material;
 pub mod mesh;
+mod mesh_shapes;
 pub mod settings;
 pub mod shader;
 pub mod shadow;
@@ -105,8 +107,8 @@ pub use ibl::IblManager;
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
-    ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
+    CameraUniformPbr, IndirectDrawCommand, MaterialTextureViews, ModelUniformPbr,
+    PbrIndirectPipeline, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
 pub use pipeline_builder::{

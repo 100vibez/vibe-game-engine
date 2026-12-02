@@ -1,0 +1,239 @@
+//! Scene building and image measurement helpers.
+
+use std::path::PathBuf;
+
+use vibe_engine::math::{Mat4, Vec3, Vec4};
+use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::{DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::scene::SceneBuilderExt;
+use vibe_engine::scene::SceneDocument;
+
+pub const WIDTH: u32 = 480;
+pub const HEIGHT: u32 = 270;
+const FOV_DEGREES: f32 = 60.0;
+
+/// A test scene with a known camera, so world points can be found in the image.
+pub struct TestScene {
+    pub doc: SceneDocument,
+    eye: Vec3,
+    target: Vec3,
+}
+
+impl TestScene {
+    /// Creates a scene with only a camera.
+    pub fn new(eye: Vec3, target: Vec3) -> Self {
+        let mut doc = SceneDocument::new("render test");
+        doc.spawn("Camera")
+            .position_vec(eye)
+            .looking_at(target)
+            .camera_perspective(FOV_DEGREES)
+            .build();
+        Self { doc, eye, target }
+    }
+
+    /// Creates a scene with a camera above a large matte grey floor.
+    pub fn with_floor(eye: Vec3, target: Vec3) -> Self {
+        let mut scene = Self::new(eye, target);
+        scene
+            .doc
+            .spawn_plane()
+            .scale(60.0, 1.0, 60.0)
+            .material(matte(0.5, 0.5, 0.5))
+            .build();
+        scene
+    }
+
+    /// Adds a directional light.
+    pub fn sun(&mut self, light: DirectionalLight) -> &mut Self {
+        self.doc
+            .spawn("Sun")
+            .component("DirectionalLight", &light)
+            .build();
+        self
+    }
+
+    /// Adds a cube.
+    pub fn cube(&mut self, position: Vec3, scale: Vec3, material: Material) -> &mut Self {
+        self.doc
+            .spawn("Cube")
+            .position_vec(position)
+            .scale(scale.x, scale.y, scale.z)
+            .mesh_cube()
+            .material(material)
+            .build();
+        self
+    }
+
+    /// Adds a sphere.
+    pub fn sphere(&mut self, position: Vec3, scale: f32, material: Material) -> &mut Self {
+        self.doc
+            .spawn("Sphere")
+            .position_vec(position)
+            .uniform_scale(scale)
+            .mesh_sphere()
+            .material(material)
+            .build();
+        self
+    }
+
+    /// Renders the scene, or returns `None` if there is no GPU to test on.
+    pub fn shoot(&self, name: &str, config: &RenderPipelineConfig, frames: u32) -> Option<Shot> {
+        let mut renderer = self.renderer(config)?;
+        Some(self.shoot_with(&mut renderer, name, frames))
+    }
+
+    /// Creates a renderer for the scene, or `None` if there is no GPU.
+    pub fn renderer(&self, config: &RenderPipelineConfig) -> Option<HeadlessRenderer> {
+        match HeadlessRenderer::new(self.doc.clone(), config.clone(), WIDTH, HEIGHT) {
+            Ok(renderer) => Some(renderer),
+            Err(err)
+                if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() =>
+            {
+                eprintln!("skipped: {err}");
+                None
+            }
+            Err(err) => panic!("cannot create renderer: {err}"),
+        }
+    }
+
+    /// Renders with an existing renderer and saves the image for review.
+    pub fn shoot_with(&self, renderer: &mut HeadlessRenderer, name: &str, frames: u32) -> Shot {
+        let image = renderer.render(frames).expect("frame should render");
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("../render-tests");
+        std::fs::create_dir_all(&dir).expect("create image directory");
+        image
+            .save(dir.join(format!("{name}.png")))
+            .expect("save image");
+
+        let view = Mat4::look_at_rh(self.eye, self.target, Vec3::Y);
+        let aspect = WIDTH as f32 / HEIGHT as f32;
+        let projection = Mat4::perspective_rh(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
+        Shot {
+            image,
+            view_proj: projection * view,
+        }
+    }
+}
+
+/// A rendered image that can be measured at world positions.
+pub struct Shot {
+    pub image: image::RgbaImage,
+    view_proj: Mat4,
+}
+
+impl Shot {
+    /// Returns the pixel a world position lands on.
+    pub fn pixel(&self, world: Vec3) -> (u32, u32) {
+        let ndc = self.view_proj.project_point3(world);
+        assert!(
+            ndc.x.abs() < 1.0 && ndc.y.abs() < 1.0 && ndc.z > 0.0,
+            "test point {world} is off screen"
+        );
+        (
+            ((ndc.x * 0.5 + 0.5) * WIDTH as f32) as u32,
+            ((0.5 - ndc.y * 0.5) * HEIGHT as f32) as u32,
+        )
+    }
+
+    /// Average colour (0..1) of a 5x5 block around a pixel.
+    pub fn color_at(&self, x: u32, y: u32) -> Vec3 {
+        let mut sum = Vec3::ZERO;
+        let mut count = 0.0;
+        for py in y.saturating_sub(2)..=(y + 2).min(HEIGHT - 1) {
+            for px in x.saturating_sub(2)..=(x + 2).min(WIDTH - 1) {
+                let p = self.image.get_pixel(px, py).0;
+                sum += Vec3::new(f32::from(p[0]), f32::from(p[1]), f32::from(p[2]));
+                count += 255.0;
+            }
+        }
+        sum / count
+    }
+
+    /// Average colour around a world position.
+    pub fn color(&self, world: Vec3) -> Vec3 {
+        let (x, y) = self.pixel(world);
+        self.color_at(x, y)
+    }
+
+    /// Average brightness around a world position.
+    pub fn luma(&self, world: Vec3) -> f32 {
+        luma(self.color(world))
+    }
+
+    /// Number of pixels that clearly differ between two images.
+    pub fn changed_pixels(&self, other: &Self) -> usize {
+        self.image
+            .pixels()
+            .zip(other.image.pixels())
+            .filter(|(a, b)| a.0[1].abs_diff(b.0[1]) > 8)
+            .count()
+    }
+
+    /// Mean absolute difference per channel (0..1) between two images.
+    pub fn difference(&self, other: &Self) -> f32 {
+        let total: f32 = self
+            .image
+            .as_raw()
+            .iter()
+            .zip(other.image.as_raw())
+            .map(|(a, b)| f32::from(a.abs_diff(*b)))
+            .sum();
+        total / (self.image.as_raw().len() as f32 * 255.0)
+    }
+}
+
+pub fn luma(color: Vec3) -> f32 {
+    color.dot(Vec3::new(0.2126, 0.7152, 0.0722))
+}
+
+pub fn matte(r: f32, g: f32, b: f32) -> Material {
+    Material {
+        base_color: Vec4::new(r, g, b, 1.0),
+        metallic: 0.0,
+        roughness: 0.9,
+        ..Default::default()
+    }
+}
+
+pub fn mirror(color: Vec3) -> Material {
+    Material {
+        base_color: color.extend(1.0),
+        metallic: 1.0,
+        roughness: 0.05,
+        ..Default::default()
+    }
+}
+
+pub fn glowing(color: Vec3, intensity: f32) -> Material {
+    Material {
+        emissive: color,
+        emissive_intensity: intensity,
+        ..matte(0.0, 0.0, 0.0)
+    }
+}
+
+/// A white light shining down at an angle.
+pub fn sun_light() -> DirectionalLight {
+    DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3).normalize(), Vec3::ONE).with_intensity(2.0)
+}
+
+/// Writes a two-colour texture (left half, right half) and returns its path.
+pub fn split_texture(name: &str, left: [u8; 4], right: [u8; 4]) -> String {
+    let image = image::RgbaImage::from_fn(64, 64, |x, _| {
+        image::Rgba(if x < 32 { left } else { right })
+    });
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
+    image.save(&path).expect("save texture");
+    path.to_string_lossy().into_owned()
+}
+
+/// Returns early from a test when there is no GPU.
+macro_rules! require_gpu {
+    ($shot:expr) => {
+        match $shot {
+            Some(value) => value,
+            None => return,
+        }
+    };
+}
+pub(crate) use require_gpu;

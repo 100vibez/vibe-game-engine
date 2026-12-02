@@ -9,46 +9,20 @@ use std::sync::{Arc, Mutex};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports},
+    local_shadows::assign_local_shadows,
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource,
-    PipelineBuilder, PipelineResources, PrimitiveType, QualityTier, RenderContext,
-    RenderPipelineConfig, RenderWorldData,
+    ForwardPlusBuilder, HdrRenderTarget, IblManager, Material, PipelineBuilder, PipelineResources,
+    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
 
-/// Holds primitive GPU meshes (cube, sphere, plane).
-pub struct PrimitiveMeshes {
-    pub cube: GpuMesh,
-    pub sphere: GpuMesh,
-    pub plane: GpuMesh,
-}
-
-impl PrimitiveMeshes {
-    /// Creates primitive meshes on the GPU.
-    pub fn new(device: &wgpu::Device) -> Self {
-        Self {
-            cube: GpuMesh::from_mesh_data(device, &MeshData::cube()),
-            sphere: GpuMesh::from_mesh_data(device, &MeshData::sphere_default()),
-            plane: GpuMesh::from_mesh_data(device, &MeshData::plane()),
-        }
-    }
-
-    /// Gets the GPU mesh for a given primitive type.
-    pub fn get(&self, primitive: &PrimitiveType) -> Option<&GpuMesh> {
-        match primitive {
-            PrimitiveType::Cube => Some(&self.cube),
-            PrimitiveType::Plane => Some(&self.plane),
-            PrimitiveType::Sphere { .. } => Some(&self.sphere),
-            PrimitiveType::Capsule { .. } => None, // Not yet supported
-            PrimitiveType::Cylinder { .. } => None, // Not yet supported
-        }
-    }
-}
+use super::mesh_cache::MeshCache;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -63,6 +37,8 @@ pub struct MaterialKey {
     pub base_color_texture: Option<String>,
     pub metallic_roughness_texture: Option<String>,
     pub normal_texture: Option<String>,
+    pub emissive_texture: Option<String>,
+    pub ao_texture: Option<String>,
 }
 
 impl From<&Material> for MaterialKey {
@@ -71,6 +47,8 @@ impl From<&Material> for MaterialKey {
             base_color_texture: material.base_color_texture.clone(),
             metallic_roughness_texture: material.metallic_roughness_texture.clone(),
             normal_texture: material.normal_texture.clone(),
+            emissive_texture: material.emissive_texture.clone(),
+            ao_texture: material.ao_texture.clone(),
         }
     }
 }
@@ -95,8 +73,8 @@ pub struct RenderState {
     /// HDR render target for post-processing.
     pub hdr_target: HdrRenderTarget,
 
-    /// Cached primitive meshes (cube, sphere, plane).
-    pub primitive_meshes: PrimitiveMeshes,
+    /// Meshes of primitives and imported models.
+    mesh_cache: MeshCache,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -105,7 +83,7 @@ pub struct RenderState {
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
 
     /// Cached material bind groups.
-    pub material_bind_group_cache: HashMap<MaterialKey, wgpu::BindGroup>,
+    pub material_bind_group_cache: HashMap<MaterialKey, Arc<wgpu::BindGroup>>,
 
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,
@@ -129,6 +107,8 @@ pub struct RenderState {
     prev_view_proj: glam::Mat4,
     /// TAA frame index for jitter pattern (wraps after sequence length).
     taa_frame_index: u32,
+    /// Whether the last frame had shadow-casting lights while shadows were disabled.
+    shadow_mismatch: bool,
 }
 
 impl RenderState {
@@ -137,10 +117,17 @@ impl RenderState {
         window: &winit::window::Window,
         pipeline_config: RenderPipelineConfig,
     ) -> Result<Self, String> {
-        let pipeline_config = pipeline_config.normalized();
         let context = pollster::block_on(RenderContext::new(window))
             .map_err(|e| format!("Failed to create render context: {}", e))?;
+        Self::from_context(context, pipeline_config)
+    }
 
+    /// Creates a new render state from an existing render context.
+    pub fn from_context(
+        context: RenderContext,
+        pipeline_config: RenderPipelineConfig,
+    ) -> Result<Self, String> {
+        let pipeline_config = pipeline_config.normalized();
         let width = context.surface_config.width;
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
@@ -177,9 +164,6 @@ impl RenderState {
         // Create HDR render target
         let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
 
-        // Create primitive meshes
-        let primitive_meshes = PrimitiveMeshes::new(&context.device);
-
         // Create default textures
         let default_textures = DefaultTextures::new(&context.device, &context.queue);
 
@@ -205,7 +189,7 @@ impl RenderState {
             depth_texture,
             depth_view,
             hdr_target,
-            primitive_meshes,
+            mesh_cache: MeshCache::default(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -218,6 +202,7 @@ impl RenderState {
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,
+            shadow_mismatch: false,
         })
     }
 
@@ -276,14 +261,6 @@ impl RenderState {
     /// Returns the aspect ratio.
     pub fn aspect_ratio(&self) -> f32 {
         self.context.surface_config.width as f32 / self.context.surface_config.height as f32
-    }
-
-    /// Gets the GPU mesh for a given mesh source.
-    pub fn get_mesh_for_source(&self, source: &MeshSource) -> Option<&GpuMesh> {
-        match source {
-            MeshSource::Primitive(prim) => self.primitive_meshes.get(prim),
-            MeshSource::Asset(_) => None, // Not yet supported
-        }
     }
 
     /// Loads a texture from a file path and caches it.
@@ -374,8 +351,17 @@ impl RenderState {
             return false;
         }
 
+        // Tone mapping is read every frame, so it needs no new pipeline.
+        let mut rebuilt = self.pipeline_config.clone();
+        rebuilt.output.tonemapping = config.output.tonemapping;
+        rebuilt.output.exposure = config.output.exposure;
+        let needs_rebuild = rebuilt != config;
+
         self.pipeline_config = config;
-        true
+        if !needs_rebuild {
+            self.settings = settings_from_pipeline_config(&self.pipeline_config);
+        }
+        needs_rebuild
     }
 
     /// Rebuilds the render graph from the current pipeline configuration.
@@ -398,15 +384,14 @@ impl RenderState {
         self.depth_texture = depth_texture;
         self.depth_view = depth_view;
         self.hdr_target = HdrRenderTarget::new(&self.context.device, width, height);
-        self.ibl_manager = IblManager::new(&self.context.device, &self.context.queue);
         self.settings = settings;
 
         match build_graph_pipeline(
             &self.context.device,
             &self.context.queue,
             &self.pipeline_config,
-            width,
-            height,
+            surface_width,
+            surface_height,
             surface_format,
         ) {
             Ok(pipeline) => {
@@ -434,7 +419,6 @@ impl RenderState {
             create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
             find_shadow_casting_light, CameraData,
         };
-        use glam::Vec4;
         use std::sync::Arc;
         use vibe_renderer::pass::{resources, DrawCall};
         use vibe_renderer::ModelUniformPbr;
@@ -456,6 +440,10 @@ impl RenderState {
             ..Default::default()
         };
         pass_resources.settings = self.settings.clone();
+        if let Some(light) = find_shadow_casting_light(&scene_data.lights) {
+            let csm = &mut pass_resources.settings.shadows.csm;
+            csm.shadow_distance = csm.shadow_distance.min(light.shadow_distance);
+        }
 
         // Set core views
         pass_resources.surface_view = Some(Arc::new(surface_view.clone()));
@@ -472,13 +460,16 @@ impl RenderState {
             Arc::new(self.depth_view.clone()),
         );
 
-        if !self.settings.shadows.enabled
+        // Warn only when the mismatch starts, not on every frame it lasts.
+        let shadow_mismatch = !self.settings.shadows.enabled
             && scene_data
                 .lights
                 .directional
                 .iter()
-                .any(|light| light.cast_shadows)
-        {
+                .any(|light| light.cast_shadows);
+        let mismatch_started = shadow_mismatch && !self.shadow_mismatch;
+        self.shadow_mismatch = shadow_mismatch;
+        if mismatch_started {
             log::warn!(
                 "Shadow-casting lights are present, but shadows are disabled in the pipeline config"
             );
@@ -509,7 +500,16 @@ impl RenderState {
         }
 
         let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
-        let lighting_buffer = create_lighting_buffer(&self.context.device, &scene_data.lighting);
+        let mut lighting = scene_data.lighting;
+        if self.settings.shadows.enabled {
+            pass_resources.local_shadow_matrices = assign_local_shadows(
+                &mut lighting,
+                &scene_data.lights.point,
+                &scene_data.lights.spot,
+                scene_data.camera.position,
+            );
+        }
+        let lighting_buffer = create_lighting_buffer(&self.context.device, &lighting);
         let shadow_buffer = create_shadow_buffer(
             &self.context.device,
             &scene_data.lights,
@@ -553,6 +553,15 @@ impl RenderState {
         pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
+        let fog_buffer =
+            self.context
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("Fog Uniform Buffer"),
+                    contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
+                    usage: wgpu::BufferUsages::UNIFORM,
+                });
+        pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
 
         // Set IBL bind group for PBR rendering
         pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
@@ -564,37 +573,16 @@ impl RenderState {
         // Create draw calls for each entity with a valid mesh
         let mut draw_calls = Vec::new();
         for entity in &scene_data.entities {
-            // Look up the mesh for this entity and clone the data we need
-            // (clone Arcs before mutable borrow for material bind group)
-            let mesh_data = self.get_mesh_for_source(&entity.mesh_source).map(|m| {
-                (
-                    Arc::clone(&m.vertex_buffer),
-                    Arc::clone(&m.index_buffer),
-                    m.num_indices,
-                )
-            });
-
-            let Some((vertex_buffer, index_buffer, index_count)) = mesh_data else {
+            let Some(mesh) = self
+                .mesh_cache
+                .get(&self.context.device, &entity.mesh_source)
+            else {
                 continue;
             };
+            let (vertex_buffer, index_buffer, index_count) =
+                (mesh.vertex_buffer, mesh.index_buffer, mesh.num_indices);
 
-            // Create model uniform for this entity
-            let model = entity.transform.to_matrix();
-            let base_color = Vec4::new(
-                entity.material.base_color.x,
-                entity.material.base_color.y,
-                entity.material.base_color.z,
-                1.0,
-            );
-
-            let model_uniform = ModelUniformPbr::from_components(
-                model,
-                base_color,
-                entity.material.metallic,
-                entity.material.roughness,
-                entity.material.emissive,
-                entity.material.emissive_intensity,
-            );
+            let model_uniform = ModelUniformPbr::from_material(entity.transform, &entity.material);
 
             // Create model buffer
             let model_buffer =
@@ -609,23 +597,17 @@ impl RenderState {
             // Get or create material bind group if the entity has textures
             let material_bind_group = self.get_or_create_material_bind_group(&entity.material);
 
-            // Create draw call
-            if let Some(bind_group) = material_bind_group {
-                draw_calls.push(DrawCall::with_material(
-                    vertex_buffer,
-                    index_buffer,
-                    index_count,
-                    Arc::new(model_buffer),
-                    bind_group,
-                ));
-            } else {
-                draw_calls.push(DrawCall::new(
-                    vertex_buffer,
-                    index_buffer,
-                    index_count,
-                    Arc::new(model_buffer),
-                ));
-            }
+            let mut draw_call = DrawCall::new(
+                vertex_buffer,
+                index_buffer,
+                index_count,
+                Arc::new(model_buffer),
+            );
+            draw_call.material_bind_group = material_bind_group;
+            draw_call.world_position = entity.transform.w_axis.truncate();
+            draw_call.is_masked = entity.material.alpha_cutoff.is_some();
+            draw_call.is_transparent = !draw_call.is_masked && entity.material.base_color.w < 1.0;
+            draw_calls.push(draw_call);
         }
         pass_resources.set_draw_calls(draw_calls);
 
@@ -653,62 +635,55 @@ impl RenderState {
         &mut self,
         material: &Material,
     ) -> Option<Arc<wgpu::BindGroup>> {
-        // Check if material has any textures
-        let has_textures = material.base_color_texture.is_some()
-            || material.metallic_roughness_texture.is_some()
-            || material.normal_texture.is_some();
-
-        if !has_textures {
-            // No custom textures, OpaquePass will use default material bind group
+        // Linear data (everything but colours) must not be decoded as sRGB.
+        let textures = [
+            (&material.base_color_texture, true),
+            (&material.metallic_roughness_texture, false),
+            (&material.normal_texture, false),
+            (&material.emissive_texture, true),
+            (&material.ao_texture, false),
+        ];
+        if textures.iter().all(|(path, _)| path.is_none()) {
             return None;
         }
 
-        // Load textures first (need mutable self), then use defaults as fallback.
-        // We load all textures first to avoid borrow checker issues.
-        if let Some(path) = &material.base_color_texture {
-            self.load_texture(path, true);
-        }
-        if let Some(path) = &material.metallic_roughness_texture {
-            self.load_texture(path, false);
-        }
-        if let Some(path) = &material.normal_texture {
-            self.load_texture(path, false);
+        let key = MaterialKey::from(material);
+        if let Some(bind_group) = self.material_bind_group_cache.get(&key) {
+            return Some(Arc::clone(bind_group));
         }
 
-        // Now get references to the loaded textures or defaults
-        let base_color_view = material
-            .base_color_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.white_view);
+        for (path, is_srgb) in textures {
+            if let Some(path) = path {
+                self.load_texture(path, is_srgb);
+            }
+        }
 
-        let metallic_roughness_view = material
-            .metallic_roughness_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.metallic_roughness_view);
+        // Textures that are not set or failed to load use the fallback.
+        let cache = &self.texture_cache;
+        let mut views = self.default_textures.material_views();
+        let slots = [
+            &mut views.base_color,
+            &mut views.metallic_roughness,
+            &mut views.normal,
+            &mut views.emissive,
+            &mut views.occlusion,
+        ];
+        for (slot, (path, _)) in slots.into_iter().zip(textures) {
+            if let Some((_, view)) = path.as_ref().and_then(|path| cache.get(path)) {
+                *slot = view;
+            }
+        }
 
-        let normal_view = material
-            .normal_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.normal_view);
-
-        // Create the bind group
-        let bind_group = create_material_texture_bind_group(
+        let bind_group = Arc::new(create_material_texture_bind_group(
             &self.context.device,
             &self.material_bind_group_layout,
-            base_color_view,
-            metallic_roughness_view,
-            normal_view,
+            &views,
             &self.default_textures.sampler,
             "Entity Material Bind Group",
-        );
-
-        Some(Arc::new(bind_group))
+        ));
+        self.material_bind_group_cache
+            .insert(key, Arc::clone(&bind_group));
+        Some(bind_group)
     }
 
     /// Increments the frame counter.
@@ -848,6 +823,9 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.camera_near = source.camera_near;
     target.camera_far = source.camera_far;
     target.shadow_light_direction = source.shadow_light_direction;
+    target
+        .local_shadow_matrices
+        .clone_from(&source.local_shadow_matrices);
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
@@ -908,8 +886,13 @@ fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSetting
     let mut settings = RenderSettings::default();
 
     settings.shadows.enabled = config.features.shadows;
+    settings.shadows.contact_shadows.enabled = config.features.contact_shadows;
+    settings.shadows.csm = config.quality.shadows.csm_config();
     settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
     settings.post_processing.bloom.enabled = config.features.bloom;
+    settings.post_processing.tonemapping = config.output.tonemapping;
+    settings.post_processing.color_grading.enabled = true;
+    settings.post_processing.color_grading.exposure = config.output.exposure;
     settings.debug_mode = config.debug.mode;
     settings.debug_hiz_mip = config.debug.hiz_mip;
 

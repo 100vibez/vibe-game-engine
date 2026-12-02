@@ -53,13 +53,14 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
+use crate::local_shadows::LocalShadowUniform;
 use crate::pbr::{
     create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group,
     create_fog_bind_group_layout, create_ibl_bind_group_layout, create_lighting_bind_group,
     create_lighting_bind_group_layout, create_material_texture_bind_group,
     create_material_texture_bind_group_layout, create_model_bind_group,
     create_model_bind_group_layout, create_shadow_bind_group, create_shadow_bind_group_layout,
-    ShadowDataUniform,
+    FrameEffects, ShadowDataUniform,
 };
 use crate::settings::RenderSettings;
 use crate::shader;
@@ -130,6 +131,10 @@ pub struct TransparentPass {
     default_csm_buffer: Buffer,
     /// Default fog buffer.
     default_fog_buffer: Buffer,
+    /// Fallback shadow maps for point and spot lights, which are never sampled.
+    default_local_shadow_view: TextureView,
+    /// Fallback buffer for point and spot light shadows.
+    default_local_shadow_buffer: Buffer,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -285,6 +290,18 @@ impl TransparentPass {
         let default_shadow_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
+        let default_local_shadow_view =
+            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let default_local_shadow_buffer =
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Default Local Shadow Buffer"),
+                contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Transparent Shadow Comparison Sampler"),
@@ -356,6 +373,8 @@ impl TransparentPass {
             default_contact_shadow_buffer,
             default_csm_buffer,
             default_fog_buffer,
+            default_local_shadow_view,
+            default_local_shadow_buffer,
             default_ibl_bind_group,
         }
     }
@@ -477,20 +496,18 @@ impl TransparentPass {
         create_material_texture_bind_group(
             device,
             &self.material_texture_bind_group_layout,
-            &self.default_textures.white_view,
-            &self.default_textures.metallic_roughness_view,
-            &self.default_textures.normal_view,
+            &self.default_textures.material_views(),
             &self.default_textures.sampler,
             "Transparent Material Bind Group",
         )
     }
 
-    /// Creates a fog bind group.
-    fn create_fog_bind_group(&self, device: &Device) -> BindGroup {
+    /// Creates the bind group for fog and other per-frame effects.
+    fn create_fog_bind_group(&self, device: &Device, effects: &FrameEffects<'_>) -> BindGroup {
         create_fog_bind_group(
             device,
             &self.fog_bind_group_layout,
-            &self.default_fog_buffer,
+            effects,
             "Transparent Fog Bind Group",
         )
     }
@@ -582,7 +599,22 @@ impl Node for TransparentPass {
             csm_uniform_buffer,
         );
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
-        let fog_bind_group = self.create_fog_bind_group(ctx.device);
+        let fog_buffer = resources.get_buffer(resources::FOG);
+        let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
+        let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
+        let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
+        // The occlusion texture belongs to the surfaces behind transparent objects.
+        let effects = FrameEffects {
+            fog: fog_buffer,
+            occlusion: &self.default_textures.white_view,
+            local_shadow_maps: local_shadow_maps
+                .as_deref()
+                .unwrap_or(&self.default_local_shadow_view),
+            local_shadows: local_shadows
+                .as_deref()
+                .unwrap_or(&self.default_local_shadow_buffer),
+        };
+        let fog_bind_group = self.create_fog_bind_group(ctx.device, &effects);
 
         // Begin render pass
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {

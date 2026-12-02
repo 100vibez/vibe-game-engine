@@ -119,7 +119,7 @@ pub fn create_depth_texture(device: &Device, width: u32, height: u32, index: usi
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: texture_formats::DEPTH_LINEAR,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+        usage: wgpu::TextureUsages::STORAGE_BINDING
             | wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],

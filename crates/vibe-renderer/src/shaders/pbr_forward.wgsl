@@ -66,7 +66,7 @@ struct ModelUniform {
     metallic_roughness: vec4<f32>,
     // Using vec4 for better alignment (xyz = emissive color, w = unused padding)
     emissive_color: vec4<f32>,
-    // texture_flags (x as u32 bits), ao_strength (y), padding (z, w)
+    // texture_flags (x), ao_strength (y), alpha cutoff or 0 (z), padding (w)
     // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
     //        bit 3 = emissive, bit 4 = occlusion
     texture_params: vec4<f32>,
@@ -105,7 +105,8 @@ struct CsmCascade {
     atlas_offset: vec2<f32>,       // UV offset in atlas (0-1)
     atlas_scale: f32,              // UV scale in atlas
     blend_threshold: f32,          // Blend distance threshold
-    _padding: vec2<f32>,           // Padding for 16-byte alignment
+    normal_offset: f32,            // Offset along the normal, in world units
+    _padding: f32,
 }
 
 // Full CSM uniform buffer (matches Rust CsmUniform, 400 bytes)
@@ -145,6 +146,8 @@ struct ContactShadowParams {
 @group(4) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(4) @binding(2) var normal_texture: texture_2d<f32>;
 @group(4) @binding(3) var material_sampler: sampler;
+@group(4) @binding(4) var emissive_texture: texture_2d<f32>;
+@group(4) @binding(5) var occlusion_texture: texture_2d<f32>;
 
 // Group 5: Full IBL textures for physically-accurate environment lighting
 // - BRDF LUT: Pre-computed specular BRDF integration (split-sum approximation)
@@ -167,6 +170,16 @@ struct FogParams {
 }
 
 @group(6) @binding(0) var<uniform> fog: FogParams;
+// Screen-space ambient occlusion, or a 1x1 white texture when it is off
+@group(6) @binding(1) var screen_occlusion: texture_2d<f32>;
+
+// Shadow maps of point and spot lights (matches Rust LocalShadowUniform)
+struct LocalShadows {
+    matrices: array<mat4x4<f32>, 24>,
+    texel_size: vec4<f32>,
+}
+@group(6) @binding(2) var local_shadow_maps: texture_depth_2d_array;
+@group(6) @binding(3) var<uniform> local_shadows: LocalShadows;
 
 // ============================================================================
 // Vertex Shader
@@ -207,9 +220,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     // Normal matrix is the inverse transpose of the model matrix
     out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
 
-    // Transform tangent to world space using normal matrix
-    // Tangent is a direction vector, so we use 0.0 for the w component
-    out.world_tangent = normalize((model.normal_matrix * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    // Tangents lie in the surface, so they follow the model matrix itself.
+    out.world_tangent = normalize((model.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
 
     // Pass through bitangent sign (handedness) for TBN matrix construction
     out.bitangent_sign = in.tangent.w;
@@ -614,8 +626,9 @@ fn get_cascade_blend_factor(view_depth: f32, cascade_idx: u32) -> f32 {
 ///
 /// world_pos: World-space position
 /// cascade_idx: Cascade to sample
-fn sample_csm_cascade(world_pos: vec3<f32>, cascade_idx: u32) -> f32 {
+fn sample_csm_cascade(surface_pos: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
     let cascade = csm.cascades[cascade_idx];
+    let world_pos = surface_pos + normal * cascade.normal_offset;
 
     // Transform world position to light clip space
     let light_pos = cascade.light_view_proj * vec4<f32>(world_pos, 1.0);
@@ -679,12 +692,12 @@ fn sample_csm_cascade(world_pos: vec3<f32>, cascade_idx: u32) -> f32 {
 /// world_pos: World-space position of the fragment
 /// view_depth: Positive distance from camera in view space
 /// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
-fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
+fn sample_csm(world_pos: vec3<f32>, normal: vec3<f32>, view_depth: f32) -> f32 {
     // Find the appropriate cascade for this depth
     let cascade_idx = get_cascade_index(view_depth);
 
     // Sample the primary cascade
-    let shadow0 = sample_csm_cascade(world_pos, cascade_idx);
+    let shadow0 = sample_csm_cascade(world_pos, normal, cascade_idx);
 
     // Check if we need to blend with the next cascade
     if csm.blend_enabled == 1u && cascade_idx < csm.cascade_count - 1u {
@@ -692,12 +705,52 @@ fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
 
         if blend > 0.0 {
             // Sample the next cascade and blend
-            let shadow1 = sample_csm_cascade(world_pos, cascade_idx + 1u);
+            let shadow1 = sample_csm_cascade(world_pos, normal, cascade_idx + 1u);
             return mix(shadow0, shadow1, blend);
         }
     }
 
     return shadow0;
+}
+
+/// Sample one layer of the point and spot light shadow maps.
+///
+/// light_vec: Vector from the surface to the light
+/// Returns: 0.0 = shadowed, 1.0 = lit
+fn sample_local_shadow(layer: u32, world_pos: vec3<f32>, normal: vec3<f32>, light_vec: vec3<f32>) -> f32 {
+    // A texel covers more of the surface further from the light. Moving the
+    // point by that much keeps a surface from shadowing itself.
+    let texel = local_shadows.texel_size.x;
+    let offset = length(light_vec) * texel * 3.0 + 0.005;
+    let position = world_pos + (normal + normalize(light_vec)) * offset;
+
+    let clip = local_shadows.matrices[layer] * vec4<f32>(position, 1.0);
+    if clip.w <= 0.0 {
+        return 1.0;
+    }
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let sample_uv = uv + vec2<f32>(f32(x), f32(y)) * texel;
+            lit += textureSampleCompareLevel(local_shadow_maps, csm_sampler, sample_uv, layer, ndc.z);
+        }
+    }
+    return lit / 9.0;
+}
+
+/// Returns which of a point light's six layers covers a direction from it.
+fn point_shadow_face(direction: vec3<f32>) -> u32 {
+    let size = abs(direction);
+    if size.x >= size.y && size.x >= size.z {
+        return select(1u, 0u, direction.x > 0.0);
+    }
+    if size.y >= size.z {
+        return select(3u, 2u, direction.y > 0.0);
+    }
+    return select(5u, 4u, direction.z > 0.0);
 }
 
 /// Calculate view-space depth from world position.
@@ -715,15 +768,25 @@ fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
 ///
 /// Returns vec3 where:
 /// - xy: Screen UV coordinates [0, 1]
-/// - z: Normalized depth [0, 1]
+/// - z: Distance from the camera plane in world units
 fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
     let clip = camera.view_proj * vec4(world_pos, 1.0);
     let ndc = clip.xyz / clip.w;
     // Convert from NDC [-1, 1] to UV [0, 1] space
     // Note: Y is flipped for texture coordinate convention
     let uv = vec2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    // Depth: NDC z is already in [0, 1] for WebGPU
-    return vec3(uv, ndc.z * 0.5 + 0.5);
+    return vec3(uv, view_distance(ndc.z));
+}
+
+/// Converts a depth buffer value to the distance from the camera plane.
+fn view_distance(depth: f32) -> f32 {
+    let z_scale = camera.projection[2].z;
+    let z_offset = camera.projection[3].z;
+    if camera.projection[3].w == 1.0 {
+        // Orthographic depth is already linear
+        return (z_offset - depth) / z_scale;
+    }
+    return z_offset / (depth + z_scale);
 }
 
 /// Ray march from fragment position toward light to detect contact shadows.
@@ -732,11 +795,13 @@ fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
 /// particularly where objects are close together.
 ///
 /// world_pos: Fragment world-space position
+/// normal: Surface normal, used to start the ray clear of the surface
 /// light_dir: Normalized direction toward the light
 ///
 /// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
 fn contact_shadow_ray_march(
     world_pos: vec3<f32>,
+    normal: vec3<f32>,
     light_dir: vec3<f32>,
 ) -> f32 {
     // Early out if contact shadows are disabled
@@ -744,13 +809,17 @@ fn contact_shadow_ray_march(
         return 1.0;
     }
 
-    let step_size = contact_shadow.max_distance / f32(contact_shadow.steps);
+    // One depth value covers more of the surface further away, so both the
+    // start offset and the smallest accepted gap grow with distance.
+    let bias = 0.005 + calculate_view_depth(world_pos) * 0.002;
+    let origin = world_pos + normal * bias;
     var occlusion = 0.0;
 
     // Ray march toward the light
     for (var i = 1u; i <= contact_shadow.steps; i++) {
-        // Step along light direction
-        let ray_pos = world_pos + light_dir * (f32(i) * step_size);
+        // Samples are closer together near the surface, where details matter
+        let t = f32(i) / f32(contact_shadow.steps);
+        let ray_pos = origin + light_dir * (t * t * contact_shadow.max_distance);
 
         // Project ray position to screen space
         let screen = project_to_screen(ray_pos);
@@ -760,8 +829,8 @@ fn contact_shadow_ray_march(
             continue;
         }
 
-        // Skip samples behind near plane or beyond far plane
-        if screen.z < 0.0 || screen.z > 1.0 {
+        // Skip samples behind the camera
+        if screen.z < 0.0 {
             continue;
         }
 
@@ -776,11 +845,11 @@ fn contact_shadow_ray_march(
 
         // Calculate depth difference
         // Positive = ray is behind scene geometry
-        let depth_diff = screen.z - sampled_depth;
+        let depth_diff = screen.z - view_distance(sampled_depth);
 
         // Check if ray is behind scene geometry but not too far behind
         // (within the thickness threshold)
-        if depth_diff > 0.0 && depth_diff < contact_shadow.thickness {
+        if depth_diff > bias && depth_diff < contact_shadow.thickness + bias {
             // We hit something - calculate occlusion with distance-based fade
             // Closer hits (early steps) contribute more to shadow
             let fade = 1.0 - (f32(i) / f32(contact_shadow.steps));
@@ -879,9 +948,9 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
     // Metals have no diffuse reflection (kD = 0 when metallic = 1)
     let kD = (1.0 - metallic);
 
-    // Apply Lambertian diffuse: albedo / PI
-    // The PI factor is part of the Lambertian BRDF normalization
-    return kD * albedo * irradiance / PI;
+    // The map stores irradiance / PI (a cosine-weighted average), so the PI of
+    // the Lambertian BRDF is already included.
+    return kD * albedo * irradiance;
 }
 
 // ============================================================================
@@ -971,12 +1040,12 @@ fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
 /// Extracts fog mode from the uniform (stored as f32 bit pattern).
 /// Returns: 0 = linear, 1 = exponential, 2 = exponential squared
 fn get_fog_mode() -> u32 {
-    return bitcast<u32>(fog.mode_enabled.x);
+    return u32(fog.mode_enabled.x);
 }
 
 /// Checks if fog is enabled.
 fn is_fog_enabled() -> bool {
-    return bitcast<u32>(fog.mode_enabled.y) == 1u;
+    return u32(fog.mode_enabled.y) == 1u;
 }
 
 /// Calculates the distance-based fog factor.
@@ -1154,7 +1223,7 @@ fn calculate_directional_lights(
         if i == 0u {
             // Combine shadow map factor with contact shadows
             // Take the darker shadow (minimum value) for combined effect
-            let contact = contact_shadow_ray_march(world_pos, L);
+            let contact = contact_shadow_ray_march(world_pos, N, L);
             let combined_shadow = min(shadow_factor, contact);
             contribution = contribution * combined_shadow;
         }
@@ -1193,7 +1262,13 @@ fn calculate_point_lights(
 
         // Calculate attenuation
         let attenuation = point_light_attenuation(distance, light.position.w);
-        let radiance = light.color.xyz * attenuation;
+        var radiance = light.color.xyz * attenuation;
+
+        // color.w is the first shadow map layer plus one, or zero for none
+        if light.color.w > 0.5 && dot(N, L) > 0.0 {
+            let layer = u32(light.color.w) - 1u + point_shadow_face(-light_vec);
+            radiance = radiance * sample_local_shadow(layer, world_pos, N, light_vec);
+        }
 
         result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
@@ -1239,7 +1314,13 @@ fn calculate_spot_lights(
         let distance_attenuation = point_light_attenuation(distance, light.position.w);
 
         // Combined radiance
-        let radiance = light.color.xyz * distance_attenuation * spot_falloff;
+        var radiance = light.color.xyz * distance_attenuation * spot_falloff;
+
+        // params.z is the shadow map layer plus one, or zero for none
+        if light.params.z > 0.5 && dot(N, L) > 0.0 {
+            let layer = u32(light.params.z) - 1u;
+            radiance = radiance * sample_local_shadow(layer, world_pos, N, light_vec);
+        }
 
         result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
@@ -1256,9 +1337,9 @@ fn has_texture(flags: u32, flag: u32) -> bool {
     return (flags & flag) != 0u;
 }
 
-/// Get texture flags from the uniform (stored as f32 bit pattern)
+/// Get texture flags from the uniform
 fn get_texture_flags() -> u32 {
-    return bitcast<u32>(model.texture_params.x);
+    return u32(model.texture_params.x);
 }
 
 // ============================================================================
@@ -1320,6 +1401,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let albedo = base_color.rgb;
     let alpha = base_color.a;
 
+    // Alpha testing: cut holes instead of blending
+    let alpha_cutoff = model.texture_params.z;
+    if alpha_cutoff > 0.0 && alpha < alpha_cutoff {
+        discard;
+    }
+
     // -------------------------------------------------------------------------
     // Sample Metallic-Roughness
     // -------------------------------------------------------------------------
@@ -1372,7 +1459,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var shadow_factor: f32 = 1.0;
     if csm.cascade_count > 0u {
         // Use Cascaded Shadow Maps for better quality over large distances
-        shadow_factor = sample_csm(in.world_position, view_depth);
+        shadow_factor = sample_csm(in.world_position, normalize(in.world_normal), view_depth);
     } else if shadow_data.shadow_map_size > 0.0 {
         // Fall back to legacy single shadow map with PCF
         shadow_factor = sample_shadow_pcf(in.world_position);
@@ -1392,18 +1479,32 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Ambient lighting (simple approximation)
     // Note: Ambient is NOT affected by shadows (indirect lighting approximation)
-    let ambient = lighting.ambient_color.xyz * albedo;
+    // Occlusion only blocks indirect light.
+    var occlusion = 1.0;
+    if has_texture(texture_flags, HAS_OCCLUSION_TEXTURE) {
+        let sampled = textureSample(occlusion_texture, material_sampler, in.uv).r;
+        occlusion = mix(1.0, sampled, model.texture_params.y);
+    }
+    let occlusion_size = vec2<i32>(textureDimensions(screen_occlusion));
+    let occlusion_pixel = min(vec2<i32>(in.clip_position.xy), occlusion_size - vec2<i32>(1));
+    occlusion = min(occlusion, textureLoad(screen_occlusion, occlusion_pixel, 0).r);
+
+    // Ambient light is diffuse, which metals do not reflect
+    let ambient = lighting.ambient_color.xyz * albedo * (1.0 - metallic) * occlusion;
 
     // IBL (Image-Based Lighting) contribution
     // Specular IBL: environment reflections on metallic surfaces
-    let ibl_specular = sample_environment_specular(N, V, F0, roughness);
+    let ibl_specular = sample_environment_specular(N, V, F0, roughness) * occlusion;
     // Diffuse IBL: ambient lighting from environment
-    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic);
+    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic) * occlusion;
 
     // Emissive contribution
     // emissive_strength is stored in metallic_roughness.z
     let emissive_strength = model.metallic_roughness.z;
-    let emissive = model.emissive_color.xyz * emissive_strength;
+    var emissive = model.emissive_color.xyz * emissive_strength;
+    if has_texture(texture_flags, HAS_EMISSIVE_TEXTURE) {
+        emissive = emissive * textureSample(emissive_texture, material_sampler, in.uv).rgb;
+    }
 
     // Final color: direct lighting + ambient + IBL + emissive
     // Output raw linear HDR values - tonemapping and gamma are handled by post-processing

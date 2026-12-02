@@ -129,15 +129,10 @@ fn render_frame(world: &mut World) {
     let mut capture_completed = false;
     if let Some(request) = capture_request {
         if request.should_capture(render_state.frame_index()) {
-            let (width, height) = render_state.dimensions();
-            let format = render_state.context.surface_format();
             match capture_surface_texture(
                 &render_state.context.device,
                 &render_state.context.queue,
                 &output.texture,
-                format,
-                width,
-                height,
                 &request.path,
             ) {
                 Ok(()) => {

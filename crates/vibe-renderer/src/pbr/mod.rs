@@ -50,7 +50,7 @@ pub use bindings::{
     create_lighting_bind_group, create_lighting_bind_group_layout,
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     create_model_bind_group, create_model_bind_group_layout, create_shadow_bind_group,
-    create_shadow_bind_group_layout,
+    create_shadow_bind_group_layout, FrameEffects, MaterialTextureViews,
 };
 pub use forward::{PbrPipeline, PBR_FORWARD_SHADER};
 pub use indirect::{IndirectDrawCommand, PbrIndirectPipeline, PBR_INDIRECT_SHADER};

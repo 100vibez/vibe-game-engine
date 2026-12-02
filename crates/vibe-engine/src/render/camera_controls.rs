@@ -113,8 +113,8 @@ fn fly_camera_system(world: &mut World) {
 
     let mut query = world.query::<(&mut vibe_core::Transform, &Camera)>();
     if let Some((mut transform, _camera)) = query.iter_mut(world).next() {
-        let forward = (Vec3::ZERO - transform.position).normalize_or_zero();
-        let right = forward.cross(Vec3::Y).normalize_or_zero();
+        let forward = transform.rotation * Vec3::NEG_Z;
+        let right = transform.rotation * Vec3::X;
         let up = Vec3::Y;
 
         let delta =

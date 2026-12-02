@@ -1,13 +1,16 @@
 // Screen-Space Reflections - Resolve Pass Shader
 //
-// Blends SSR hit results with IBL fallback for a complete reflection.
-// Uses roughness-based blur and confidence-based blending.
+// Replaces the sky reflection already in the scene colour with what the ray
+// hit, weighted by how much the surface reflects. Where no ray hits, the scene
+// keeps its sky reflection.
 
 // ============================================================================
 // Uniform Structures
 // ============================================================================
 
 struct ResolveParams {
+    inv_projection: mat4x4<f32>,
+    inv_view: mat4x4<f32>,
     screen_size: vec2<f32>,
     inv_screen_size: vec2<f32>,
     max_roughness_mip: f32,
@@ -71,7 +74,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 fn sample_reflection(hit_uv: vec2<f32>, roughness: f32) -> vec3<f32> {
     // For rough surfaces, use a small blur kernel
     if roughness < 0.1 {
-        return textureSample(scene_color, scene_sampler, hit_uv).rgb;
+        return textureSampleLevel(scene_color, scene_sampler, hit_uv, 0.0).rgb;
     }
 
     // Simple 3x3 blur weighted by roughness
@@ -88,7 +91,7 @@ fn sample_reflection(hit_uv: vec2<f32>, roughness: f32) -> vec3<f32> {
             if sample_uv.x >= 0.0 && sample_uv.x <= 1.0 &&
                sample_uv.y >= 0.0 && sample_uv.y <= 1.0 {
                 let w = 1.0 / (1.0 + f32(abs(x) + abs(y)));
-                color = color + textureSample(scene_color, scene_sampler, sample_uv).rgb * w;
+                color = color + textureSampleLevel(scene_color, scene_sampler, sample_uv, 0.0).rgb * w;
                 weight = weight + w;
             }
         }
@@ -97,11 +100,24 @@ fn sample_reflection(hit_uv: vec2<f32>, roughness: f32) -> vec3<f32> {
     return color / max(weight, 0.001);
 }
 
-/// Samples IBL fallback based on reflection direction and roughness.
-fn sample_ibl_fallback(normal: vec3<f32>, view_dir: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let reflect_dir = reflect(-view_dir, normal);
-    let mip = roughness * params.max_roughness_mip;
-    return textureSampleLevel(ibl_prefilter, ibl_sampler, reflect_dir, mip).rgb;
+/// Returns how much of the reflected light reaches the camera.
+///
+/// Analytic fit of the BRDF lookup table the opaque pass uses, by Karis.
+fn environment_brdf(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
+    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
+    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let r = roughness * c0 + c1;
+    let a = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+    let scale_bias = vec2<f32>(-1.04, 1.04) * a + r.zw;
+    return f0 * scale_bias.x + scale_bias.y;
+}
+
+/// Returns the view-space direction from the camera through a pixel.
+fn view_ray(uv: vec2<f32>) -> vec3<f32> {
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let near = params.inv_projection * vec4<f32>(ndc, 0.0, 1.0);
+    let far = params.inv_projection * vec4<f32>(ndc, 1.0, 1.0);
+    return normalize(far.xyz / far.w - near.xyz / near.w);
 }
 
 @fragment
@@ -118,7 +134,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let ssr_confidence = textureSample(ssr_mask, ssr_sampler, uv).r;
 
     // Sample GBuffer
-    let roughness = textureSample(gbuffer_roughness, gbuffer_sampler, uv).r;
+    let reflectance = textureSample(gbuffer_roughness, gbuffer_sampler, uv);
+    let roughness = reflectance.r;
+    let f0 = reflectance.gba;
     let normal = normalize(textureSample(gbuffer_normal, gbuffer_sampler, uv).xyz);
 
     if params.debug_mode == 1u {
@@ -136,24 +154,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(scene_color_sample, 1.0);
     }
 
-    // Sample SSR reflection
-    var ssr_color = vec3<f32>(0.0);
-    if ssr_confidence > 0.001 {
-        ssr_color = sample_reflection(hit_uv, roughness);
+    if ssr_confidence <= 0.001 {
+        return vec4<f32>(scene_color_sample, 1.0);
     }
 
-    // Sample IBL fallback
-    // View direction pointing away from the camera (approximation using normal)
-    let view_dir = vec3<f32>(0.0, 0.0, -1.0); // Simplified for now
-    let ibl_color = sample_ibl_fallback(normal, view_dir, roughness);
+    let ray = view_ray(uv);
+    let reflected = (params.inv_view * vec4<f32>(reflect(ray, normal), 0.0)).xyz;
+    let mip = roughness * params.max_roughness_mip;
+    let sky_color = textureSampleLevel(ibl_prefilter, ibl_sampler, reflected, mip).rgb;
+    let hit_color = sample_reflection(hit_uv, roughness);
 
-    // Blend SSR with IBL based on confidence
-    // High confidence = more SSR, low confidence = more IBL
-    let final_reflection = mix(ibl_color, ssr_color, ssr_confidence);
-
-    // Blend reflections onto the existing scene color using roughness as a weight.
-    let reflect_weight = clamp((1.0 - roughness) * ssr_confidence, 0.0, 1.0);
-    let final_color = mix(scene_color_sample, final_reflection, reflect_weight);
-
-    return vec4<f32>(final_color, 1.0);
+    let brdf = environment_brdf(f0, roughness, saturate(dot(normal, -ray)));
+    let change = (hit_color - sky_color) * brdf * ssr_confidence;
+    return vec4<f32>(max(scene_color_sample + change, vec3<f32>(0.0)), 1.0);
 }

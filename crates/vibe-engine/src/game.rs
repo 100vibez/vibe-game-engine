@@ -34,7 +34,7 @@ use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::RenderPipelineConfigResource;
-use crate::scene::{SceneDocument, SceneSpawner};
+use crate::scene::{SceneDocument, SceneError, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
 use vibe_renderer::RenderPipelineConfig;
@@ -231,22 +231,33 @@ fn load_and_spawn_scene_system(world: &mut World) {
         }
     };
 
-    // Spawn all entities from the scene into the ECS world
-    match SceneSpawner::spawn(world, &scene_doc) {
-        Ok(id_map) => {
-            log::info!(
-                "Spawned {} entities from scene '{}'",
-                id_map.len(),
-                scene_doc.name
-            );
-            // Store the ID map for later reference
-            world.insert_resource(id_map);
-        }
-        Err(e) => {
-            log::error!("Failed to spawn scene: {e:?}");
-            return;
-        }
+    if let Err(e) = spawn_scene_document(world, scene_doc) {
+        log::error!("Failed to spawn scene: {e:?}");
+        return;
     }
+
+    // Mark as spawned
+    if let Some(mut spawned) = world.get_resource_mut::<SceneSpawned>() {
+        spawned.0 = true;
+    }
+
+    log::info!("Initial scene spawned successfully");
+}
+
+/// Spawns a scene's entities and inserts its global settings as resources.
+pub(crate) fn spawn_scene_document(
+    world: &mut World,
+    scene_doc: SceneDocument,
+) -> Result<(), SceneError> {
+    // Spawn all entities from the scene into the ECS world
+    let id_map = SceneSpawner::spawn(world, &scene_doc)?;
+    log::info!(
+        "Spawned {} entities from scene '{}'",
+        id_map.len(),
+        scene_doc.name
+    );
+    // Store the ID map for later reference
+    world.insert_resource(id_map);
 
     // Extract AmbientLight from scene entities and insert as resource
     // AmbientLight is a global resource, not a per-entity component
@@ -283,13 +294,7 @@ fn load_and_spawn_scene_system(world: &mut World) {
 
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
-
-    // Mark as spawned
-    if let Some(mut spawned) = world.get_resource_mut::<SceneSpawned>() {
-        spawned.0 = true;
-    }
-
-    log::info!("Initial scene spawned successfully");
+    Ok(())
 }
 
 #[cfg(test)]

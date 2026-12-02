@@ -59,7 +59,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev
+          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -72,7 +72,11 @@ jobs:
         with:
           tool: nextest
 
+      # The rendering tests run on Mesa's software driver. VIBE_REQUIRE_GPU makes
+      # them fail instead of being skipped if no driver is found.
       - name: cargo nextest run
+        env:
+          VIBE_REQUIRE_GPU: "1"
         run: cargo nextest run --all-features
 
   doc:

@@ -6,7 +6,9 @@
 
 use thiserror::Error;
 
-use crate::settings::DebugVisualization;
+use crate::csm::CsmConfig;
+use crate::settings::{DebugVisualization, Tonemapping};
+use crate::ssao::SsaoSettings;
 
 /// Template defining the high-level pipeline structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +31,8 @@ impl Default for PipelineTemplate {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FeatureToggles {
     pub shadows: bool,
+    /// Short screen-space shadows where objects touch. Needs `shadows`.
+    pub contact_shadows: bool,
     pub ssao: bool,
     pub ssr: bool,
     pub bloom: bool,
@@ -44,6 +48,41 @@ pub enum QualityTier {
     Medium,
     High,
     Ultra,
+}
+
+impl QualityTier {
+    /// Returns the cascaded shadow map settings for this tier.
+    #[must_use]
+    pub fn csm_config(self) -> CsmConfig {
+        match self {
+            Self::Low => CsmConfig::low(),
+            Self::Medium => CsmConfig::medium(),
+            Self::High => CsmConfig::high(),
+            Self::Ultra => CsmConfig::ultra(),
+        }
+    }
+}
+
+impl QualityTier {
+    /// Returns the size of each point and spot light shadow map for this tier.
+    #[must_use]
+    pub fn local_shadow_resolution(self) -> u32 {
+        match self {
+            Self::Low => 512,
+            Self::Medium | Self::High => 1024,
+            Self::Ultra => 2048,
+        }
+    }
+
+    /// Returns the ambient occlusion settings for this tier.
+    #[must_use]
+    pub fn ssao_settings(self) -> SsaoSettings {
+        match self {
+            Self::Low => SsaoSettings::low_quality(),
+            Self::Medium => SsaoSettings::medium_quality(),
+            Self::High | Self::Ultra => SsaoSettings::high_quality(),
+        }
+    }
 }
 
 impl Default for QualityTier {
@@ -79,6 +118,10 @@ pub struct OutputSettings {
     pub hdr: bool,
     pub target_format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
+    /// Curve used to convert HDR colours for the display.
+    pub tonemapping: Tonemapping,
+    /// Exposure in stops. Each step doubles the brightness.
+    pub exposure: f32,
 }
 
 impl Default for OutputSettings {
@@ -88,6 +131,8 @@ impl Default for OutputSettings {
             hdr: true,
             target_format: wgpu::TextureFormat::Bgra8UnormSrgb,
             depth_format: wgpu::TextureFormat::Depth32Float,
+            tonemapping: Tonemapping::ACES,
+            exposure: 0.0,
         }
     }
 }

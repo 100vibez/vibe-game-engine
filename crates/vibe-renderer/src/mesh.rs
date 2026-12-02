@@ -350,6 +350,7 @@ impl MeshData {
 ///
 /// Buffers are wrapped in `Arc` to allow efficient sharing with draw calls
 /// without copying the underlying GPU buffers.
+#[derive(Clone)]
 pub struct GpuMesh {
     pub vertex_buffer: std::sync::Arc<wgpu::Buffer>,
     pub index_buffer: std::sync::Arc<wgpu::Buffer>,
@@ -395,6 +396,7 @@ pub enum PrimitiveType {
     Sphere {
         subdivisions: u32,
     },
+    /// A cylinder with round caps. `height` is the length between the caps.
     Capsule {
         radius: f32,
         height: f32,

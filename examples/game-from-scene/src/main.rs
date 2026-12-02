@@ -28,12 +28,17 @@ fn main() {
     env_logger::init();
     log::info!("Game From Scene Example - Scene-Driven Development");
 
+    // The sun in the scene casts shadows, so the renderer has to draw them.
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
+
     // Option 1: Load scene from file (development workflow)
     // The scene is loaded at runtime, allowing hot-reloading.
     Game::new()
         .title("Game From Scene Demo")
         .window_size(1280, 720)
         .scene("examples/game-from-scene/assets/main.scene.json")
+        .render_pipeline_config(config)
         .run();
 
     // Option 2: Embedded scene (release builds)

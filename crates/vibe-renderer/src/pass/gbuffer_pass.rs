@@ -2,7 +2,7 @@
 //!
 //! The `GBufferPass` renders scene geometry to a GBuffer containing:
 //! - **View-space normals** (`Rgba16Float`) - For SSAO and SSR
-//! - **Roughness** (`R8Unorm`) - For SSR roughness-based blur
+//! - **Roughness and reflectance** (`Rgba8Unorm`) - For SSR
 //! - **Depth** (uses existing depth buffer) - For depth-based effects
 //!
 //! This pass extends the depth prepass concept with additional MRT outputs
@@ -21,21 +21,24 @@ use std::sync::Arc;
 
 use wgpu::{
     BindGroup, BindGroupLayout, BlendState, ColorTargetState, ColorWrites, Device, LoadOp,
-    Operations, RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
+    Operations, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
 };
 
 use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
+use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::settings::RenderSettings;
 use crate::shader;
+use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
 /// Normals texture format (view-space normals in Rgba16Float).
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
-/// Roughness texture format (single channel R8Unorm).
-pub const ROUGHNESS_FORMAT: TextureFormat = TextureFormat::R8Unorm;
+/// Reflectance texture format: roughness in red, and the colour reflected at
+/// normal incidence (F0) in green, blue and alpha.
+pub const ROUGHNESS_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 /// Depth format used for the GBuffer pass.
 pub const GBUFFER_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
@@ -46,6 +49,7 @@ struct GBufferPipeline {
     pipeline: RenderPipeline,
     camera_bind_group_layout: BindGroupLayout,
     model_bind_group_layout: BindGroupLayout,
+    material_bind_group_layout: BindGroupLayout,
 }
 
 impl GBufferPipeline {
@@ -55,7 +59,7 @@ impl GBufferPipeline {
                 label: Some("GBuffer Camera Bind Group Layout"),
                 entries: &[wgpu::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
@@ -80,9 +84,17 @@ impl GBufferPipeline {
                 }],
             });
 
+        // Same layout as the opaque pass, so both use the same bind groups.
+        let material_bind_group_layout =
+            create_material_texture_bind_group_layout(device, "GBuffer Material Bind Group Layout");
+
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("GBuffer Pipeline Layout"),
-            bind_group_layouts: &[&camera_bind_group_layout, &model_bind_group_layout],
+            bind_group_layouts: &[
+                &camera_bind_group_layout,
+                &model_bind_group_layout,
+                &material_bind_group_layout,
+            ],
             immediate_size: 0,
         });
 
@@ -145,6 +157,7 @@ impl GBufferPipeline {
             pipeline,
             camera_bind_group_layout,
             model_bind_group_layout,
+            material_bind_group_layout,
         }
     }
 
@@ -206,6 +219,8 @@ pub struct GBufferPass {
     hiz_pipeline: Option<HizPyramidPipeline>,
     /// GBuffer render pipeline.
     gbuffer_pipeline: Option<GBufferPipeline>,
+    /// Fallback textures for materials without any.
+    default_textures: DefaultTextures,
     /// Depth buffer format.
     depth_format: TextureFormat,
     /// Current render target dimensions.
@@ -219,12 +234,14 @@ impl GBufferPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue, for uploading fallback textures
     /// * `width` - Render target width
     /// * `height` - Render target height
     /// * `enable_hiz` - Whether to generate HiZ pyramid
     #[must_use]
     pub fn new(
         device: &Device,
+        queue: &Queue,
         width: u32,
         height: u32,
         enable_hiz: bool,
@@ -242,6 +259,7 @@ impl GBufferPass {
             hiz_pyramid: None,
             hiz_pipeline: None,
             gbuffer_pipeline: None,
+            default_textures: DefaultTextures::new(device, queue),
             width,
             height,
             depth_format,
@@ -426,6 +444,13 @@ impl GBufferPass {
 
         let camera_bind_group =
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+        let default_material_bind_group = create_material_texture_bind_group(
+            ctx.device,
+            &pipeline.material_bind_group_layout,
+            &self.default_textures.material_views(),
+            &self.default_textures.sampler,
+            "GBuffer Default Material Bind Group",
+        );
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("GBuffer Pass"),
@@ -451,10 +476,10 @@ impl GBufferPass {
                     resolve_target: None,
                     ops: Operations {
                         load: LoadOp::Clear(wgpu::Color {
-                            r: 0.5, // Default roughness
+                            r: 0.5, // Default roughness, and no reflectance
                             g: 0.0,
                             b: 0.0,
-                            a: 1.0,
+                            a: 0.0,
                         }),
                         store: StoreOp::Store,
                     },
@@ -481,15 +506,19 @@ impl GBufferPass {
         pass.set_pipeline(&pipeline.pipeline);
         pass.set_bind_group(0, &camera_bind_group, &[]);
 
-        for draw_call in &resources.draw_calls {
-            // Only render opaque geometry to GBuffer
-            if draw_call.is_transparent {
-                continue;
-            }
-
+        for draw_call in resources
+            .draw_calls
+            .iter()
+            .filter(|call| !call.is_transparent)
+        {
             let model_bind_group =
                 pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
             pass.set_bind_group(1, &model_bind_group, &[]);
+            let material_bind_group = draw_call
+                .material_bind_group
+                .as_deref()
+                .unwrap_or(&default_material_bind_group);
+            pass.set_bind_group(2, material_bind_group, &[]);
             pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
             pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
@@ -639,7 +668,7 @@ mod tests {
     #[test]
     fn test_gbuffer_formats() {
         assert_eq!(NORMALS_FORMAT, TextureFormat::Rgba16Float);
-        assert_eq!(ROUGHNESS_FORMAT, TextureFormat::R8Unorm);
+        assert_eq!(ROUGHNESS_FORMAT, TextureFormat::Rgba8Unorm);
         assert_eq!(GBUFFER_DEPTH_FORMAT, TextureFormat::Depth32Float);
     }
 

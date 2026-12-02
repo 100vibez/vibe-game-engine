@@ -24,7 +24,7 @@
 //! ```
 
 use crate::{ComponentData, EntityData, SceneDocument};
-use glam::{Quat, Vec3, Vec4};
+use glam::{Mat3, Quat, Vec3, Vec4};
 use serde::Serialize;
 use uuid::Uuid;
 use vibe_renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
@@ -142,15 +142,15 @@ impl<'a> EntityBuilder<'a> {
     pub fn looking_at(mut self, target: Vec3) -> Self {
         let forward = (target - self.entity.transform.position).normalize_or_zero();
         if forward.length_squared() > 0.0001 {
-            // Calculate rotation to look at target (assuming -Z is forward)
-            let up = Vec3::Y;
-            let right = forward.cross(up).normalize_or_zero();
-            let adjusted_up = right.cross(forward).normalize_or_zero();
-
-            if right.length_squared() > 0.0001 && adjusted_up.length_squared() > 0.0001 {
-                self.entity.transform.rotation =
-                    Quat::from_rotation_arc(Vec3::NEG_Z, forward.normalize());
-            }
+            // -Z is forward. Looking straight up or down needs another up vector.
+            let up = if forward.y.abs() > 0.999 {
+                Vec3::NEG_Z
+            } else {
+                Vec3::Y
+            };
+            let right = forward.cross(up).normalize();
+            let axes = Mat3::from_cols(right, right.cross(forward), -forward);
+            self.entity.transform.rotation = Quat::from_mat3(&axes);
         }
         self
     }

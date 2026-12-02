@@ -125,6 +125,8 @@ pub struct PassResources {
     pub camera_far: f32,
     /// Direction of the first shadow-casting directional light (if any).
     pub shadow_light_direction: Option<glam::Vec3>,
+    /// View-projection matrix of every point and spot light shadow map layer.
+    pub local_shadow_matrices: Vec<glam::Mat4>,
     /// Camera position in world space for depth sorting.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
@@ -166,6 +168,7 @@ impl Default for PassResources {
             camera_near: 0.1,
             camera_far: 1000.0,
             shadow_light_direction: None,
+            local_shadow_matrices: Vec::new(),
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             ibl_prefilter_view: None,
@@ -379,9 +382,18 @@ pub struct DrawCall {
     pub world_position: glam::Vec3,
     /// Whether this draw call is transparent (requires sorting).
     pub is_transparent: bool,
+    /// Whether the material has holes cut by an alpha cutoff.
+    pub is_masked: bool,
 }
 
 impl DrawCall {
+    /// Whether the depth-only prepass draws this object. Transparent objects do
+    /// not hide what is behind them, and that pass cannot cut holes.
+    #[must_use]
+    pub fn writes_prepass_depth(&self) -> bool {
+        !self.is_transparent && !self.is_masked
+    }
+
     /// Creates a new opaque draw call without a custom material bind group.
     pub fn new(
         vertex_buffer: Arc<Buffer>,
@@ -397,6 +409,7 @@ impl DrawCall {
             material_bind_group: None,
             world_position: glam::Vec3::ZERO,
             is_transparent: false,
+            is_masked: false,
         }
     }
 
@@ -416,6 +429,7 @@ impl DrawCall {
             material_bind_group: Some(material_bind_group),
             world_position: glam::Vec3::ZERO,
             is_transparent: false,
+            is_masked: false,
         }
     }
 
@@ -446,6 +460,7 @@ impl DrawCall {
             material_bind_group: None,
             world_position,
             is_transparent,
+            is_masked: false,
         }
     }
 
@@ -478,6 +493,7 @@ impl DrawCall {
             material_bind_group: Some(material_bind_group),
             world_position,
             is_transparent,
+            is_masked: false,
         }
     }
 }
@@ -500,6 +516,8 @@ pub mod resources {
     pub const CONTACT_SHADOW: &str = "contact_shadow";
     /// Skybox uniform buffer (inv_view_proj, camera position, params).
     pub const SKYBOX: &str = "skybox";
+    /// Fog settings uniform buffer.
+    pub const FOG: &str = "fog";
 
     // ===== Shadow Resources =====
 
@@ -509,6 +527,10 @@ pub mod resources {
     pub const SHADOW_UNIFORM: &str = "shadow_uniform";
     /// CSM uniform buffer.
     pub const CSM_UNIFORM: &str = "csm_uniform";
+    /// Depth texture array with the shadow maps of point and spot lights.
+    pub const LOCAL_SHADOW_MAPS: &str = "local_shadow_maps";
+    /// Uniform buffer for sampling [`LOCAL_SHADOW_MAPS`].
+    pub const LOCAL_SHADOWS: &str = "local_shadows";
 
     // ===== Depth Resources =====
 

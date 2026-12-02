@@ -99,9 +99,22 @@ pub struct GltfMesh {
     pub primitives: Vec<GltfPrimitive>,
 }
 
+/// A mesh placed in the scene of a GLTF file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GltfNode {
+    /// Index into [`GltfScene::meshes`].
+    pub mesh_index: usize,
+
+    /// Column-major transform relative to the file's origin.
+    pub transform: [[f32; 4]; 4],
+}
+
 /// The complete scene loaded from a GLTF file.
 #[derive(Debug, Clone)]
 pub struct GltfScene {
+    /// Placed meshes of the default scene, with parent transforms applied.
+    pub nodes: Vec<GltfNode>,
+
     /// All meshes in the scene.
     pub meshes: Vec<GltfMesh>,
 
@@ -146,7 +159,12 @@ impl GltfLoader {
     pub fn load_from_file(path: impl AsRef<Path>) -> Result<GltfScene, GltfError> {
         let path = path.as_ref();
         let bytes = std::fs::read(path)?;
-        Self::load_from_bytes(&bytes)
+        let gltf =
+            gltf::Gltf::from_slice(&bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+        // Buffers can be separate files next to the GLTF file.
+        let buffers = gltf::import_buffers(&gltf.document, path.parent(), gltf.blob)
+            .map_err(|e| GltfError::ParseError(e.to_string()))?;
+        Self::parse_gltf_document(gltf.document, buffers)
     }
 
     /// Load a binary GLB file from bytes.
@@ -252,11 +270,34 @@ impl GltfLoader {
             });
         }
 
+        let mut nodes = Vec::new();
+        let scene = document
+            .default_scene()
+            .or_else(|| document.scenes().next());
+        for node in scene.iter().flat_map(gltf::Scene::nodes) {
+            Self::collect_nodes(&node, glam::Mat4::IDENTITY, &mut nodes);
+        }
+
         Ok(GltfScene {
+            nodes,
             meshes,
             materials,
             textures,
         })
+    }
+
+    /// Collects a node and its children, with transforms relative to the file.
+    fn collect_nodes(node: &gltf::Node, parent: glam::Mat4, nodes: &mut Vec<GltfNode>) {
+        let transform = parent * glam::Mat4::from_cols_array_2d(&node.transform().matrix());
+        if let Some(mesh) = node.mesh() {
+            nodes.push(GltfNode {
+                mesh_index: mesh.index(),
+                transform: transform.to_cols_array_2d(),
+            });
+        }
+        for child in node.children() {
+            Self::collect_nodes(&child, transform, nodes);
+        }
     }
 
     /// Parse a GLTF structure with buffer data into a `GltfScene`.
@@ -461,6 +502,7 @@ mod tests {
     #[test]
     fn test_gltf_scene_creation() {
         let scene = GltfScene {
+            nodes: vec![],
             meshes: vec![],
             materials: vec![],
             textures: vec![],

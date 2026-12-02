@@ -1,8 +1,8 @@
 // Screen-Space Reflections - NDC Space Ray Marching
 //
-// Simplified approach following Bevy more closely:
-// - Linearly interpolate NDC coordinates
-// - Use 1/z for depth comparison (linear in view space)
+// - Linearly interpolate NDC coordinates (perspective-correct in screen space)
+// - Compare distances in world units, so `thickness` is a world-space length
+// - Clip rays to the screen, so every step samples visible geometry
 
 // ============================================================================
 // Uniform Structures
@@ -69,6 +69,22 @@ fn reconstruct_view_position(uv: vec2<f32>, depth: f32) -> vec3<f32> {
     return view_pos.xyz / view_pos.w;
 }
 
+/// Converts a depth buffer value to the distance from the camera plane.
+fn view_distance(depth: f32) -> f32 {
+    let z = camera.inv_projection[2].z * depth + camera.inv_projection[3].z;
+    let w = camera.inv_projection[2].w * depth + camera.inv_projection[3].w;
+    return -z / w;
+}
+
+/// Shortens a ray so it ends where it leaves the screen or the depth range.
+fn clip_ray_to_screen(ray_start: vec3<f32>, ray_end: vec3<f32>) -> vec3<f32> {
+    let delta = ray_end - ray_start;
+    let dir = select(delta, vec3<f32>(1e-6), abs(delta) < vec3<f32>(1e-6));
+    let bounds = select(vec3<f32>(-1.0, -1.0, 0.0), vec3<f32>(1.0), dir > vec3<f32>(0.0));
+    let t = (bounds - ray_start) / dir;
+    return ray_start + delta * saturate(min(t.x, min(t.y, t.z)));
+}
+
 fn sample_depth(uv: vec2<f32>) -> f32 {
     let dims = textureDimensions(hiz_pyramid);
     let coord = vec2<i32>(uv * vec2<f32>(dims));
@@ -81,6 +97,13 @@ fn load_depth_at(uv: vec2<f32>) -> f32 {
     let coord = vec2<i32>(uv * vec2<f32>(dims));
     let clamped = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
     return textureLoad(gbuffer_depth, clamped, 0);
+}
+
+fn load_normal_at(uv: vec2<f32>) -> vec3<f32> {
+    let dims = textureDimensions(gbuffer_normal);
+    let coord = vec2<i32>(uv * vec2<f32>(dims));
+    let clamped = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+    return textureLoad(gbuffer_normal, clamped, 0).xyz;
 }
 
 fn calculate_edge_fade(uv: vec2<f32>) -> f32 {
@@ -104,6 +127,7 @@ struct RayMarchResult {
 fn trace_ray(
     ray_start_ndc: vec3<f32>,
     ray_end_ndc: vec3<f32>,
+    reflect_dir: vec3<f32>,
     tex_size: vec2<f32>,
 ) -> RayMarchResult {
     var result: RayMarchResult;
@@ -130,75 +154,50 @@ fn trace_ray(
     // Ray direction in NDC
     let ray_dir_ndc = ray_end_ndc - ray_start_ndc;
 
-    // Thickness for hit detection in 1/z space
-    let thickness = params.thickness;
-
     var prev_t = 0.0;
+    var prev_behind = false;
 
     for (var i = 1u; i <= step_count; i = i + 1u) {
         let t = f32(i) * inv_steps;
-
-        // Linearly interpolate NDC position
         let ray_ndc = ray_start_ndc + ray_dir_ndc * t;
-        let uv = ndc_to_uv(ray_ndc.xy);
+        let scene_depth = sample_depth(ndc_to_uv(ray_ndc.xy));
 
-        // Check bounds
-        if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 {
-            break;
-        }
-        if ray_ndc.z < 0.0 || ray_ndc.z > 1.0 {
-            break;
-        }
-
-        // Sample scene depth
-        let scene_depth = sample_depth(uv);
-
-        // Use 1/z for comparison (linear depth space)
-        // Higher 1/z = closer to camera
-        let ray_inv_z = 1.0 / max(ray_ndc.z, 0.0001);
-        let scene_inv_z = 1.0 / max(scene_depth, 0.0001);
-
-        // Distance: positive = ray in front, negative = ray behind
-        let distance = scene_inv_z - ray_inv_z;
-
-        // Hit when ray goes behind surface (distance becomes negative)
-        // but not too far behind
-        if distance < 0.0 && distance > -thickness {
-            result.hit = true;
-            result.uv = uv;
-            result.depth = scene_depth;
-
-            // Binary search refinement
+        // Candidate hit: this step took the ray from in front of the visible
+        // surface to behind it. Sky pixels are never hit.
+        let is_behind = scene_depth < 1.0
+            && view_distance(ray_ndc.z) > view_distance(scene_depth);
+        if is_behind && !prev_behind {
+            // Binary search for the point where the ray goes behind the surface
             var lo_t = prev_t;
             var hi_t = t;
-
             for (var j = 0u; j < params.refinement_steps; j = j + 1u) {
                 let mid_t = (lo_t + hi_t) * 0.5;
                 let mid_ndc = ray_start_ndc + ray_dir_ndc * mid_t;
-                let mid_uv = ndc_to_uv(mid_ndc.xy);
-
-                if mid_uv.x < 0.0 || mid_uv.x > 1.0 || mid_uv.y < 0.0 || mid_uv.y > 1.0 {
-                    break;
-                }
-
-                let mid_scene_depth = sample_depth(mid_uv);
-                let mid_ray_inv_z = 1.0 / max(mid_ndc.z, 0.0001);
-                let mid_scene_inv_z = 1.0 / max(mid_scene_depth, 0.0001);
-                let mid_dist = mid_scene_inv_z - mid_ray_inv_z;
-
-                if mid_dist < 0.0 && mid_dist > -thickness {
+                let mid_scene = view_distance(sample_depth(ndc_to_uv(mid_ndc.xy)));
+                if view_distance(mid_ndc.z) > mid_scene {
                     hi_t = mid_t;
-                    result.uv = mid_uv;
-                    result.depth = mid_scene_depth;
                 } else {
                     lo_t = mid_t;
                 }
             }
 
-            break;
+            let hit_ndc = ray_start_ndc + ray_dir_ndc * hi_t;
+            let hit_uv = ndc_to_uv(hit_ndc.xy);
+            let hit_depth = sample_depth(hit_uv);
+            let gap = view_distance(hit_ndc.z) - view_distance(hit_depth);
+
+            // Reject rays that slipped behind an object, and surfaces that
+            // face away from the ray, since their visible side is not reflected.
+            if gap < params.thickness && dot(load_normal_at(hit_uv), reflect_dir) < 0.0 {
+                result.hit = true;
+                result.uv = hit_uv;
+                result.depth = hit_depth;
+                break;
+            }
         }
 
         prev_t = t;
+        prev_behind = is_behind;
     }
 
     // Calculate confidence
@@ -206,7 +205,7 @@ fn trace_ray(
         result.confidence = calculate_edge_fade(result.uv);
 
         let screen_travel = length(result.uv - start_uv);
-        let distance_fade = 1.0 - saturate(screen_travel * 2.0);
+        let distance_fade = 1.0 - smoothstep(0.5, 1.0, screen_travel);
         result.confidence *= distance_fade;
 
         result.confidence *= params.intensity;
@@ -232,7 +231,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Sample GBuffer
     let depth = load_depth_at(uv);
-    let normal_raw = textureSampleLevel(gbuffer_normal, gbuffer_sampler, uv, 0.0).xyz;
+    let normal_raw = load_normal_at(uv);
     let roughness = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0).r;
 
     // Early out for sky/background
@@ -257,8 +256,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let view_dir = normalize(-view_pos);
     let reflect_dir = reflect(-view_dir, normal_vs);
 
-    // Ray start with offset to avoid self-intersection
-    let ray_start_vs = view_pos + normal_vs * 0.02;
+    // Offset the start to avoid self-intersection. Pixels cover more of the
+    // surface further away, so the offset grows with distance.
+    let ray_start_vs = view_pos + normal_vs * max(0.02, -view_pos.z * 0.004);
     let ray_end_vs = ray_start_vs + reflect_dir * params.max_distance;
 
     // Project to clip space
@@ -286,11 +286,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         ray_end_ndc = end_clip.xyz / end_clip.w;
     }
 
+    ray_end_ndc = clip_ray_to_screen(ray_start_ndc, ray_end_ndc);
+
     // Get texture size
     let tex_size = vec2<f32>(textureDimensions(hiz_pyramid));
 
     // Trace ray
-    let result = trace_ray(ray_start_ndc, ray_end_ndc, tex_size);
+    var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
+
+    // Fade out towards the roughness limit instead of stopping abruptly
+    let limit = params.roughness_threshold;
+    result.confidence *= 1.0 - smoothstep(limit * 0.7, limit, roughness);
 
     // Store results
     textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));

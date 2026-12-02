@@ -14,7 +14,7 @@ pub const DEFAULT_JITTER_SAMPLES: u32 = 8;
 
 /// Minimum feedback (history weight) when confidence is low.
 /// Lower value = more responsive to changes, less ghosting.
-pub const DEFAULT_FEEDBACK_MIN: f32 = 0.05;
+pub const DEFAULT_FEEDBACK_MIN: f32 = 0.85;
 
 /// Maximum feedback (history weight) when confidence is high.
 /// Higher value = more temporal stability, slower convergence.
@@ -73,7 +73,7 @@ pub const DEFAULT_VARIANCE_GAMMA: f32 = 1.25;
 /// # Default Values
 ///
 /// Default settings are tuned for a balance of quality and responsiveness:
-/// - `feedback_min/max`: 0.05 / 0.95 (adaptive blending range)
+/// - `feedback_min/max`: 0.85 / 0.95 (adaptive blending range)
 /// - `motion_sensitivity`: 0.10 (moderate motion rejection)
 /// - `clip_k`: 1.25 (variance clipping permissiveness)
 ///
@@ -206,7 +206,7 @@ impl TaaSettings {
         Self {
             enabled: true,
             jitter_samples: 16,
-            feedback_min: 0.03,
+            feedback_min: 0.90,
             feedback_max: 0.97,
             motion_sensitivity: 0.05,
             reactive_scale: 1.0,
@@ -231,7 +231,7 @@ impl TaaSettings {
         Self {
             enabled: true,
             jitter_samples: 4,
-            feedback_min: 0.10,
+            feedback_min: 0.70,
             feedback_max: 0.85,
             motion_sensitivity: 0.20,
             reactive_scale: 1.5,
@@ -254,7 +254,7 @@ impl TaaSettings {
         Self {
             enabled: true,
             jitter_samples: 8,
-            feedback_min: 0.10,
+            feedback_min: 0.60,
             feedback_max: 0.80,
             motion_sensitivity: 0.25,
             reactive_scale: 2.0,

@@ -152,8 +152,9 @@ pub struct ToneMappingUniform {
     /// Bloom intensity multiplier.
     /// Controls how much bloom is added to the final image.
     pub bloom_intensity: f32,
+    /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
+    pub encode_srgb: f32,
     /// Padding for 16-byte alignment.
-    _padding0: f32,
     _padding1: f32,
     _padding2: f32,
 }
@@ -183,7 +184,7 @@ impl ToneMappingUniform {
             gamma: 2.2,
             white_point: mode.white_point(),
             bloom_intensity: 1.0,
-            _padding0: 0.0,
+            encode_srgb: 0.0,
             _padding1: 0.0,
             _padding2: 0.0,
         }

@@ -30,8 +30,8 @@ struct ToneMappingUniform {
     white_point: f32,
     /// Bloom intensity multiplier.
     bloom_intensity: f32,
-    /// Padding for 16-byte alignment.
-    _padding0: f32,
+    /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
+    encode_srgb: f32,
     _padding1: f32,
     _padding2: f32,
 }
@@ -196,10 +196,18 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 // Fragment Shader
 // ============================================================================
 
-/// Fragment shader - pure passthrough, no processing.
+/// Adds bloom, applies exposure and converts HDR to displayable colours.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
+    let scene = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
+    let hdr = max((scene + bloom * params.bloom_intensity) * params.exposure, vec3(0.0));
+    let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
+
+    // sRGB targets encode on write, other targets need it done here.
+    if params.encode_srgb > 0.5 {
+        return vec4<f32>(linear_to_srgb(color), 1.0);
+    }
     return vec4<f32>(color, 1.0);
 }
 

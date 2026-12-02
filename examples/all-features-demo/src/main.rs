@@ -58,6 +58,7 @@ fn main() {
     let mut config = RenderPipelineConfig::default();
     config.features = FeatureToggles {
         shadows: true,
+        contact_shadows: true,
         ssao: true,
         ssr: true,
         bloom: true,
@@ -674,7 +675,8 @@ fn create_lighting_setup(scene: &mut SceneDocument) {
         Vec3::new(-0.4, -1.0, -0.3).normalize(),
         Vec3::new(1.0, 0.95, 0.85), // Warm sunlight
     )
-    .with_intensity(1.5);
+    .with_intensity(1.5)
+    .with_shadows(true);
     scene
         .spawn("Sun (Main Directional)")
         .position(0.0, 20.0, 0.0)

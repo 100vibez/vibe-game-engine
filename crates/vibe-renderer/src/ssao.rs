@@ -685,7 +685,7 @@ impl SsaoPipeline {
     ///
     /// * `queue` - The WebGPU queue
     /// * `camera` - Camera uniform data
-    pub fn update_camera(&mut self, queue: &Queue, camera: &SsaoCameraUniform) {
+    pub fn update_camera(&self, queue: &Queue, camera: &SsaoCameraUniform) {
         queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(camera));
     }
 
@@ -961,7 +961,9 @@ pub fn generate_hemisphere_samples(count: u32) -> Vec<[f32; 4]> {
 
         // Scale sample to be more concentrated near the origin
         // This gives better close-range occlusion
-        let scale = (i as f32 + 1.0) / count as f32;
+        // The golden ratio spreads distances evenly over all directions. Using
+        // the index directly would make all far samples point the same way.
+        let scale = (i as f32 * 0.618_034).fract();
         let scale = lerp(0.1, 1.0, scale * scale);
 
         samples.push([x * scale, y * scale, z * scale, 0.0]);

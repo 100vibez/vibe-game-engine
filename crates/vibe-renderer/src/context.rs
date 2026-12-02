@@ -23,9 +23,9 @@ pub struct RenderContext {
     pub device: Device,
     /// The command queue.
     pub queue: Queue,
-    /// The window surface.
-    pub surface: Surface<'static>,
-    /// The surface configuration.
+    /// The window surface, or `None` when rendering offscreen.
+    pub surface: Option<Surface<'static>>,
+    /// The surface configuration. Offscreen contexts use it for size and format.
     pub surface_config: SurfaceConfiguration,
 }
 
@@ -82,28 +82,7 @@ impl RenderContext {
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
 
-        // Request a device and queue with custom limits
-        // We need at least 5 bind groups for the PBR pipeline:
-        // - Group 0: Camera
-        // - Group 1: Lighting
-        // - Group 2: Model
-        // - Group 3: Shadow
-        // - Group 4: Material textures
-        let required_limits = wgpu::Limits {
-            max_bind_groups: 8, // Default is 4, we need at least 5
-            ..wgpu::Limits::default()
-        };
-
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("Vibe Render Device"),
-                required_features: wgpu::Features::empty(),
-                required_limits,
-                memory_hints: Default::default(),
-                trace: Default::default(),
-                experimental_features: Default::default(),
-            })
-            .await?;
+        let (device, queue) = request_device(&adapter).await?;
 
         // Get the surface capabilities and choose the best format
         let surface_caps = surface.get_capabilities(&adapter);
@@ -136,7 +115,47 @@ impl RenderContext {
             adapter,
             device,
             queue,
-            surface,
+            surface: Some(surface),
+            surface_config,
+        })
+    }
+
+    /// Creates a render context without a window, for offscreen rendering.
+    ///
+    /// There is no surface to present to, so [`Self::get_current_texture`]
+    /// returns an error. Callers render into their own texture instead.
+    pub async fn new_headless(width: u32, height: u32) -> Result<Self, RenderError> {
+        let instance = Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::all(),
+            ..Default::default()
+        });
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: None,
+                force_fallback_adapter: false,
+            })
+            .await
+            .map_err(|_| RenderError::RequestAdapterError)?;
+        let (device, queue) = request_device(&adapter).await?;
+
+        let surface_config = SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            format: TextureFormat::Bgra8UnormSrgb,
+            width: width.max(1),
+            height: height.max(1),
+            present_mode: wgpu::PresentMode::AutoVsync,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+        };
+
+        Ok(Self {
+            instance,
+            adapter,
+            device,
+            queue,
+            surface: None,
             surface_config,
         })
     }
@@ -160,7 +179,9 @@ impl RenderContext {
         if width > 0 && height > 0 {
             self.surface_config.width = width;
             self.surface_config.height = height;
-            self.surface.configure(&self.device, &self.surface_config);
+            if let Some(surface) = &self.surface {
+                surface.configure(&self.device, &self.surface_config);
+            }
         }
     }
 
@@ -201,6 +222,35 @@ impl RenderContext {
     /// # }
     /// ```
     pub fn get_current_texture(&self) -> Result<SurfaceTexture, wgpu::SurfaceError> {
-        self.surface.get_current_texture()
+        self.surface
+            .as_ref()
+            .ok_or(wgpu::SurfaceError::Lost)?
+            .get_current_texture()
     }
+}
+
+/// Requests a device with the limits the renderer needs.
+async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderError> {
+    // We need at least 5 bind groups for the PBR pipeline:
+    // - Group 0: Camera
+    // - Group 1: Lighting
+    // - Group 2: Model
+    // - Group 3: Shadow
+    // - Group 4: Material textures
+    let required_limits = wgpu::Limits {
+        max_bind_groups: 8, // Default is 4, we need at least 5
+        ..wgpu::Limits::default()
+    };
+
+    let device_and_queue = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("Vibe Render Device"),
+            required_features: wgpu::Features::empty(),
+            required_limits,
+            memory_hints: Default::default(),
+            trace: Default::default(),
+            experimental_features: Default::default(),
+        })
+        .await?;
+    Ok(device_and_queue)
 }

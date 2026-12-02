@@ -1,0 +1,16 @@
+//! Automated rendering tests.
+//!
+//! Every test renders a small scene offscreen through the same code path as
+//! `Game`, then measures specific points of the image. A test fails when its
+//! feature is broken or has no visible effect.
+//!
+//! Images are written to `target/render-tests/` for visual review. Without a
+//! GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
+
+mod camera_and_meshes;
+mod common;
+mod lighting;
+mod materials;
+mod pipeline;
+mod post_processing;
+mod shadows;

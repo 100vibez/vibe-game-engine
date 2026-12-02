@@ -568,11 +568,11 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
 // ============================================================================
 
 fn get_fog_mode() -> u32 {
-    return bitcast<u32>(fog.mode_enabled.x);
+    return u32(fog.mode_enabled.x);
 }
 
 fn is_fog_enabled() -> bool {
-    return bitcast<u32>(fog.mode_enabled.y) == 1u;
+    return u32(fog.mode_enabled.y) == 1u;
 }
 
 fn calculate_fog_factor(distance: f32) -> f32 {
