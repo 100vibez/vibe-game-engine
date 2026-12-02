@@ -65,7 +65,7 @@ log = "0.4"
 
 # UI Framework
 taffy = "0.9"
-glyphon = { git = "https://github.com/grovesNL/glyphon", branch = "main" }
+glyphon = "0.10"
 
 # Physics
 rapier2d = "0.31"

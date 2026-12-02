@@ -98,6 +98,7 @@ rustflags = [
     "-A", "clippy::many_single_char_names",   # same reason
     "-A", "clippy::too_many_arguments",       # render functions often have many params
     "-A", "clippy::too_many_lines",           # complex render passes can be long
+    "-A", "clippy::assert_is_empty",          # suggested assert_eq!(v, [] as [T; 0]) is less readable and needs PartialEq + Debug
 ]
 
 # Optimize for size in release builds (useful for wasm)

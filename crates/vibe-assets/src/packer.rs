@@ -325,7 +325,7 @@ impl Packer {
         });
 
         // Sort remaining assets by GUID (lexicographic byte order)
-        regular_assets.sort_by(|(a, _, _), (b, _, _)| a.cmp(b));
+        regular_assets.sort_by_key(|(a, _, _)| *a);
 
         // Combine: boot assets first, then sorted regular assets
         let mut result = boot_assets;

@@ -668,34 +668,34 @@ mod tests {
         let time = SystemTime::now() - Duration::from_secs(60);
         assert_eq!(format_relative_time(time), "1 minute ago");
 
-        let time = SystemTime::now() - Duration::from_secs(5 * 60);
+        let time = SystemTime::now() - Duration::from_mins(5);
         assert_eq!(format_relative_time(time), "5 minutes ago");
     }
 
     #[test]
     fn test_format_relative_time_hours() {
-        let time = SystemTime::now() - Duration::from_secs(60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(1);
         assert_eq!(format_relative_time(time), "1 hour ago");
 
-        let time = SystemTime::now() - Duration::from_secs(3 * 60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(3);
         assert_eq!(format_relative_time(time), "3 hours ago");
     }
 
     #[test]
     fn test_format_relative_time_days() {
-        let time = SystemTime::now() - Duration::from_secs(24 * 60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(24);
         assert_eq!(format_relative_time(time), "Yesterday");
 
-        let time = SystemTime::now() - Duration::from_secs(3 * 24 * 60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(3 * 24);
         assert_eq!(format_relative_time(time), "3 days ago");
     }
 
     #[test]
     fn test_format_relative_time_weeks() {
-        let time = SystemTime::now() - Duration::from_secs(7 * 24 * 60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(7 * 24);
         assert_eq!(format_relative_time(time), "1 week ago");
 
-        let time = SystemTime::now() - Duration::from_secs(14 * 24 * 60 * 60);
+        let time = SystemTime::now() - Duration::from_hours(14 * 24);
         assert_eq!(format_relative_time(time), "2 weeks ago");
     }
 }
