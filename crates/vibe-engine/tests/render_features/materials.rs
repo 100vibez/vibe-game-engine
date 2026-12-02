@@ -1,0 +1,187 @@
+//! PBR material parameters and textures.
+
+use crate::common::*;
+use vibe_engine::math::{Vec3, Vec4};
+use vibe_engine::renderer::{Material, RenderPipelineConfig};
+
+/// Renders one cube that fills the middle of the screen with the material.
+fn shoot(name: &str, material: Material) -> Option<Shot> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
+    let light = vibe_engine::renderer::DirectionalLight::new(
+        Vec3::new(-0.4, -0.5, -1.0).normalize(),
+        Vec3::ONE,
+    );
+    scene.sun(light.with_intensity(2.0));
+    scene.cube(Vec3::ZERO, Vec3::splat(2.0), material);
+    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+}
+
+const LEFT: Vec3 = Vec3::new(-0.5, 0.0, 1.0);
+const RIGHT: Vec3 = Vec3::new(0.5, 0.0, 1.0);
+
+#[test]
+fn base_color_is_visible() {
+    for (index, name) in ["red", "green", "blue"].iter().enumerate() {
+        let mut rgb = Vec3::splat(0.02);
+        rgb[index] = 0.9;
+        let shot = require_gpu!(shoot(&format!("base_{name}"), matte(rgb.x, rgb.y, rgb.z)));
+        let color = shot.color(LEFT);
+        let others = (color[(index + 1) % 3]).max(color[(index + 2) % 3]);
+        assert!(
+            color[index] > others + 0.2,
+            "{name} cube looks like {color}"
+        );
+    }
+}
+
+#[test]
+fn roughness_and_metallic_change_shading() {
+    let grey = matte(0.6, 0.6, 0.6);
+    let rough = require_gpu!(shoot("rough", grey.clone()));
+    let smooth = require_gpu!(shoot(
+        "smooth",
+        Material {
+            roughness: 0.1,
+            ..grey.clone()
+        }
+    ));
+    let metal = require_gpu!(shoot(
+        "metal",
+        Material {
+            metallic: 1.0,
+            roughness: 0.1,
+            ..grey
+        }
+    ));
+    assert!(rough.difference(&smooth) > 0.002, "roughness has no effect");
+    assert!(smooth.difference(&metal) > 0.01, "metallic has no effect");
+}
+
+#[test]
+fn emissive_glows() {
+    let shot = require_gpu!(shoot("emissive", glowing(Vec3::Y, 2.0)));
+    let color = shot.color(LEFT);
+    assert!(
+        color.y > 0.7 && color.y > color.x + 0.3,
+        "emissive looks like {color}"
+    );
+}
+
+#[test]
+fn base_color_texture_is_applied() {
+    let path = split_texture("split_base", [255, 0, 0, 255], [0, 0, 255, 255]);
+    let shot = require_gpu!(shoot(
+        "tex_base",
+        matte(1.0, 1.0, 1.0).with_base_color_texture(path)
+    ));
+    let (left, right) = (shot.color(LEFT), shot.color(RIGHT));
+    assert!(
+        left.x > left.z + 0.2 && right.z > right.x + 0.2,
+        "got {left} and {right}"
+    );
+}
+
+#[test]
+fn metallic_roughness_texture_is_applied() {
+    // glTF stores roughness in green and metallic in blue.
+    let path = split_texture("split_mr", [0, 20, 255, 255], [0, 255, 0, 255]);
+    let material = Material {
+        metallic: 1.0,
+        roughness: 1.0,
+        ..matte(0.6, 0.6, 0.6)
+    };
+    let shot = require_gpu!(shoot(
+        "tex_mr",
+        material.with_metallic_roughness_texture(path)
+    ));
+    assert!(
+        (shot.color(LEFT) - shot.color(RIGHT)).length() > 0.05,
+        "halves look the same"
+    );
+}
+
+#[test]
+fn normal_map_and_its_scale_change_shading() {
+    let path = split_texture("split_normal", [128, 128, 255, 255], [220, 128, 190, 255]);
+    let material = matte(0.8, 0.8, 0.8).with_normal_texture(path);
+    let full = require_gpu!(shoot("tex_normal", material.clone()));
+    assert!(
+        (full.luma(LEFT) - full.luma(RIGHT)).abs() > 0.03,
+        "normal map has no effect"
+    );
+    let flat = require_gpu!(shoot(
+        "tex_normal_scale0",
+        Material {
+            normal_scale: 0.0,
+            ..material
+        }
+    ));
+    assert!(
+        (flat.luma(LEFT) - flat.luma(RIGHT)).abs() < 0.02,
+        "normal_scale = 0 does not flatten the normal map"
+    );
+}
+
+#[test]
+fn emissive_texture_is_applied() {
+    let path = split_texture("split_emissive", [255, 255, 255, 255], [0, 0, 0, 255]);
+    let shot = require_gpu!(shoot(
+        "tex_emissive",
+        glowing(Vec3::ONE, 1.0).with_emissive_texture(path)
+    ));
+    assert!(
+        shot.luma(LEFT) > shot.luma(RIGHT) + 0.3,
+        "halves look the same"
+    );
+}
+
+#[test]
+fn ao_texture_is_applied() {
+    let path = split_texture("split_ao", [255, 255, 255, 255], [0, 0, 0, 255]);
+    let shot = require_gpu!(shoot("tex_ao", matte(0.8, 0.8, 0.8).with_ao_texture(path)));
+    assert!(
+        shot.luma(LEFT) > shot.luma(RIGHT) + 0.03,
+        "halves look the same"
+    );
+}
+
+#[test]
+fn alpha_cutoff_cuts_holes() {
+    let path = split_texture("split_alpha", [255, 0, 0, 255], [255, 0, 0, 0]);
+    let material = matte(1.0, 1.0, 1.0)
+        .with_base_color_texture(path)
+        .with_alpha_cutoff(0.5);
+    let shot = require_gpu!(shoot("alpha_cutoff", material));
+    let (solid, hole) = (shot.color(LEFT), shot.color(RIGHT));
+    assert!(solid.x > solid.z + 0.2, "solid half is not red: {solid}");
+    assert!(
+        hole.x < hole.z + 0.1,
+        "transparent half is still drawn: {hole}"
+    );
+}
+
+#[test]
+fn transparent_material_shows_what_is_behind() {
+    let shoot = |name: &str, alpha: f32| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 6.0), Vec3::ZERO);
+        scene.sun(sun_light());
+        scene.cube(
+            Vec3::new(0.0, 0.0, -2.0),
+            Vec3::splat(2.0),
+            glowing(Vec3::Y, 1.0),
+        );
+        let glass = Material {
+            base_color: Vec4::new(1.0, 0.0, 0.0, alpha),
+            ..matte(1.0, 0.0, 0.0)
+        };
+        scene.cube(Vec3::new(0.0, 0.0, 1.0), Vec3::new(2.0, 2.0, 0.1), glass);
+        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    };
+    let point = Vec3::new(0.0, 0.0, 1.05);
+    let opaque = require_gpu!(shoot("alpha_opaque", 1.0)).color(point);
+    let glass = require_gpu!(shoot("alpha_glass", 0.3)).color(point);
+    assert!(
+        glass.y > opaque.y + 0.2,
+        "nothing shows through: {opaque} vs {glass}"
+    );
+}

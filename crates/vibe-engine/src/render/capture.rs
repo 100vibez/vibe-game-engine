@@ -52,11 +52,23 @@ pub(crate) fn capture_surface_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     texture: &wgpu::Texture,
-    format: wgpu::TextureFormat,
-    width: u32,
-    height: u32,
     path: &Path,
 ) -> Result<(), String> {
+    let image = read_texture(device, queue, texture)?;
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    }
+    image.save(path).map_err(|err| err.to_string())
+}
+
+/// Reads an 8-bit RGBA or BGRA texture back into CPU memory.
+pub(crate) fn read_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<RgbaImage, String> {
+    let (format, width, height) = (texture.format(), texture.width(), texture.height());
     let bytes_per_pixel = format
         .block_copy_size(None)
         .ok_or_else(|| format!("unsupported texture format: {format:?}"))?;
@@ -146,15 +158,7 @@ pub(crate) fn capture_surface_texture(
     drop(data);
     readback.unmap();
 
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
-    }
-
-    let image = RgbaImage::from_raw(width, height, rgba)
-        .ok_or_else(|| "failed to build RGBA image".to_string())?;
-    image.save(path).map_err(|err| err.to_string())?;
-
-    Ok(())
+    RgbaImage::from_raw(width, height, rgba).ok_or_else(|| "failed to build RGBA image".to_string())
 }
 
 fn align_to(value: u32, alignment: u32) -> u32 {

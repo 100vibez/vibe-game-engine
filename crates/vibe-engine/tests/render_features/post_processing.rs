@@ -1,0 +1,269 @@
+//! SSAO, SSR, bloom, anti-aliasing and tone mapping.
+
+use crate::common::*;
+use vibe_engine::math::{Vec3, Vec4};
+use vibe_engine::renderer::{FeatureToggles, QualityTier};
+use vibe_engine::renderer::{Material, RenderPipelineConfig};
+use vibe_engine::scene::SceneBuilderExt;
+
+fn config(features: FeatureToggles) -> RenderPipelineConfig {
+    RenderPipelineConfig {
+        features,
+        ..Default::default()
+    }
+}
+
+fn off() -> RenderPipelineConfig {
+    config(FeatureToggles::default())
+}
+
+fn corner_scene() -> TestScene {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 8.0), Vec3::ZERO);
+    scene.cube(
+        Vec3::new(0.0, 2.0, -1.5),
+        Vec3::new(12.0, 4.0, 1.0),
+        matte(0.5, 0.5, 0.5),
+    );
+    scene
+}
+
+#[test]
+fn ssao_darkens_corners_but_not_open_floor() {
+    let scene = corner_scene();
+    let without = require_gpu!(scene.shoot("ssao_off", &off(), 1));
+    let on = config(FeatureToggles {
+        ssao: true,
+        ..Default::default()
+    });
+    let with = require_gpu!(scene.shoot("ssao_on", &on, 1));
+    let corner = Vec3::new(0.0, 0.0, -0.9);
+    let open = Vec3::new(0.0, 0.0, 4.0);
+    let corner_drop = without.luma(corner) - with.luma(corner);
+    let open_drop = without.luma(open) - with.luma(open);
+    assert!(corner_drop > 0.03, "corner is not darker: {corner_drop}");
+    assert!(open_drop.abs() < 0.015, "open floor changed by {open_drop}");
+}
+
+/// A mirror floor with a glowing red cube standing behind it.
+fn mirror_scene(floor: Vec3) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0.0, 2.5, 8.0), Vec3::ZERO);
+    scene
+        .doc
+        .spawn_plane()
+        .scale(20.0, 1.0, 20.0)
+        .material(mirror(floor))
+        .build();
+    scene.cube(
+        Vec3::new(0.0, 1.5, -2.0),
+        Vec3::splat(2.0),
+        glowing(Vec3::new(1.0, 0.05, 0.05), 1.0),
+    );
+    scene
+}
+
+/// Where the floor shows the cube's centre, found by mirroring the cube.
+const REFLECTION: Vec3 = Vec3::new(0.0, 0.0, 1.4);
+
+#[test]
+fn ssr_reflects_objects_at_every_quality() {
+    let scene = mirror_scene(Vec3::ONE);
+    let without = require_gpu!(scene.shoot("ssr_off", &off(), 1));
+    for tier in [
+        QualityTier::Low,
+        QualityTier::Medium,
+        QualityTier::High,
+        QualityTier::Ultra,
+    ] {
+        let mut on = config(FeatureToggles {
+            ssr: true,
+            ..Default::default()
+        });
+        on.quality.ssr = tier;
+        let with = require_gpu!(scene.shoot(&format!("ssr_{tier:?}"), &on, 1));
+        let color = with.color(REFLECTION);
+        assert!(
+            color.x > color.y + 0.2,
+            "{tier:?}: no red reflection: {color}"
+        );
+        let open = Vec3::new(5.0, 0.0, 1.0);
+        let change = (with.color(open) - without.color(open)).length();
+        assert!(change < 0.03, "{tier:?}: empty floor changed by {change}");
+    }
+}
+
+#[test]
+fn ssr_is_tinted_by_metal_colour() {
+    let mut scene = mirror_scene(Vec3::new(0.05, 0.05, 1.0));
+    scene.cube(
+        Vec3::new(0.0, 1.5, -1.9),
+        Vec3::splat(2.0),
+        glowing(Vec3::ONE, 1.0),
+    );
+    let on = config(FeatureToggles {
+        ssr: true,
+        ..Default::default()
+    });
+    let color = require_gpu!(scene.shoot("ssr_tint", &on, 1)).color(REFLECTION);
+    assert!(
+        color.z > color.x + 0.2,
+        "white object in blue metal looks like {color}"
+    );
+}
+
+#[test]
+fn ssr_is_weak_on_matte_plastic() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 6.0, 5.0), Vec3::ZERO);
+    let plastic = Material {
+        roughness: 0.2,
+        ..matte(0.2, 0.2, 0.2)
+    };
+    scene
+        .doc
+        .spawn_plane()
+        .scale(20.0, 1.0, 20.0)
+        .material(plastic)
+        .build();
+    scene.cube(
+        Vec3::new(0.0, 1.5, -2.0),
+        Vec3::splat(2.0),
+        glowing(Vec3::X, 1.0),
+    );
+    let without = require_gpu!(scene.shoot("ssr_plastic_off", &off(), 1));
+    let on = config(FeatureToggles {
+        ssr: true,
+        ..Default::default()
+    });
+    let with = require_gpu!(scene.shoot("ssr_plastic_on", &on, 1));
+    // Plastic reflects about 4-10% of the light at this angle.
+    let change = (0..9)
+        .map(|i| Vec3::new(0.0, 0.0, -0.8 + 0.25 * i as f32))
+        .map(|p| (with.color(p) - without.color(p)).length())
+        .fold(0.0, f32::max);
+    assert!(change < 0.25, "plastic reflects like a mirror: {change}");
+}
+
+#[test]
+fn bloom_spreads_light_around_bright_objects() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 6.0), Vec3::ZERO);
+    scene.cube(
+        Vec3::new(0.0, 0.0, -2.0),
+        Vec3::new(20.0, 20.0, 0.5),
+        matte(0.02, 0.02, 0.02),
+    );
+    scene.sphere(Vec3::ZERO, 1.0, glowing(Vec3::ONE, 10.0));
+    let without = require_gpu!(scene.shoot("bloom_off", &off(), 1));
+    let on = config(FeatureToggles {
+        bloom: true,
+        ..Default::default()
+    });
+    let with = require_gpu!(scene.shoot("bloom_on", &on, 1));
+    let halo = Vec3::new(0.75, 0.0, 0.0);
+    let gain = with.luma(halo) - without.luma(halo);
+    assert!(gain > 0.04, "no glow next to a very bright sphere: {gain}");
+}
+
+/// Counts strong steps between neighbouring pixels, a measure of jagged edges.
+fn hard_edges(shot: &Shot) -> usize {
+    let luma_at = |x, y| f32::from(shot.image.get_pixel(x, y).0[1]) / 255.0;
+    (0..HEIGHT)
+        .flat_map(|y| (1..WIDTH).map(move |x| (x, y)))
+        .filter(|&(x, y)| (luma_at(x, y) - luma_at(x - 1, y)).abs() > 0.4)
+        .count()
+}
+
+fn edge_scene() -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(1.5, 2.0, 6.0), Vec3::ZERO);
+    scene.cube(
+        Vec3::new(0.0, 0.0, -3.0),
+        Vec3::new(30.0, 30.0, 0.5),
+        matte(0.0, 0.0, 0.0),
+    );
+    scene
+        .doc
+        .spawn("Bar")
+        .rotation_degrees(0.0, 0.0, 12.0)
+        .scale(1.0, 4.0, 0.2)
+        .mesh_cube()
+        .material(glowing(Vec3::ONE, 1.0))
+        .build();
+    scene
+}
+
+#[test]
+fn fxaa_softens_edges() {
+    let scene = edge_scene();
+    let without = require_gpu!(scene.shoot("fxaa_off", &off(), 1));
+    let on = config(FeatureToggles {
+        fxaa: true,
+        ..Default::default()
+    });
+    let with = require_gpu!(scene.shoot("fxaa_on", &on, 1));
+    let (before, after) = (hard_edges(&without), hard_edges(&with));
+    assert!(
+        after * 10 < before * 9,
+        "hard edges went from {before} to {after}"
+    );
+}
+
+#[test]
+fn taa_softens_edges_and_settles() {
+    let scene = edge_scene();
+    let without = require_gpu!(scene.shoot("taa_off", &off(), 1));
+    let on = config(FeatureToggles {
+        taa: true,
+        ..Default::default()
+    });
+    let mut renderer = require_gpu!(scene.renderer(&on));
+    let first = scene.shoot_with(&mut renderer, "taa_on", 32);
+    let second = scene.shoot_with(&mut renderer, "taa_on_next", 1);
+    let (before, after) = (hard_edges(&without), hard_edges(&first));
+    assert!(
+        after * 10 < before * 8,
+        "hard edges went from {before} to {after}"
+    );
+    let flicker = first.difference(&second);
+    assert!(
+        flicker < 0.002,
+        "image still changes between frames: {flicker}"
+    );
+}
+
+#[test]
+fn tone_mapping_keeps_detail_in_bright_areas() {
+    let shoot = |intensity: f32| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
+        scene.cube(Vec3::ZERO, Vec3::splat(2.0), glowing(Vec3::ONE, intensity));
+        scene.shoot(&format!("tonemap_{intensity}"), &off(), 1)
+    };
+    let point = Vec3::new(0.0, 0.0, 1.0);
+    let mut previous = 0.0;
+    for intensity in [0.1, 0.5, 1.0, 2.0] {
+        let value = require_gpu!(shoot(intensity)).luma(point);
+        assert!(
+            value > previous + 0.01,
+            "intensity {intensity} is not brighter: {value}"
+        );
+        previous = value;
+    }
+}
+
+#[test]
+fn colours_stay_neutral() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
+    let grey = Material {
+        base_color: Vec4::new(0.0, 0.0, 0.0, 1.0),
+        ..glowing(Vec3::ONE, 0.2)
+    };
+    scene.cube(
+        Vec3::ZERO,
+        Vec3::splat(2.0),
+        Material {
+            roughness: 1.0,
+            ..grey
+        },
+    );
+    let color =
+        require_gpu!(scene.shoot("neutral_grey", &off(), 1)).color(Vec3::new(0.0, 0.0, 1.0));
+    let spread = color.max_element() - color.min_element();
+    assert!(spread < 0.05, "grey light looks tinted: {color}");
+}

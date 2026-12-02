@@ -139,10 +139,17 @@ impl RenderState {
         window: &winit::window::Window,
         pipeline_config: RenderPipelineConfig,
     ) -> Result<Self, String> {
-        let pipeline_config = pipeline_config.normalized();
         let context = pollster::block_on(RenderContext::new(window))
             .map_err(|e| format!("Failed to create render context: {}", e))?;
+        Self::from_context(context, pipeline_config)
+    }
 
+    /// Creates a new render state from an existing render context.
+    pub fn from_context(
+        context: RenderContext,
+        pipeline_config: RenderPipelineConfig,
+    ) -> Result<Self, String> {
+        let pipeline_config = pipeline_config.normalized();
         let width = context.surface_config.width;
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
