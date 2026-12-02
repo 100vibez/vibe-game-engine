@@ -5,7 +5,7 @@
 | ID | REQ-RND-005 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | "Also" list of section 5.2, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-engine` |
 

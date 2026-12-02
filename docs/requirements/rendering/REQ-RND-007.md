@@ -5,7 +5,7 @@
 | ID | REQ-RND-007 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Found while writing the rendering guide (`devlog/status/rendering.md`) |
 | Crates | `vibe-renderer` |
 

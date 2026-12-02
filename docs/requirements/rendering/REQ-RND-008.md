@@ -5,7 +5,7 @@
 | ID | REQ-RND-008 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Finding #39, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-renderer` |
 

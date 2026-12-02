@@ -6,7 +6,8 @@
 
 | Status | Count |
 |---|---|
-| Proposed | 27 |
+| Proposed | 22 |
+| Accepted | 5 |
 
 ## Core runtime
 
@@ -46,11 +47,11 @@
 |---|---|---|---|
 | [REQ-RND-001](rendering/REQ-RND-001.md) | Camera view follows the camera's world transform | Critical | Proposed |
 | [REQ-RND-002](rendering/REQ-RND-002.md) | Meshes and lights are drawn at their world transform | Critical | Proposed |
-| [REQ-RND-004](rendering/REQ-RND-004.md) | Normal maps follow the glTF convention | High | Proposed |
-| [REQ-RND-005](rendering/REQ-RND-005.md) | Detailed textures stay smooth in the distance | Medium | Proposed |
-| [REQ-RND-006](rendering/REQ-RND-006.md) | Directional shadows stay still while the camera moves | Medium | Proposed |
-| [REQ-RND-007](rendering/REQ-RND-007.md) | Debug views match the picture | Low | Proposed |
-| [REQ-RND-008](rendering/REQ-RND-008.md) | Sky reflections use the full blur range | Medium | Proposed |
+| [REQ-RND-004](rendering/REQ-RND-004.md) | Normal maps follow the glTF convention | High | Accepted |
+| [REQ-RND-005](rendering/REQ-RND-005.md) | Detailed textures stay smooth in the distance | Medium | Accepted |
+| [REQ-RND-006](rendering/REQ-RND-006.md) | Directional shadows stay still while the camera moves | Medium | Accepted |
+| [REQ-RND-007](rendering/REQ-RND-007.md) | Debug views match the picture | Low | Accepted |
+| [REQ-RND-008](rendering/REQ-RND-008.md) | Sky reflections use the full blur range | Medium | Accepted |
 
 ## Scene
 

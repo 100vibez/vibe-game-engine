@@ -5,7 +5,7 @@
 | ID | REQ-RND-004 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Found while writing the rendering guide (`devlog/status/rendering.md`) |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
