@@ -247,10 +247,6 @@ impl Node for AAPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled || matches!(self.mode, AAMode::Off) {
-            return Ok(());
-        }
-
         // Get the LDR input (produced by tonemap pass when AA is enabled)
         // If ldr_output isn't available, tonemap is rendering directly to surface
         // so we skip AA processing
@@ -314,7 +310,10 @@ impl Node for AAPass {
                 );
             }
             AAMode::Off => {
-                // No AA, just pass through
+                // Turned off at runtime: tone mapping still wrote to the
+                // intermediate texture, so copy it to the surface.
+                self.blit_pipeline
+                    .blit(ctx.encoder, ctx.queue, ctx.device, ldr_view, surface_view);
             }
         }
 

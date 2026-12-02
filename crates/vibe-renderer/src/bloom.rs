@@ -27,7 +27,7 @@
 //! let bloom = BloomPipeline::new(&device, width, height, &settings);
 //!
 //! // During rendering
-//! let bloom_texture = bloom.render(&mut encoder, &queue, &hdr_texture_view);
+//! let bloom_texture = bloom.render(&device, &mut encoder, &hdr_texture_view);
 //!
 //! // Add bloom_texture to final composite with tonemapping
 //! ```
@@ -40,9 +40,9 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
+use wgpu::util::DeviceExt;
 use wgpu::{
-    BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, Texture,
-    TextureView,
+    BindGroup, BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView,
 };
 
 use crate::shader;
@@ -147,6 +147,14 @@ impl BloomParams {
     }
 }
 
+fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Bloom Params Buffer"),
+        contents: bytemuck::bytes_of(params),
+        usage: wgpu::BufferUsages::UNIFORM,
+    })
+}
+
 /// Bloom post-processing pipeline.
 ///
 /// Implements a physically-based bloom effect using progressive downsampling
@@ -171,7 +179,7 @@ impl BloomParams {
 /// bloom.resize(&device, new_width, new_height);
 ///
 /// // During frame rendering
-/// let bloom_result = bloom.render(&mut encoder, &queue, &hdr_texture_view);
+/// let bloom_result = bloom.render(&device, &mut encoder, &hdr_texture_view);
 /// ```
 pub struct BloomPipeline {
     /// Downsample render pipeline.
@@ -180,8 +188,6 @@ pub struct BloomPipeline {
     upsample_pipeline: RenderPipeline,
     /// Bind group layout for bloom passes.
     bind_group_layout: BindGroupLayout,
-    /// Uniform buffer for bloom parameters.
-    params_buffer: Buffer,
     /// Linear sampler for texture sampling.
     sampler: Sampler,
     /// Intermediate textures at each mip level.
@@ -361,28 +367,10 @@ impl BloomPipeline {
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
             ..Default::default()
         });
-
-        // Create params buffer
-        let _params = BloomParams::new(
-            settings.threshold,
-            settings.knee,
-            [1.0, 1.0],
-            settings.intensity,
-            0,
-            true,
-        );
-        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Bloom Params Buffer"),
-            size: std::mem::size_of::<BloomParams>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
         let mut pipeline = Self {
             downsample_pipeline,
             upsample_pipeline,
             bind_group_layout,
-            params_buffer,
             sampler,
             mip_textures: Vec::new(),
             mip_views: Vec::new(),
@@ -487,7 +475,6 @@ impl BloomPipeline {
     ///
     /// * `device` - The WebGPU device
     /// * `encoder` - Command encoder for recording render passes
-    /// * `queue` - The WebGPU queue for buffer updates
     /// * `source_hdr` - The source HDR texture view
     ///
     /// # Returns
@@ -497,14 +484,13 @@ impl BloomPipeline {
     /// # Example
     ///
     /// ```ignore
-    /// let bloom_result = bloom.render(&device, &mut encoder, &queue, &hdr_texture_view);
+    /// let bloom_result = bloom.render(&device, &mut encoder, &hdr_texture_view);
     /// // Use bloom_result in final composite pass
     /// ```
     pub fn render<'a>(
         &'a mut self,
         device: &Device,
         encoder: &mut wgpu::CommandEncoder,
-        queue: &Queue,
         source_hdr: &TextureView,
     ) -> &'a TextureView {
         let mip_count = self.settings.mip_levels as usize;
@@ -546,7 +532,8 @@ impl BloomPipeline {
                 i as u32,
                 i == 0, // Only first pass applies threshold
             );
-            queue.write_buffer(&self.params_buffer, 0, bytemuck::cast_slice(&[params]));
+            // Each pass needs its own buffer, as they all run in one submission.
+            let params_buffer = create_params_buffer(device, &params);
 
             // Create bind group for this pass
             let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -563,7 +550,7 @@ impl BloomPipeline {
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: self.params_buffer.as_entire_binding(),
+                        resource: params_buffer.as_entire_binding(),
                     },
                 ],
             });
@@ -610,7 +597,8 @@ impl BloomPipeline {
                 i as u32,
                 false,
             );
-            queue.write_buffer(&self.params_buffer, 0, bytemuck::cast_slice(&[params]));
+            // Each pass needs its own buffer, as they all run in one submission.
+            let params_buffer = create_params_buffer(device, &params);
 
             // Create bind group for this pass
             let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -627,7 +615,7 @@ impl BloomPipeline {
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: self.params_buffer.as_entire_binding(),
+                        resource: params_buffer.as_entire_binding(),
                     },
                 ],
             });

@@ -159,6 +159,17 @@ pub fn create_output_layout(device: &Device) -> BindGroupLayout {
                 },
                 count: None,
             },
+            // binding 2: out_depth (storage texture)
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::StorageTexture {
+                    access: wgpu::StorageTextureAccess::WriteOnly,
+                    format: texture_formats::DEPTH_LINEAR,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                },
+                count: None,
+            },
         ],
     })
 }
@@ -275,6 +286,8 @@ pub struct TaaOutputViews<'a> {
     pub output_color: &'a TextureView,
     /// Output moments (moments write).
     pub output_moments: &'a TextureView,
+    /// Output depth, kept as history for the next frame.
+    pub output_depth: &'a TextureView,
 }
 
 /// Creates the output bind group for TAA.
@@ -294,6 +307,10 @@ pub fn create_output_bind_group(
             wgpu::BindGroupEntry {
                 binding: 1,
                 resource: wgpu::BindingResource::TextureView(views.output_moments),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(views.output_depth),
             },
         ],
     })

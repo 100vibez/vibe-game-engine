@@ -60,6 +60,8 @@ struct TaaParams {
 @group(1) @binding(0) var out_color_hdr: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var out_moments: texture_storage_2d<rgba16float, write>; // Uses .xy for moments, .zw unused
 
+@group(1) @binding(2) var out_depth: texture_storage_2d<r32float, write>;
+
 @group(2) @binding(0) var<uniform> params: TaaParams;
 
 // =============================================================================
@@ -111,13 +113,23 @@ fn load_rg(tex: texture_2d<f32>, p: vec2<i32>) -> vec2<f32> {
     return textureLoad(tex, p, 0).rg;
 }
 
-fn load_normal(tex: texture_2d<f32>, p: vec2<i32>) -> vec3<f32> {
-    let n = textureLoad(tex, p, 0).xyz;
-    let len_sq = dot(n, n);
-    if (len_sq < 1e-6) {
-        return vec3<f32>(0.0, 0.0, 1.0);
+/// Loads depth as `1 - depth`, which is proportional to 1 / distance.
+/// A relative difference then means the same at every distance.
+fn load_inverse_depth(p: vec2<i32>) -> f32 {
+    return 1.0 - textureLoad(curr_depth_lin, p, 0).r;
+}
+
+/// Returns the smallest and largest inverse depth in a 3x3 block.
+fn inverse_depth_range(p: vec2<i32>, size_i: vec2<i32>) -> vec2<f32> {
+    let hi = size_i - vec2<i32>(1, 1);
+    var range = vec2<f32>(1e30, -1e30);
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let d = load_inverse_depth(clamp_i32_vec2(p + vec2<i32>(x, y), vec2<i32>(0), hi));
+            range = vec2<f32>(min(range.x, d), max(range.y, d));
+        }
     }
-    return normalize(n);
+    return range;
 }
 
 fn clamp_i32_vec2(v: vec2<i32>, lo: vec2<i32>, hi: vec2<i32>) -> vec2<i32> {
@@ -207,7 +219,6 @@ fn compute_neighborhood_stats(p: vec2<i32>, size_i: vec2<i32>) -> NeighborhoodSt
 // =============================================================================
 
 fn history_clip_ycocg(
-    curr_ycc: vec3<f32>,
     hist_ycc: vec3<f32>,
     stats: NeighborhoodStats,
     hist_m1: f32,
@@ -238,11 +249,6 @@ fn history_clip_ycocg(
     out.y = clamp(out.y, stats.min_ycocg.y, stats.max_ycocg.y);
     out.z = clamp(out.z, stats.min_ycocg.z, stats.max_ycocg.z);
 
-    // Pull chroma slightly toward current when unstable
-    let chroma_blend = 0.15;
-    out.y = mix(out.y, curr_ycc.y, chroma_blend);
-    out.z = mix(out.z, curr_ycc.z, chroma_blend);
-
     return out;
 }
 
@@ -250,8 +256,9 @@ fn history_clip_ycocg(
 // History Fetch (Bilinear for color, nearest for data)
 // =============================================================================
 
-fn fetch_history_color(uv: vec2<f32>) -> vec3<f32> {
-    return textureSampleLevel(hist_color_hdr, samp_linear, uv, 0.0).rgb;
+// Alpha is 0 where nothing has been written yet.
+fn fetch_history_color(uv: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(hist_color_hdr, samp_linear, uv, 0.0);
 }
 
 fn fetch_history_nearest(tex: texture_2d<f32>, uv: vec2<f32>, size_i: vec2<i32>) -> vec4<f32> {
@@ -282,9 +289,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let curr_rgb = load_rgb(curr_color_hdr, p);
     let curr_ycc = rgb_to_ycocg(curr_rgb);
 
-    let curr_d = load_r(curr_depth_lin, p_closest);
-    let curr_n = load_normal(curr_normal, p_closest);
-
     // Motion vectors in UV space (prev_uv - curr_uv)
     let vel_uv = load_rg(curr_motion, p_closest);
     let uv = uv_from_pixel(p);
@@ -303,37 +307,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var hist_m2 = curr_ycc.x * curr_ycc.x;
 
     if (in_bounds) {
-        // Fetch history color (bilinear)
-        hist_rgb = fetch_history_color(huv);
+        let hist = fetch_history_color(huv);
 
         // Exposure compensation
-        hist_rgb = hist_rgb * params.exposure_ratio;
+        hist_rgb = hist.rgb * params.exposure_ratio;
 
-        // Fetch history depth/normal/moments (nearest)
-        let h_depth = fetch_history_nearest(hist_depth_lin, huv, size_i).r;
-        let h_norm4 = fetch_history_nearest(hist_normal, huv, size_i);
-        let h_mom4  = fetch_history_nearest(hist_moments, huv, size_i);
-
-        var h_n = h_norm4.xyz;
-        let h_len_sq = dot(h_n, h_n);
-        if (h_len_sq < 1e-6) {
-            h_n = vec3<f32>(0.0, 0.0, 1.0);
-        } else {
-            h_n = normalize(h_n);
-        }
-
+        let h_mom4 = fetch_history_nearest(hist_moments, huv, size_i);
         hist_m1 = h_mom4.r;
         hist_m2 = h_mom4.g;
 
-        // Disocclusion / confidence calculation
-        let depth_diff = abs(h_depth - curr_d);
-        let depth_tol = max(params.depth_reject_abs, params.depth_reject_rel * curr_d);
-        let conf_depth = saturate_f32(1.0 - depth_diff / max(depth_tol, 1e-6));
-
-        let nd = dot(curr_n, h_n);
-        let conf_norm = saturate_f32((nd - params.normal_dot_min) / max(1.0 - params.normal_dot_min, 1e-6));
-
-        history_ok = conf_depth * conf_norm;
+        // The history is stale if its depth is outside the depths around this
+        // pixel. Comparing to a range keeps history on edges, where the jitter
+        // makes a single pixel alternate between two surfaces.
+        let h_depth = fetch_history_nearest(hist_depth_lin, huv, size_i).r;
+        let range = inverse_depth_range(p, size_i);
+        let outside = max(max(range.x - h_depth, h_depth - range.y), 0.0);
+        let tolerance = max(params.depth_reject_rel * max(range.y, h_depth), 1e-6);
+        history_ok = saturate_f32(2.0 - outside / tolerance) * step(0.99, hist.a);
     }
 
     // Neighborhood statistics for clipping
@@ -343,7 +333,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var hist_ycc = rgb_to_ycocg(hist_rgb);
 
     // Variance-guided clipping (AAA anti-ghost core)
-    hist_ycc = history_clip_ycocg(curr_ycc, hist_ycc, stats, hist_m1, hist_m2);
+    hist_ycc = history_clip_ycocg(hist_ycc, stats, hist_m1, hist_m2);
 
     // Luma difference confidence
     let luma_diff = abs(hist_ycc.x - curr_ycc.x);
@@ -354,10 +344,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let conf_vel = exp2(-vel_pix * params.motion_sensitivity);
 
     // Combine stability/confidence
-    let stability = history_ok * conf_luma * conf_vel * (1.0 - reactive);
+    let stability = conf_luma * conf_vel * (1.0 - reactive);
 
     // Adaptive feedback
-    let feedback = mix(params.feedback_min, params.feedback_max, saturate_f32(stability));
+    let feedback = mix(params.feedback_min, params.feedback_max, saturate_f32(stability)) * history_ok;
 
     // Reconstruct clamped history RGB
     let hist_rgb_clamped = ycocg_to_rgb(hist_ycc);
@@ -373,4 +363,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Store outputs
     textureStore(out_color_hdr, p, vec4<f32>(out_rgb, 1.0));
     textureStore(out_moments, p, vec4<f32>(new_m1, new_m2, 0.0, 0.0));
+    textureStore(out_depth, p, vec4<f32>(load_inverse_depth(p), 0.0, 0.0, 0.0));
 }

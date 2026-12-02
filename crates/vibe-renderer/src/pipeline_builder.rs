@@ -256,7 +256,6 @@ fn build_forward_plus_pipeline(
         None
     };
     let order_bloom = graph.create_buffer("order_bloom", BufferDesc::uniform(4));
-    let order_aa = graph.create_buffer("order_aa", BufferDesc::uniform(4));
 
     if config.features.shadows {
         let shadow_settings = ShadowSettings {
@@ -604,41 +603,6 @@ fn build_forward_plus_pipeline(
         None
     };
 
-    let aa_node = Arc::new(Mutex::new(None::<AAPass>));
-    let mut aa_builder = RenderPassBuilder::new("aa");
-    if aa_needs_ldr {
-        let ldr_handle = ldr_output.expect("ldr_output should exist when AA needs LDR");
-        aa_builder = aa_builder.read(ldr_handle).write(output);
-        aa_builder = aa_builder.read_buffer(order_aa);
-    } else {
-        aa_builder = aa_builder.read(hdr).write_buffer(order_aa);
-        if config.features.bloom {
-            aa_builder = aa_builder.read_buffer(order_bloom);
-        } else {
-            aa_builder = aa_builder.read_buffer(post_order);
-        }
-    }
-    let aa_pass = aa_builder.build();
-    graph.add_render_pass(
-        aa_pass,
-        make_node_callback(
-            "aa",
-            Arc::clone(&frame_resources),
-            pipeline_resources.clone(),
-            aa_node,
-            move |ctx| {
-                AAPass::new(
-                    ctx.device,
-                    ctx.queue,
-                    scaled_width,
-                    scaled_height,
-                    surface_format,
-                    aa_mode,
-                )
-            },
-        ),
-    );
-
     let depth_debug_node = Arc::new(Mutex::new(None::<DepthDebugPass>));
     let depth_debug_pass = RenderPassBuilder::new("depth_debug")
         .add_color_attachment(hdr, Some([0.0, 0.0, 0.0, 1.0]))
@@ -717,16 +681,11 @@ fn build_forward_plus_pipeline(
         .add_color_attachment(tonemap_output, None)
         .read(hdr)
         .write(tonemap_output);
-    if aa_needs_ldr {
-        if config.features.bloom {
-            tonemap_builder = tonemap_builder.read_buffer(order_bloom);
-        } else {
-            tonemap_builder = tonemap_builder.read_buffer(post_order);
-        }
-        tonemap_builder = tonemap_builder.write_buffer(order_aa);
+    tonemap_builder = if config.features.bloom {
+        tonemap_builder.read_buffer(order_bloom)
     } else {
-        tonemap_builder = tonemap_builder.read_buffer(order_aa);
-    }
+        tonemap_builder.read_buffer(post_order)
+    };
     if let Some(bloom_tag) = bloom_dependency {
         tonemap_builder = tonemap_builder.read(bloom_tag);
     }
@@ -749,6 +708,37 @@ fn build_forward_plus_pipeline(
             },
         ),
     );
+
+    // Anti-aliasing reads the tone mapped image, so it has to come last.
+    if let Some(ldr_handle) = ldr_output {
+        let aa_node = Arc::new(Mutex::new(None::<AAPass>));
+        let mut aa_builder = RenderPassBuilder::new("aa")
+            .read(ldr_handle)
+            .read(depth)
+            .write(output);
+        if let Some(motion_handle) = motion_vectors {
+            aa_builder = aa_builder.read(motion_handle);
+        }
+        graph.add_render_pass(
+            aa_builder.build(),
+            make_node_callback(
+                "aa",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                aa_node,
+                move |ctx| {
+                    AAPass::new(
+                        ctx.device,
+                        ctx.queue,
+                        scaled_width,
+                        scaled_height,
+                        surface_format,
+                        aa_mode,
+                    )
+                },
+            ),
+        );
+    }
 
     let compiled = graph
         .compile()
@@ -966,10 +956,27 @@ mod tests {
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
 
-        assert_eq!(pipeline.graph.pass_count(), 10);
+        assert_eq!(pipeline.graph.pass_count(), 9);
         assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
         assert!(pipeline.resources.motion_vectors.is_none());
         assert!(pipeline.resources.history.is_empty());
+    }
+
+    #[test]
+    fn anti_aliasing_pass_exists_only_when_enabled() {
+        let world = RenderWorldData {
+            frame_index: 0,
+            target_size: (1280, 720),
+            surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        };
+        let mut config = RenderPipelineConfig::default();
+        let without = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        config.features.fxaa = true;
+        let with = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+
+        assert_eq!(with.graph.pass_count(), without.graph.pass_count() + 1);
+        assert!(without.resources.ldr_output.is_none());
+        assert!(with.resources.ldr_output.is_some());
     }
 
     #[test]

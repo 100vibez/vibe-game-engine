@@ -162,12 +162,14 @@ fn bloom_spreads_light_around_bright_objects() {
     assert!(gain > 0.04, "no glow next to a very bright sphere: {gain}");
 }
 
-/// Counts strong steps between neighbouring pixels, a measure of jagged edges.
-fn hard_edges(shot: &Shot) -> usize {
-    let luma_at = |x, y| f32::from(shot.image.get_pixel(x, y).0[1]) / 255.0;
-    (0..HEIGHT)
-        .flat_map(|y| (1..WIDTH).map(move |x| (x, y)))
-        .filter(|&(x, y)| (luma_at(x, y) - luma_at(x - 1, y)).abs() > 0.4)
+/// Counts pixels that are neither black nor white. In a black and white scene
+/// those only appear where an edge has been smoothed.
+fn blended_pixels(shot: &Shot) -> usize {
+    // The sky is visible at the sides, so only look at the middle.
+    let columns = WIDTH / 4..WIDTH * 3 / 4;
+    shot.image
+        .enumerate_pixels()
+        .filter(|(x, _, p)| columns.contains(x) && (64..200).contains(&p.0[1]))
         .count()
 }
 
@@ -198,11 +200,9 @@ fn fxaa_softens_edges() {
         ..Default::default()
     });
     let with = require_gpu!(scene.shoot("fxaa_on", &on, 1));
-    let (before, after) = (hard_edges(&without), hard_edges(&with));
-    assert!(
-        after * 10 < before * 9,
-        "hard edges went from {before} to {after}"
-    );
+    let (before, after) = (blended_pixels(&without), blended_pixels(&with));
+    assert!(before < 20, "scene is not black and white: {before}");
+    assert!(after > 100, "only {after} blended pixels along the edges");
 }
 
 #[test]
@@ -214,16 +214,14 @@ fn taa_softens_edges_and_settles() {
         ..Default::default()
     });
     let mut renderer = require_gpu!(scene.renderer(&on));
-    let first = scene.shoot_with(&mut renderer, "taa_on", 32);
+    let first = scene.shoot_with(&mut renderer, "taa_on", 64);
     let second = scene.shoot_with(&mut renderer, "taa_on_next", 1);
-    let (before, after) = (hard_edges(&without), hard_edges(&first));
-    assert!(
-        after * 10 < before * 8,
-        "hard edges went from {before} to {after}"
-    );
+    let (before, after) = (blended_pixels(&without), blended_pixels(&first));
+    assert!(before < 20, "scene is not black and white: {before}");
+    assert!(after > 180, "only {after} blended pixels along the edges");
     let flicker = first.difference(&second);
     assert!(
-        flicker < 0.002,
+        flicker < 0.001,
         "image still changes between frames: {flicker}"
     );
 }

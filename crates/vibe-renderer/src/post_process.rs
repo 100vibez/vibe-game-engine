@@ -591,9 +591,7 @@ impl PostProcessPipeline {
         }
 
         // Run bloom pass on HDR content (TAA output if enabled)
-        let bloom_view = self
-            .bloom_pipeline
-            .render(device, encoder, queue, hdr_source);
+        let bloom_view = self.bloom_pipeline.render(device, encoder, hdr_source);
 
         // Create bind group with HDR + bloom textures
         let tonemapping_bind_group = self.tonemapping_pipeline.create_bind_group(

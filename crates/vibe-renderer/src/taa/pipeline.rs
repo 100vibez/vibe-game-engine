@@ -390,6 +390,7 @@ impl TaaPipeline {
         let output_views = TaaOutputViews {
             output_color: self.history_write_view(),
             output_moments: self.moments_write_view(),
+            output_depth: self.depth_write_view(),
         };
 
         let input_bind_group = create_input_bind_group(device, &self.input_layout, &input_views);

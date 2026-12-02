@@ -212,7 +212,7 @@ fn upsample_9tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
 fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
     let threshold = params.threshold_knee_texel.x;
     let knee = params.threshold_knee_texel.y;
-    let texel = params.threshold_knee_texel.zw;
+    let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
     let is_first = params.intensity_mip_first.z > 0.5;
 
     var color: vec3<f32>;
@@ -232,11 +232,9 @@ fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
 // Upsample fragment shader
 @fragment
 fn fs_upsample(in: VertexOutput) -> @location(0) vec4<f32> {
-    let texel = params.threshold_knee_texel.zw;
-    let intensity = params.intensity_mip_first.x;
-
-    // Upsample with tent filter
-    let color = upsample_9tap(in.uv, texel) * intensity;
+    // Intensity is applied once, when the result is added to the scene.
+    let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
+    let color = upsample_9tap(in.uv, texel);
 
     return vec4<f32>(color, 1.0);
 }

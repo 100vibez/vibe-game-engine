@@ -345,8 +345,17 @@ impl RenderState {
             return false;
         }
 
+        // Tone mapping is read every frame, so it needs no new pipeline.
+        let mut rebuilt = self.pipeline_config.clone();
+        rebuilt.output.tonemapping = config.output.tonemapping;
+        rebuilt.output.exposure = config.output.exposure;
+        let needs_rebuild = rebuilt != config;
+
         self.pipeline_config = config;
-        true
+        if !needs_rebuild {
+            self.settings = settings_from_pipeline_config(&self.pipeline_config);
+        }
+        needs_rebuild
     }
 
     /// Rebuilds the render graph from the current pipeline configuration.
@@ -369,15 +378,14 @@ impl RenderState {
         self.depth_texture = depth_texture;
         self.depth_view = depth_view;
         self.hdr_target = HdrRenderTarget::new(&self.context.device, width, height);
-        self.ibl_manager = IblManager::new(&self.context.device, &self.context.queue);
         self.settings = settings;
 
         match build_graph_pipeline(
             &self.context.device,
             &self.context.queue,
             &self.pipeline_config,
-            width,
-            height,
+            surface_width,
+            surface_height,
             surface_format,
         ) {
             Ok(pipeline) => {
@@ -879,6 +887,9 @@ fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSetting
     settings.shadows.enabled = config.features.shadows;
     settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
     settings.post_processing.bloom.enabled = config.features.bloom;
+    settings.post_processing.tonemapping = config.output.tonemapping;
+    settings.post_processing.color_grading.enabled = true;
+    settings.post_processing.color_grading.exposure = config.output.exposure;
     settings.debug_mode = config.debug.mode;
     settings.debug_hiz_mip = config.debug.hiz_mip;
 

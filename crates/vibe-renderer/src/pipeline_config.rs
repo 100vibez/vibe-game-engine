@@ -6,7 +6,7 @@
 
 use thiserror::Error;
 
-use crate::settings::DebugVisualization;
+use crate::settings::{DebugVisualization, Tonemapping};
 
 /// Template defining the high-level pipeline structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +79,10 @@ pub struct OutputSettings {
     pub hdr: bool,
     pub target_format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
+    /// Curve used to convert HDR colours for the display.
+    pub tonemapping: Tonemapping,
+    /// Exposure in stops. Each step doubles the brightness.
+    pub exposure: f32,
 }
 
 impl Default for OutputSettings {
@@ -88,6 +92,8 @@ impl Default for OutputSettings {
             hdr: true,
             target_format: wgpu::TextureFormat::Bgra8UnormSrgb,
             depth_format: wgpu::TextureFormat::Depth32Float,
+            tonemapping: Tonemapping::ACES,
+            exposure: 0.0,
         }
     }
 }

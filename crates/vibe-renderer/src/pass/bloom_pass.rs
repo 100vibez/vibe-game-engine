@@ -156,7 +156,7 @@ impl Node for BloomPass {
 
         // Execute the bloom pipeline using interior mutability
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
-        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, ctx.queue, hdr_view);
+        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, hdr_view);
 
         // Get the bloom result as an Arc and register it with PassResources
         // so that TonemapPass can consume it
