@@ -36,25 +36,32 @@ fn base_color_is_visible() {
 
 #[test]
 fn roughness_and_metallic_change_shading() {
-    let grey = matte(0.6, 0.6, 0.6);
-    let rough = require_gpu!(shoot("rough", grey.clone()));
-    let smooth = require_gpu!(shoot(
-        "smooth",
-        Material {
-            roughness: 0.1,
-            ..grey.clone()
-        }
-    ));
-    let metal = require_gpu!(shoot(
-        "metal",
-        Material {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..grey
-        }
-    ));
-    assert!(rough.difference(&smooth) > 0.002, "roughness has no effect");
-    assert!(smooth.difference(&metal) > 0.01, "metallic has no effect");
+    // A sphere always has a spot that mirrors the light towards the camera.
+    let shoot = |name: &str, metallic: f32, roughness: f32| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
+        scene.sun(
+            vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE)
+                .with_intensity(2.0),
+        );
+        let material = Material {
+            metallic,
+            roughness,
+            ..matte(0.3, 0.3, 0.3)
+        };
+        scene.sphere(Vec3::ZERO, 2.0, material);
+        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    };
+    let rough = require_gpu!(shoot("rough", 0.0, 0.9));
+    let smooth = require_gpu!(shoot("smooth", 0.0, 0.2));
+    let metal = require_gpu!(shoot("metal", 1.0, 0.2));
+    let highlight = Vec3::new(0.0, 0.0, 1.0);
+    assert!(
+        smooth.luma(highlight) > rough.luma(highlight) + 0.1,
+        "a smooth sphere has no highlight"
+    );
+    let side = Vec3::new(0.0, 0.7, 0.71);
+    let change = (smooth.color(side) - metal.color(side)).length();
+    assert!(change > 0.05, "metallic has no effect: {change}");
 }
 
 #[test]
@@ -102,7 +109,7 @@ fn metallic_roughness_texture_is_applied() {
 
 #[test]
 fn normal_map_and_its_scale_change_shading() {
-    let path = split_texture("split_normal", [128, 128, 255, 255], [220, 128, 190, 255]);
+    let path = split_texture("split_normal", [128, 128, 255, 255], [36, 128, 190, 255]);
     let material = matte(0.8, 0.8, 0.8).with_normal_texture(path);
     let full = require_gpu!(shoot("tex_normal", material.clone()));
     assert!(

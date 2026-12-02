@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports},
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
@@ -35,6 +36,8 @@ pub struct MaterialKey {
     pub base_color_texture: Option<String>,
     pub metallic_roughness_texture: Option<String>,
     pub normal_texture: Option<String>,
+    pub emissive_texture: Option<String>,
+    pub ao_texture: Option<String>,
 }
 
 impl From<&Material> for MaterialKey {
@@ -43,6 +46,8 @@ impl From<&Material> for MaterialKey {
             base_color_texture: material.base_color_texture.clone(),
             metallic_roughness_texture: material.metallic_roughness_texture.clone(),
             normal_texture: material.normal_texture.clone(),
+            emissive_texture: material.emissive_texture.clone(),
+            ao_texture: material.ao_texture.clone(),
         }
     }
 }
@@ -77,7 +82,7 @@ pub struct RenderState {
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
 
     /// Cached material bind groups.
-    pub material_bind_group_cache: HashMap<MaterialKey, wgpu::BindGroup>,
+    pub material_bind_group_cache: HashMap<MaterialKey, Arc<wgpu::BindGroup>>,
 
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,
@@ -413,7 +418,6 @@ impl RenderState {
             create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
             find_shadow_casting_light, CameraData,
         };
-        use glam::Vec4;
         use std::sync::Arc;
         use vibe_renderer::pass::{resources, DrawCall};
         use vibe_renderer::ModelUniformPbr;
@@ -535,6 +539,15 @@ impl RenderState {
         pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
+        let fog_buffer =
+            self.context
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("Fog Uniform Buffer"),
+                    contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
+                    usage: wgpu::BufferUsages::UNIFORM,
+                });
+        pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
 
         // Set IBL bind group for PBR rendering
         pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
@@ -555,23 +568,7 @@ impl RenderState {
             let (vertex_buffer, index_buffer, index_count) =
                 (mesh.vertex_buffer, mesh.index_buffer, mesh.num_indices);
 
-            // Create model uniform for this entity
-            let model = entity.transform;
-            let base_color = Vec4::new(
-                entity.material.base_color.x,
-                entity.material.base_color.y,
-                entity.material.base_color.z,
-                1.0,
-            );
-
-            let model_uniform = ModelUniformPbr::from_components(
-                model,
-                base_color,
-                entity.material.metallic,
-                entity.material.roughness,
-                entity.material.emissive,
-                entity.material.emissive_intensity,
-            );
+            let model_uniform = ModelUniformPbr::from_material(entity.transform, &entity.material);
 
             // Create model buffer
             let model_buffer =
@@ -586,23 +583,17 @@ impl RenderState {
             // Get or create material bind group if the entity has textures
             let material_bind_group = self.get_or_create_material_bind_group(&entity.material);
 
-            // Create draw call
-            if let Some(bind_group) = material_bind_group {
-                draw_calls.push(DrawCall::with_material(
-                    vertex_buffer,
-                    index_buffer,
-                    index_count,
-                    Arc::new(model_buffer),
-                    bind_group,
-                ));
-            } else {
-                draw_calls.push(DrawCall::new(
-                    vertex_buffer,
-                    index_buffer,
-                    index_count,
-                    Arc::new(model_buffer),
-                ));
-            }
+            let mut draw_call = DrawCall::new(
+                vertex_buffer,
+                index_buffer,
+                index_count,
+                Arc::new(model_buffer),
+            );
+            draw_call.material_bind_group = material_bind_group;
+            draw_call.world_position = entity.transform.w_axis.truncate();
+            draw_call.is_masked = entity.material.alpha_cutoff.is_some();
+            draw_call.is_transparent = !draw_call.is_masked && entity.material.base_color.w < 1.0;
+            draw_calls.push(draw_call);
         }
         pass_resources.set_draw_calls(draw_calls);
 
@@ -630,62 +621,55 @@ impl RenderState {
         &mut self,
         material: &Material,
     ) -> Option<Arc<wgpu::BindGroup>> {
-        // Check if material has any textures
-        let has_textures = material.base_color_texture.is_some()
-            || material.metallic_roughness_texture.is_some()
-            || material.normal_texture.is_some();
-
-        if !has_textures {
-            // No custom textures, OpaquePass will use default material bind group
+        // Linear data (everything but colours) must not be decoded as sRGB.
+        let textures = [
+            (&material.base_color_texture, true),
+            (&material.metallic_roughness_texture, false),
+            (&material.normal_texture, false),
+            (&material.emissive_texture, true),
+            (&material.ao_texture, false),
+        ];
+        if textures.iter().all(|(path, _)| path.is_none()) {
             return None;
         }
 
-        // Load textures first (need mutable self), then use defaults as fallback.
-        // We load all textures first to avoid borrow checker issues.
-        if let Some(path) = &material.base_color_texture {
-            self.load_texture(path, true);
-        }
-        if let Some(path) = &material.metallic_roughness_texture {
-            self.load_texture(path, false);
-        }
-        if let Some(path) = &material.normal_texture {
-            self.load_texture(path, false);
+        let key = MaterialKey::from(material);
+        if let Some(bind_group) = self.material_bind_group_cache.get(&key) {
+            return Some(Arc::clone(bind_group));
         }
 
-        // Now get references to the loaded textures or defaults
-        let base_color_view = material
-            .base_color_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.white_view);
+        for (path, is_srgb) in textures {
+            if let Some(path) = path {
+                self.load_texture(path, is_srgb);
+            }
+        }
 
-        let metallic_roughness_view = material
-            .metallic_roughness_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.metallic_roughness_view);
+        // Textures that are not set or failed to load use the fallback.
+        let cache = &self.texture_cache;
+        let mut views = self.default_textures.material_views();
+        let slots = [
+            &mut views.base_color,
+            &mut views.metallic_roughness,
+            &mut views.normal,
+            &mut views.emissive,
+            &mut views.occlusion,
+        ];
+        for (slot, (path, _)) in slots.into_iter().zip(textures) {
+            if let Some((_, view)) = path.as_ref().and_then(|path| cache.get(path)) {
+                *slot = view;
+            }
+        }
 
-        let normal_view = material
-            .normal_texture
-            .as_ref()
-            .and_then(|path| self.texture_cache.get(path))
-            .map(|(_, view)| view)
-            .unwrap_or(&self.default_textures.normal_view);
-
-        // Create the bind group
-        let bind_group = create_material_texture_bind_group(
+        let bind_group = Arc::new(create_material_texture_bind_group(
             &self.context.device,
             &self.material_bind_group_layout,
-            base_color_view,
-            metallic_roughness_view,
-            normal_view,
+            &views,
             &self.default_textures.sampler,
             "Entity Material Bind Group",
-        );
-
-        Some(Arc::new(bind_group))
+        ));
+        self.material_bind_group_cache
+            .insert(key, Arc::clone(&bind_group));
+        Some(bind_group)
     }
 
     /// Increments the frame counter.

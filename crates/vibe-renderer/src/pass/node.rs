@@ -379,9 +379,18 @@ pub struct DrawCall {
     pub world_position: glam::Vec3,
     /// Whether this draw call is transparent (requires sorting).
     pub is_transparent: bool,
+    /// Whether the material has holes cut by an alpha cutoff.
+    pub is_masked: bool,
 }
 
 impl DrawCall {
+    /// Whether the depth prepass draws this object. Transparent objects do not
+    /// hide what is behind them, and the prepass cannot cut holes.
+    #[must_use]
+    pub fn writes_prepass_depth(&self) -> bool {
+        !self.is_transparent && !self.is_masked
+    }
+
     /// Creates a new opaque draw call without a custom material bind group.
     pub fn new(
         vertex_buffer: Arc<Buffer>,
@@ -397,6 +406,7 @@ impl DrawCall {
             material_bind_group: None,
             world_position: glam::Vec3::ZERO,
             is_transparent: false,
+            is_masked: false,
         }
     }
 
@@ -416,6 +426,7 @@ impl DrawCall {
             material_bind_group: Some(material_bind_group),
             world_position: glam::Vec3::ZERO,
             is_transparent: false,
+            is_masked: false,
         }
     }
 
@@ -446,6 +457,7 @@ impl DrawCall {
             material_bind_group: None,
             world_position,
             is_transparent,
+            is_masked: false,
         }
     }
 
@@ -478,6 +490,7 @@ impl DrawCall {
             material_bind_group: Some(material_bind_group),
             world_position,
             is_transparent,
+            is_masked: false,
         }
     }
 }
@@ -500,6 +513,8 @@ pub mod resources {
     pub const CONTACT_SHADOW: &str = "contact_shadow";
     /// Skybox uniform buffer (inv_view_proj, camera position, params).
     pub const SKYBOX: &str = "skybox";
+    /// Fog settings uniform buffer.
+    pub const FOG: &str = "fog";
 
     // ===== Shadow Resources =====
 

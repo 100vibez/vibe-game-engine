@@ -477,20 +477,18 @@ impl TransparentPass {
         create_material_texture_bind_group(
             device,
             &self.material_texture_bind_group_layout,
-            &self.default_textures.white_view,
-            &self.default_textures.metallic_roughness_view,
-            &self.default_textures.normal_view,
+            &self.default_textures.material_views(),
             &self.default_textures.sampler,
             "Transparent Material Bind Group",
         )
     }
 
     /// Creates a fog bind group.
-    fn create_fog_bind_group(&self, device: &Device) -> BindGroup {
+    fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         create_fog_bind_group(
             device,
             &self.fog_bind_group_layout,
-            &self.default_fog_buffer,
+            buffer,
             "Transparent Fog Bind Group",
         )
     }
@@ -582,7 +580,9 @@ impl Node for TransparentPass {
             csm_uniform_buffer,
         );
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
-        let fog_bind_group = self.create_fog_bind_group(ctx.device);
+        let fog_buffer = resources.get_buffer(resources::FOG);
+        let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
+        let fog_bind_group = self.create_fog_bind_group(ctx.device, fog_buffer);
 
         // Begin render pass
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {

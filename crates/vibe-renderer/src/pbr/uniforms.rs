@@ -2,6 +2,7 @@
 //!
 //! Contains GPU-side uniform types for camera, model transforms, and shadow data.
 
+use crate::material::{Material, TextureFlags};
 use bytemuck::{Pod, Zeroable};
 
 use crate::shadow::DEFAULT_SHADOW_MAP_SIZE;
@@ -119,7 +120,8 @@ pub struct ModelUniformPbr {
     pub metallic_roughness: [f32; 4],
     /// Emissive color (xyz) with padding (w).
     pub emissive_color: [f32; 4],
-    /// Texture flags (x), `ao_strength` (y), padding (z, w).
+    /// Texture flags (x), `ao_strength` (y), alpha cutoff or 0 (z), padding (w).
+    /// Flags are stored as a number, since GPUs may flush small bit patterns to zero.
     /// Flags: bit 0 = `base_color`, bit 1 = `metallic_roughness`, bit 2 = normal,
     ///        bit 3 = emissive, bit 4 = occlusion
     pub texture_params: [f32; 4],
@@ -171,6 +173,39 @@ impl ModelUniformPbr {
             emissive_color: [emissive_color.x, emissive_color.y, emissive_color.z, 0.0],
             texture_params: [0.0, 1.0, 0.0, 0.0],
         }
+    }
+
+    /// Creates a model uniform from a transform and a material.
+    #[must_use]
+    pub fn from_material(model: glam::Mat4, material: &Material) -> Self {
+        let mut uniform = Self::from_components(
+            model,
+            material.base_color,
+            material.metallic,
+            material.roughness,
+            material.emissive,
+            material.emissive_intensity,
+        );
+        let textures = [
+            (&material.base_color_texture, TextureFlags::HAS_BASE_COLOR),
+            (
+                &material.metallic_roughness_texture,
+                TextureFlags::HAS_METALLIC_ROUGHNESS,
+            ),
+            (&material.normal_texture, TextureFlags::HAS_NORMAL),
+            (&material.emissive_texture, TextureFlags::HAS_EMISSIVE),
+            (&material.ao_texture, TextureFlags::HAS_OCCLUSION),
+        ];
+        uniform.set_texture_flags(
+            textures
+                .iter()
+                .filter(|(texture, _)| texture.is_some())
+                .fold(TextureFlags::NONE, |flags, (_, flag)| flags | flag),
+        );
+        uniform.set_normal_scale(material.normal_scale);
+        uniform.set_ao_strength(material.ao_strength);
+        uniform.texture_params[2] = material.alpha_cutoff.unwrap_or(0.0);
+        uniform
     }
 
     /// Updates the model transform, recalculating the normal matrix.
@@ -229,7 +264,7 @@ impl ModelUniformPbr {
     ///
     /// * `flags` - Bit flags (see `TextureFlags` in material.rs)
     pub fn set_texture_flags(&mut self, flags: u32) {
-        self.texture_params[0] = f32::from_bits(flags);
+        self.texture_params[0] = flags as f32;
     }
 
     /// Sets the ambient occlusion strength.
@@ -459,7 +494,7 @@ mod tests {
 
         // Set texture flags
         uniform.set_texture_flags(0b111); // base_color, metallic_roughness, normal
-        assert_eq!(f32::to_bits(uniform.texture_params[0]), 0b111);
+        assert_eq!(uniform.texture_params[0], 7.0);
     }
 
     #[test]

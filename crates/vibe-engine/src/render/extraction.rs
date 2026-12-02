@@ -7,6 +7,7 @@ use bevy_ecs::prelude::*;
 use glam::{Mat4, Vec3};
 use vibe_core::{Parent, Transform};
 use vibe_renderer::{
+    fog::FogSettings,
     shadow::{calculate_light_view_proj, FrustumCorners, DEFAULT_SHADOW_MAP_SIZE},
     AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LightingUniform, Material,
     Mesh, MeshSource, PointLight, PointLightUniform, SpotLight, SpotLightUniform,
@@ -396,6 +397,8 @@ pub(crate) struct ExtractedSceneData {
     pub entities: Vec<RenderableEntity>,
     /// Skybox intensity if present.
     pub skybox_intensity: Option<f32>,
+    /// Fog settings. Fog is off if the scene has none.
+    pub fog: FogSettings,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -408,6 +411,10 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let lighting = build_lighting_uniform(&lights);
     let entities = collect_renderable_entities(world);
     let skybox_intensity = get_skybox_intensity(world);
+    let fog = world
+        .get_resource::<FogSettings>()
+        .cloned()
+        .unwrap_or_default();
 
     ExtractedSceneData {
         camera,
@@ -415,5 +422,6 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         lights,
         entities,
         skybox_intensity,
+        fog,
     }
 }

@@ -278,6 +278,18 @@ pub struct DefaultTextures {
 }
 
 impl DefaultTextures {
+    /// Returns the fallback views for a material without textures.
+    #[must_use]
+    pub fn material_views(&self) -> crate::pbr::MaterialTextureViews<'_> {
+        crate::pbr::MaterialTextureViews {
+            base_color: &self.white_view,
+            metallic_roughness: &self.metallic_roughness_view,
+            normal: &self.normal_view,
+            emissive: &self.white_view,
+            occlusion: &self.white_view,
+        }
+    }
+
     /// Creates all default fallback textures.
     ///
     /// # Arguments

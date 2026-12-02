@@ -73,6 +73,8 @@ pub struct OpaquePass {
     enabled: bool,
     /// The PBR render pipeline.
     pipeline: Option<PbrPipeline>,
+    /// Variant that writes depth, for objects the prepass leaves out.
+    masked_pipeline: wgpu::RenderPipeline,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// Whether to clear the color target (first pass to render to it).
@@ -120,6 +122,8 @@ impl OpaquePass {
     ) -> Self {
         // Depth prepass already writes depth; keep depth read-only for this pass.
         let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
+        let masked_pipeline =
+            PbrPipeline::new(device, surface_format, Some(depth_format), true).pipeline;
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
@@ -195,6 +199,7 @@ impl OpaquePass {
         Self {
             enabled: true,
             pipeline: Some(pipeline),
+            masked_pipeline,
             surface_format,
             // Don't clear - skybox pass clears and renders first
             clear_color: false,
@@ -359,14 +364,14 @@ impl Node for OpaquePass {
         // Create default material texture bind group
         let material_bind_group = pipeline.create_material_texture_bind_group(
             ctx.device,
-            &self.default_textures.white_view,
-            &self.default_textures.metallic_roughness_view,
-            &self.default_textures.normal_view,
+            &self.default_textures.material_views(),
             &self.default_textures.sampler,
         );
 
         // Create fog bind group
-        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &self.default_fog_buffer);
+        let fog_buffer = resources.get_buffer(resources::FOG);
+        let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
+        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, fog_buffer);
 
         // Determine load operation for color target
         let color_load_op = if self.clear_color {
@@ -401,7 +406,6 @@ impl Node for OpaquePass {
         });
 
         // Set pipeline and shared bind groups
-        pass.set_pipeline(&pipeline.pipeline);
         pass.set_bind_group(0, &camera_bind_group, &[]);
         pass.set_bind_group(1, &lighting_bind_group, &[]);
         // Use IBL from PassResources if available (proper IBL), otherwise use fallback
@@ -413,7 +417,17 @@ impl Node for OpaquePass {
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
         // Render each draw call
-        for draw_call in &resources.draw_calls {
+        for draw_call in resources
+            .draw_calls
+            .iter()
+            .filter(|call| !call.is_transparent)
+        {
+            pass.set_pipeline(if draw_call.is_masked {
+                &self.masked_pipeline
+            } else {
+                &pipeline.pipeline
+            });
+
             // Create model bind group for this entity
             let model_bind_group =
                 pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);

@@ -66,7 +66,7 @@ struct ModelUniform {
     metallic_roughness: vec4<f32>,
     // Using vec4 for better alignment (xyz = emissive color, w = unused padding)
     emissive_color: vec4<f32>,
-    // texture_flags (x as u32 bits), ao_strength (y), padding (z, w)
+    // texture_flags (x), ao_strength (y), alpha cutoff or 0 (z), padding (w)
     // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
     //        bit 3 = emissive, bit 4 = occlusion
     texture_params: vec4<f32>,
@@ -145,6 +145,8 @@ struct ContactShadowParams {
 @group(4) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(4) @binding(2) var normal_texture: texture_2d<f32>;
 @group(4) @binding(3) var material_sampler: sampler;
+@group(4) @binding(4) var emissive_texture: texture_2d<f32>;
+@group(4) @binding(5) var occlusion_texture: texture_2d<f32>;
 
 // Group 5: Full IBL textures for physically-accurate environment lighting
 // - BRDF LUT: Pre-computed specular BRDF integration (split-sum approximation)
@@ -207,9 +209,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     // Normal matrix is the inverse transpose of the model matrix
     out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
 
-    // Transform tangent to world space using normal matrix
-    // Tangent is a direction vector, so we use 0.0 for the w component
-    out.world_tangent = normalize((model.normal_matrix * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    // Tangents lie in the surface, so they follow the model matrix itself.
+    out.world_tangent = normalize((model.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
 
     // Pass through bitangent sign (handedness) for TBN matrix construction
     out.bitangent_sign = in.tangent.w;
@@ -971,12 +972,12 @@ fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
 /// Extracts fog mode from the uniform (stored as f32 bit pattern).
 /// Returns: 0 = linear, 1 = exponential, 2 = exponential squared
 fn get_fog_mode() -> u32 {
-    return bitcast<u32>(fog.mode_enabled.x);
+    return u32(fog.mode_enabled.x);
 }
 
 /// Checks if fog is enabled.
 fn is_fog_enabled() -> bool {
-    return bitcast<u32>(fog.mode_enabled.y) == 1u;
+    return u32(fog.mode_enabled.y) == 1u;
 }
 
 /// Calculates the distance-based fog factor.
@@ -1256,9 +1257,9 @@ fn has_texture(flags: u32, flag: u32) -> bool {
     return (flags & flag) != 0u;
 }
 
-/// Get texture flags from the uniform (stored as f32 bit pattern)
+/// Get texture flags from the uniform
 fn get_texture_flags() -> u32 {
-    return bitcast<u32>(model.texture_params.x);
+    return u32(model.texture_params.x);
 }
 
 // ============================================================================
@@ -1319,6 +1320,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     let albedo = base_color.rgb;
     let alpha = base_color.a;
+
+    // Alpha testing: cut holes instead of blending
+    let alpha_cutoff = model.texture_params.z;
+    if alpha_cutoff > 0.0 && alpha < alpha_cutoff {
+        discard;
+    }
 
     // -------------------------------------------------------------------------
     // Sample Metallic-Roughness
@@ -1392,18 +1399,27 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Ambient lighting (simple approximation)
     // Note: Ambient is NOT affected by shadows (indirect lighting approximation)
-    let ambient = lighting.ambient_color.xyz * albedo;
+    // Occlusion only blocks indirect light.
+    var occlusion = 1.0;
+    if has_texture(texture_flags, HAS_OCCLUSION_TEXTURE) {
+        let sampled = textureSample(occlusion_texture, material_sampler, in.uv).r;
+        occlusion = mix(1.0, sampled, model.texture_params.y);
+    }
+    let ambient = lighting.ambient_color.xyz * albedo * occlusion;
 
     // IBL (Image-Based Lighting) contribution
     // Specular IBL: environment reflections on metallic surfaces
-    let ibl_specular = sample_environment_specular(N, V, F0, roughness);
+    let ibl_specular = sample_environment_specular(N, V, F0, roughness) * occlusion;
     // Diffuse IBL: ambient lighting from environment
-    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic);
+    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic) * occlusion;
 
     // Emissive contribution
     // emissive_strength is stored in metallic_roughness.z
     let emissive_strength = model.metallic_roughness.z;
-    let emissive = model.emissive_color.xyz * emissive_strength;
+    var emissive = model.emissive_color.xyz * emissive_strength;
+    if has_texture(texture_flags, HAS_EMISSIVE_TEXTURE) {
+        emissive = emissive * textureSample(emissive_texture, material_sampler, in.uv).rgb;
+    }
 
     // Final color: direct lighting + ambient + IBL + emissive
     // Output raw linear HDR values - tonemapping and gamma are handled by post-processing

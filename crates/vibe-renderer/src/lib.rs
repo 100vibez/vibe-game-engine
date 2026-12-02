@@ -106,8 +106,8 @@ pub use ibl::IblManager;
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    CameraUniformPbr, IndirectDrawCommand, ModelUniformPbr, PbrIndirectPipeline, PbrPipeline,
-    ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
+    CameraUniformPbr, IndirectDrawCommand, MaterialTextureViews, ModelUniformPbr,
+    PbrIndirectPipeline, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
 pub use pipeline_builder::{

@@ -347,33 +347,17 @@ impl PbrPipeline {
         )
     }
 
-    /// Creates a material texture bind group.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `base_color_view` - Base color / albedo texture view (use white fallback if none)
-    /// * `metallic_roughness_view` - Metallic-roughness texture view (G=roughness, B=metallic)
-    /// * `normal_view` - Normal map texture view (use flat normal fallback if none)
-    /// * `sampler` - Texture sampler for all material textures
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 4 during rendering.
+    /// Creates a material texture bind group for group 4.
     pub fn create_material_texture_bind_group(
         &self,
         device: &Device,
-        base_color_view: &TextureView,
-        metallic_roughness_view: &TextureView,
-        normal_view: &TextureView,
+        views: &bindings::MaterialTextureViews<'_>,
         sampler: &Sampler,
     ) -> BindGroup {
         bindings::create_material_texture_bind_group(
             device,
             &self.material_texture_bind_group_layout,
-            base_color_view,
-            metallic_roughness_view,
-            normal_view,
+            views,
             sampler,
             "PBR Material Texture Bind Group",
         )

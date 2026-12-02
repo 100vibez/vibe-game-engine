@@ -408,7 +408,11 @@ impl ShadowPass {
         pass.set_bind_group(0, &light_bind_group, &[]);
 
         // Render each shadow-casting draw call
-        for draw_call in &resources.draw_calls {
+        for draw_call in resources
+            .draw_calls
+            .iter()
+            .filter(|call| !call.is_transparent)
+        {
             // Extract model matrix from the draw call's model buffer
             // The model buffer contains ModelUniformPbr which starts with the model matrix
             // We need to create a ShadowModelUniform bind group
@@ -533,7 +537,11 @@ impl ShadowPass {
             pass.set_scissor_rect(tile_x, tile_y, cascade_res, cascade_res);
 
             // Render each shadow-casting draw call
-            for draw_call in &resources.draw_calls {
+            for draw_call in resources
+                .draw_calls
+                .iter()
+                .filter(|call| !call.is_transparent)
+            {
                 // Create model bind group (reuses the existing model buffer)
                 // The ModelUniformPbr buffer starts with the model matrix
                 let model_bind_group =

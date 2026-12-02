@@ -364,7 +364,11 @@ impl DepthPrepass {
         pass.set_pipeline(&pipeline.pipeline);
         pass.set_bind_group(0, &camera_bind_group, &[]);
 
-        for draw_call in &resources.draw_calls {
+        for draw_call in resources
+            .draw_calls
+            .iter()
+            .filter(|call| call.writes_prepass_depth())
+        {
             let model_bind_group =
                 pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
             pass.set_bind_group(1, &model_bind_group, &[]);
