@@ -2,10 +2,8 @@
 /target/
 **/target/
 
-# Cargo.lock - keep for binary crates, ignore for libraries
-# Keep Cargo.lock for examples (they're binaries)
-Cargo.lock
-!/examples/**/Cargo.lock
+# Cargo.lock is committed: the workspace ships binaries (editor, examples)
+# and needs reproducible builds.
 
 # WASM build artifacts
 pkg/
