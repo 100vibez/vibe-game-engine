@@ -127,7 +127,7 @@ pub(crate) fn capture_surface_texture(
     for row in 0..height as usize {
         let start = row * row_stride;
         let row_bytes = &data[start..start + row_len];
-        for pixel in row_bytes.chunks_exact(4) {
+        for pixel in row_bytes.as_chunks::<4>().0 {
             let (r, g, b, a) = match format {
                 wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => {
                     (pixel[2], pixel[1], pixel[0], pixel[3])

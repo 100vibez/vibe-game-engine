@@ -158,7 +158,7 @@ impl IndexWriter {
     fn build_index_data(&self) -> Result<Vec<u8>, PackError> {
         // Sort entries by GUID for binary search
         let mut sorted_entries = self.entries.clone();
-        sorted_entries.sort_by(|a, b| a.guid.cmp(&b.guid));
+        sorted_entries.sort_by_key(|a| a.guid);
 
         // Calculate total size
         let total_size = IndexHeader::SIZE + (sorted_entries.len() * IndexEntry::SIZE);
