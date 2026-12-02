@@ -384,8 +384,8 @@ pub struct DrawCall {
 }
 
 impl DrawCall {
-    /// Whether the depth prepass draws this object. Transparent objects do not
-    /// hide what is behind them, and the prepass cannot cut holes.
+    /// Whether the depth-only prepass draws this object. Transparent objects do
+    /// not hide what is behind them, and that pass cannot cut holes.
     #[must_use]
     pub fn writes_prepass_depth(&self) -> bool {
         !self.is_transparent && !self.is_masked

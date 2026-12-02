@@ -1428,7 +1428,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let occlusion_size = vec2<i32>(textureDimensions(screen_occlusion));
     let occlusion_pixel = min(vec2<i32>(in.clip_position.xy), occlusion_size - vec2<i32>(1));
     occlusion = min(occlusion, textureLoad(screen_occlusion, occlusion_pixel, 0).r);
-    let ambient = lighting.ambient_color.xyz * albedo * occlusion;
+
+    // Ambient light is diffuse, which metals do not reflect
+    let ambient = lighting.ambient_color.xyz * albedo * (1.0 - metallic) * occlusion;
 
     // IBL (Image-Based Lighting) contribution
     // Specular IBL: environment reflections on metallic surfaces

@@ -81,10 +81,9 @@ fn ssr_reflects_objects_at_every_quality() {
         on.quality.ssr = tier;
         let with = require_gpu!(scene.shoot(&format!("ssr_{tier:?}"), &on, 1));
         let color = with.color(REFLECTION);
-        assert!(
-            color.x > color.y + 0.2,
-            "{tier:?}: no red reflection: {color}"
-        );
+        let cube = with.color(Vec3::new(0.0, 1.5, -1.0));
+        let error = (color - cube).length();
+        assert!(error < 0.15, "{tier:?}: {color} does not match {cube}");
         let open = Vec3::new(5.0, 0.0, 1.0);
         let change = (with.color(open) - without.color(open)).length();
         assert!(change < 0.03, "{tier:?}: empty floor changed by {change}");

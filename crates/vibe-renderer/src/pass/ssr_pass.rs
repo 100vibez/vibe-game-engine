@@ -357,8 +357,13 @@ impl Node for SsrPass {
             scene_copy_view,
         );
 
-        let resolve_params =
-            SsrResolveParams::new(self.width, self.height, true, self.settings.debug_mode);
+        let resolve_params = SsrResolveParams::new(
+            self.width,
+            self.height,
+            resources.camera_view,
+            projection,
+            self.settings.debug_mode,
+        );
         let resolve_params_bind_group = resolve_pipeline.create_params_bind_group(ctx.device);
         let resolve_ssr_bind_group = resolve_pipeline.create_ssr_bind_group(
             ctx.device,

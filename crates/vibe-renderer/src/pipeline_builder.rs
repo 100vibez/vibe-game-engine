@@ -308,6 +308,7 @@ fn build_forward_plus_pipeline(
                 move |ctx| {
                     GBufferPass::new(
                         ctx.device,
+                        ctx.queue,
                         scaled_width,
                         scaled_height,
                         hiz_enabled,

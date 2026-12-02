@@ -205,7 +205,7 @@ fn trace_ray(
         result.confidence = calculate_edge_fade(result.uv);
 
         let screen_travel = length(result.uv - start_uv);
-        let distance_fade = 1.0 - saturate(screen_travel * 2.0);
+        let distance_fade = 1.0 - smoothstep(0.5, 1.0, screen_travel);
         result.confidence *= distance_fade;
 
         result.confidence *= params.intensity;
@@ -292,7 +292,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let tex_size = vec2<f32>(textureDimensions(hiz_pyramid));
 
     // Trace ray
-    let result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
+    var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
+
+    // Fade out towards the roughness limit instead of stopping abruptly
+    let limit = params.roughness_threshold;
+    result.confidence *= 1.0 - smoothstep(limit * 0.7, limit, roughness);
 
     // Store results
     textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));
