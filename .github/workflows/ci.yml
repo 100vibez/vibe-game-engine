@@ -10,9 +10,29 @@ env:
   # Makes rust backtraces useful in CI logs
   RUST_BACKTRACE: 1
 
+# Pull requests that only change documentation skip the jobs that build code. A
+# skipped job counts as passed, also where the branch protection requires it. If
+# the `changes` job fails, its outputs are empty and everything runs.
 jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.areas.outputs.code }}
+      doctests: ${{ steps.areas.outputs.doctests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Find out what changed
+        id: areas
+        run: python3 scripts/changed_areas.py | tee -a "$GITHUB_OUTPUT"
+
   fmt:
     name: Format (rustfmt)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +50,8 @@ jobs:
 
   clippy:
     name: Lint (clippy)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +74,8 @@ jobs:
 
   test:
     name: Tests (nextest)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,6 +105,8 @@ jobs:
 
   doctest:
     name: Doctests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.doctests != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,6 +128,8 @@ jobs:
 
   doc:
     name: Docs (rustdoc warnings = errors)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +150,8 @@ jobs:
 
   security:
     name: Security (audit + deny)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
