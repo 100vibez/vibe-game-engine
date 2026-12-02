@@ -169,3 +169,33 @@ fn tangents(positions: &[Vec3], normals: &[Vec3], uvs: &[Vec2], indices: &[u32])
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-004
+    #[test]
+    fn imported_tangents_follow_the_gltf_convention() {
+        // A square facing +Z. V grows downwards, so the top of the image is +Y.
+        let positions = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+        ];
+        let normals = [Vec3::Z; 4];
+        let indices = [0, 1, 2, 0, 2, 3];
+        let uvs = [Vec2::Y, Vec2::ONE, Vec2::X, Vec2::ZERO];
+        // The second layout is mirrored, as models often are to save texture space.
+        let mirrored = uvs.map(|uv| Vec2::new(1.0 - uv.x, uv.y));
+        for (uvs, along_u) in [(uvs, Vec3::X), (mirrored, Vec3::NEG_X)] {
+            for tangent in tangents(&positions, &normals, &uvs, &indices) {
+                let direction = Vec3::new(tangent[0], tangent[1], tangent[2]);
+                let bitangent = Vec3::Z.cross(direction) * tangent[3];
+                assert!(direction.abs_diff_eq(along_u, 1e-5), "{direction}");
+                assert!(bitangent.abs_diff_eq(Vec3::Y, 1e-5), "{bitangent}");
+            }
+        }
+    }
+}
