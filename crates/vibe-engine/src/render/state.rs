@@ -11,6 +11,7 @@ use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports},
+    local_shadows::assign_local_shadows,
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
@@ -499,7 +500,16 @@ impl RenderState {
         }
 
         let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
-        let lighting_buffer = create_lighting_buffer(&self.context.device, &scene_data.lighting);
+        let mut lighting = scene_data.lighting;
+        if self.settings.shadows.enabled {
+            pass_resources.local_shadow_matrices = assign_local_shadows(
+                &mut lighting,
+                &scene_data.lights.point,
+                &scene_data.lights.spot,
+                scene_data.camera.position,
+            );
+        }
+        let lighting_buffer = create_lighting_buffer(&self.context.device, &lighting);
         let shadow_buffer = create_shadow_buffer(
             &self.context.device,
             &scene_data.lights,
@@ -813,6 +823,9 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.camera_near = source.camera_near;
     target.camera_far = source.camera_far;
     target.shadow_light_direction = source.shadow_light_direction;
+    target
+        .local_shadow_matrices
+        .clone_from(&source.local_shadow_matrices);
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();

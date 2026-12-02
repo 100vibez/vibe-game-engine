@@ -45,7 +45,8 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
-use crate::pbr::{PbrPipeline, ShadowDataUniform};
+use crate::local_shadows::LocalShadowUniform;
+use crate::pbr::{FrameEffects, PbrPipeline, ShadowDataUniform};
 use crate::settings::RenderSettings;
 use crate::texture_utils::DefaultTextures;
 
@@ -101,6 +102,10 @@ pub struct OpaquePass {
     default_csm_buffer: Buffer,
     /// Default fog buffer.
     default_fog_buffer: Buffer,
+    /// Fallback shadow maps for point and spot lights, which are never sampled.
+    default_local_shadow_view: TextureView,
+    /// Fallback buffer for point and spot light shadows.
+    default_local_shadow_buffer: Buffer,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -145,6 +150,18 @@ impl OpaquePass {
         });
         let default_shadow_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        let default_local_shadow_view =
+            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let default_local_shadow_buffer =
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Default Local Shadow Buffer"),
+                contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
 
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -213,6 +230,8 @@ impl OpaquePass {
             default_contact_shadow_buffer,
             default_csm_buffer,
             default_fog_buffer,
+            default_local_shadow_view,
+            default_local_shadow_buffer,
             default_ibl_bind_group,
         }
     }
@@ -375,7 +394,19 @@ impl Node for OpaquePass {
         let occlusion_view = occlusion_view
             .as_deref()
             .unwrap_or(&self.default_textures.white_view);
-        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, fog_buffer, occlusion_view);
+        let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
+        let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
+        let effects = FrameEffects {
+            fog: fog_buffer,
+            occlusion: occlusion_view,
+            local_shadow_maps: local_shadow_maps
+                .as_deref()
+                .unwrap_or(&self.default_local_shadow_view),
+            local_shadows: local_shadows
+                .as_deref()
+                .unwrap_or(&self.default_local_shadow_buffer),
+        };
+        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &effects);
 
         // Determine load operation for color target
         let color_load_op = if self.clear_color {

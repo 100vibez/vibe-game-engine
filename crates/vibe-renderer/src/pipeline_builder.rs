@@ -12,9 +12,10 @@ use crate::graph::{
 };
 use crate::pass::{
     resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
-    MotionVectorsPass, Node, NodeContext, NodeError, OpaquePass, OverdrawDebugPass, PassResources,
-    ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass, TonemapPass, TransparentPass,
-    HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
+    LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError, OpaquePass,
+    OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
+    TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
+    ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
@@ -281,6 +282,27 @@ fn build_forward_plus_pipeline(
         );
     }
 
+    let order_local_shadows = if config.features.shadows {
+        let order = graph.create_buffer("order_local_shadows", BufferDesc::uniform(4));
+        let resolution = config.quality.shadows.local_shadow_resolution();
+        let node = Arc::new(Mutex::new(None::<LocalShadowPass>));
+        graph.add_render_pass(
+            RenderPassBuilder::new("local_shadows")
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "local_shadows",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                node,
+                move |ctx| LocalShadowPass::new(ctx.device, resolution),
+            ),
+        );
+        Some(order)
+    } else {
+        None
+    };
+
     // Use GBuffer pass when SSAO or SSR is enabled (provides normals + roughness)
     // Otherwise use simple depth prepass
     if needs_gbuffer {
@@ -515,6 +537,9 @@ fn build_forward_plus_pipeline(
         .write_buffer(order_transparent);
     if let Some(ssao_order) = order_ssao {
         opaque_builder = opaque_builder.read_buffer(ssao_order);
+    }
+    if let Some(order) = order_local_shadows {
+        opaque_builder = opaque_builder.read_buffer(order);
     }
     let opaque_pass = opaque_builder.build();
     graph.add_render_pass(

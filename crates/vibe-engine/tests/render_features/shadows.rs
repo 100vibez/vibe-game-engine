@@ -100,6 +100,9 @@ fn point_lights_cast_shadows() {
         on.luma(Vec3::ZERO) < off.luma(Vec3::ZERO) - 0.05,
         "no shadow from a point light"
     );
+    let open = Vec3::new(5.0, 0.0, 0.0);
+    let change = (on.luma(open) - off.luma(open)).abs();
+    assert!(change < 0.01, "lit ground changed by {change}");
 }
 
 #[test]
@@ -124,6 +127,9 @@ fn spot_lights_cast_shadows() {
         on.luma(Vec3::ZERO) < off.luma(Vec3::ZERO) - 0.05,
         "no shadow from a spot light"
     );
+    let open = Vec3::new(2.6, 0.0, 0.0);
+    let change = (on.luma(open) - off.luma(open)).abs();
+    assert!(change < 0.01, "lit ground changed by {change}");
 }
 
 #[test]
@@ -187,4 +193,41 @@ fn contact_shadows_add_detail_the_shadow_map_misses() {
     let beside = Vec3::new(-0.04, 0.0, 0.0);
     let darker = plain.luma(beside) - contact.luma(beside);
     assert!(darker > 0.02, "no contact shadow beside the cube: {darker}");
+}
+
+#[test]
+fn point_light_shadows_reach_every_side() {
+    // Four walls around a light, with a small cube between the light and each.
+    let directions = [Vec3::X, Vec3::NEG_X, Vec3::NEG_Z, Vec3::NEG_Y];
+    let shoot = |name: &str, cast: bool| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 9.0), Vec3::ZERO);
+        let light = PointLight::new(Vec3::ONE, 12.0)
+            .with_intensity(20.0)
+            .with_shadows(cast);
+        scene
+            .doc
+            .spawn("Point")
+            .component("PointLight", &light)
+            .build();
+        for direction in directions {
+            let wall = Vec3::splat(6.0) - direction.abs() * 5.8;
+            scene.cube(direction * 3.1, wall, matte(0.5, 0.5, 0.5));
+            scene.cube(direction * 1.5, Vec3::splat(0.5), matte(0.5, 0.5, 0.5));
+        }
+        scene.shoot(name, &config(true), 1)
+    };
+    let off = require_gpu!(shoot("point_sides_off", false));
+    let on = require_gpu!(shoot("point_sides_on", true));
+    for direction in directions {
+        // Beside the cube as seen from the camera, but still in its shadow.
+        let shadow = direction * 3.0 + (Vec3::ONE - direction.abs()) * 0.35;
+        let lit = direction * 3.0 + (Vec3::ONE - direction.abs()) * 1.5;
+        let darker = off.luma(shadow) - on.luma(shadow);
+        let change = (off.luma(lit) - on.luma(lit)).abs();
+        assert!(darker > 0.04, "no shadow towards {direction}: {darker}");
+        assert!(
+            change < 0.02,
+            "lit wall towards {direction} changed by {change}"
+        );
+    }
 }

@@ -125,6 +125,8 @@ pub struct PassResources {
     pub camera_far: f32,
     /// Direction of the first shadow-casting directional light (if any).
     pub shadow_light_direction: Option<glam::Vec3>,
+    /// View-projection matrix of every point and spot light shadow map layer.
+    pub local_shadow_matrices: Vec<glam::Mat4>,
     /// Camera position in world space for depth sorting.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
@@ -166,6 +168,7 @@ impl Default for PassResources {
             camera_near: 0.1,
             camera_far: 1000.0,
             shadow_light_direction: None,
+            local_shadow_matrices: Vec::new(),
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             ibl_prefilter_view: None,
@@ -524,6 +527,10 @@ pub mod resources {
     pub const SHADOW_UNIFORM: &str = "shadow_uniform";
     /// CSM uniform buffer.
     pub const CSM_UNIFORM: &str = "csm_uniform";
+    /// Depth texture array with the shadow maps of point and spot lights.
+    pub const LOCAL_SHADOW_MAPS: &str = "local_shadow_maps";
+    /// Uniform buffer for sampling [`LOCAL_SHADOW_MAPS`].
+    pub const LOCAL_SHADOWS: &str = "local_shadows";
 
     // ===== Depth Resources =====
 

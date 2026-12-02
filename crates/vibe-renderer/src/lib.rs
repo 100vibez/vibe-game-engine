@@ -41,6 +41,7 @@ pub mod ibl;
 mod irradiance;
 mod light;
 mod light_uniform;
+pub mod local_shadows;
 pub mod pass;
 mod pbr;
 mod pipeline;

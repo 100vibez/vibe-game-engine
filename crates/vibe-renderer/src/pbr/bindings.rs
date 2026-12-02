@@ -319,6 +319,8 @@ pub fn create_ibl_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// Layout: Group 6
 /// - Binding 0: Fog uniform buffer
 /// - Binding 1: Screen-space ambient occlusion texture
+/// - Binding 2: Shadow maps of point and spot lights
+/// - Binding 3: Uniform buffer for those shadow maps
 pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
@@ -340,6 +342,26 @@ pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLa
                     sample_type: wgpu::TextureSampleType::Float { filterable: true },
                     view_dimension: wgpu::TextureViewDimension::D2,
                     multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
                 },
                 count: None,
             },
@@ -644,12 +666,23 @@ pub fn create_ibl_bind_group(
     })
 }
 
-/// Creates a fog bind group.
+/// Resources that are shared by everything drawn in a frame (group 6).
+pub struct FrameEffects<'a> {
+    /// Buffer containing `FogUniform` data.
+    pub fog: &'a Buffer,
+    /// Screen-space ambient occlusion, or white for none.
+    pub occlusion: &'a TextureView,
+    /// Depth texture array with the shadow maps of point and spot lights.
+    pub local_shadow_maps: &'a TextureView,
+    /// Buffer containing `LocalShadowUniform` data.
+    pub local_shadows: &'a Buffer,
+}
+
+/// Creates the bind group for fog and other per-frame effects.
 pub fn create_fog_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    buffer: &Buffer,
-    occlusion_view: &TextureView,
+    effects: &FrameEffects<'_>,
     label: &str,
 ) -> BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -658,11 +691,19 @@ pub fn create_fog_bind_group(
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
-                resource: buffer.as_entire_binding(),
+                resource: effects.fog.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::TextureView(occlusion_view),
+                resource: wgpu::BindingResource::TextureView(effects.occlusion),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(effects.local_shadow_maps),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: effects.local_shadows.as_entire_binding(),
             },
         ],
     })

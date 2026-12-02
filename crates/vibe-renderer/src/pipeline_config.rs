@@ -64,6 +64,16 @@ impl QualityTier {
 }
 
 impl QualityTier {
+    /// Returns the size of each point and spot light shadow map for this tier.
+    #[must_use]
+    pub fn local_shadow_resolution(self) -> u32 {
+        match self {
+            Self::Low => 512,
+            Self::Medium | Self::High => 1024,
+            Self::Ultra => 2048,
+        }
+    }
+
     /// Returns the ambient occlusion settings for this tier.
     #[must_use]
     pub fn ssao_settings(self) -> SsaoSettings {
