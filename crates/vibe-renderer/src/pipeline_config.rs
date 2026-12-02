@@ -6,6 +6,7 @@
 
 use thiserror::Error;
 
+use crate::csm::CsmConfig;
 use crate::settings::{DebugVisualization, Tonemapping};
 
 /// Template defining the high-level pipeline structure.
@@ -29,6 +30,8 @@ impl Default for PipelineTemplate {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FeatureToggles {
     pub shadows: bool,
+    /// Short screen-space shadows where objects touch. Needs `shadows`.
+    pub contact_shadows: bool,
     pub ssao: bool,
     pub ssr: bool,
     pub bloom: bool,
@@ -44,6 +47,19 @@ pub enum QualityTier {
     Medium,
     High,
     Ultra,
+}
+
+impl QualityTier {
+    /// Returns the cascaded shadow map settings for this tier.
+    #[must_use]
+    pub fn csm_config(self) -> CsmConfig {
+        match self {
+            Self::Low => CsmConfig::low(),
+            Self::Medium => CsmConfig::medium(),
+            Self::High => CsmConfig::high(),
+            Self::Ultra => CsmConfig::ultra(),
+        }
+    }
 }
 
 impl Default for QualityTier {

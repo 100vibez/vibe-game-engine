@@ -21,6 +21,7 @@ fn main() {
     let scene = create_contact_shadows_scene();
     let mut config = RenderPipelineConfig::default();
     config.features.shadows = true;
+    config.features.contact_shadows = true;
 
     Game::new()
         .title("Contact Shadows Demo")

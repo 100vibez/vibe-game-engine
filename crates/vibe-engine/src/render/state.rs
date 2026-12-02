@@ -439,6 +439,10 @@ impl RenderState {
             ..Default::default()
         };
         pass_resources.settings = self.settings.clone();
+        if let Some(light) = find_shadow_casting_light(&scene_data.lights) {
+            let csm = &mut pass_resources.settings.shadows.csm;
+            csm.shadow_distance = csm.shadow_distance.min(light.shadow_distance);
+        }
 
         // Set core views
         pass_resources.surface_view = Some(Arc::new(surface_view.clone()));
@@ -869,6 +873,8 @@ fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSetting
     let mut settings = RenderSettings::default();
 
     settings.shadows.enabled = config.features.shadows;
+    settings.shadows.contact_shadows.enabled = config.features.contact_shadows;
+    settings.shadows.csm = config.quality.shadows.csm_config();
     settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
     settings.post_processing.bloom.enabled = config.features.bloom;
     settings.post_processing.tonemapping = config.output.tonemapping;

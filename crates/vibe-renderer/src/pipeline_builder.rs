@@ -176,7 +176,9 @@ fn build_forward_plus_pipeline(
     // GBuffer is needed for SSAO and SSR (provides normals and roughness)
     let needs_gbuffer = config.features.ssao || config.features.ssr;
 
+    let contact_shadows = config.features.shadows && config.features.contact_shadows;
     let hiz_enabled = config.features.ssr
+        || contact_shadows
         || config.features.ssao
         || matches!(config.debug.mode, Some(DebugVisualization::HiZ))
         || matches!(
@@ -260,6 +262,7 @@ fn build_forward_plus_pipeline(
     if config.features.shadows {
         let shadow_settings = ShadowSettings {
             enabled: true,
+            csm: config.quality.shadows.csm_config(),
             ..Default::default()
         };
         let shadow_node = Arc::new(Mutex::new(None::<ShadowPass>));

@@ -25,8 +25,10 @@ pub struct CsmCascadeUniform {
     pub atlas_scale: f32,
     /// Blend threshold distance.
     pub blend_threshold: f32,
+    /// Offset along the surface normal in world units.
+    pub normal_offset: f32,
     /// Padding for 16-byte alignment.
-    pub _padding: [f32; 2],
+    pub _padding: f32,
 }
 
 impl Default for CsmCascadeUniform {
@@ -38,7 +40,8 @@ impl Default for CsmCascadeUniform {
             atlas_offset: [0.0, 0.0],
             atlas_scale: 0.5,
             blend_threshold: 5.0,
-            _padding: [0.0; 2],
+            normal_offset: 0.0,
+            _padding: 0.0,
         }
     }
 }
@@ -52,7 +55,8 @@ impl From<&CascadeData> for CsmCascadeUniform {
             atlas_offset: cascade.atlas_offset,
             atlas_scale: cascade.atlas_scale,
             blend_threshold: 5.0, // Default blend distance
-            _padding: [0.0; 2],
+            normal_offset: 0.0,
+            _padding: 0.0,
         }
     }
 }
@@ -105,7 +109,7 @@ impl CsmUniform {
         let mut uniform = Self {
             cascade_count: splits.config.cascade_count,
             shadow_bias: splits.config.depth_bias,
-            pcf_kernel_size: 3,
+            pcf_kernel_size: splits.config.pcf_kernel_size,
             blend_enabled: if splits.config.blend_enabled { 1 } else { 0 },
             ..Default::default()
         };
@@ -114,6 +118,8 @@ impl CsmUniform {
             if i < splits.config.cascade_count as usize {
                 uniform.cascades[i] = CsmCascadeUniform::from(cascade);
                 uniform.cascades[i].blend_threshold = splits.config.blend_distance;
+                uniform.cascades[i].normal_offset =
+                    cascade.world_texel_size * splits.config.normal_bias;
             }
         }
 

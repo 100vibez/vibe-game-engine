@@ -74,10 +74,8 @@ fn shadow_quality_tiers_differ() {
     };
     let low = require_gpu!(shoot("shadow_low", QualityTier::Low));
     let ultra = require_gpu!(shoot("shadow_ultra", QualityTier::Ultra));
-    assert!(
-        low.difference(&ultra) > 0.0001,
-        "Low and Ultra shadows are identical"
-    );
+    let changed = low.changed_pixels(&ultra);
+    assert!(changed > 20, "Low and Ultra differ in {changed} pixels");
 }
 
 #[test]
@@ -164,14 +162,29 @@ fn shadow_belongs_to_the_light_that_casts_it() {
 }
 
 #[test]
-fn contact_shadows_leave_open_ground_alone() {
-    // Contact shadows run when the depth pyramid exists, which SSR creates.
-    let scene = floating_cube(Vec3::ZERO, Vec3::new(0.0, 4.0, 12.0));
-    let plain = require_gpu!(scene.shoot("contact_off", &config(true), 1));
-    let mut with_hiz = config(true);
-    with_hiz.features.ssr = true;
-    let contact = require_gpu!(scene.shoot("contact_on", &with_hiz, 1));
-    let open = Vec3::new(5.0, 0.0, 0.0);
+fn contact_shadows_add_detail_the_shadow_map_misses() {
+    // Cubes smaller than a texel of the low quality shadow map.
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 0.5, 1.0), Vec3::ZERO);
+    let direction = Vec3::new(-1.0, -1.0, 0.0).normalize();
+    scene.sun(
+        DirectionalLight::new(direction, Vec3::ONE)
+            .with_intensity(5.0)
+            .with_shadows(true),
+    );
+    for x in -2..=2 {
+        let position = Vec3::new(x as f32 * 0.2, 0.025, 0.0);
+        scene.cube(position, Vec3::splat(0.05), matte(0.5, 0.5, 0.5));
+    }
+    let mut low = config(true);
+    low.quality.shadows = QualityTier::Low;
+    let plain = require_gpu!(scene.shoot("contact_off", &low, 1));
+    low.features.contact_shadows = true;
+    let contact = require_gpu!(scene.shoot("contact_on", &low, 1));
+
+    let open = Vec3::new(0.0, 0.0, 0.4);
     let change = plain.luma(open) - contact.luma(open);
-    assert!(change.abs() < 0.02, "open ground changed by {change}");
+    assert!(change.abs() < 0.01, "open ground changed by {change}");
+    let beside = Vec3::new(-0.04, 0.0, 0.0);
+    let darker = plain.luma(beside) - contact.luma(beside);
+    assert!(darker > 0.03, "no contact shadow beside the cube: {darker}");
 }

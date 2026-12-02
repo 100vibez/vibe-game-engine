@@ -160,6 +160,15 @@ impl Shot {
         luma(self.color(world))
     }
 
+    /// Number of pixels that clearly differ between two images.
+    pub fn changed_pixels(&self, other: &Self) -> usize {
+        self.image
+            .pixels()
+            .zip(other.image.pixels())
+            .filter(|(a, b)| a.0[1].abs_diff(b.0[1]) > 8)
+            .count()
+    }
+
     /// Mean absolute difference per channel (0..1) between two images.
     pub fn difference(&self, other: &Self) -> f32 {
         let total: f32 = self

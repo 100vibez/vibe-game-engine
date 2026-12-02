@@ -2,7 +2,6 @@
 
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
-use crate::shadow::OPENGL_TO_WGPU_MATRIX;
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of shadow cascades supported.
@@ -33,10 +32,12 @@ pub struct CsmConfig {
     pub cascade_resolution: u32,
     /// Depth bias to prevent shadow acne.
     pub depth_bias: f32,
-    /// Normal bias to prevent peter-panning.
+    /// Offset along the surface normal, in shadow map texels.
     pub normal_bias: f32,
     /// Enable cascade blending for smooth transitions.
     pub blend_enabled: bool,
+    /// Width of the soft edge filter in texels (1, 3 or 5).
+    pub pcf_kernel_size: u32,
 }
 
 impl Default for CsmConfig {
@@ -47,9 +48,10 @@ impl Default for CsmConfig {
             split_lambda: 0.5,
             blend_distance: 5.0,
             cascade_resolution: 2048,
-            depth_bias: 0.001,
-            normal_bias: 0.02,
+            depth_bias: 0.0001,
+            normal_bias: 1.5,
             blend_enabled: true,
+            pcf_kernel_size: 3,
         }
     }
 }
@@ -100,6 +102,7 @@ impl CsmConfig {
             cascade_count: 4,
             shadow_distance: 500.0,
             cascade_resolution: 4096,
+            pcf_kernel_size: 5,
             ..Default::default()
         }
     }
@@ -138,6 +141,8 @@ pub struct CascadeData {
     pub atlas_offset: [f32; 2],
     /// UV scale in the shadow atlas (0-1).
     pub atlas_scale: f32,
+    /// Size of a shadow texel in world units.
+    pub world_texel_size: f32,
 }
 
 impl Default for CascadeData {
@@ -149,6 +154,7 @@ impl Default for CascadeData {
             texel_size: 1.0 / 2048.0,
             atlas_offset: [0.0, 0.0],
             atlas_scale: 0.5,
+            world_texel_size: 0.0,
         }
     }
 }
@@ -252,8 +258,14 @@ impl CascadeSplits {
             // Calculate cascade center
             let center = corners.iter().fold(Vec3::ZERO, |acc, &c| acc + c) / 8.0;
 
-            // Create light view matrix looking at cascade center
-            let light_view = Mat4::look_at_rh(center + light_dir * 100.0, center, Vec3::Y);
+            // Create light view matrix looking at cascade center. A light that
+            // points straight up or down needs another up vector.
+            let up = if light_dir.y.abs() > 0.99 {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            };
+            let light_view = Mat4::look_at_rh(center + light_dir * 100.0, center, up);
 
             // Transform corners to light space and find bounding box
             let mut min_bounds = Vec3::splat(f32::MAX);
@@ -298,7 +310,9 @@ impl CascadeSplits {
                 -min_bounds.z + 100.0,
             );
 
-            cascade.view_proj = OPENGL_TO_WGPU_MATRIX * light_proj * light_view;
+            // glam's projection already uses WebGPU's 0..1 depth range.
+            cascade.view_proj = light_proj * light_view;
+            cascade.world_texel_size = texel_size.max_element();
         }
     }
 

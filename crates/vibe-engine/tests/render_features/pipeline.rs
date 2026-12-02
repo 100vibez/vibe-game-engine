@@ -26,6 +26,7 @@ fn every_feature_combination_renders() {
         let mut config = RenderPipelineConfig::default();
         config.features = FeatureToggles {
             shadows: on(0),
+            contact_shadows: on(0),
             ssao: on(1),
             ssr: on(2),
             bloom: on(3),

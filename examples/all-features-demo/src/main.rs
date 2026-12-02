@@ -58,6 +58,7 @@ fn main() {
     let mut config = RenderPipelineConfig::default();
     config.features = FeatureToggles {
         shadows: true,
+        contact_shadows: true,
         ssao: true,
         ssr: true,
         bloom: true,

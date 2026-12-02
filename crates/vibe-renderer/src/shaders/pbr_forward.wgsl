@@ -105,7 +105,8 @@ struct CsmCascade {
     atlas_offset: vec2<f32>,       // UV offset in atlas (0-1)
     atlas_scale: f32,              // UV scale in atlas
     blend_threshold: f32,          // Blend distance threshold
-    _padding: vec2<f32>,           // Padding for 16-byte alignment
+    normal_offset: f32,            // Offset along the normal, in world units
+    _padding: f32,
 }
 
 // Full CSM uniform buffer (matches Rust CsmUniform, 400 bytes)
@@ -615,8 +616,9 @@ fn get_cascade_blend_factor(view_depth: f32, cascade_idx: u32) -> f32 {
 ///
 /// world_pos: World-space position
 /// cascade_idx: Cascade to sample
-fn sample_csm_cascade(world_pos: vec3<f32>, cascade_idx: u32) -> f32 {
+fn sample_csm_cascade(surface_pos: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
     let cascade = csm.cascades[cascade_idx];
+    let world_pos = surface_pos + normal * cascade.normal_offset;
 
     // Transform world position to light clip space
     let light_pos = cascade.light_view_proj * vec4<f32>(world_pos, 1.0);
@@ -680,12 +682,12 @@ fn sample_csm_cascade(world_pos: vec3<f32>, cascade_idx: u32) -> f32 {
 /// world_pos: World-space position of the fragment
 /// view_depth: Positive distance from camera in view space
 /// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
-fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
+fn sample_csm(world_pos: vec3<f32>, normal: vec3<f32>, view_depth: f32) -> f32 {
     // Find the appropriate cascade for this depth
     let cascade_idx = get_cascade_index(view_depth);
 
     // Sample the primary cascade
-    let shadow0 = sample_csm_cascade(world_pos, cascade_idx);
+    let shadow0 = sample_csm_cascade(world_pos, normal, cascade_idx);
 
     // Check if we need to blend with the next cascade
     if csm.blend_enabled == 1u && cascade_idx < csm.cascade_count - 1u {
@@ -693,7 +695,7 @@ fn sample_csm(world_pos: vec3<f32>, view_depth: f32) -> f32 {
 
         if blend > 0.0 {
             // Sample the next cascade and blend
-            let shadow1 = sample_csm_cascade(world_pos, cascade_idx + 1u);
+            let shadow1 = sample_csm_cascade(world_pos, normal, cascade_idx + 1u);
             return mix(shadow0, shadow1, blend);
         }
     }
@@ -716,15 +718,25 @@ fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
 ///
 /// Returns vec3 where:
 /// - xy: Screen UV coordinates [0, 1]
-/// - z: Normalized depth [0, 1]
+/// - z: Distance from the camera plane in world units
 fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
     let clip = camera.view_proj * vec4(world_pos, 1.0);
     let ndc = clip.xyz / clip.w;
     // Convert from NDC [-1, 1] to UV [0, 1] space
     // Note: Y is flipped for texture coordinate convention
     let uv = vec2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    // Depth: NDC z is already in [0, 1] for WebGPU
-    return vec3(uv, ndc.z * 0.5 + 0.5);
+    return vec3(uv, view_distance(ndc.z));
+}
+
+/// Converts a depth buffer value to the distance from the camera plane.
+fn view_distance(depth: f32) -> f32 {
+    let z_scale = camera.projection[2].z;
+    let z_offset = camera.projection[3].z;
+    if camera.projection[3].w == 1.0 {
+        // Orthographic depth is already linear
+        return (z_offset - depth) / z_scale;
+    }
+    return z_offset / (depth + z_scale);
 }
 
 /// Ray march from fragment position toward light to detect contact shadows.
@@ -733,11 +745,13 @@ fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
 /// particularly where objects are close together.
 ///
 /// world_pos: Fragment world-space position
+/// normal: Surface normal, used to start the ray clear of the surface
 /// light_dir: Normalized direction toward the light
 ///
 /// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
 fn contact_shadow_ray_march(
     world_pos: vec3<f32>,
+    normal: vec3<f32>,
     light_dir: vec3<f32>,
 ) -> f32 {
     // Early out if contact shadows are disabled
@@ -745,13 +759,17 @@ fn contact_shadow_ray_march(
         return 1.0;
     }
 
-    let step_size = contact_shadow.max_distance / f32(contact_shadow.steps);
+    // One depth value covers more of the surface further away, so both the
+    // start offset and the smallest accepted gap grow with distance.
+    let bias = 0.005 + calculate_view_depth(world_pos) * 0.002;
+    let origin = world_pos + normal * bias;
     var occlusion = 0.0;
 
     // Ray march toward the light
     for (var i = 1u; i <= contact_shadow.steps; i++) {
-        // Step along light direction
-        let ray_pos = world_pos + light_dir * (f32(i) * step_size);
+        // Samples are closer together near the surface, where details matter
+        let t = f32(i) / f32(contact_shadow.steps);
+        let ray_pos = origin + light_dir * (t * t * contact_shadow.max_distance);
 
         // Project ray position to screen space
         let screen = project_to_screen(ray_pos);
@@ -761,8 +779,8 @@ fn contact_shadow_ray_march(
             continue;
         }
 
-        // Skip samples behind near plane or beyond far plane
-        if screen.z < 0.0 || screen.z > 1.0 {
+        // Skip samples behind the camera
+        if screen.z < 0.0 {
             continue;
         }
 
@@ -777,11 +795,11 @@ fn contact_shadow_ray_march(
 
         // Calculate depth difference
         // Positive = ray is behind scene geometry
-        let depth_diff = screen.z - sampled_depth;
+        let depth_diff = screen.z - view_distance(sampled_depth);
 
         // Check if ray is behind scene geometry but not too far behind
         // (within the thickness threshold)
-        if depth_diff > 0.0 && depth_diff < contact_shadow.thickness {
+        if depth_diff > bias && depth_diff < contact_shadow.thickness + bias {
             // We hit something - calculate occlusion with distance-based fade
             // Closer hits (early steps) contribute more to shadow
             let fade = 1.0 - (f32(i) / f32(contact_shadow.steps));
@@ -1155,7 +1173,7 @@ fn calculate_directional_lights(
         if i == 0u {
             // Combine shadow map factor with contact shadows
             // Take the darker shadow (minimum value) for combined effect
-            let contact = contact_shadow_ray_march(world_pos, L);
+            let contact = contact_shadow_ray_march(world_pos, N, L);
             let combined_shadow = min(shadow_factor, contact);
             contribution = contribution * combined_shadow;
         }
@@ -1379,7 +1397,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var shadow_factor: f32 = 1.0;
     if csm.cascade_count > 0u {
         // Use Cascaded Shadow Maps for better quality over large distances
-        shadow_factor = sample_csm(in.world_position, view_depth);
+        shadow_factor = sample_csm(in.world_position, normalize(in.world_normal), view_depth);
     } else if shadow_data.shadow_map_size > 0.0 {
         // Fall back to legacy single shadow map with PCF
         shadow_factor = sample_shadow_pcf(in.world_position);

@@ -155,8 +155,14 @@ pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUnifor
         uniform.set_ambient(Vec3::new(0.1, 0.1, 0.1), 1.0);
     }
 
-    // Add directional lights
-    for light in &lights.directional {
+    // Add directional lights. The shader applies the shadow map to the first
+    // one, so the light that casts it has to come first.
+    let caster = find_shadow_casting_light(lights);
+    let others = lights
+        .directional
+        .iter()
+        .filter(|light| !caster.is_some_and(|caster| std::ptr::eq(caster, *light)));
+    for light in caster.into_iter().chain(others) {
         let light_uniform = DirectionalLightUniform::from_component(light);
         uniform.add_directional_light(light_uniform);
     }
