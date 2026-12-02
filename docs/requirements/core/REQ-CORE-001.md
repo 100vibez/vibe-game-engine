@@ -4,7 +4,7 @@
 |---|---|
 | ID | REQ-CORE-001 |
 | Area | Core runtime |
-| Priority | Critical |
+| Priority | High |
 | Status | Proposed |
 | Source | Finding #2, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-core`, `vibe-engine` |
@@ -15,12 +15,12 @@ The engine SHALL propagate transforms after gameplay and physics systems have ru
 
 ## Rationale
 
-There is a single schedule with no ordering contract, so a `Transform` changed by gameplay or physics can be rendered with a `GlobalTransform` from the previous frame.
+There is a single schedule with no ordering contract, so a system that reads `GlobalTransform` after gameplay or physics has changed a `Transform` can see the value from the previous frame. Rendering computes world transforms itself at extraction and is not affected; physics write-back (REQ-PHYS-006) and gameplay code that reads `GlobalTransform` are.
 
 ## Acceptance criteria
 
-1. A system that moves an entity in the update phase sees that movement reflected in the entity's `GlobalTransform` in the same frame's render extraction.
-2. A body moved by the physics step is rendered at its new pose in the same frame.
+1. A system that moves an entity in the update phase sees that movement reflected in the entity's `GlobalTransform` in a system that runs after propagation in the same frame.
+2. A body moved by the physics step has an up-to-date `GlobalTransform` before the frame is rendered.
 3. The ordering is expressed in the schedule (system sets or stages), not by registration order.
 
 ## Verification
