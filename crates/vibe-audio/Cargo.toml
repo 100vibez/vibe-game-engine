@@ -5,16 +5,6 @@ edition = "2021"
 license = "MIT"
 description = "Audio playback for Vibe game engine"
 
-[dependencies]
-vibe-core = { path = "../vibe-core" }
-bevy_ecs.workspace = true
-log.workspace = true
-thiserror.workspace = true
-serde.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rodio = "0.21"
-
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "0.3", features = ["AudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioDestinationNode"] }
 wasm-bindgen = "0.2"
