@@ -8,6 +8,7 @@ use wgpu::{
     TextureView,
 };
 
+use crate::prefilter::DEFAULT_PREFILTER_MIP_LEVELS;
 use crate::shader;
 
 /// Embedded SSR resolve shader source.
@@ -49,7 +50,7 @@ impl SsrResolveParams {
             inv_view: view.inverse().to_cols_array_2d(),
             screen_size: [width as f32, height as f32],
             inv_screen_size: [1.0 / width as f32, 1.0 / height as f32],
-            max_roughness_mip: 5.0,
+            max_roughness_mip: (DEFAULT_PREFILTER_MIP_LEVELS - 1) as f32,
             ssr_enabled: 1,
             debug_mode,
             _padding: 0,
@@ -464,5 +465,16 @@ mod tests {
         let params = SsrResolveParams::new(1920, 1080, view, glam::Mat4::IDENTITY, 0);
         assert_eq!(params.screen_size, [1920.0, 1080.0]);
         assert_eq!(params.inv_view[3], [-1.0, 0.0, 0.0, 1.0]);
+    }
+
+    // REQ-RND-008
+    #[test]
+    fn roughest_surfaces_use_the_last_sky_mip_level() {
+        let last = (DEFAULT_PREFILTER_MIP_LEVELS - 1) as f32;
+        let params = SsrResolveParams::new(1, 1, glam::Mat4::IDENTITY, glam::Mat4::IDENTITY, 0);
+        assert_eq!(params.max_roughness_mip, last);
+        let constant = format!("const MAX_PREFILTER_MIP: f32 = {last:.1};");
+        assert!(include_str!("../shaders/pbr_forward.wgsl").contains(&constant));
+        assert!(include_str!("../shaders/pbr_indirect.wgsl").contains(&constant));
     }
 }

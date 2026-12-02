@@ -21,9 +21,9 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VsOut {
         vec2<f32>(-1.0, 3.0),
     );
     var uvs = array<vec2<f32>, 3>(
-        vec2<f32>(0.0, 0.0),
-        vec2<f32>(2.0, 0.0),
-        vec2<f32>(0.0, 2.0),
+        vec2<f32>(0.0, 1.0),
+        vec2<f32>(2.0, 1.0),
+        vec2<f32>(0.0, -1.0),
     );
 
     var out: VsOut;
@@ -41,6 +41,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let coord_f = uv * vec2<f32>(dims_u);
     let coord = clamp(vec2<i32>(coord_f), vec2<i32>(0), dims - vec2<i32>(1));
     let depth = textureLoad(hiz_texture, coord, mip).r;
-    let inv = 1.0 - depth;
-    return vec4<f32>(depth, inv, 0.0, 1.0);
+    // Same brightness as the depth view
+    let value = pow(1.0 - depth, 1.0 / 3.0);
+    return vec4<f32>(vec3<f32>(value), 1.0);
 }

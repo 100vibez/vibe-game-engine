@@ -9,6 +9,7 @@
 
 mod camera_and_meshes;
 mod common;
+mod debug_views;
 mod lighting;
 mod materials;
 mod pipeline;

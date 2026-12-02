@@ -95,10 +95,10 @@ scene.spawn("Fog").component("FogSettings", &fog).build();
 
 | `VIBE_DEBUG_MODE` | Shows |
 |---|---|
-| `depth` | Distance from the camera |
+| `depth` | Distance from the camera. Near is bright |
 | `hiz` | Depth pyramid used by SSR. Choose the level with `VIBE_DEBUG_HIZ_MIP` |
-| `overdraw` | How often each pixel is drawn. Hidden surfaces are not counted yet |
+| `overdraw` | How many surfaces cover each pixel, including hidden ones |
 | `shadow_cascades` | Which shadow cascade each pixel uses |
 | `shadow_atlas` | The directional shadow maps |
 
-The same views are available as `config.debug.mode`. The other values of `DebugVisualization` are not implemented. The `depth`, `hiz` and shadow views are currently drawn upside down.
+The same views are available as `config.debug.mode`. The other values of `DebugVisualization` are not implemented.

@@ -198,7 +198,7 @@ const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 
 // Maximum mip level for pre-filtered environment map
-const MAX_PREFILTER_MIP: f32 = 5.0;
+const MAX_PREFILTER_MIP: f32 = 4.0;
 
 // ============================================================================
 // Vertex Shader

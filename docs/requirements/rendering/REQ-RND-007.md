@@ -5,7 +5,7 @@
 | ID | REQ-RND-007 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Accepted |
+| Status | Verified |
 | Source | Found while writing the rendering guide (`devlog/status/rendering.md`) |
 | Crates | `vibe-renderer` |
 
@@ -15,7 +15,7 @@ Each implemented debug view SHALL show its data at the same screen position as t
 
 ## Rationale
 
-The depth, depth pyramid and shadow cascade views are drawn upside down, so they cannot be compared with the picture. The shadow map view is upside down too. The overdraw view tests against the finished depth, so it shows one layer everywhere and hides the problem it is meant to reveal.
+Before this was implemented, the depth, depth pyramid, shadow cascade and shadow map views were drawn upside down, so they could not be compared with the picture. The overdraw view tested against the finished depth, so it showed one layer everywhere and hid the problem it is meant to reveal.
 
 ## Acceptance criteria
 
@@ -26,4 +26,9 @@ The depth, depth pyramid and shadow cascade views are drawn upside down, so they
 
 ## Verification
 
-One rendering feature test for each criterion.
+| Criterion | Test |
+|---|---|
+| 1 | `depth_views_are_the_right_way_up` in `crates/vibe-engine/tests/render_features/debug_views.rs` |
+| 2 | `cascade_view_shows_the_nearest_cascade_at_the_bottom` |
+| 3 | `shadow_map_view_shows_the_casters` |
+| 4 | `overdraw_view_counts_hidden_surfaces` |

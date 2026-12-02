@@ -320,8 +320,8 @@ fn fresnel_schlick_roughness(cos_theta: f32, F0: vec3<f32>, roughness: f32) -> v
 // ============================================================================
 
 // Maximum mip level for the pre-filtered environment map
-// This should match the mip_levels used when generating the prefilter map
-const MAX_PREFILTER_MIP: f32 = 5.0;
+// The map has 5 levels (DEFAULT_PREFILTER_MIP_LEVELS), so the last one is 4
+const MAX_PREFILTER_MIP: f32 = 4.0;
 
 /// Samples the BRDF Look-Up Table for IBL specular calculations.
 ///
