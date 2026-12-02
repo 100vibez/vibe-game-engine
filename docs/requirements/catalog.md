@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| Proposed | 21 |
-| Accepted | 5 |
+| Proposed | 20 |
+| Accepted | 6 |
 | Implemented | 2 |
 
 ## Core runtime
@@ -48,7 +48,7 @@
 |---|---|---|---|
 | [REQ-RND-001](rendering/REQ-RND-001.md) | Camera view follows the camera's world transform | Critical | Implemented |
 | [REQ-RND-002](rendering/REQ-RND-002.md) | Meshes and lights are drawn at their world position | Critical | Implemented |
-| [REQ-RND-003](rendering/REQ-RND-003.md) | Light direction follows the entity's rotation | Medium | Proposed |
+| [REQ-RND-003](rendering/REQ-RND-003.md) | Light direction follows the entity's rotation | Medium | Accepted |
 | [REQ-RND-004](rendering/REQ-RND-004.md) | Normal maps follow the glTF convention | High | Accepted |
 | [REQ-RND-005](rendering/REQ-RND-005.md) | Detailed textures stay smooth in the distance | Medium | Accepted |
 | [REQ-RND-006](rendering/REQ-RND-006.md) | Directional shadows stay still while the camera moves | Medium | Accepted |
