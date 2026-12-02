@@ -4283,7 +4283,6 @@ name = "vibe-input"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
- "log",
  "serde",
  "winit",
 ]

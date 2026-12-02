@@ -71,8 +71,6 @@ glyphon = "0.10"
 rapier2d = "0.31"
 rapier3d = "0.31"
 
-# Async runtime
-tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 pollster = "0.4"
 
 # Compression & hashing

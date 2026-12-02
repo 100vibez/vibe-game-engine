@@ -6,15 +6,12 @@ description = "Integration tests for Vibe Game Engine"
 license = "MIT OR Apache-2.0"
 publish = false
 
-[dependencies]
+[dev-dependencies]
 # Internal crates
 vibe-assets = { path = "../vibe-assets" }
 
 # Test utilities
 tempfile = "3.10"
-
-[dev-dependencies]
-# None needed - all tests run with cargo test
 
 [lints]
 workspace = true

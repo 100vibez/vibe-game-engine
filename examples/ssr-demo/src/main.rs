@@ -273,6 +273,7 @@ fn create_ssr_scene() -> SceneDocument {
 fn ssr_pipeline_config() -> RenderPipelineConfig {
     let mut config = RenderPipelineConfig::default();
     config.features = FeatureToggles {
+        shadows: true,
         ssr: true,
         taa: false, // Disabled for debugging - TAA jitter can interfere with SSR position reconstruction
         ..FeatureToggles::default()
