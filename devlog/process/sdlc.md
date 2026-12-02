@@ -3,7 +3,7 @@
 Internal document. It describes how a change moves from an idea to a release, what each phase
 produces, and the quality gate that must be passed before the next phase starts.
 
-Status: **draft for review**. Sections marked *Open decision* need a maintainer's answer.
+Status: **draft for review**.
 
 Related documents:
 
@@ -34,8 +34,12 @@ Related documents:
 | Reviewer | Reviews a pull request. Never the author of that pull request. |
 | Maintainer | Accepts requirements and decision records, approves releases, owns this process. |
 
-An AI agent may act as author and may assist a review, but the approval that passes a gate is
-given by a person.
+An AI agent may act as author and as reviewer. The decision that passes a gate is made by a
+person: the maintainer reads the review and performs the merge.
+
+The organisation has one member, and GitHub does not let an author approve their own pull
+request. Independent review is therefore provided by an automated AI review that reports as a
+status check and as comments on the pull request, not by a required approval.
 
 ## 3. Lifecycle overview
 
@@ -183,6 +187,7 @@ Automated checks:
 | Tests (`cargo nextest run --all-features`) | Enforced in CI |
 | API docs (`cargo doc` with warnings denied) | Enforced in CI |
 | Security and licences (`cargo audit`, `cargo deny check`) | Enforced in CI |
+| AI review | **To add**; see section 7 |
 | Doctests (`cargo test --doc`) | **To add**: nextest does not run doctests |
 | Requirements index valid and up to date | **To add** |
 | Book builds (`mdbook build docs`) | **To add** |
@@ -201,10 +206,12 @@ Manual checks:
 | Public API changes and new dependencies have an accepted decision record | Reviewer |
 | `unsafe` code has a `SAFETY` comment and explicit approval | Maintainer |
 | The requirement's status in the diff matches what was delivered | Reviewer |
-| At least one approval from someone other than the author | GitHub |
+| The AI review has run on the final commit and every comment it raised is resolved | Maintainer |
 
 A pull request is merged only when every automated check is green and every manual check is
-ticked. The author does not merge their own pull request without an approval.
+ticked. Merging is by squash: the pull request becomes one commit on `develop`, with the pull
+request's title as the subject and its description as the body. The individual commits stay
+visible on the pull request page.
 
 ### 4.6 Integration
 
@@ -232,12 +239,13 @@ ticked. The author does not merge their own pull request without an approval.
 
 **Activities**
 
-- Merge `develop` into the release branch, tag the version, publish release notes generated
-  from the changelog.
+- Merge `develop` into the release branch `main` with a merge commit, so the history of pull
+  requests is kept. Tag the version on `main` and publish release notes generated from the
+  changelog.
 
-*Open decision.* The documents describe a `main` branch that does not exist; `develop` is the
-default branch and the only one. Either create `main` as the release branch, or declare that
-releases are tags on `develop` and remove `main` from the documents and from CI triggers.
+`main` does not exist yet. It is created from `develop` at the first release and gets the same
+branch protection. Merge commits are disabled in the repository settings today; they are enabled
+for the release merge.
 
 ### 4.8 Maintenance
 
@@ -255,18 +263,18 @@ As of 2026-12-03:
 | Mechanism | State |
 |---|---|
 | CI on pull requests | Runs. Five jobs: format, lint, tests, docs, security. |
+| Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
+| Required status checks | **On.** The five CI jobs must pass before merging. |
+| Required approvals | 0, by decision; see section 2. |
+| Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | **Does not run.** The workflow triggers on pushes to `main` only. |
-| Required status checks | **None.** `develop` has no branch protection; a red pull request can be merged. |
-| Required review | **None.** Direct pushes to `develop` are possible. |
 | Pull request template | **None.** |
+| AI review | **Not set up.** |
 | Nightly workflow | Runs. Results are not connected to any gate. |
 
-Until branch protection is on, G5 depends on discipline. Enabling it is the single change that
-turns this document from a description into a process.
-
-*Open decision.* The repository is private. Branch protection on private repositories depends
-on the GitHub plan of the organisation; confirm it is available, or accept that enforcement
-starts when the repository becomes public.
+A new CI job becomes a gate only when it is added to the required status checks. Add it after
+it has run on `develop`, otherwise every open pull request is blocked waiting for a check that
+never reports.
 
 ## 6. Shortened paths
 
@@ -285,30 +293,55 @@ In order of value for effort. Each item is small enough for one pull request.
 
 | # | Item | Gate | What it does |
 |---|---|---|---|
-| 1 | Branch protection on `develop` | G5 | Require the CI jobs and one approval; block direct pushes. |
+| 1 | Branch protection on `develop` | G5 | **Done.** Requires the CI jobs and a pull request; blocks direct pushes. |
 | 2 | Run CI on pushes to `develop` | G6 | Makes "CI on the head of `develop` is green" checkable. |
 | 3 | Requirements job in CI | G2, G5 | `scripts/requirements_index.py --check` and `mdbook build docs`. |
 | 4 | Pull request template | G4 | The G4 and G5 manual checklists, a "Requirements" field, a "Scope" field. |
 | 5 | Pull request metadata check | G5 | Title format; a `REQ-…` identifier or an explicit exemption in the description; no AI attribution in commit messages. |
 | 6 | Doctest job | G5 | `cargo test --doc --all-features`. |
-| 7 | `CODEOWNERS` | G5 | Routes review; makes "maintainer approval for `unsafe` and public API" enforceable per path. |
+| 7 | AI review on pull requests | G5 | A workflow reviews each pull request on open and on every push, and posts its findings as comments on the changed lines. |
 | 8 | 2D physics job | G5 | Implements REQ-PHYS-007. |
 | 9 | Requirement status checks | G6 | Script mode that fails when a requirement is `Verified` but no test names its identifier. |
 | 10 | Issue sync | G1 | Create or update one issue per requirement from the requirement files. |
+| 11 | Code standards ratchet | G5 | Enforce the `CONTRIBUTING.md` limits against a baseline; see section 8. |
 
 Not proposed for automation: judging whether acceptance criteria are the right ones, whether a
 test proves its criterion, and whether a design is sound. Those stay with the reviewer.
 
-## 8. Open decisions
+## 8. Enforcing the code standards
 
-1. **Release branch.** Create `main`, or release from tags on `develop` (section 4.7).
-2. **Branch protection.** Available on the current plan, or deferred until the repository is
-   public (section 5).
-3. **Review with one maintainer.** With a single human contributor, "approval from someone other
-   than the author" cannot be met for the maintainer's own pull requests. Options: an AI review
-   as the independent read with the maintainer approving, or a second human reviewer.
-4. **Merge method.** Merge commits, squash or rebase. Squash gives one commit per pull request
-   and makes the title check sufficient; merge commits keep the author's history.
-5. **Existing rules in `CONTRIBUTING.md` that nothing enforces** (file and function length
-   limits, `#![forbid(unsafe_code)]`, coverage, fuzzing). Decide for each: enforce it, or remove
-   it from the document.
+`CONTRIBUTING.md` sets limits that nothing checks. Each can be checked by a machine:
+
+| Rule | Mechanism |
+|---|---|
+| Functions under 50 lines, nesting of 4 or less | Clippy `too_many_lines` and `excessive_nesting`, thresholds in `clippy.toml` |
+| Files under 500 lines | A script in CI; clippy has no such lint |
+| No bare `.unwrap()` in library code | Clippy `unwrap_used`, allowed in tests |
+| No `unsafe` | `unsafe_code = "forbid"` for the workspace, with an explicit exception for the renderer's one block |
+| No dead code | Remove the crate-wide `allow(dead_code)`; the compiler then reports it |
+| No unused dependencies | `cargo udeps` runs nightly; a faster check can run on pull requests |
+| Commit format, no AI attribution | A script in CI |
+| Coverage | `cargo-llvm-cov` in CI |
+| Fuzzing | A nightly job, once fuzz targets exist for the pack reader and the scene parser |
+| Property tests | Not automatable; checked in review |
+
+The existing code already breaks several of these (84 files over 500 lines, about 278 functions
+over 50 lines, 46 bare `unwrap` calls). Turning the checks on as they are would fail every pull
+request. They are introduced as a **ratchet**:
+
+1. Record today's violations in a baseline file in the repository.
+2. CI fails when a change adds a violation or makes an existing one worse.
+3. A change that removes a violation also removes it from the baseline.
+4. The baseline never grows. A rule is fully enforced when its baseline is empty.
+
+Coverage follows the same idea: no fixed target at first, only that it does not decrease.
+
+## 9. Decisions
+
+| Date | Decision |
+|---|---|
+| 2026-12-03 | A release branch `main` will exist; releases are merge commits from `develop` (section 4.7). |
+| 2026-12-03 | Branch protection is on for `develop`: pull request and the five CI jobs required, no required approvals, rules apply to administrators. |
+| 2026-12-03 | Independent review is an automated AI review reporting as a check and as comments; the maintainer resolves the comments and merges. |
+| 2026-12-03 | Squash is the only merge method for pull requests into `develop`. |
+| 2026-12-03 | The `CONTRIBUTING.md` limits are enforced by a ratchet against a baseline, not removed. |
