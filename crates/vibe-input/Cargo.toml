@@ -8,7 +8,6 @@ description = "Input handling for Vibe game engine"
 [dependencies]
 bevy_ecs.workspace = true
 winit.workspace = true
-glam.workspace = true
 log.workspace = true
 serde.workspace = true
 

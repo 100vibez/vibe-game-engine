@@ -7,7 +7,6 @@ description = "Scene format and loading for Vibe game engine"
 
 [dependencies]
 vibe-core = { path = "../vibe-core" }
-vibe-assets = { path = "../vibe-assets" }
 vibe-renderer = { path = "../vibe-renderer" }
 bevy_ecs.workspace = true
 glam.workspace = true

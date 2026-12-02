@@ -25,12 +25,5 @@ glyphon.workspace = true
 # Logging
 log.workspace = true
 
-# Internal crates
-vibe-renderer = { path = "../vibe-renderer" }
-vibe-input = { path = "../vibe-input" }
-
-[dev-dependencies]
-env_logger = "0.11"
-
 [lints]
 workspace = true
