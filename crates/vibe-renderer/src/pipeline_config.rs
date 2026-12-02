@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::csm::CsmConfig;
 use crate::settings::{DebugVisualization, Tonemapping};
+use crate::ssao::SsaoSettings;
 
 /// Template defining the high-level pipeline structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +59,18 @@ impl QualityTier {
             Self::Medium => CsmConfig::medium(),
             Self::High => CsmConfig::high(),
             Self::Ultra => CsmConfig::ultra(),
+        }
+    }
+}
+
+impl QualityTier {
+    /// Returns the ambient occlusion settings for this tier.
+    #[must_use]
+    pub fn ssao_settings(self) -> SsaoSettings {
+        match self {
+            Self::Low => SsaoSettings::low_quality(),
+            Self::Medium => SsaoSettings::medium_quality(),
+            Self::High | Self::Ultra => SsaoSettings::high_quality(),
         }
     }
 }

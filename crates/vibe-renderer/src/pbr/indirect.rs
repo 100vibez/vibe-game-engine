@@ -409,11 +409,19 @@ impl PbrIndirectPipeline {
     /// # Returns
     ///
     /// A bind group that can be set at group 6 during rendering.
-    pub fn create_fog_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
+    ///
+    /// `occlusion_view` is the screen-space ambient occlusion, or white for none.
+    pub fn create_fog_bind_group(
+        &self,
+        device: &Device,
+        buffer: &Buffer,
+        occlusion_view: &TextureView,
+    ) -> BindGroup {
         bindings::create_fog_bind_group(
             device,
             &self.fog_bind_group_layout,
             buffer,
+            occlusion_view,
             "PBR Indirect Fog Bind Group",
         )
     }

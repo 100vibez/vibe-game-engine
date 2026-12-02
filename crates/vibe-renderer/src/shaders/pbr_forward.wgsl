@@ -170,6 +170,8 @@ struct FogParams {
 }
 
 @group(6) @binding(0) var<uniform> fog: FogParams;
+// Screen-space ambient occlusion, or a 1x1 white texture when it is off
+@group(6) @binding(1) var screen_occlusion: texture_2d<f32>;
 
 // ============================================================================
 // Vertex Shader
@@ -898,9 +900,9 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
     // Metals have no diffuse reflection (kD = 0 when metallic = 1)
     let kD = (1.0 - metallic);
 
-    // Apply Lambertian diffuse: albedo / PI
-    // The PI factor is part of the Lambertian BRDF normalization
-    return kD * albedo * irradiance / PI;
+    // The map stores irradiance / PI (a cosine-weighted average), so the PI of
+    // the Lambertian BRDF is already included.
+    return kD * albedo * irradiance;
 }
 
 // ============================================================================
@@ -1423,6 +1425,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let sampled = textureSample(occlusion_texture, material_sampler, in.uv).r;
         occlusion = mix(1.0, sampled, model.texture_params.y);
     }
+    let occlusion_size = vec2<i32>(textureDimensions(screen_occlusion));
+    let occlusion_pixel = min(vec2<i32>(in.clip_position.xy), occlusion_size - vec2<i32>(1));
+    occlusion = min(occlusion, textureLoad(screen_occlusion, occlusion_pixel, 0).r);
     let ambient = lighting.ambient_color.xyz * albedo * occlusion;
 
     // IBL (Image-Based Lighting) contribution

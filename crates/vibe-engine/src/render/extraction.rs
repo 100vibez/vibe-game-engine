@@ -419,7 +419,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let skybox_intensity = get_skybox_intensity(world);
     let fog = world
         .get_resource::<FogSettings>()
-        .cloned()
+        .copied()
         .unwrap_or_default();
 
     ExtractedSceneData {

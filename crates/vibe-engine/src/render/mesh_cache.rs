@@ -88,7 +88,11 @@ fn append_primitive(merged: &mut MeshData, primitive: &GltfPrimitive, transform:
     }
     // Mirrored nodes turn triangles inside out.
     if transform.determinant() < 0.0 {
-        indices.chunks_exact_mut(3).for_each(|t| t.swap(1, 2));
+        indices
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .for_each(|t| t.swap(1, 2));
     }
 
     let normals = match &primitive.normals {
@@ -122,7 +126,7 @@ fn append_primitive(merged: &mut MeshData, primitive: &GltfPrimitive, transform:
 /// Averages triangle normals per vertex, weighted by triangle area.
 fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
     let mut normals = vec![Vec3::ZERO; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|i| triangle[i] as usize);
         let normal = (positions[b] - positions[a]).cross(positions[c] - positions[a]);
         for vertex in [a, b, c] {
@@ -136,7 +140,7 @@ fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
 fn tangents(positions: &[Vec3], normals: &[Vec3], uvs: &[Vec2], indices: &[u32]) -> Vec<[f32; 4]> {
     let mut along_u = vec![Vec3::ZERO; positions.len()];
     let mut along_v = vec![Vec3::ZERO; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|i| triangle[i] as usize);
         let (edge1, edge2) = (positions[b] - positions[a], positions[c] - positions[a]);
         let (uv1, uv2) = (uvs[b] - uvs[a], uvs[c] - uvs[a]);

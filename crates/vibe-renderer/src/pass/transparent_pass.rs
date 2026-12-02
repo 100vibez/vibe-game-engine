@@ -489,6 +489,8 @@ impl TransparentPass {
             device,
             &self.fog_bind_group_layout,
             buffer,
+            // The occlusion belongs to the surfaces behind transparent objects.
+            &self.default_textures.white_view,
             "Transparent Fog Bind Group",
         )
     }

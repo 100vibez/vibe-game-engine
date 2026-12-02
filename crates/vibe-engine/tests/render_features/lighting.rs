@@ -138,6 +138,23 @@ fn metal_reflects_the_sky() {
 }
 
 #[test]
+fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 3.0, 8.0), Vec3::new(0.0, 3.0, 0.0));
+    scene.sun(sun_light().with_intensity(0.001));
+    scene
+        .doc
+        .spawn_plane()
+        .scale(60.0, 1.0, 60.0)
+        .material(matte(1.0, 1.0, 1.0))
+        .build();
+    let shot = require_gpu!(scene.shoot("sky_energy", &config(), 1));
+    let sky = luma(shot.color_at(WIDTH / 2, 10));
+    let floor = shot.luma(Vec3::ZERO);
+    let ratio = floor / sky;
+    assert!((0.75..1.25).contains(&ratio), "floor {floor} vs sky {sky}");
+}
+
+#[test]
 fn sky_intensity_changes_the_background() {
     let shoot = |name: &str, intensity: f32| {
         let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 8.0), Vec3::ZERO);

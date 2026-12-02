@@ -96,7 +96,10 @@ fn gaussian_weight(offset: i32) -> f32 {
 /// Bilateral weight based on depth difference.
 /// Returns a weight between 0 and 1 based on how similar the depths are.
 fn bilateral_weight(center_depth: f32, sample_depth: f32) -> f32 {
-    let depth_diff = abs(center_depth - sample_depth);
+    // 1 - depth is proportional to 1 / distance, so this difference means the
+    // same at every distance.
+    let center = 1.0 - center_depth;
+    let depth_diff = abs(center - (1.0 - sample_depth)) / max(center, 1e-6);
     // Smooth falloff based on depth difference
     return exp(-depth_diff * depth_diff / (2.0 * DEPTH_THRESHOLD * DEPTH_THRESHOLD));
 }

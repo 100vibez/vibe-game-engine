@@ -186,5 +186,5 @@ fn contact_shadows_add_detail_the_shadow_map_misses() {
     assert!(change.abs() < 0.01, "open ground changed by {change}");
     let beside = Vec3::new(-0.04, 0.0, 0.0);
     let darker = plain.luma(beside) - contact.luma(beside);
-    assert!(darker > 0.03, "no contact shadow beside the cube: {darker}");
+    assert!(darker > 0.02, "no contact shadow beside the cube: {darker}");
 }

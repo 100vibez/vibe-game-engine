@@ -19,7 +19,6 @@ use crate::pass::{
 use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
 use crate::settings::{BloomSettings, ShadowSettings};
-use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 use std::sync::{Arc, Mutex, OnceLock};
 use wgpu::TextureUsages;
@@ -456,6 +455,37 @@ fn build_forward_plus_pipeline(
         });
     }
 
+    // Ambient occlusion dims indirect light, so it runs before the opaque pass.
+    if let Some(ssao_order) = order_ssao {
+        let ssao_settings = config.quality.ssao.ssao_settings();
+        let ssao_node = Arc::new(Mutex::new(None::<SsaoPass>));
+        let mut ssao_builder = RenderPassBuilder::new("ssao")
+            .read(depth)
+            .read_buffer(order_skybox)
+            .write_buffer(ssao_order);
+        if let Some(normals_handle) = normals {
+            ssao_builder = ssao_builder.read(normals_handle);
+        }
+        graph.add_render_pass(
+            ssao_builder.build(),
+            make_node_callback(
+                "ssao",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                ssao_node,
+                move |ctx| {
+                    SsaoPass::new(
+                        ctx.device,
+                        ctx.queue,
+                        scaled_width,
+                        scaled_height,
+                        &ssao_settings,
+                    )
+                },
+            ),
+        );
+    }
+
     let skybox_node = Arc::new(Mutex::new(None::<SkyboxPass>));
     let skybox_pass = RenderPassBuilder::new("skybox")
         .add_color_attachment(hdr, None)
@@ -476,13 +506,16 @@ fn build_forward_plus_pipeline(
     );
 
     let opaque_node = Arc::new(Mutex::new(None::<OpaquePass>));
-    let opaque_pass = RenderPassBuilder::new("opaque")
+    let mut opaque_builder = RenderPassBuilder::new("opaque")
         .add_color_attachment(hdr, None)
         .set_depth_attachment_desc(DepthAttachmentDesc::load(depth))
         .write_many([hdr, depth])
         .read_buffer(order_opaque)
-        .write_buffer(order_transparent)
-        .build();
+        .write_buffer(order_transparent);
+    if let Some(ssao_order) = order_ssao {
+        opaque_builder = opaque_builder.read_buffer(ssao_order);
+    }
+    let opaque_pass = opaque_builder.build();
     graph.add_render_pass(
         opaque_pass,
         make_node_callback(
@@ -515,39 +548,6 @@ fn build_forward_plus_pipeline(
     );
 
     let mut post_order = order_post;
-    if config.features.ssao {
-        let ssao_settings = SsaoSettings {
-            enabled: true,
-            ..Default::default()
-        };
-        let ssao_node = Arc::new(Mutex::new(None::<SsaoPass>));
-        let ssao_order = order_ssao.expect("SSAO order buffer should exist when enabled");
-        let ssao_pass = RenderPassBuilder::new("ssao")
-            .read(depth)
-            .read_buffer(post_order)
-            .write_buffer(ssao_order)
-            .build();
-        graph.add_render_pass(
-            ssao_pass,
-            make_node_callback(
-                "ssao",
-                Arc::clone(&frame_resources),
-                pipeline_resources.clone(),
-                ssao_node,
-                move |ctx| {
-                    SsaoPass::new(
-                        ctx.device,
-                        ctx.queue,
-                        scaled_width,
-                        scaled_height,
-                        &ssao_settings,
-                    )
-                },
-            ),
-        );
-        post_order = ssao_order;
-    }
-
     if config.features.ssr {
         let mut ssr_settings = match config.quality.ssr {
             QualityTier::Low => SsrSettings::low(),

@@ -371,7 +371,11 @@ impl Node for OpaquePass {
         // Create fog bind group
         let fog_buffer = resources.get_buffer(resources::FOG);
         let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
-        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, fog_buffer);
+        let occlusion_view = resources.get_texture(resources::AO_TEXTURE);
+        let occlusion_view = occlusion_view
+            .as_deref()
+            .unwrap_or(&self.default_textures.white_view);
+        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, fog_buffer, occlusion_view);
 
         // Determine load operation for color target
         let color_load_op = if self.clear_color {

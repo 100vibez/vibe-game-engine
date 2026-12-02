@@ -18,7 +18,7 @@ fn off() -> RenderPipelineConfig {
 }
 
 fn corner_scene() -> TestScene {
-    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 8.0), Vec3::ZERO);
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 1.5, 2.0), Vec3::new(0.0, 0.0, -0.5));
     scene.cube(
         Vec3::new(0.0, 2.0, -1.5),
         Vec3::new(12.0, 4.0, 1.0),
@@ -36,8 +36,8 @@ fn ssao_darkens_corners_but_not_open_floor() {
         ..Default::default()
     });
     let with = require_gpu!(scene.shoot("ssao_on", &on, 1));
-    let corner = Vec3::new(0.0, 0.0, -0.9);
-    let open = Vec3::new(0.0, 0.0, 4.0);
+    let corner = Vec3::new(0.0, 0.0, -0.95);
+    let open = Vec3::new(0.0, 0.0, 0.3);
     let corner_drop = without.luma(corner) - with.luma(corner);
     let open_drop = without.luma(open) - with.luma(open);
     assert!(corner_drop > 0.03, "corner is not darker: {corner_drop}");
