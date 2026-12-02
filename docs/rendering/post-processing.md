@@ -1,445 +1,104 @@
-# Post-Processing Pipeline
+# Post-Processing
 
-Vibe Engine features a comprehensive post-processing pipeline that transforms raw HDR rendered output into the final displayed image. The pipeline includes ambient occlusion, bloom, tone mapping, anti-aliasing, and color correction.
+These effects are applied to the whole image. Each is off by default, except tone mapping.
 
-## Pipeline Overview
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::QualityTier;
 
-```
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                        Post-Processing Pipeline Flow                               │
-├───────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                   │
-│  HDR Scene    TAA       SSAO      Bloom      Tone Map    FXAA      Gamma   Final │
-│  ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ────────▶ ───────▶ │
-│                                                                                   │
-│  RGBA16F   Temporal   Depth     HDR Glow    LDR        Smooth    sRGB    Display│
-│  Buffer    Resolve    Buffer    Extract     Output     Edges     Output          │
-│                                                                                   │
-└───────────────────────────────────────────────────────────────────────────────────┘
+let mut config = RenderPipelineConfig::default();
+config.features.ssao = true;
+config.features.ssr = true;
+config.features.bloom = true;
+config.features.taa = true;
+config.quality.ssr = QualityTier::High;
+config.output.tonemapping = Tonemapping::ACES;
+config.output.exposure = 0.5;
 ```
 
-## HDR Rendering
+## SSAO
 
-All scene rendering happens in HDR (High Dynamic Range):
+Screen-space ambient occlusion darkens corners and crevices, where less light from the surroundings arrives. It runs before objects are shaded and dims only indirect light, so directly lit surfaces stay bright.
 
-| Buffer | Format | Purpose |
-|--------|--------|---------|
-| Color | RGBA16Float | HDR scene colors |
-| Depth | Depth32Float | Z-buffer for effects |
+| Tier | Samples | Radius |
+|---|---|---|
+| `Low` | 16 | 0.3 |
+| `Medium` | 32 | 0.5 |
+| `High`, `Ultra` | 64 | 0.75 |
 
-HDR allows:
-- Bright light sources exceeding 1.0
-- Accurate bloom from bright areas
-- Better color precision in dark areas
-- Proper exposure control
+## SSR
 
-## Screen-Space Ambient Occlusion (SSAO)
+Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, the reflection of the sky is replaced with it. Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
 
-SSAO adds soft contact shadows where surfaces meet, improving depth perception.
+| Tier | Steps | Resolution | Highest roughness |
+|---|---|---|---|
+| `Low` | 32 | Half | 0.3 |
+| `Medium` | 64 | Half | 0.5 |
+| `High` | 96 | Full | 0.6 |
+| `Ultra` | 128 | Full | 0.7 |
 
-### Algorithm
-
-1. Sample depth buffer in hemisphere around each pixel
-2. Compare depths to detect occlusion
-3. Accumulate occlusion factor
-4. Apply bilateral blur to reduce noise
-
-### Configuration
-
-```rust
-use vibe_renderer::SsaoSettings;
-
-let ssao = SsaoSettings {
-    enabled: true,
-    radius: 0.5,           // World-space radius
-    bias: 0.025,           // Depth bias
-    intensity: 1.0,        // Effect strength
-    sample_count: 32,      // Samples per pixel
-    blur_radius: 4,        // Blur kernel size
-};
-```
-
-### Quality Presets
-
-| Preset | Samples | Blur | Performance |
-|--------|---------|------|-------------|
-| Low | 16 | 2 | Fast |
-| Medium | 32 | 4 | Balanced |
-| High | 64 | 4 | Quality |
-
-### Shader Overview
-
-```wgsl
-@fragment
-fn ssao_main(in: VertexOutput) -> @location(0) f32 {
-    let origin = reconstruct_position(in.uv);
-    let normal = get_normal(in.uv);
-
-    var occlusion = 0.0;
-    for (var i = 0u; i < SAMPLE_COUNT; i++) {
-        let sample_pos = origin + get_hemisphere_sample(i, normal) * radius;
-        let sample_depth = project_and_sample_depth(sample_pos);
-
-        let range_check = smoothstep(0.0, 1.0, radius / abs(origin.z - sample_depth));
-        occlusion += select(0.0, 1.0, sample_depth >= sample_pos.z + bias) * range_check;
-    }
-
-    return 1.0 - (occlusion / f32(SAMPLE_COUNT)) * intensity;
-}
-```
+Only objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
 
 ## Bloom
 
-Bloom creates a glow effect around bright areas, simulating how bright lights appear to the human eye and camera sensors.
+Parts of the image brighter than 1.0 spread a soft glow over their surroundings. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
 
-### Multi-Pass Algorithm
+## Tone mapping and exposure
 
-Based on Call of Duty: Advanced Warfare (SIGGRAPH 2014):
+Tone mapping converts HDR colours to what a display can show. It always runs.
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           Bloom Pipeline                                     │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  HDR Input    Threshold    Downsample Chain    Upsample Chain    Combine   │
-│  ────────────▶──────────▶──────────────────▶──────────────────▶──────────▶│
-│                                                                             │
-│              Extract     Mip 0 → 1 → 2 → 3 → 4    4 → 3 → 2 → 1 → 0       │
-│              Bright      Progressive blur          Progressive blend        │
-│              Pixels      (13-tap Karis avg)        (9-tap tent filter)     │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+| Value | Curve |
+|---|---|
+| `Tonemapping::ACES` | Filmic, with strong contrast. The default |
+| `Tonemapping::Filmic` | The Uncharted 2 curve |
+| `Tonemapping::Reinhard` | Soft, with lower contrast |
+| `Tonemapping::None` | Cuts off everything above 1.0 |
+| `Tonemapping::AgX` | Not implemented yet; uses ACES |
 
-### Configuration
+`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. There is no automatic exposure.
 
-```rust
-use vibe_renderer::BloomSettings;
+## Anti-aliasing
 
-let bloom = BloomSettings {
+| | FXAA | TAA |
+|---|---|---|
+| Method | Blurs edges in the finished image | Combines several slightly shifted frames |
+| Thin lines and small details | Can break up | Smooth |
+| Moving camera | No side effects | Follows the motion |
+| Moving objects | No side effects | Can leave a trail |
+
+TAA knows how the camera moved, but not how objects moved. If both are enabled, TAA is used.
+
+## Fog
+
+Fog is part of the scene, not of the pipeline configuration. Add it to any entity:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::fog::{FogMode, FogSettings};
+
+let mut scene = SceneDocument::new("Fog");
+let fog = FogSettings {
     enabled: true,
-    threshold: 1.0,        // Brightness threshold
-    intensity: 0.5,        // Final blend strength
-    mip_levels: 5,         // Blur iterations
-    filter_radius: 0.005,  // Blur spread
-};
-```
-
-### Anti-Firefly (Karis Average)
-
-The downsample pass uses a weighted average to prevent bright pixels from causing flickering:
-
-```wgsl
-fn karis_average(color: vec3<f32>) -> f32 {
-    let luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    return 1.0 / (1.0 + luma);
-}
-
-// 13-tap downsample with Karis weighting
-fn downsample_13tap(uv: vec2<f32>) -> vec3<f32> {
-    // Sample pattern: 4 corner samples + 4 edge samples + 1 center
-    // Weight by inverse luminance to reduce fireflies
-    // ...
-}
-```
-
-## Tone Mapping
-
-Tone mapping compresses HDR values to displayable LDR range [0, 1].
-
-### Available Operators
-
-| Operator | Description | Best For |
-|----------|-------------|----------|
-| **ACES Filmic** | Industry standard, good contrast | General use (default) |
-| Reinhard | Simple, soft look | Soft lighting |
-| Reinhard Extended | With white point control | Outdoor scenes |
-| Uncharted 2 | Filmic, warm colors | Cinematic |
-| Linear | No mapping (debug) | HDR displays |
-
-### ACES Implementation
-
-```wgsl
-fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
-    let a = 2.51;
-    let b = 0.03;
-    let c = 2.43;
-    let d = 0.59;
-    let e = 0.14;
-    return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
-}
-```
-
-### Configuration
-
-```rust
-use vibe_renderer::{ToneMappingSettings, ToneMappingOperator};
-
-let tonemapping = ToneMappingSettings {
-    enabled: true,
-    operator: ToneMappingOperator::AcesFilmic,
-    exposure: 1.0,         // Pre-tonemap multiplier
-    gamma: 2.2,            // Output gamma correction
-    white_point: 4.0,      // For Reinhard Extended
-};
-```
-
-## Temporal Anti-Aliasing (TAA)
-
-TAA uses temporal accumulation across multiple frames to achieve high-quality anti-aliasing, especially effective for thin geometry and sub-pixel details. Vibe implements AAA-grade TAA based on techniques from Unreal Engine, RE Engine, and id Tech.
-
-### How It Works
-
-1. **Apply sub-pixel jitter** to projection matrix using Halton(2,3) sequence
-2. **Render current frame** with jittered camera (writes motion vectors, depth, normals)
-3. **Closest-depth velocity selection** - Use nearest depth in 2x2 for edge stability
-4. **Reproject history** using motion vectors
-5. **Disocclusion detection** - Check depth/normal changes between frames
-6. **YCoCg variance clipping** - Clamp history in perceptual color space
-7. **Adaptive blend** - Confidence-based feedback (5-95% history range)
-8. **Update moments** - Track E[Y], E[Y²] for temporal variance bounds
-
-### Architecture
-
-TAA is implemented as a **compute shader** for better performance and flexibility:
-
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│                         TAA Compute Pipeline                              │
-├──────────────────────────────────────────────────────────────────────────┤
-│                                                                          │
-│  Inputs (Group 0):              Outputs (Group 1):                       │
-│  ├─ curr_color_hdr              ├─ out_color_hdr (storage)               │
-│  ├─ curr_depth_lin              └─ out_moments (storage)                 │
-│  ├─ curr_normal                                                          │
-│  ├─ curr_motion                 Params (Group 2):                        │
-│  ├─ curr_reactive               └─ TaaParams uniform                     │
-│  ├─ hist_color_hdr                                                       │
-│  ├─ hist_depth_lin              Workgroups: 8x8                          │
-│  ├─ hist_normal                                                          │
-│  └─ hist_moments                                                         │
-│                                                                          │
-└──────────────────────────────────────────────────────────────────────────┘
-```
-
-### Configuration
-
-```rust
-use vibe_renderer::TaaSettings;
-
-// Balanced defaults
-let taa = TaaSettings::default();
-
-// Or customize
-let taa = TaaSettings {
-    enabled: true,
-    jitter_samples: 8,
-    // Adaptive feedback
-    feedback_min: 0.05,          // Low confidence → more current frame
-    feedback_max: 0.95,          // High confidence → more history
-    motion_sensitivity: 0.10,    // Velocity rejection strength
-    // Disocclusion
-    depth_reject_rel: 0.01,      // Relative depth threshold
-    normal_dot_min: 0.80,        // Normal similarity threshold
-    // Variance clipping
-    clip_k: 1.25,                // Neighborhood variance factor
-    clip_k_hist: 1.75,           // Temporal moments factor
-    luma_diff_scale: 2.0,        // Brightness sensitivity
+    mode: FogMode::ExponentialSquared,
+    color: [0.7, 0.8, 0.9],
+    density: 0.02,
+    height_falloff: 0.1, // thinner with height; 0 is the same everywhere
+    base_height: 0.0,
     ..Default::default()
 };
+scene.spawn("Fog").component("FogSettings", &fog).build();
 ```
 
-### Quality Presets
+`FogMode::Linear` uses `start` and `end` instead of `density`. Fog covers objects but not the sky, so choose a fog colour close to the horizon.
 
-| Preset | Feedback Range | Motion Sens | Clip K | Use Case |
-|--------|----------------|-------------|--------|----------|
-| `performance()` | 0.10-0.85 | 0.20 | 1.0 | Fast convergence |
-| `default()` | 0.05-0.95 | 0.10 | 1.25 | Balanced |
-| `quality()` | 0.03-0.97 | 0.05 | 1.5 | Maximum AA |
-| `anti_ghosting()` | 0.10-0.80 | 0.25 | 0.75 | Minimal ghosting |
+## Debug views
 
-### GPU Compatibility
+| `VIBE_DEBUG_MODE` | Shows |
+|---|---|
+| `depth` | Distance from the camera |
+| `hiz` | Depth pyramid used by SSR. Choose the level with `VIBE_DEBUG_HIZ_MIP` |
+| `overdraw` | How often each pixel is drawn. Hidden surfaces are not counted yet |
+| `shadow_cascades` | Which shadow cascade each pixel uses |
+| `shadow_atlas` | The directional shadow maps |
 
-TAA uses storage textures for compute output. Not all formats support storage binding:
-
-| Texture | Format | Storage? | Notes |
-|---------|--------|----------|-------|
-| Color | `Rgba16Float` | ✅ Yes | Guaranteed |
-| Moments | `Rgba16Float` | ✅ Yes | Uses .xy only |
-| Motion | `Rg16Float` | ❌ No | Render attachment only |
-| Depth | `R32Float` | ❌ No | Render attachment only |
-
-**Key Design Decision**: Motion vectors, depth, and normals are written by the GBuffer render pass (not compute), so they don't need storage binding support.
-
-### Memory Usage (1080p)
-
-| Buffer | Format | Size | Count |
-|--------|--------|------|-------|
-| Color History | Rgba16Float | 16 MB | 2 |
-| Depth History | R32Float | 8 MB | 2 |
-| Normal History | Rgba16Float | 16 MB | 2 |
-| Moments | Rgba16Float | 16 MB | 2 |
-| Motion | Rg16Float | 8 MB | 1 |
-| **Total** | | **~120 MB** | |
-
-### Pipeline Position
-
-TAA runs early in the post-processing chain, before bloom and tone mapping:
-
-```
-HDR Scene → TAA Resolve → Bloom → Tonemapping → FXAA → Output
-            (compute)
-```
-
-### Tuning Guide
-
-| Issue | Solution |
-|-------|----------|
-| **Ghosting** | Lower `feedback_max`, increase `motion_sensitivity`, lower `clip_k` |
-| **Flickering** | Increase `feedback_min`, increase `clip_k` |
-| **Edge trails** | Lower `depth_reject_rel`, lower `normal_dot_min` |
-| **Highlight smearing** | Increase `luma_diff_scale` |
-
----
-
-## Anti-Aliasing (FXAA)
-
-Fast Approximate Anti-Aliasing smooths jagged edges in screen space. Vibe uses a production-grade FXAA 3.x implementation based on Timothy Lottes' NVIDIA algorithm.
-
-### How It Works
-
-1. **Sample diagonal neighbors** (NW, NE, SW, SE) around each pixel
-2. **Compute luminance** for edge detection using Rec. 709 coefficients
-3. **Early exit** if local contrast is below threshold (no edge)
-4. **Calculate edge direction** from luma gradients perpendicular to the edge
-5. **Sample along edge** at two passes (inner 1/3, 2/3 and outer 0, 1)
-6. **Luma containment check** - if blended result exceeds local range, use inner sample only
-
-### Algorithm Details
-
-```wgsl
-// Edge direction from diagonal luma gradients
-var dir = vec2<f32>(
-    -((l_nw + l_ne) - (l_sw + l_se)),  // Horizontal gradient
-     ((l_nw + l_sw) - (l_ne + l_se))   // Vertical gradient
-);
-
-// Normalize direction with span clamping
-let dir_reduce = max(luma_sum * (0.25 * 0.5) * subpixel_quality, 1e-6);
-let rcp_dir_min = 1.0 / (min(abs(dir.x), abs(dir.y)) + dir_reduce);
-dir = clamp(dir * rcp_dir_min, vec2(-span_max), vec2(span_max)) * texel_size;
-
-// Two-pass sampling along edge
-let rgb_a = 0.5 * (sample(uv + dir * (1/3 - 0.5)) + sample(uv + dir * (2/3 - 0.5)));
-let rgb_b = rgb_a * 0.5 + 0.25 * (sample(uv + dir * -0.5) + sample(uv + dir * 0.5));
-
-// Luma containment: prevent over-blurring
-if (luma(rgb_b) < l_min) || (luma(rgb_b) > l_max) {
-    return rgb_a;  // Use inner sample only
-}
-return rgb_b;
-```
-
-### Quality Levels
-
-| Level | Edge Threshold | Span Max | Subpixel | Performance |
-|-------|---------------|----------|----------|-------------|
-| Low | 0.25 | 6 | 0.00 | Fastest |
-| Medium | 0.166 | 8 | 0.50 | Balanced |
-| High | 0.0833 | 10 | 0.75 | Quality |
-| Ultra | 0.0625 | 12 | 1.00 | Best |
-
-### Configuration
-
-```rust
-use vibe_renderer::{FxaaSettings, FxaaQuality};
-
-let fxaa = FxaaSettings {
-    enabled: true,
-    quality: FxaaQuality::High,
-    edge_threshold: 0.0833,      // Min edge contrast
-    edge_threshold_min: 0.0312,  // Absolute minimum
-    subpixel_quality: 0.75,      // Subpixel AA amount
-};
-```
-
-### When to Use FXAA vs TAA
-
-| Scenario | Recommendation |
-|----------|----------------|
-| Static scenes | TAA (better quality) |
-| Fast motion / action games | FXAA (no ghosting) |
-| Performance-critical | FXAA (cheaper) |
-| Thin geometry / wires | TAA (temporal accumulation) |
-| Both enabled | TAA first, FXAA as final cleanup |
-
-## Exposure Control
-
-Exposure multiplies HDR values before tone mapping:
-
-```wgsl
-fn apply_exposure(color: vec3<f32>, exposure: f32) -> vec3<f32> {
-    return color * exposure;
-}
-```
-
-### Auto-Exposure (Planned)
-
-Future: Automatic exposure based on scene luminance histogram.
-
-## Gamma Correction
-
-Final step converts linear colors to sRGB for display:
-
-```wgsl
-fn gamma_correct(color: vec3<f32>, gamma: f32) -> vec3<f32> {
-    return pow(color, vec3(1.0 / gamma));
-}
-```
-
-Standard gamma is 2.2 for most displays.
-
-## Full Pipeline Code
-
-```wgsl
-@fragment
-fn postprocess_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Sample HDR scene
-    var color = textureSample(hdr_texture, sampler, in.uv).rgb;
-
-    // Apply SSAO
-    let ao = textureSample(ssao_texture, sampler, in.uv).r;
-    color *= ao;
-
-    // Add bloom
-    let bloom = textureSample(bloom_texture, sampler, in.uv).rgb;
-    color += bloom * bloom_intensity;
-
-    // Exposure
-    color *= exposure;
-
-    // Tone mapping
-    color = aces_filmic(color);
-
-    // Gamma correction
-    color = pow(color, vec3(1.0 / gamma));
-
-    return vec4(color, 1.0);
-}
-```
-
-## Performance Tips
-
-1. **Disable unused effects** - Each pass has overhead
-2. **Lower SSAO samples** - Biggest performance impact
-3. **Reduce bloom mips** - 3-4 usually sufficient
-4. **Use FXAA Medium** - Best quality/performance ratio
-
-## Quality Presets
-
-| Preset | SSAO | Bloom | FXAA | Tone Mapping |
-|--------|------|-------|------|--------------|
-| Low | Off | 3 mips | Low | ACES |
-| Medium | 16 samples | 4 mips | Medium | ACES |
-| High | 32 samples | 5 mips | High | ACES |
-| Ultra | 64 samples | 6 mips | High | ACES |
+The same views are available as `config.debug.mode`. The other values of `DebugVisualization` are not implemented. The `depth`, `hiz` and shadow views are currently drawn upside down.

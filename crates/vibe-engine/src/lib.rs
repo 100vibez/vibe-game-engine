@@ -192,3 +192,22 @@ pub mod advanced {
 
 /// Version information for the entire engine.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Compiles the code samples of the rendering guide in `docs/rendering/`.
+#[cfg(doctest)]
+mod rendering_guide {
+    #[doc = include_str!("../../../docs/rendering/overview.md")]
+    mod overview {}
+    #[doc = include_str!("../../../docs/rendering/basics.md")]
+    mod basics {}
+    #[doc = include_str!("../../../docs/rendering/pbr-pipeline.md")]
+    mod pbr_pipeline {}
+    #[doc = include_str!("../../../docs/rendering/materials.md")]
+    mod materials {}
+    #[doc = include_str!("../../../docs/rendering/shadows.md")]
+    mod shadows {}
+    #[doc = include_str!("../../../docs/rendering/ibl.md")]
+    mod ibl {}
+    #[doc = include_str!("../../../docs/rendering/post-processing.md")]
+    mod post_processing {}
+}

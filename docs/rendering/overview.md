@@ -1,247 +1,130 @@
-# Rendering Engine Overview
+# Rendering Overview
 
-Vibe Engine features a modern, GPU-accelerated rendering pipeline built on WebGPU (via wgpu). The renderer is designed for physically-based rendering (PBR) with support for advanced lighting, shadows, and post-processing effects.
+Vibe draws scenes with a physically based forward renderer built on `wgpu`. A game chooses which effects to use through `RenderPipelineConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
 
-## Architecture
+This guide describes what the engine does today. For a list of every feature with the test that proves it, and for known gaps, see [`devlog/status/rendering.md`](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/status/rendering.md).
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           Vibe Rendering Pipeline                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐  │
-│  │   Shadow    │    │   Forward   │    │   Skybox    │    │    Post-    │  │
-│  │    Pass     │───▶│  PBR Pass   │───▶│    Pass     │───▶│  Processing │  │
-│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘  │
-│        │                  │                  │                  │          │
-│        ▼                  ▼                  ▼                  ▼          │
-│  ┌───────────┐      ┌───────────┐      ┌───────────┐      ┌───────────┐   │
-│  │  Depth    │      │    HDR    │      │  Cube Map │      │   Final   │   │
-│  │  Buffer   │      │  Buffer   │      │  Sampling │      │  Output   │   │
-│  └───────────┘      └───────────┘      └───────────┘      └───────────┘   │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+## A first scene
 
-## Core Components
-
-### 1. Render Context
-
-The `RenderContext` manages the WebGPU device, queue, and surface configuration:
-
-```rust
-use vibe_renderer::RenderContext;
-
-// Created automatically by the engine
-let context = RenderContext::new(&window).await?;
-```
-
-### 2. Pipeline System
-
-Vibe uses specialized pipelines for different rendering tasks:
-
-| Pipeline | Purpose | Shader |
-|----------|---------|--------|
-| **PBR Forward** | Main lighting with Cook-Torrance BRDF | `pbr_forward.wgsl` |
-| **Shadow** | Depth-only rendering for shadow maps | `shadow.wgsl` |
-| **Skybox** | Environment background rendering | `skybox.wgsl` |
-| **Unlit** | Simple color rendering (debug, UI) | `unlit.wgsl` |
-| **Post-Process** | HDR processing, bloom, tone mapping | `tonemapping.wgsl` |
-
-### 3. Bind Group Layout
-
-The renderer uses 6 bind groups for efficient resource binding:
-
-| Group | Contents | Update Frequency |
-|-------|----------|------------------|
-| 0 | Camera uniforms | Per-frame |
-| 1 | Lighting uniforms | Per-frame |
-| 2 | Model/Material uniforms | Per-object |
-| 3 | Shadow data + texture | Per-frame |
-| 4 | Material textures | Per-material |
-| 5 | IBL textures (BRDF, Irradiance, Prefilter) | Per-scene |
-
-## Rendering Features
-
-### Physically-Based Rendering (PBR)
-
-- **Cook-Torrance BRDF** with GGX/Trowbridge-Reitz distribution
-- **Metallic-Roughness workflow** (glTF 2.0 compatible)
-- **Energy conservation** via Fresnel-Schlick approximation
-- **HDR rendering** with 32-bit float render targets
-
-### Lighting System
-
-- **Directional lights** (up to 4) - Sun, moon, global illumination
-- **Point lights** (up to 64) - Local light sources with attenuation
-- **Spot lights** (up to 32) - Focused beams with cone falloff
-- **Ambient light** - Global fill lighting
-- **Image-Based Lighting (IBL)** - Environment reflections and diffuse
-
-### Shadow System
-
-- **Shadow mapping** with configurable resolution (default 2048x2048)
-- **PCF filtering** with 4 quality levels (Hard, Low, Medium, High)
-- **Cascaded Shadow Maps** for large outdoor scenes
-- **Configurable bias** to eliminate shadow acne
-
-### Post-Processing Stack
-
-1. **SSAO** - Screen-space ambient occlusion
-2. **Bloom** - HDR glow effect with progressive blur
-3. **Tone Mapping** - 5 operators (ACES, Reinhard, Uncharted 2, etc.)
-4. **FXAA** - Fast approximate anti-aliasing
-5. **Gamma Correction** - sRGB output conversion
-
-### Material System
-
-- **Base color** (albedo) with texture support
-- **Metallic-Roughness** maps (glTF convention)
-- **Normal maps** with tangent-space support
-- **Emissive** maps for self-illumination
-- **Ambient occlusion** maps
-- **Alpha cutoff** for transparency/foliage
-
-## GPU Compute Features
-
-IBL texture generation runs entirely on GPU compute shaders:
-
-- **BRDF LUT** - 256x256, 1024 samples/pixel
-- **Irradiance Map** - 32x32 per face, 256 samples/pixel
-- **Prefilter Map** - 128x128 base, 5 mip levels, 256-512 samples/pixel
-
-This enables sub-second startup times compared to CPU-based generation.
-
-## Quality Presets
-
-```rust
-use vibe_renderer::QualityPreset;
-
-// Available presets
-QualityPreset::Low      // Mobile, integrated GPUs
-QualityPreset::Medium   // Mid-range hardware
-QualityPreset::High     // Desktop GPUs
-QualityPreset::Ultra    // High-end hardware
-```
-
-Each preset adjusts:
-- Shadow map resolution and PCF quality
-- SSAO sample count and radius
-- Bloom mip levels
-- Anti-aliasing method
-
-## Shader Architecture
-
-All shaders are written in **WGSL** (WebGPU Shading Language):
-
-```
-crates/vibe-renderer/src/shaders/
-├── pbr_forward.wgsl      # Main PBR lighting (~1000 lines)
-├── shadow.wgsl           # Depth-only rendering
-├── skybox.wgsl           # Cube map sampling
-├── bloom.wgsl            # HDR bloom extraction
-├── tonemapping.wgsl      # Tone mapping operators
-├── ssao.wgsl             # Ambient occlusion
-├── ssao_blur.wgsl        # AO bilateral blur
-├── fxaa.wgsl             # Anti-aliasing
-├── unlit.wgsl            # Simple color
-└── textured.wgsl         # Basic texturing
-```
-
-## GPU Compatibility
-
-Vibe is designed to run on a wide range of GPUs by carefully selecting texture formats and avoiding features that lack universal support.
-
-### Texture Format Selection
-
-WebGPU doesn't guarantee all texture formats support all usage flags. In particular, **storage texture** support varies significantly.
-
-**Guaranteed Storage Formats** (safe for compute shader output):
-- `Rgba8Unorm`, `Rgba8Snorm`, `Rgba8Uint`, `Rgba8Sint`
-- `Rgba16Uint`, `Rgba16Sint`, `Rgba16Float` ✅
-- `R32Uint`, `R32Sint`, `R32Float` ✅
-- `Rg32Uint`, `Rg32Sint`, `Rg32Float` ✅
-- `Rgba32Uint`, `Rgba32Sint`, `Rgba32Float` ✅
-
-**NOT Guaranteed for Storage**:
-- `Rg16Float` ❌ (works as render attachment, not storage)
-- `Rg8Unorm` ❌
-- Most other 2-channel or 1-channel formats
-
-### Our Design Decisions
-
-| Use Case | Format | Why |
-|----------|--------|-----|
-| HDR Color (storage) | `Rgba16Float` | Guaranteed storage support |
-| TAA Moments (storage) | `Rgba16Float` | Stores E[Y], E[Y²] in .xy; guaranteed |
-| Motion Vectors | `Rg16Float` | Render attachment only, not storage |
-| Linear Depth | `R32Float` | Render attachment only, not storage |
-| Normal Buffer | `Rgba16Float` | Render attachment; storage not needed |
-
-**Key Insight**: When data is written by a render pass (GBuffer), storage support isn't needed. Only compute shader outputs require storage-compatible formats.
-
-### Runtime Format Detection
-
-```rust
-use vibe_renderer::texture_formats;
-
-// Check if a format supports storage write on this device
-if texture_formats::supports_storage_write(&device, wgpu::TextureFormat::Rg16Float) {
-    // Use optimal format
-} else {
-    // Fall back to Rgba16Float
-}
-```
-
-### Platform Notes
-
-| Platform | Notes |
-|----------|-------|
-| macOS/Metal | Generally good format support |
-| Windows/D3D12 | Wide format support |
-| Windows/Vulkan | Good support, varies by driver |
-| Linux/Vulkan | Good support, varies by driver |
-| WebGPU (browser) | Most restrictive; stick to guaranteed formats |
-| Mobile | Often limited; prefer guaranteed formats |
-
-## Performance Considerations
-
-### GPU Memory
-
-| Resource | Size | Format |
-|----------|------|--------|
-| HDR Render Target | Screen × 8 bytes | RGBA16Float |
-| Depth Buffer | Screen × 4 bytes | Depth32Float |
-| Shadow Map | 2048² × 4 bytes = 16MB | Depth32Float |
-| BRDF LUT | 256² × 4 bytes = 256KB | RG16Float |
-| Irradiance Map | 32² × 6 × 8 bytes = 48KB | RGBA16Float |
-| Prefilter Map | ~1.3MB (with mips) | RGBA16Float |
-| TAA Buffers (1080p) | ~122 MB | See TAA section |
-
-### Draw Call Optimization
-
-- Materials are batched by pipeline state
-- Textures are bound per-material, not per-object
-- Uniform buffers use dynamic offsets for instancing
-
-## Integration Example
-
-```rust
+```rust,no_run
 use vibe_engine::prelude::*;
 
 fn main() {
+    let mut scene = SceneDocument::new("First scene");
+
+    scene
+        .spawn_camera()
+        .position(0.0, 3.0, 8.0)
+        .looking_at(Vec3::ZERO)
+        .build();
+
+    let sun = DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3), Vec3::ONE)
+        .with_intensity(2.0)
+        .with_shadows(true);
+    scene
+        .spawn("Sun")
+        .component("DirectionalLight", &sun)
+        .build();
+
+    scene
+        .spawn_plane()
+        .scale(20.0, 1.0, 20.0)
+        .material(Material::from_rgb(0.5, 0.5, 0.5))
+        .build();
+    scene
+        .spawn_cube()
+        .position(0.0, 0.5, 0.0)
+        .material(Material::red())
+        .build();
+
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
+    config.features.fxaa = true;
+
     Game::new()
-        .title("My Game")
-        .window_size(1920, 1080)
-        .with_quality(QualityPreset::High)
+        .title("First scene")
+        .scene_document(scene)
+        .render_pipeline_config(config)
         .run();
 }
 ```
 
-## Further Reading
+## Choosing effects
 
-- [PBR Pipeline](pbr-pipeline.md) - Detailed PBR implementation
-- [Image-Based Lighting](ibl.md) - IBL system documentation
-- [Post-Processing](post-processing.md) - Post-processing effects
-- [Shadows](shadows.md) - Shadow mapping system
-- [Materials](materials.md) - Material system reference
+Every effect is off by default. Turn on what the game needs in `config.features`:
+
+| Field | Effect |
+|---|---|
+| `shadows` | Shadow maps for lights that cast shadows |
+| `contact_shadows` | Short shadows where objects touch. Needs `shadows` |
+| `ssao` | Darkens corners and crevices |
+| `ssr` | Reflects objects that are visible on screen |
+| `bloom` | Glow around very bright areas |
+| `taa` | Temporal anti-aliasing |
+| `fxaa` | Fast anti-aliasing. Ignored when `taa` is on |
+
+`gpu_culling` exists but has no effect yet.
+
+Some effects have a quality tier (`Low`, `Medium`, `High` or `Ultra`) in `config.quality`:
+
+| Field | Default | Changes |
+|---|---|---|
+| `shadows` | `High` | Shadow map size, number of cascades, distance and softness |
+| `ssao` | `Medium` | Number of samples and radius |
+| `ssr` | `Medium` | Number of steps, resolution, and how rough a reflective surface can be |
+
+`quality.post_process` exists but has no effect yet.
+
+`config.output` controls the final image:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `scale` | `1.0` | Size of the rendered image relative to the window |
+| `tonemapping` | `Tonemapping::ACES` | Curve that converts HDR colours for the display |
+| `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
+
+`output.hdr`, `output.target_format`, `temporal` and the `Deferred` and `Hybrid` templates are accepted but have no effect yet.
+
+## Changing settings while the game runs
+
+The configuration is a resource. Systems can change it, and the next frame uses the new values:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn brighten(keyboard: Res<Keyboard>, mut config: ResMut<RenderPipelineConfigResource>) {
+    if keyboard.just_pressed(KeyCode::E) {
+        let mut new_config = config.config().clone();
+        new_config.output.exposure += 0.5;
+        config.set(new_config);
+    }
+}
+```
+
+Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the passes, which can cause a visible pause.
+
+## Order of passes
+
+1. Shadow maps: directional light cascades, then point and spot lights
+2. Depth. If SSAO or SSR is on, this pass also stores normals, roughness and reflectance
+3. Motion vectors, if TAA is on
+4. Depth pyramid, if SSR, SSAO or contact shadows need it
+5. SSAO
+6. Sky
+7. Opaque objects
+8. Transparent objects, from back to front
+9. SSR
+10. Bloom
+11. Tone mapping
+12. FXAA or TAA
+
+Passes 6 to 10 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
+
+## Further reading
+
+- [Rendering Basics](basics.md): cameras, meshes and the transform hierarchy
+- [PBR Pipeline](pbr-pipeline.md): lights and how surfaces are shaded
+- [Materials](materials.md): surface properties and textures
+- [Shadows](shadows.md): shadow maps and contact shadows
+- [Image-Based Lighting](ibl.md): light from the sky
+- [Post-Processing](post-processing.md): SSAO, SSR, bloom, tone mapping, anti-aliasing and fog

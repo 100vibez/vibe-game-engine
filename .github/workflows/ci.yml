@@ -79,6 +79,10 @@ jobs:
           VIBE_REQUIRE_GPU: "1"
         run: cargo nextest run --all-features
 
+      # nextest does not run doctests. These compile the samples in docs/rendering/.
+      - name: cargo test --doc (rendering guide)
+        run: cargo test --doc -p vibe-engine --all-features
+
   doc:
     name: Docs (rustdoc warnings = errors)
     runs-on: ubuntu-latest
