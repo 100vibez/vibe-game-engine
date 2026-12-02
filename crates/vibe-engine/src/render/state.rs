@@ -23,6 +23,7 @@ use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
 
 use super::mesh_cache::MeshCache;
+use super::texture_upload::create_mipmapped_texture;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -279,52 +280,14 @@ impl RenderState {
             }
         };
 
-        // Create GPU texture
-        let format = if is_srgb {
-            wgpu::TextureFormat::Rgba8UnormSrgb
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
-        };
-
-        let gpu_texture = self
-            .context
-            .device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some(path),
-                size: wgpu::Extent3d {
-                    width: texture_data.width(),
-                    height: texture_data.height(),
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-
-        // Upload texture data
-        self.context.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &gpu_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
+        let gpu_texture = create_mipmapped_texture(
+            &self.context.device,
+            &self.context.queue,
+            path,
+            (texture_data.width(), texture_data.height()),
             texture_data.data(),
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(4 * texture_data.width()),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: texture_data.width(),
-                height: texture_data.height(),
-                depth_or_array_layers: 1,
-            },
+            is_srgb,
         );
-
         let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
         log::info!(
             "Loaded texture '{}' ({}x{})",

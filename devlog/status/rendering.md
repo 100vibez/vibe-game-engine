@@ -32,7 +32,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Sky background | Built-in gradient with adjustable brightness | `lighting::sky_intensity_changes_the_background` |
 | Fog | Linear, exponential, exponential squared, height falloff | `lighting::fog_hides_distant_objects` (height falloff is not tested) |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
-| Base colour, metallic-roughness, normal, emissive and occlusion textures | No mipmaps | `materials::*_texture_is_applied`, `materials::normal_map_…` |
+| Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
 | Alpha cutoff | | `materials::alpha_cutoff_cuts_holes` |
 | Transparency | Sorted by object centre | `materials::transparent_material_…` |
 | Directional shadows | 1 to 4 cascades, one light | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
@@ -54,12 +54,10 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Wrong result**
 
-- Normal maps read green as pointing down, while glTF and files named `NormalGL` use up. Bumps in those are lit from the wrong side.
 - The depth, HiZ and shadow debug views are upside down. The overdraw view does not count hidden surfaces. The test only checks that each view shows something.
 - Medium rough surfaces reflect a sky that is slightly too blurry, because the shader assumes one mip level too many (#39).
 - Directional shadow edges can shimmer while the camera moves (#41).
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
-- Textures have no mipmaps and can shimmer in the distance.
 - Materials with an alpha cutoff cast solid shadows.
 
 **Settings without effect**

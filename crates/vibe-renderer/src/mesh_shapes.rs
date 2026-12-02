@@ -88,7 +88,8 @@ fn revolve(outline: &[OutlinePoint]) -> MeshData {
                     point.normal[0] * sin,
                 ],
                 uv: [u, row as f32 / (outline.len() - 1) as f32],
-                tangent: [-sin, 0.0, cos, 1.0],
+                // The bitangent points to the top of the image, against V.
+                tangent: [-sin, 0.0, cos, -1.0],
             });
         }
     }
@@ -129,6 +130,41 @@ mod tests {
         assert_faces_outward(&MeshData::cylinder(0.5, 2.0));
         assert_faces_outward(&MeshData::capsule(0.5, 2.0));
         assert_faces_outward(&MeshData::sphere(16, 12));
+    }
+
+    // REQ-RND-004
+    #[test]
+    fn tangents_match_the_texture_coordinates() {
+        let meshes = [
+            ("cube", MeshData::cube()),
+            ("plane", MeshData::plane()),
+            ("sphere", MeshData::sphere(32, 16)),
+            ("cylinder", MeshData::cylinder(0.5, 2.0)),
+            ("capsule", MeshData::capsule(0.5, 2.0)),
+        ];
+        for (name, mesh) in meshes {
+            for triangle in mesh.indices.chunks(3) {
+                let [a, b, c] = [0, 1, 2].map(|i| &mesh.vertices[triangle[i] as usize]);
+                let [pa, pb, pc] = [a, b, c].map(|v| Vec3::from(v.position));
+                let [ta, tb, tc] = [a, b, c].map(|v| glam::Vec2::from(v.uv));
+                let (e1, e2, t1, t2) = (pb - pa, pc - pa, tb - ta, tc - ta);
+                let area = t1.x * t2.y - t2.x * t1.y;
+                // Triangles at the poles have no size, or no texture area.
+                if area.abs() < 1e-8 || e1.cross(e2).length() < 1e-8 {
+                    continue;
+                }
+                let along_u = (e1 * t2.y - e2 * t1.y) / area;
+                let along_v = (e2 * t1.x - e1 * t2.x) / area;
+                let tangent = Vec3::new(b.tangent[0], b.tangent[1], b.tangent[2]);
+                let bitangent = Vec3::from(b.normal).cross(tangent) * b.tangent[3];
+                assert!(tangent.dot(along_u) > 0.0, "{name}: tangent is not along U");
+                // As in glTF, the bitangent points to the top of the image.
+                assert!(
+                    bitangent.dot(along_v) < 0.0,
+                    "{name}: bitangent points down the image"
+                );
+            }
+        }
     }
 
     #[test]

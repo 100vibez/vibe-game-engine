@@ -12,6 +12,7 @@ mod mesh_cache;
 mod overlay;
 mod setup;
 mod state;
+mod texture_upload;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use capture::RenderCaptureRequest;

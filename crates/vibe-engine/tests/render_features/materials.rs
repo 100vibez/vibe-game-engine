@@ -3,6 +3,7 @@
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{Material, RenderPipelineConfig};
+use vibe_engine::scene::SceneBuilderExt;
 
 /// Renders one cube that fills the middle of the screen with the material.
 fn shoot(name: &str, material: Material) -> Option<Shot> {
@@ -191,4 +192,71 @@ fn transparent_material_shows_what_is_behind() {
         glass.y > opaque.y + 0.2,
         "nothing shows through: {opaque} vs {glass}"
     );
+}
+
+// REQ-RND-004
+#[test]
+fn normal_maps_follow_the_gltf_convention() {
+    // Green above the middle tilts the surface towards the top of the image.
+    // On the plane that is -Z, as V grows towards +Z.
+    let path = split_texture("normal_up", [128, 230, 180, 255], [128, 230, 180, 255]);
+    let shoot = |name: &str, direction: Vec3| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 6.0, 1.0), Vec3::ZERO);
+        let light = vibe_engine::renderer::DirectionalLight::new(direction, Vec3::ONE);
+        scene.sun(light.with_intensity(4.0));
+        scene
+            .doc
+            .spawn_plane()
+            .scale(6.0, 1.0, 6.0)
+            .material(matte(0.5, 0.5, 0.5).with_normal_texture(path.clone()))
+            .build();
+        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    };
+    let from_top = require_gpu!(shoot("normal_from_top", Vec3::new(0.0, -0.5, 1.0)));
+    let from_bottom = require_gpu!(shoot("normal_from_bottom", Vec3::new(0.0, -0.5, -1.0)));
+    let (top, bottom) = (from_top.luma(Vec3::ZERO), from_bottom.luma(Vec3::ZERO));
+    assert!(
+        top > bottom + 0.1,
+        "lit from the top {top}, bottom {bottom}"
+    );
+}
+
+// REQ-RND-005
+#[test]
+fn detailed_textures_do_not_shimmer_in_the_distance() {
+    // A fine black and white pattern. Far away it should blend to an even grey.
+    let image = image::RgbaImage::from_fn(256, 256, |x, y| {
+        let value = if (x + y) % 2 == 0 { 255 } else { 0 };
+        image::Rgba([value, value, value, 255])
+    });
+    let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("checker.png");
+    image.save(&path).expect("save texture");
+    let pattern = Material {
+        emissive: Vec3::ONE,
+        ..matte(0.0, 0.0, 0.0)
+    }
+    .with_emissive_texture(path.to_string_lossy());
+
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.3, 30.0), Vec3::ZERO);
+    scene.cube(Vec3::ZERO, Vec3::splat(8.0), pattern);
+    let shot = require_gpu!(scene.shoot("mipmaps", &RenderPipelineConfig::default(), 1));
+    let (x, y) = shot.pixel(Vec3::new(0.0, 0.0, 4.0));
+    let values: Vec<_> = (0..40)
+        .flat_map(|i| (0..40).map(move |j| (i, j)))
+        .map(|(i, j)| shot.image.get_pixel(x - 20 + i, y - 20 + j).0[1])
+        .collect();
+    let (min, max) = (values.iter().min(), values.iter().max());
+    let spread = max.expect("pixels") - min.expect("pixels");
+    assert!(
+        spread < 12,
+        "the pattern flickers between {min:?} and {max:?}"
+    );
+
+    // Averaging has to happen in linear light: half of it, not half of the code.
+    let mut plain = TestScene::new(Vec3::new(0.0, 0.3, 30.0), Vec3::ZERO);
+    plain.cube(Vec3::ZERO, Vec3::splat(8.0), glowing(Vec3::splat(0.5), 1.0));
+    let even = require_gpu!(plain.shoot("mipmaps_even", &RenderPipelineConfig::default(), 1));
+    let point = Vec3::new(0.0, 0.0, 4.0);
+    let error = (shot.luma(point) - even.luma(point)).abs();
+    assert!(error < 0.02, "average brightness is off by {error}");
 }

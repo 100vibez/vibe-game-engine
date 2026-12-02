@@ -159,7 +159,8 @@ fn tangents(positions: &[Vec3], normals: &[Vec3], uvs: &[Vec2], indices: &[u32])
             let tangent = (along_u[i] - normal * normal.dot(along_u[i]))
                 .try_normalize()
                 .unwrap_or_else(|| normal.any_orthonormal_vector());
-            let handedness = if normal.cross(tangent).dot(along_v[i]) < 0.0 {
+            // As in glTF, the bitangent points to the top of the image, against V.
+            let handedness = if normal.cross(tangent).dot(along_v[i]) > 0.0 {
                 -1.0
             } else {
                 1.0
