@@ -8,6 +8,7 @@ mod capture;
 mod config;
 mod extraction;
 mod headless;
+mod mesh_cache;
 mod overlay;
 mod setup;
 mod state;

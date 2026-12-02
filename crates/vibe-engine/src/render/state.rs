@@ -14,41 +14,13 @@ use vibe_renderer::{
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, GpuMesh, HdrRenderTarget, IblManager, Material, MeshData, MeshSource,
-    PipelineBuilder, PipelineResources, PrimitiveType, QualityTier, RenderContext,
-    RenderPipelineConfig, RenderWorldData,
+    ForwardPlusBuilder, HdrRenderTarget, IblManager, Material, PipelineBuilder, PipelineResources,
+    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
 
-/// Holds primitive GPU meshes (cube, sphere, plane).
-pub struct PrimitiveMeshes {
-    pub cube: GpuMesh,
-    pub sphere: GpuMesh,
-    pub plane: GpuMesh,
-}
-
-impl PrimitiveMeshes {
-    /// Creates primitive meshes on the GPU.
-    pub fn new(device: &wgpu::Device) -> Self {
-        Self {
-            cube: GpuMesh::from_mesh_data(device, &MeshData::cube()),
-            sphere: GpuMesh::from_mesh_data(device, &MeshData::sphere_default()),
-            plane: GpuMesh::from_mesh_data(device, &MeshData::plane()),
-        }
-    }
-
-    /// Gets the GPU mesh for a given primitive type.
-    pub fn get(&self, primitive: &PrimitiveType) -> Option<&GpuMesh> {
-        match primitive {
-            PrimitiveType::Cube => Some(&self.cube),
-            PrimitiveType::Plane => Some(&self.plane),
-            PrimitiveType::Sphere { .. } => Some(&self.sphere),
-            PrimitiveType::Capsule { .. } => None, // Not yet supported
-            PrimitiveType::Cylinder { .. } => None, // Not yet supported
-        }
-    }
-}
+use super::mesh_cache::MeshCache;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -95,8 +67,8 @@ pub struct RenderState {
     /// HDR render target for post-processing.
     pub hdr_target: HdrRenderTarget,
 
-    /// Cached primitive meshes (cube, sphere, plane).
-    pub primitive_meshes: PrimitiveMeshes,
+    /// Meshes of primitives and imported models.
+    mesh_cache: MeshCache,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -186,9 +158,6 @@ impl RenderState {
         // Create HDR render target
         let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
 
-        // Create primitive meshes
-        let primitive_meshes = PrimitiveMeshes::new(&context.device);
-
         // Create default textures
         let default_textures = DefaultTextures::new(&context.device, &context.queue);
 
@@ -214,7 +183,7 @@ impl RenderState {
             depth_texture,
             depth_view,
             hdr_target,
-            primitive_meshes,
+            mesh_cache: MeshCache::default(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -286,14 +255,6 @@ impl RenderState {
     /// Returns the aspect ratio.
     pub fn aspect_ratio(&self) -> f32 {
         self.context.surface_config.width as f32 / self.context.surface_config.height as f32
-    }
-
-    /// Gets the GPU mesh for a given mesh source.
-    pub fn get_mesh_for_source(&self, source: &MeshSource) -> Option<&GpuMesh> {
-        match source {
-            MeshSource::Primitive(prim) => self.primitive_meshes.get(prim),
-            MeshSource::Asset(_) => None, // Not yet supported
-        }
     }
 
     /// Loads a texture from a file path and caches it.
@@ -577,22 +538,17 @@ impl RenderState {
         // Create draw calls for each entity with a valid mesh
         let mut draw_calls = Vec::new();
         for entity in &scene_data.entities {
-            // Look up the mesh for this entity and clone the data we need
-            // (clone Arcs before mutable borrow for material bind group)
-            let mesh_data = self.get_mesh_for_source(&entity.mesh_source).map(|m| {
-                (
-                    Arc::clone(&m.vertex_buffer),
-                    Arc::clone(&m.index_buffer),
-                    m.num_indices,
-                )
-            });
-
-            let Some((vertex_buffer, index_buffer, index_count)) = mesh_data else {
+            let Some(mesh) = self
+                .mesh_cache
+                .get(&self.context.device, &entity.mesh_source)
+            else {
                 continue;
             };
+            let (vertex_buffer, index_buffer, index_count) =
+                (mesh.vertex_buffer, mesh.index_buffer, mesh.num_indices);
 
             // Create model uniform for this entity
-            let model = entity.transform.to_matrix();
+            let model = entity.transform;
             let base_color = Vec4::new(
                 entity.material.base_color.x,
                 entity.material.base_color.y,

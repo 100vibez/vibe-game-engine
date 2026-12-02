@@ -7,7 +7,7 @@
       "name": "MainCamera",
       "transform": {
         "position": [0.0, 3.0, 6.0],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "rotation": [-0.229753, 0.0, 0.0, 0.973249],
         "scale": [1.0, 1.0, 1.0]
       },
       "components": {

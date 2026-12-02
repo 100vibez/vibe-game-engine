@@ -59,6 +59,7 @@ pub mod post_process;
 
 pub mod material;
 pub mod mesh;
+mod mesh_shapes;
 pub mod settings;
 pub mod shader;
 pub mod shadow;
