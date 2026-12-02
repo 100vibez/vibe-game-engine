@@ -188,12 +188,12 @@ Automated checks:
 | API docs (`cargo doc` with warnings denied) | Enforced in CI |
 | Security and licences (`cargo audit`, `cargo deny check`) | Enforced in CI |
 | AI review | **To add**; see section 7 |
-| Doctests (`cargo test --doc`) | **To add**: nextest does not run doctests |
-| Requirements index valid and up to date | **To add** |
-| Book builds (`mdbook build docs`) | **To add** |
-| Pull request title matches `type(scope): description` | **To add** |
-| No AI attribution in commit messages | **To add** |
-| Description references a requirement or states an exemption | **To add** |
+| Doctests (`cargo test --doc`) | Enforced in CI |
+| Requirements index valid and up to date | Enforced in CI |
+| Book builds (`mdbook build docs`) | Enforced in CI |
+| Pull request title matches `type(scope): description` | Enforced in CI |
+| No AI attribution in commit messages | Enforced in CI |
+| Description references a requirement or states an exemption | Enforced in CI |
 | 2D physics backend builds and tests (REQ-PHYS-007) | **To add** |
 
 Manual checks:
@@ -262,13 +262,13 @@ As of 2026-12-03:
 
 | Mechanism | State |
 |---|---|
-| CI on pull requests | Runs. Five jobs: format, lint, tests, docs, security. |
+| CI on pull requests | Runs: format, lint, tests, doctests, API docs, security, requirements and book, pull request metadata. |
 | Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
-| Required status checks | **On.** The five CI jobs must pass before merging. |
+| Required status checks | **On.** The CI jobs above must pass before merging. |
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
-| CI on pushes to `develop` | **Does not run.** The workflow triggers on pushes to `main` only. |
-| Pull request template | **None.** |
+| CI on pushes to `develop` | Runs. |
+| Pull request template | In place, with the G4 and G5 checklists. |
 | AI review | **Not set up.** |
 | Nightly workflow | Runs. Results are not connected to any gate. |
 
@@ -294,11 +294,11 @@ In order of value for effort. Each item is small enough for one pull request.
 | # | Item | Gate | What it does |
 |---|---|---|---|
 | 1 | Branch protection on `develop` | G5 | **Done.** Requires the CI jobs and a pull request; blocks direct pushes. |
-| 2 | Run CI on pushes to `develop` | G6 | Makes "CI on the head of `develop` is green" checkable. |
-| 3 | Requirements job in CI | G2, G5 | `scripts/requirements_index.py --check` and `mdbook build docs`. |
-| 4 | Pull request template | G4 | The G4 and G5 manual checklists, a "Requirements" field, a "Scope" field. |
-| 5 | Pull request metadata check | G5 | Title format; a `REQ-…` identifier or an explicit exemption in the description; no AI attribution in commit messages. |
-| 6 | Doctest job | G5 | `cargo test --doc --all-features`. |
+| 2 | Run CI on pushes to `develop` | G6 | **Done.** Makes "CI on the head of `develop` is green" checkable. |
+| 3 | Requirements job in CI | G2, G5 | **Done.** `scripts/requirements_index.py --check` and `mdbook build docs`. |
+| 4 | Pull request template | G4 | **Done.** The G4 and G5 manual checklists, a "Requirements" field, a "Scope" field. |
+| 5 | Pull request metadata check | G5 | **Done.** Title format; a `REQ-…` identifier or an explicit exemption in the description; no AI attribution in commit messages. |
+| 6 | Doctest job | G5 | **Done.** `cargo test --doc --all-features`. |
 | 7 | AI review on pull requests | G5 | A workflow reviews each pull request on open and on every push, and posts its findings as comments on the changed lines. |
 | 8 | 2D physics job | G5 | Implements REQ-PHYS-007. |
 | 9 | Requirement status checks | G6 | Script mode that fails when a requirement is `Verified` but no test names its identifier. |
