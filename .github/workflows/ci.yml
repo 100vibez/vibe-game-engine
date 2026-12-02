@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ["main"]
+    branches: ["develop", "main"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -78,6 +78,27 @@ jobs:
         env:
           VIBE_REQUIRE_GPU: "1"
         run: cargo nextest run --all-features
+
+  doctest:
+    name: Doctests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # nextest does not run doctests
+      - name: cargo test --doc
+        run: cargo test --doc --workspace --all-features
 
   doc:
     name: Docs (rustdoc warnings = errors)
