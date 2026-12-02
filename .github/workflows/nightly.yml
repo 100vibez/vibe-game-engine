@@ -17,6 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev
+
       - name: Install Rust (nightly) + miri
         uses: dtolnay/rust-toolchain@nightly
         with:
@@ -25,14 +30,21 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
+      # Limited to the crates whose tests are pure logic. The rest touch the
+      # file system or the GPU, which Miri cannot run.
       - name: cargo miri test
-        run: cargo +nightly miri test
+        run: cargo +nightly miri test -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
 
   udeps:
     name: Unused deps (cargo-udeps)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev
 
       - name: Install Rust (nightly)
         uses: dtolnay/rust-toolchain@nightly
