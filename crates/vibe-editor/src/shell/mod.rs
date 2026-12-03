@@ -6,6 +6,8 @@
 //! [`crate::window`].
 
 mod assets;
+mod console;
+mod console_log;
 mod fonts;
 mod hierarchy;
 mod inspector;
@@ -15,13 +17,11 @@ mod panes;
 
 use egui_tiles::Tree;
 
-use crate::session::{EditorSession, Notice};
+use crate::session::EditorSession;
 
+pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
 pub use fonts::install_fonts;
 pub use layout::Pane;
-
-/// The most console lines the shell keeps.
-const MAX_CONSOLE_LINES: usize = 1000;
 
 /// What the viewport pane needs from, and reports to, the code that renders the scene.
 pub struct ViewportLink {
@@ -53,7 +53,7 @@ pub struct EditorShell {
     hierarchy: hierarchy::HierarchyState,
     assets: assets::AssetsState,
     inspector: inspector::InspectorState,
-    console: Vec<Notice>,
+    console: ConsoleLog,
     exit_requested: bool,
 }
 
@@ -68,7 +68,7 @@ impl EditorShell {
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
-            console: Vec::new(),
+            console: ConsoleLog::default(),
             exit_requested: false,
         }
     }
@@ -84,7 +84,7 @@ impl EditorShell {
                 hierarchy: &mut self.hierarchy,
                 assets: &mut self.assets,
                 inspector: &mut self.inspector,
-                console: &self.console,
+                console: &mut self.console,
             };
             self.tree.ui(&mut behavior, ui);
         });
@@ -101,11 +101,9 @@ impl EditorShell {
         self.exit_requested
     }
 
-    /// Moves the session's new messages to the console, dropping the oldest lines over the
-    /// limit.
+    /// Moves the session's new messages to the console, which drops the oldest lines over
+    /// its limit. It runs every frame, also while the Console pane is hidden.
     fn collect_notices(&mut self) {
         self.console.extend(self.session.take_notices());
-        let excess = self.console.len().saturating_sub(MAX_CONSOLE_LINES);
-        self.console.drain(..excess);
     }
 }

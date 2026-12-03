@@ -2,12 +2,12 @@
 
 use egui_tiles::{Behavior, SimplificationOptions, TileId, UiResponse};
 
-use crate::session::{EditorSession, Notice, NoticeLevel};
+use crate::session::EditorSession;
 
 use super::assets::{self, AssetsState};
 use super::hierarchy::{self, HierarchyState};
 use super::inspector::{self, InspectorState};
-use super::{Pane, ViewportLink};
+use super::{console, ConsoleLog, Pane, ViewportLink};
 
 /// Camera orbit per point of pointer movement, in radians.
 const ORBIT_SENSITIVITY: f32 = 0.01;
@@ -26,7 +26,7 @@ pub(super) struct PaneBehavior<'a> {
     pub hierarchy: &'a mut HierarchyState,
     pub assets: &'a mut AssetsState,
     pub inspector: &'a mut InspectorState,
-    pub console: &'a [Notice],
+    pub console: &'a mut ConsoleLog,
 }
 
 impl Behavior<Pane> for PaneBehavior<'_> {
@@ -37,7 +37,7 @@ impl Behavior<Pane> for PaneBehavior<'_> {
     fn pane_ui(&mut self, ui: &mut egui::Ui, _tile: TileId, pane: &mut Pane) -> UiResponse {
         match pane {
             Pane::Viewport => self.viewport(ui),
-            Pane::Console => self.console(ui),
+            Pane::Console => console::show(ui, self.console),
             Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
             Pane::Inspector => inspector::show(ui, self.session, self.inspector),
             Pane::Assets => assets::show(ui, self.session, self.assets),
@@ -55,23 +55,6 @@ impl Behavior<Pane> for PaneBehavior<'_> {
 }
 
 impl PaneBehavior<'_> {
-    /// The messages of the session, oldest first. The full console is issue #71.
-    fn console(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .stick_to_bottom(true)
-            .show(ui, |ui| {
-                for notice in self.console {
-                    let level = match notice.level {
-                        NoticeLevel::Info => "INFO",
-                        NoticeLevel::Warn => "WARN",
-                        NoticeLevel::Error => "ERROR",
-                    };
-                    ui.monospace(format!("[{level}] {}", notice.message));
-                }
-            });
-    }
-
     /// The rendered scene, with the camera controls of the old interface: Alt and a drag
     /// with the left, middle or right button orbits, pans or zooms; the wheel zooms.
     fn viewport(&mut self, ui: &mut egui::Ui) {
