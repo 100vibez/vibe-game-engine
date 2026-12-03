@@ -79,12 +79,14 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 | Source | Read | What it establishes |
 |---|---|---|
 | Therrien, Levesque, Gilet: *Screen Space Indirect Lighting with Visibility Bitmask*, 2023 | full | Replaces the two horizon angles of GTAO by 32 bits per slice, so that light can pass behind thin objects. Closer to a ray-traced reference than GTAO, for 0.01 to 0.02 ms more. 0.5 to 1.1 ms for the samples and 0.3 ms for denoising at 1920×1080 on an RTX 2080. Can also give directional ambient light and one bounce of indirect light (1.1 to 4.3 ms). In half resolution it is four times faster, with more flicker and blur |
-| Strugar, McCalla (Intel): *XeGTAO* | page | Open implementation of GTAO (Jimenez et al. 2016) in three compute passes, under the MIT license, no longer maintained. At full resolution and high quality 0.56 ms at 1920×1080 on an RTX 2060, and 2.4 ms on an integrated Intel GPU. Uses a depth pyramid, which we already have |
+| Strugar, McCalla (Intel): *XeGTAO* | page | Open implementation of GTAO (Jimenez et al. 2016) in three compute passes, under the MIT license, no longer maintained. At full resolution and high quality 0.56 ms at 1920×1080 on an RTX 2060, and 2.4 ms on an integrated Intel GPU. Uses a depth pyramid of its own kind; ours keeps other values and cannot be shared |
+| Jimenez, Wu, Pesce, Jarabo: *GTAO*, SIGGRAPH 2016 | full (text of the slides) | Solves the integral of ambient occlusion by a formula for each slice of the hemisphere, checked against Monte Carlo at every step. 0.5 ms on a PlayStation 4 at 1080p, at half resolution with one slice per pixel, which needs strong filtering over space and time. Adds several bounces and occlusion of reflections |
 
 **Our choice** was the hemisphere method of the tutorials, now at half resolution.
 
 - **Not supported.** The published methods compute an integral that can be checked against a reference. Ours counts points that are behind something, and has constants that were set by eye.
 - **Candidates:** GTAO as the known baseline, and the bitmask method as the better one. Both are compute only and fit the base level. The bitmask method also leads to directional light and indirect light, which we need later.
+- The sources were read further in [Study: Ambient Occlusion](study-ambient-occlusion.md).
 - Pull request #107 keeps the picture as it was and saves 3 ms. It is a stopgap until one of the candidates replaces it.
 
 ### 5. Indirect light
@@ -170,7 +172,7 @@ Places where the sources leave a gap, or where our situation is different. They 
 
 These belong to the topics and could not be read. They are to be read in the study of their topic, before its decision.
 
-- Jimenez et al.: *Practical Realtime Strategies for Accurate Indirect Occlusion* (GTAO), 2016. The server did not deliver it. What this page says about GTAO comes from the two sources in topic 4.
+- The technical report of GTAO, 2016. The server of the publisher does not answer. The slides of the same work were read afterwards.
 - Wright, Narkowicz, Kelly: *Lumen*, SIGGRAPH 2022. The server was too slow to deliver the file.
 - Yang et al.: the text of the survey of 2020. Only its abstract was read.
 - Epic's report on virtual shadow maps in Fortnite, Blender's notes on its virtual shadow maps, and the ACM article *Adventures in Avoiding DAIS Buffers*. Their sites refuse automatic access.
@@ -200,6 +202,7 @@ These belong to the topics and could not be read. They are to be read in the stu
 - Stephano 2023: <https://ktstephano.github.io/rendering/stratusgfx/svsm>
 - Therrien et al. 2023: <https://arxiv.org/pdf/2301.11376>
 - Turquin 2019: <https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf>
+- Jimenez et al. 2016: <https://blog.selfshadow.com/publications/s2016-shading-course/activision/s2016_pbs_activision_occlusion.pdf>
 - XeGTAO: <https://github.com/GameTechDev/XeGTAO>
 - Yang et al. 2020: <https://research.nvidia.com/labs/rtr/publication/yang2020survey>
 - Zhang et al. 2025: <https://research.nvidia.com/labs/rtr/publication/zhang2025many-light>

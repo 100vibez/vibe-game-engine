@@ -5,7 +5,7 @@
 | ID | REQ-RND-019 |
 | Area | Rendering |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `devlog/research/rendering-survey-2026-12-03.md`; `docs/decisions/ADR-0005-choosing-rendering-techniques.md` |
 | Crates | To be decided in the issue: a tool next to the benchmarks, `vibe-engine` |
 

@@ -135,7 +135,7 @@ Rules for these borders:
 
 ## How a technique is chosen
 
-The borders above say where a technique can be replaced. Which one is used is decided by a study, as proposed in [ADR-0005](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0005-choosing-rendering-techniques.md): published work first, then at least two candidates, then a comparison with a path-traced reference, then the code. Our own ideas start from the best published result and have to beat it in the same comparison.
+The borders above say where a technique can be replaced. Which one is used is decided by a study, as [ADR-0005](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0005-choosing-rendering-techniques.md) demands: published work first, then at least two candidates, then a comparison with a path-traced reference, then the code. Our own ideas start from the best published result and have to beat it in the same comparison.
 
 | Choice on this page | State |
 |---|---|
