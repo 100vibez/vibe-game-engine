@@ -381,3 +381,88 @@ fn a_missing_image_does_not_affect_the_others() {
     assert_red(shot.color(LEFT));
     assert_blue(shot.color(RIGHT));
 }
+
+/// A red model with the given alpha mode in front of a blue wall. The texture is
+/// solid on the left and has an alpha of `alpha` on the right.
+fn shoot_alpha(name: &str, alpha: u8, factor: f32, mode: Value) -> Option<Shot> {
+    let file = write_image(name, [255, 255, 255, 255], [255, 255, 255, alpha]);
+    let mut material = textured()["materials"][0].clone();
+    material["pbrMetallicRoughness"]["baseColorFactor"] = json!([0.8, 0.02, 0.02, factor]);
+    for (key, value) in mode.as_object().expect("alpha mode") {
+        material[key] = value.clone();
+    }
+    let path = write_gltf(
+        name,
+        json!({"materials": [material, material], "textures": [{"source": 0}], "images": [{"uri": file}]}),
+    );
+    let mut scene = lit_scene();
+    let wall = matte(0.02, 0.02, 0.8);
+    scene.cube(Vec3::new(0.0, 0.0, -1.0), Vec3::new(8.0, 8.0, 0.1), wall);
+    let _ = scene.doc.spawn("Model").mesh_asset(path).build();
+    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+}
+
+/// Points on the solid and on the other half of the left square.
+const SOLID: Vec3 = Vec3::new(-1.5, 0.0, 0.0);
+const THIN: Vec3 = Vec3::new(-0.5, 0.0, 0.0);
+
+// REQ-RND-011, criterion 1
+#[test]
+fn opaque_parts_of_a_model_ignore_alpha() {
+    // The mode is `OPAQUE` when a file does not name one.
+    let shot = require_gpu!(shoot_alpha("alpha_opaque", 0, 0.1, json!({})));
+    assert_red(shot.color(SOLID));
+    assert_red(shot.color(THIN));
+}
+
+// REQ-RND-011, criterion 2
+#[test]
+fn masked_parts_of_a_model_have_holes() {
+    let default = json!({"alphaMode": "MASK"});
+    let shot = require_gpu!(shoot_alpha("alpha_mask_hole", 115, 1.0, default.clone()));
+    assert_red(shot.color(SOLID));
+    assert_blue(shot.color(THIN));
+    let shot = shoot_alpha("alpha_mask_solid", 140, 1.0, default).expect("there is a GPU");
+    assert_red(shot.color(THIN));
+    let high = json!({"alphaMode": "MASK", "alphaCutoff": 0.8});
+    let shot = shoot_alpha("alpha_mask_cutoff", 140, 1.0, high).expect("there is a GPU");
+    assert_blue(shot.color(THIN));
+}
+
+// REQ-RND-011, criterion 3
+#[test]
+fn blended_parts_of_a_model_can_have_alpha_only_in_their_texture() {
+    let blend = json!({"alphaMode": "BLEND"});
+    let shot = require_gpu!(shoot_alpha("alpha_blend", 128, 1.0, blend));
+    assert_red(shot.color(SOLID));
+    let (solid, mixed) = (shot.color(SOLID), shot.color(THIN));
+    assert!(
+        mixed.x < solid.x - 0.1 && mixed.z > solid.z + 0.1,
+        "red and blue are not mixed: {mixed}, solid part: {solid}"
+    );
+}
+
+// REQ-RND-011, criterion 4
+#[test]
+fn an_opaque_part_is_seen_through_a_blended_one() {
+    let mut glass = dull([0.02, 0.8, 0.02]);
+    glass["pbrMetallicRoughness"]["baseColorFactor"][3] = json!(0.4);
+    glass["alphaMode"] = json!("BLEND");
+    let (mut file, bytes) = two_squares(json!({"materials": [dull([0.8, 0.02, 0.02]), glass]}));
+    // The glass is a square of its own, in front of the opaque one.
+    let primitives = file["meshes"][0]["primitives"].clone();
+    file["meshes"] = json!([{"primitives": [primitives[0]]}, {"primitives": [primitives[1]]}]);
+    file["nodes"] = json!([{"mesh": 0}, {"mesh": 1, "translation": [-2.0, 0.0, 0.5]}]);
+    file["scenes"] = json!([{"nodes": [0, 1]}]);
+    file["buffers"][0]["uri"] = json!("glass.bin");
+    std::fs::write(folder().join("glass.bin"), bytes).expect("write vertices");
+    let path = folder().join("glass.gltf");
+    std::fs::write(&path, file.to_string()).expect("write model");
+
+    let shot = require_gpu!(shoot_model("model_glass", &path.to_string_lossy(), None));
+    let color = shot.color(LEFT);
+    assert!(
+        color.x > color.z + 0.15 && color.y > color.z + 0.15,
+        "red is not seen through green glass: {color}"
+    );
+}

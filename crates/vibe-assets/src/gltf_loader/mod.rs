@@ -8,7 +8,7 @@ mod materials;
 use std::path::Path;
 use thiserror::Error;
 
-pub use materials::{GltfMaterial, GltfTexture};
+pub use materials::{GltfAlphaMode, GltfMaterial, GltfTexture};
 
 /// Error type for GLTF loading operations.
 #[derive(Debug, Error)]

@@ -27,6 +27,7 @@ use super::model::ModelPart;
 use super::texture_upload::MipmappedImage;
 
 mod draw_calls;
+pub(super) use draw_calls::SurfaceKind;
 
 #[allow(dead_code)]
 struct GraphPipelineState {

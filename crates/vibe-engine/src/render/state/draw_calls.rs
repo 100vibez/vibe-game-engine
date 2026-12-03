@@ -11,6 +11,28 @@ use super::RenderState;
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::{load_model_parts, ModelPart};
 
+/// Which passes draw a surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::render) enum SurfaceKind {
+    Opaque,
+    /// Solid with holes.
+    Masked,
+    /// Blended with what is behind it.
+    Transparent,
+}
+
+impl From<&Material> for SurfaceKind {
+    fn from(material: &Material) -> Self {
+        if material.alpha_cutoff.is_some() {
+            Self::Masked
+        } else if material.base_color.w < 1.0 {
+            Self::Transparent
+        } else {
+            Self::Opaque
+        }
+    }
+}
+
 impl RenderState {
     /// Creates the draw calls of all entities with a usable mesh.
     ///
@@ -22,17 +44,21 @@ impl RenderState {
             match (&entity.material, &entity.mesh_source) {
                 (Some(material), source) => {
                     if let Some(mesh) = self.mesh_cache.get(&self.context.device, source) {
-                        draw_calls.push(self.create_draw_call(mesh, entity.transform, material));
+                        let mut draw_call = self.create_draw_call(mesh, entity.transform, material);
+                        draw_call.world_position = entity.transform.w_axis.truncate();
+                        set_kind(&mut draw_call, material.into());
+                        draw_calls.push(draw_call);
                     }
                 }
                 (None, MeshSource::Asset(path)) => {
                     for part in self.model_parts(path).iter() {
                         let mesh = part.mesh.clone();
-                        draw_calls.push(self.create_draw_call(
-                            mesh,
-                            entity.transform,
-                            &part.material,
-                        ));
+                        let mut draw_call =
+                            self.create_draw_call(mesh, entity.transform, &part.material);
+                        // The parts share an origin, so they are sorted by their centres.
+                        draw_call.world_position = entity.transform.transform_point3(part.center);
+                        set_kind(&mut draw_call, part.kind);
+                        draw_calls.push(draw_call);
                     }
                 }
                 (None, MeshSource::Primitive(_)) => {}
@@ -84,9 +110,11 @@ impl RenderState {
             Arc::new(model_buffer),
         );
         draw_call.material_bind_group = self.get_or_create_material_bind_group(material);
-        draw_call.world_position = transform.w_axis.truncate();
-        draw_call.is_masked = material.alpha_cutoff.is_some();
-        draw_call.is_transparent = !draw_call.is_masked && material.base_color.w < 1.0;
         draw_call
     }
+}
+
+fn set_kind(draw_call: &mut DrawCall, kind: SurfaceKind) {
+    draw_call.is_masked = kind == SurfaceKind::Masked;
+    draw_call.is_transparent = kind == SurfaceKind::Transparent;
 }

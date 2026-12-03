@@ -244,3 +244,23 @@ fn a_second_set_of_texture_coordinates_is_left_out() {
     assert_eq!(material.occlusion_texture_index, None);
     assert_eq!(material.emissive_texture_index, Some(0));
 }
+
+// REQ-RND-011, criteria 1 to 3
+#[test]
+fn the_alpha_mode_is_read_with_its_defaults() {
+    let scene = load(
+        r#""materials":[{},{"alphaMode":"OPAQUE"},{"alphaMode":"MASK"},
+            {"alphaMode":"MASK","alphaCutoff":0.25},{"alphaMode":"BLEND"}]"#,
+    );
+    let modes: Vec<_> = scene.materials.iter().map(|m| m.alpha_mode).collect();
+    assert_eq!(
+        modes,
+        [
+            GltfAlphaMode::Opaque,
+            GltfAlphaMode::Opaque,
+            GltfAlphaMode::Mask { cutoff: 0.5 },
+            GltfAlphaMode::Mask { cutoff: 0.25 },
+            GltfAlphaMode::Blend,
+        ]
+    );
+}

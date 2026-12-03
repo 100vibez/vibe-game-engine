@@ -109,7 +109,8 @@ pub mod vmeta;
 // Re-exports
 pub use equirect::{equirect_to_cubemap, CubeFace, Cubemap};
 pub use gltf_loader::{
-    GltfError, GltfLoader, GltfMaterial, GltfMesh, GltfPrimitive, GltfScene, GltfTexture,
+    GltfAlphaMode, GltfError, GltfLoader, GltfMaterial, GltfMesh, GltfPrimitive, GltfScene,
+    GltfTexture,
 };
 pub use guid::AssetGuid;
 pub use handle::{AssetId, Handle, HandleUntyped};
