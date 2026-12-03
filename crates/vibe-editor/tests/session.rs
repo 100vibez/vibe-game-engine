@@ -264,6 +264,59 @@ fn req_editor_001_open_and_save_a_project() {
 }
 
 #[test]
+fn req_editor_009_reparent_skips_what_cannot_or_need_not_move() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    for name in ["Car", "Wheel", "Bolt", "Garage"] {
+        session.create_entity(name);
+    }
+    let [car, wheel, bolt, garage] = ["Car", "Wheel", "Bolt", "Garage"].map(|n| id_of(&session, n));
+    let parent_of = |session: &EditorSession, id| {
+        let document = session.active_document().expect("a scene is active");
+        document.get_entity(id).expect("entity exists").parent
+    };
+    assert_eq!(session.reparent(&[wheel], Some(car)), 1);
+    assert_eq!(session.reparent(&[bolt], Some(wheel)), 1);
+
+    assert_eq!(session.reparent(&[wheel], Some(car)), 0, "already there");
+    assert_eq!(session.reparent(&[car], Some(car)), 0, "under itself");
+    assert_eq!(
+        session.reparent(&[car], Some(bolt)),
+        0,
+        "under a descendant"
+    );
+    assert_eq!(parent_of(&session, car), None);
+
+    // Car and its descendant Bolt are moved together: only Car changes parent.
+    assert_eq!(session.reparent(&[car, bolt], Some(garage)), 1);
+    assert_eq!(parent_of(&session, car), Some(garage));
+    assert_eq!(parent_of(&session, bolt), Some(wheel));
+
+    assert_eq!(session.reparent(&[wheel], None), 1);
+    assert_eq!(parent_of(&session, wheel), None);
+    assert!(session.undo());
+    assert_eq!(parent_of(&session, wheel), Some(car));
+}
+
+#[test]
+fn req_editor_010_duplicate_selects_the_copies() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    assert_eq!(session.duplicate_selected(), 0, "nothing is selected");
+
+    session.create_entity("Cube");
+    session.set_selection(vec![id_of(&session, "Cube")]);
+    assert_eq!(session.duplicate_selected(), 1);
+
+    assert_eq!(entity_names(&session), ["Cube", "Cube (Copy)"]);
+    assert_eq!(session.selection(), [id_of(&session, "Cube (Copy)")]);
+    assert!(session.undo());
+    assert_eq!(entity_names(&session), ["Cube"]);
+}
+
+#[test]
 fn req_editor_001_session_code_names_no_window_or_gpu_api() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/session");
     let mut checked = 0;

@@ -2,13 +2,12 @@
 //!
 //! Commands for reparenting entities and pasting copied entities.
 
-#![allow(dead_code)]
-
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
 
 use super::Command;
 
+/// Command to give an entity another parent, or none.
 pub struct ReparentEntityCommand {
     description: String,
     /// The entity being reparented.
@@ -131,6 +130,7 @@ impl PasteEntitiesCommand {
     }
 
     /// Returns the IDs of the entities that will be/were pasted.
+    #[allow(dead_code)] // Unused; unused editor code is removed by issue #48
     pub fn pasted_entity_ids(&self) -> Vec<Uuid> {
         self.entities.iter().map(|e| e.id).collect()
     }

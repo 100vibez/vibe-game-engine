@@ -51,7 +51,7 @@ pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 pub use transform::TransformChangeCommand;
 
 // Re-export hierarchy commands
-pub use hierarchy::PasteEntitiesCommand;
+pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};
 
 // Re-export component commands
 #[allow(unused_imports)] // Public API for component manipulation commands

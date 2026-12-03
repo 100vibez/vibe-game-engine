@@ -8,7 +8,7 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell};
 
-const HIERARCHY_PLACEHOLDER: &str = "The hierarchy is ported by issue #68.";
+const INSPECTOR_PLACEHOLDER: &str = "The inspector is ported by issue #69.";
 const ASSETS_PLACEHOLDER: &str = "The asset browser is ported by issue #70.";
 
 /// A session whose preferences live in `dir`, with or without an open scene.
@@ -58,7 +58,7 @@ fn req_editor_002_default_layout_shows_every_pane() {
     for menu in ["File", "Edit", "Entity", "Window"] {
         harness.get_by_label(menu);
     }
-    harness.get_by_label(HIERARCHY_PLACEHOLDER);
+    harness.get_by_label(INSPECTOR_PLACEHOLDER);
     harness.get_by_label(ASSETS_PLACEHOLDER);
 }
 
@@ -112,7 +112,8 @@ fn req_editor_002_file_menu_opens_a_scene_and_requests_exit() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = harness(session(&dir, false));
     harness.run();
-    harness.get_by_label("No scene is open");
+    // The Hierarchy and the Viewport both say so.
+    assert_eq!(harness.query_all_by_label("No scene is open").count(), 2);
     harness.get_by_label("Entity").click();
     harness.run();
     assert!(harness
@@ -124,7 +125,7 @@ fn req_editor_002_file_menu_opens_a_scene_and_requests_exit() {
 
     click_menu(&mut harness, "File", "New Scene");
     assert_eq!(harness.state().session.scenes.len(), 1);
-    assert!(harness.query_by_label("No scene is open").is_none());
+    assert_eq!(harness.query_all_by_label("No scene is open").count(), 0);
 
     assert!(!harness.state().exit_requested());
     click_menu(&mut harness, "File", "Exit");

@@ -5,9 +5,10 @@
 //! device, so tests drive it with `egui_kittest`. The window that hosts it is
 //! [`crate::window`].
 //!
-//! The panels are placeholders until they are ported from the old interface, one issue each.
+//! A panel is a placeholder until it is ported from the old interface, one issue each.
 
 mod fonts;
+mod hierarchy;
 mod layout;
 mod menu;
 mod panes;
@@ -49,6 +50,7 @@ pub struct EditorShell {
     /// The link between the viewport pane and the scene renderer.
     pub viewport: ViewportLink,
     tree: Tree<Pane>,
+    hierarchy: hierarchy::HierarchyState,
     console: Vec<Notice>,
     exit_requested: bool,
 }
@@ -61,6 +63,7 @@ impl EditorShell {
             session,
             viewport: ViewportLink::default(),
             tree: layout::default_tree(),
+            hierarchy: hierarchy::HierarchyState::default(),
             console: Vec::new(),
             exit_requested: false,
         }
@@ -74,6 +77,7 @@ impl EditorShell {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
+                hierarchy: &mut self.hierarchy,
                 console: &self.console,
             };
             self.tree.ui(&mut behavior, ui);

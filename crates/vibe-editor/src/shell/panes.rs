@@ -4,6 +4,7 @@ use egui_tiles::{Behavior, SimplificationOptions, TileId, UiResponse};
 
 use crate::session::{EditorSession, Notice, NoticeLevel};
 
+use super::hierarchy::{self, HierarchyState};
 use super::{Pane, ViewportLink};
 
 /// Camera orbit per point of pointer movement, in radians.
@@ -20,6 +21,7 @@ const SCROLL_POINTS_PER_LINE: f32 = 50.0;
 pub(super) struct PaneBehavior<'a> {
     pub session: &'a mut EditorSession,
     pub viewport: &'a mut ViewportLink,
+    pub hierarchy: &'a mut HierarchyState,
     pub console: &'a [Notice],
 }
 
@@ -32,7 +34,7 @@ impl Behavior<Pane> for PaneBehavior<'_> {
         match pane {
             Pane::Viewport => self.viewport(ui),
             Pane::Console => self.console(ui),
-            Pane::Hierarchy => placeholder(ui, "The hierarchy is ported by issue #68."),
+            Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
             Pane::Inspector => placeholder(ui, "The inspector is ported by issue #69."),
             Pane::Assets => placeholder(ui, "The asset browser is ported by issue #70."),
         }
