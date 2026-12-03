@@ -5,7 +5,7 @@
 | ID | REQ-RND-008 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #39, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-renderer` |
 
@@ -15,7 +15,7 @@ The blur of a sky reflection SHALL grow evenly with roughness from the sharpest 
 
 ## Rationale
 
-The prefiltered sky has five mip levels, 0 to 4, but the shaders scale roughness by 5. Every rough surface reflects a blurrier sky than it should, and all surfaces above roughness 0.8 look the same.
+Before this was implemented, the shaders scaled roughness by 5, while the prefiltered sky has five mip levels, 0 to 4. Every rough surface reflected a blurrier sky than it should, and all surfaces above roughness 0.8 looked the same.
 
 ## Acceptance criteria
 
@@ -25,4 +25,6 @@ The prefiltered sky has five mip levels, 0 to 4, but the shaders scale roughness
 
 ## Verification
 
-A unit test that compares the shader constants and the resolve parameters with the number of mip levels.
+| Criterion | Test |
+|---|---|
+| 1, 2, 3 | `roughest_surfaces_use_the_last_sky_mip_level` in `crates/vibe-renderer/src/ssr/resolve.rs` |

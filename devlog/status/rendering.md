@@ -46,6 +46,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | FXAA | One quality level | `post_processing::fxaa_softens_edges` |
 | TAA | Still scenes | `post_processing::taa_softens_edges_and_settles` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
+| Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
 | Every combination of features | | `pipeline::every_feature_combination_renders` |
 
 ## Known problems
@@ -54,8 +55,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Wrong result**
 
-- The depth, HiZ and shadow debug views are upside down. The overdraw view does not count hidden surfaces. The test only checks that each view shows something.
-- Medium rough surfaces reflect a sky that is slightly too blurry, because the shader assumes one mip level too many (#39).
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
 - Materials with an alpha cutoff cast solid shadows.
 

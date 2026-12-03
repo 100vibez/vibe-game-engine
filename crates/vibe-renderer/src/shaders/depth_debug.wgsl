@@ -15,9 +15,9 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VsOut {
         vec2<f32>(-1.0, 3.0),
     );
     var uvs = array<vec2<f32>, 3>(
-        vec2<f32>(0.0, 0.0),
-        vec2<f32>(2.0, 0.0),
-        vec2<f32>(0.0, 2.0),
+        vec2<f32>(0.0, 1.0),
+        vec2<f32>(2.0, 1.0),
+        vec2<f32>(0.0, -1.0),
     );
 
     var out: VsOut;
@@ -33,6 +33,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let coord_f = uv * vec2<f32>(dims);
     let coord = clamp(vec2<i32>(coord_f), vec2<i32>(0), vec2<i32>(i32(dims.x - 1u), i32(dims.y - 1u)));
     let depth = textureLoad(depth_texture, coord, 0);
-    let value = 1.0 - depth;
+    // 1 - depth is proportional to 1 / distance, which is almost black beyond a
+    // few metres. The cube root spreads it out.
+    let value = pow(1.0 - depth, 1.0 / 3.0);
     return vec4<f32>(vec3<f32>(value), 1.0);
 }

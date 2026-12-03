@@ -35,4 +35,3 @@ scene.spawn("Sky").component("Skybox", &sky).build();
 
 - The sky is always the built-in gradient. Cube maps and HDR images cannot be used yet, neither as a background nor for lighting.
 - The colours used for lighting differ slightly from those of the visible sky.
-- The shader assumes one more mip level than the prefiltered map has, so medium rough surfaces look a little blurrier than they should.

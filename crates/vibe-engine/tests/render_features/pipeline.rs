@@ -2,7 +2,6 @@
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::settings::DebugVisualization;
 use vibe_engine::renderer::RenderPipelineConfig;
 use vibe_engine::renderer::{FeatureToggles, PipelineTemplate};
 
@@ -91,31 +90,4 @@ fn render_scale_keeps_the_picture() {
         assert!(difference < 0.02, "scale {scale} differs by {difference}");
         assert!(difference > 0.0001, "scale {scale} has no effect");
     }
-}
-
-#[test]
-fn debug_views_show_something_else() {
-    let scene = sample_scene();
-    let mut base = RenderPipelineConfig::default();
-    base.features.shadows = true;
-    let reference = require_gpu!(scene.shoot("debug_none", &base, 1));
-    let modes = [
-        DebugVisualization::ShadowCascades,
-        DebugVisualization::ShadowAtlas,
-        DebugVisualization::HiZ,
-        DebugVisualization::Depth,
-        DebugVisualization::Overdraw,
-    ];
-    let mut broken = Vec::new();
-    for mode in modes {
-        let mut config = base.clone();
-        config.debug.mode = Some(mode);
-        let shot = require_gpu!(scene.shoot(&format!("debug_{mode:?}"), &config, 2));
-        let first = *shot.image.get_pixel(0, 0);
-        let is_flat = shot.image.pixels().all(|p| *p == first);
-        if is_flat || reference.difference(&shot) < 0.01 {
-            broken.push(mode);
-        }
-    }
-    assert!(broken.is_empty(), "no useful picture for {broken:?}");
 }

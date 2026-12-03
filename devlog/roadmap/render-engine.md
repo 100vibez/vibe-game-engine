@@ -37,14 +37,14 @@ Open:
 
 Done:
 - [x] SSR that follows the material and replaces the sky reflection where a ray hits.
+- [x] Debug views that match the picture, and the correct mip range for sky reflections.
 - [x] SSAO quality tiers and a blur that respects edges.
 - [x] Point and spot light shadows.
 - [x] Directional shadows that stay still while the camera moves.
 - [x] Normal maps that follow the glTF convention, and mipmaps for textures.
 
 Open:
-- [ ] Debug views the right way up, and overdraw that counts hidden surfaces.
-- [ ] Correct mip range for sky reflections, and skies from HDR images.
+- [ ] Skies from HDR images.
 - [ ] Temporal accumulation for SSR.
 - [ ] Shadows with holes for materials with an alpha cutoff.
 
