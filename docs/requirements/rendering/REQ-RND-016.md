@@ -1,0 +1,42 @@
+# REQ-RND-016: The reference scene can be fetched, viewed and measured
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-016 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Step 2 of the Renderer Design, `docs/rendering/design.md`; analysis in issue #80 |
+| Crates | To be decided in the issue: an example, and a script in `scripts/` |
+
+## Requirement
+
+Anyone with the repository SHALL be able to fetch the base scene of Intel Sponza, walk through it in a window, and measure it, with one command for each.
+
+## Rationale
+
+The design measures progress with a real scene. The base scene of Sponza has 405 parts, 28 materials, 3.75 million triangles and 72 textures of 4096×4096 pixels. Its 24 lights have no intensity, so sun and sky have to be defined by us, in a way that other engines can copy.
+
+## Acceptance criteria
+
+1. A script fetches the scene from Intel, checks the file, and unpacks only what is needed into a folder that git ignores. No file of the scene is in the repository.
+2. Without the scene, the viewer and the benchmark say which command fetches it.
+3. The viewer shows the scene with the materials of its file. Move and turn the camera with keys, jump to the six cameras of the file, and switch effects on and off.
+4. Sun, sky, exposure and the settings of the cameras are in one place, used by the viewer and the benchmark, and written down with their units.
+5. From each of the six cameras, the materials match the pictures that come with the scene. Known differences, such as light that is missing until a later step, are listed.
+6. The benchmark has a camera path that passes through the ground floor and the gallery.
+7. The credits that the license asks for are shown with the scene and in the documentation.
+
+## Verification
+
+Criteria 1 to 4, 6 and 7 by running the commands. Criterion 5 by putting our pictures next to the ones of the scene, in the pull request.
+
+## Notes
+
+Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for measuring.
+
+The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9` on 2026-12-03, from <https://cdrdv2.intel.com/v1/dl/getContent/830833>. Its license file contains CC BY 4.0, and above it the sentence "For personal use and educational use. Limited commercial use for marketing and print purposes." The scene is therefore a test scene only, and is not shipped with the engine or a game.
+
+Uncompressed, the textures need about 6.4 GB of GPU memory, and they are loaded while the first frame waits. Both stay so until step 6.
+
+Not covered: the curtains, ivy, trees and candles (stage C of the design), and the HDR sky of the scene (step 6).
