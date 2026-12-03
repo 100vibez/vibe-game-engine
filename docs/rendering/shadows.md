@@ -29,8 +29,6 @@ Only the first directional light with shadows enabled casts them. Its shadows us
 
 Shadows end at the tier's distance or at the light's `shadow_distance`, whichever is shorter. The light's default is 50, so raise it with `with_shadow_distance` for larger scenes. `shadow_resolution` and `shadow_bias` on the light have no effect yet.
 
-Shadow edges can shimmer slightly while the camera moves.
-
 ## Point and spot lights
 
 A spot light uses one shadow map and a point light uses six, one for each direction. At most 24 maps exist at once, which is enough for four point lights or 24 spot lights. They go to the lights nearest to the camera. The other lights still shine, but without shadows.

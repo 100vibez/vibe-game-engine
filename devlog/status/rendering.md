@@ -21,7 +21,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Feature | Notes | Tests |
 |---|---|---|
 | Camera position and rotation | One camera | `camera_and_meshes::camera_looks_at_its_target` |
-| Parent transforms | Meshes, cameras, positions of point and spot lights | `camera_and_meshes::child_entities_follow_their_parent` (meshes only) |
+| Parent transforms | Meshes, cameras, positions of point and spot lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/tests.rs` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
 | glTF models | Geometry only, drawn with the entity's material | `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
@@ -35,7 +35,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
 | Alpha cutoff | | `materials::alpha_cutoff_cuts_holes` |
 | Transparency | Sorted by object centre | `materials::transparent_material_…` |
-| Directional shadows | 1 to 4 cascades, one light | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
+| Directional shadows | 1 to 4 cascades, one light. Edges stay still while the camera moves (unit test in `csm/cascade.rs`) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
 | Point and spot light shadows | 24 shared shadow maps | `shadows::point_light*`, `shadows::spot_lights_cast_shadows` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Dims indirect light only | `post_processing::ssao_…` |
@@ -55,7 +55,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Wrong result**
 
-- Directional shadow edges can shimmer while the camera moves (#41).
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
 - Materials with an alpha cutoff cast solid shadows.
 

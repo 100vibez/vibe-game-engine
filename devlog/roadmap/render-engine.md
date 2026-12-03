@@ -40,10 +40,10 @@ Done:
 - [x] Debug views that match the picture, and the correct mip range for sky reflections.
 - [x] SSAO quality tiers and a blur that respects edges.
 - [x] Point and spot light shadows.
+- [x] Directional shadows that stay still while the camera moves.
 - [x] Normal maps that follow the glTF convention, and mipmaps for textures.
 
 Open:
-- [ ] Directional shadows that stay still while the camera moves.
 - [ ] Skies from HDR images.
 - [ ] Temporal accumulation for SSR.
 - [ ] Shadows with holes for materials with an alpha cutoff.
