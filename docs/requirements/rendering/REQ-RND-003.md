@@ -5,7 +5,7 @@
 | ID | REQ-RND-003 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Split from REQ-RND-002 during review of the implementation |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
@@ -30,4 +30,4 @@ Unit tests on `collect_lights` asserting the extracted direction for rotated and
 
 ## Notes
 
-Needs a decision on the direction field of the light components: remove it, or keep it as a direction in the entity's local space. Either choice changes the scene format, so a decision record is required before work starts.
+The `direction` field of the light components stays and is interpreted in the entity's local space. See `docs/decisions/ADR-0001-light-direction.md` for the alternative and the consequences. Scene files do not change.
