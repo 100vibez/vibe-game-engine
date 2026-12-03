@@ -231,3 +231,30 @@ fn point_light_shadows_reach_every_side() {
         );
     }
 }
+
+// REQ-RND-003, criterion 3
+#[test]
+fn directional_shadows_turn_with_the_light_entity() {
+    // Without rotation the shadow falls to the left of the cube. A quarter turn
+    // around Y moves it towards the camera.
+    let shoot = |name: &str, degrees: f32| {
+        let mut scene = TestScene::with_floor(Vec3::new(0.0, 8.0, 10.0), Vec3::ZERO);
+        let light = DirectionalLight::new(Vec3::new(-1.0, -1.0, 0.0), Vec3::ONE)
+            .with_intensity(3.0)
+            .with_shadows(true);
+        scene
+            .doc
+            .spawn("Sun")
+            .rotation_degrees(0.0, degrees, 0.0)
+            .component("DirectionalLight", &light)
+            .build();
+        scene.cube(Vec3::Y * 3.0, Vec3::ONE, matte(0.8, 0.2, 0.2));
+        scene.shoot(name, &config(true), 1)
+    };
+    let (left, front) = (Vec3::new(-3.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 3.0));
+    let straight = require_gpu!(shoot("sun_straight", 0.0));
+    let turned = require_gpu!(shoot("sun_turned", 90.0));
+    assert!(straight.luma(left) < straight.luma(front) - 0.05);
+    let (left, front) = (turned.luma(left), turned.luma(front));
+    assert!(front < left - 0.05, "left {left}, front {front}");
+}

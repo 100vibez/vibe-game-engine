@@ -21,12 +21,12 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Feature | Notes | Tests |
 |---|---|---|
 | Camera position and rotation | One camera | `camera_and_meshes::camera_looks_at_its_target` |
-| Parent transforms | Meshes, cameras, positions of point and spot lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/tests.rs` for cameras and lights |
+| Parent transforms | Meshes, cameras, positions and directions of lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
 | glTF models | Geometry only, drawn with the entity's material | `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
 | Point lights | Up to 64 | `lighting::point_light_is_local_and_coloured` |
-| Spot lights | Up to 32 | `lighting::spot_light_only_lights_its_cone` |
+| Spot lights | Up to 32 | `lighting::spot_light_*` |
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
 | Light from the sky | Built-in gradient only | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…` |
 | Sky background | Built-in gradient with adjustable brightness | `lighting::sky_intensity_changes_the_background` |

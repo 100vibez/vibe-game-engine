@@ -67,7 +67,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DirectionalLight {
-    /// The direction the light rays travel (should be normalized).
+    /// The direction the light rays travel (should be normalized), in the local
+    /// space of the entity. Rotating the entity or its parents turns the light.
     pub direction: Vec3,
     /// RGB color of the light.
     pub color: Vec3,
@@ -302,7 +303,8 @@ impl Default for PointLight {
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SpotLight {
-    /// The direction the spotlight is pointing (should be normalized).
+    /// The direction the spotlight is pointing (should be normalized), in the
+    /// local space of the entity. Rotating the entity or its parents turns it.
     pub direction: Vec3,
     /// RGB color of the light.
     pub color: Vec3,

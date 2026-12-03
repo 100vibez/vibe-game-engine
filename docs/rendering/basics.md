@@ -56,7 +56,7 @@ A model file is loaded as one mesh, with the transforms of its nodes applied. It
 
 ## Parents and children
 
-A child is placed relative to its parent. This applies to meshes, cameras, and the position of point and spot lights:
+A child is placed relative to its parent. This applies to meshes, cameras and lights:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -71,7 +71,7 @@ scene
     .build();
 ```
 
-The direction of a directional or spot light is a field of the light. It does not follow the entity's rotation.
+The direction of a directional or spot light is a field of the light, relative to its entity. Rotating the entity or one of its parents turns the light, like the headlights of a car. On an entity without rotation, the direction is the one in the world.
 
 ## Vertex data
 

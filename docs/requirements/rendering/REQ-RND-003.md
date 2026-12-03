@@ -5,7 +5,7 @@
 | ID | REQ-RND-003 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Split from REQ-RND-002 during review of the implementation |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
@@ -15,7 +15,7 @@ The direction of a directional or spot light SHALL be determined by the world ro
 
 ## Rationale
 
-Light direction is stored as a field of the light component and is extracted unchanged (`collect_lights` in `crates/vibe-engine/src/render/extraction.rs`). Rotating a light's entity, or a parent it is attached to, has no effect on where the light points. A spot light attached to a moving object keeps its original direction.
+Before this was implemented, light direction was extracted unchanged from the light component. Rotating a light's entity, or a parent it was attached to, had no effect on where the light pointed. A spot light attached to a moving object kept its original direction.
 
 ## Acceptance criteria
 
@@ -26,7 +26,12 @@ Light direction is stored as a field of the light component and is extracted unc
 
 ## Verification
 
-Unit tests on `collect_lights` asserting the extracted direction for rotated and parented lights, and a rendering feature test for criterion 1.
+| Criterion | Test |
+|---|---|
+| 1 | `light_direction_follows_the_entity_rotation` in `crates/vibe-engine/src/render/extraction/light_direction_tests.rs`, `spot_light_turns_with_its_entity_and_parent` in `crates/vibe-engine/tests/render_features/lighting.rs` |
+| 2 | `light_direction_follows_all_ancestors` in `crates/vibe-engine/src/render/extraction/light_direction_tests.rs`, and the same rendering test |
+| 3 | `light_direction_follows_the_entity_rotation`, and `directional_shadows_turn_with_the_light_entity` in `crates/vibe-engine/tests/render_features/shadows.rs` |
+| 4 | `lights_without_rotation_point_down_by_default` in `crates/vibe-engine/src/render/extraction/light_direction_tests.rs` |
 
 ## Notes
 
