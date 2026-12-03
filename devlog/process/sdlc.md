@@ -267,7 +267,7 @@ has it and how far it is.
 | Rule | Why |
 |---|---|
 | Before starting, fetch and read the open issues and pull requests | Finds work already claimed or already done |
-| Claim an issue with the label `status: in-progress` and a comment naming the branch | All sessions act as the same GitHub user, so the assignee field cannot tell them apart |
+| Claim an issue with the label `status: in-progress` and a comment naming the branch; a workflow then assigns it to whoever added the label | The assignee shows who has the issue in GitHub's own views. All sessions act as the same GitHub user, so the branch comment is what tells them apart |
 | Do not start an issue that already carries `status: in-progress` | Prevents two sessions doing the same work |
 | Name the branch `type/<issue>-short-name` | The branch leads to the issue and back |
 | One git worktree per issue on a shared machine | Two sessions in one directory overwrite each other's files |

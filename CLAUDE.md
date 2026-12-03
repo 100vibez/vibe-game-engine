@@ -46,7 +46,8 @@ GitHub issue.
    (`gh issue list`, `gh pr list`). If an issue for the work has the label
    `status: in-progress`, another session has it: do not start.
 2. **Claim**: open the issue if none exists, add `status: in-progress`, and comment with the
-   branch name.
+   branch name. Adding the label assigns the issue to you automatically. All sessions share one
+   GitHub user, so the branch comment is what tells them apart.
 3. **Branch**: `type/<issue>-short-name` from an up-to-date `develop`, for example
    `fix/42-external-force`. On a machine shared with other sessions, use one git worktree per
    issue (see `GIT_WORKFLOW.md`); never work in a directory another session is using.
