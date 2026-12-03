@@ -1,6 +1,6 @@
 //! Scene operations: new, open, save, autosave, commands and selection.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
@@ -10,6 +10,18 @@ use crate::commands::Command;
 use crate::scene::OpenScene;
 
 use super::{EditorSession, NoticeLevel};
+
+/// An open scene with changes that closing it would lose; see
+/// [`EditorSession::unsaved_scenes`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnsavedScene {
+    /// The scene's tab id, which stays the same while it is open.
+    pub tab_id: u64,
+    /// The name the editor shows for the scene.
+    pub name: String,
+    /// Whether the scene has a file to save to. Without one it needs Save As.
+    pub has_file: bool,
+}
 
 /// What [`EditorSession::save_active_scene`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,35 +70,72 @@ impl EditorSession {
     ///
     /// `now` restarts the autosave interval.
     pub fn save_active_scene(&mut self, now: Instant) -> SaveOutcome {
-        let Some(scene) = self.scenes.active_scene_mut() else {
-            self.notify(NoticeLevel::Warn, "No scene to save");
-            return SaveOutcome::NoScene;
-        };
-        if scene.path().is_none() {
-            return SaveOutcome::NeedsPath;
+        match self.active_tab_id() {
+            Some(tab_id) => self.save_scene(tab_id, now),
+            None => self.no_scene_to_save(),
         }
-        let result = scene.save();
-        let name = scene.display_name().to_string();
-        self.finish_save(result, format!("Saved scene: {name}"), now)
     }
 
     /// Saves the active scene to `path`, which becomes its file.
     ///
     /// `now` restarts the autosave interval.
     pub fn save_active_scene_as(&mut self, path: &Path, now: Instant) -> SaveOutcome {
-        let Some(scene) = self.scenes.active_scene_mut() else {
-            self.notify(NoticeLevel::Warn, "No scene to save");
-            return SaveOutcome::NoScene;
+        match self.active_tab_id() {
+            Some(tab_id) => self.save_scene_as(tab_id, path, now),
+            None => self.no_scene_to_save(),
+        }
+    }
+
+    /// Saves the open scene `tab_id` to its file, whether it is active or not.
+    ///
+    /// `now` restarts the autosave interval.
+    pub fn save_scene(&mut self, tab_id: u64, now: Instant) -> SaveOutcome {
+        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
+            return self.no_scene_to_save();
+        };
+        let Some(scene) = self.scenes.get_mut(index) else {
+            return self.no_scene_to_save();
+        };
+        if scene.path().is_none() {
+            return SaveOutcome::NeedsPath;
+        }
+        let result = scene.save();
+        let message = format!("Saved scene: {}", scene.display_name());
+        self.finish_save(index, result, message, now)
+    }
+
+    /// Saves the open scene `tab_id` to `path`, which becomes its file.
+    ///
+    /// `now` restarts the autosave interval.
+    pub fn save_scene_as(&mut self, tab_id: u64, path: &Path, now: Instant) -> SaveOutcome {
+        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
+            return self.no_scene_to_save();
+        };
+        let Some(scene) = self.scenes.get_mut(index) else {
+            return self.no_scene_to_save();
         };
         let result = scene.save_as(path);
         let name = scene.display_name().to_string();
         let message = format!("Saved scene: {name} ({})", path.to_string_lossy());
-        self.finish_save(result, message, now)
+        self.finish_save(index, result, message, now)
     }
 
-    /// Reports a save, and on success records the file and saves the asset registry.
+    /// The tab id of the active scene.
+    fn active_tab_id(&self) -> Option<u64> {
+        self.scenes.active_scene().map(OpenScene::tab_id)
+    }
+
+    /// Reports that there is no scene to save.
+    fn no_scene_to_save(&mut self) -> SaveOutcome {
+        self.notify(NoticeLevel::Warn, "No scene to save");
+        SaveOutcome::NoScene
+    }
+
+    /// Reports a save of the scene at `index`, and on success records its file and saves the
+    /// asset registry.
     fn finish_save(
         &mut self,
+        index: usize,
         result: Result<(), String>,
         message: String,
         now: Instant,
@@ -98,7 +147,7 @@ impl EditorSession {
         self.notify(NoticeLevel::Info, message);
         let path = self
             .scenes
-            .active_scene()
+            .get(index)
             .and_then(OpenScene::path)
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_default();
@@ -108,6 +157,39 @@ impl EditorSession {
             log::warn!("Failed to save asset registry: {e}");
         }
         SaveOutcome::Saved
+    }
+
+    /// The open scenes whose changes would be lost if they were closed now, in the order
+    /// they were opened.
+    ///
+    /// That is every scene with unsaved changes, except an untitled scene that holds nothing:
+    /// no entity, no description and no metadata.
+    #[must_use]
+    pub fn unsaved_scenes(&self) -> Vec<UnsavedScene> {
+        self.scenes
+            .iter()
+            .filter(|scene| scene.is_dirty() && !is_blank_untitled(scene))
+            .map(|scene| UnsavedScene {
+                tab_id: scene.tab_id(),
+                name: scene.display_name().to_string(),
+                has_file: scene.path().is_some(),
+            })
+            .collect()
+    }
+
+    /// The folder in which the file dialogs for scenes start: the `Scenes` folder of the
+    /// project's content folder if it exists, else the content folder, else the project
+    /// folder. `None` without a project.
+    #[must_use]
+    pub fn scene_folder(&self) -> Option<PathBuf> {
+        let project = self.project.as_ref()?;
+        let content = project
+            .paths
+            .primary_content_dir()
+            .cloned()
+            .unwrap_or_else(|| project.root.clone());
+        let scenes = content.join("Scenes");
+        Some(if scenes.is_dir() { scenes } else { content })
     }
 
     /// Saves the active scene when autosave is due.
@@ -240,4 +322,13 @@ impl EditorSession {
             scene.mark_dirty();
         }
     }
+}
+
+/// Whether `scene` is untitled and holds nothing that closing it would lose.
+fn is_blank_untitled(scene: &OpenScene) -> bool {
+    let document = scene.document();
+    scene.path().is_none()
+        && document.entities.is_empty()
+        && document.description.is_none()
+        && document.metadata.is_empty()
 }

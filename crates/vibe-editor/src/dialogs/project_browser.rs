@@ -1,7 +1,7 @@
 //! Project Browser dialog - displays and allows selecting recent projects.
 
 use std::path::PathBuf;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 use glam::Vec2;
 use vibe_ui::draw::DrawContext;
@@ -10,7 +10,7 @@ use vibe_ui::widget::{Rect, Size};
 use vibe_ui::widgets::{Dialog, DialogButton, DialogResult};
 use vibe_ui::Theme;
 
-use crate::recent_projects::RecentProject;
+use crate::recent_projects::{format_relative_time, RecentProject};
 
 /// Time window for detecting double-clicks (in seconds).
 const DOUBLE_CLICK_TIME: f32 = 0.3;
@@ -488,71 +488,6 @@ impl ProjectBrowserDialog {
 impl Default for ProjectBrowserDialog {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-/// Formats a `SystemTime` as a human-readable relative time string.
-fn format_relative_time(time: SystemTime) -> String {
-    let Ok(elapsed) = time.elapsed() else {
-        return "Unknown".to_string();
-    };
-
-    let secs = elapsed.as_secs();
-
-    if secs < 60 {
-        return "Just now".to_string();
-    }
-
-    let mins = secs / 60;
-    if mins < 60 {
-        return if mins == 1 {
-            "1 minute ago".to_string()
-        } else {
-            format!("{} minutes ago", mins)
-        };
-    }
-
-    let hours = mins / 60;
-    if hours < 24 {
-        return if hours == 1 {
-            "1 hour ago".to_string()
-        } else {
-            format!("{} hours ago", hours)
-        };
-    }
-
-    let days = hours / 24;
-    if days < 7 {
-        return if days == 1 {
-            "Yesterday".to_string()
-        } else {
-            format!("{} days ago", days)
-        };
-    }
-
-    let weeks = days / 7;
-    if weeks < 4 {
-        return if weeks == 1 {
-            "1 week ago".to_string()
-        } else {
-            format!("{} weeks ago", weeks)
-        };
-    }
-
-    let months = days / 30;
-    if months < 12 {
-        return if months == 1 {
-            "1 month ago".to_string()
-        } else {
-            format!("{} months ago", months)
-        };
-    }
-
-    let years = days / 365;
-    if years == 1 {
-        "1 year ago".to_string()
-    } else {
-        format!("{} years ago", years)
     }
 }
 

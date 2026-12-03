@@ -28,7 +28,7 @@ use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::GizmoMode;
 pub use play::{PlayState, SavedPlayState};
-pub use scenes::SaveOutcome;
+pub use scenes::{SaveOutcome, UnsavedScene};
 
 /// How important a [`Notice`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +122,12 @@ impl EditorSession {
     /// Returns the messages produced since the last call and clears them.
     pub fn take_notices(&mut self) -> Vec<Notice> {
         std::mem::take(&mut self.notices)
+    }
+
+    /// The latest message not yet taken by [`EditorSession::take_notices`].
+    #[must_use]
+    pub fn latest_notice(&self) -> Option<&Notice> {
+        self.notices.last()
     }
 
     /// Saves the preferences to disk.

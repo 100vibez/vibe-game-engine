@@ -1,0 +1,37 @@
+# REQ-EDITOR-031: A project is opened from the project browser
+
+| Field | Value |
+|---|---|
+| ID | REQ-EDITOR-031 |
+| Area | Editor |
+| Priority | High |
+| Status | Verified |
+| Source | Issue #74; issue #45; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Crates | `vibe-editor` |
+
+## Requirement
+
+The project browser SHALL list the recent projects and open the one the user chooses, or a project folder chosen in a file dialog, in place of the open scenes; a project that cannot be opened SHALL be reported in the browser and in the Console.
+
+## Rationale
+
+The Assets pane shows the open project's content folder, and nothing in the egui editor could open a project. In the old interface, opening another project leaves the scenes of the previous one open and asks nothing, so a user goes on editing files of a project that is no longer shown; the failure of an open is only written to the Console.
+
+## Acceptance criteria
+
+1. File > Open Project... shows the project browser. It lists the recent projects by name, each with its folder and when it was last opened, or says "No recent projects".
+2. A click selects a project; Open opens the selected one, and is disabled while none is selected. A double click opens a project.
+3. Open Other... asks for a folder in a file dialog and opens the project in it; cancelling the file dialog changes nothing.
+4. Opening a project closes every open scene, after the question of REQ-EDITOR-034, then opens the project's default scene, or a new empty scene when it has none. The browser closes.
+5. The opened project becomes the first recent project and the last project in the preferences; both are saved at once.
+6. When the project cannot be opened, the browser stays open and says why, the Console has an error, and the open scenes and project are unchanged.
+7. New Project... closes the browser and shows the New Project dialog (REQ-EDITOR-032).
+8. Cancel and Escape close the browser.
+
+## Verification
+
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_031_*`. The native file dialog is replaced by a picker that answers with prepared paths.
+
+## Notes
+
+The rule is the session operation `EditorSession::switch_project`; the old interface keeps `open_project`, which leaves the open scenes open. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists are removed from the list when the editor starts, as in the old interface.

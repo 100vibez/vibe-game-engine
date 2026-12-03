@@ -3,6 +3,7 @@
 //! Everything the user can do is in [`crate::shell`] and [`crate::session`]; this module only
 //! gives them a window, input and a GPU.
 
+mod file_picker;
 mod gpu;
 mod viewport_target;
 
@@ -65,17 +66,18 @@ pub enum WindowError {
 ///
 /// Returns a [`WindowError`] when the event loop, the window or the GPU cannot be set up.
 pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
-    let mut session = match options.preferences_path {
+    let session = match options.preferences_path {
         Some(path) => EditorSession::with_preferences_path(path),
         None => EditorSession::load(),
     };
-    // The project browser is not ported yet (issue #74), so start with an empty scene.
-    session.new_scene();
+    let mut shell = EditorShell::new(session);
+    shell.set_file_picker(Box::new(file_picker::NativeFilePicker));
+    shell.start();
 
     let ctx = egui::Context::default();
     install_fonts(&ctx);
     let mut app = App {
-        shell: EditorShell::new(session),
+        shell,
         ctx,
         gpu: None,
         frames_presented: 0,
@@ -163,7 +165,8 @@ impl ApplicationHandler for App {
         };
         gpu.on_window_event(&event);
         match event {
-            WindowEvent::CloseRequested => self.exit(event_loop),
+            // The shell asks about unsaved changes first; the frame exits once it may.
+            WindowEvent::CloseRequested => self.shell.request_exit(),
             WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
             WindowEvent::RedrawRequested => self.redraw(event_loop),
             _ => {}

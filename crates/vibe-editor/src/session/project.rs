@@ -1,7 +1,8 @@
-//! Project operations: open, save, and the asset registry of the project.
+//! Project operations: open, create, switch, save, and the asset registry of the project.
 
 use std::path::{Path, PathBuf};
 
+use vibe_assets::project::PROJECT_FILE_NAME;
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
@@ -15,7 +16,7 @@ impl EditorSession {
     /// Opens the project in the directory `path`.
     ///
     /// Records it in the recent projects and in the preferences, scans its assets, and opens
-    /// its default scene when that file exists.
+    /// its default scene when that file exists. The scenes that are open stay open.
     ///
     /// # Errors
     ///
@@ -23,6 +24,106 @@ impl EditorSession {
     pub fn open_project(&mut self, path: &Path) -> Result<(), ProjectError> {
         log::info!("Opening project at: {}", path.display());
         let project = ProjectState::load(path)?;
+        self.adopt_project(project, path);
+        Ok(())
+    }
+
+    /// Opens the project in the directory `path` in place of the open scenes.
+    ///
+    /// When the project loads, every open scene is closed, whatever its changes: the caller
+    /// asks the user first (see [`EditorSession::unsaved_scenes`]). Then the project is
+    /// opened as by [`EditorSession::open_project`], and a new empty scene is added when it
+    /// has no default scene to open.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of [`ProjectState::load`], also reported as a notice; the open
+    /// scenes and the open project are unchanged then.
+    pub fn switch_project(&mut self, path: &Path) -> Result<(), ProjectError> {
+        log::info!("Switching to project at: {}", path.display());
+        let project = ProjectState::load(path).inspect_err(|e| {
+            self.notify(NoticeLevel::Error, format!("Failed to open project: {e}"));
+        })?;
+        self.replace_scenes_with(project, path);
+        Ok(())
+    }
+
+    /// Creates a project named `name` in a new folder of that name inside `location`, and
+    /// opens it in place of the open scenes, as [`EditorSession::switch_project`] does.
+    ///
+    /// Returns the folder of the new project.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProjectError::InvalidPath`] with the reason of
+    /// [`EditorSession::new_project_folder`] when the name or the location cannot be used,
+    /// or the error of [`ProjectState::create`]. Either is also reported as a notice, and the
+    /// session is unchanged then.
+    pub fn create_project(&mut self, location: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+        let result = Self::new_project_folder(location, name)
+            .map_err(ProjectError::InvalidPath)
+            .and_then(|root| ProjectState::create(&root, name.trim()).map(|p| (root, p)));
+        let (root, project) = result.inspect_err(|e| {
+            self.notify(NoticeLevel::Error, format!("Failed to create project: {e}"));
+        })?;
+        self.notify(
+            NoticeLevel::Info,
+            format!("Created project '{}' at {}", project.name(), root.display()),
+        );
+        self.replace_scenes_with(project, &root);
+        Ok(root)
+    }
+
+    /// The folder in which a project named `name` is created inside `location`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a sentence for the user when the project cannot be created there: the name
+    /// is empty, contains a path separator or is `.` or `..`; the location is empty or not a
+    /// folder; or the project folder is a file or holds a project already.
+    pub fn new_project_folder(location: &Path, name: &str) -> Result<PathBuf, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("The project needs a name.".to_string());
+        }
+        if name.contains(['/', '\\']) || name == "." || name == ".." {
+            return Err("A project name cannot contain / or \\, or be . or ..".to_string());
+        }
+        if location.as_os_str().is_empty() {
+            return Err("The project needs a location.".to_string());
+        }
+        if !location.is_dir() {
+            return Err(format!(
+                "The location is not a folder: {}",
+                location.display()
+            ));
+        }
+        let root = location.join(name);
+        if root.is_file() {
+            return Err(format!("A file is in the way: {}", root.display()));
+        }
+        if root.join(PROJECT_FILE_NAME).exists() {
+            return Err(format!("A project exists already in {}", root.display()));
+        }
+        Ok(root)
+    }
+
+    /// Closes every open scene, then makes `project` the open project.
+    fn replace_scenes_with(&mut self, project: ProjectState, path: &Path) {
+        let closed = self.scenes.close_all().len();
+        if closed > 0 {
+            log::info!("Closed {closed} scenes to open another project");
+        }
+        self.selected_asset_path = None;
+        self.adopt_project(project, path);
+        if self.scenes.is_empty() {
+            self.new_scene();
+        }
+    }
+
+    /// Makes `project`, loaded from `path`, the open project: records it, scans its assets
+    /// and opens its default scene when that file exists.
+    fn adopt_project(&mut self, project: ProjectState, path: &Path) {
         let name = project.name().to_string();
 
         self.recent_projects
@@ -47,7 +148,6 @@ impl EditorSession {
             Some(scene) => log::debug!("Default scene not found at: {}", scene.display()),
             None => {}
         }
-        Ok(())
     }
 
     /// Selects the asset at `path` and clears the entity selection: the two are mutually

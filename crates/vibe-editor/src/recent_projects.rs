@@ -288,6 +288,73 @@ mod system_time_serde {
     }
 }
 
+/// Formats a `SystemTime` as a human-readable relative time string, such as
+/// "5 minutes ago" or "Yesterday".
+#[must_use]
+pub fn format_relative_time(time: SystemTime) -> String {
+    let Ok(elapsed) = time.elapsed() else {
+        return "Unknown".to_string();
+    };
+
+    let secs = elapsed.as_secs();
+
+    if secs < 60 {
+        return "Just now".to_string();
+    }
+
+    let mins = secs / 60;
+    if mins < 60 {
+        return if mins == 1 {
+            "1 minute ago".to_string()
+        } else {
+            format!("{mins} minutes ago")
+        };
+    }
+
+    let hours = mins / 60;
+    if hours < 24 {
+        return if hours == 1 {
+            "1 hour ago".to_string()
+        } else {
+            format!("{hours} hours ago")
+        };
+    }
+
+    let days = hours / 24;
+    if days < 7 {
+        return if days == 1 {
+            "Yesterday".to_string()
+        } else {
+            format!("{days} days ago")
+        };
+    }
+
+    let weeks = days / 7;
+    if weeks < 4 {
+        return if weeks == 1 {
+            "1 week ago".to_string()
+        } else {
+            format!("{weeks} weeks ago")
+        };
+    }
+
+    let months = days / 30;
+    if months < 12 {
+        return if months == 1 {
+            "1 month ago".to_string()
+        } else {
+            format!("{months} months ago")
+        };
+    }
+
+    let years = days / 365;
+    if years == 1 {
+        "1 year ago".to_string()
+    } else {
+        format!("{years} years ago")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
