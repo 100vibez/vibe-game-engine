@@ -11,9 +11,9 @@ build-dir = "../target/book"
 [output.html]
 default-theme = "navy"
 preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/user/vibe-game-engine"
-edit-url-template = "https://github.com/user/vibe-game-engine/edit/main/docs/{path}"
-site-url = "/"
+git-repository-url = "https://github.com/100vibez/vibe-game-engine"
+edit-url-template = "https://github.com/100vibez/vibe-game-engine/edit/develop/docs/{path}"
+site-url = "/vibe-game-engine/"
 no-section-label = false
 
 [output.html.fold]

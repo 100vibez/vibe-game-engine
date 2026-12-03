@@ -5,7 +5,7 @@
 | ID | REQ-RND-002 |
 | Area | Rendering |
 | Priority | Critical |
-| Status | Implemented |
+| Status | Verified |
 | Source | Finding #2, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-engine` |
 
@@ -28,10 +28,8 @@ At the time of the review extraction read the local `Transform`, so parenting ha
 | Criterion | Test |
 |---|---|
 | 1 | `child_entities_follow_their_parent` in `crates/vibe-engine/tests/render_features/camera_and_meshes.rs` |
-| 2 | None yet |
+| 2 | `point_and_spot_lights_follow_their_parent` in `crates/vibe-engine/src/render/extraction/tests.rs` |
 | 3 | Covered by every other rendering feature test, none of which uses parents |
-
-Criterion 2 needs a unit test on `collect_lights` with a parented light.
 
 ## Notes
 

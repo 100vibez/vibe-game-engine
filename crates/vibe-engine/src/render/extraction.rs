@@ -451,3 +451,5 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
 
 #[cfg(test)]
 mod light_direction_tests;
+#[cfg(test)]
+mod tests;
