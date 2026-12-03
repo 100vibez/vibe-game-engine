@@ -90,7 +90,11 @@ impl TaaPipeline {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("TAA Pipeline Layout"),
-            bind_group_layouts: &[&input_layout, &output_layout, &params_layout],
+            bind_group_layouts: &[
+                Some(&input_layout),
+                Some(&output_layout),
+                Some(&params_layout),
+            ],
             immediate_size: 0,
         });
 

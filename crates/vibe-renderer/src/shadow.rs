@@ -311,7 +311,10 @@ impl ShadowPipeline {
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Shadow Pipeline Layout"),
-            bind_group_layouts: &[&light_bind_group_layout, &model_bind_group_layout],
+            bind_group_layouts: &[
+                Some(&light_bind_group_layout),
+                Some(&model_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 
@@ -325,7 +328,7 @@ impl ShadowPipeline {
             vertex: wgpu::VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             // No fragment shader for depth-only pass (optional optimization)
@@ -348,8 +351,8 @@ impl ShadowPipeline {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: SHADOW_DEPTH_FORMAT,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Less,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: wgpu::StencilState::default(),
                 // Depth bias to reduce shadow acne
                 bias: wgpu::DepthBiasState {

@@ -106,7 +106,7 @@ fn render_frame(world: &mut World) {
 
     let output = match render_state.context.get_current_texture() {
         Ok(output) => output,
-        Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => return,
+        Err(vibe_renderer::SurfaceError::Lost | vibe_renderer::SurfaceError::Outdated) => return,
         Err(e) => {
             log::error!("Surface error: {:?}", e);
             return;
@@ -154,7 +154,7 @@ fn render_frame(world: &mut World) {
         }
     }
 
-    output.present();
+    render_state.context.queue.present(output);
     render_state.next_frame();
 
     drop(render_state);

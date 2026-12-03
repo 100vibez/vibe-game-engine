@@ -145,7 +145,6 @@ impl TextRenderer {
 
                     // Set buffer size (width for wrapping, height doesn't matter much for single line)
                     buffer.set_size(
-                        &mut self.font_system,
                         Some(2000.0 * self.scale_factor),
                         Some(scaled_font_size * 2.0),
                     );
@@ -169,7 +168,7 @@ impl TextRenderer {
                     let font_family = Family::SansSerif;
 
                     let attrs = Attrs::new().family(font_family);
-                    buffer.set_text(&mut self.font_system, text, &attrs, Shaping::Advanced, None);
+                    buffer.set_text(text, &attrs, Shaping::Advanced, None);
 
                     // Shape the text
                     buffer.shape_until_scroll(&mut self.font_system, false);

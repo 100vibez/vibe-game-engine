@@ -7,7 +7,7 @@ use wgpu::{
 };
 use winit::window::Window;
 
-use crate::error::RenderError;
+use crate::error::{RenderError, SurfaceError};
 
 /// Manages the GPU resources and rendering surface.
 ///
@@ -59,9 +59,9 @@ impl RenderContext {
 
     pub async fn new(window: &Window) -> Result<Self, RenderError> {
         // Create the wgpu instance with default backends
-        let instance = Instance::new(&wgpu::InstanceDescriptor {
+        let instance = Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
-            ..Default::default()
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
 
         // Create the surface from the window
@@ -78,6 +78,7 @@ impl RenderContext {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface: Some(&surface),
                 force_fallback_adapter: false,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
@@ -106,6 +107,7 @@ impl RenderContext {
             alpha_mode: surface_caps.alpha_modes[0],
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
         surface.configure(&device, &surface_config);
@@ -125,15 +127,16 @@ impl RenderContext {
     /// There is no surface to present to, so [`Self::get_current_texture`]
     /// returns an error. Callers render into their own texture instead.
     pub async fn new_headless(width: u32, height: u32) -> Result<Self, RenderError> {
-        let instance = Instance::new(&wgpu::InstanceDescriptor {
+        let instance = Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
-            ..Default::default()
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface: None,
                 force_fallback_adapter: false,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
@@ -148,6 +151,7 @@ impl RenderContext {
             alpha_mode: wgpu::CompositeAlphaMode::Auto,
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
         Ok(Self {
@@ -214,18 +218,24 @@ impl RenderContext {
     ///
     /// ```no_run
     /// # use vibe_renderer::RenderContext;
-    /// # async fn example(context: RenderContext) -> Result<(), wgpu::SurfaceError> {
+    /// # async fn example(context: RenderContext) -> Result<(), vibe_renderer::SurfaceError> {
     /// let surface_texture = context.get_current_texture()?;
     /// // Use the surface texture for rendering...
-    /// surface_texture.present();
+    /// context.queue.present(surface_texture);
     /// # Ok(())
     /// # }
     /// ```
-    pub fn get_current_texture(&self) -> Result<SurfaceTexture, wgpu::SurfaceError> {
-        self.surface
-            .as_ref()
-            .ok_or(wgpu::SurfaceError::Lost)?
-            .get_current_texture()
+    pub fn get_current_texture(&self) -> Result<SurfaceTexture, SurfaceError> {
+        use wgpu::CurrentSurfaceTexture as Current;
+        let surface = self.surface.as_ref().ok_or(SurfaceError::Lost)?;
+        match surface.get_current_texture() {
+            Current::Success(texture) | Current::Suboptimal(texture) => Ok(texture),
+            Current::Timeout => Err(SurfaceError::Timeout),
+            Current::Occluded => Err(SurfaceError::Occluded),
+            Current::Outdated => Err(SurfaceError::Outdated),
+            Current::Lost => Err(SurfaceError::Lost),
+            Current::Validation => Err(SurfaceError::Validation),
+        }
     }
 }
 
