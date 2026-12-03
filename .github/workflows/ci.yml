@@ -9,10 +9,61 @@ env:
   CARGO_TERM_COLOR: always
   # Makes rust backtraces useful in CI logs
   RUST_BACKTRACE: 1
+  # Line numbers in backtraces without full debug info: faster builds, smaller caches
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+# A new push to a pull request cancels the run for the previous push.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
+  # Decides whether the Rust jobs need to run. A pull request that touches
+  # only documentation skips them; a skipped job counts as passed.
+  #
+  # The jobs below run unless an output is exactly 'false'. If this job fails,
+  # its outputs are empty and everything runs, instead of code passing untested.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      doctests: ${{ steps.filter.outputs.doctests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          rust=true
+          doctests=true
+          if [ "$EVENT" = "pull_request" ]; then
+            # On its own line, so that a failing diff stops the script. Without
+            # rename detection, a moved file counts at its old place too.
+            files=$(git diff --name-only --no-renames "$BASE...$HEAD")
+            pattern='^(crates/|examples/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)'
+            if ! grep -Eq "$pattern" <<< "$files"; then
+              rust=false
+              # The samples in the rendering guide are doctests of vibe-engine.
+              if ! grep -q '^docs/rendering/' <<< "$files"; then
+                doctests=false
+              fi
+            fi
+          fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "doctests=$doctests" >> "$GITHUB_OUTPUT"
+          echo "Rust jobs needed: $rust, doctests needed: $doctests"
+
   fmt:
     name: Format (rustfmt)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +75,18 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
 
   clippy:
     name: Lint (clippy)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,12 +103,18 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: cargo clippy (deny warnings)
         run: cargo clippy --all-targets --all-features -- -D warnings
 
   test:
     name: Tests (nextest)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +129,11 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          shared-key: test
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@v2
@@ -81,6 +149,8 @@ jobs:
 
   doctest:
     name: Doctests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.doctests != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +165,11 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Reuses the cache saved by the test job, which builds the same
+          # profile, and never saves its own.
+          shared-key: test
+          save-if: false
 
       # nextest does not run doctests
       - name: cargo test --doc
@@ -102,6 +177,8 @@ jobs:
 
   doc:
     name: Docs (rustdoc warnings = errors)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,12 +193,18 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: cargo doc (deny warnings)
         run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
   security:
     name: Security (audit + deny)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -131,6 +214,10 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
