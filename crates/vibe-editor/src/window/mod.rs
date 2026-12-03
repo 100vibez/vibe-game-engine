@@ -128,6 +128,7 @@ impl App {
         if gpu.frame(&self.ctx, &mut self.shell) {
             self.frames_presented += 1;
         }
+        gpu.set_title(&self.shell.window_title());
         let frames_done = self
             .exit_after_frames
             .is_some_and(|limit| self.frames_presented >= limit);
