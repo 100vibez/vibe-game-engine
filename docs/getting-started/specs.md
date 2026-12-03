@@ -12,14 +12,14 @@ Not in scope today: networking, skeletal animation, a scripting language, ray tr
 |---|---|---|
 | Language | Rust | current stable |
 | Entity component system | `bevy_ecs` | 0.15 |
-| Graphics | `wgpu` | 28 |
+| Graphics | `wgpu` | 30 |
 | Windowing | `winit` | 0.30 |
 | Math | `glam` | 0.30 |
 | Physics | `rapier3d` | 0.31 |
 | Models | `gltf` | 1.4 |
 | Images | `image` | 0.25 |
 | UI layout | `taffy` | 0.9 |
-| UI text | `glyphon` | 0.10 |
+| UI text | `glyphon` | 0.12 |
 | Serialization | `serde`, `serde_json` | 1.0 |
 
 Only `bevy_ecs` is used from Bevy. The app loop, the renderer and everything else are the engine's own.
