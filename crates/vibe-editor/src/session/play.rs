@@ -58,6 +58,8 @@ pub struct SavedPlayState {
     pub selection: Vec<Uuid>,
     /// Which scene tab was active when play started.
     pub scene_index: usize,
+    /// Whether the scene had unsaved changes when play started.
+    pub dirty: bool,
 }
 
 impl EditorSession {
@@ -86,6 +88,7 @@ impl EditorSession {
             camera: self.camera.clone(),
             selection: scene.selection().to_vec(),
             scene_index,
+            dirty: scene.is_dirty(),
         });
         self.play_state = PlayState::Playing;
         log::info!("Entered play mode");
@@ -115,7 +118,8 @@ impl EditorSession {
     }
 
     /// Leaves play mode and restores the scene, the selection and the camera saved by
-    /// [`EditorSession::play`].
+    /// [`EditorSession::play`]. The scene has unsaved changes afterwards exactly when it had
+    /// them before.
     ///
     /// Returns `true` when the state was restored.
     pub fn stop(&mut self) -> bool {
@@ -131,7 +135,11 @@ impl EditorSession {
         if let Some(scene) = self.scenes.active_scene_mut() {
             *scene.document_mut() = saved.scene;
             scene.set_selection(saved.selection);
-            scene.mark_clean();
+            if saved.dirty {
+                scene.mark_dirty();
+            } else {
+                scene.mark_clean();
+            }
         }
         self.camera = saved.camera;
         log::info!("Exited play mode, state restored");

@@ -97,21 +97,20 @@ impl EditorShell {
         let session = &self.session;
         let has_scene = session.active_document().is_some();
         let has_selection = !session.selection().is_empty();
-        // Play mode belongs to the scene it started in, so the active scene stays.
+        // In play mode the scene cannot be changed, and the active scene stays.
         let editing = session.play_state().is_editing();
         match action {
             Action::NewProject | Action::OpenProject | Action::NewScene | Action::OpenScene => {
                 editing
             }
             Action::SaveProject => session.project.is_some(),
-            Action::SaveScene | Action::SaveSceneAs | Action::SelectAll | Action::CreateEmpty => {
-                has_scene
-            }
-            Action::CloseScene => has_scene && editing,
-            Action::Undo => session.can_undo(),
-            Action::Redo => session.can_redo(),
-            Action::Copy | Action::Duplicate | Action::Delete => has_selection,
-            Action::Paste => has_scene && !session.clipboard().is_empty(),
+            Action::SaveScene | Action::SaveSceneAs | Action::SelectAll => has_scene,
+            Action::CloseScene | Action::CreateEmpty => has_scene && editing,
+            Action::Undo => session.can_undo() && editing,
+            Action::Redo => session.can_redo() && editing,
+            Action::Copy => has_selection,
+            Action::Duplicate | Action::Delete => has_selection && editing,
+            Action::Paste => has_scene && editing && !session.clipboard().is_empty(),
             Action::Exit | Action::TogglePane(_) | Action::ResetLayout | Action::About => true,
         }
     }
