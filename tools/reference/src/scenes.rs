@@ -200,19 +200,6 @@ impl Scene {
 
 /// All scenes. The ones with Sponza need the path of its glTF file.
 pub fn all(sponza: Option<String>) -> Vec<Scene> {
-    let gold = [1.0, 0.71, 0.29];
-    let mut point = Scene::sunlit(
-        "point-light",
-        "Light that gets weaker with the distance",
-        [0.6, 0.6, 0.6],
-        0.0,
-    );
-    point.sun = None;
-    point.points.push(Point {
-        position: [1.5, 2.0, 3.0],
-        intensity: 12.0,
-    });
-
     let mut scenes = vec![
         Scene::furnace(
             "furnace-metal",
@@ -227,7 +214,7 @@ pub fn all(sponza: Option<String>) -> Vec<Scene> {
         Scene::sunlit(
             "sun-metal",
             "Shape and colour of highlights on metal",
-            gold,
+            [1.0, 0.71, 0.29],
             1.0,
         ),
         Scene::sunlit(
@@ -236,22 +223,36 @@ pub fn all(sponza: Option<String>) -> Vec<Scene> {
             [0.1, 0.3, 0.7],
             0.0,
         ),
-        point,
+        point_light(),
     ];
     if let Some(model) = sponza {
-        scenes.push(Scene::sponza(
-            "sponza-sun",
-            "Materials, textures and shadows, with light from the sun only",
-            model.clone(),
-        ));
-        let mut full = Scene::sponza(
-            "sponza-full",
-            "Everything together, with light that bounces",
-            model,
-        );
-        full.sky = 1.0;
-        full.bounces = 8;
-        scenes.push(full);
+        scenes.extend(sponza_scenes(model));
     }
     scenes
+}
+
+fn point_light() -> Scene {
+    let mut scene = Scene::new("point-light", "Light that gets weaker with the distance")
+        .with_spheres([0.6; 3], 0.0);
+    scene.points.push(Point {
+        position: [1.5, 2.0, 3.0],
+        intensity: 12.0,
+    });
+    scene
+}
+
+fn sponza_scenes(model: String) -> [Scene; 2] {
+    let sun = Scene::sponza(
+        "sponza-sun",
+        "Materials, textures and shadows, with light from the sun only",
+        model.clone(),
+    );
+    let mut full = Scene::sponza(
+        "sponza-full",
+        "Everything together, with light that bounces",
+        model,
+    );
+    full.sky = 1.0;
+    full.bounces = 8;
+    [sun, full]
 }

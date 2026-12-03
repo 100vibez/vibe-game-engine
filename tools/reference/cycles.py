@@ -194,68 +194,73 @@ def draw(scene_path, output_path):
     pictures.astype("<f4").tofile(output_path)
 
 
-def check():
-    """Compares Cycles with scenes that can be calculated by hand."""
-    results = []
+def add_plane(size, material, **arguments):
+    bpy.ops.mesh.primitive_plane_add(size=size, **arguments)
+    bpy.context.object.data.materials.append(material)
 
-    def compare(name, expected, half_width=8):
-        picture = render()
-        height, width, _ = picture.shape
-        middle = picture[
-            height // 2 - half_width : height // 2 + half_width,
-            width // 2 - half_width : width // 2 + half_width,
-            :3,
-        ]
-        results.append((name, float(middle.mean()), expected))
 
-    def plane(size, material, **arguments):
-        bpy.ops.mesh.primitive_plane_add(size=size, **arguments)
-        bpy.context.object.data.materials.append(material)
+def middle(half_width=8):
+    """Renders, and returns the average light in the middle of the picture."""
+    picture = render()
+    height, width, _ = picture.shape
+    rows = slice(height // 2 - half_width, height // 2 + half_width)
+    columns = slice(width // 2 - half_width, width // 2 + half_width)
+    return float(picture[rows, columns, :3].mean())
 
+
+def known_lights():
+    """Yields name, found and expected light of scenes with one light."""
     # The sun at 60 degrees: half of its light arrives, and a Lambert surface
     # spreads it over pi.
     start((64, 64), 64, 0, 0)
-    plane(10, lambert(0.5))
+    add_plane(10, lambert(0.5))
     add_camera(Vector((0, 0, 5)), Vector((0, 0, 0)), 5)
     add_sun(Vector((0, math.sin(math.radians(60)), -0.5)), 4)
-    compare("sun at 60 degrees", 0.5 / math.pi * 4 * 0.5)
+    yield "sun at 60 degrees", middle(), 0.5 / math.pi * 4 * 0.5
 
     # A point light: inverse square of the distance, and the cosine.
     start((64, 64), 64, 0, 0)
-    plane(10, lambert(0.5))
+    add_plane(10, lambert(0.5))
     add_camera(Vector((0, 0, 5)), Vector((0, 0, 0)), 1)
     add_point(Vector((0.5, 0, 2)), 8)
     distance = math.sqrt(0.5**2 + 2**2)
-    compare("point light", 0.5 / math.pi * 8 / distance**2 * 2 / distance)
-
-    # White surfaces in a white world.
-    furnaces = [("Lambert", lambda: lambert(1))]
-    for metallic in (0, 1):
-        for roughness in (0.1, 0.5, 1):
-            name = f"{'metal' if metallic else 'plastic'}, roughness {roughness}"
-            furnaces.append(
-                (name, lambda m=metallic, r=roughness: metallic_roughness((1, 1, 1), m, r))
-            )
-    for name, material in furnaces:
-        start((64, 64), 1024, 8, 1)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64)
-        bpy.ops.object.shade_smooth()
-        bpy.context.object.data.materials.append(material())
-        add_camera(Vector((0, -4, 0)), Vector((0, 0, 0)), 40)
-        compare(f"white furnace, {name}", 1)
+    yield "point light", middle(), 0.5 / math.pi * 8 / distance**2 * 2 / distance
 
     # A floor next to an endless black wall sees half of the sky.
     start((64, 64), 4096, 0, 1)
-    plane(2000, lambert(1))
-    plane(2000, lambert(0), location=(-1, 0, 1000), rotation=(0, math.radians(90), 0))
+    add_plane(2000, lambert(1))
+    wall = {"location": (-1, 0, 1000), "rotation": (0, math.radians(90), 0)}
+    add_plane(2000, lambert(0), **wall)
     add_camera(Vector((0, 0, 5)), Vector((0, 0, 0)), 1)
-    compare("half of the sky", 0.5, 24)
+    yield "half of the sky", middle(24), 0.5
 
+
+def white_furnaces():
+    """Yields name, found and expected light of white spheres in a white world."""
+    surfaces = [(None, None)]
+    surfaces += [(metallic, rough) for metallic in (0, 1) for rough in (0.1, 0.5, 1)]
+    for metallic, roughness in surfaces:
+        start((64, 64), 1024, 8, 1)
+        if metallic is None:
+            name, material = "Lambert", lambert(1)
+        else:
+            name = f"{'metal' if metallic else 'plastic'} {roughness}"
+            material = metallic_roughness((1, 1, 1), metallic, roughness)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64)
+        bpy.ops.object.shade_smooth()
+        bpy.context.object.data.materials.append(material)
+        add_camera(Vector((0, -4, 0)), Vector((0, 0, 0)), 40)
+        yield f"white furnace, {name}", middle(), 1
+
+
+def check():
+    """Compares Cycles with scenes that can be calculated by hand."""
     wrong = False
-    for name, found, expected in results:
+    for name, found, expected in [*known_lights(), *white_furnaces()]:
         error = found / expected - 1
-        wrong |= abs(error) > TOLERANCE
-        print(f"CHECK {name:<34} {found:8.4f} expected {expected:8.4f} {error:+8.2%}")
+        # Also true when the result is not a number.
+        wrong |= not abs(error) <= TOLERANCE
+        print(f"CHECK {name:<28} {found:8.4f} expected {expected:8.4f} {error:+8.2%}")
     if wrong:
         sys.exit("CHECK FAILED: the path tracer does not give the known answers")
     print(f"CHECK OK: Blender {bpy.app.version_string}")
