@@ -5,7 +5,7 @@
 | ID | REQ-RND-011 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #44, `devlog/research/engine-review-2026-12-02.md`; analysis for GitHub issue 54 |
 | Crates | `vibe-assets`, `vibe-engine` |
 
@@ -15,7 +15,7 @@ When a model is drawn with the materials of its file, each part SHALL be drawn a
 
 ## Rationale
 
-glTF states the mode explicitly. The engine derives it from the `Material`: holes when `alpha_cutoff` is set, blended when the alpha of `base_color` is below 1, and opaque otherwise (`prepare_resources` in `crates/vibe-engine/src/render/state.rs`). This gives the wrong result for glass whose opacity is in its texture, which would be drawn opaque, and for opaque materials that have an unused alpha value below 1, which would be blended.
+glTF states the mode explicitly. Before this was implemented, the engine derived it from the values of the material, as it does for a `Material`: blended when the alpha of the base colour is below 1, and opaque otherwise. Glass whose opacity is only in its texture was drawn solid, materials with holes had none, and opaque materials with an unused alpha below 1 were blended.
 
 ## Acceptance criteria
 
@@ -26,7 +26,16 @@ glTF states the mode explicitly. The engine derives it from the `Material`: hole
 
 ## Verification
 
-Rendering feature tests for all criteria, with a model in front of a surface of another colour. A unit test on the loader for the default cutoff.
+The tests are in `crates/vibe-engine/tests/render_features/models.rs`.
+
+| Criterion | Test |
+|---|---|
+| 1 | `opaque_parts_of_a_model_ignore_alpha` |
+| 2 | `masked_parts_of_a_model_have_holes` |
+| 3 | `blended_parts_of_a_model_can_have_alpha_only_in_their_texture` |
+| 4 | `an_opaque_part_is_seen_through_a_blended_one` |
+
+`the_alpha_mode_is_read_with_its_defaults` in `crates/vibe-assets/src/gltf_loader/tests.rs` checks the default mode and the default cutoff.
 
 ## Notes
 

@@ -71,7 +71,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 **Missing**
 
 - Cube map and HDR skies, as a background or for lighting (#40).
-- Transparency mode and double-sided surfaces of glTF materials (REQ-RND-011, REQ-RND-012).
+- Double-sided surfaces of glTF materials (REQ-RND-012).
 - MSAA, volumetric light, depth of field, motion blur and automatic exposure.
 
 **Performance**

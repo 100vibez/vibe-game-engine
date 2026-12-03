@@ -3,10 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Vec3, Vec4};
-use vibe_assets::gltf_loader::{GltfLoader, GltfMaterial, GltfScene};
-use vibe_renderer::{GpuMesh, Material};
+use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfMaterial, GltfScene};
+use vibe_renderer::{GpuMesh, Material, MeshData};
 
 use super::mesh_cache::merge_by_material;
+use super::state::SurfaceKind;
 use super::texture_upload::MipmappedImage;
 
 /// Textures by path, as [`RenderState`](super::RenderState) keeps them.
@@ -16,6 +17,10 @@ type TextureCache = HashMap<String, (wgpu::Texture, wgpu::TextureView)>;
 pub(super) struct ModelPart {
     pub mesh: GpuMesh,
     pub material: Material,
+    /// How the part is drawn. The file says it, and not the material's alpha.
+    pub kind: SurfaceKind,
+    /// Centre of the part, relative to the model.
+    pub center: Vec3,
 }
 
 /// Loads a model with one part for each material that it uses.
@@ -51,12 +56,30 @@ pub(super) fn load_model_parts(
         .zip(sources)
         .map(|(mesh, source)| ModelPart {
             mesh: GpuMesh::from_mesh_data(device, mesh),
+            kind: surface_kind(source.alpha_mode),
+            center: center(mesh),
             material: to_material(source, |texture, is_srgb| {
                 let image = scene.textures.get(texture)?.image_index;
                 Some(texture_name(path, image, is_srgb)).filter(|name| textures.contains_key(name))
             }),
         })
         .collect())
+}
+
+fn surface_kind(mode: GltfAlphaMode) -> SurfaceKind {
+    match mode {
+        GltfAlphaMode::Opaque => SurfaceKind::Opaque,
+        GltfAlphaMode::Mask { .. } => SurfaceKind::Masked,
+        GltfAlphaMode::Blend => SurfaceKind::Transparent,
+    }
+}
+
+/// The centre of the box around a mesh.
+fn center(mesh: &MeshData) -> Vec3 {
+    let positions = || mesh.vertices.iter().map(|v| Vec3::from(v.position));
+    let min = positions().reduce(Vec3::min).unwrap_or_default();
+    let max = positions().reduce(Vec3::max).unwrap_or_default();
+    (min + max) / 2.0
 }
 
 /// The name of a model's image in the texture cache. An image that is used for
@@ -90,6 +113,10 @@ fn to_material(source: &GltfMaterial, texture: impl Fn(usize, bool) -> Option<St
         emissive_intensity: 1.0,
         normal_scale: source.normal_scale,
         ao_strength: source.occlusion_strength,
+        alpha_cutoff: match source.alpha_mode {
+            GltfAlphaMode::Mask { cutoff } => Some(cutoff),
+            GltfAlphaMode::Opaque | GltfAlphaMode::Blend => None,
+        },
         base_color_texture: base_color,
         metallic_roughness_texture: metallic_roughness,
         normal_texture: normal,

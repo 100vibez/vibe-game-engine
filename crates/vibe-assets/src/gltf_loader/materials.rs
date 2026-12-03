@@ -39,6 +39,21 @@ impl GltfTexture {
     }
 }
 
+/// How a material uses the alpha of its base color.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum GltfAlphaMode {
+    /// Alpha is ignored and the surface is solid.
+    #[default]
+    Opaque,
+    /// The surface has holes where alpha is below the cutoff.
+    Mask {
+        /// The alpha at which the surface begins.
+        cutoff: f32,
+    },
+    /// The surface is blended with what is behind it.
+    Blend,
+}
+
 /// Material properties from a GLTF file.
 ///
 /// Texture indices point into [`GltfScene::textures`](super::GltfScene::textures).
@@ -64,6 +79,9 @@ pub struct GltfMaterial {
 
     /// Strength of the occlusion texture.
     pub occlusion_strength: f32,
+
+    /// How alpha is used.
+    pub alpha_mode: GltfAlphaMode,
 
     /// Index of the base color texture, if any.
     pub base_color_texture_index: Option<usize>,
@@ -91,6 +109,7 @@ impl Default for GltfMaterial {
             emissive: [0.0, 0.0, 0.0],
             normal_scale: 1.0,
             occlusion_strength: 1.0,
+            alpha_mode: GltfAlphaMode::Opaque,
             base_color_texture_index: None,
             metallic_roughness_texture_index: None,
             normal_texture_index: None,
@@ -131,6 +150,13 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
         occlusion_strength: occlusion
             .as_ref()
             .map_or(1.0, gltf::material::OcclusionTexture::strength),
+        alpha_mode: match material.alpha_mode() {
+            gltf::material::AlphaMode::Opaque => GltfAlphaMode::Opaque,
+            gltf::material::AlphaMode::Mask => GltfAlphaMode::Mask {
+                cutoff: material.alpha_cutoff().unwrap_or(0.5),
+            },
+            gltf::material::AlphaMode::Blend => GltfAlphaMode::Blend,
+        },
         base_color_texture_index: pbr
             .base_color_texture()
             .and_then(|info| usable("base colour", info.texture(), info.tex_coord())),
