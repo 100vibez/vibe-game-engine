@@ -23,7 +23,7 @@ The measurements of the assessment came from a scratch program that is not in th
 2. There are generated scenes for many objects, for many lights and for many materials, each in several sizes, and the reference scene (REQ-RND-016).
 3. The camera moves along a path that depends only on the frame number. Two runs draw the same pictures.
 4. Frames before the first measured one are left out, and their number is fixed.
-5. The report has the average and the slowest 1% of the frame times, the times per pass (REQ-RND-014), the counters (REQ-RND-013) and the time to load the scene.
+5. The report has the average frames per second (FPS), the FPS of the slowest 1% of the frames ("1% low"), the frame times behind both, the times per pass (REQ-RND-014), the counters (REQ-RND-013) and the time to load the scene.
 6. The report names the machine, the GPU, its driver interface, the engine's commit, the size of the picture and the settings. It is a text file that a program can read.
 7. A command compares two reports and prints what changed. It warns when they come from different machines or settings.
 8. CI runs the smallest size of each generated scene and checks the counters. It does not judge times.
@@ -33,6 +33,8 @@ The measurements of the assessment came from a scratch program that is not in th
 Criteria 1, 2 and 5 to 8 by running the commands; the issue records their output. Criterion 3 by a test that draws two runs of a short path and compares the pictures. Criterion 4 by inspection.
 
 ## Notes
+
+FPS is calculated from the time that all measured frames took, and not as an average of the FPS of single frames. "1% low" is calculated from the average time of the slowest 1% of the frames. The comparison with other engines has to use the same definitions.
 
 Reports of our own engine can be kept in `devlog/`. Results of other engines are not part of this repository.
 
