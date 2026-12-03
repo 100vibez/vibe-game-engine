@@ -22,9 +22,11 @@ Screen-space ambient occlusion darkens corners and crevices, where less light fr
 
 | Tier | Samples | Radius |
 |---|---|---|
-| `Low` | 16 | 0.3 |
-| `Medium` | 32 | 0.5 |
-| `High`, `Ultra` | 64 | 0.75 |
+| `Low` | 8 | 0.3 |
+| `Medium` | 16 | 0.5 |
+| `High`, `Ultra` | 32 | 0.75 |
+
+It is computed for a quarter of the pixels, smoothed, and brought to the full resolution. Each pixel takes the results of its own surface, so edges stay sharp.
 
 ## SSR
 
