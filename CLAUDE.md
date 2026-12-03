@@ -11,6 +11,8 @@ Rules for AI agents working on the Vibe Game Engine.
 | `CONTRIBUTING.md` | Code style, quality gates, CI requirements |
 | `GIT_WORKFLOW.md` | Branching strategy, worktrees, merge process |
 | `devlog/README.md` | Current status, roadmaps, task tracking |
+| `devlog/process/sdlc.md` | Lifecycle phases, quality gates, parallel work |
+| `docs/requirements/README.md` | How requirements are written |
 
 **Read these before starting work.**
 
@@ -34,6 +36,30 @@ Rules for AI agents working on the Vibe Game Engine.
 - Check `devlog/status/` before starting work
 - Update status files as you work
 - Stay within your assigned scope
+
+### Parallel Work
+
+Several sessions work on this repository at the same time. Every piece of work belongs to a
+GitHub issue.
+
+1. **Before starting**: `git fetch`, then read the open issues and pull requests
+   (`gh issue list`, `gh pr list`). If an issue for the work has the label
+   `status: in-progress`, another session has it: do not start.
+2. **Claim**: open the issue if none exists, add `status: in-progress`, and comment with the
+   branch name.
+3. **Branch**: `type/<issue>-short-name` from an up-to-date `develop`, for example
+   `fix/42-external-force`. On a machine shared with other sessions, use one git worktree per
+   issue (see `GIT_WORKFLOW.md`); never work in a directory another session is using.
+4. **Progress**: comment on the issue when something is done, when the plan changes and when
+   blocked (`status: blocked` plus the reason). A session that stops must leave the issue in a
+   state another session can continue from.
+5. **Before describing existing code** in a requirement, a decision record or documentation,
+   check it against the current `develop`, not against what was read earlier.
+6. **Finish**: the pull request says `Closes #N`. Merging closes the issue; remove
+   `status: in-progress` if the issue stays open.
+
+Shared files (`.github/`, the root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) are changed
+under their own issue, not as a side effect of other work.
 
 ---
 

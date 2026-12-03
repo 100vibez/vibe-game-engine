@@ -101,7 +101,7 @@ Not every change passes through every phase. Section 6 lists the shortened paths
 
 | Check | By |
 |---|---|
-| The file passes `scripts/requirements_index.py --check` (fields, sections, index up to date) | CI |
+| The file passes `scripts/requirements_index.py --check` (fields, sections, allowed values) | CI |
 | The statement describes one behaviour and does not prescribe an implementation | Reviewer |
 | Every acceptance criterion can be decided true or false | Reviewer |
 | The verification method is named and is feasible | Reviewer |
@@ -164,6 +164,7 @@ The author confirms these before opening the pull request (or before marking a d
 | `cargo test --workspace --all-features` passes | Author, then CI |
 | The pull request description is filled in from the template | Author |
 | The description names the requirement identifiers, or states why none applies | Author, then CI |
+| The description references the issue | Author, then CI |
 | The change contains nothing outside its stated scope | Author |
 
 ### 4.5 Review
@@ -194,6 +195,7 @@ Automated checks:
 | Pull request title matches `type(scope): description` | Enforced in CI |
 | No AI attribution in commit messages | Enforced in CI |
 | Description references a requirement or states an exemption | Enforced in CI |
+| Description references an issue | Enforced in CI |
 | 2D physics backend builds and tests (REQ-PHYS-007) | **To add** |
 
 Manual checks:
@@ -256,6 +258,33 @@ for the release merge.
 
 ---
 
+## 4.9 Parallel work
+
+Several sessions, human or AI, work on the repository at the same time. The unit of
+coordination is the GitHub issue: every piece of work belongs to one, and the issue shows who
+has it and how far it is.
+
+| Rule | Why |
+|---|---|
+| Before starting, fetch and read the open issues and pull requests | Finds work already claimed or already done |
+| Claim an issue with the label `status: in-progress` and a comment naming the branch | All sessions act as the same GitHub user, so the assignee field cannot tell them apart |
+| Do not start an issue that already carries `status: in-progress` | Prevents two sessions doing the same work |
+| Name the branch `type/<issue>-short-name` | The branch leads to the issue and back |
+| One git worktree per issue on a shared machine | Two sessions in one directory overwrite each other's files |
+| Record progress, changes of plan and blockers as issue comments | Another session can continue from the issue alone |
+| Check existing code against the current `develop` before describing it | A description written from an earlier read can be out of date within the hour |
+| The pull request says `Closes #N` | Merging closes the issue |
+| Change shared files (`.github/`, root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) under their own issue | These are where unrelated work collides |
+| Generated files are not committed | `docs/requirements/catalog.md` and `docs/SUMMARY.md` changed in every requirements pull request and conflicted |
+
+An issue is a unit of work and is closed when the work is merged. A requirement is a statement
+that stays true and is never closed. An issue for requirement work names the requirement and
+links to its file; it does not restate it.
+
+Labels: `status: in-progress`, `status: blocked`, and one `area: …` label per area. Issue types
+(Task, Bug, Feature) are the organisation's defaults. Issue templates exist for a finding, for
+requirement work and for maintenance.
+
 ## 5. What is enforced today
 
 As of 2026-12-03:
@@ -264,7 +293,7 @@ As of 2026-12-03:
 |---|---|
 | CI on pull requests | Runs: format, lint, tests, doctests, API docs, security, requirements and book, pull request metadata. |
 | Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
-| Required status checks | **On.** The CI jobs above must pass before merging. |
+| Required status checks | **On.** Eight checks: format, lint, tests, doctests, API docs, security, requirements and book, pull request metadata. |
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |

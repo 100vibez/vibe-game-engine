@@ -4,6 +4,10 @@
 
 <!-- What changes and why, in a few sentences. -->
 
+## Issue
+
+<!-- Replace this comment with: Closes #N   (or Refs #N if the issue stays open) -->
+
 ## Requirements
 
 <!--
