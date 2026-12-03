@@ -131,7 +131,9 @@ pub(crate) fn read_texture(
         .map_err(|err| err.to_string())?
         .map_err(|err| err.to_string())?;
 
-    let data = buffer_slice.get_mapped_range();
+    let data = buffer_slice
+        .get_mapped_range()
+        .map_err(|err| err.to_string())?;
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
     let row_stride = padded_bytes_per_row as usize;
     let row_len = bytes_per_row as usize;

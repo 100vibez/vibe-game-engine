@@ -56,7 +56,10 @@ impl OverdrawDebugPipeline {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Overdraw Debug Pipeline Layout"),
-            bind_group_layouts: &[&camera_bind_group_layout, &model_bind_group_layout],
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&model_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 
@@ -82,7 +85,7 @@ impl OverdrawDebugPipeline {
             vertex: wgpu::VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -106,9 +109,9 @@ impl OverdrawDebugPipeline {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: depth_format,
-                depth_write_enabled: false,
+                depth_write_enabled: Some(false),
                 // Count surfaces that are hidden behind others too
-                depth_compare: wgpu::CompareFunction::Always,
+                depth_compare: Some(wgpu::CompareFunction::Always),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),

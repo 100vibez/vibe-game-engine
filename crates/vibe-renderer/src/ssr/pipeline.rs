@@ -255,7 +255,12 @@ impl SsrPipeline {
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("SSR Pipeline Layout"),
-            bind_group_layouts: &[&params_layout, &gbuffer_layout, &hiz_layout, &output_layout],
+            bind_group_layouts: &[
+                Some(&params_layout),
+                Some(&gbuffer_layout),
+                Some(&hiz_layout),
+                Some(&output_layout),
+            ],
             immediate_size: 0,
         });
 

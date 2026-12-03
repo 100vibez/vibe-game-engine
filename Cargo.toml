@@ -49,7 +49,7 @@ bevy_ecs = "0.15"
 glam = { version = "0.30", features = ["serde"] }
 
 # Graphics
-wgpu = { version = "28", features = ["wgsl"] }
+wgpu = { version = "30", features = ["wgsl"] }
 bytemuck = { version = "1.24", features = ["derive"] }
 
 # Windowing
@@ -65,7 +65,7 @@ log = "0.4"
 
 # UI Framework
 taffy = "0.9"
-glyphon = "0.10"
+glyphon = "0.12"
 
 # Physics
 rapier2d = "0.31"

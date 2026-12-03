@@ -74,7 +74,7 @@ pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
-pub use error::RenderError;
+pub use error::{RenderError, SurfaceError};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_uniform::{
     DirectionalLightUniform, LightingUniform, PointLightUniform, SpotLightUniform,

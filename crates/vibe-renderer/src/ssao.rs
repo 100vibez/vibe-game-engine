@@ -501,14 +501,14 @@ impl SsaoPipeline {
         // Create SSAO pipeline layout
         let ssao_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("SSAO Pipeline Layout"),
-            bind_group_layouts: &[&ssao_bind_group_layout],
+            bind_group_layouts: &[Some(&ssao_bind_group_layout)],
             immediate_size: 0,
         });
 
         // Create blur pipeline layout
         let blur_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("SSAO Blur Pipeline Layout"),
-            bind_group_layouts: &[&blur_bind_group_layout],
+            bind_group_layouts: &[Some(&blur_bind_group_layout)],
             immediate_size: 0,
         });
 

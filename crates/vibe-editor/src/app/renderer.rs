@@ -264,15 +264,16 @@ impl EditorApp {
 
         // Get surface texture
         let output = match render_state.surface.get_current_texture() {
-            Ok(t) => t,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                 // Reconfigure surface
                 render_state
                     .surface
                     .configure(&render_state.device, &render_state.config);
                 return;
             }
-            Err(e) => {
+            e => {
                 log::error!("Surface error: {e:?}");
                 return;
             }
@@ -424,6 +425,6 @@ impl EditorApp {
         // Trim text atlas to free unused glyphs
         render_state.text_renderer.trim();
 
-        output.present();
+        render_state.queue.present(output);
     }
 }

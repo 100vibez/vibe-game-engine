@@ -175,7 +175,7 @@ impl RenderWorld {
     }
 
     /// Gets the current surface texture for rendering.
-    pub fn get_current_texture(&self) -> Result<wgpu::SurfaceTexture, wgpu::SurfaceError> {
+    pub fn get_current_texture(&self) -> Result<wgpu::SurfaceTexture, crate::SurfaceError> {
         self.context.get_current_texture()
     }
 

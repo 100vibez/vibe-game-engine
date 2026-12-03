@@ -186,10 +186,11 @@ impl MotionVectorsPass {
         // Create pipeline
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Motion Vectors Pipeline Layout"),
-            bind_group_layouts: &[self
-                .bind_group_layout
-                .as_ref()
-                .expect("layout just created")],
+            bind_group_layouts: &[Some(
+                self.bind_group_layout
+                    .as_ref()
+                    .expect("layout just created"),
+            )],
             immediate_size: 0,
         });
 

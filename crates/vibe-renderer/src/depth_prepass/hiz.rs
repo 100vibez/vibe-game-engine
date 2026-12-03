@@ -231,13 +231,13 @@ impl HizPyramidPipeline {
         let reduce_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("HiZ Reduce Pipeline Layout"),
-                bind_group_layouts: &[&src_layout, &dst_layout, &params_layout],
+                bind_group_layouts: &[Some(&src_layout), Some(&dst_layout), Some(&params_layout)],
                 immediate_size: 0,
             });
 
         let copy_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("HiZ Copy Pipeline Layout"),
-            bind_group_layouts: &[&copy_layout],
+            bind_group_layouts: &[Some(&copy_layout)],
             immediate_size: 0,
         });
 

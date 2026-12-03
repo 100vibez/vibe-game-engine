@@ -191,13 +191,13 @@ impl TransparentPass {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Transparent Pipeline Layout"),
             bind_group_layouts: &[
-                &camera_bind_group_layout,
-                &lighting_bind_group_layout,
-                &model_bind_group_layout,
-                &shadow_bind_group_layout,
-                &material_texture_bind_group_layout,
-                &skybox_bind_group_layout,
-                &fog_bind_group_layout,
+                Some(&camera_bind_group_layout),
+                Some(&lighting_bind_group_layout),
+                Some(&model_bind_group_layout),
+                Some(&shadow_bind_group_layout),
+                Some(&material_texture_bind_group_layout),
+                Some(&skybox_bind_group_layout),
+                Some(&fog_bind_group_layout),
             ],
             immediate_size: 0,
         });
@@ -227,7 +227,7 @@ impl TransparentPass {
             vertex: VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: Default::default(),
             },
             fragment: Some(FragmentState {
@@ -255,8 +255,8 @@ impl TransparentPass {
                 format: depth_format,
                 // Read depth for testing, but don't write
                 // (transparent objects shouldn't occlude each other)
-                depth_write_enabled: false,
-                depth_compare: wgpu::CompareFunction::Less,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),

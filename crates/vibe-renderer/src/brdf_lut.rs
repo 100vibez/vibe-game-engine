@@ -281,7 +281,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("BRDF LUT Compute Pipeline Layout"),
-            bind_group_layouts: &[&bind_group_layout],
+            bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
 
@@ -339,7 +339,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         receiver.recv().unwrap().unwrap();
 
         // Read f32 data and convert to f16
-        let data = buffer_slice.get_mapped_range();
+        let data = buffer_slice
+            .get_mapped_range()
+            .expect("buffer was mapped above");
         let f32_data: &[[f32; 2]] = bytemuck::cast_slice(&data);
 
         // Convert to f16 format, handling row padding
