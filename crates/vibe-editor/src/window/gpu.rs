@@ -20,7 +20,12 @@ pub(super) struct Gpu {
     egui_state: egui_winit::State,
     egui_renderer: egui_wgpu::Renderer,
     viewport: ViewportTarget,
+    /// The title the window has, so that it is set only when it changes.
+    title: String,
 }
+
+/// The title of the window until the first frame names the project and the scene.
+const INITIAL_TITLE: &str = "Vibe Editor";
 
 impl Gpu {
     /// Opens the window with the logical size `size` and prepares the GPU to draw into it.
@@ -30,7 +35,7 @@ impl Gpu {
         size: [u32; 2],
     ) -> Result<Self, WindowError> {
         let attributes = Window::default_attributes()
-            .with_title("Vibe Editor (egui)")
+            .with_title(INITIAL_TITLE)
             .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]));
         let window = Arc::new(event_loop.create_window(attributes)?);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -77,7 +82,16 @@ impl Gpu {
             egui_state,
             egui_renderer,
             viewport,
+            title: INITIAL_TITLE.to_string(),
         })
+    }
+
+    /// Gives the window the title `title`, if it has another one.
+    pub fn set_title(&mut self, title: &str) {
+        if self.title != title {
+            self.window.set_title(title);
+            self.title = title.to_string();
+        }
     }
 
     /// The size of the window's content in logical pixels.

@@ -18,6 +18,7 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 - a menu bar with the File, Edit, Entity, Window and Help menus; the File menu opens and creates projects and opens and saves scenes with the system's file dialogs, and the Window menu shows and hides the panes;
 - the keyboard shortcuts of the menu items, and the keys Q, W, E, R, F and Home over the viewport;
 - a tab for each open scene, which makes it the active scene or closes it;
+- a status bar with the selection, the number of entities and the camera position, and a window title that names the project and the active scene;
 - panes that can be dragged and docked; the arrangement of the panes is saved when the window closes and restored at the next start;
 - the viewport with its camera, a toolbar (the Select, Move, Rotate and Scale tools, Focus, and Play, Pause and Stop), selection with a click, and gizmos that move, rotate and scale the selected entity, each drag one undo step;
 - the Hierarchy, which can also rename an entity and move it under another one;

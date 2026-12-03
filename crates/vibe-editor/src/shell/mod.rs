@@ -18,6 +18,7 @@ mod menu;
 mod panes;
 mod saved_layout;
 mod scene_tabs;
+mod status;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -91,6 +92,7 @@ impl EditorShell {
         self.shortcuts(&ctx);
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
+        egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
         self.collect_notices();
         egui::CentralPanel::default().show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
@@ -117,6 +119,13 @@ impl EditorShell {
             Some(scene_tabs::TabAction::Close(tab_id)) => self.request_close_scene(tab_id),
             None => {}
         }
+    }
+
+    /// The title for the editor's window: the editor, the open project and the active
+    /// scene, with `*` after a scene that would lose changes if it were closed.
+    #[must_use]
+    pub fn window_title(&self) -> String {
+        status::window_title(&self.session)
     }
 
     /// Puts the panes back in the default layout.
