@@ -7,6 +7,9 @@ Single source of truth for render-engine work across `crates/vibe-engine` and
 `devlog/roadmap/renderer-phase2-plan.md`,
 `devlog/roadmap/pass-implementation-plan.md`.
 
+The proposed [Renderer Design](../../docs/rendering/design.md) has a new order of work. Once it is
+accepted, that order replaces the phases below.
+
 For what works today and for known problems, see [rendering status](../status/rendering.md).
 
 **Last updated:** 2026-12-03
