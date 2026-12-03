@@ -9,6 +9,7 @@ mod config;
 mod extraction;
 mod headless;
 mod mesh_cache;
+mod model;
 mod overlay;
 mod setup;
 mod state;

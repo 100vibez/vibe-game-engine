@@ -23,7 +23,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Camera position and rotation | One camera | `camera_and_meshes::camera_looks_at_its_target` |
 | Parent transforms | Meshes, cameras, positions and directions of lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
-| glTF models | Geometry only, drawn with the entity's material | `camera_and_meshes::imported_gltf_mesh_is_drawn` |
+| glTF models | With the materials and textures of the file, or with the entity's material | `models::*`, `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
 | Point lights | Up to 64 | `lighting::point_light_is_local_and_coloured` |
 | Spot lights | Up to 32 | `lighting::spot_light_*` |
@@ -71,7 +71,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 **Missing**
 
 - Cube map and HDR skies, as a background or for lighting (#40).
-- Materials and textures from glTF files.
+- Transparency mode and double-sided surfaces of glTF materials (REQ-RND-011, REQ-RND-012).
 - MSAA, volumetric light, depth of field, motion blur and automatic exposure.
 
 **Performance**

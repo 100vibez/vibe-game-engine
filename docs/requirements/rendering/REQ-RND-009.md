@@ -5,7 +5,7 @@
 | ID | REQ-RND-009 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #54, `devlog/research/engine-review-2026-12-02.md`; *Missing* list in `devlog/status/rendering.md` |
 | Crates | `vibe-assets`, `vibe-engine` |
 
@@ -15,7 +15,7 @@ An entity that has a model file as its mesh and no `Material` of its own SHALL b
 
 ## Rationale
 
-A model file usually has several parts with different materials, such as the paint, glass and tyres of a car. The engine merges all parts into one mesh (`merge_scene` in `crates/vibe-engine/src/render/mesh_cache.rs`) and draws it with the entity's `Material`, so the whole model has one colour. An entity without a `Material` is not drawn at all (`collect_renderable_entities` in `crates/vibe-engine/src/render/extraction.rs`). The loader reads only the base colour, metallic and roughness of a material, and nothing in the renderer uses them.
+A model file usually has several parts with different materials, such as the paint, glass and tyres of a car. Before this was implemented, the engine merged all parts into one mesh and drew it with the entity's `Material`, so the whole model had one colour. An entity without a `Material` was not drawn at all.
 
 ## Acceptance criteria
 
@@ -28,7 +28,12 @@ A model file usually has several parts with different materials, such as the pai
 
 ## Verification
 
-Rendering feature tests with small model files that the tests write themselves, as `imported_gltf_mesh_is_drawn` does, for criteria 1, 4, 5 and 6. Unit tests on the loader and on the conversion to engine materials for criteria 2 and 3.
+| Criterion | Test |
+|---|---|
+| 1, 4, 5 | `models_show_the_materials_of_their_file` in `crates/vibe-engine/tests/render_features/models.rs` |
+| 2 | `values_of_a_file_are_used_as_they_are` in `crates/vibe-engine/src/render/model/tests.rs`, and `textures_of_a_file_look_like_textures_of_a_material` in `render_features/models.rs` |
+| 3 | `a_part_without_a_material_uses_the_default_of_gltf` in `crates/vibe-engine/src/render/model/tests.rs` |
+| 6 | `only_models_can_be_drawn_without_a_material` in `crates/vibe-engine/src/render/extraction/tests.rs` |
 
 ## Notes
 

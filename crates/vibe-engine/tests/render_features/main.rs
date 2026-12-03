@@ -12,6 +12,7 @@ mod common;
 mod debug_views;
 mod lighting;
 mod materials;
+mod models;
 mod pipeline;
 mod post_processing;
 mod shadows;

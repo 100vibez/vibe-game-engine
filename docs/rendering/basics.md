@@ -45,14 +45,21 @@ scene
     .mesh_cylinder(0.3, 2.0)
     .material(Material::from_rgb(0.8, 0.8, 0.7))
     .build();
+// With the materials of the file
 scene
-    .spawn("Model")
+    .spawn("Crate")
     .mesh_asset("assets/models/crate.glb")
-    .material(Material::default())
+    .build();
+// With one material for the whole model
+scene
+    .spawn("Red Crate")
+    .position(3.0, 0.0, 0.0)
+    .mesh_asset("assets/models/crate.glb")
+    .material(Material::from_rgb(0.8, 0.1, 0.1))
     .build();
 ```
 
-A model file is loaded as one mesh, with the transforms of its nodes applied. It is drawn with the entity's `Material`; the materials and textures in the file are not used yet. Paths are relative to the working directory. A file that cannot be loaded is reported once in the log, and the entity is not drawn.
+A model file is loaded with the transforms of its nodes applied. Without a `Material`, each part is drawn with its own material from the file. With a `Material`, the whole model is drawn with that one. [Materials](materials.md#materials-of-models) says what is read from the file. Every other mesh needs a `Material` to be drawn. Paths are relative to the working directory. A file that cannot be loaded is reported once in the log, and the entity is not drawn.
 
 ## Parents and children
 

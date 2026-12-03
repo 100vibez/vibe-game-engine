@@ -63,6 +63,19 @@ If a texture pack has two versions of a normal map, use the one marked `NormalGL
 
 Mipmaps are created when a texture is loaded, so detailed textures blend smoothly in the distance.
 
+## Materials of models
+
+A model whose entity has no `Material` uses the materials of its `.gltf` or `.glb` file:
+
+- base colour, metallic, roughness and emissive values
+- base colour, metallic-roughness, normal, occlusion and emissive textures, with the normal scale and the occlusion strength
+
+Images can be inside the file or next to it, as PNG or JPEG. An image that cannot be loaded is reported in the log, and the part is drawn without it.
+
+Parts with the same material are drawn together, so a model costs one draw call for each material.
+
+Not used yet: the transparency mode of a material (`alphaMode`), double-sided surfaces, a second set of texture coordinates, texture transforms and material extensions. Textures always repeat. All images of a model are loaded when it is first drawn, and the frame waits for them.
+
 ## Transparency
 
 | Material | Result |

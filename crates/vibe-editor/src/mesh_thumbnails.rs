@@ -6,7 +6,6 @@
 use std::path::Path;
 
 use glam::{Mat4, Vec3};
-use image::GenericImageView;
 use vibe_assets::gltf_loader::{GltfLoader, GltfPrimitive, GltfScene, GltfTexture};
 use vibe_renderer::mesh::MeshData;
 use vibe_renderer::vertex::Vertex;
@@ -676,7 +675,7 @@ impl MeshThumbnailRenderer {
         gltf_texture: &GltfTexture,
     ) -> Option<wgpu::BindGroup> {
         // Decode image data
-        let img = match image::load_from_memory(&gltf_texture.data) {
+        let img = match gltf_texture.decode() {
             Ok(img) => img,
             Err(e) => {
                 log::warn!("Failed to decode texture: {}", e);
@@ -684,8 +683,7 @@ impl MeshThumbnailRenderer {
             }
         };
 
-        let rgba = img.to_rgba8();
-        let (width, height) = img.dimensions();
+        let (width, height) = img.size();
 
         // Create wgpu texture
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -711,7 +709,7 @@ impl MeshThumbnailRenderer {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &rgba,
+            img.data(),
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(4 * width),
