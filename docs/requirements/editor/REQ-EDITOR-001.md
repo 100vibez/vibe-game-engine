@@ -31,4 +31,4 @@ Integration tests in `crates/vibe-editor/tests/session.rs`, each named `req_edit
 
 ## Notes
 
-The state is the type `EditorSession`. Not yet in it, and left to the issues that port those parts (#72, #73, #74): gizmo dragging and picking, the decision to ask before discarding unsaved changes, and the creation of a project from the dialog. The preferences still hold a dock layout type that `vibe-ui` defines; issue #67 replaces it.
+The state is the type `EditorSession`. Not yet in it, and left to the issues that port those parts (#72, #73, #74): gizmo dragging and picking, the decision to ask before discarding unsaved changes, and the creation of a project from the dialog. The preferences still hold a dock layout type that `vibe-ui` defines; it goes away with the old interface (issue #77).

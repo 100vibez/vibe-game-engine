@@ -1,0 +1,173 @@
+//! The window of the egui editor: event loop, surface, and the frame that draws the shell.
+//!
+//! Everything the user can do is in [`crate::shell`] and [`crate::session`]; this module only
+//! gives them a window, input and a GPU.
+
+mod gpu;
+mod viewport_target;
+
+use std::path::PathBuf;
+
+use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::window::WindowId;
+
+use crate::session::EditorSession;
+use crate::shell::{install_fonts, EditorShell};
+
+use gpu::Gpu;
+
+pub use viewport_target::ViewportTarget;
+
+/// How to run the editor window.
+#[derive(Debug, Clone, Default)]
+pub struct RunOptions {
+    /// Where the preferences are read and saved. `None` is the user's configuration directory.
+    pub preferences_path: Option<PathBuf>,
+    /// Close the window after this many presented frames. `None` runs until the user exits.
+    pub exit_after_frames: Option<u64>,
+}
+
+/// What a run of the editor window did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunReport {
+    /// How many frames were presented to the window.
+    pub frames_presented: u64,
+}
+
+/// Why the editor window could not run.
+#[derive(Debug, thiserror::Error)]
+pub enum WindowError {
+    /// The event loop could not be created or stopped with an error.
+    #[error("event loop: {0}")]
+    EventLoop(#[from] winit::error::EventLoopError),
+    /// The window could not be created.
+    #[error("cannot create the window: {0}")]
+    CreateWindow(#[from] winit::error::OsError),
+    /// No surface could be created for the window.
+    #[error("cannot create the surface: {0}")]
+    CreateSurface(#[from] wgpu::CreateSurfaceError),
+    /// No GPU adapter can draw to the window.
+    #[error("no GPU adapter for the window: {0}")]
+    NoAdapter(#[from] wgpu::RequestAdapterError),
+    /// The GPU device could not be created.
+    #[error("cannot create the GPU device: {0}")]
+    Device(#[from] wgpu::RequestDeviceError),
+    /// The adapter cannot present to the window's surface.
+    #[error("the GPU adapter cannot present to the window")]
+    UnsupportedSurface,
+}
+
+/// Opens the editor window and runs it until the user exits or `options` ends the run.
+///
+/// # Errors
+///
+/// Returns a [`WindowError`] when the event loop, the window or the GPU cannot be set up.
+pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
+    let mut session = match options.preferences_path {
+        Some(path) => EditorSession::with_preferences_path(path),
+        None => EditorSession::load(),
+    };
+    // The project browser is not ported yet (issue #74), so start with an empty scene.
+    session.new_scene();
+
+    let ctx = egui::Context::default();
+    install_fonts(&ctx);
+    let mut app = App {
+        shell: EditorShell::new(session),
+        ctx,
+        gpu: None,
+        frames_presented: 0,
+        exit_after_frames: options.exit_after_frames,
+        error: None,
+    };
+    let event_loop = EventLoop::new()?;
+    event_loop.run_app(&mut app)?;
+    match app.error {
+        Some(error) => Err(error),
+        None => Ok(RunReport {
+            frames_presented: app.frames_presented,
+        }),
+    }
+}
+
+struct App {
+    shell: EditorShell,
+    ctx: egui::Context,
+    gpu: Option<Gpu>,
+    frames_presented: u64,
+    exit_after_frames: Option<u64>,
+    error: Option<WindowError>,
+}
+
+impl App {
+    /// Saves the window size with the preferences and stops the event loop.
+    fn exit(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(gpu) = &self.gpu {
+            let size = gpu.logical_size();
+            self.shell
+                .session
+                .preferences
+                .update_window_size(size.width, size.height);
+        }
+        if let Err(e) = self.shell.session.save_preferences() {
+            log::error!("Failed to save preferences: {e}");
+        }
+        event_loop.exit();
+    }
+
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(gpu) = self.gpu.as_mut() else {
+            return;
+        };
+        if gpu.frame(&self.ctx, &mut self.shell) {
+            self.frames_presented += 1;
+        }
+        let frames_done = self
+            .exit_after_frames
+            .is_some_and(|limit| self.frames_presented >= limit);
+        if frames_done || self.shell.exit_requested() {
+            self.exit(event_loop);
+        }
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.gpu.is_some() {
+            return;
+        }
+        let preferences = &self.shell.session.preferences;
+        let size = [preferences.window_width, preferences.window_height];
+        match Gpu::new(event_loop, &self.ctx, size) {
+            Ok(gpu) => self.gpu = Some(gpu),
+            Err(error) => {
+                self.error = Some(error);
+                event_loop.exit();
+            }
+        }
+    }
+
+    /// Releases the window and the GPU while the event loop still exists: the surface must
+    /// not outlive the connection to the display.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.gpu = None;
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        let Some(gpu) = self.gpu.as_mut() else {
+            return;
+        };
+        gpu.on_window_event(&event);
+        match event {
+            WindowEvent::CloseRequested => self.exit(event_loop),
+            WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
+            WindowEvent::RedrawRequested => self.redraw(event_loop),
+            _ => {}
+        }
+        if let Some(gpu) = &self.gpu {
+            gpu.request_redraw();
+        }
+    }
+}

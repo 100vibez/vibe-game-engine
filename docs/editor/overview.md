@@ -4,6 +4,17 @@ The Vibe Editor is a native desktop application for arranging the entities of a 
 
 This guide describes what the editor does today. It is at an early stage: it can create, move, copy and delete entities and save the result, but it cannot yet show what a scene looks like in a game, run a scene, or create the components that the runtime draws.
 
+## The interface is moving to egui
+
+The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui), as decided in [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md). Until every panel is ported there are two programs:
+
+| Program | Start it with | State |
+|---|---|---|
+| `vibe-editor` | `cargo run -p vibe-editor` | The complete editor on `vibe-ui`. This guide describes it. |
+| `vibe-editor-egui` | `cargo run -p vibe-editor --bin vibe-editor-egui` | The new shell: a menu bar, panes that can be dragged and docked, the viewport with its camera, and a plain console. Hierarchy, Inspector and Assets are placeholders. It starts with an empty scene, and it cannot open or save a scene or a project yet. |
+
+Both use the same editor state, so a panel behaves the same once it is ported. When the last one is, `vibe-editor-egui` becomes `vibe-editor` and the old interface is removed.
+
 ## What works
 
 | Area | What you can do | Page |
