@@ -3,7 +3,7 @@ name = "integration-tests"
 version = "0.1.0"
 edition = "2021"
 description = "Integration tests for Vibe Game Engine"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 publish = false
 
 [dev-dependencies]
