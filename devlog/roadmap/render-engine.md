@@ -44,6 +44,7 @@ Done:
 - [x] Normal maps that follow the glTF convention, and mipmaps for textures.
 
 Open:
+- [ ] Materials and textures from model files (REQ-RND-009 to REQ-RND-012).
 - [ ] Skies from HDR images.
 - [ ] Temporal accumulation for SSR.
 - [ ] Shadows with holes for materials with an alpha cutoff.

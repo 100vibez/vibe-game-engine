@@ -173,7 +173,7 @@ Every field of these three components can be left out. Angles are in radians, un
 | | `range` | Number | `10.0` |
 | | `inner_angle`, `outer_angle` | Number | π/8 and π/6 |
 
-A point or spot light shines from the position of its entity. `direction` is a field and does not follow the entity's rotation ([REQ-RND-003](../requirements/rendering/REQ-RND-003.md)). See [PBR Pipeline](../rendering/pbr-pipeline.md) and [Shadows](../rendering/shadows.md).
+A point or spot light shines from the position of its entity. `direction` is relative to the entity, so a directional or spot light turns with its entity and its parents ([REQ-RND-003](../requirements/rendering/REQ-RND-003.md)). See [PBR Pipeline](../rendering/pbr-pipeline.md) and [Shadows](../rendering/shadows.md).
 
 ### AmbientLight and FogSettings
 
