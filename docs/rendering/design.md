@@ -149,6 +149,7 @@ The borders above say where a technique can be replaced. Which one is used is de
 | Reflections in screen space | **Open** in their details |
 | Probes for indirect light | **Open.** First comes a study of casting rays on every platform |
 | Shading models | Incomplete: lost energy of rough surfaces and occlusion of specular light are missing |
+| Area lights, physical atmosphere, refraction, HDR displays | **Open.** They belong to the design, and no source was studied yet |
 
 ## Render scene
 
@@ -268,8 +269,10 @@ The render scene, with its tables of meshes, materials and textures, is also wha
 ## Light
 
 - **Direct light.** Lights are in a table of any length, sorted into clusters. Units are physical: lux for the sun, lumen for lamps. Exposure adapts to the scene.
+- **Area lights.** Lamps have a size: rectangles, discs and tubes. Their highlights have the shape of the lamp, which a point cannot give, and their shadows get softer with the distance.
 - **Shadows.** The sun has stable cascades. All other shadow maps share one atlas, where a light gets space according to its size on the screen. Maps are drawn only when something in them changes.
 - **Indirect light.** It comes in layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
+- **Atmosphere.** The sky is computed from the sun and the air, so that it fits every time of day. It also lights the scene and colours what is far away. A sky picture stays possible.
 - **Ray tracing** is optional. In `wgpu` it is experimental and works on Vulkan only. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
 
 ## Materials
@@ -279,6 +282,8 @@ The render scene, with its tables of meshes, materials and textures, is also wha
 - A **surface function**, written in WGSL, can compute the values of a material, for example to blend moss onto stone. It runs the same way in every pass, so that shadows and depth match the picture.
 - The `Material` component stays as the simple way for a scene to describe a surface.
 - A model that has no `Material` in the scene uses the materials of its file ([ADR-0003](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0003-model-materials.md)). The file is the lowest layer. Shared materials, and changes to a single part of a model, are layers above it that come later. The layer closest to the entity wins.
+
+**Refraction.** Glass and water show what is behind them, bent by the surface and tinted by its thickness. They are drawn after the solid objects and read the picture of them. How rough glass and several layers behind each other work is open.
 
 A visual editor for materials would produce surface functions. It is not part of this design.
 
@@ -347,6 +352,8 @@ Today's renderer is close to the base level. It asks for no extra features, and 
 
 **Consoles** are not possible with `wgpu` today. Keeping `wgpu` inside the GPU scene and the frame graph leaves that door open, but it is not a goal.
 
+**HDR displays** show brighter light and more colours than a normal screen. The last step of a frame therefore has two outputs: one for normal screens and one for HDR. The brightness of the screen is an input of tone mapping, and the interface keeps its own brightness. What `wgpu` offers for this on each platform has to be checked first.
+
 Quality levels change numbers, such as resolutions, distances and sample counts. They do not change which code runs, as far as possible, so that every level is tested.
 
 ## Robustness
@@ -372,11 +379,11 @@ Quality levels change numbers, such as resolutions, distances and sample counts.
 | 4. Shader library | Modules, variants, kept pipelines, reversed depth, at most four bind groups | Each piece of shader maths exists once. The picture tests pass at the base level | 1 |
 | 5. Frame graph | Typed resources, views, features from outside, cheap resize | A test adds an effect without changing the engine. Two views in one frame | 3, 4 |
 | 6. Assets and materials | Background loading, compressed textures, the texture table, shared materials, HDR skies | Loading causes no pause. Stage B | 3, 4 |
-| 7. Light | Clusters, shadow atlas with kept maps, physical units, automatic exposure | 1,000 lights within the target. Stage C | 3, 4 |
+| 7. Light | Clusters, shadow atlas with kept maps, physical units, automatic exposure, area lights, output for HDR displays | 1,000 lights within the target. Stage C | 3, 4 |
 | 8. Motion | Motion of objects, skinning, temporal anti-aliasing on HDR, upscaling | Moving objects leave no trail | 3, 5 |
 | 9. GPU-driven drawing | Visibility on the GPU, hidden objects, levels of detail | 100,000 objects within the target. Stage D | 3, 5, 6 |
-| 10. Indirect light and air | Reflection probes, light probes, fog with light in it | Indoor scenes look right without hand-placed fill lights | 5, 7 |
-| 11. World content | Decals, particles, terrain, vegetation, water, depth of field, motion blur | One feature at a time | 5, most need 8 |
+| 10. Indirect light and air | Reflection probes, light probes, physical atmosphere, fog with light in it | Indoor scenes look right without hand-placed fill lights | 5, 7 |
+| 11. World content | Decals, particles, terrain, vegetation, refraction, water, depth of field, motion blur | One feature at a time | 5, most need 8 |
 | 12. Web | The renderer in a browser, at the base level | The picture tests pass in a browser | 5, 6 |
 
 ```text
