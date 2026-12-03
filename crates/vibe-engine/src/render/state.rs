@@ -23,7 +23,10 @@ use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
 
 use super::mesh_cache::MeshCache;
-use super::texture_upload::create_mipmapped_texture;
+use super::model::ModelPart;
+use super::texture_upload::MipmappedImage;
+
+mod draw_calls;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -76,6 +79,9 @@ pub struct RenderState {
 
     /// Meshes of primitives and imported models.
     mesh_cache: MeshCache,
+
+    /// Models that are drawn with the materials of their file, by path.
+    model_cache: HashMap<String, Arc<[ModelPart]>>,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -191,6 +197,7 @@ impl RenderState {
             depth_view,
             hdr_target,
             mesh_cache: MeshCache::default(),
+            model_cache: HashMap::new(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -280,14 +287,8 @@ impl RenderState {
             }
         };
 
-        let gpu_texture = create_mipmapped_texture(
-            &self.context.device,
-            &self.context.queue,
-            path,
-            (texture_data.width(), texture_data.height()),
-            texture_data.data(),
-            is_srgb,
-        );
+        let image = MipmappedImage::new(texture_data.size(), texture_data.data(), is_srgb);
+        let gpu_texture = image.upload(&self.context.device, &self.context.queue, path);
         let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
         log::info!(
             "Loaded texture '{}' ({}x{})",
@@ -383,8 +384,7 @@ impl RenderState {
             find_shadow_casting_light, CameraData,
         };
         use std::sync::Arc;
-        use vibe_renderer::pass::{resources, DrawCall};
-        use vibe_renderer::ModelUniformPbr;
+        use vibe_renderer::pass::resources;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
         use wgpu::util::DeviceExt;
 
@@ -533,45 +533,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_sampler =
             Some(Arc::new(self.ibl_manager.prefilter_map().sampler.clone()));
 
-        // Create draw calls for each entity with a valid mesh
-        let mut draw_calls = Vec::new();
-        for entity in &scene_data.entities {
-            let Some(mesh) = self
-                .mesh_cache
-                .get(&self.context.device, &entity.mesh_source)
-            else {
-                continue;
-            };
-            let (vertex_buffer, index_buffer, index_count) =
-                (mesh.vertex_buffer, mesh.index_buffer, mesh.num_indices);
-
-            let model_uniform = ModelUniformPbr::from_material(entity.transform, &entity.material);
-
-            // Create model buffer
-            let model_buffer =
-                self.context
-                    .device
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("Model Uniform Buffer"),
-                        contents: bytemuck::bytes_of(&model_uniform),
-                        usage: wgpu::BufferUsages::UNIFORM,
-                    });
-
-            // Get or create material bind group if the entity has textures
-            let material_bind_group = self.get_or_create_material_bind_group(&entity.material);
-
-            let mut draw_call = DrawCall::new(
-                vertex_buffer,
-                index_buffer,
-                index_count,
-                Arc::new(model_buffer),
-            );
-            draw_call.material_bind_group = material_bind_group;
-            draw_call.world_position = entity.transform.w_axis.truncate();
-            draw_call.is_masked = entity.material.alpha_cutoff.is_some();
-            draw_call.is_transparent = !draw_call.is_masked && entity.material.base_color.w < 1.0;
-            draw_calls.push(draw_call);
-        }
+        let draw_calls = self.create_draw_calls(&scene_data.entities);
         pass_resources.set_draw_calls(draw_calls);
 
         // Store current frame's camera matrices for next frame's motion vectors

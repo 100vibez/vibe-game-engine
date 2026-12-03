@@ -37,7 +37,8 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ## Step 2: Reference scene
 
-- [ ] Materials and textures from model files (REQ-RND-009 to REQ-RND-012).
+- [x] Materials and textures from model files (REQ-RND-009, REQ-RND-010).
+- [ ] Transparency mode and double-sided surfaces from model files (REQ-RND-011, REQ-RND-012).
 - [ ] Shadows with holes for materials with an alpha cutoff.
 - [ ] The base scene of Intel Sponza looks right and is measured (stage A).
 

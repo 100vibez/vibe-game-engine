@@ -18,7 +18,8 @@ use vibe_renderer::{
 pub(crate) struct RenderableEntity {
     /// World transform, with parent transforms applied.
     pub transform: Mat4,
-    pub material: Material,
+    /// `None` for a model that is drawn with the materials of its file.
+    pub material: Option<Material>,
     pub mesh_source: MeshSource,
 }
 
@@ -277,13 +278,18 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
 }
 
 /// Collects all renderable entities from the world.
+///
+/// Models can be drawn without a material. Other meshes need one.
 pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEntity> {
-    let mut query = world.query_filtered::<(Entity, &Mesh, &Material), With<Transform>>();
+    let mut query = world.query_filtered::<(Entity, &Mesh, Option<&Material>), With<Transform>>();
     let entities: Vec<_> = query
         .iter(world)
+        .filter(|(_, mesh, material)| {
+            material.is_some() || matches!(mesh.source, MeshSource::Asset(_))
+        })
         .map(|(entity, mesh, material)| RenderableEntity {
             transform: world_transform(world, entity),
-            material: material.clone(),
+            material: material.cloned(),
             mesh_source: mesh.source.clone(),
         })
         .collect();

@@ -137,6 +137,8 @@ An orthographic camera needs all six fields:
 
 Without `source`, the mesh is a cube.
 
+A primitive is only drawn when the entity also has a `Material`. A model file without one uses the materials of the file.
+
 ### Material
 
 | Field | Type | Default |

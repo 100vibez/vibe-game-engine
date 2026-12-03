@@ -1,6 +1,6 @@
 //! GPU meshes for primitives and imported models.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use glam::{Mat3, Mat4, Vec2, Vec3};
 use vibe_assets::gltf_loader::{GltfLoader, GltfPrimitive, GltfScene};
@@ -66,6 +66,25 @@ fn merge_scene(scene: &GltfScene) -> MeshData {
         let transform = Mat4::from_cols_array_2d(&node.transform);
         for primitive in &scene.meshes[node.mesh_index].primitives {
             append_primitive(&mut merged, primitive, transform);
+        }
+    }
+    merged
+}
+
+/// Merges everything that uses the same material, by the index of the material
+/// in the file.
+pub(super) fn merge_by_material(scene: &GltfScene) -> BTreeMap<Option<usize>, MeshData> {
+    let mut merged = BTreeMap::new();
+    for node in &scene.nodes {
+        let transform = Mat4::from_cols_array_2d(&node.transform);
+        for primitive in &scene.meshes[node.mesh_index].primitives {
+            let mesh = merged
+                .entry(primitive.material_index)
+                .or_insert_with(|| MeshData {
+                    vertices: Vec::new(),
+                    indices: Vec::new(),
+                });
+            append_primitive(mesh, primitive, transform);
         }
     }
     merged

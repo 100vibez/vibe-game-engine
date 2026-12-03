@@ -91,3 +91,17 @@ fn point_and_spot_lights_follow_their_parent() {
     assert_close(lights.point[0].0, expected);
     assert_close(lights.spot[0].0, expected);
 }
+
+// REQ-RND-009, criterion 6
+#[test]
+fn only_models_can_be_drawn_without_a_material() {
+    let mut world = World::new();
+    world.spawn((Transform::default(), Mesh::cube()));
+    world.spawn((Transform::default(), Mesh::asset("car.glb")));
+    world.spawn((Transform::default(), Mesh::cube(), Material::default()));
+    let entities = collect_renderable_entities(&mut world);
+    assert_eq!(entities.len(), 2);
+    let model = entities.iter().find(|entity| entity.material.is_none());
+    let model = model.expect("the model is drawn");
+    assert!(matches!(&model.mesh_source, MeshSource::Asset(path) if path == "car.glb"));
+}

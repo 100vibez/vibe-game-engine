@@ -9,68 +9,74 @@ struct Level {
     pixels: Vec<u8>,
 }
 
-/// Creates a texture from 8-bit RGBA pixels and fills all its mip levels.
-///
-/// Colour textures (`is_srgb`) are averaged in linear light, so that they keep
-/// their brightness in the distance.
-pub(super) fn create_mipmapped_texture(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    label: &str,
-    (width, height): (u32, u32),
-    pixels: &[u8],
+impl Level {
+    fn size(&self) -> wgpu::Extent3d {
+        wgpu::Extent3d {
+            width: self.width,
+            height: self.height,
+            depth_or_array_layers: 1,
+        }
+    }
+}
+
+/// An image with all its mip levels, ready to be sent to the GPU.
+pub(super) struct MipmappedImage {
+    levels: Vec<Level>,
     is_srgb: bool,
-) -> wgpu::Texture {
-    let mip_level_count = width.max(height).max(1).ilog2() + 1;
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
+}
+
+impl MipmappedImage {
+    /// Creates all mip levels from 8-bit RGBA pixels.
+    ///
+    /// Colour textures (`is_srgb`) are averaged in linear light, so that they
+    /// keep their brightness in the distance.
+    pub fn new((width, height): (u32, u32), pixels: &[u8], is_srgb: bool) -> Self {
+        let mut levels = vec![Level {
             width,
             height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: if is_srgb {
-            wgpu::TextureFormat::Rgba8UnormSrgb
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
-        },
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-
-    let mut level = Level {
-        width,
-        height,
-        pixels: pixels.to_vec(),
-    };
-    for mip_level in 0..mip_level_count {
-        if mip_level > 0 {
-            level = half_size(&level, is_srgb);
+            pixels: pixels.to_vec(),
+        }];
+        for mip_level in 0..width.max(height).max(1).ilog2() as usize {
+            levels.push(half_size(&levels[mip_level], is_srgb));
         }
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            &level.pixels,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(4 * level.width),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: level.width,
-                height: level.height,
-                depth_or_array_layers: 1,
-            },
-        );
+        Self { levels, is_srgb }
     }
-    texture
+
+    /// Creates a GPU texture with the image.
+    pub fn upload(&self, device: &wgpu::Device, queue: &wgpu::Queue, label: &str) -> wgpu::Texture {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: self.levels[0].size(),
+            mip_level_count: self.levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: if self.is_srgb {
+                wgpu::TextureFormat::Rgba8UnormSrgb
+            } else {
+                wgpu::TextureFormat::Rgba8Unorm
+            },
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        for (mip_level, level) in (0..).zip(&self.levels) {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &level.pixels,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4 * level.width),
+                    rows_per_image: None,
+                },
+                level.size(),
+            );
+        }
+        texture
+    }
 }
 
 /// Averages blocks of 2x2 pixels.

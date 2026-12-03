@@ -5,7 +5,7 @@
 | ID | REQ-RND-010 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #54, `devlog/research/engine-review-2026-12-02.md`; *Missing* list in `devlog/status/rendering.md` |
 | Crates | `vibe-assets`, `vibe-engine` |
 
@@ -15,7 +15,7 @@ When a model is drawn with the materials of its file, the textures of those mate
 
 ## Rationale
 
-Most models get their look from textures. The loader keeps only the base colour texture of a material, and drops images that are separate files next to the model (`parse_texture` in `crates/vibe-assets/src/gltf_loader.rs`). A dropped image also shifts the positions of the ones after it, so an index can point at the wrong texture. The renderer uses none of them.
+Most models get their look from textures. Before this was implemented, the loader kept only the base colour texture of a material, and dropped images that are separate files next to the model. A dropped image also shifted the positions of the ones after it, so an index could point at the wrong texture. The renderer used none of them.
 
 ## Acceptance criteria
 
@@ -28,7 +28,18 @@ Most models get their look from textures. The loader keeps only the base colour 
 
 ## Verification
 
-Rendering feature tests with model files that the tests write themselves, for criteria 1, 2 and 5. Unit tests on the loader for criteria 2 and 4 to 6, and a unit test or rendering test for criterion 3.
+Tests in `models.rs` are in `crates/vibe-engine/tests/render_features/`, tests of the loader in `crates/vibe-assets/src/gltf_loader/tests.rs`.
+
+| Criterion | Test |
+|---|---|
+| 1 | `textures_of_a_file_look_like_textures_of_a_material` in `models.rs` |
+| 2 | `images_can_be_inside_or_next_to_a_model` in `models.rs` |
+| 3 | `one_image_can_hold_colours_and_data` in `models.rs` |
+| 4 | `all_textures_and_strengths_of_a_material_are_read` in the loader, and the test of criterion 1 |
+| 5 | `a_missing_image_does_not_affect_the_others` in `models.rs`, and `an_unreadable_image_keeps_the_places_of_the_others` in the loader |
+| 6 | `a_second_set_of_texture_coordinates_is_left_out` in the loader |
+
+That criteria 5 and 6 report a problem once was checked by inspection: a model and its images are loaded once and then kept, also when loading fails.
 
 ## Notes
 
