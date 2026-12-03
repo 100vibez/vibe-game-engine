@@ -244,6 +244,8 @@ impl Tree<'_> {
                 .desired_width(f32::INFINITY)
                 .hint_text("Entity name"),
         );
+        // A name of its own: the Inspector has a text field for the name too.
+        let response = response.accessible_name("Entity name");
         if !rename.focus_requested {
             rename.focus_requested = true;
             response.request_focus();
