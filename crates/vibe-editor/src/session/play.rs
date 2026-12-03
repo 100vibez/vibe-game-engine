@@ -1,0 +1,140 @@
+//! Play mode: enter, pause, resume and stop, restoring the scene on stop.
+
+use uuid::Uuid;
+use vibe_scene::SceneDocument;
+
+use crate::viewport::OrbitCamera;
+
+use super::EditorSession;
+
+/// The current play state of the editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlayState {
+    /// Normal editor mode - scene can be edited.
+    #[default]
+    Editing,
+    /// Scene is running - game systems are active.
+    Playing,
+    /// Scene is paused - game systems are suspended.
+    Paused,
+}
+
+impl PlayState {
+    /// Returns true if the editor is in editing mode.
+    #[must_use]
+    pub fn is_editing(&self) -> bool {
+        matches!(self, PlayState::Editing)
+    }
+
+    /// Returns true if the editor is in playing or paused mode.
+    #[must_use]
+    pub fn is_play_mode(&self) -> bool {
+        matches!(self, PlayState::Playing | PlayState::Paused)
+    }
+
+    /// Returns true if the scene is actively running.
+    #[must_use]
+    pub fn is_playing(&self) -> bool {
+        matches!(self, PlayState::Playing)
+    }
+
+    /// Returns true if the scene is paused.
+    #[must_use]
+    pub fn is_paused(&self) -> bool {
+        matches!(self, PlayState::Paused)
+    }
+}
+
+/// Saved state before entering play mode.
+///
+/// This captures everything needed to restore the editor to its pre-play state.
+#[derive(Clone)]
+pub struct SavedPlayState {
+    /// The scene document before play mode started (cloned).
+    pub scene: SceneDocument,
+    /// The camera state before play mode started.
+    pub camera: OrbitCamera,
+    /// The selection before play mode started.
+    pub selection: Vec<Uuid>,
+    /// Which scene tab was active when play started.
+    pub scene_index: usize,
+}
+
+impl EditorSession {
+    /// The current play state.
+    #[must_use]
+    pub fn play_state(&self) -> PlayState {
+        self.play_state
+    }
+
+    /// Enters play mode, keeping a copy of the active scene, its selection and the camera.
+    ///
+    /// Returns `true` when play mode started: the editor was editing and a scene is active.
+    pub fn play(&mut self) -> bool {
+        if !self.play_state.is_editing() {
+            log::warn!("Cannot start play mode: already in play mode");
+            return false;
+        }
+        let (Some(scene_index), Some(scene)) =
+            (self.scenes.active_index(), self.scenes.active_scene())
+        else {
+            log::warn!("Cannot start play mode: no scene loaded");
+            return false;
+        };
+        self.saved_play_state = Some(SavedPlayState {
+            scene: scene.document().clone(),
+            camera: self.camera.clone(),
+            selection: scene.selection().to_vec(),
+            scene_index,
+        });
+        self.play_state = PlayState::Playing;
+        log::info!("Entered play mode");
+        true
+    }
+
+    /// Pauses a playing scene. Returns `true` when the state changed.
+    pub fn pause(&mut self) -> bool {
+        if !self.play_state.is_playing() {
+            log::warn!("Cannot pause: not currently playing");
+            return false;
+        }
+        self.play_state = PlayState::Paused;
+        log::info!("Scene paused");
+        true
+    }
+
+    /// Resumes a paused scene. Returns `true` when the state changed.
+    pub fn resume(&mut self) -> bool {
+        if !self.play_state.is_paused() {
+            log::warn!("Cannot resume: not currently paused");
+            return false;
+        }
+        self.play_state = PlayState::Playing;
+        log::info!("Scene resumed");
+        true
+    }
+
+    /// Leaves play mode and restores the scene, the selection and the camera saved by
+    /// [`EditorSession::play`].
+    ///
+    /// Returns `true` when the state was restored.
+    pub fn stop(&mut self) -> bool {
+        if !self.play_state.is_play_mode() {
+            log::warn!("Cannot stop: not in play mode");
+            return false;
+        }
+        self.play_state = PlayState::Editing;
+        let Some(saved) = self.saved_play_state.take() else {
+            log::error!("No saved state to restore!");
+            return false;
+        };
+        if let Some(scene) = self.scenes.active_scene_mut() {
+            *scene.document_mut() = saved.scene;
+            scene.set_selection(saved.selection);
+            scene.mark_clean();
+        }
+        self.camera = saved.camera;
+        log::info!("Exited play mode, state restored");
+        true
+    }
+}

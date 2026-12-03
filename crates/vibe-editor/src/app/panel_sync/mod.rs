@@ -560,7 +560,7 @@ impl EditorApp {
     /// 4. Updates the asset browser to show project content
     /// 5. Creates a new empty scene
     pub(crate) fn check_create_project_result(&mut self) {
-        use super::project_ops::ProjectState;
+        use crate::project::ProjectState;
 
         let Some(result) = self.create_project_dialog.take_result() else {
             return;
@@ -581,21 +581,22 @@ impl EditorApp {
                 let project_name = project.name().to_string();
 
                 // Update recent projects
-                self.recent_projects
+                self.session
+                    .recent_projects
                     .add_project(project_name.clone(), project_path.clone());
-                self.save_recent_projects();
+                self.session.save_recent_projects();
 
                 // Update preferences with last project path
-                self.preferences.project.last_project_path = Some(project_path.clone());
-                if let Err(e) = self.preferences.save() {
+                self.session.preferences.project.last_project_path = Some(project_path.clone());
+                if let Err(e) = self.session.save_preferences() {
                     log::warn!("Failed to save preferences after creating project: {e}");
                 }
 
                 // Store the project state
-                self.current_project = Some(project);
+                self.session.project = Some(project);
 
                 // Initialize asset registry (will be empty for new project)
-                self.initialize_asset_registry();
+                self.session.initialize_asset_registry();
 
                 // Update asset browser to show project content
                 self.update_asset_browser_for_project();

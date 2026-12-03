@@ -24,9 +24,6 @@ pub struct Viewport3D {
     /// Surface format.
     format: TextureFormat,
 
-    /// Camera state.
-    camera: OrbitCamera,
-
     /// Grid renderer.
     grid_renderer: GridRenderer,
 }
@@ -50,7 +47,6 @@ impl Viewport3D {
             depth_texture: None,
             depth_view: None,
             format,
-            camera: OrbitCamera::default(),
             grid_renderer,
         };
 
@@ -123,16 +119,6 @@ impl Viewport3D {
         self.depth_view.as_ref()
     }
 
-    /// Returns the camera.
-    pub fn camera(&self) -> &OrbitCamera {
-        &self.camera
-    }
-
-    /// Returns a mutable reference to the camera.
-    pub fn camera_mut(&mut self) -> &mut OrbitCamera {
-        &mut self.camera
-    }
-
     /// Returns the aspect ratio.
     pub fn aspect_ratio(&self) -> f32 {
         self.width as f32 / self.height.max(1) as f32
@@ -151,7 +137,7 @@ impl Viewport3D {
     /// Renders the 3D viewport content.
     ///
     /// This renders the grid and any scene content to the viewport's render texture.
-    pub fn render(&self, encoder: &mut wgpu::CommandEncoder, queue: &Queue) {
+    pub fn render(&self, encoder: &mut wgpu::CommandEncoder, queue: &Queue, camera: &OrbitCamera) {
         let render_view = match &self.render_view {
             Some(view) => view,
             None => return,
@@ -163,7 +149,7 @@ impl Viewport3D {
         };
 
         // Update camera uniform
-        let view_proj = self.camera.view_projection_matrix(self.aspect_ratio());
+        let view_proj = camera.view_projection_matrix(self.aspect_ratio());
         self.grid_renderer.update_camera(queue, view_proj);
 
         // Begin render pass

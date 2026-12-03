@@ -1,0 +1,184 @@
+//! The editor's state and its operations, with no window and no GPU device.
+//!
+//! [`EditorSession`] owns everything the editor knows: the open scenes with their selection
+//! and undo history, the viewport camera, the play state, the loaded project and the
+//! preferences. Every user action that changes that state is a method here.
+//!
+//! The window layer ([`crate::app`]) calls these methods and then refreshes its widgets. It
+//! reads [`EditorSession::take_notices`] to show messages in the console.
+
+mod entities;
+mod play;
+mod project;
+mod scenes;
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use vibe_assets::AssetRegistry;
+use vibe_scene::EntityData;
+
+use crate::gizmo::GizmoMode;
+use crate::preferences::EditorPreferences;
+use crate::project::ProjectState;
+use crate::recent_projects::RecentProjectsManager;
+use crate::scene::SceneManager;
+use crate::viewport::OrbitCamera;
+
+pub use play::{PlayState, SavedPlayState};
+pub use scenes::SaveOutcome;
+
+/// How important a [`Notice`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoticeLevel {
+    /// Something happened as asked.
+    Info,
+    /// The action was not carried out, or only in part.
+    Warn,
+    /// The action failed.
+    Error,
+}
+
+/// A message for the user produced by an operation of the session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    /// How important the message is.
+    pub level: NoticeLevel,
+    /// The text to show.
+    pub message: String,
+}
+
+/// The editor's state and its operations.
+pub struct EditorSession {
+    /// The open scenes, each with its selection and undo history.
+    pub scenes: SceneManager,
+    /// The camera of the 3D viewport.
+    pub camera: OrbitCamera,
+    /// The active transform tool.
+    pub gizmo_mode: GizmoMode,
+    /// The preferences, saved to [`EditorSession::preferences_path`].
+    pub preferences: EditorPreferences,
+    /// The loaded project, if any.
+    pub project: Option<ProjectState>,
+    /// The assets of the loaded project.
+    pub asset_registry: Option<AssetRegistry>,
+    /// The recently opened projects.
+    pub recent_projects: RecentProjectsManager,
+    /// The asset selected in the asset browser. Selecting entities clears it.
+    pub selected_asset_path: Option<PathBuf>,
+    play_state: PlayState,
+    saved_play_state: Option<SavedPlayState>,
+    clipboard: Vec<EntityData>,
+    last_autosave: Option<Instant>,
+    notices: Vec<Notice>,
+    preferences_path: PathBuf,
+}
+
+impl EditorSession {
+    /// Creates a session from the preferences in the user's configuration directory.
+    #[must_use]
+    pub fn load() -> Self {
+        Self::with_preferences_path(EditorPreferences::preferences_path())
+    }
+
+    /// Creates a session whose preferences are read from and saved to `preferences_path`.
+    ///
+    /// The list of recent projects is kept next to that file. A missing file gives the
+    /// default preferences.
+    #[must_use]
+    pub fn with_preferences_path(preferences_path: PathBuf) -> Self {
+        let preferences = EditorPreferences::load_from(&preferences_path);
+        let recent_projects =
+            load_recent_projects(&recent_projects_path(&preferences_path, &preferences));
+        Self {
+            scenes: SceneManager::new(),
+            camera: OrbitCamera::default(),
+            gizmo_mode: GizmoMode::Translate,
+            preferences,
+            project: None,
+            asset_registry: None,
+            recent_projects,
+            selected_asset_path: None,
+            play_state: PlayState::default(),
+            saved_play_state: None,
+            clipboard: Vec::new(),
+            last_autosave: None,
+            notices: Vec::new(),
+            preferences_path,
+        }
+    }
+
+    /// The file the preferences are saved to.
+    #[must_use]
+    pub fn preferences_path(&self) -> &Path {
+        &self.preferences_path
+    }
+
+    /// Returns the messages produced since the last call and clears them.
+    pub fn take_notices(&mut self) -> Vec<Notice> {
+        std::mem::take(&mut self.notices)
+    }
+
+    /// Saves the preferences to disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the file cannot be written.
+    pub fn save_preferences(&self) -> Result<(), String> {
+        self.preferences.save_to(&self.preferences_path)
+    }
+
+    /// Adds a file to the recent files and saves the preferences.
+    pub fn add_recent_file(&mut self, path: &str) {
+        self.preferences.add_recent_file(path);
+        // Save immediately so recent files persist even if the editor crashes.
+        if let Err(e) = self.save_preferences() {
+            log::warn!("Failed to save preferences after adding recent file: {e}");
+        }
+    }
+
+    /// Saves the list of recent projects to disk.
+    pub fn save_recent_projects(&self) {
+        let path = recent_projects_path(&self.preferences_path, &self.preferences);
+        if let Err(e) = self.recent_projects.save(&path) {
+            log::warn!("Failed to save recent projects: {e}");
+        }
+    }
+
+    /// Records a message for the user and writes it to the log.
+    fn notify(&mut self, level: NoticeLevel, message: impl Into<String>) {
+        let message = message.into();
+        match level {
+            NoticeLevel::Info => log::info!("{message}"),
+            NoticeLevel::Warn => log::warn!("{message}"),
+            NoticeLevel::Error => log::error!("{message}"),
+        }
+        self.notices.push(Notice { level, message });
+    }
+}
+
+/// The file that holds the recent projects: next to the preferences file.
+fn recent_projects_path(preferences_path: &Path, preferences: &EditorPreferences) -> PathBuf {
+    preferences_path
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+        .join(&preferences.project.recent_projects_path)
+}
+
+/// Loads the recent projects and drops the ones that no longer exist.
+fn load_recent_projects(path: &Path) -> RecentProjectsManager {
+    match RecentProjectsManager::load(path) {
+        Ok(mut manager) => {
+            let pruned = manager.prune_missing();
+            if pruned > 0 {
+                log::info!("Pruned {pruned} missing projects from recent list");
+            }
+            manager
+        }
+        Err(e) => {
+            log::debug!("Could not load recent projects: {e}");
+            RecentProjectsManager::default()
+        }
+    }
+}

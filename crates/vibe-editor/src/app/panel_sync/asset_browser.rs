@@ -31,7 +31,7 @@ impl EditorApp {
                 AssetBrowserEvent::Selected(ref path, asset_type) => {
                     log::info!("Asset selected: {path:?} ({asset_type:?})");
                     // Store the selected asset path for inspector display
-                    self.selected_asset_path = Some(path.clone());
+                    self.session.selected_asset_path = Some(path.clone());
                     // Clear entity selection - asset and entity selection are mutually exclusive
                     self.inspected_entity = None;
                     // Sync inspector to show asset info
@@ -256,7 +256,7 @@ impl EditorApp {
         screen_position: glam::Vec2,
     ) {
         // Check if a project is loaded
-        if self.current_project.is_none() {
+        if self.session.project.is_none() {
             log::warn!("Cannot drop asset: no project loaded");
             return;
         }
@@ -333,16 +333,9 @@ impl EditorApp {
         let viewport_y = screen_pos.y - viewport_bounds.y;
 
         // Get view-projection matrix from camera
-        let (view_proj, camera_pos) = match &self.viewport {
-            Some(viewport) => {
-                let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
-                (
-                    viewport.camera().view_projection_matrix(aspect),
-                    viewport.camera().position(),
-                )
-            }
-            None => return [0.0, 0.0, 0.0],
-        };
+        let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
+        let view_proj = self.session.camera.view_projection_matrix(aspect);
+        let camera_pos = self.session.camera.position();
 
         // Create ray from screen position
         let ray = picking::screen_to_ray(

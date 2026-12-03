@@ -9,6 +9,7 @@ use winit::window::CursorIcon;
 use vibe_ui::prelude::*;
 
 use crate::panels::LogLevel;
+use crate::session::NoticeLevel;
 
 use super::EditorApp;
 
@@ -55,21 +56,16 @@ impl EditorApp {
         const PAN_SENSITIVITY: f32 = 0.05;
         const ZOOM_SENSITIVITY: f32 = 0.02;
 
-        if let Some(viewport) = &mut self.viewport {
-            if self.left_mouse_held {
-                // Orbit: Alt + LMB drag
-                viewport
-                    .camera_mut()
-                    .orbit(delta.x, -delta.y, ORBIT_SENSITIVITY);
-            } else if self.middle_mouse_held {
-                // Pan: Alt + MMB drag
-                viewport
-                    .camera_mut()
-                    .pan(-delta.x, delta.y, PAN_SENSITIVITY);
-            } else if self.right_mouse_held {
-                // Zoom: Alt + RMB drag (vertical movement)
-                viewport.camera_mut().zoom(delta.y, ZOOM_SENSITIVITY);
-            }
+        let camera = &mut self.session.camera;
+        if self.left_mouse_held {
+            // Orbit: Alt + LMB drag
+            camera.orbit(delta.x, -delta.y, ORBIT_SENSITIVITY);
+        } else if self.middle_mouse_held {
+            // Pan: Alt + MMB drag
+            camera.pan(-delta.x, delta.y, PAN_SENSITIVITY);
+        } else if self.right_mouse_held {
+            // Zoom: Alt + RMB drag (vertical movement)
+            camera.zoom(delta.y, ZOOM_SENSITIVITY);
         }
     }
 
@@ -77,9 +73,7 @@ impl EditorApp {
     pub(super) fn handle_camera_zoom(&mut self, delta: f32) {
         const ZOOM_SENSITIVITY: f32 = 0.1;
 
-        if let Some(viewport) = &mut self.viewport {
-            viewport.camera_mut().zoom(delta, ZOOM_SENSITIVITY);
-        }
+        self.session.camera.zoom(delta, ZOOM_SENSITIVITY);
     }
 
     /// Sets the window cursor icon.
@@ -148,16 +142,12 @@ impl EditorApp {
             glam::Vec3::ZERO
         };
 
-        if let Some(viewport) = &mut self.viewport {
-            viewport.camera_mut().focus_on(focus_position);
-        }
+        self.session.camera.focus_on(focus_position);
     }
 
     /// Resets the camera to the default position.
     pub(super) fn reset_camera(&mut self) {
-        if let Some(viewport) = &mut self.viewport {
-            viewport.camera_mut().reset();
-        }
+        self.session.camera.reset();
     }
 
     /// Toggles the console panel visibility.
@@ -237,10 +227,8 @@ impl EditorApp {
         // Update camera position
         if let Some(handle) = self.status_camera_text {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
-                if let Some(viewport) = &self.viewport {
-                    let pos = viewport.camera().position();
-                    text.set_text(format!("Cam: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
-                }
+                let pos = self.session.camera.position();
+                text.set_text(format!("Cam: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
             }
         }
 
@@ -277,6 +265,18 @@ impl EditorApp {
         }
     }
 
+    /// Shows the messages of the session's last operations in the console.
+    pub(super) fn flush_notices(&mut self) {
+        for notice in self.session.take_notices() {
+            let level = match notice.level {
+                NoticeLevel::Info => LogLevel::Info,
+                NoticeLevel::Warn => LogLevel::Warn,
+                NoticeLevel::Error => LogLevel::Error,
+            };
+            self.log_to_console(level, &notice.message);
+        }
+    }
+
     /// Updates the window title based on project name, scene name, and dirty state.
     ///
     /// Title format:
@@ -285,7 +285,7 @@ impl EditorApp {
     /// - Project + Scene: "Vibe Editor - \[ProjectName\] - \[SceneName\]*"
     pub(super) fn update_window_title(&self) {
         if let Some(window) = &self.window {
-            let title = match (self.current_project.as_ref(), self.active_scene()) {
+            let title = match (self.session.project.as_ref(), self.active_scene()) {
                 // Project and scene loaded
                 (Some(project), Some(scene)) => {
                     let dirty_marker = if self.is_active_scene_dirty() {

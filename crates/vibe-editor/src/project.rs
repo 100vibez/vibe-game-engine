@@ -69,7 +69,7 @@ impl ProjectState {
     ///
     /// ```no_run
     /// use std::path::Path;
-    /// use vibe_editor::app::project_ops::ProjectState;
+    /// use vibe_editor::project::ProjectState;
     ///
     /// let project = ProjectState::load(Path::new("/path/to/my-game"))
     ///     .expect("should load project");
@@ -134,7 +134,7 @@ impl ProjectState {
     ///
     /// ```no_run
     /// use std::path::Path;
-    /// use vibe_editor::app::project_ops::ProjectState;
+    /// use vibe_editor::project::ProjectState;
     ///
     /// let project = ProjectState::create(Path::new("/path/to/new-game"), "My New Game")
     ///     .expect("should create project");
@@ -210,7 +210,7 @@ impl ProjectState {
     ///
     /// ```no_run
     /// use std::path::Path;
-    /// use vibe_editor::app::project_ops::ProjectState;
+    /// use vibe_editor::project::ProjectState;
     ///
     /// let project = ProjectState::load(Path::new("/path/to/my-game")).unwrap();
     /// if let Some(scene_path) = project.default_scene_path() {

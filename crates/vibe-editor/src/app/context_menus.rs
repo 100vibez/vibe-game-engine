@@ -67,7 +67,8 @@ impl EditorApp {
 
     /// Opens a context menu with the specified kind.
     pub(super) fn open_context_menu_with_kind(&mut self, position: Vec2, kind: ContextMenuKind) {
-        self.context_menu.open(position, kind);
+        let can_paste = !self.session.clipboard().is_empty();
+        self.context_menu.open(position, kind, can_paste);
 
         // Create and add the menu widget
         let items = self.context_menu.items().to_vec();
@@ -244,10 +245,8 @@ impl EditorApp {
             .map(|entity| entity.transform.position);
 
         if let Some(pos) = position {
-            if let Some(viewport) = &mut self.viewport {
-                viewport.camera_mut().focus_on(pos);
-                log::info!("Focused on entity at {pos:?}");
-            }
+            self.session.camera.focus_on(pos);
+            log::info!("Focused on entity at {pos:?}");
         }
     }
 }

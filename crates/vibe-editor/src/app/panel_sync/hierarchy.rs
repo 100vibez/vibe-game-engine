@@ -113,7 +113,7 @@ impl EditorApp {
                     if let Some(&entity_id) = self.tree_node_to_entity.get(&node_id.0) {
                         log::info!("Hierarchy selection changed: entity {:?}", entity_id);
                         // Clear asset selection - entity and asset selection are mutually exclusive
-                        self.selected_asset_path = None;
+                        self.session.selected_asset_path = None;
                         self.set_active_selection(vec![entity_id]);
                     }
                 }
@@ -129,7 +129,7 @@ impl EditorApp {
                             entity_ids.len()
                         );
                         // Clear asset selection - entity and asset selection are mutually exclusive
-                        self.selected_asset_path = None;
+                        self.session.selected_asset_path = None;
                         self.set_active_selection(entity_ids);
                     }
                 }

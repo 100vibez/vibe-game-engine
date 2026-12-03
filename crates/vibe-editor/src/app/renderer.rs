@@ -248,7 +248,7 @@ impl EditorApp {
             } else {
                 viewport.aspect_ratio()
             };
-            viewport.camera().view_projection_matrix(aspect)
+            self.session.camera.view_projection_matrix(aspect)
         } else {
             glam::Mat4::IDENTITY
         };
@@ -327,16 +327,14 @@ impl EditorApp {
         }
 
         // Prepare gizmo for rendering
-        let camera_distance = if let Some(viewport) = &self.viewport {
-            viewport.camera().distance
-        } else {
-            10.0
-        };
+        let camera_distance = self.session.camera.distance;
 
         // Set gizmo mode and visibility based on selection
-        render_state.gizmo_renderer.set_mode(self.gizmo_mode);
+        render_state
+            .gizmo_renderer
+            .set_mode(self.session.gizmo_mode);
 
-        if !selection.is_empty() && self.gizmo_mode != GizmoMode::Select {
+        if !selection.is_empty() && self.session.gizmo_mode != GizmoMode::Select {
             // Get first selected entity's position
             if let Some(ref scene) = scene_clone {
                 if let Some(entity) = scene.get_entity(selection[0]) {

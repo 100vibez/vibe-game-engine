@@ -38,6 +38,7 @@ docs/requirements/
 ├── TEMPLATE.md       copy this to start a new requirement
 ├── catalog.md        the index; generated, not committed
 ├── core/             REQ-CORE-NNN.md
+├── editor/           REQ-EDITOR-NNN.md
 ├── input/            REQ-INPUT-NNN.md
 ├── physics/          REQ-PHYS-NNN.md
 ├── rendering/        REQ-RND-NNN.md
@@ -52,12 +53,13 @@ renumbered, even when the requirement is rejected or superseded.
 | Area | Folder | Covers |
 |---|---|---|
 | `CORE` | `core/` | App loop, schedules, time, transforms, hierarchy |
+| `EDITOR` | `editor/` | The editor application: its state, operations and interface |
 | `INPUT` | `input/` | Keyboard, mouse, touch, gamepad |
 | `PHYS` | `physics/` | Rigid bodies, colliders, simulation, queries |
 | `RND` | `rendering/` | Renderer, lighting, shading, post-processing |
 | `SCENE` | `scene/` | Scene documents, loading, spawning, saving |
 
-New areas (assets, UI, editor) are added to this table when their first requirement is written.
+New areas (assets, UI) are added to this table when their first requirement is written.
 
 ## Fields
 

@@ -24,9 +24,9 @@ impl EditorApp {
         };
 
         // Get tab info from scene manager
-        let tab_infos = self.scene_manager.tab_info();
+        let tab_infos = self.session.scenes.tab_info();
         log::trace!("sync_scene_tabs: {} scenes in manager", tab_infos.len());
-        let active_index = self.scene_manager.active_index();
+        let active_index = self.session.scenes.active_index();
 
         // Get current tabs from TabControl
         let Some(tab_control) = self.ui.get_mut::<TabControl>(tab_handle) else {
@@ -118,7 +118,7 @@ impl EditorApp {
             log::info!("Scene tab changed to index {}: {}", event.index, event.id);
 
             // Switch active scene in SceneManager
-            if self.scene_manager.set_active(event.index) {
+            if self.session.scenes.set_active(event.index) {
                 needs_panel_sync = true;
 
                 // Update window title to reflect active scene
@@ -141,7 +141,7 @@ impl EditorApp {
 
             if can_close_immediately {
                 // Scene is not dirty, close it immediately
-                if let Some(closed_scene) = self.scene_manager.close_scene(event.index) {
+                if let Some(closed_scene) = self.session.scenes.close_scene(event.index) {
                     log::info!("Closed scene: {}", closed_scene.display_name());
                     needs_panel_sync = true;
 

@@ -22,7 +22,7 @@ impl EditorApp {
         };
 
         // Check if an asset is selected - asset takes priority for inspector display
-        if let Some(asset_path) = &self.selected_asset_path {
+        if let Some(asset_path) = &self.session.selected_asset_path {
             let sections = self.build_asset_inspector_sections(asset_path.clone());
             if let Some(grid) = self.ui.get_mut::<PropertyGrid>(property_grid_handle) {
                 grid.sections = sections;
@@ -378,7 +378,7 @@ impl EditorApp {
             .map_or(AssetType::Unknown, AssetType::from_extension);
 
         // Get the display path (relative to project content directory if possible)
-        let display_path = if let Some(project) = &self.current_project {
+        let display_path = if let Some(project) = &self.session.project {
             // Try to make path relative to project content directory
             if let Some(content_dir) = project.paths.primary_content_dir() {
                 asset_path.strip_prefix(content_dir).map_or_else(
@@ -396,7 +396,7 @@ impl EditorApp {
         };
 
         // Try to look up GUID from asset registry
-        let guid_string = if let Some(registry) = &self.asset_registry {
+        let guid_string = if let Some(registry) = &self.session.asset_registry {
             // Look up by the relative path stored in the registry
             registry.get_by_path(&display_path).map_or_else(
                 || "Not in registry".to_string(),
