@@ -255,7 +255,9 @@ fn distribution_ggx(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
     var denom = (NdotH2 * (a2 - 1.0) + 1.0);
     denom = PI * denom * denom;
 
-    return num / max(denom, 0.0001);
+    // Never zero, because the roughness is at least MIN_ROUGHNESS. A lower limit
+    // here would cut off the highlights of smooth surfaces.
+    return num / denom;
 }
 
 /// Schlick-GGX Geometry Function (single direction)

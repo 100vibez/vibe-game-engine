@@ -65,6 +65,52 @@ fn roughness_and_metallic_change_shading() {
     assert!(change > 0.05, "metallic has no effect: {change}");
 }
 
+/// Renders a sphere that mirrors the sun at its centre towards the camera.
+fn sphere_in_the_sun(name: &str, material: Material, sun: f32) -> Option<Shot> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
+    let light = vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE);
+    scene.sun(light.with_intensity(sun));
+    scene.sphere(Vec3::ZERO, 2.0, material);
+    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+}
+
+#[test]
+fn smooth_surfaces_have_a_bright_highlight() {
+    for roughness in [0.1, 0.15, 0.2] {
+        let material = Material {
+            roughness,
+            ..matte(0.1, 0.1, 0.1)
+        };
+        let name = format!("highlight_{roughness}");
+        let shot = require_gpu!(sphere_in_the_sun(&name, material, 2.0));
+        let highlight = shot.luma(Vec3::new(0.0, 0.0, 1.0));
+        let beside = shot.luma(Vec3::new(0.35, 0.0, 0.937));
+        assert!(
+            highlight > beside + 0.3,
+            "roughness {roughness}: highlight {highlight}, beside it {beside}"
+        );
+    }
+}
+
+#[test]
+fn extreme_highlights_do_not_spoil_the_picture() {
+    // The highlight is brighter than the HDR picture can store, and bloom spreads
+    // what is stored.
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
+    let light = vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE);
+    scene.sun(light.with_intensity(1000.0));
+    scene.sphere(Vec3::ZERO, 2.0, mirror(Vec3::ONE));
+    let mut config = RenderPipelineConfig::default();
+    config.features.bloom = true;
+    let shot = require_gpu!(scene.shoot("extreme", &config, 4));
+    let highlight = shot.luma(Vec3::new(0.0, 0.0, 1.0));
+    assert!(highlight > 0.9, "the highlight is {highlight}");
+    let dark = (0..WIDTH * HEIGHT)
+        .filter(|i| shot.color_at(i % WIDTH, i / WIDTH) == Vec3::ZERO)
+        .count();
+    assert_eq!(dark, 0, "{dark} pixels are black");
+}
+
 #[test]
 fn emissive_glows() {
     let shot = require_gpu!(shoot("emissive", glowing(Vec3::Y, 2.0)));
