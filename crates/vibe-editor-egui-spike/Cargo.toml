@@ -1,0 +1,29 @@
+[package]
+name = "vibe-editor-egui-spike"
+version = "0.0.0"
+edition = "2021"
+description = "Spike for issue #58: the editor shell on egui. Never merged."
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+egui = "0.38"
+egui-wgpu = "0.38"
+egui-winit = "0.38"
+egui_tiles = "0.19"
+
+glam.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+bytemuck.workspace = true
+pollster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+log.workspace = true
+env_logger = "0.11"
+
+vibe-scene = { path = "../vibe-scene" }
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
