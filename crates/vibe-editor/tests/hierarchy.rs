@@ -253,9 +253,10 @@ fn req_editor_007_a_click_under_the_rows_clears_the_selection() {
 
 // --- REQ-EDITOR-008: renaming -------------------------------------------------------------
 
-/// Whether `node` is the rename field: any text field but the Inspector's "Name" field.
+/// Whether `node` is the rename field of the Hierarchy. The Inspector's field is "Name".
 fn is_rename_field(node: &AccessKitNode<'_>) -> bool {
-    node.role() == egui::accesskit::Role::TextInput && node.label().as_deref() != Some("Name")
+    node.role() == egui::accesskit::Role::TextInput
+        && node.label().as_deref() == Some("Entity name")
 }
 
 /// Opens the rename field of `name` from the context menu and replaces its text.
