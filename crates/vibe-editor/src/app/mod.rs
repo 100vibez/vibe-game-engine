@@ -22,7 +22,6 @@ mod input;
 mod menus;
 mod playmode;
 mod prefs;
-pub mod project_ops;
 mod project_state;
 mod scene_ops;
 mod tools;
@@ -32,7 +31,6 @@ mod window_events;
 use render_state::RenderState;
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -58,13 +56,9 @@ use crate::layout::LayoutManager;
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::picking;
 use crate::preferences::EditorPreferences;
-use crate::recent_projects::RecentProjectsManager;
-use crate::scene::{OpenScene, SceneManager};
+use crate::session::EditorSession;
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport::Viewport3D;
-
-use project_ops::ProjectState;
-use vibe_assets::AssetRegistry;
 
 /// Action deferred until confirm save dialog is resolved.
 ///
@@ -101,14 +95,8 @@ pub struct EditorApp {
     /// Separate draw list for menu overlay (rendered on top of everything).
     overlay_draw_list: vibe_ui::draw::DrawList,
 
-    /// Scene manager for multiple open scenes.
-    scene_manager: SceneManager,
-
-    /// Current play state (Editing, Playing, Paused).
-    play_state: playmode::PlayState,
-
-    /// Saved state for restoring after play mode ends.
-    saved_play_state: Option<playmode::SavedPlayState>,
+    /// The editor's state and operations; needs no window and no GPU.
+    session: EditorSession,
 
     /// 3D viewport.
     viewport: Option<Viewport3D>,
@@ -146,16 +134,8 @@ pub struct EditorApp {
     /// Currently displayed entity in the inspector.
     inspected_entity: Option<Uuid>,
 
-    /// Currently selected asset path in the asset browser (for inspector display).
-    /// This is mutually exclusive with entity selection - when an asset is selected,
-    /// the inspector shows asset info; when an entity is selected, it shows entity properties.
-    selected_asset_path: Option<std::path::PathBuf>,
-
     /// Window scale factor (for HiDPI/Retina displays).
     scale_factor: f64,
-
-    /// Current gizmo mode (Select, Translate, Rotate, Scale).
-    gizmo_mode: GizmoMode,
 
     /// Handle to the Select tool button widget.
     select_tool_button: Option<WidgetHandle>,
@@ -230,14 +210,8 @@ pub struct EditorApp {
     /// Handle to the application menu bar.
     menu_bar: Option<WidgetHandle>,
 
-    /// Editor preferences (persisted between sessions).
-    preferences: EditorPreferences,
-
     /// Whether exit has been requested (e.g., from File > Exit menu).
     exit_requested: bool,
-
-    /// Last autosave time (for checking autosave interval).
-    last_autosave_time: Option<Instant>,
 
     /// Layout manager for dock panel configuration.
     layout_manager: LayoutManager,
@@ -263,34 +237,21 @@ pub struct EditorApp {
     /// Pending action waiting for confirm save dialog resolution.
     pending_action: Option<PendingAction>,
 
-    /// Currently loaded project state.
-    current_project: Option<ProjectState>,
-
-    /// Asset registry for the current project.
-    /// Contains all discovered assets with their GUIDs and metadata.
-    asset_registry: Option<AssetRegistry>,
-
-    /// Manager for recently opened projects.
-    recent_projects: RecentProjectsManager,
-
     /// Whether the project browser should be shown on startup.
     show_project_browser_on_startup: bool,
 }
 
 impl EditorApp {
     /// Creates a new editor application.
-    pub fn new() -> Self {
-        // Load preferences from disk (or use defaults)
-        let preferences = EditorPreferences::load();
+    fn new() -> Self {
+        let session = EditorSession::load();
+        let preferences = &session.preferences;
         log::info!(
             "Loaded preferences: {}x{} window, {} recent files",
             preferences.window_width,
             preferences.window_height,
             preferences.recent_files.len()
         );
-
-        // Load recent projects from disk
-        let recent_projects = Self::load_recent_projects(&preferences);
 
         // Determine if we should show the project browser on startup
         // (show if no auto-load preference or no last project path)
@@ -308,9 +269,6 @@ impl EditorApp {
             render_state: None,
             ui: UiContext::new(),
             overlay_draw_list: vibe_ui::draw::DrawList::new(),
-            scene_manager: SceneManager::new(),
-            play_state: playmode::PlayState::default(),
-            saved_play_state: None,
             viewport: None,
             mouse_position: Vec2::ZERO,
             last_mouse_position: Vec2::ZERO,
@@ -323,9 +281,7 @@ impl EditorApp {
             inspector_content: None,
             tree_node_to_entity: HashMap::new(),
             inspected_entity: None,
-            selected_asset_path: None,
             scale_factor: 1.0,
-            gizmo_mode: GizmoMode::Translate, // Default to translate mode
             select_tool_button: None,
             move_tool_button: None,
             rotate_tool_button: None,
@@ -351,9 +307,8 @@ impl EditorApp {
             context_menu_widget: None,
             menu_bar: None,
             exit_requested: false,
-            last_autosave_time: None,
-            layout_manager: Self::create_layout_manager(&preferences),
-            preferences,
+            layout_manager: Self::create_layout_manager(preferences),
+            session,
             dock_container: None,
             scene_tabs: None,
             dialog_manager: vibe_ui::widgets::DialogManager::new(),
@@ -361,35 +316,7 @@ impl EditorApp {
             project_browser: ProjectBrowserDialog::new(),
             confirm_save_dialog: ConfirmSaveDialog::new(),
             pending_action: None,
-            current_project: None,
-            asset_registry: None,
-            recent_projects,
             show_project_browser_on_startup,
-        }
-    }
-
-    /// Loads recent projects from the configured location.
-    fn load_recent_projects(preferences: &EditorPreferences) -> RecentProjectsManager {
-        // Get the recent projects file path (relative to config dir)
-        let config_dir = EditorPreferences::preferences_path()
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
-        let recent_projects_path = config_dir.join(&preferences.project.recent_projects_path);
-
-        match RecentProjectsManager::load(&recent_projects_path) {
-            Ok(mut manager) => {
-                // Prune missing projects on load
-                let pruned = manager.prune_missing();
-                if pruned > 0 {
-                    log::info!("Pruned {} missing projects from recent list", pruned);
-                }
-                manager
-            }
-            Err(e) => {
-                log::debug!("Could not load recent projects: {}", e);
-                RecentProjectsManager::default()
-            }
         }
     }
 
@@ -625,10 +552,9 @@ impl EditorApp {
         let viewport_y = screen_pos.y - viewport_bounds.y;
 
         // Get view-projection matrix
-        let viewport = self.viewport.as_ref()?;
         let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
-        let view_proj = viewport.camera().view_projection_matrix(aspect);
-        let camera_distance = viewport.camera().distance;
+        let view_proj = self.session.camera.view_projection_matrix(aspect);
+        let camera_distance = self.session.camera.distance;
 
         let ray = picking::screen_to_ray(
             viewport_x,
@@ -656,7 +582,7 @@ impl EditorApp {
 
     /// Attempts to start a gizmo drag. Returns true if drag started.
     fn try_start_gizmo_drag(&mut self, screen_pos: Vec2) -> bool {
-        if self.gizmo_mode == GizmoMode::Select {
+        if self.session.gizmo_mode == GizmoMode::Select {
             return false;
         }
 
@@ -710,10 +636,7 @@ impl EditorApp {
         };
 
         // Get camera position for delta calculations
-        let camera_pos = match &self.viewport {
-            Some(v) => v.camera().position(),
-            None => return,
-        };
+        let camera_pos = self.session.camera.position();
 
         // Get first selected entity ID - use bridge method
         let selection = self.active_selection();
@@ -733,7 +656,7 @@ impl EditorApp {
                 return;
             }
 
-            match self.gizmo_mode {
+            match self.session.gizmo_mode {
                 GizmoMode::Translate => {
                     let pos = render_state
                         .gizmo_renderer
@@ -874,7 +797,7 @@ impl EditorApp {
             );
 
             // Execute through per-scene command history (enables merging for rapid drags)
-            let executed = if let Some(scene) = self.scene_manager.active_scene_mut() {
+            let executed = if let Some(scene) = self.session.scenes.active_scene_mut() {
                 scene.execute_command(Box::new(cmd))
             } else {
                 false
@@ -937,13 +860,8 @@ impl EditorApp {
         let viewport_y = screen_pos.y - viewport_bounds.y;
 
         // Get view-projection matrix
-        let view_proj = match &self.viewport {
-            Some(viewport) => {
-                let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
-                viewport.camera().view_projection_matrix(aspect)
-            }
-            None => return,
-        };
+        let aspect = viewport_bounds.width / viewport_bounds.height.max(1.0);
+        let view_proj = self.session.camera.view_projection_matrix(aspect);
 
         // Convert screen position to ray
         let ray = picking::screen_to_ray(
@@ -1005,81 +923,45 @@ impl EditorApp {
     // Undo/Redo helper methods
     // -------------------------------------------------------------------------
 
-    /// Undoes the last command.
-    ///
-    /// # Returns
-    ///
-    /// `true` if a command was undone.
+    /// Undoes the last command. Returns `true` if a command was undone.
     pub fn undo(&mut self) -> bool {
-        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.undo()
-        } else {
-            false
-        };
-
-        if result {
-            self.mark_active_scene_dirty();
+        let undone = self.session.undo();
+        if undone {
             self.update_window_title();
         }
-        result
+        undone
     }
 
-    /// Redoes the last undone command.
-    ///
-    /// # Returns
-    ///
-    /// `true` if a command was redone.
+    /// Redoes the last undone command. Returns `true` if a command was redone.
     pub fn redo(&mut self) -> bool {
-        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.redo()
-        } else {
-            false
-        };
-
-        if result {
-            self.mark_active_scene_dirty();
+        let redone = self.session.redo();
+        if redone {
             self.update_window_title();
         }
-        result
+        redone
     }
 
-    /// Executes a command and adds it to the history.
+    /// Executes a command on the active scene and adds it to the undo history.
     ///
-    /// # Arguments
-    ///
-    /// * `command` - The command to execute
-    ///
-    /// # Returns
-    ///
-    /// `true` if the command was executed successfully.
+    /// Returns `true` if the command was executed.
     pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
-        let result = if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.execute_command(command)
-        } else {
-            false
-        };
-
-        if result {
-            self.mark_active_scene_dirty();
+        let executed = self.session.execute_command(command);
+        if executed {
             self.update_window_title();
         }
-        result
+        executed
     }
 
     /// Returns whether there are commands that can be undone.
     #[allow(dead_code)] // Used for menu state querying
     pub fn can_undo(&self) -> bool {
-        self.scene_manager
-            .active_scene()
-            .is_some_and(OpenScene::can_undo)
+        self.session.can_undo()
     }
 
     /// Returns whether there are commands that can be redone.
     #[allow(dead_code)] // Used for menu state querying
     pub fn can_redo(&self) -> bool {
-        self.scene_manager
-            .active_scene()
-            .is_some_and(OpenScene::can_redo)
+        self.session.can_redo()
     }
 
     // NOTE: Entity operations moved to scene_ops.rs
@@ -1123,55 +1005,37 @@ impl EditorApp {
 
     /// Returns a reference to the active scene document.
     pub fn active_scene(&self) -> Option<&vibe_scene::SceneDocument> {
-        self.scene_manager.active_scene().map(OpenScene::document)
+        self.session.active_document()
     }
 
     /// Returns a mutable reference to the active scene document.
     pub fn active_scene_mut(&mut self) -> Option<&mut vibe_scene::SceneDocument> {
-        self.scene_manager
-            .active_scene_mut()
-            .map(OpenScene::document_mut)
+        self.session.active_document_mut()
     }
 
     /// Returns the selection for the active scene.
     pub fn active_selection(&self) -> &[uuid::Uuid] {
-        static EMPTY: &[uuid::Uuid] = &[];
-        self.scene_manager
-            .active_scene()
-            .map_or(EMPTY, OpenScene::selection)
+        self.session.selection()
     }
 
-    /// Sets the selection for the active scene.
-    ///
-    /// Also clears any asset selection since entity and asset selection are mutually exclusive.
+    /// Sets the selection for the active scene and clears the asset selection.
     pub fn set_active_selection(&mut self, selection: Vec<uuid::Uuid>) {
-        // Clear asset selection - entity and asset selection are mutually exclusive
-        self.selected_asset_path = None;
-
-        if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.set_selection(selection);
-        }
+        self.session.set_selection(selection);
     }
 
     /// Clears the selection for the active scene.
     pub fn clear_active_selection(&mut self) {
-        if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.clear_selection();
-        }
+        self.session.clear_selection();
     }
 
     /// Returns whether the active scene has unsaved changes.
     pub fn is_active_scene_dirty(&self) -> bool {
-        self.scene_manager
-            .active_scene()
-            .is_some_and(OpenScene::is_dirty)
+        self.session.is_active_scene_dirty()
     }
 
     /// Marks the active scene as dirty (has unsaved changes).
     pub fn mark_active_scene_dirty(&mut self) {
-        if let Some(scene) = self.scene_manager.active_scene_mut() {
-            scene.mark_dirty();
-        }
+        self.session.mark_active_scene_dirty();
     }
 
     // -------------------------------------------------------------------------
@@ -1227,7 +1091,7 @@ impl EditorApp {
     ) {
         match action {
             PendingAction::CloseScene(idx) => {
-                self.scene_manager.close_scene(idx);
+                self.session.scenes.close_scene(idx);
                 self.update_window_title();
                 self.sync_hierarchy_tree();
                 self.sync_inspector_panel();
@@ -1242,7 +1106,7 @@ impl EditorApp {
             }
             PendingAction::ExitEditor => {
                 // Check if there are more dirty scenes
-                if self.scene_manager.has_unsaved_changes() {
+                if self.session.scenes.has_unsaved_changes() {
                     // Show dialog for next dirty scene
                     self.request_exit_with_save_check(screen_size);
                 } else {
@@ -1260,7 +1124,7 @@ impl EditorApp {
         idx: usize,
         screen_size: vibe_ui::widget::Size,
     ) -> bool {
-        if let Some(scene) = self.scene_manager.get(idx) {
+        if let Some(scene) = self.session.scenes.get(idx) {
             if scene.is_dirty() {
                 let name = scene.display_name();
                 self.pending_action = Some(PendingAction::CloseScene(idx));
@@ -1279,7 +1143,7 @@ impl EditorApp {
         &mut self,
         screen_size: vibe_ui::widget::Size,
     ) -> bool {
-        if let Some(scene) = self.scene_manager.active_scene() {
+        if let Some(scene) = self.session.scenes.active_scene() {
             if scene.is_dirty() {
                 let name = scene.display_name();
                 self.pending_action = Some(PendingAction::NewScene);
@@ -1299,7 +1163,7 @@ impl EditorApp {
         path: std::path::PathBuf,
         screen_size: vibe_ui::widget::Size,
     ) -> bool {
-        if let Some(scene) = self.scene_manager.active_scene() {
+        if let Some(scene) = self.session.scenes.active_scene() {
             if scene.is_dirty() {
                 let name = scene.display_name();
                 self.pending_action = Some(PendingAction::OpenScene(path));
@@ -1315,7 +1179,7 @@ impl EditorApp {
     /// Returns true if the editor can exit immediately.
     pub fn request_exit_with_save_check(&mut self, screen_size: vibe_ui::widget::Size) -> bool {
         // Find the first dirty scene
-        let dirty_scenes = self.scene_manager.dirty_scenes();
+        let dirty_scenes = self.session.scenes.dirty_scenes();
         if let Some((idx, scene)) = dirty_scenes.first() {
             let name = scene.display_name();
             self.pending_action = Some(PendingAction::ExitEditor);

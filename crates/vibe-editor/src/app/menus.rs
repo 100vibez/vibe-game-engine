@@ -174,7 +174,7 @@ impl EditorApp {
             id if id.starts_with("file.recent.") => {
                 if let Some(index_str) = id.strip_prefix("file.recent.") {
                     if let Ok(index) = index_str.parse::<usize>() {
-                        let recent_files = self.preferences.recent_files.get_recent();
+                        let recent_files = self.session.preferences.recent_files.get_recent();
                         if let Some(path) = recent_files.get(index) {
                             let path_str = path.to_string_lossy().to_string();
                             self.open_scene(&path_str);

@@ -8,7 +8,6 @@
 use glam::Vec2;
 use std::path::PathBuf;
 use uuid::Uuid;
-use vibe_scene::EntityData;
 use vibe_ui::widgets::menu::MenuItem;
 
 /// Identifies which context menu is currently being displayed.
@@ -65,9 +64,6 @@ pub struct ContextMenuState {
     pub kind: ContextMenuKind,
     /// The menu items to display.
     pub items: Vec<MenuItem>,
-    /// Entities that were copied (for paste operations).
-    /// These are clones of the original entities' data.
-    clipboard: Vec<EntityData>,
 }
 
 impl ContextMenuState {
@@ -77,11 +73,13 @@ impl ContextMenuState {
     }
 
     /// Opens the context menu at the given position.
-    pub fn open(&mut self, position: Vec2, kind: ContextMenuKind) {
+    ///
+    /// `can_paste` enables the Paste item: the clipboard belongs to the editor session.
+    pub fn open(&mut self, position: Vec2, kind: ContextMenuKind, can_paste: bool) {
         self.is_open = true;
         self.position = position;
         self.kind = kind.clone();
-        self.items = build_menu_items(&kind, !self.clipboard.is_empty());
+        self.items = build_menu_items(&kind, can_paste);
         log::debug!("Context menu opened at {position:?} with kind {kind:?}");
     }
 
@@ -111,44 +109,6 @@ impl ContextMenuState {
     /// Returns the menu items.
     pub fn items(&self) -> &[MenuItem] {
         &self.items
-    }
-
-    /// Sets the clipboard contents (copies entities).
-    pub fn set_clipboard(&mut self, entities: Vec<EntityData>) {
-        self.clipboard = entities;
-        if !self.clipboard.is_empty() {
-            log::info!("Copied {} entities to clipboard", self.clipboard.len());
-        }
-    }
-
-    /// Returns the clipboard contents.
-    pub fn clipboard(&self) -> &[EntityData] {
-        &self.clipboard
-    }
-
-    /// Returns true if the clipboard has content.
-    pub fn has_clipboard(&self) -> bool {
-        !self.clipboard.is_empty()
-    }
-
-    /// Clears the clipboard.
-    pub fn clear_clipboard(&mut self) {
-        self.clipboard.clear();
-    }
-
-    // Legacy compatibility methods
-    /// Sets the copied entity (legacy - copies single entity by ID).
-    #[deprecated(note = "Use set_clipboard instead")]
-    pub fn set_copied_entity(&mut self, _entity_id: Option<Uuid>) {
-        let _ = self; // Deprecated no-op method
-                      // This is now a no-op since we need EntityData, not just Uuid
-                      // The actual copy is done in EditorApp::copy_selected_entities()
-    }
-
-    /// Returns the copied entity (legacy - returns first copied entity ID).
-    #[deprecated(note = "Use clipboard instead")]
-    pub fn copied_entity(&self) -> Option<Uuid> {
-        self.clipboard.first().map(|e| e.id)
     }
 }
 
@@ -416,6 +376,7 @@ mod tests {
         state.open(
             Vec2::new(100.0, 200.0),
             ContextMenuKind::Hierarchy(HierarchyContextTarget::Empty),
+            false,
         );
 
         assert!(state.is_open());
@@ -489,34 +450,5 @@ mod tests {
             &ContextMenuKind::Hierarchy(HierarchyContextTarget::Entity(entity_id)),
         );
         assert!(matches!(event, Some(ContextMenuEvent::DeleteEntity(id)) if id == entity_id));
-    }
-
-    #[test]
-    fn test_clipboard() {
-        let mut state = ContextMenuState::new();
-        assert!(!state.has_clipboard());
-        assert!(state.clipboard().is_empty());
-
-        // Create a test entity
-        let entity = EntityData {
-            id: Uuid::new_v4(),
-            name: "TestEntity".to_string(),
-            parent: None,
-            transform: vibe_core::Transform::default(),
-            components: std::collections::HashMap::new(),
-            enabled: true,
-            tags: Vec::new(),
-        };
-
-        // Copy to clipboard
-        state.set_clipboard(vec![entity.clone()]);
-        assert!(state.has_clipboard());
-        assert_eq!(state.clipboard().len(), 1);
-        assert_eq!(state.clipboard()[0].name, "TestEntity");
-
-        // Clear clipboard
-        state.clear_clipboard();
-        assert!(!state.has_clipboard());
-        assert!(state.clipboard().is_empty());
     }
 }

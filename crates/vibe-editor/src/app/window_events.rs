@@ -31,8 +31,8 @@ impl ApplicationHandler for EditorApp {
         let window_attrs = Window::default_attributes()
             .with_title("Vibe Editor")
             .with_inner_size(LogicalSize::new(
-                self.preferences.window_width as f64,
-                self.preferences.window_height as f64,
+                self.session.preferences.window_width as f64,
+                self.session.preferences.window_height as f64,
             ));
 
         let window = Arc::new(

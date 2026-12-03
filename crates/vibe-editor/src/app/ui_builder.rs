@@ -776,14 +776,14 @@ impl EditorApp {
     pub(crate) fn save_layout_to_preferences(&mut self) {
         if let Some(preset) = self.layout_manager.current_preset() {
             // Using a preset - save the preset name
-            self.preferences.set_layout_preset(preset);
+            self.session.preferences.set_layout_preset(preset);
         } else {
             // Custom layout - save the full layout
             let layout = self.layout_manager.current_layout().clone();
-            self.preferences.set_dock_layout(layout);
+            self.session.preferences.set_dock_layout(layout);
         }
 
-        if let Err(e) = self.preferences.save() {
+        if let Err(e) = self.session.save_preferences() {
             log::error!("Failed to save layout preferences: {}", e);
         } else {
             log::debug!("Layout preferences saved");
@@ -813,7 +813,7 @@ impl EditorApp {
 
     /// Builds the recent files submenu items.
     fn build_recent_files_menu_items(&self) -> Vec<MenuItem> {
-        let recent_files = self.preferences.recent_files.get_recent();
+        let recent_files = self.session.preferences.recent_files.get_recent();
         if recent_files.is_empty() {
             return vec![
                 MenuItem::action("file.recent.none", "(No recent files)").with_enabled(false)

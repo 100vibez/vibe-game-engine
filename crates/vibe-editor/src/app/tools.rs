@@ -12,11 +12,11 @@ use super::EditorApp;
 impl EditorApp {
     /// Sets the current gizmo mode and updates the UI.
     pub(super) fn set_gizmo_mode(&mut self, mode: GizmoMode) {
-        if self.gizmo_mode == mode {
+        if self.session.gizmo_mode == mode {
             return; // No change needed
         }
 
-        self.gizmo_mode = mode;
+        self.session.gizmo_mode = mode;
         self.update_tool_button_highlighting();
         self.update_tool_mode_text();
 
@@ -29,8 +29,8 @@ impl EditorApp {
             if let Some(text) = self.ui.get_mut::<Text>(handle) {
                 let mode_text = format!(
                     "{} ({})",
-                    self.gizmo_mode.display_name(),
-                    self.gizmo_mode.shortcut()
+                    self.session.gizmo_mode.display_name(),
+                    self.session.gizmo_mode.shortcut()
                 );
                 text.set_text(&mode_text);
             }
@@ -45,7 +45,7 @@ impl EditorApp {
         // Update Select button
         if let Some(handle) = self.select_tool_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                button.background = Some(if self.gizmo_mode == GizmoMode::Select {
+                button.background = Some(if self.session.gizmo_mode == GizmoMode::Select {
                     active_bg
                 } else {
                     inactive_bg
@@ -56,7 +56,7 @@ impl EditorApp {
         // Update Move button
         if let Some(handle) = self.move_tool_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                button.background = Some(if self.gizmo_mode == GizmoMode::Translate {
+                button.background = Some(if self.session.gizmo_mode == GizmoMode::Translate {
                     active_bg
                 } else {
                     inactive_bg
@@ -67,7 +67,7 @@ impl EditorApp {
         // Update Rotate button
         if let Some(handle) = self.rotate_tool_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                button.background = Some(if self.gizmo_mode == GizmoMode::Rotate {
+                button.background = Some(if self.session.gizmo_mode == GizmoMode::Rotate {
                     active_bg
                 } else {
                     inactive_bg
@@ -78,7 +78,7 @@ impl EditorApp {
         // Update Scale button
         if let Some(handle) = self.scale_tool_button {
             if let Some(button) = self.ui.get_mut::<Button>(handle) {
-                button.background = Some(if self.gizmo_mode == GizmoMode::Scale {
+                button.background = Some(if self.session.gizmo_mode == GizmoMode::Scale {
                     active_bg
                 } else {
                     inactive_bg

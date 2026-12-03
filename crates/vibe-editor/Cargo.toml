@@ -5,6 +5,10 @@ edition = "2021"
 description = "Visual editor for Vibe Game Engine"
 license = "MIT OR Apache-2.0"
 
+[lib]
+name = "vibe_editor"
+path = "src/lib.rs"
+
 [[bin]]
 name = "vibe-editor"
 path = "src/main.rs"
