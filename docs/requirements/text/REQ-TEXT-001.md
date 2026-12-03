@@ -1,0 +1,35 @@
+# REQ-TEXT-001: Text looks the same on every machine
+
+| Field | Value |
+|---|---|
+| ID | REQ-TEXT-001 |
+| Area | Text |
+| Priority | High |
+| Status | Proposed |
+| Source | `devlog/research/text-rendering-2026-12-03.md` |
+| Crates | `vibe-text` (new), `vibe-engine` |
+
+## Requirement
+
+The engine SHALL draw text with fonts that come with the engine or the game, so that the same text has the same shape and size on every machine.
+
+## Rationale
+
+Text uses the fonts of the operating system (`TextRenderer` in `crates/vibe-ui/src/render/text.rs`): another one on macOS, Windows and Linux. Where there is none, as in a browser or a small container, the program stops.
+
+## Acceptance criteria
+
+1. On a machine without any fonts, the engine draws text with its built-in font.
+2. The same text, font and size give the same width and the same line breaks on macOS, Windows and Linux.
+3. A game can load fonts from its assets and refer to them by family, weight and style.
+4. A font that cannot be loaded is reported once, and its text is drawn with the next font in the order of replacements.
+5. A character that no font contains is drawn as an empty box and reported once. The other characters are not affected.
+6. Fonts of the operating system are used only when the game asks for it.
+
+## Verification
+
+Tests of the layout without a GPU and with an empty list of system fonts, for criteria 1 and 3 to 6. Criterion 2 by a test with fixed expected numbers that CI runs, and by running it on the developers' machines.
+
+## Notes
+
+The choice of the built-in font is in `docs/decisions/ADR-0004-text-rendering.md`.
