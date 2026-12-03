@@ -15,6 +15,7 @@ mod picking;
 mod renderer;
 
 pub use drag_state::GizmoDragState;
+pub(crate) use picking::pick_axis;
 pub use renderer::GizmoRenderer;
 
 use glam::Vec3;

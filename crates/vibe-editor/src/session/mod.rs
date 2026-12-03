@@ -12,6 +12,7 @@ mod play;
 mod project;
 mod scenes;
 mod values;
+mod viewport;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -19,13 +20,13 @@ use std::time::Instant;
 use vibe_assets::AssetRegistry;
 use vibe_scene::EntityData;
 
-use crate::gizmo::GizmoMode;
 use crate::preferences::EditorPreferences;
 use crate::project::ProjectState;
 use crate::recent_projects::RecentProjectsManager;
 use crate::scene::SceneManager;
 use crate::viewport::OrbitCamera;
 
+pub use crate::gizmo::GizmoMode;
 pub use play::{PlayState, SavedPlayState};
 pub use scenes::SaveOutcome;
 
@@ -70,6 +71,7 @@ pub struct EditorSession {
     pub selected_asset_path: Option<PathBuf>,
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
+    transform_drag: Option<viewport::TransformDrag>,
     clipboard: Vec<EntityData>,
     last_autosave: Option<Instant>,
     notices: Vec<Notice>,
@@ -103,6 +105,7 @@ impl EditorSession {
             selected_asset_path: None,
             play_state: PlayState::default(),
             saved_play_state: None,
+            transform_drag: None,
             clipboard: Vec::new(),
             last_autosave: None,
             notices: Vec::new(),

@@ -1,10 +1,11 @@
-//! The grid of the Assets pane: one tile per folder or file, with its context menu.
+//! The grid of the Assets pane: one tile per folder or file, with its context menu. Model
+//! and scene tiles can be dragged to the Viewport pane.
 
 use std::path::Path;
 
 use super::scan::{self, AssetKind, Entry, TypeFilter};
 use super::thumbnails::Thumbnails;
-use super::{Action, Content};
+use super::{Action, Content, DraggedAsset};
 
 /// The size of a tile, in points.
 const TILE_SIZE: egui::Vec2 = egui::vec2(88.0, 96.0);
@@ -92,7 +93,17 @@ fn tile(
     actions: &mut Vec<Action>,
 ) {
     let selected = view.selected == Some(entry.path.as_path());
-    let (rect, response) = ui.allocate_exact_size(TILE_SIZE, egui::Sense::click());
+    let dragged = match entry.kind {
+        AssetKind::Model => Some(DraggedAsset::Model(entry.path.clone())),
+        AssetKind::Scene => Some(DraggedAsset::Scene(entry.path.clone())),
+        AssetKind::Folder | AssetKind::Image | AssetKind::Other => None,
+    };
+    let sense = if dragged.is_some() {
+        egui::Sense::click_and_drag()
+    } else {
+        egui::Sense::click()
+    };
+    let (rect, response) = ui.allocate_exact_size(TILE_SIZE, sense);
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::Button, true, selected, &entry.name)
     });
@@ -112,6 +123,9 @@ fn tile(
         actions.push(Action::Select(entry.path.clone()));
     }
     response.context_menu(|ui| tile_menu(ui, entry, actions));
+    if let Some(dragged) = dragged.filter(|_| response.drag_started()) {
+        response.dnd_set_drag_payload(dragged);
+    }
 }
 
 fn paint_tile(

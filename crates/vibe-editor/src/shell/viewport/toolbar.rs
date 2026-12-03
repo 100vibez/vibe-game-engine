@@ -1,0 +1,76 @@
+//! The toolbar at the top of the Viewport pane: the transform tools, Focus and the play
+//! controls.
+
+use crate::session::{EditorSession, GizmoMode, PlayState};
+
+/// The tools, in the order of the toolbar.
+const TOOLS: [GizmoMode; 4] = [
+    GizmoMode::Select,
+    GizmoMode::Translate,
+    GizmoMode::Rotate,
+    GizmoMode::Scale,
+];
+
+/// Draws the toolbar and applies what was clicked.
+pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession) {
+    ui.horizontal(|ui| {
+        tools(ui, session);
+        ui.separator();
+        let focus = egui::Button::new("Focus");
+        let focus = ui
+            .add_enabled(!session.selection().is_empty(), focus)
+            .on_hover_text("Move the camera to the selection")
+            .accessible_name("Focus on selection");
+        if focus.clicked() {
+            session.focus_on_selection();
+        }
+        ui.separator();
+        play_controls(ui, session);
+    });
+    ui.separator();
+}
+
+/// One button per tool; the active one is shown selected.
+fn tools(ui: &mut egui::Ui, session: &mut EditorSession) {
+    for tool in TOOLS {
+        let name = tool.display_name();
+        let button = egui::Button::selectable(session.gizmo_mode == tool, name);
+        let response = ui.add(button).accessible_name(format!("{name} tool"));
+        if response.clicked() {
+            session.gizmo_mode = tool;
+        }
+    }
+}
+
+/// Play, Pause (Resume while paused) and Stop, each enabled when it can act, and the state.
+fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
+    let state = session.play_state();
+    let can_play = state.is_editing() && session.active_document().is_some();
+    if ui
+        .add_enabled(can_play, egui::Button::new("Play"))
+        .clicked()
+    {
+        session.play();
+    }
+    let pause_label = if state.is_paused() { "Resume" } else { "Pause" };
+    let pause = egui::Button::new(pause_label);
+    if ui.add_enabled(state.is_play_mode(), pause).clicked() {
+        if state.is_paused() {
+            session.resume();
+        } else {
+            session.pause();
+        }
+    }
+    if ui
+        .add_enabled(state.is_play_mode(), egui::Button::new("Stop"))
+        .clicked()
+    {
+        session.stop();
+    }
+    let (text, colour) = match state {
+        PlayState::Editing => ("Editing", ui.visuals().weak_text_color()),
+        PlayState::Playing => ("Playing", egui::Color32::from_rgb(76, 175, 80)),
+        PlayState::Paused => ("Paused", egui::Color32::from_rgb(255, 152, 0)),
+    };
+    ui.colored_label(colour, text);
+}
