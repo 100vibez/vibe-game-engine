@@ -39,15 +39,24 @@ pub enum SaveOutcome {
 
 impl EditorSession {
     /// Creates a new empty scene and makes it active.
+    ///
+    /// Refused in play mode, which belongs to the scene it started in; a notice says so.
     pub fn new_scene(&mut self) {
+        if self.refused_in_play("create a scene") {
+            return;
+        }
         let name = self.scenes.new_scene().display_name().to_string();
         self.notify(NoticeLevel::Info, format!("Created new scene: {name}"));
     }
 
     /// Opens a scene file, or activates it when it is already open.
     ///
-    /// Returns `true` when the scene is now the active one.
+    /// Returns `true` when the scene is now the active one. Refused in play mode; a notice
+    /// says so.
     pub fn open_scene(&mut self, path: &Path) -> bool {
+        if self.refused_in_play("open a scene") {
+            return false;
+        }
         match self.scenes.open_scene(path) {
             Ok((_, scene)) => {
                 let name = scene.display_name().to_string();
@@ -144,6 +153,19 @@ impl EditorSession {
         let name = scene.display_name().to_string();
         let message = format!("Saved scene: {name} ({})", path.to_string_lossy());
         self.finish_save(index, result, message, now)
+    }
+
+    /// Whether the editor is in play mode, where the active scene must stay; then a notice
+    /// says that it cannot `action`.
+    fn refused_in_play(&mut self, action: &str) -> bool {
+        if self.play_state.is_editing() {
+            return false;
+        }
+        self.notify(
+            NoticeLevel::Warn,
+            format!("Cannot {action} during Play: stop it first"),
+        );
+        true
     }
 
     /// The tab id of the active scene.

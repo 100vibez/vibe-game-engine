@@ -39,6 +39,10 @@ pub enum ProjectError {
     #[error("Failed to create project: {0}")]
     CreateError(String),
 
+    /// The editor is in play mode, which belongs to the scene it started in.
+    #[error("Stop Play before opening or creating a project")]
+    InPlayMode,
+
     /// Invalid project path provided.
     #[error("Invalid project path: {0}")]
     InvalidPath(String),
