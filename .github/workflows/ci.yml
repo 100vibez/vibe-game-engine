@@ -122,7 +122,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers xvfb
+          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers xvfb libxkbcommon-x11-0
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -153,7 +153,8 @@ jobs:
       - name: Editor window test on a virtual display
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: xvfb-run -a cargo nextest run --all-features -p vibe-editor --test window
+        # The same build as the step before: selecting the package would build again.
+        run: xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)'
 
       # A failed snapshot test writes the picture it got (.new.png) and the difference
       # (.diff.png) next to the stored picture.
