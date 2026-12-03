@@ -6,14 +6,12 @@
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
 use super::RenderPipelineConfigResource;
 use bevy_ecs::prelude::*;
-use glam::Vec2;
 use vibe_core::PendingResize;
-use vibe_ui::draw::DrawList;
 
 use crate::core::WindowHandle;
 
 use super::extraction::extract_scene_data;
-use super::overlay::DebugOverlay;
+use super::overlay::{draw_lines, DebugOverlay};
 use super::state::RenderState;
 
 /// Sets up the render graph-based renderer for the Game builder.
@@ -85,6 +83,11 @@ fn render_frame(world: &mut World) {
         .filter(|d| !d.lines.is_empty())
         .map(|d| d.lines.clone());
 
+    // Read every frame, as the window can move to another display.
+    let scale_factor = world
+        .get_resource::<WindowHandle>()
+        .map_or(1.0, |handle| handle.window().scale_factor() as f32);
+
     let scene_data = extract_scene_data(world, aspect);
     let delta_time = world
         .get_resource::<vibe_core::Time>()
@@ -123,7 +126,7 @@ fn render_frame(world: &mut World) {
 
     // Render debug overlay
     if let Some(lines) = overlay_lines {
-        render_debug_overlay(&mut render_state, &view, &lines);
+        render_debug_overlay(&mut render_state, &view, &lines, scale_factor);
     }
 
     let mut capture_completed = false;
@@ -170,27 +173,15 @@ fn render_debug_overlay(
     render_state: &mut RenderState,
     view: &wgpu::TextureView,
     lines: &[String],
+    scale_factor: f32,
 ) {
     let device = render_state.context.device.clone();
     let queue = render_state.context.queue.clone();
 
-    // Build draw list from debug overlay lines
-    let mut draw_list = DrawList::new();
-    let font_size = 16.0;
-    let line_height = 20.0;
-    let padding = 10.0;
-
-    for (i, line) in lines.iter().enumerate() {
-        let y = padding + (i as f32) * line_height;
-        draw_list.text(
-            line.clone(),
-            Vec2::new(padding, y),
-            font_size,
-            vibe_ui::theme::Color::new(1.0, 1.0, 1.0, 1.0),
-        );
-    }
+    let draw_list = draw_lines(lines);
 
     // Prepare text renderer
+    render_state.text_renderer.set_scale_factor(scale_factor);
     render_state
         .text_renderer
         .prepare(&device, &queue, &draw_list);
@@ -225,4 +216,7 @@ fn render_debug_overlay(
     }
 
     queue.submit(std::iter::once(encoder.finish()));
+
+    // Let go of glyphs that were not drawn. Without this the glyph atlas fills up.
+    render_state.text_renderer.trim();
 }

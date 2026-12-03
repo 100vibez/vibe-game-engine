@@ -21,7 +21,7 @@ The design measures progress with a real scene. The base scene of Sponza has 405
 
 1. A script fetches the scene from Intel, checks the file, and unpacks only what is needed into a folder that git ignores. No file of the scene is in the repository.
 2. Without the scene, the viewer and the benchmark say which command fetches it.
-3. The viewer shows the scene with the materials of its file. Move and turn the camera with keys, jump to the six cameras of the file, and switch effects on and off.
+3. The viewer shows the scene with the materials of its file. Move and turn the camera with keys, jump to the six cameras of the file, and switch effects on and off. It shows the FPS and the frame time, averaged over a short time so that they can be read. A key switches between waiting for the display and drawing as fast as possible, because the display otherwise limits the FPS.
 4. Sun, sky, exposure and the settings of the cameras are in one place, used by the viewer and the benchmark, and written down with their units.
 5. From each of the six cameras, the materials match the pictures that come with the scene. Known differences, such as light that is missing until a later step, are listed.
 6. The benchmark has a camera path that passes through the ground floor and the gallery.
