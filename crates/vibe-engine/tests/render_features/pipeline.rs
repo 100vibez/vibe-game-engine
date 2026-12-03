@@ -19,8 +19,24 @@ fn sample_scene() -> TestScene {
 
 #[test]
 fn every_feature_combination_renders() {
+    check_feature_combinations(false, false);
+}
+
+#[test]
+fn every_feature_combination_renders_with_fxaa() {
+    check_feature_combinations(true, false);
+}
+
+#[test]
+fn every_feature_combination_renders_with_taa() {
+    check_feature_combinations(false, true);
+}
+
+/// Draws the scene with all combinations of the other effects. Split by the kind
+/// of anti-aliasing, so that the slowest tests run side by side.
+fn check_feature_combinations(fxaa: bool, taa: bool) {
     let scene = sample_scene();
-    for bits in 0..64_u32 {
+    for bits in 0..16_u32 {
         let on = |bit: u32| bits & (1 << bit) != 0;
         let mut config = RenderPipelineConfig::default();
         config.features = FeatureToggles {
@@ -29,11 +45,12 @@ fn every_feature_combination_renders() {
             ssao: on(1),
             ssr: on(2),
             bloom: on(3),
-            taa: on(4),
-            fxaa: on(5) && !on(4),
+            taa,
+            fxaa,
             gpu_culling: false,
         };
-        let shot = require_gpu!(scene.shoot("combination", &config, 2));
+        let name = format!("combination_{fxaa}_{taa}");
+        let shot = require_gpu!(scene.shoot(&name, &config, 2));
         let cube = shot.color(Vec3::new(-1.5, 1.0, 1.0));
         assert!(
             cube.x > cube.y + 0.1,

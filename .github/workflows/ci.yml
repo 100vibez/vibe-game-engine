@@ -27,9 +27,11 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       doctests: ${{ steps.filter.outputs.doctests }}
+      dependencies: ${{ steps.filter.outputs.dependencies }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,11 +45,15 @@ jobs:
         run: |
           rust=true
           doctests=true
+          dependencies=false
           if [ "$EVENT" = "pull_request" ]; then
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)'
+            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$)'
+            if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
+              dependencies=true
+            fi
             if ! grep -Eq "$pattern" <<< "$files"; then
               rust=false
               # The samples in the rendering guide are doctests of vibe-engine.
@@ -58,6 +64,7 @@ jobs:
           fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
           echo "doctests=$doctests" >> "$GITHUB_OUTPUT"
+          echo "dependencies=$dependencies" >> "$GITHUB_OUTPUT"
           echo "Rust jobs needed: $rust, doctests needed: $doctests"
 
   fmt:
@@ -65,6 +72,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -72,13 +80,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-        with:
-          # Pull requests restore the cache saved by develop and do not save
-          # their own: a cache saved by a pull request is visible to no other.
-          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
@@ -88,13 +89,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev
 
       - name: Install Rust (stable) + clippy
         uses: dtolnay/rust-toolchain@stable
@@ -116,13 +116,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers xvfb libxkbcommon-x11-0
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev mesa-vulkan-drivers xvfb libxkbcommon-x11-0
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -130,10 +129,11 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          # Pull requests restore the cache saved by develop and do not save
-          # their own: a cache saved by a pull request is visible to no other.
+          # Pull requests restore the cache saved by develop. One that changes
+          # the dependencies or how they are built cannot use it, and saves its
+          # own, so that only its first run compiles everything.
           shared-key: test
-          save-if: ${{ github.ref == 'refs/heads/develop' }}
+          save-if: ${{ github.ref == 'refs/heads/develop' || needs.changes.outputs.dependencies == 'true' }}
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@v2
@@ -173,13 +173,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.doctests != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -201,13 +200,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -225,6 +223,7 @@ jobs:
   requirements:
     name: Requirements and book
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -250,18 +249,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-        with:
-          # Pull requests restore the cache saved by develop and do not save
-          # their own: a cache saved by a pull request is visible to no other.
-          save-if: ${{ github.ref == 'refs/heads/develop' }}
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
