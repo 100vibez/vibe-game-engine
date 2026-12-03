@@ -1,20 +1,18 @@
 # Features
 
-An overview of Vibe Game Engine's current capabilities.
+What the engine can do today. Each section links to the page that describes the feature and its limits.
 
----
+## Core
 
-## Core Engine
+| Feature | State |
+|---|---|
+| Entity component system | `bevy_ecs` 0.15: entities, components, resources, systems, queries |
+| App and plugins | One schedule that runs once per frame. No fixed timestep and no start-up schedule yet |
+| Transforms and hierarchy | Parent and child entities; world transforms are computed each frame |
+| Scenes | Built in code or loaded from a JSON file; a scene cannot be changed for another while the game runs |
+| Assets | glTF models; PNG and JPEG textures |
 
-| Feature | Description |
-|---------|-------------|
-| **Entity Component System** | Built on `bevy_ecs` for flexible game object composition |
-| **Transform Hierarchy** | Parent-child relationships with world transform propagation |
-| **Fixed Timestep** | Deterministic game loop with configurable tick rate |
-| **Scene Serialization** | JSON-based scene format for saving and loading |
-| **Asset Pipeline** | glTF mesh loading, PNG and JPG textures |
-
----
+See [Architecture Overview](../architecture/overview.md) and [Scene Format](../architecture/scene-format.md).
 
 ## Rendering
 
@@ -28,101 +26,37 @@ An overview of Vibe Game Engine's current capabilities.
 
 See the [rendering guide](../rendering/overview.md) for how to use them and for their limits.
 
----
+## Input
+
+| Device | State |
+|---|---|
+| Keyboard | Pressed, just pressed and just released, per key |
+| Mouse | Position, movement, buttons, scroll wheel |
+| Touch | Multiple touches |
+| Gamepad | Not supported |
+
+Known input defects are recorded as requirements REQ-INPUT-001 to 005 in the [requirements index](../requirements/catalog.md).
 
 ## Physics
 
-Built on Rapier 3D physics engine:
+Rigid bodies and colliders on Rapier 3D: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; ray casts.
 
-| Feature | Description |
-|---------|-------------|
-| Rigid Bodies | Dynamic, static, and kinematic bodies |
-| Colliders | Box, sphere, capsule, mesh colliders |
-| Forces & Impulses | Apply forces and impulses to bodies |
-| Ray Casting | Physics queries for picking and AI |
-| Collision Events | Detect and respond to collisions |
+The integration is incomplete. The physics plugin does not run the simulation by itself, collision events are not delivered, and physics components written in a scene file are not loaded. See [Physics](../systems/physics.md).
 
----
+## Audio
 
-## Input
+Not implemented.
 
-| Input Type | Support |
-|------------|---------|
-| Keyboard | Key press, release, and held states |
-| Mouse | Position, buttons, scroll wheel |
-| Touch | Multi-touch for mobile |
-| Gamepad | Planned |
+## Editor
 
----
+A native application for arranging the entities of a scene: a viewport, a hierarchy, an inspector, an asset browser, move, rotate and scale tools, undo and redo, and several scenes open in tabs.
 
-## Visual Editor
+It is at an early stage. The viewport does not use the engine's renderer, the Play button runs nothing, and components cannot be edited. See the [Editor Overview](../editor/overview.md).
 
-A native visual editor for scene creation:
+## UI framework
 
-### Scene Editing
+`vibe-ui` is a retained-mode widget toolkit with flexbox and grid layout, written for the editor: containers, panels, buttons, text boxes, trees, property grids, menus, tabs and split panels. It is not connected to the engine, so a game has no UI yet. See [UI Framework](../systems/ui.md).
 
-- 3D viewport with real-time rendering
-- Entity hierarchy panel
-- Property inspector
-- Asset browser with thumbnails
+## Platforms
 
-### Transform Tools
-
-- Translate (W), Rotate (E), Scale (R) gizmos
-- Local and world coordinate modes
-- Snap to grid
-
-### Camera Controls
-
-- Unity/Unreal-style navigation
-- Alt+LMB: Orbit around focus
-- Alt+MMB: Pan
-- Alt+RMB or Scroll: Zoom
-
-### Operations
-
-- Undo/Redo (Ctrl+Z, Ctrl+Shift+Z)
-- Copy/Paste entities (Ctrl+C, Ctrl+V)
-- Duplicate (Ctrl+D)
-- Delete (Delete key)
-- Context menus with submenus
-
-### File Management
-
-- New/Open/Save scenes
-- Autosave functionality
-- Recent files list
-
----
-
-## UI Framework (vibe-ui)
-
-A native retained-mode GUI framework:
-
-| Widget | Description |
-|--------|-------------|
-| Container | Flexbox/Grid layout containers |
-| Panel | Styled containers with background |
-| Button | Clickable buttons with states |
-| TextBox | Text input with editing |
-| Tree | Hierarchical tree view |
-| PropertyGrid | Key-value editors |
-| Menu/MenuBar | Dropdown menus |
-| SplitPanel | Resizable split panes |
-| TabControl | Tabbed containers |
-
----
-
-## Platform Support
-
-| Platform | Status |
-|----------|--------|
-| Windows | Supported (Vulkan/DX12) |
-| macOS | Supported (Metal) |
-| Linux | Supported (Vulkan) |
-| Web (WASM) | Planned |
-| iOS/Android | Future |
-
----
-
-*For architecture details, see [Architecture Overview](../architecture/overview.md)*
+Linux is the platform the engine is developed and tested on. Windows and macOS are expected to work but are not tested. Web and mobile are not supported. See [Technical Specifications](specs.md).
