@@ -1,368 +1,47 @@
 # Transform Tools
 
-This guide covers the transform gizmos and tools for manipulating entity positions, rotations, and scales in the Vibe Editor.
+The transform tools change the position, rotation and scale of one entity by dragging a gizmo in the viewport. This is the only way to change a transform in the editor.
 
-## Tool Modes Overview
+## Choosing a tool
 
-The editor provides four tool modes for manipulating entities:
+| Tool | Toolbar button | Key | Gizmo |
+|---|---|---|---|
+| Select | Sel | Q | None |
+| Move | Move | W | Three arrows |
+| Rotate | Rot | E | Three rings |
+| Scale | Scl | R | Three lines that end in a small cube |
 
-| Tool | Key | Gizmo | Description |
-|------|-----|-------|-------------|
-| **Select** | Q | None | Selection only |
-| **Translate** | W | Arrows | Move entities |
-| **Rotate** | E | Rings | Rotate entities |
-| **Scale** | R | Boxes | Resize entities |
+The keys work only while the pointer is over the viewport. The Move tool is active when the editor starts. The active tool's button is blue, and its name is shown in the top left corner of the viewport.
 
----
+## Using a gizmo
 
-## Selecting a Tool
+1. Select an entity. The gizmo appears at its position.
+2. Move the pointer over a handle. The handle becomes brighter.
+3. Hold the left button and drag. Release to finish.
 
-### Keyboard (Recommended)
+Red is the X axis, green is Y and blue is Z. The gizmo keeps the same size on screen when the camera moves closer or further away.
 
-Press the corresponding key:
-- **Q** for Select
-- **W** for Translate
-- **E** for Rotate
-- **R** for Scale
+With several entities selected, the gizmo is placed on the first one and only that entity changes.
 
-### Toolbar
+| Tool | Handle | Effect |
+|---|---|---|
+| Move | An arrow | Moves the entity along that world axis |
+| Rotate | A ring | Rotates the entity around that world axis, through the entity's position |
+| Scale | A line or its cube | Multiplies the scale value of that axis. One drag can change it by a factor between 0.1 and 10 |
 
-Click the tool buttons in the toolbar:
-- **Sel** - Select mode
-- **Move** - Translate mode
-- **Rot** - Rotate mode
-- **Scl** - Scale mode
+A click in the viewport that does not hit a handle selects the entity under the pointer, or clears the selection.
 
-The active tool is highlighted in blue.
+## Undo
 
-### Tool Indicator
+A drag becomes one undo step when the button is released. Drags on the same entity that follow one another are merged: after a move, a rotate and a scale of one entity, a single Ctrl+Z puts back the transform it had before the first drag.
 
-The current tool is shown in the viewport's top-left corner:
-```
-Move (W)
-```
+## Known limitations
 
----
-
-## Select Tool (Q)
-
-The Select tool allows you to select entities without showing a gizmo.
-
-### When to Use
-
-- Selecting multiple entities (future)
-- Viewing entities without visual clutter
-- When you only need to inspect properties
-
-### Behavior
-
-- Click entities to select them
-- No gizmo is displayed
-- Transform editing is only via Inspector
-
----
-
-## Translate Tool (W)
-
-The Translate tool moves entities in 3D space.
-
-### Gizmo Appearance
-
-```
-        Y (green)
-        ↑
-        │
-        │
-        └──────→ X (red)
-       ╱
-      ╱
-     Z (blue)
-```
-
-### Axis Handles
-
-| Handle | Color | Action |
-|--------|-------|--------|
-| **X Arrow** | Red | Move along X axis |
-| **Y Arrow** | Green | Move along Y axis |
-| **Z Arrow** | Blue | Move along Z axis |
-
-### Plane Handles
-
-| Handle | Colors | Action |
-|--------|--------|--------|
-| **XY Plane** | Red+Green | Move in XY plane |
-| **XZ Plane** | Red+Blue | Move in XZ plane |
-| **YZ Plane** | Green+Blue | Move in YZ plane |
-
-### Center Handle
-
-- **Center sphere**: Free movement in camera plane
-
-### Usage
-
-1. Select an entity
-2. Press **W** for translate mode
-3. Click and drag an axis arrow
-4. Release to confirm position
-
-### Tips
-
-- Drag arrows for precise single-axis movement
-- Use plane handles for 2D positioning
-- Hold while dragging for snapping (future)
-
----
-
-## Rotate Tool (E)
-
-The Rotate tool rotates entities around their pivot point.
-
-### Gizmo Appearance
-
-```
-        ╭──────╮
-      ╱         ╲
-     │     +     │
-      ╲         ╱
-        ╰──────╯
-```
-
-Circular rings around each axis.
-
-### Axis Rings
-
-| Ring | Color | Action |
-|------|-------|--------|
-| **X Ring** | Red | Rotate around X axis |
-| **Y Ring** | Green | Rotate around Y axis |
-| **Z Ring** | Blue | Rotate around Z axis |
-
-### Outer Ring
-
-| Ring | Action |
-|------|--------|
-| **Screen Ring** | Rotate in screen space |
-
-### Usage
-
-1. Select an entity
-2. Press **E** for rotate mode
-3. Click and drag a rotation ring
-4. Release to confirm rotation
-
-### Tips
-
-- Drag inner rings for axis-aligned rotation
-- Use outer ring for intuitive screen-space rotation
-- Rotation values shown in Inspector are Euler angles (degrees)
-
-### Understanding Rotation
-
-| Property | Range | Notes |
-|----------|-------|-------|
-| **X Rotation** | -180° to 180° | Pitch |
-| **Y Rotation** | -180° to 180° | Yaw |
-| **Z Rotation** | -180° to 180° | Roll |
-
----
-
-## Scale Tool (R)
-
-The Scale tool resizes entities.
-
-### Gizmo Appearance
-
-```
-        ■ Y (green)
-        │
-        │
-        └──────■ X (red)
-       ╱
-      ╱
-     ■ Z (blue)
-```
-
-Box handles at the end of each axis.
-
-### Axis Handles
-
-| Handle | Color | Action |
-|--------|-------|--------|
-| **X Box** | Red | Scale along X axis |
-| **Y Box** | Green | Scale along Y axis |
-| **Z Box** | Blue | Scale along Z axis |
-
-### Center Handle
-
-| Handle | Action |
-|--------|--------|
-| **Center** | Uniform scale (all axes) |
-
-### Usage
-
-1. Select an entity
-2. Press **R** for scale mode
-3. Click and drag a scale handle
-4. Release to confirm scale
-
-### Tips
-
-- Use center handle for uniform scaling
-- Axis handles for non-uniform scaling
-- Scale of (1, 1, 1) is the original size
-- Scale of (2, 2, 2) is double size
-
-### Scale Values
-
-| Value | Effect |
-|-------|--------|
-| **1.0** | Original size |
-| **2.0** | Double size |
-| **0.5** | Half size |
-| **-1.0** | Mirrored |
-| **0.0** | Collapsed (avoid!) |
-
----
-
-## Gizmo Interaction
-
-### Click and Drag
-
-1. Position cursor over a gizmo handle
-2. Handle highlights when hovered
-3. Click and hold
-4. Drag to transform
-5. Release to confirm
-
-### Canceling
-
-- Press **Escape** to cancel current drag (future)
-- Use **Ctrl+Z** to undo after release
-
-### Precision
-
-- Larger viewport = more precise control
-- Zoom in for fine adjustments
-- Use Inspector for exact values
-
----
-
-## Undo/Redo
-
-All transform operations are undoable:
-
-| Shortcut | Action |
-|----------|--------|
-| **Ctrl+Z** / **Cmd+Z** | Undo last transform |
-| **Ctrl+Y** / **Cmd+Shift+Z** | Redo |
-
-### Undo Merging
-
-Continuous dragging creates a single undo entry:
-- Start dragging → single operation begins
-- Continue dragging → values update
-- Release → operation ends, added to undo stack
-
-This means one undo reverts the entire drag, not each intermediate position.
-
----
-
-## Inspector Transforms
-
-You can also edit transforms numerically in the Inspector panel.
-
-### Position
-
-| Field | Type | Example |
-|-------|------|---------|
-| **X** | Float | 5.0 |
-| **Y** | Float | 2.5 |
-| **Z** | Float | -3.0 |
-
-### Rotation
-
-| Field | Type | Range | Example |
-|-------|------|-------|---------|
-| **X** | Float | -180 to 180 | 45.0 |
-| **Y** | Float | -180 to 180 | 90.0 |
-| **Z** | Float | -180 to 180 | 0.0 |
-
-Values are in degrees.
-
-### Scale
-
-| Field | Type | Example |
-|-------|------|---------|
-| **X** | Float | 1.0 |
-| **Y** | Float | 2.0 |
-| **Z** | Float | 1.0 |
-
----
-
-## Camera Navigation
-
-While using transform tools, you can still navigate using Alt+mouse:
-
-| Control | Action | Cursor |
-|---------|--------|--------|
-| **Alt + Left-drag** | Orbit camera | Grab |
-| **Alt + Middle-drag** | Pan camera | Grabbing |
-| **Alt + Right-drag** | Zoom | NS Resize |
-| **Scroll** | Zoom | Default |
-| **F** | Focus on selection | - |
-
-> **Tip:** The Alt modifier prevents accidental camera movement while manipulating gizmos.
-
----
-
-## Best Practices
-
-### Precision Work
-
-1. Press **F** to focus on entity
-2. Zoom in for better precision
-3. Use Inspector for exact values
-4. Use single-axis handles for alignment
-
-### Common Workflows
-
-| Task | Approach |
-|------|----------|
-| **Position object on ground** | Translate Y to 0 via Inspector |
-| **Rotate 90 degrees** | Enter 90 in Inspector |
-| **Double size** | Scale to (2, 2, 2) via Inspector |
-| **Align to axis** | Use single-axis gizmo handles |
-
-### Avoiding Problems
-
-| Problem | Solution |
-|---------|----------|
-| **Scale is 0** | Never scale to zero |
-| **Object disappeared** | Check position, may have moved far |
-| **Rotation looks wrong** | Gimbal lock - adjust in different order |
-
----
-
-## Troubleshooting
-
-### Gizmo Not Showing
-
-1. Check if an entity is selected
-2. Check tool mode (Q = no gizmo)
-3. Entity might be too far from camera
-
-### Gizmo Hard to Grab
-
-1. Zoom in closer
-2. Try a different axis
-3. Use Inspector for precise values
-
-### Transform Feels Inverted
-
-1. Camera might be behind object
-2. Orbit camera to a better angle
-
----
-
-*Last Updated: January 2026*
+- **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
+- **World axes only.** The handles always point along the world axes, also for a rotated entity. The Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows.
+- **One entity at a time.** A multi-selection cannot be transformed together.
+- **Parents are ignored.** The gizmo is placed at the entity's own position values, and a child is not moved when its parent is.
+- **No snapping** to a grid or to angle steps, and no numeric entry. The Inspector shows the transform but its fields cannot be edited.
+- **A drag cannot be cancelled.** Escape does nothing. Release the button and undo.
+- **Merged undo.** Several drags on one entity cannot be undone one by one.
+- The Inspector keeps showing the old values after a drag until the entity is selected again.

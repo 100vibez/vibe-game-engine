@@ -1,261 +1,92 @@
 # Keyboard Shortcuts
 
-This page provides a comprehensive reference of all keyboard shortcuts available in the Vibe Editor.
+This page lists every shortcut the editor responds to. The shortcuts are fixed and cannot be changed.
 
-## Quick Reference Card
+On macOS use Cmd where the tables say Ctrl. Shortcuts are matched by key position, so on a non-QWERTY keyboard they are where the letters are on a QWERTY keyboard.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    VIBE EDITOR SHORTCUTS                         │
-├─────────────────────────────────────────────────────────────────┤
-│  TOOLS           │  EDIT             │  VIEW                    │
-│  Q - Select      │  Ctrl+Z - Undo    │  F - Focus on selection  │
-│  W - Translate   │  Ctrl+Y - Redo    │  Alt+LMB drag - Orbit    │
-│  E - Rotate      │  Del - Delete     │  Alt+MMB drag - Pan      │
-│  R - Scale       │                   │  Alt+RMB drag / Scroll   │
-│                  │                   │    - Zoom                │
-├─────────────────────────────────────────────────────────────────┤
-│  FILE            │  SCENE            │  ENTITIES                │
-│  Ctrl+N - New    │  Ctrl+O - Open    │  Delete - Delete entity  │
-│  Ctrl+S - Save   │  Ctrl+Shift+S     │  Ctrl+C - Copy           │
-│                  │    - Save As      │  Ctrl+V - Paste          │
-└─────────────────────────────────────────────────────────────────┘
-```
+No shortcut works while a dialog is open.
 
----
-
-## Tool Selection
-
-These shortcuts change the active transform tool:
-
-| Shortcut | Tool | Description |
-|----------|------|-------------|
-| **Q** | Select | Selection only, no gizmo displayed |
-| **W** | Translate | Move gizmo with XYZ arrows |
-| **E** | Rotate | Rotation gizmo with circular handles |
-| **R** | Scale | Scale gizmo with box handles |
-
-### Tool Behavior
-
-- The current tool is indicated in the viewport's top-left corner
-- The toolbar button for the active tool is highlighted in blue
-- Tool shortcuts work regardless of which panel has focus
-
----
-
-## Edit Operations
-
-### Undo/Redo
-
-| Shortcut | macOS | Action |
-|----------|-------|--------|
-| **Ctrl+Z** | **Cmd+Z** | Undo last operation |
-| **Ctrl+Y** | **Cmd+Shift+Z** | Redo last undone operation |
-
-Supported undo operations:
-- Transform changes (position, rotation, scale)
-- Entity creation
-- Entity deletion
-- Entity rename
-- Property changes
-
-### Entity Operations
+## Anywhere
 
 | Shortcut | Action |
-|----------|--------|
-| **Delete** | Delete selected entity (undoable) |
-| **N** | Create new entity |
+|---|---|
+| Ctrl+N | New scene |
+| Ctrl+O | Open a scene file |
+| Ctrl+S | Save the active scene |
+| Ctrl+Shift+S | Save the active scene under a new name |
+| Ctrl+Z | Undo |
+| Ctrl+Y or Ctrl+Shift+Z | Redo |
+| Ctrl+C | Copy the selected entities |
+| Ctrl+V | Paste |
+| Delete or Backspace | Delete the selected entities |
+| `` ` `` (backquote) | Show or hide the Console |
 
----
-
-## Camera Navigation
-
-Camera controls follow Unity/Unreal conventions for familiarity.
-
-### Mouse Controls (Alt + Mouse)
-
-| Control | Action | Cursor |
-|---------|--------|--------|
-| **Alt + Left-drag** | Orbit camera around focus point | Grab |
-| **Alt + Middle-drag** | Pan camera | Grabbing |
-| **Alt + Right-drag** | Zoom in/out (vertical) | NS Resize |
-| **Scroll wheel** | Zoom in/out | Default |
-| **Left-click** | Select entity / click UI | Default |
-| **Right-click** | Open context menu | Default |
-
-> **Note:** The Alt modifier prevents accidental camera movement while selecting entities or using gizmos.
-
-### Keyboard Controls
+## With the pointer over the viewport
 
 | Shortcut | Action |
-|----------|--------|
-| **F** | Focus camera on selected entity |
-| **Home** | Reset camera to default position |
+|---|---|
+| Q | Select tool |
+| W | Move tool |
+| E | Rotate tool |
+| R | Scale tool |
+| F | Move the camera's focus point to the first selected entity, or to the origin |
+| Home | Reset the camera |
 
-### Focus Behavior
+These keys do nothing when the pointer is over another panel.
 
-When you press **F** with an entity selected:
-1. Camera centers on the entity's position
-2. Orbit pivot moves to the entity
-3. Zoom adjusts to frame the entity
+## Mouse
 
----
+| Input | Where | Action |
+|---|---|---|
+| Left click | Viewport | Select an entity, or clear the selection |
+| Left drag on a gizmo handle | Viewport | Move, rotate or scale |
+| Alt + left drag | Viewport | Orbit the camera |
+| Alt + middle drag | Viewport | Pan the camera |
+| Alt + right drag | Viewport | Zoom the camera |
+| Scroll wheel | Viewport | Zoom the camera |
+| Right click | Viewport, Hierarchy | Context menu |
+| Ctrl + click | Hierarchy | Add to or remove from the selection |
+| Shift + click | Hierarchy | Select a range |
+| Double click | Assets | Open a scene file |
+| Drag | Assets to viewport | Open a scene, or add a model as an entity |
 
-## Play Mode
+## In dialogs and text fields
 
-| Shortcut | Action | State Change |
-|----------|--------|--------------|
-| **Space** | Toggle play mode | Edit ↔ Play |
-| **P** | Pause/Resume | Play ↔ Paused |
+| Where | Key | Action |
+|---|---|---|
+| Open Project | Up, Down, Home, End | Move through the list |
+| Open Project | Enter | Open the selected project |
+| Open Project | Escape | Cancel |
+| Create New Project | Tab | Switch between the name and the location |
+| Create New Project | Enter | Create the project |
+| Create New Project | Escape | Cancel |
+| Asset search box | Enter | Leave the box and keep the search |
+| Asset search box | Escape | Leave the box and clear the search |
 
-### Play Mode States
+## Shortcuts shown in menus that do not work
 
-| State | Description | Indicator |
-|-------|-------------|-----------|
-| **Edit Mode** | Normal editing | `[Edit Mode]` |
-| **Playing** | Scene running | `[Playing]` (green) |
-| **Paused** | Execution frozen | `[Paused]` (yellow) |
+The menus show a shortcut next to some items. These ones are wrong:
 
-### Play Mode Workflow
+| Menu item | Shortcut shown | What the keys do |
+|---|---|---|
+| File > New Project... | Ctrl+Shift+N | New scene |
+| File > Open Project... | Ctrl+Shift+O | Open a scene file |
+| File > Save Project | Ctrl+Shift+P | Nothing |
+| Edit > Duplicate | Ctrl+D | Nothing |
+| Edit > Select All | Ctrl+A | Nothing |
 
-```
-Edit Mode ──Space──> Playing
-              │
-              P (pause)
-              │
-              v
-           Paused ──P──> Playing
-              │
-           Space
-              │
-              v
-         Edit Mode
-```
+Use the menu items instead.
 
----
+## Keys that have no action
 
-## File Operations
+| Key | Not available |
+|---|---|
+| N, T | There is no key for creating an entity or loading a test scene |
+| Space, P | Play, Pause and Stop are toolbar buttons only |
+| Tab, Shift+Tab, Enter, Escape | The Inspector has no editable fields to move between |
+| Escape | A gizmo drag cannot be cancelled. Release the button and undo |
 
-| Shortcut | macOS | Action |
-|----------|-------|--------|
-| **Ctrl+N** | **Cmd+N** | New scene |
-| **Ctrl+O** | **Cmd+O** | Open scene |
-| **Ctrl+S** | **Cmd+S** | Save scene |
-| **Ctrl+Shift+S** | **Cmd+Shift+S** | Save scene as |
+## Known limitations
 
-### Menu Bar
-
-File operations are also available from the **File** menu:
-- File → New
-- File → Open
-- File → Save
-- File → Save As
-- File → Recent (list of recently opened files)
-
----
-
-## Gizmo Interaction
-
-When a transform tool is active and an entity is selected:
-
-### Translate Gizmo (W)
-
-| Interaction | Action |
-|-------------|--------|
-| **Drag X arrow** | Move along X axis (red) |
-| **Drag Y arrow** | Move along Y axis (green) |
-| **Drag Z arrow** | Move along Z axis (blue) |
-| **Drag plane** | Move in XY, XZ, or YZ plane |
-| **Drag center** | Free movement |
-
-### Rotate Gizmo (E)
-
-| Interaction | Action |
-|-------------|--------|
-| **Drag X ring** | Rotate around X axis (red) |
-| **Drag Y ring** | Rotate around Y axis (green) |
-| **Drag Z ring** | Rotate around Z axis (blue) |
-| **Drag outer ring** | Rotate in screen plane |
-
-### Scale Gizmo (R)
-
-| Interaction | Action |
-|-------------|--------|
-| **Drag X handle** | Scale along X axis |
-| **Drag Y handle** | Scale along Y axis |
-| **Drag Z handle** | Scale along Z axis |
-| **Drag center** | Uniform scale |
-
----
-
-## Panel Navigation
-
-### Hierarchy Panel
-
-| Interaction | Action |
-|-------------|--------|
-| **Click item** | Select entity |
-| **Click arrow** | Expand/collapse |
-
-### Inspector Panel
-
-| Interaction | Action |
-|-------------|--------|
-| **Click field** | Edit property |
-| **Tab** | Next field |
-| **Shift+Tab** | Previous field |
-| **Enter** | Confirm edit |
-| **Escape** | Cancel edit |
-
-### Asset Browser
-
-| Interaction | Action |
-|-------------|--------|
-| **Click folder** | Expand/collapse |
-| **Click file** | Select file |
-| **Double-click** | Open (scenes) |
-
----
-
-## Modifier Keys
-
-| Modifier | Platform | Common Uses |
-|----------|----------|-------------|
-| **Ctrl** | Windows/Linux | Undo, Redo |
-| **Cmd** | macOS | Undo, Redo |
-| **Shift** | All | Combined with Cmd for Redo on macOS |
-
----
-
-## Customization
-
-Currently, keyboard shortcuts are fixed and cannot be customized. Custom keybinding support is planned for a future release.
-
----
-
-## Shortcut Summary Table
-
-| Category | Shortcut | Action |
-|----------|----------|--------|
-| **Tools** | Q | Select mode |
-| | W | Translate mode |
-| | E | Rotate mode |
-| | R | Scale mode |
-| **Edit** | Ctrl/Cmd+Z | Undo |
-| | Ctrl+Y / Cmd+Shift+Z | Redo |
-| | Ctrl/Cmd+C | Copy entities |
-| | Ctrl/Cmd+V | Paste entities |
-| | Delete | Delete entity |
-| **View** | Alt+LMB drag | Orbit camera |
-| | Alt+MMB drag | Pan camera |
-| | Alt+RMB drag / Scroll | Zoom |
-| | F | Focus on selection |
-| | Home | Reset camera |
-| **File** | Ctrl/Cmd+N | New scene |
-| | Ctrl/Cmd+O | Open scene |
-| | Ctrl/Cmd+S | Save scene |
-| | Ctrl/Cmd+Shift+S | Save As |
-
----
-
-*Last Updated: January 2026*
+- **Shortcuts are not turned off while you type.** In the asset search box, Backspace removes a character and also deletes the selected entities, and `` ` `` also toggles the Console. Clear the selection before you type there, or use Ctrl+Z afterwards.
+- Ctrl+N asks about unsaved changes in the active scene first, although the new scene opens in its own tab and the active scene stays open.
