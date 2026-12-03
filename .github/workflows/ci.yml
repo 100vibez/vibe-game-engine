@@ -47,7 +47,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|examples/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)'
+            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)'
             if ! grep -Eq "$pattern" <<< "$files"; then
               rust=false
               # The samples in the rendering guide are doctests of vibe-engine.
