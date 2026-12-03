@@ -112,6 +112,9 @@ exceptions = [
     # Each entry is the crate and version constraint, and its specific allow
     # list
     #{ allow = ["Zlib"], crate = "adler32" },
+    # The fonts bundled with egui (Ubuntu Light, Noto Emoji). Both licences allow
+    # the fonts to be redistributed with software.
+    { allow = ["OFL-1.1", "Ubuntu-font-1.0"], crate = "epaint_default_fonts" },
 ]
 
 # Some crates don't have (easily) machine readable licensing information,
