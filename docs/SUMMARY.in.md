@@ -43,6 +43,7 @@
 - [Post-Processing](rendering/post-processing.md)
 - [Shadows](rendering/shadows.md)
 - [Materials](rendering/materials.md)
+- [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
 
 ---
