@@ -96,6 +96,18 @@ impl TestScene {
         }
     }
 
+    /// Returns the pixel of a world position in a picture of any size.
+    pub fn pixel(&self, world: Vec3, width: u32, height: u32) -> (u32, u32) {
+        let view = Mat4::look_at_rh(self.eye, self.target, Vec3::Y);
+        let aspect = width as f32 / height as f32;
+        let projection = Mat4::perspective_rh(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
+        let ndc = (projection * view).project_point3(world);
+        (
+            ((ndc.x * 0.5 + 0.5) * width as f32) as u32,
+            ((0.5 - ndc.y * 0.5) * height as f32) as u32,
+        )
+    }
+
     /// Renders with an existing renderer and saves the image for review.
     pub fn shoot_with(&self, renderer: &mut HeadlessRenderer, name: &str, frames: u32) -> Shot {
         let image = renderer.render(frames).expect("frame should render");

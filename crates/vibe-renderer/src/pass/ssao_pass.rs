@@ -7,10 +7,9 @@
 //! # Algorithm
 //!
 //! SSAO works by:
-//! 1. Reconstructing view-space positions from the depth buffer
-//! 2. Sampling a hemisphere of points around each pixel
-//! 3. Checking if samples are occluded by nearby geometry
-//! 4. Applying bilateral blur to reduce noise while preserving edges
+//! 1. Counting occluded points around every second pixel in each direction
+//! 2. Smoothing the result while preserving edges
+//! 3. Bringing it to the resolution of the picture
 //!
 //! # Features
 //!

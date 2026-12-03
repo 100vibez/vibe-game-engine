@@ -38,7 +38,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Directional shadows | 1 to 4 cascades, one light. Edges stay still while the camera moves (unit test in `csm/cascade.rs`) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
 | Point and spot light shadows | 24 shared shadow maps | `shadows::point_light*`, `shadows::spot_lights_cast_shadows` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
-| SSAO | Dims indirect light only | `post_processing::ssao_…` |
+| SSAO | Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*` |
 | Bloom | Fixed settings | `post_processing::bloom_…` |
 | Tone mapping | ACES, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral` (ACES only) |
