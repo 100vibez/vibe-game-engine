@@ -5,7 +5,7 @@
 | ID | REQ-RND-011 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Finding #44, `devlog/research/engine-review-2026-12-02.md`; analysis for GitHub issue 54 |
 | Crates | `vibe-assets`, `vibe-engine` |
 

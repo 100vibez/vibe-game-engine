@@ -5,7 +5,7 @@
 | ID | REQ-RND-010 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Finding #54, `devlog/research/engine-review-2026-12-02.md`; *Missing* list in `devlog/status/rendering.md` |
 | Crates | `vibe-assets`, `vibe-engine` |
 
