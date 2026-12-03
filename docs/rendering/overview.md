@@ -128,4 +128,5 @@ Passes 6 to 10 work on an HDR image in `Rgba16Float`. Tone mapping converts it f
 - [Shadows](shadows.md): shadow maps and contact shadows
 - [Image-Based Lighting](ibl.md): light from the sky
 - [Post-Processing](post-processing.md): SSAO, SSR, bloom, tone mapping, anti-aliasing and fog
+- [Feature Matrix](feature-matrix.md): all features of a modern rendering engine, and how far Vibe is
 - [Renderer Design](design.md): the renderer that Vibe should grow into

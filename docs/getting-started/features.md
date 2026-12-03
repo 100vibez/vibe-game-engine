@@ -24,7 +24,7 @@ See [Architecture Overview](../architecture/overview.md) and [Scene Format](../a
 | Effects | SSAO, screen-space reflections, bloom, fog |
 | Final image | ACES, Filmic or Reinhard tone mapping; exposure; FXAA or TAA |
 
-See the [rendering guide](../rendering/overview.md) for how to use them and for their limits.
+See the [rendering guide](../rendering/overview.md) for how to use them and for their limits. The [feature matrix](../rendering/feature-matrix.md) compares them with everything that a modern rendering engine offers.
 
 ## Input
 
