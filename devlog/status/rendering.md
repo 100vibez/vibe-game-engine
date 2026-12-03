@@ -49,6 +49,20 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
 | Every combination of features | | `pipeline::every_feature_combination_renders` |
 
+## Compared with a path tracer
+
+`cargo run --release -p vibe-reference` draws the same scenes with the engine and with Blender Cycles. See the [readme of the tool](../../tools/reference/README.md). First results, 2026-12-03, on an Apple M5:
+
+| Scene | Brightness (100% is right) | Reading |
+|---|---|---|
+| White metal spheres in a white world | 74% | Rough metals lose light. At full roughness, 31% is left of what should come back |
+| White plastic spheres in a white world | 106% | A few percent too much light |
+| Gold spheres in the sun | 58% | The same loss, and highlights of smooth surfaces are cut off |
+| Plastic spheres in the sun | 99% | Close, except for the highlight of the smoothest sphere |
+| Plastic spheres and a point light | 100% | Close |
+| Sponza, light from the sun only | 98% | Close on the whole. Surfaces that the sun only grazes are too bright |
+| Sponza, sun and an evenly bright sky | 1544% | The light of the sky reaches places that cannot see it |
+
 ## Known problems
 
 Numbers refer to findings in the [engine review of 2026-12-02](../research/engine-review-2026-12-02.md), where there is one.
@@ -57,6 +71,9 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
 - Materials with an alpha cutoff cast solid shadows.
+- Highlights of smooth surfaces (roughness below about 0.25) are too weak, and almost gone at 0.1. `distribution_ggx` in `pbr_forward.wgsl` limits a value that has to be smaller.
+- Rough metals are too dark, because light that is reflected more than once between facets is lost.
+- Light from the sky ignores walls and roofs.
 
 **Settings without effect**
 

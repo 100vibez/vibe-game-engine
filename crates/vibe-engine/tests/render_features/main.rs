@@ -16,4 +16,5 @@ mod materials;
 mod models;
 mod pipeline;
 mod post_processing;
+mod reference;
 mod shadows;
