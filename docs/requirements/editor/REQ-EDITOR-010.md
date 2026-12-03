@@ -1,0 +1,35 @@
+# REQ-EDITOR-010: The Hierarchy has a context menu for the entity under the pointer
+
+| Field | Value |
+|---|---|
+| ID | REQ-EDITOR-010 |
+| Area | Editor |
+| Priority | Medium |
+| Status | Verified |
+| Source | Issue #68; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Crates | `vibe-editor` |
+
+## Requirement
+
+A right click in the Hierarchy pane SHALL open a menu whose items act on the entity under the pointer, or on the whole selection when that entity is part of it.
+
+## Rationale
+
+In the old interface the context menu acts on the current selection and ignores what is under the pointer, and its Duplicate item is not implemented (issue #47).
+
+## Acceptance criteria
+
+1. A right click on a row that is not selected selects that entity only; a right click on a selected row keeps the selection.
+2. The menu of a row has Create, Rename, Duplicate, Copy, Paste and Delete. The menu of the empty space under the rows has Create and Paste only.
+3. Create offers Empty Entity, Cube, Plane and Sphere and adds a root entity with that name.
+4. Copy puts the selected entities on the editor's clipboard; Paste adds copies of them and selects the copies; Paste is disabled while the clipboard is empty.
+5. Duplicate adds copies of the selected entities and selects them; one undo removes them.
+6. Delete removes the selected entities and clears the selection.
+
+## Verification
+
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_010_*`.
+
+## Notes
+
+Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface. The four choices of Create differ in the name only.

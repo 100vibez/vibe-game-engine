@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 
 use uuid::Uuid;
-use vibe_scene::EntityData;
+use vibe_scene::{EntityData, SceneDocument};
 
 use crate::commands::{
     CreateEntityCommand, DeleteEntityCommand, PasteEntitiesCommand, RenameEntityCommand,
+    ReparentEntityCommand,
 };
 
 use super::EditorSession;
@@ -53,8 +54,11 @@ impl EditorSession {
     }
 
     /// Renames an entity. Returns `true` when the name changed.
+    ///
+    /// Spaces around the new name are dropped; an empty name is refused.
     pub fn rename_entity(&mut self, entity_id: Uuid, old_name: String, new_name: String) -> bool {
-        if old_name == new_name {
+        let new_name = new_name.trim().to_string();
+        if new_name.is_empty() || old_name == new_name {
             return false;
         }
         let command = RenameEntityCommand::new(entity_id, old_name.clone(), new_name.clone());
@@ -63,6 +67,57 @@ impl EditorSession {
             log::info!("Renamed entity '{old_name}' to '{new_name}'");
         }
         renamed
+    }
+
+    /// Adds an entity to the selection, or removes it when it is selected.
+    pub fn toggle_selection(&mut self, entity_id: Uuid) {
+        let mut selection = self.selection().to_vec();
+        match selection.iter().position(|&id| id == entity_id) {
+            Some(index) => {
+                selection.remove(index);
+            }
+            None => selection.push(entity_id),
+        }
+        self.set_selection(selection);
+    }
+
+    /// Makes `new_parent` the parent of the entities, or makes them roots when it is `None`.
+    ///
+    /// An entity is skipped when it already has that parent, when the new parent is the
+    /// entity itself or one of its descendants, or when one of its ancestors is moved too
+    /// (it follows that ancestor). Each move is its own undo step. Returns how many entities
+    /// were moved.
+    pub fn reparent(&mut self, entity_ids: &[Uuid], new_parent: Option<Uuid>) -> usize {
+        let mut moved = 0;
+        for &entity_id in entity_ids {
+            let Some(document) = self.active_document() else {
+                return moved;
+            };
+            let Some(entity) = document.get_entity(entity_id) else {
+                continue;
+            };
+            let follows_an_ancestor =
+                ancestors(document, entity_id).any(|ancestor| entity_ids.contains(&ancestor));
+            if entity.parent == new_parent || follows_an_ancestor {
+                continue;
+            }
+            let command =
+                ReparentEntityCommand::new(entity_id, &entity.name, entity.parent, new_parent);
+            if self.execute_command(Box::new(command)) {
+                moved += 1;
+            }
+        }
+        moved
+    }
+
+    /// Copies the selected entities and pastes the copies, which become the selection.
+    ///
+    /// The clipboard then holds the copied entities. Returns how many were duplicated.
+    pub fn duplicate_selected(&mut self) -> usize {
+        if self.copy_selected() == 0 {
+            return 0;
+        }
+        self.paste()
     }
 
     /// Copies the selected entities to the clipboard. Returns how many were copied.
@@ -129,4 +184,10 @@ impl EditorSession {
         self.set_selection(ids);
         count
     }
+}
+
+/// The parent of `entity_id`, its parent, and so on up to the root.
+fn ancestors(document: &SceneDocument, entity_id: Uuid) -> impl Iterator<Item = Uuid> + '_ {
+    let parent_of = move |id: Uuid| document.get_entity(id).and_then(|entity| entity.parent);
+    std::iter::successors(parent_of(entity_id), move |&id| parent_of(id))
 }

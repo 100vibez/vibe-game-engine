@@ -1,0 +1,35 @@
+# REQ-EDITOR-009: An entity is given another parent by dragging it in the Hierarchy
+
+| Field | Value |
+|---|---|
+| ID | REQ-EDITOR-009 |
+| Area | Editor |
+| Priority | Medium |
+| Status | Verified |
+| Source | Issue #68; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Crates | `vibe-editor` |
+
+## Requirement
+
+The Hierarchy pane SHALL let the user move entities under another entity, or make them roots, by dragging their rows, and each move SHALL be undoable.
+
+## Rationale
+
+The old interface cannot make an entity the child of another or change a parent; parent links exist only in scenes written elsewhere (`docs/editor/entity-operations.md`).
+
+## Acceptance criteria
+
+1. Dropping a row on another row makes the dropped entity a child of that entity; the parent is expanded so that the child is visible.
+2. Dropping a row on the empty space under the rows makes the entity a root.
+3. Dragging a selected row moves every selected entity; dragging a row that is not selected moves that entity only.
+4. An entity cannot be dropped on itself or on one of its descendants: nothing changes and no undo step is added.
+5. When an entity and one of its descendants are moved together, only the entity changes parent and the descendant stays under it.
+6. One undo takes back the move of one entity.
+
+## Verification
+
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` and a test of the rules in `crates/vibe-editor/tests/session.rs`, all named `req_editor_009_*`.
+
+## Notes
+
+A move of several entities is one undo step per entity, like deleting several entities: the command history has no grouping yet. The order of entities under one parent cannot be changed by dragging.

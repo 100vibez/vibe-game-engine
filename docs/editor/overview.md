@@ -11,7 +11,7 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 | Program | Start it with | State |
 |---|---|---|
 | `vibe-editor` | `cargo run -p vibe-editor` | The complete editor on `vibe-ui`. This guide describes it. |
-| `vibe-editor-egui` | `cargo run -p vibe-editor --bin vibe-editor-egui` | The new shell: a menu bar, panes that can be dragged and docked, the viewport with its camera, and a plain console. Hierarchy, Inspector and Assets are placeholders. It starts with an empty scene, and it cannot open or save a scene or a project yet. |
+| `vibe-editor-egui` | `cargo run -p vibe-editor --bin vibe-editor-egui` | The new shell: a menu bar, panes that can be dragged and docked, the viewport with its camera, a plain console, and the Hierarchy, which can also rename an entity and move it under another one. Inspector and Assets are placeholders. It starts with an empty scene, and it cannot open or save a scene or a project yet. |
 
 Both use the same editor state, so a panel behaves the same once it is ported. When the last one is, `vibe-editor-egui` becomes `vibe-editor` and the old interface is removed.
 
