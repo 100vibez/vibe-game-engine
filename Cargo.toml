@@ -80,15 +80,28 @@ lz4_flex = "0.11"
 bitflags = "2.4"
 memmap2 = "0.9"
 
+# The profiles are defined here only, not in `.cargo/config.toml`.
+#
+# Debug information is kept small because it was most of the target directory: 23 GB for
+# the tests of the workspace with full debug information, 5 GB with these settings (issue
+# #19). A backtrace still names file and line in the workspace's own code. To see variables
+# in a debugger, build with `CARGO_PROFILE_DEV_DEBUG=true`; see CONTRIBUTING.md.
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
+# Dependencies: optimised, so that tests and examples run at a usable speed, and with no
+# debug information.
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
 
+# Optimised for size, which the wasm builds need.
 [profile.release]
+opt-level = "z"
 lto = true
 codegen-units = 1
+strip = true
 
 # Workspace-wide lint configuration
 # Graphics/game engines have specific patterns that trigger pedantic lints

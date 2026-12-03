@@ -89,6 +89,21 @@ Optionally via:
 - pre-commit hooks
 
 > CI will enforce the same steps. Skipping locally only delays failure.
+### 4.2 Debug Information
+
+Development builds keep little debug information, so that the `target` directory stays small (about 5 GB for the tests of the workspace instead of 23 GB):
+
+- The workspace's own code has line tables only. A panic or a backtrace names file and line, but a debugger shows no variables.
+- Dependencies have no debug information. Their frames in a backtrace have no file and line.
+
+For a debugging session, build with full debug information for the workspace, and for dependencies too if needed:
+
+```bash
+CARGO_PROFILE_DEV_DEBUG=true cargo test -p vibe-editor
+CARGO_PROFILE_DEV_DEBUG=true cargo test -p vibe-editor --config 'profile.dev.package."*".debug=true'
+```
+
+This rebuilds what it changes and adds to `target`; `cargo clean` afterwards gives the space back. The profiles are defined in the root `Cargo.toml` only.
 
 ---
 
