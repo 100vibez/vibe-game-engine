@@ -5,7 +5,7 @@
 | ID | REQ-RND-005 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | "Also" list of section 5.2, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-engine` |
 
@@ -15,7 +15,7 @@ A material texture that is drawn smaller than its own size SHALL show the averag
 
 ## Rationale
 
-Textures are uploaded with a single mip level. In the distance a pixel picks a few of the many texels it covers, so fine patterns turn into noise that flickers when the camera moves.
+Before this was implemented, textures were uploaded with a single mip level. In the distance a pixel picked a few of the many texels it covered, so fine patterns turned into noise that flickered when the camera moved.
 
 ## Acceptance criteria
 
@@ -26,4 +26,9 @@ Textures are uploaded with a single mip level. In the distance a pixel picks a f
 
 ## Verification
 
-A rendering feature test for criteria 1 and 2, and unit tests on the averaging for criteria 2 to 4.
+| Criterion | Test |
+|---|---|
+| 1 | `detailed_textures_do_not_shimmer_in_the_distance` in `crates/vibe-engine/tests/render_features/materials.rs` |
+| 2 | The same test, and `colours_are_averaged_in_linear_light` in `crates/vibe-engine/src/render/texture_upload.rs` |
+| 3 | `data_is_averaged_as_it_is` in `crates/vibe-engine/src/render/texture_upload.rs` |
+| 4 | `odd_sized_textures_are_drawn` in `materials.rs`, and `odd_and_thin_textures_keep_at_least_one_pixel` in `texture_upload.rs` |

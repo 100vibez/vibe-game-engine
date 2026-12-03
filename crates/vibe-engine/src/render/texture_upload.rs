@@ -1,0 +1,179 @@
+//! Uploads material textures with a full set of mipmaps.
+
+use std::sync::OnceLock;
+
+/// An 8-bit RGBA image.
+struct Level {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+}
+
+/// Creates a texture from 8-bit RGBA pixels and fills all its mip levels.
+///
+/// Colour textures (`is_srgb`) are averaged in linear light, so that they keep
+/// their brightness in the distance.
+pub(super) fn create_mipmapped_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    (width, height): (u32, u32),
+    pixels: &[u8],
+    is_srgb: bool,
+) -> wgpu::Texture {
+    let mip_level_count = width.max(height).max(1).ilog2() + 1;
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: if is_srgb {
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        } else {
+            wgpu::TextureFormat::Rgba8Unorm
+        },
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    let mut level = Level {
+        width,
+        height,
+        pixels: pixels.to_vec(),
+    };
+    for mip_level in 0..mip_level_count {
+        if mip_level > 0 {
+            level = half_size(&level, is_srgb);
+        }
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &level.pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * level.width),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: level.width,
+                height: level.height,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    texture
+}
+
+/// Averages blocks of 2x2 pixels.
+fn half_size(source: &Level, is_srgb: bool) -> Level {
+    let (width, height) = ((source.width / 2).max(1), (source.height / 2).max(1));
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let columns = [2 * x, (2 * x + 1).min(source.width - 1)];
+            let rows = [2 * y, (2 * y + 1).min(source.height - 1)];
+            for channel in 0..4 {
+                // Alpha is never sRGB encoded.
+                let decode = is_srgb && channel < 3;
+                let mut sum = 0.0;
+                for row in rows {
+                    for column in columns {
+                        let index = (row * source.width + column) * 4 + channel;
+                        let value = source.pixels[index as usize];
+                        sum += if decode {
+                            srgb_to_linear(value)
+                        } else {
+                            f32::from(value) / 255.0
+                        };
+                    }
+                }
+                let average = sum / 4.0;
+                let encoded = if decode {
+                    linear_to_srgb(average)
+                } else {
+                    average
+                };
+                pixels.push((encoded * 255.0).round() as u8);
+            }
+        }
+    }
+    Level {
+        width,
+        height,
+        pixels,
+    }
+}
+
+fn srgb_to_linear(value: u8) -> f32 {
+    static TABLE: OnceLock<[f32; 256]> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let value = i as f32 / 255.0;
+            if value <= 0.040_45 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        })
+    });
+    table[usize::from(value)]
+}
+
+fn linear_to_srgb(value: f32) -> f32 {
+    if value <= 0.003_130_8 {
+        value * 12.92
+    } else {
+        1.055 * value.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn black_and_white(width: u32, height: u32) -> Level {
+        let pixels = (0..width * height)
+            .flat_map(|i| {
+                let value = if i % 2 == 0 { 0 } else { 255 };
+                [value, value, value, value]
+            })
+            .collect();
+        Level {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    // REQ-RND-005
+    #[test]
+    fn colours_are_averaged_in_linear_light() {
+        let level = half_size(&black_and_white(2, 2), true);
+        // Half the light is 188 in sRGB. Alpha is a plain average.
+        assert_eq!(level.pixels, [188, 188, 188, 128]);
+    }
+
+    // REQ-RND-005
+    #[test]
+    fn data_is_averaged_as_it_is() {
+        let level = half_size(&black_and_white(2, 2), false);
+        assert_eq!(level.pixels, [128, 128, 128, 128]);
+    }
+
+    // REQ-RND-005
+    #[test]
+    fn odd_and_thin_textures_keep_at_least_one_pixel() {
+        let level = half_size(&black_and_white(5, 1), false);
+        assert_eq!((level.width, level.height), (2, 1));
+        assert_eq!(level.pixels.len(), 8);
+    }
+}

@@ -214,13 +214,12 @@ impl MeshData {
     /// The plane is centered at the origin and lies on the XZ plane (Y=0)
     ///
     /// Tangent is aligned with +X direction (UV.x direction).
-    /// Bitangent is aligned with +Z direction (UV.y direction).
+    /// Bitangent is aligned with -Z direction (the top of the image).
     #[must_use]
     pub fn plane() -> Self {
-        // For a plane with normal +Y, tangent should be +X (aligned with UV.x)
-        // Bitangent = cross(normal, tangent) * handedness = cross(+Y, +X) * 1 = -Z
-        // But UV.y increases toward +Z, so we use handedness -1 to flip bitangent
-        let tangent = [1.0, 0.0, 0.0, -1.0];
+        // The bitangent, cross(normal, tangent) * w, points to the top of the
+        // image as in glTF. UV.y grows towards +Z, so that is -Z.
+        let tangent = [1.0, 0.0, 0.0, 1.0];
 
         let vertices = vec![
             Vertex {
@@ -303,10 +302,10 @@ impl MeshData {
                 // Use +X direction as fallback, which is consistent with the equator at theta=0
                 let tangent = if ring_radius.abs() < 0.0001 {
                     // At poles, use a consistent tangent
-                    [1.0, 0.0, 0.0, 1.0]
+                    [1.0, 0.0, 0.0, -1.0]
                 } else {
                     // Normalized tangent (already unit length since sin^2 + cos^2 = 1)
-                    [tangent_x, 0.0, tangent_z, 1.0]
+                    [tangent_x, 0.0, tangent_z, -1.0]
                 };
 
                 vertices.push(Vertex {

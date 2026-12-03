@@ -40,7 +40,7 @@ An emissive surface does not light other objects. Add a light next to it for tha
 |---|---|---|
 | `base_color_texture` | Colour, opacity in alpha | sRGB |
 | `metallic_roughness_texture` | Roughness in green, metallic in blue | Linear |
-| `normal_texture` | Tangent-space normals, with green pointing down (DirectX style) | Linear |
+| `normal_texture` | Tangent-space normals, with green pointing up as in glTF (OpenGL style) | Linear |
 | `emissive_texture` | Emitted colour | sRGB |
 | `ao_texture` | Occlusion in red. Dims indirect light only | Linear |
 
@@ -54,14 +54,14 @@ let rock = Material {
     ..Default::default()
 }
 .with_base_color_texture("assets/textures/Rock051_1K-PNG_Color.png")
-.with_normal_texture("assets/textures/Rock051_1K-PNG_NormalDX.png");
+.with_normal_texture("assets/textures/Rock051_1K-PNG_NormalGL.png");
 ```
 
 Paths are relative to the working directory. Textures are loaded when they are first drawn and then kept. A texture that cannot be loaded is reported in the log, and the material is drawn as if that texture were white or flat.
 
-glTF files and many texture packs use the opposite direction for green in normal maps, often marked `NormalGL`. With those, bumps are lit from the wrong side for now. Use the `NormalDX` version if there is one.
+If a texture pack has two versions of a normal map, use the one marked `NormalGL`. With `NormalDX`, bumps are lit from the wrong side.
 
-Textures have no mipmaps yet, so detailed ones can shimmer in the distance.
+Mipmaps are created when a texture is loaded, so detailed textures blend smoothly in the distance.
 
 ## Transparency
 
