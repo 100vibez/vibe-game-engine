@@ -30,8 +30,11 @@ pub struct TextRenderer {
     /// The glyphon text renderer.
     renderer: GlyphonRenderer,
 
-    /// Text buffers for each text command.
-    buffers: Vec<TextBufferEntry>,
+    /// Laid out texts of the current draw list.
+    buffers: Vec<Buffer>,
+
+    /// Where the texts are drawn, one for each text command.
+    entries: Vec<TextEntry>,
 
     /// Current screen size.
     screen_size: (u32, u32),
@@ -40,9 +43,10 @@ pub struct TextRenderer {
     scale_factor: f32,
 }
 
-/// Entry for a text buffer with position info.
-struct TextBufferEntry {
-    buffer: Buffer,
+/// A place where a text buffer is drawn.
+struct TextEntry {
+    /// Index of the text buffer.
+    buffer: usize,
     left: f32,
     top: f32,
     scale: f32,
@@ -81,6 +85,7 @@ impl TextRenderer {
             viewport,
             renderer,
             buffers: Vec::new(),
+            entries: Vec::new(),
             screen_size: (800, 600),
             scale_factor: 1.0,
         }
@@ -96,9 +101,52 @@ impl TextRenderer {
         self.scale_factor = scale;
     }
 
+    /// Lays out a text with the system UI font.
+    fn lay_out(&mut self, text: &str, font_size: f32) -> Buffer {
+        // Scale font size for HiDPI displays
+        let scaled_font_size = font_size * self.scale_factor;
+
+        // Create metrics for this text
+        // Use line height equal to font size for tight UI text alignment
+        let metrics = Metrics::new(scaled_font_size, scaled_font_size);
+
+        // Create buffer
+        let mut buffer = Buffer::new(&mut self.font_system, metrics);
+
+        // Set buffer size (width for wrapping, height doesn't matter much for single line)
+        buffer.set_size(
+            Some(2000.0 * self.scale_factor),
+            Some(scaled_font_size * 2.0),
+        );
+
+        // Set text with system UI font
+        // Use platform-specific system font for native look
+        #[cfg(target_os = "macos")]
+        let font_family = Family::Name(".AppleSystemUIFont");
+
+        #[cfg(target_os = "windows")]
+        let font_family = Family::Name("Segoe UI");
+
+        #[cfg(target_os = "linux")]
+        let font_family = Family::SansSerif; // Linux varies, use default sans-serif
+
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        let font_family = Family::SansSerif;
+
+        let attrs = Attrs::new().family(font_family);
+        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+
+        // Shape the text
+        buffer.shape_until_scroll(&mut self.font_system, false);
+        buffer
+    }
+
     /// Prepares text from the draw list for rendering.
     pub fn prepare(&mut self, device: &Device, queue: &Queue, draw_list: &DrawList) {
         self.buffers.clear();
+        self.entries.clear();
+        // Copies of a text, as for an outline, are laid out only once.
+        let mut previous: Option<(&str, f32)> = None;
 
         // Update viewport resolution
         self.viewport.update(
@@ -133,45 +181,11 @@ impl TextRenderer {
                     font_size,
                     color,
                 } => {
-                    // Scale font size for HiDPI displays
-                    let scaled_font_size = *font_size * self.scale_factor;
-
-                    // Create metrics for this text
-                    // Use line height equal to font size for tight UI text alignment
-                    let metrics = Metrics::new(scaled_font_size, scaled_font_size);
-
-                    // Create buffer
-                    let mut buffer = Buffer::new(&mut self.font_system, metrics);
-
-                    // Set buffer size (width for wrapping, height doesn't matter much for single line)
-                    buffer.set_size(
-                        Some(2000.0 * self.scale_factor),
-                        Some(scaled_font_size * 2.0),
-                    );
-
-                    // Set text with system UI font
-                    // Use platform-specific system font for native look
-                    #[cfg(target_os = "macos")]
-                    let font_family = Family::Name(".AppleSystemUIFont");
-
-                    #[cfg(target_os = "windows")]
-                    let font_family = Family::Name("Segoe UI");
-
-                    #[cfg(target_os = "linux")]
-                    let font_family = Family::SansSerif; // Linux varies, use default sans-serif
-
-                    #[cfg(not(any(
-                        target_os = "macos",
-                        target_os = "windows",
-                        target_os = "linux"
-                    )))]
-                    let font_family = Family::SansSerif;
-
-                    let attrs = Attrs::new().family(font_family);
-                    buffer.set_text(text, &attrs, Shaping::Advanced, None);
-
-                    // Shape the text
-                    buffer.shape_until_scroll(&mut self.font_system, false);
+                    if previous != Some((text.as_str(), *font_size)) {
+                        previous = Some((text.as_str(), *font_size));
+                        let buffer = self.lay_out(text, *font_size);
+                        self.buffers.push(buffer);
+                    }
 
                     // Convert color
                     let glyphon_color = Color::rgba(
@@ -183,8 +197,8 @@ impl TextRenderer {
 
                     // Scale position for HiDPI displays
                     // Text positioning is handled by the calling code - no additional offset needed
-                    self.buffers.push(TextBufferEntry {
-                        buffer,
+                    self.entries.push(TextEntry {
+                        buffer: self.buffers.len() - 1,
                         left: position.x * self.scale_factor,
                         top: position.y * self.scale_factor,
                         scale: 1.0,
@@ -201,7 +215,7 @@ impl TextRenderer {
         let scale = self.scale_factor;
         let screen_size = self.screen_size;
         let text_areas: Vec<TextArea> = self
-            .buffers
+            .entries
             .iter()
             .map(|entry| {
                 // Calculate bounds from clip rect or use full screen
@@ -221,7 +235,7 @@ impl TextRenderer {
                     }
                 };
                 TextArea {
-                    buffer: &entry.buffer,
+                    buffer: &self.buffers[entry.buffer],
                     left: entry.left,
                     top: entry.top,
                     scale: entry.scale,

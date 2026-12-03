@@ -216,4 +216,7 @@ fn render_debug_overlay(
     }
 
     queue.submit(std::iter::once(encoder.finish()));
+
+    // Let go of glyphs that were not drawn. Without this the glyph atlas fills up.
+    render_state.text_renderer.trim();
 }
