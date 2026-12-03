@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-03 |
 | Serves | All requirements of the area `RND`; REQ-RND-019 (pictures are compared with a path-traced reference) |
 

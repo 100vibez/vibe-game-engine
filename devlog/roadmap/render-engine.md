@@ -117,13 +117,13 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
 
 ## Studies
 
-A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`, proposed). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
+A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
 
 - [ ] Shading, light units and exposure
 - [ ] Geometry and shading architecture. Before step 5
 - [ ] Temporal anti-aliasing and motion
 - [ ] Shadows of the sun. Before REQ-RND-018 is implemented
-- [ ] Ambient occlusion
+- [ ] Ambient occlusion. [Started](../research/study-ambient-occlusion.md): sources, candidates and criteria are done
 - [ ] Casting rays on every platform, then indirect light, reflections and many lights
 
 ## During all steps
