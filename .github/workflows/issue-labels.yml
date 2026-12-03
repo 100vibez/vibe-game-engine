@@ -30,7 +30,8 @@ jobs:
 
   assign-on-claim:
     name: Assign on claim
-    if: github.event.action == 'labeled' && github.event.label.name == 'status: in-progress'
+    # Quoted: the label name contains ": ", which YAML would read as a mapping.
+    if: "github.event.action == 'labeled' && github.event.label.name == 'status: in-progress'"
     runs-on: ubuntu-latest
     steps:
       # Claiming an issue assigns it to whoever added the label, so the
