@@ -5,11 +5,11 @@
 //! the automated rendering tests are built on.
 
 use bevy_ecs::prelude::World;
-use image::RgbaImage;
+use image::{Rgba32FImage, RgbaImage};
 use vibe_renderer::{RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
 
-use super::capture::read_texture;
+use super::capture::{read_hdr_texture, read_texture};
 use super::extraction::extract_scene_data;
 use super::state::RenderState;
 
@@ -71,6 +71,24 @@ impl HeadlessRenderer {
     ///
     /// Temporal effects such as TAA need several frames to settle.
     pub fn render(&mut self, frames: u32) -> Result<RgbaImage, String> {
+        self.draw(frames)?;
+        let context = &self.state.context;
+        read_texture(&context.device, &context.queue, &self.target)
+    }
+
+    /// Renders the given number of frames and returns the light of the last one,
+    /// before exposure, tone mapping and anti-aliasing. The values are linear
+    /// and can be larger than 1.
+    ///
+    /// The size of the picture follows the render scale.
+    pub fn render_hdr(&mut self, frames: u32) -> Result<Rgba32FImage, String> {
+        self.draw(frames)?;
+        let context = &self.state.context;
+        let texture = &self.state.hdr_target.texture;
+        read_hdr_texture(&context.device, &context.queue, texture)
+    }
+
+    fn draw(&mut self, frames: u32) -> Result<(), String> {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -82,8 +100,6 @@ impl HeadlessRenderer {
                 .map_err(|err| err.to_string())?;
             self.state.next_frame();
         }
-
-        let context = &self.state.context;
-        read_texture(&context.device, &context.queue, &self.target)
+        Ok(())
     }
 }

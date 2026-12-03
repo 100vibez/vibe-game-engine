@@ -4,7 +4,7 @@
 //! render graph's final surface output to disk for parity testing.
 
 use bevy_ecs::prelude::Resource;
-use image::RgbaImage;
+use image::{Rgba32FImage, RgbaImage};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -68,40 +68,65 @@ pub(crate) fn read_texture(
     queue: &wgpu::Queue,
     texture: &wgpu::Texture,
 ) -> Result<RgbaImage, String> {
+    let is_bgra = match texture.format() {
+        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => true,
+        wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => false,
+        format => return Err(format!("unsupported capture format: {format:?}")),
+    };
+    let mut pixels = read_bytes(device, queue, texture)?;
+    if is_bgra {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+    }
+    RgbaImage::from_raw(texture.width(), texture.height(), pixels)
+        .ok_or_else(|| "failed to build RGBA image".to_string())
+}
+
+/// Reads a 16-bit float RGBA texture back into CPU memory.
+pub(crate) fn read_hdr_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<Rgba32FImage, String> {
+    let format = texture.format();
+    if format != wgpu::TextureFormat::Rgba16Float {
+        return Err(format!("unsupported capture format: {format:?}"));
+    }
+    let values = read_bytes(device, queue, texture)?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|bytes| f16_to_f32(u16::from_le_bytes(*bytes)))
+        .collect();
+    Rgba32FImage::from_raw(texture.width(), texture.height(), values)
+        .ok_or_else(|| "failed to build HDR image".to_string())
+}
+
+/// Reads the pixels of a texture without gaps between its rows.
+fn read_bytes(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<Vec<u8>, String> {
     let (format, width, height) = (texture.format(), texture.width(), texture.height());
     let bytes_per_pixel = format
         .block_copy_size(None)
         .ok_or_else(|| format!("unsupported texture format: {format:?}"))?;
-
-    if bytes_per_pixel != 4 {
-        return Err(format!(
-            "unsupported capture format: {format:?} ({} bytes per pixel)",
-            bytes_per_pixel
-        ));
-    }
-
     let bytes_per_row = width * bytes_per_pixel;
     let padded_bytes_per_row = align_to(bytes_per_row, wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer_size = padded_bytes_per_row as u64 * height as u64;
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Render Capture Readback"),
-        size: buffer_size,
+        size: u64::from(padded_bytes_per_row) * u64::from(height),
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("Render Capture Encoder"),
     });
-
     encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
+        texture.as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &readback,
             layout: wgpu::TexelCopyBufferLayout {
@@ -110,13 +135,8 @@ pub(crate) fn read_texture(
                 rows_per_image: Some(height),
             },
         },
-        wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+        texture.size(),
     );
-
     queue.submit(std::iter::once(encoder.finish()));
 
     let buffer_slice = readback.slice(..);
@@ -124,7 +144,6 @@ pub(crate) fn read_texture(
     buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
-
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
     receiver
         .recv()
@@ -134,33 +153,24 @@ pub(crate) fn read_texture(
     let data = buffer_slice
         .get_mapped_range()
         .map_err(|err| err.to_string())?;
-    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-    let row_stride = padded_bytes_per_row as usize;
-    let row_len = bytes_per_row as usize;
+    Ok(data
+        .chunks_exact(padded_bytes_per_row as usize)
+        .flat_map(|row| &row[..bytes_per_row as usize])
+        .copied()
+        .collect())
+}
 
-    for row in 0..height as usize {
-        let start = row * row_stride;
-        let row_bytes = &data[start..start + row_len];
-        for pixel in row_bytes.as_chunks::<4>().0 {
-            let (r, g, b, a) = match format {
-                wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => {
-                    (pixel[2], pixel[1], pixel[0], pixel[3])
-                }
-                wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => {
-                    (pixel[0], pixel[1], pixel[2], pixel[3])
-                }
-                _ => {
-                    return Err(format!("unsupported capture format: {format:?}"));
-                }
-            };
-            rgba.extend_from_slice(&[r, g, b, a]);
-        }
+/// Converts a 16-bit float.
+fn f16_to_f32(half: u16) -> f32 {
+    let sign = if half >> 15 == 1 { -1.0 } else { 1.0 };
+    let exponent = i32::from(half >> 10 & 0x1f);
+    let fraction = f32::from(half & 0x3ff) / 1024.0;
+    match exponent {
+        0 => sign * fraction * 2.0_f32.powi(-14),
+        31 if fraction == 0.0 => sign * f32::INFINITY,
+        31 => f32::NAN,
+        _ => sign * (1.0 + fraction) * 2.0_f32.powi(exponent - 15),
     }
-
-    drop(data);
-    readback.unmap();
-
-    RgbaImage::from_raw(width, height, rgba).ok_or_else(|| "failed to build RGBA image".to_string())
 }
 
 fn align_to(value: u32, alignment: u32) -> u32 {
@@ -214,6 +224,24 @@ mod tests {
 
         std::env::remove_var(CAPTURE_PATH_ENV);
         std::env::remove_var(CAPTURE_FRAME_ENV);
+    }
+
+    // REQ-RND-019, criterion 3
+    #[test]
+    fn half_floats_are_converted() {
+        let cases = [
+            (0x0000, 0.0),
+            (0x3c00, 1.0),
+            (0xc000, -2.0),
+            (0x3555, 0.333_251_95),
+            (0x7bff, 65504.0),
+            (0x0001, 5.960_464_5e-8),
+            (0x7c00, f32::INFINITY),
+        ];
+        for (half, expected) in cases {
+            assert_eq!(f16_to_f32(half), expected, "{half:#06x}");
+        }
+        assert!(f16_to_f32(0x7e00).is_nan());
     }
 
     #[test]

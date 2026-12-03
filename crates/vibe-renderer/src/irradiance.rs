@@ -868,7 +868,7 @@ fn sample_procedural_sky(direction: glam::Vec3) -> glam::Vec3 {
 /// Converts an f32 to IEEE 754 half-precision (f16) stored as u16.
 ///
 /// This is a simplified conversion that handles the common cases.
-fn f32_to_f16(value: f32) -> u16 {
+pub(crate) fn f32_to_f16(value: f32) -> u16 {
     let bits = value.to_bits();
     let sign = (bits >> 31) & 1;
     let exp = ((bits >> 23) & 0xFF) as i32;

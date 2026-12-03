@@ -1,0 +1,257 @@
+//! The scenes. Each is described once, and drawn by the engine and by the path
+//! tracer from this description.
+
+use serde::Serialize;
+use vibe_engine::renderer::{MeshData, PrimitiveType};
+
+/// Everything that both renderers have to agree on. Y points up, distances are
+/// in metres.
+#[derive(Clone, Debug, Serialize)]
+pub struct Scene {
+    pub name: &'static str,
+    /// What the scene tests.
+    pub purpose: &'static str,
+    pub size: [u32; 2],
+    pub camera: Camera,
+    /// Brightness of a sky that is the same in all directions.
+    pub sky: f32,
+    pub sun: Option<Sun>,
+    pub points: Vec<Point>,
+    pub objects: Vec<Object>,
+    /// How often light may be reflected from surface to surface.
+    pub bounces: u32,
+    /// Paths for each pixel of the reference.
+    pub samples: u32,
+    /// Places with an answer that can be calculated by hand.
+    pub known: Vec<Known>,
+    /// Whether the engine draws shadows and ambient occlusion.
+    pub occlusion: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Camera {
+    pub eye: [f32; 3],
+    pub target: [f32; 3],
+    /// Vertical angle of view.
+    pub fov_degrees: f32,
+}
+
+/// Light from one direction.
+#[derive(Clone, Debug, Serialize)]
+pub struct Sun {
+    /// Where the light goes.
+    pub direction: [f32; 3],
+    /// Light that arrives on a surface facing the sun (irradiance).
+    pub irradiance: f32,
+}
+
+/// Light from a point, equal in all directions.
+#[derive(Clone, Debug, Serialize)]
+pub struct Point {
+    pub position: [f32; 3],
+    /// Irradiance at a distance of one metre.
+    pub intensity: f32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Object {
+    pub shape: Shape,
+    pub position: [f32; 3],
+    pub scale: [f32; 3],
+    /// `None` for a model with its own materials.
+    pub material: Option<Surface>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    /// The triangles that the engine draws, so that both have the same.
+    Mesh {
+        #[serde(skip)]
+        primitive: PrimitiveType,
+        positions: Vec<[f32; 3]>,
+        normals: Vec<[f32; 3]>,
+        indices: Vec<u32>,
+    },
+    /// Path of a glTF file.
+    Model(String),
+}
+
+impl Shape {
+    pub fn of(primitive: PrimitiveType) -> Self {
+        let data = MeshData::from_primitive(&primitive);
+        Self::Mesh {
+            positions: data.vertices.iter().map(|v| v.position).collect(),
+            normals: data.vertices.iter().map(|v| v.normal).collect(),
+            indices: data.indices,
+            primitive,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Surface {
+    pub base_color: [f32; 3],
+    pub metallic: f32,
+    pub roughness: f32,
+}
+
+/// The light that has to arrive from a place.
+#[derive(Clone, Debug, Serialize)]
+pub struct Known {
+    pub place: [f32; 3],
+    pub light: f32,
+    pub reason: &'static str,
+}
+
+const ROUGHNESS: [f32; 5] = [0.1, 0.3, 0.5, 0.75, 1.0];
+
+impl Scene {
+    fn new(name: &'static str, purpose: &'static str) -> Self {
+        Self {
+            name,
+            purpose,
+            size: [640, 160],
+            camera: Camera {
+                eye: [0.0, 0.0, 20.0],
+                target: [0.0, 0.0, 0.0],
+                fov_degrees: 9.0,
+            },
+            sky: 0.0,
+            sun: None,
+            points: Vec::new(),
+            objects: Vec::new(),
+            bounces: 0,
+            samples: 1024,
+            known: Vec::new(),
+            occlusion: false,
+        }
+    }
+
+    /// Adds a row of spheres with rising roughness.
+    fn with_spheres(mut self, base_color: [f32; 3], metallic: f32) -> Self {
+        let sphere = Shape::of(PrimitiveType::Sphere { subdivisions: 128 });
+        for (i, roughness) in ROUGHNESS.into_iter().enumerate() {
+            self.objects.push(Object {
+                shape: sphere.clone(),
+                position: [(i as f32 - 2.0) * 2.4, 0.0, 0.0],
+                scale: [2.2; 3],
+                material: Some(Surface {
+                    base_color,
+                    metallic,
+                    roughness,
+                }),
+            });
+        }
+        self
+    }
+
+    /// A white object in an evenly bright world cannot be seen.
+    fn furnace(name: &'static str, purpose: &'static str, metallic: f32) -> Self {
+        let mut scene = Self::new(name, purpose).with_spheres([1.0; 3], metallic);
+        scene.sky = 1.0;
+        // The spheres reflect each other, and no light may get lost on the way.
+        scene.bounces = 16;
+        scene.known = scene
+            .objects
+            .iter()
+            .map(|sphere| Known {
+                place: sphere.position,
+                light: 1.0,
+                reason: "a white surface gives back all light",
+            })
+            .collect();
+        scene
+    }
+
+    fn sunlit(name: &'static str, purpose: &'static str, color: [f32; 3], metallic: f32) -> Self {
+        let mut scene = Self::new(name, purpose).with_spheres(color, metallic);
+        scene.sun = Some(Sun {
+            direction: [-0.5, -0.6, -0.8],
+            irradiance: 3.0,
+        });
+        scene
+    }
+
+    fn sponza(name: &'static str, purpose: &'static str, model: String) -> Self {
+        let mut scene = Self::new(name, purpose);
+        scene.size = [960, 540];
+        // The first camera of the file.
+        scene.camera = Camera {
+            eye: [-8.81, 1.59, -0.86],
+            target: [-7.84, 1.8, -0.75],
+            fov_degrees: 58.5,
+        };
+        scene.sun = Some(Sun {
+            direction: [-0.25, -1.0, -0.2],
+            irradiance: 4.0,
+        });
+        scene.objects.push(Object {
+            shape: Shape::Model(model),
+            position: [0.0; 3],
+            scale: [1.0; 3],
+            material: None,
+        });
+        scene.samples = 512;
+        scene.occlusion = true;
+        scene
+    }
+}
+
+/// All scenes. The ones with Sponza need the path of its glTF file.
+pub fn all(sponza: Option<String>) -> Vec<Scene> {
+    let gold = [1.0, 0.71, 0.29];
+    let mut point = Scene::sunlit(
+        "point-light",
+        "Light that gets weaker with the distance",
+        [0.6, 0.6, 0.6],
+        0.0,
+    );
+    point.sun = None;
+    point.points.push(Point {
+        position: [1.5, 2.0, 3.0],
+        intensity: 12.0,
+    });
+
+    let mut scenes = vec![
+        Scene::furnace(
+            "furnace-metal",
+            "Whether rough metals keep the energy of the light",
+            1.0,
+        ),
+        Scene::furnace(
+            "furnace-plastic",
+            "Whether reflection and diffuse light share the energy",
+            0.0,
+        ),
+        Scene::sunlit(
+            "sun-metal",
+            "Shape and colour of highlights on metal",
+            gold,
+            1.0,
+        ),
+        Scene::sunlit(
+            "sun-plastic",
+            "Highlights and diffuse light on plastic",
+            [0.1, 0.3, 0.7],
+            0.0,
+        ),
+        point,
+    ];
+    if let Some(model) = sponza {
+        scenes.push(Scene::sponza(
+            "sponza-sun",
+            "Materials, textures and shadows, with light from the sun only",
+            model.clone(),
+        ));
+        let mut full = Scene::sponza(
+            "sponza-full",
+            "Everything together, with light that bounces",
+            model,
+        );
+        full.sky = 1.0;
+        full.bounces = 8;
+        scenes.push(full);
+    }
+    scenes
+}

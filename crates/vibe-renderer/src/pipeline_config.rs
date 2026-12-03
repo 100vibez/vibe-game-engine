@@ -183,6 +183,10 @@ pub struct DebugSettings {
     pub mode: Option<DebugVisualization>,
     pub hiz_mip: u32,
     pub ssr_debug_mode: u32,
+    /// Replaces the sky by one that is equally bright in all directions, for
+    /// checking the light model. 0 gives no light from the sky. The background
+    /// is black. Read once, when the renderer is created.
+    pub uniform_sky: Option<f32>,
 }
 
 impl Default for DebugSettings {
@@ -191,6 +195,7 @@ impl Default for DebugSettings {
             mode: None,
             hiz_mip: 0,
             ssr_debug_mode: 0,
+            uniform_sky: None,
         }
     }
 }
