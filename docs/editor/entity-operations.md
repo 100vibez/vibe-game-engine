@@ -1,310 +1,90 @@
 # Entity Operations
 
-This guide covers creating, selecting, modifying, and deleting entities in the Vibe Editor.
+An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, and components stored as JSON.
 
-## What is an Entity?
+All operations act on the active scene. One must be open: use File > New Scene first.
 
-An entity is a container for components in the Entity Component System (ECS). Every object in your scene is an entity:
+## Creating
 
-- **Characters**: Players, enemies, NPCs
-- **Environment**: Ground, walls, trees, props
-- **Lights**: Directional, point, spot lights
-- **Cameras**: Main camera, cutscene cameras
-- **Effects**: Particles, audio sources
+| Way | Result |
+|---|---|
+| **Edit > Create > Empty Entity** | An entity called "New Entity" |
+| **Edit > Create > Cube**, **Sphere**, **Plane** | An entity called "Cube", "Sphere" or "Plane" |
+| Right click in the Hierarchy, or in the viewport with nothing selected, then **Create** | The same four choices |
+| Drag a `.gltf` or `.glb` file from the Assets panel onto the viewport | See [Asset Browser](asset-browser.md#dropping-assets-into-the-viewport) |
 
-Each entity has:
-- A unique identifier (UUID)
-- A name (for display)
-- A transform (position, rotation, scale)
-- Zero or more components
+A new entity is placed at the origin with no rotation, scale 1, no parent and no components. It is not selected automatically.
 
----
+The four menu choices differ only in the name. Cube, Sphere and Plane do not attach a mesh. In the viewport every entity is a cube.
 
-## Creating Entities
+## Selecting
 
-### Method 1: Keyboard
+| Way | Result |
+|---|---|
+| Click a cube in the viewport | Selects that entity |
+| Click empty space in the viewport | Clears the selection |
+| Click a row in the Hierarchy | Selects that entity |
+| Ctrl + click a row (Cmd on macOS) | Adds or removes that entity |
+| Shift + click a row | Selects a range |
+| **Edit > Select All** | Selects every entity in the scene |
 
-Press **N** to create a new entity at the origin.
+Selected entities are drawn brighter. The status bar shows the name of the selected entity or the number selected.
 
-### Method 2: Menu (Future)
+Each scene tab keeps its own selection.
 
-Right-click in Hierarchy → Create Entity
+## Copy, paste and duplicate
 
-### Default New Entity
+| Action | How |
+|---|---|
+| Copy | Ctrl+C, Edit > Copy, or Copy in a context menu |
+| Paste | Ctrl+V, Edit > Paste, or Paste in the Hierarchy context menu |
+| Duplicate | Edit > Duplicate. It copies and then pastes |
 
-When you create an entity:
+Pasted entities get new ids and " (Copy)" after the name. They are moved one unit along X and one unit along Z, and become the selection.
 
-| Property | Default Value |
-|----------|---------------|
-| **Name** | "Entity" |
-| **Position** | (0, 0, 0) |
-| **Rotation** | Identity (no rotation) |
-| **Scale** | (1, 1, 1) |
-| **Components** | None |
+A pasted entity keeps its parent only if the parent was copied with it. Otherwise it has no parent. Children are not copied unless they are selected too.
 
----
+The clipboard belongs to the editor, not to the operating system. It is shared by all scene tabs, so entities can be copied from one scene to another. It is empty again after a restart.
 
-## Selecting Entities
+## Deleting
 
-### Method 1: Hierarchy Panel
+Press Delete or Backspace, or use Edit > Delete or Delete in a context menu. All selected entities are deleted, together with their children.
 
-Click on an entity name in the Hierarchy panel.
+## Enabling and disabling
 
-### Method 2: Viewport
+Select one entity and click the **Enabled** checkbox in the Inspector. A disabled entity is not drawn in the viewport.
 
-Click on an entity in the 3D viewport.
+## Undo and redo
 
-### Selection Indicators
+Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history of up to 100 steps.
 
-| Location | Indicator |
-|----------|-----------|
-| **Hierarchy** | Highlighted background |
-| **Viewport** | Gizmo appears at entity |
-| **Inspector** | Shows entity properties |
-| **Status Bar** | Shows "Selected: [name]" |
+| Action | Undo |
+|---|---|
+| Create an entity | Yes |
+| Drop a model into the viewport | Yes |
+| Paste, duplicate | Yes, one step for the whole paste |
+| Delete | Yes, one step for each selected entity |
+| Move, rotate or scale with a gizmo | Yes, but see below |
+| Enabled checkbox | No |
+| Play and Stop | No |
 
-### Deselecting
+Gizmo drags on the same entity that follow one another are merged into one step. If you move an entity, then rotate it, then scale it, one undo puts back the transform it had before the first drag. A different action in between starts a new step.
 
-- Click empty space in the viewport
-- The selection is cleared
-- Inspector shows "No Selection"
+## Parents and children
 
----
+The Hierarchy shows children under their parent, and deleting a parent deletes its children.
 
-## Modifying Entities
+The editor cannot make an entity the child of another, or change or remove a parent. Parent links exist only in scenes that were written elsewhere, and in copies pasted together with their parent.
 
-### Renaming
+## Known limitations
 
-1. Select the entity
-2. In the Inspector panel, find the **Name** field
-3. Click the field and type a new name
-4. Press **Enter** to confirm
-
-### Enabling/Disabling
-
-1. Select the entity
-2. In the Inspector, toggle the **Enabled** checkbox
-3. Disabled entities may not render or participate in physics
-
-### Transform Properties
-
-Transform properties can be edited in the Inspector:
-
-| Property | Fields | Description |
-|----------|--------|-------------|
-| **Position** | X, Y, Z | World position |
-| **Rotation** | X, Y, Z | Euler angles (degrees) |
-| **Scale** | X, Y, Z | Scale factors |
-
-### Editing Transform Values
-
-1. Click on a value field
-2. Type the new value
-3. Press **Tab** to move to next field, or **Enter** to confirm
-
-### Transform via Gizmo
-
-Use the viewport gizmos for visual transform editing:
-
-| Tool | Key | Action |
-|------|-----|--------|
-| **Translate** | W | Drag arrows to move |
-| **Rotate** | E | Drag rings to rotate |
-| **Scale** | R | Drag handles to scale |
-
-See [Transform Tools](transform-tools.md) for detailed gizmo usage.
-
----
-
-## Deleting Entities
-
-### Method 1: Keyboard
-
-1. Select the entity
-2. Press **Delete** key
-
-### Method 2: Menu (Future)
-
-Right-click → Delete
-
-### Delete Behavior
-
-When you delete an entity:
-- The entity is removed from the scene
-- The operation is **undoable** (Ctrl+Z)
-- Child entities are **also deleted**
-- Selection is cleared
-
-### Undo Delete
-
-Press **Ctrl+Z** (or **Cmd+Z** on macOS) immediately after deleting to restore the entity.
-
----
-
-## Entity Hierarchy
-
-### Parent-Child Relationships
-
-Entities can be organized in a hierarchy:
-
-```
-Player (parent)
-└── Camera (child)
-└── Weapon (child)
-```
-
-### Benefits
-
-| Feature | Description |
-|---------|-------------|
-| **Organization** | Group related objects |
-| **Transform Inheritance** | Children follow parent |
-| **Logical Structure** | Reflects game logic |
-
-### Reparenting (Future)
-
-Drag and drop in Hierarchy to change parent.
-
----
-
-## Entity Components
-
-Entities can have components attached that add functionality.
-
-### Common Components
-
-| Component | Description |
-|-----------|-------------|
-| **Mesh** | 3D geometry to render |
-| **Material** | Surface appearance |
-| **RigidBody** | Physics simulation |
-| **Collider** | Collision shape |
-| **Light** | Illuminate the scene |
-| **Camera** | View the scene |
-
-### Viewing Components
-
-1. Select an entity
-2. Look at the Inspector panel
-3. Components appear as collapsible sections below Transform
-
-### Component Properties
-
-Each component has its own properties:
-
-```
-Mesh
-├── Source: Cube
-└── (other mesh properties)
-
-Material  
-├── Color: [0.8, 0.2, 0.2, 1.0]
-├── Metallic: 0.5
-└── Roughness: 0.3
-```
-
-### Adding Components (Future)
-
-Click **Add Component** button in Inspector.
-
-### Removing Components (Future)
-
-Right-click component header → Remove.
-
----
-
-## Undo/Redo
-
-All entity operations support undo/redo:
-
-| Operation | Undoable |
-|-----------|----------|
-| Create entity | Yes |
-| Delete entity | Yes |
-| Rename entity | Yes |
-| Transform change | Yes |
-| Property change | Yes |
-
-### Undo Shortcuts
-
-| Platform | Undo | Redo |
-|----------|------|------|
-| **Windows/Linux** | Ctrl+Z | Ctrl+Y |
-| **macOS** | Cmd+Z | Cmd+Shift+Z |
-
-### Undo Stack
-
-- Multiple operations can be undone in sequence
-- Redo is available after undo
-- Making a new change clears the redo stack
-
----
-
-## Multi-Selection (Future)
-
-The editor will support selecting multiple entities:
-
-| Modifier | Action |
-|----------|--------|
-| **Ctrl+Click** | Add to selection |
-| **Shift+Click** | Range selection |
-| **Ctrl+A** | Select all |
-
----
-
-## Copy/Paste (Future)
-
-| Shortcut | Action |
-|----------|--------|
-| **Ctrl+C** | Copy selected entities |
-| **Ctrl+V** | Paste entities |
-| **Ctrl+D** | Duplicate selection |
-
----
-
-## Best Practices
-
-### Naming
-
-- Use descriptive names: `Enemy_Goblin_01` not `Entity_42`
-- Use prefixes for types: `Light_`, `Camera_`, `Trigger_`
-- Keep names unique within context
-
-### Organization
-
-- Group related entities under parent "folders"
-- Use empty entities as organizational containers
-- Keep hierarchy depth reasonable (3-4 levels max)
-
-### Transform
-
-- Use round numbers when possible (0, 1, 2, not 0.9999)
-- Reset scale to (1, 1, 1) when done scaling
-- Use **F** to focus before precision editing
-
----
-
-## Troubleshooting
-
-### Entity Not Visible
-
-1. Check if entity is at camera location
-2. Check if scale is not zero
-3. Check if entity has a mesh component
-4. Check if entity is enabled
-
-### Can't Select Entity
-
-1. Entity might be behind another
-2. Try clicking in Hierarchy instead
-3. Check if entity exists in scene
-
-### Transform Not Updating
-
-1. Make sure entity is selected
-2. Try pressing Enter after typing
-3. Check console for errors
-
----
-
-*Last Updated: January 2026*
+- **No rename.** The Inspector shows the name but it cannot be edited.
+- **No component editing.** Components cannot be added, removed or changed. The Inspector only shows them.
+- **Transform values cannot be typed.** Use the [gizmos](transform-tools.md).
+- **Duplicate in a context menu does nothing.**
+- **Context menus use the selection.** A right click does not select what is under the pointer. Delete and Copy act on everything that is selected.
+- **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
+- **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
+- Selecting in the viewport always replaces the selection. There is no box selection and no Ctrl + click in the viewport.
+- The Inspector may show old transform values after a gizmo drag or an undo. See [User Interface](user-interface.md#known-limitations).
+- Delete and Backspace also act while you type in the asset search box.

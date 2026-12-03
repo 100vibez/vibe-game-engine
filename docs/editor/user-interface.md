@@ -1,296 +1,186 @@
 # User Interface
 
-The Vibe Editor interface is designed for efficient 3D scene editing with a professional, dark-themed appearance similar to modern game engines and IDEs.
+From top to bottom the window has a menu bar, a toolbar, an area with five panels, and a status bar.
 
-## Layout Overview
+In the Standard layout the panels are arranged like this:
 
-The editor uses a flexible, resizable panel layout. All panel dividers can be dragged to resize panels to your preference.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                              TOOLBAR                                     │
-│  [New][Open][Save] | Scene: name | [Sel][Move][Rot][Scl] | [▶][⏸][⏹]  │
-├───────────────┬─────────────────────────────────────────┬───────────────┤
-│               │                                         │               │
-│   HIERARCHY   │                                         │   INSPECTOR   │
-│   (resizable) ◄──────────    VIEWPORT    ──────────────►   (resizable) │
-│               │           (flexible width)              │               │
-│   Entity tree │                                         │  Properties   │
-│   with scene  │    3D view with grid, entities,        │  for selected │
-│   structure   │    gizmos, and camera controls          │  entity       │
-│               │                                         │               │
-├───────────────┤                                         │               │
-│       ▲       ├─────────────────────────────────────────┤               │
-│       │       │              CONSOLE                    │               │
-│    ASSETS     │             (resizable)                 │               │
-│       │       │                                         │               │
-│       ▼       │    Log messages and output              │               │
-│  File browser │                                         │               │
-├───────────────┴─────────────────────────────────────────┴───────────────┤
-│  STATUS BAR: Selection | Entity Count | Camera Position | FPS           │
-└─────────────────────────────────────────────────────────────────────────┘
-
-◄──► Horizontal splitter (drag left/right to resize)
- ▲
- │   Vertical splitter (drag up/down to resize)
- ▼
+```text
+┌───────────┬────────────────────────┬───────────┐
+│ Hierarchy │        Viewport        │           │
+├───────────┤                        │ Inspector │
+│  Assets   ├────────────────────────┤           │
+│           │        Console         │           │
+└───────────┴────────────────────────┴───────────┘
 ```
 
-### Resizing Panels
+## Menus
 
-All panels can be resized by dragging the splitter bars between them:
+### File
 
-| Splitter | Panels Affected | Cursor |
-|----------|-----------------|--------|
-| Left vertical | Hierarchy ↔ Viewport | ↔ (horizontal resize) |
-| Right vertical | Viewport ↔ Inspector | ↔ (horizontal resize) |
-| Left horizontal | Hierarchy ↔ Assets | ↕ (vertical resize) |
-| Center horizontal | Viewport ↔ Console | ↕ (vertical resize) |
+| Item | Action |
+|---|---|
+| New Project... | Opens the Create New Project dialog |
+| Open Project... | Opens the Open Project dialog |
+| Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
+| New Scene | Adds an untitled scene in a new tab |
+| Open Scene... | Opens a scene file in a new tab |
+| Open Recent | Up to ten recently used scene files |
+| Save Scene | Saves the active scene |
+| Save Scene As... | Saves the active scene under a new name |
+| Exit | Closes the editor |
 
-The cursor changes to a resize arrow when hovering over a splitter, indicating it can be dragged.
+See [Scene Management](scene-management.md) for how these behave.
 
----
+### Edit
+
+| Item | Action |
+|---|---|
+| Undo, Redo | Greyed out when there is nothing to undo or redo |
+| Create > Empty Entity, Cube, Sphere, Plane | Adds an entity with that name |
+| Copy, Paste | Copy the selected entities, paste them into the active scene |
+| Duplicate | Copy followed by paste |
+| Delete | Deletes the selected entities |
+| Select All | Selects every entity in the active scene |
+
+See [Entity Operations](entity-operations.md).
+
+### Window
+
+| Item | Action |
+|---|---|
+| Console | Shows or hides the contents of the Console panel |
+| Inspector, Hierarchy, Asset Browser | Nothing |
+| Layout > Standard, Wide Viewport, Debug | Switches to that layout |
+| Reset Layout | Switches to the Standard layout |
+
+### Help
+
+| Item | Action |
+|---|---|
+| Documentation, GitHub Repository | Open a web page in the browser |
+| About Vibe Editor | Writes one line to the Console |
 
 ## Toolbar
 
-The toolbar provides quick access to common operations:
+| Button | Action |
+|---|---|
+| Sel, Move, Rot, Scl | Choose the [transform tool](transform-tools.md). The active one is blue |
+| Play, Pause, Stop | See [Play, Pause and Stop](scene-management.md#play-pause-and-stop) |
 
-### File Operations
-
-| Button | Action | Shortcut |
-|--------|--------|----------|
-| **New** | Create a new empty scene | Ctrl+N |
-| **Open** | Open an existing scene file | Ctrl+O |
-| **Save** | Save the current scene | Ctrl+S |
-
-### Scene Indicator
-
-Shows the current scene name:
-- `Scene: (none)` - No scene loaded
-- `Scene: Level1 *` - Scene "Level1" with unsaved changes
-
-### Tool Selection
-
-| Button | Mode | Shortcut | Description |
-|--------|------|----------|-------------|
-| **Sel** | Select | Q | Selection only, no gizmo |
-| **Move** | Translate | W | Show translation gizmo (arrows) |
-| **Rot** | Rotate | E | Show rotation gizmo (circles) |
-| **Scl** | Scale | R | Show scale gizmo (boxes) |
-
-The active tool button is highlighted in blue.
-
-### Play Controls
-
-| Button | Action | Shortcut | Description |
-|--------|--------|----------|-------------|
-| **Play** | Start play mode | Space | Run the scene |
-| **Pause** | Pause execution | P | Pause/resume |
-| **Stop** | Stop play mode | Space | Return to edit mode |
-
-### Play State Indicator
-
-Shows the current mode:
-- `[Edit Mode]` - Normal editing
-- `[Playing]` - Scene is running (green)
-- `[Paused]` - Execution paused (yellow)
-
----
-
-## Hierarchy Panel
-
-The Hierarchy panel displays all entities in the scene as a tree structure.
-
-### Features
-
-| Feature | Description |
-|---------|-------------|
-| **Tree View** | Hierarchical display with expand/collapse |
-| **Selection** | Click to select entity |
-| **Parent-Child** | Indentation shows relationships |
-
-### Interaction
-
-| Action | Effect |
-|--------|--------|
-| **Click** | Select entity |
-| **Click arrow** | Expand/collapse children |
-
-### Visual Indicators
-
-```
-▼ Scene Root
-  ├── Player         ← Selected (highlighted)
-  │   └── Camera
-  ├── Ground
-  └── ▶ Enemies      ← Collapsed group
-```
-
----
-
-## Asset Browser
-
-The Asset Browser displays project files for easy access.
-
-### Location
-
-Below the Hierarchy panel in the left sidebar.
-
-### Features
-
-| Feature | Description |
-|---------|-------------|
-| **Folder Tree** | Navigate project directories |
-| **File List** | View files in current folder |
-| **Search** | Filter by filename |
-| **Type Filter** | Filter by asset type |
-
-### Supported Asset Types
-
-| Type | Extensions | Icon |
-|------|------------|------|
-| GLTF Model | `.gltf`, `.glb` | Cube |
-| Texture | `.png`, `.jpg` | Image |
-| Scene | `.scene.json` | Document |
-| Folder | - | Folder |
-
-### Interaction
-
-| Action | Effect |
-|--------|--------|
-| **Click folder** | Expand/collapse |
-| **Click file** | Select file |
-| **Double-click** | Open file (scenes) |
-
----
+The text next to the buttons shows `[Edit Mode]`, `[Playing]` or `[Paused]`.
 
 ## Viewport
 
-The 3D viewport is the main editing area where you visualize and manipulate your scene.
+The viewport shows the active scene from an orbit camera.
 
-### Display Elements
+- A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
+- Each enabled entity is drawn as a cube, one unit wide before scaling. The colour is grey, or the `color` value of the entity's `Material` component if it has one. A selected entity is drawn brighter.
+- The name of the active tool is shown in the top left corner.
+- When no scene is open the viewport is dimmed and shows "No Scene Loaded".
 
-| Element | Description |
-|---------|-------------|
-| **Grid** | XZ plane reference grid |
-| **Axis Lines** | Colored X (red), Y (green), Z (blue) axes |
-| **Entities** | Rendered scene objects |
-| **Gizmo** | Transform manipulation handles |
-| **Tool Indicator** | Current tool name in top-left |
+The bar above the viewport has one tab for each open scene. A dot after the name marks unsaved changes. Click a tab to switch to that scene, or its close button to close it.
 
-### Camera Controls
+### Camera
 
-| Control | Action |
-|---------|--------|
-| **Right-drag** | Orbit camera around focus point |
-| **Middle-drag** | Pan camera |
-| **Scroll** | Zoom in/out |
-| **F** | Focus on selected entity |
+| Input | Action |
+|---|---|
+| Alt + left drag | Orbit around the focus point |
+| Alt + middle drag | Pan |
+| Alt + right drag | Zoom |
+| Scroll wheel | Zoom |
+| F | Move the focus point to the first selected entity, or to the origin when nothing is selected |
+| Home | Reset the camera |
 
-### Gizmo Display
+F and Home work only while the pointer is over the viewport. F does not change the distance to the focus point. The distance can be between 0.5 and 500 units. All scene tabs share one camera.
 
-The gizmo appears when an entity is selected and a transform tool is active:
+### Selecting
 
-```
-Translate (W)        Rotate (E)          Scale (R)
-    ↑ Y                  ○                  ■─Y
-    │              ○         ○           ■
-    └──→ X              ○              X─■
-   ╱                                    ╲
-  Z                                      Z
-```
+Click a cube to select its entity. Click empty space to clear the selection. A click with Alt held does not select.
 
-### Picking
+The test uses a box around the entity's position that follows its scale but not its rotation. Disabled entities are not drawn but can still be clicked.
 
-- **Click** on an entity to select it
-- **Click** empty space to deselect
+## Hierarchy
 
----
+The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, expanded.
 
-## Inspector Panel
+| Input | Action |
+|---|---|
+| Click | Select the entity |
+| Ctrl + click (Cmd on macOS) | Add the entity to the selection or remove it |
+| Shift + click | Select a range |
+| Click the arrow | Expand or collapse |
+| Right click | Open the context menu |
 
-The Inspector panel shows properties of the selected entity.
+## Inspector
 
-### Sections
+The Inspector shows the selected entity:
 
-#### Entity Section
+| Section | Values |
+|---|---|
+| Entity | Name, Enabled |
+| Transform | Position, Rotation as XYZ angles in degrees, Scale |
+| One section for each component | The values stored in that component |
 
-| Property | Type | Description |
-|----------|------|-------------|
-| **Name** | Text | Entity display name (editable) |
-| **Enabled** | Boolean | Whether entity is active |
+Click a section header to collapse or expand it.
 
-#### Transform Section
+With several entities selected it shows only how many. With an asset selected in the Assets panel it shows the asset's GUID, its path and its type.
 
-| Property | Type | Description |
-|----------|------|-------------|
-| **Position** | Vec3 | World position (X, Y, Z) |
-| **Rotation** | Vec3 | Euler angles in degrees |
-| **Scale** | Vec3 | Scale factors |
+Only the **Enabled** checkbox can be changed. See the limitations below.
 
-#### Components Section
+## Assets
 
-Additional components attached to the entity are displayed with their properties.
+See [Asset Browser](asset-browser.md).
 
-### Editing Properties
+## Console
 
-| Action | Effect |
-|--------|--------|
-| **Click field** | Focus for editing |
-| **Type value** | Update property |
-| **Tab** | Move to next field |
-| **Enter** | Confirm change |
+The Console lists messages from the editor with the time in UTC: scenes created, opened and saved, projects opened, and errors from those actions. It keeps the last 1000 messages.
 
----
+The **All**, **Info**, **Warn** and **Error** buttons filter the list. **Clear** empties it.
 
-## Console Panel
+Most diagnostic output does not appear here. It goes to the terminal that the editor was started from.
 
-The Console panel displays log messages and system output.
+## Status bar
 
-### Location
+| Field | Content |
+|---|---|
+| Selection | "No selection", the name of the selected entity, or the number of selected entities |
+| Entities | Number of entities in the active scene |
+| Cam | Camera position |
+| Frame time | Smoothed frame time in milliseconds, and frames per second |
 
-Below the viewport in the center area.
+## Context menus
 
-### Message Types
+A right click in the viewport or the Hierarchy opens a menu when a scene is open. The menu acts on the current selection, not on what is under the pointer.
 
-| Type | Color | Description |
-|------|-------|-------------|
-| **Info** | White | General information |
-| **Debug** | Gray | Debug output |
-| **Warning** | Yellow | Potential issues |
-| **Error** | Red | Errors and failures |
+| Where | Selection | Items |
+|---|---|---|
+| Viewport | None | Create > Empty Entity, Cube, Plane, Sphere |
+| Viewport | Some | Focus, Duplicate, Delete, Copy |
+| Hierarchy | None | Create, Paste |
+| Hierarchy | Some | Create, Duplicate, Delete, Copy, Paste |
 
----
+## Layouts
 
-## Status Bar
+| Layout | Arrangement |
+|---|---|
+| Standard | Hierarchy above Assets on the left, Viewport above Console in the centre, Inspector on the right |
+| Wide Viewport | Viewport on top, Hierarchy and Console below it, Inspector on the right |
+| Debug | Hierarchy, Viewport and Inspector in a row, a large Console below |
 
-The status bar at the bottom shows real-time information.
+Drag the border between two panels to resize them. The layout and the window size are saved when the editor closes.
 
-### Sections
+## Known limitations
 
-| Section | Content | Example |
-|---------|---------|---------|
-| **Selection** | Selected entity name | `Selected: Player` |
-| **Entity Count** | Total entities in scene | `Entities: 15` |
-| **Camera** | Camera position | `Cam: (0.0, 5.0, 10.0)` |
-| **Performance** | Frame time and FPS | `16.7ms (60 FPS)` |
-
----
-
-## Color Scheme
-
-The editor uses a professional dark theme:
-
-| Element | Color | Hex |
-|---------|-------|-----|
-| **Panel Background** | Dark Gray | `#252526` |
-| **Header Background** | Medium Gray | `#333333` |
-| **Toolbar Background** | Dark Gray | `#2d2d2d` |
-| **Border** | Gray | `#3c3c3c` |
-| **Active Tool** | Blue | `#0078d4` |
-| **Text** | White | `#ffffff` |
-| **Muted Text** | Light Gray | `#858585` |
-
----
-
-*Last Updated: January 2026*
+- **The Inspector is almost read-only.** Name, Position, Rotation, Scale and component values cannot be typed in. A checkbox in a component section changes on screen, but the change is not stored.
+- **The Inspector can show old values.** It is not refreshed while the same entity stays selected. After a gizmo drag or an undo, click empty space and select the entity again to see the new values.
+- **Duplicate in a context menu does nothing.** Use Edit > Duplicate.
+- **Assets is unreachable in two layouts.** In Wide Viewport and Debug, Hierarchy and Assets share one area with two tabs. Clicking the Assets tab does nothing, so only the Hierarchy is shown.
+- Panels cannot be moved, closed or detached.
+- Hiding the Console leaves its area empty. The other panels do not grow.
+- Open Recent is filled when the editor starts. Scenes opened or saved later appear after a restart.
+- Selecting an entity in the viewport does not highlight its row in the Hierarchy.
+- After Alt + right drag, the context menu opens when the button is released.
+- A click on a context menu item in the viewport also counts as a click on the scene behind it, which usually clears the selection.
+- A right click in the Assets panel does nothing.
+- Help > Documentation and Help > GitHub Repository open pages under `github.com/paxsonsa/vibe-game-engine`, which is not the address of this repository.
+- The viewport has the limits listed in the [overview](overview.md#the-viewport-is-a-placeholder).

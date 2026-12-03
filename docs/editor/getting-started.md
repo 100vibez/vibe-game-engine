@@ -1,199 +1,100 @@
 # Getting Started with the Editor
 
-This guide will help you launch the Vibe Editor and create your first scene.
+## Requirements
 
-## Prerequisites
+- A Rust toolchain installed with [rustup](https://rustup.rs). The repository's `rust-toolchain.toml` selects the stable channel.
+- A GPU that `wgpu` supports (Vulkan, Metal or DirectX 12).
+- A display. The editor has no headless mode.
 
-Before running the editor, ensure you have:
+## Running the editor
 
-- **Rust 1.77+** installed via [rustup](https://rustup.rs)
-- **Git** for cloning the repository
-- A GPU supporting WebGPU (DirectX 12, Metal, or Vulkan)
-
-## Running the Editor
-
-### From the Command Line
-
-Navigate to the vibe-game-engine directory and run:
+The editor is a native program. Start it from the root of the repository:
 
 ```bash
-# Standard launch
 cargo run -p vibe-editor
+```
 
-# With debug logging enabled
+Add `--release` for an optimised build.
+
+The editor writes its log to the terminal, at level `info` by default. Set `RUST_LOG` to change the level:
+
+```bash
 RUST_LOG=debug cargo run -p vibe-editor
-
-# Release build (faster, but longer compile time)
-cargo run -p vibe-editor --release
 ```
 
-### Build Options
+## First launch
 
-| Command | Description |
-|---------|-------------|
-| `cargo run -p vibe-editor` | Debug build, fastest compile |
-| `cargo run -p vibe-editor --release` | Release build, fastest runtime |
-| `RUST_LOG=info cargo run -p vibe-editor` | Show info-level logs |
-| `RUST_LOG=debug cargo run -p vibe-editor` | Show debug-level logs |
+The editor opens a window (1280 × 720 the first time) and shows the **Open Project** dialog.
 
-## First Launch
+| Button | Result |
+|---|---|
+| A project in the list | Double-click it, or select it and press Enter, to open it |
+| **Open Other...** | Choose a folder that contains a `vibe.project.toml` file |
+| **New Project** | Opens the Create New Project dialog |
+| **Cancel** | Closes the dialog. The editor runs without a project |
 
-When you first launch the editor, you'll see:
+The list holds projects that were opened before. Projects whose `vibe.project.toml` no longer exists are removed from it at startup.
 
-1. **Empty Scene**: A new untitled scene with no entities
-2. **3D Grid**: A reference grid on the XZ plane
-3. **Orbit Camera**: Default camera positioned to view the origin
+## Creating a project
 
-## Creating Your First Scene
+In the **Create New Project** dialog, type a name and a location and press **Create** or Enter. Tab moves between the two fields. The name must not be empty.
 
-### Step 1: Create an Entity
+The editor creates a folder named after the project inside the location:
 
-Press **N** to create a new entity, or use the toolbar:
-
-```
-Toolbar: [New] button → Creates empty entity
-```
-
-A new entity named "Entity" will appear in the Hierarchy panel.
-
-### Step 2: Select the Entity
-
-- **Click** on the entity in the Hierarchy panel, or
-- **Click** on the entity in the 3D viewport
-
-The entity will be highlighted and the Inspector panel will show its properties.
-
-### Step 3: Transform the Entity
-
-With the entity selected:
-
-1. Press **W** for translate mode
-2. Click and drag the gizmo arrows to move the entity
-3. Press **E** for rotate mode
-4. Press **R** for scale mode
-
-### Step 4: Save the Scene
-
-Press **Ctrl+S** (or **Cmd+S** on macOS) to save:
-
-1. A file dialog will appear
-2. Choose a location and name (e.g., `my-scene.scene.json`)
-3. Click Save
-
-## Editor Layout
-
-The default layout consists of resizable panels. You can drag the splitter bars between panels to customize the layout to your preference.
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                         Toolbar                               │
-├──────────┬────────────────────────────────────┬──────────────┤
-│          │                                    │              │
-│Hierarchy ◄──────────  Viewport  ─────────────►  Inspector   │
-│          │                                    │              │
-├────▲─────┤                                    │              │
-│    │     ├──────────────▲─────────────────────┤              │
-│ Assets   │              │                     │              │
-│    │     │           Console                  │              │
-│    ▼     │              ▼                     │              │
-├──────────┴────────────────────────────────────┴──────────────┤
-│                        Status Bar                             │
-└──────────────────────────────────────────────────────────────┘
-
-◄──► Drag horizontally to resize    ▲│▼ Drag vertically to resize
+```text
+<location>/<name>/
+├── vibe.project.toml
+├── Content/
+│   └── Scenes/
+└── Config/
 ```
 
-| Panel | Purpose |
-|-------|---------|
-| **Toolbar** | File operations, tool selection, play controls |
-| **Hierarchy** | Entity tree view with parent-child relationships |
-| **Assets** | Project file browser |
-| **Viewport** | 3D scene view with camera and gizmos |
-| **Console** | Log messages, warnings, and errors |
-| **Inspector** | Property editor for selected entity |
-| **Status Bar** | Selection info, entity count, camera position, FPS |
+It also creates folders for generated data, such as `.vibe/`. Then it opens a new, empty, untitled scene.
 
-**Tip:** The cursor changes to a resize arrow when hovering over panel splitters.
+If the folder already contains a `vibe.project.toml`, nothing is created and the Console shows an error.
 
-## Navigation
+## A first scene
 
-### Viewport Camera Controls
+1. Choose **Edit > Create > Empty Entity**. A grey cube appears at the origin and a row appears in the Hierarchy.
+2. Click the cube in the viewport, or its row in the Hierarchy, to select it.
+3. Drag the red, green or blue arrow to move it. With the pointer over the viewport, press E for the rotate tool and R for the scale tool.
+4. Press Ctrl+S (Cmd+S on macOS). The first save opens a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.scene.json`.
 
-| Action | Control |
-|--------|---------|
-| **Orbit** | Right-click + drag |
-| **Pan** | Middle-click + drag |
-| **Zoom** | Scroll wheel |
-| **Focus** | Press **F** with entity selected |
+To move the camera, hold Alt and drag in the viewport with the left button (orbit), the middle button (pan) or the right button (zoom). The scroll wheel also zooms.
 
-### Quick Navigation
+## Working without a project
 
-| Shortcut | Action |
-|----------|--------|
-| **F** | Focus camera on selected entity |
-| **T** | Load test scene (development) |
-| **N** | Create new entity |
+If you cancel the Open Project dialog, scenes can still be created, opened and saved anywhere on disk. The Assets panel shows "No project loaded", and nothing can be dropped into the viewport.
 
-## Essential Shortcuts
+To open a project later, use **File > Open Project...**.
 
-| Shortcut | Action |
-|----------|--------|
-| **W** | Translate tool |
-| **E** | Rotate tool |
-| **R** | Scale tool |
-| **Q** | Select tool (no gizmo) |
-| **Delete** | Delete selected entity |
-| **Ctrl+Z** | Undo |
-| **Ctrl+Y** | Redo |
-| **Space** | Toggle play mode |
+## Settings
 
-## Next Steps
+The editor stores its preferences in a JSON file:
 
-Now that you have the editor running:
+| Platform | Path |
+|---|---|
+| Linux | `~/.config/vibe-editor/preferences.json` |
+| macOS | `~/Library/Application Support/vibe-editor/preferences.json` |
+| Windows | `%APPDATA%\vibe-editor\preferences.json` |
 
-- Learn about the [User Interface](user-interface.md) in detail
-- Master [Keyboard Shortcuts](keyboard-shortcuts.md)
-- Understand [Scene Management](scene-management.md)
-- Explore [Entity Operations](entity-operations.md)
+The window size, the panel layout, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
 
-## Troubleshooting
+There is no preferences dialog. Two settings can only be changed by editing the file while the editor is closed:
 
-### Editor Won't Start
+| Setting | Default | Meaning |
+|---|---|---|
+| `project.auto_load_last_project` | `false` | Open the last project at startup instead of showing the dialog |
+| `auto_save`, `auto_save_interval_secs` | `false`, `300` | See [autosave](scene-management.md#autosave) |
 
-**Check GPU support:**
-```bash
-# Linux - check Vulkan
-vulkaninfo | head -20
+## Known limitations
 
-# The editor requires WebGPU-compatible GPU
-```
+- The `theme`, `viewport_grid_visible` and `viewport_gizmo_size` settings in the preferences file have no effect.
+- The window position and maximised state are not restored.
+- Opening another project does not close the scenes that are open, and does not ask about unsaved changes.
 
-**Check for errors:**
-```bash
-RUST_LOG=error cargo run -p vibe-editor 2>&1
-```
+## Next steps
 
-### Black Viewport
-
-This usually indicates a GPU or driver issue:
-- Update your graphics drivers
-- Ensure your GPU supports Vulkan 1.1+ (Linux), Metal (macOS), or DirectX 12 (Windows)
-
-### Slow Performance
-
-Try a release build:
-```bash
-cargo run -p vibe-editor --release
-```
-
-### Build Errors
-
-Clean and rebuild:
-```bash
-cargo clean
-cargo build -p vibe-editor
-```
-
----
-
-*Last Updated: January 2026*
+- [User Interface](user-interface.md)
+- [Scene Management](scene-management.md)
+- [Entity Operations](entity-operations.md)

@@ -1,298 +1,100 @@
 # Scene Management
 
-This guide covers creating, saving, loading, and managing scenes in the Vibe Editor.
+A scene is one JSON file. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../architecture/scene-format.md).
 
-## What is a Scene?
+Several scenes can be open at once. Each has a tab above the viewport, and its own selection, undo history and unsaved-changes flag.
 
-A scene is a container for all entities in your game level or environment. Scenes include:
+Read [Known limitations](#known-limitations) before you rely on the editor for real work. Some actions lose changes.
 
-- **Entities**: All objects in the scene (players, enemies, lights, cameras)
-- **Hierarchy**: Parent-child relationships between entities
-- **Transforms**: Position, rotation, and scale of each entity
-- **Components**: Meshes, materials, physics bodies, and other data
+## New scene
 
-## Scene File Format
+**File > New Scene** or Ctrl+N adds an empty scene in a new tab. It is called "Untitled Scene", then "Untitled Scene 2" and so on. A new scene counts as unsaved from the start.
 
-Vibe scenes are stored as JSON files with the `.scene.json` extension:
+## Opening a scene
 
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "My Level",
-  "entities": [
-    {
-      "id": "a1b2c3d4-...",
-      "name": "Player",
-      "transform": {
-        "position": [0, 1, 0],
-        "rotation": [0, 0, 0, 1],
-        "scale": [1, 1, 1]
-      },
-      "components": {
-        "Mesh": { "source": "Cube" }
-      }
-    }
-  ]
-}
-```
+| Way | Notes |
+|---|---|
+| **File > Open Scene...** or Ctrl+O | A file dialog. It starts in the project's `Content/Scenes` folder if there is one |
+| **File > Open Recent** | The ten most recent scene files, as they were when the editor started |
+| Double-click a scene in the Assets panel | |
+| Drag a scene from the Assets panel onto the viewport | |
 
----
+The scene opens in a new tab. If the file is already open, the editor switches to its tab. If the file cannot be read as a scene, the Console shows the error.
 
-## Creating a New Scene
+## Saving
 
-### Method 1: Toolbar Button
+| Action | Result |
+|---|---|
+| **File > Save Scene** or Ctrl+S | Writes the active scene to its file. An untitled scene gets the Save As dialog |
+| **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.scene.json`, in `Content/Scenes` if a project is open |
+| **File > Save Project** | Saves every changed scene that already has a file, then `vibe.project.toml` and the asset registry |
 
-1. Click **New** in the toolbar
-2. The current scene is cleared
-3. A new empty scene is created
+Saving sets the scene's name to the file name without `.json` and `.scene`. For example, `level1.scene.json` gives the name "level1".
 
-### Method 2: Keyboard
+Save Project skips untitled scenes. The Console then says how many scenes still need Save As.
 
-1. Press **N** to create a new scene
+Errors are written to the Console. There is no error dialog.
 
-### What Happens
+## Unsaved changes
 
-- All existing entities are removed
-- The scene is reset to an empty state
-- Unsaved changes are **not** automatically saved (you'll be prompted)
+A scene with unsaved changes has a dot after its name on the tab. The window title shows `*` after the name of the active scene.
 
----
+Creating, pasting, deleting, moving, rotating or scaling an entity, and the Enabled checkbox, mark the scene as changed. So do undo and redo: undoing back to the saved state still leaves the scene marked as changed.
 
-## Saving a Scene
+## Closing a scene
 
-### First Save
+Click the close button on the tab. If the scene has unsaved changes, a dialog offers **Save**, **Don't Save** and **Cancel**.
 
-1. Click **Save** in the toolbar (or Ctrl+S / Cmd+S)
-2. A file dialog appears
-3. Navigate to your desired location
-4. Enter a filename (e.g., `level1.scene.json`)
-5. Click Save
+Closing a scene discards its undo history.
 
-### Subsequent Saves
+## Autosave
 
-After the first save, the scene file path is remembered:
-- Click **Save** to overwrite the existing file
-- No dialog appears for subsequent saves
+Autosave is off by default. It can only be turned on in the [preferences file](getting-started.md#settings), with `auto_save` and `auto_save_interval_secs`.
 
-### Save Location
+When it is on, the editor saves the active scene to its own file if the scene has unsaved changes, has a file, and the interval has passed since the last save. In a session with no save yet, the first change is saved at once.
 
-Recommended structure:
-```
-your-project/
-├── assets/
-│   ├── models/
-│   └── textures/
-└── scenes/
-    ├── level1.scene.json
-    ├── level2.scene.json
-    └── main-menu.scene.json
-```
+Scenes in other tabs and untitled scenes are not autosaved.
 
----
+## Play, Pause and Stop
 
-## Opening a Scene
+These toolbar buttons do not run the scene. No game systems, physics or scripts are started, and the viewport looks the same.
 
-### Method 1: Toolbar
+| Button | What happens |
+|---|---|
+| Play | Takes a snapshot of the active scene, its selection and the camera. The toolbar shows `[Playing]` |
+| Pause | The toolbar shows `[Paused]` and the button becomes Resume. Nothing else changes |
+| Stop | Puts the snapshot back and returns to `[Edit Mode]` |
 
-1. Click **Open** in the toolbar
-2. A file dialog appears
-3. Navigate to your scene file
-4. Select the `.scene.json` file
-5. Click Open
+The scene can still be edited after Play. Stop discards those edits.
 
-### Method 2: Asset Browser
+## Scenes in a game
 
-1. Navigate to the scene file in the Asset Browser
-2. **Double-click** to open it
+The runtime reads the same JSON format, but it does not understand what the editor writes today:
 
-### What Happens
+| The editor writes | The runtime expects | Result in a game |
+|---|---|---|
+| No components, for Create > Cube, Sphere and Plane | A `Mesh` component | Nothing is drawn |
+| `"Mesh": {"path": "..."}` for a dropped model | `"Mesh": {"source": ...}` | The component is rejected with a warning |
+| `"Material": {"color": [...]}` for a dropped model | `base_color` and the other [material](../rendering/materials.md) fields | The colour is ignored |
 
-- The current scene is replaced
-- All entities from the file are loaded
-- The Hierarchy panel updates to show the new entities
-- The camera resets to the default position
+Components that are already in a scene file are kept unchanged when the editor saves it. A scene built in code or by hand can therefore be opened, rearranged and saved.
 
----
+## Known limitations
 
-## Scene Dirty State
+### Actions that lose changes
 
-The editor tracks whether your scene has unsaved changes:
+- **Exit.** When a scene has unsaved changes, File > Exit and the window's close button show the Save / Don't Save / Cancel dialog. **Don't Save** shows the dialog again, so the editor never exits that way. **Save** saves the active scene, which may not be the one the dialog names. To exit, press Cancel, save each scene with a dot on its tab, and exit again. Untitled scenes must be saved to a file as well.
+- **Closing a tab that is not active.** **Save** in the dialog saves the scene in the active tab and then closes the tab you clicked. Its changes are lost. Click a tab to make it active before you close it.
+- **Save that does not happen.** If you choose **Save** for an untitled scene and then cancel the file dialog, or if writing the file fails, the tab still closes.
+- **Stop.** The snapshot is put into the tab that is active when you press Stop. If you switched tabs after Play, the contents of that other scene are replaced. Stop also marks the scene as saved, even if it had unsaved changes before Play, so nothing warns you when you close it. Stop does not clear the undo history.
+- **Save during Play.** The file gets the edited scene. Stop then restores the older state and shows it as saved.
+- **Autosave** writes over the scene file. There is no separate autosave file and no backup, so the last manually saved state is gone. It also runs during Play.
+- **Backspace and Delete** delete the selected entities while you type in the asset search box. See [Keyboard Shortcuts](keyboard-shortcuts.md#known-limitations).
 
-| Indicator | Meaning |
-|-----------|---------|
-| `Scene: MyLevel` | No unsaved changes |
-| `Scene: MyLevel *` | Unsaved changes (dirty) |
+### Other
 
-### Actions that Mark Scene as Dirty
-
-- Creating an entity
-- Deleting an entity
-- Moving, rotating, or scaling an entity
-- Changing entity properties
-- Renaming an entity
-
-### Undo and Dirty State
-
-- Using **Undo** may clear the dirty flag if you undo all changes
-- Using **Redo** will mark the scene as dirty again
-
----
-
-## Play Mode
-
-Play mode lets you test your scene in real-time.
-
-### Starting Play Mode
-
-| Method | Action |
-|--------|--------|
-| **Toolbar** | Click **Play** button |
-| **Keyboard** | Press **Space** |
-
-### Play Mode Behavior
-
-When play mode starts:
-1. The current scene state is saved internally
-2. Physics simulation begins
-3. Scripts start executing
-4. The camera may switch to a game camera
-
-### Pausing
-
-| Method | Action |
-|--------|--------|
-| **Toolbar** | Click **Pause** button |
-| **Keyboard** | Press **P** |
-
-When paused:
-- Physics and scripts are frozen
-- You can still orbit the camera
-- Entities maintain their current state
-
-### Stopping Play Mode
-
-| Method | Action |
-|--------|--------|
-| **Toolbar** | Click **Stop** button |
-| **Keyboard** | Press **Space** |
-
-When stopped:
-1. The scene is restored to its pre-play state
-2. All runtime changes are discarded
-3. The editor camera is restored
-
-### Play Mode States
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                                                             │
-│    [Edit Mode]  ──Space──>  [Playing]  ──P──>  [Paused]   │
-│         ^                       │                  │        │
-│         │                       │                  │        │
-│         └───────Space───────────┴────────Space─────┘        │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Visual Indicators
-
-| State | Toolbar | Status Bar |
-|-------|---------|------------|
-| **Edit** | Play button normal | `[Edit Mode]` |
-| **Playing** | Play button green | `[Playing]` green |
-| **Paused** | Pause button yellow | `[Paused]` yellow |
-
----
-
-## Scene Hierarchy
-
-Entities can be organized in parent-child relationships:
-
-```
-Scene
-├── Environment
-│   ├── Ground
-│   ├── Trees
-│   └── Rocks
-├── Player
-│   └── Camera
-└── Enemies
-    ├── Enemy1
-    └── Enemy2
-```
-
-### Benefits of Hierarchy
-
-| Feature | Description |
-|---------|-------------|
-| **Organization** | Group related entities together |
-| **Transform Inheritance** | Children inherit parent transforms |
-| **Batch Operations** | Operate on entire groups |
-
-### Transform Inheritance
-
-When a parent entity transforms:
-- Children move with the parent
-- Children's local transforms are relative to the parent
-- World transforms are automatically calculated
-
----
-
-## Best Practices
-
-### Naming Conventions
-
-| Entity Type | Example Names |
-|-------------|---------------|
-| **Players** | `Player`, `Player_01` |
-| **Enemies** | `Enemy_Goblin`, `Enemy_Boss` |
-| **Environment** | `Ground`, `Wall_North`, `Tree_01` |
-| **Lights** | `Light_Main`, `Light_Fill` |
-| **Cameras** | `Camera_Main`, `Camera_Cutscene` |
-
-### Scene Organization
-
-1. **Group by function**: Environment, Characters, Lights
-2. **Use empty parent entities** as folders
-3. **Keep hierarchy shallow** when possible
-4. **Name everything** descriptively
-
-### Save Frequently
-
-- Save after major changes
-- Before testing in play mode
-- After completing a section
-
----
-
-## Troubleshooting
-
-### Scene Won't Load
-
-**Check file format:**
-- Ensure the file ends with `.scene.json`
-- Verify the JSON is valid
-- Check for missing commas or brackets
-
-**Check console:**
-- Look for error messages in the Console panel
-- Run with `RUST_LOG=debug` for more info
-
-### Changes Not Saved
-
-**Verify dirty state:**
-- Check for `*` next to scene name
-- Scene should show as dirty after changes
-
-**Check file permissions:**
-- Ensure you have write access to the file location
-
-### Play Mode Issues
-
-**Scene doesn't restore:**
-- Stop play mode before closing
-- Check console for errors during stop
-
----
-
-*Last Updated: January 2026*
+- Ctrl+N asks about unsaved changes in the active scene, although that scene stays open.
+- Opening a project or a scene never asks about unsaved changes, because nothing is closed.
+- The Open Scene dialog lists `.json` files. To open a scene with another extension, choose "All Files".
+- Any `.json` file is treated as a scene by the Assets panel.
+- There is no "revert to saved" and no "close all".
