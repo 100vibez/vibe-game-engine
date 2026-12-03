@@ -1,260 +1,150 @@
-# Entity Component System (ECS)
+# Entity Component System
 
-Vibe uses `bevy_ecs` as its Entity Component System foundation. This document covers ECS concepts and patterns used throughout the engine.
+Vibe uses `bevy_ecs` 0.15 directly. Entities, components, resources, queries and systems are the `bevy_ecs` ones, and its documentation applies. This page covers what Vibe adds: the `App` that holds the world, the built-in components and resources, and the entity hierarchy.
 
-## Core Concepts
-
-### Entities
-
-Entities are unique identifiers that represent game objects. They have no data themselves - they're just IDs.
-
-```rust
-// Spawn an entity
-let entity = world.spawn_empty().id();
-
-// Spawn with components
-let player = world.spawn((
-    Transform::default(),
-    Name::new("Player"),
-    Mesh::cube(),
-    Material::default(),
-)).id();
-```
-
-### Components
-
-Components are plain data structs that hold state. They implement the `Component` trait.
-
-```rust
-use bevy_ecs::prelude::*;
-
-#[derive(Component, Debug, Clone)]
-pub struct Health {
-    pub current: f32,
-    pub maximum: f32,
-}
-
-#[derive(Component, Debug, Clone)]
-pub struct Velocity {
-    pub linear: Vec3,
-    pub angular: Vec3,
-}
-```
-
-### Built-in Components
-
-Vibe provides these core components:
-
-| Component | Crate | Description |
-|-----------|-------|-------------|
-| `Transform` | vibe-core | Position, rotation, scale |
-| `GlobalTransform` | vibe-core | World-space transform |
-| `Name` | vibe-core | Debug name string |
-| `Parent` | vibe-core | Parent entity reference |
-| `Children` | vibe-core | Child entity list |
-| `EntityId` | vibe-core | Persistent UUID |
-| `Camera` | vibe-renderer | Camera projection |
-| `Mesh` | vibe-renderer | 3D geometry |
-| `Material` | vibe-renderer | Surface appearance |
-
-### Resources
-
-Resources are global singleton data accessible by systems.
-
-```rust
-use bevy_ecs::prelude::*;
-
-#[derive(Resource, Default)]
-pub struct GameState {
-    pub score: u32,
-    pub level: u32,
-}
-
-// Insert resource
-world.insert_resource(GameState::default());
-
-// Access in system
-fn update_score(mut state: ResMut<GameState>) {
-    state.score += 10;
-}
-```
-
-### Built-in Resources
-
-| Resource | Crate | Description |
-|----------|-------|-------------|
-| `Time` | vibe-core | Delta time, elapsed, frame count |
-| `Keyboard` | vibe-input | Key states |
-| `Mouse` | vibe-input | Mouse position, buttons |
-| `Touches` | vibe-input | Touch points |
-| `InputActions` | vibe-input | Action bindings |
+`vibe_engine::prelude` exports only part of `bevy_ecs`: `Commands`, `Component`, `Entity`, `IntoSystemConfigs`, `Query`, `Res`, `ResMut`, `Resource`, `With`, `Without` and `World`. Everything else, such as `Changed` or `Local`, is in `vibe_engine::advanced::ecs`.
 
 ## Systems
 
-Systems are functions that operate on queries of components and resources.
+A system is a function whose parameters say what it reads and writes. Add it with `App::add_system`, usually from a plugin:
 
-### Basic System
+```rust,no_run
+use vibe_engine::prelude::*;
 
-```rust
-fn move_entities(
+/// Turns every mesh around the Y axis. Hold Space to stop.
+fn spin(
     time: Res<Time>,
-    mut query: Query<(&mut Transform, &Velocity)>,
+    keyboard: Res<Keyboard>,
+    mut query: Query<&mut Transform, With<Mesh>>,
 ) {
-    let dt = time.delta_seconds();
-    for (mut transform, velocity) in &mut query {
-        transform.position += velocity.linear * dt;
+    if keyboard.pressed(KeyCode::Space) {
+        return;
+    }
+    for mut transform in &mut query {
+        transform.rotation *= Quat::from_rotation_y(time.delta_secs());
     }
 }
-```
 
-### Query Filters
+struct SpinPlugin;
 
-```rust
-// Only entities with Health but without Shield
-fn damage_unshielded(
-    query: Query<&mut Health, (With<Enemy>, Without<Shield>)>,
-) {
-    // ...
-}
-
-// Changed components only
-fn on_transform_changed(
-    query: Query<&Transform, Changed<Transform>>,
-) {
-    // ...
-}
-```
-
-### System Parameters
-
-| Parameter | Description |
-|-----------|-------------|
-| `Query<T>` | Query entities with components |
-| `Res<T>` | Immutable resource access |
-| `ResMut<T>` | Mutable resource access |
-| `Commands` | Deferred entity/component operations |
-| `EventReader<T>` | Read events |
-| `EventWriter<T>` | Write events |
-
-## Hierarchy System
-
-Vibe supports entity hierarchies with automatic transform propagation.
-
-### Creating Hierarchies
-
-```rust
-// Using runtime components
-let parent = world.spawn((Transform::default(), Name::new("Parent"))).id();
-let child = world.spawn((
-    Transform::from_xyz(1.0, 0.0, 0.0),
-    Name::new("Child"),
-    Parent(parent),
-)).id();
-
-// Update parent's children
-world.entity_mut(parent).insert(Children(vec![child]));
-```
-
-### Transform Propagation
-
-The `transform_propagate_system` automatically computes `GlobalTransform` from local transforms and hierarchy:
-
-```
-Parent (pos: 0,0,0)
-└── Child (local pos: 1,0,0)
-    └── GlobalTransform: pos 1,0,0
-
-Parent moves to (5,0,0)
-└── Child (local pos: 1,0,0)
-    └── GlobalTransform: pos 6,0,0  (automatically updated)
-```
-
-## Serialization
-
-All core components support JSON serialization via `serde`:
-
-```rust
-#[derive(Component, Serialize, Deserialize)]
-pub struct Transform {
-    pub position: Vec3,
-    pub rotation: Quat,
-    pub scale: Vec3,
-}
-```
-
-### Persistent vs Runtime Components
-
-| Type | Example | Serialized |
-|------|---------|------------|
-| Persistent | `EntityId`, `ParentId` | Yes (UUID-based) |
-| Runtime | `Parent`, `Children` | No (Entity handles) |
-
-The scene system converts between these when loading/saving.
-
-## Best Practices
-
-### Component Design
-
-1. **Keep components small** - Single responsibility
-2. **Prefer composition** - Multiple small components over one large
-3. **Use markers** - Empty components for tagging entities
-
-```rust
-// Good: separate concerns
-#[derive(Component)]
-struct Position(Vec3);
-
-#[derive(Component)]
-struct Velocity(Vec3);
-
-#[derive(Component)]
-struct Player;  // Marker component
-
-// Bad: monolithic
-#[derive(Component)]
-struct PlayerData {
-    position: Vec3,
-    velocity: Vec3,
-    health: f32,
-    // ... many more fields
-}
-```
-
-### System Design
-
-1. **Single responsibility** - One task per system
-2. **Minimize queries** - Combine when accessing same entities
-3. **Use change detection** - `Changed<T>` for optimization
-
-```rust
-// Good: focused system
-fn apply_gravity(
-    time: Res<Time>,
-    mut query: Query<&mut Velocity, With<AffectedByGravity>>,
-) {
-    let dt = time.delta_seconds();
-    for mut vel in &mut query {
-        vel.0.y -= 9.81 * dt;
+impl Plugin for SpinPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_system(spin);
     }
 }
-```
 
-## Schedule Stages
+fn main() {
+    let mut scene = SceneDocument::new("Spin");
+    scene.spawn_cube().build();
 
-Systems run in defined stages:
-
-```rust
-pub enum Stage {
-    Update,      // Game logic
-    PreRender,   // Prepare render data
-    Render,      // GPU operations
-    PostRender,  // Cleanup
+    Game::new().scene_document(scene).plugin(SpinPlugin).run();
 }
 ```
 
-Register systems to stages:
+A game that defines its own components or resources with `#[derive(Component)]` or `#[derive(Resource)]` also has to list `bevy_ecs` in its own `Cargo.toml`, with the same version as the engine. The derive macros refer to that crate by name.
 
-```rust
-app.add_system(Stage::Update, player_movement);
-app.add_system(Stage::PreRender, update_camera_uniform);
+### Order
+
+All systems are in one schedule, which runs once per frame. There are no stages and no startup schedule ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md), [REQ-CORE-003](../requirements/core/REQ-CORE-003.md)). Systems run one after another on the main thread. The order between two systems is not defined, so do not rely on the order in which they were added.
+
+`add_system` takes one system or a group. To fix the order of some systems, add them as a chained group:
+
+```rust,ignore
+app.add_system((read_input, move_player, follow_camera).chain());
 ```
+
+`App` has no method to register events.
+
+## Built-in components
+
+| Component | Crate | Meaning |
+|---|---|---|
+| `Transform` | `vibe-core` | Position, rotation and scale relative to the parent |
+| `GlobalTransform` | `vibe-core` | World matrix, written by `propagate_transforms` |
+| `Name` | `vibe-core` | Name of the entity |
+| `Parent`, `Children` | `vibe-core` | Links between entities, as `Entity` values |
+| `EntityId` | `vibe-core` | UUID that stays the same when a scene is saved and loaded |
+| `ParentId`, `ChildrenIds` | `vibe-core` | The same links as UUIDs |
+| `Camera` | `vibe-renderer` | Projection |
+| `Mesh`, `Material` | `vibe-renderer` | Shape and surface |
+| `DirectionalLight`, `PointLight`, `SpotLight` | `vibe-renderer` | Lights |
+| `Skybox` | `vibe-renderer` | Sky |
+
+The renderer components are described in [Rendering Basics](../rendering/basics.md), [PBR Pipeline](../rendering/pbr-pipeline.md) and [Materials](../rendering/materials.md).
+
+`vibe-physics` defines `RigidBodyType`, `Collider`, `Velocity` and other components. `PhysicsPlugin` adds no systems, so they have no effect unless the game adds the physics systems itself ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+
+### Transform
+
+`Transform` has three public fields: `position: Vec3`, `rotation: Quat` and `scale: Vec3`. The default is the identity: no offset, no rotation, scale 1.
+
+| Function | Result |
+|---|---|
+| `Transform::from_xyz(x, y, z)`, `from_position(v)` | Identity at a position |
+| `Transform::from_rotation(q)`, `from_scale(v)` | Identity with a rotation or a scale |
+| `with_position(v)`, `with_rotation(q)`, `with_scale(v)` | A copy with one field changed |
+| `forward()`, `right()`, `up()` | The local -Z, +X and +Y axes in the parent's space |
+| `to_matrix()` | The matrix: scale, then rotation, then translation |
+
+There is no `looking_at` on `Transform`. The scene builder has one: see [Rendering Basics](../rendering/basics.md).
+
+## Built-in resources
+
+| Resource | Present | Contents |
+|---|---|---|
+| `Time` | Always | Frame time |
+| `Keyboard`, `Mouse`, `Touches` | Always | Input state for this frame |
+| `WindowConfig` | From `run`, or earlier if the game inserts it | Title, size, `resizable`, `vsync` |
+| `WindowHandle` | After the window is created | The `winit` window |
+| `PendingResize` | From a resize until the renderer handles it | New width and height |
+| `RenderPipelineConfigResource` | With `Game` | Renderer settings |
+| `AmbientLight`, `FogSettings` | If the scene or the game inserts them | Global light and fog |
+| `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID |
+
+`InputActions` is a resource type, but nothing inserts it. A game that wants named actions inserts it and passes the three input resources to each call, as in `actions.pressed("Jump", &keyboard, &mouse, &touches)`.
+
+`Time` has these methods:
+
+| Method | Returns |
+|---|---|
+| `delta()`, `delta_secs()` | Time since the previous frame, as a `Duration` or as `f32` seconds |
+| `elapsed()`, `elapsed_secs()` | Total of all frame times since the start |
+| `frame_count()` | Number of frames so far, as `u64` |
+
+The frame time is the measured time and has no upper limit ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+
+Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. Known input defects are listed in the input requirements, starting with [REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md).
+
+## Hierarchy
+
+A child has a `Parent` component, and its parent has a `Children` component that lists it. These are two separate components and nothing keeps them in agreement, so code that links entities has to write both ([REQ-CORE-004](../requirements/core/REQ-CORE-004.md)):
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut world = World::new();
+let car = world
+    .spawn((Transform::from_xyz(10.0, 0.0, 0.0), GlobalTransform::default()))
+    .id();
+let wheel = world
+    .spawn((
+        Transform::from_xyz(1.0, 0.0, 0.0),
+        GlobalTransform::default(),
+        Parent::new(car),
+    ))
+    .id();
+world.entity_mut(car).insert(Children(vec![wheel]));
+```
+
+`SceneSpawner` writes both sides for entities that come from a scene.
+
+The two components have different readers:
+
+- The renderer follows `Parent` upwards from each entity and multiplies the `Transform`s. It does not read `Children` or `GlobalTransform`.
+- `propagate_transforms` starts at entities without a `Parent`, walks down through `Children`, and writes `GlobalTransform`. It writes nothing for an entity without a `GlobalTransform` component, and it does not reach a child that has no `Parent` component.
+
+`propagate_transforms` runs at an undefined point in the frame. A system that reads `GlobalTransform` can see the value from the previous frame ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)).
+
+Links that form a loop are not detected. A loop in `Children` overflows the stack, and a loop in `Parent` hangs the renderer ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
+
+`ParentId` holds the parent's UUID from the scene file. `ChildrenIds` is added to every scene entity but is always empty.
