@@ -15,14 +15,15 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 
 `vibe-editor-egui` has:
 
-- a menu bar and panes that can be dragged and docked; the arrangement of the panes is saved when the window closes and restored at the next start;
+- a menu bar, whose File menu opens and creates projects and opens and saves scenes with the system's file dialogs;
+- panes that can be dragged and docked; the arrangement of the panes is saved when the window closes and restored at the next start;
 - the viewport with its camera, a toolbar (the Select, Move, Rotate and Scale tools, Focus, and Play, Pause and Stop), selection with a click, and gizmos that move, rotate and scale the selected entity, each drag one undo step;
 - the Hierarchy, which can also rename an entity and move it under another one;
 - the Inspector, which changes the name, the Enabled flag, the transform and the component values (flags, numbers, texts and lists of numbers) of the selected entity, each change undoable;
 - the Console, which filters its messages by level and by text;
 - the Assets pane, which shows the open project's content folder as a folder tree and a grid with pictures of images, finds files by name and type, opens scenes and has a context menu; a model or scene dragged from it onto the viewport is added or opened.
 
-It starts with an empty scene, and it cannot open a project or save a scene yet, so the Assets pane says "No project is open".
+It starts with an empty scene and the project browser, or with the last project when the preferences ask for it, and it asks before it closes scenes with unsaved changes. There are no scene tabs yet, so only the active scene is shown.
 
 Both use the same editor state, so a panel behaves the same once it is ported. When the last one is, `vibe-editor-egui` becomes `vibe-editor` and the old interface is removed.
 

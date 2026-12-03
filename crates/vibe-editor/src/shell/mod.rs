@@ -1,4 +1,4 @@
-//! The editor's interface on egui: the menu bar and the docked panes.
+//! The editor's interface on egui: the menu bar, the docked panes and the dialogs.
 //!
 //! [`EditorShell`] draws into an [`egui::Ui`] and changes an
 //! [`EditorSession`]. It opens no window and uses no GPU
@@ -8,6 +8,7 @@
 mod assets;
 mod console;
 mod console_log;
+mod dialogs;
 mod fonts;
 mod hierarchy;
 mod inspector;
@@ -22,6 +23,7 @@ use egui_tiles::Tree;
 use crate::session::EditorSession;
 
 pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
+pub use dialogs::{FilePicker, FileRequest};
 pub use fonts::install_fonts;
 pub use layout::Pane;
 
@@ -57,6 +59,7 @@ pub struct EditorShell {
     assets: assets::AssetsState,
     inspector: inspector::InspectorState,
     console: ConsoleLog,
+    dialogs: dialogs::DialogsState,
     exit_requested: bool,
 }
 
@@ -75,6 +78,7 @@ impl EditorShell {
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
             console: ConsoleLog::default(),
+            dialogs: dialogs::DialogsState::default(),
             exit_requested: false,
         }
     }
@@ -95,6 +99,8 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
+        let ctx = ui.ctx().clone();
+        self.dialogs_ui(&ctx);
     }
 
     /// Puts the panes back in the default layout.
@@ -109,7 +115,8 @@ impl EditorShell {
         self.session.preferences.pane_layout = saved_layout::save(&self.tree);
     }
 
-    /// Whether the user asked to close the editor.
+    /// Whether the editor should close: the user asked to, and answered for every scene with
+    /// unsaved changes (see [`EditorShell::request_exit`]).
     #[must_use]
     pub fn exit_requested(&self) -> bool {
         self.exit_requested
