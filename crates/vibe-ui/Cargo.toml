@@ -3,7 +3,7 @@ name = "vibe-ui"
 version = "0.1.0"
 edition = "2021"
 description = "Retained-mode GUI framework for Vibe Game Engine"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [dependencies]
 # Math
