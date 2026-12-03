@@ -90,7 +90,7 @@ How surfaces react to light.
 | Cloth | Sheen, fuzz | U H | ❌&nbsp;No | Step 6 |
 | Hair | Marschner; Kajiya-Kay | U H | ❌&nbsp;No | Step 6 |
 | Eyes | Refraction and caustics in the iris | U H | ❌&nbsp;No | Not planned yet |
-| Refraction and transmission | From the picture behind; thin and thick glass | U H G B | ❌&nbsp;No | Not planned yet |
+| Refraction and transmission | From the picture behind; thin and thick glass | U H G B | ❌&nbsp;No | Step 11. Study |
 | Iridescence | Soap, oil, insect wings | H | ❌&nbsp;No | Not planned yet |
 | Parallax mapping |  | U G B | ❌&nbsp;No | Not planned yet |
 | Layered and detail materials | Blending of whole materials by mask or height | H G | ❌&nbsp;No | Surface functions, step 6 |
@@ -103,7 +103,7 @@ How surfaces react to light.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Directional, point and spot lights |  | U H G O B | ✅&nbsp;Yes | At most 4, 64 and 32 |
-| Area lights | Rectangles, discs, tubes | U H G O B | ❌&nbsp;No | Not planned yet |
+| Area lights | Rectangles, discs, tubes | U H G O B | ❌&nbsp;No | Step 7. Study |
 | Light textures and profiles | Projected pictures (cookies), IES files | U H G B | ❌&nbsp;No | Not planned yet |
 | Physical units | Lux, lumen, candela, colour temperature | H | ❌&nbsp;No | Step 7. Study on shading |
 | Many lights with shadows | Choosing lights by importance and denoising (MegaLights, ReSTIR) | U | ❌&nbsp;No | Open question of the study on casting rays |
@@ -120,7 +120,7 @@ How surfaces react to light.
 | Contact shadows | Short rays in the depth buffer | U H G B | ✅&nbsp;Yes | For the sun |
 | Maps that are kept | Still objects drawn once, moving ones on top; distant cascades in turns | U H | ❌&nbsp;No | REQ-RND-018, after its study |
 | Virtual shadow maps | Pages that exist where a pixel needs them | U | ❌&nbsp;No | Candidate in the study on the shadows of the sun |
-| Shadows of area lights |  | U H G | ❌&nbsp;No | Not planned yet |
+| Shadows of area lights |  | U H G | ❌&nbsp;No | Step 7, with area lights. Study |
 | Small shadows from normal and occlusion maps | Micro shadows | H | ❌&nbsp;No | Not planned yet |
 | Ray-traced shadows |  | U H | ❌&nbsp;No | Ray queries work on Vulkan only. Study on casting rays |
 
@@ -154,7 +154,7 @@ Light that does not come straight from a light source.
 |---|---|---|---|---|
 | Procedural sky |  | H G | ✅&nbsp;Yes | Built-in gradient with adjustable brightness |
 | HDR sky pictures |  | U H G O B | ❌&nbsp;No | The loader exists and the renderer does not use it. Step 6 |
-| Physical atmosphere | Scattering by air and dust, also over distance | U H G O B | ❌&nbsp;No | Not planned yet |
+| Physical atmosphere | Scattering by air and dust, also over distance | U H G O B | ❌&nbsp;No | Step 10. Study |
 | Time of day | Sun from place, date and time | U | ❌&nbsp;No | Not planned yet |
 | Distance and height fog |  | U H G O B | ✅&nbsp;Yes | Height is not tested |
 | Volumetric fog and light | Light and shadow in a 3D grid of the view; local volumes | U H G B | ❌&nbsp;No | Step 10 |
@@ -189,7 +189,7 @@ After the scene is lit.
 | Lens effects | Vignette, chromatic aberration, flares, film grain | U H O | ❌&nbsp;No | Settings exist without effect |
 | Local exposure | Brightness of parts of the picture | U | ❌&nbsp;No | Not planned yet |
 | Effects by place | Volumes that change the settings where the camera is | U H O | ❌&nbsp;No | Not planned yet |
-| HDR displays |  | H G | ❌&nbsp;No | Not planned yet |
+| HDR displays |  | H G | ❌&nbsp;No | Step 7. Study |
 | Dithering against bands |  | G | ❌&nbsp;No | Not planned yet |
 
 ## Edges and resolution
