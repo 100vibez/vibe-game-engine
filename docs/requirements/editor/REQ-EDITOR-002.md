@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/shell.rs`, named `req_edi
 
 ## Notes
 
-The Inspector is stated by REQ-EDITOR-011 to REQ-EDITOR-015 and the Assets pane by REQ-EDITOR-016 to REQ-EDITOR-020. The full menus and the shortcuts are issue #73. Dragging a pane to another place is provided by `egui_tiles` and has no test of its own here. The layout is not saved between runs: issue #93.
+The Inspector is stated by REQ-EDITOR-011 to REQ-EDITOR-015 and the Assets pane by REQ-EDITOR-016 to REQ-EDITOR-020. The full menus and the shortcuts are issue #73. Dragging a pane to another place is provided by `egui_tiles` and has no test of its own here. The layout is saved and restored between runs by REQ-EDITOR-037 and REQ-EDITOR-038.

@@ -1,9 +1,13 @@
 //! The panes of the editor and their default arrangement.
 
 use egui_tiles::{Container, Tile, TileId, Tiles, Tree};
+use serde::{Deserialize, Serialize};
 
 /// A docked pane of the editor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// The saved pane layout names each pane by its variant name, so renaming a variant makes
+/// saved layouts unusable: they then give the default layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Pane {
     /// The entity tree of the active scene.
     Hierarchy,
@@ -50,7 +54,12 @@ pub(super) fn default_tree() -> Tree<Pane> {
         root,
         &[(hierarchy, 0.2), (centre, 0.6), (inspector, 0.2)],
     );
-    Tree::new(egui::Id::unique("editor_panes"), root, tiles)
+    Tree::new(tree_id(), root, tiles)
+}
+
+/// The id of the tree of panes, the same for the default and a restored layout.
+pub(super) fn tree_id() -> egui::Id {
+    egui::Id::unique("editor_panes")
 }
 
 /// Sets how a row or column divides its space among its children.

@@ -272,6 +272,13 @@ pub struct EditorPreferences {
     /// Project-related preferences.
     #[serde(default)]
     pub project: ProjectPreferences,
+
+    /// The arrangement of the panes of the egui editor, in the form its shell
+    /// ([`crate::shell`]) writes and reads. Kept as plain JSON so that a value the shell
+    /// cannot use gives the default arrangement instead of making the whole file unreadable.
+    /// `None` until the egui editor first exits.
+    #[serde(default)]
+    pub pane_layout: Option<serde_json::Value>,
 }
 
 impl Default for EditorPreferences {
@@ -292,6 +299,7 @@ impl Default for EditorPreferences {
             dock_layout: None,
             layout_preset: Some(LayoutPreset::Standard),
             project: ProjectPreferences::default(),
+            pane_layout: None,
         }
     }
 }

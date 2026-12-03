@@ -1,0 +1,288 @@
+//! Tests of the saved pane layout of the egui shell, through the preferences file on disk.
+//!
+//! REQ-EDITOR-037 (the layout is saved and restored) and REQ-EDITOR-038 (a saved layout that
+//! cannot be used gives the default layout).
+
+use std::fs;
+use std::path::Path;
+
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use serde_json::{json, Value};
+use tempfile::TempDir;
+use vibe_editor::layout::LayoutPreset;
+use vibe_editor::preferences::EditorPreferences;
+use vibe_editor::session::EditorSession;
+use vibe_editor::shell::{install_fonts, EditorShell};
+
+/// What the Assets pane shows while no project is open, as in these tests.
+const ASSETS_WITHOUT_PROJECT: &str = "No project is open";
+/// What the Console shows after the scene of these tests is created.
+const CONSOLE_LINE: &str = "Created new scene";
+/// A window width other than the default, to see that the other preferences are kept.
+const WINDOW_WIDTH: u32 = 1000;
+
+/// A shell whose preferences are read from `path`, with an open scene, after one frame.
+fn harness(path: &Path) -> Harness<'static, EditorShell> {
+    let mut session = EditorSession::with_preferences_path(path.to_path_buf());
+    session.new_scene();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_fonts)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    harness
+}
+
+/// Stores the shell's layout in its preferences and returns it.
+fn stored_layout(harness: &mut Harness<'static, EditorShell>) -> Value {
+    harness.state_mut().store_layout();
+    harness
+        .state()
+        .session
+        .preferences
+        .pane_layout
+        .clone()
+        .expect("the shell stores a layout")
+}
+
+/// The saved form of the default layout.
+fn default_layout() -> Value {
+    let dir = TempDir::new().expect("temp dir");
+    stored_layout(&mut harness(&dir.path().join("preferences.json")))
+}
+
+/// A layout unlike the default one: Inspector on the left, Hierarchy on the right, and the
+/// Console open in the tab group under the Viewport.
+fn moved_layout() -> Value {
+    let tabs = |active: usize, panes: &[&str]| {
+        let children: Vec<Value> = panes
+            .iter()
+            .map(|pane| json!({ "kind": "pane", "pane": pane }))
+            .collect();
+        json!({ "kind": "tabs", "active": active, "children": children })
+    };
+    json!({
+        "version": 1,
+        "root": {
+            "kind": "row",
+            "shares": [1.0, 3.0, 1.0],
+            "children": [
+                tabs(0, &["Inspector"]),
+                {
+                    "kind": "column",
+                    "shares": [2.0, 1.0],
+                    "children": [tabs(0, &["Viewport"]), tabs(1, &["Assets", "Console"])]
+                },
+                tabs(0, &["Hierarchy"]),
+            ]
+        }
+    })
+}
+
+/// Writes a preferences file with [`WINDOW_WIDTH`] and, unless `None`, `pane_layout`.
+fn write_preferences(path: &Path, pane_layout: Option<Value>) {
+    let mut preferences =
+        serde_json::to_value(EditorPreferences::default()).expect("serialize preferences");
+    let fields = preferences.as_object_mut().expect("an object");
+    fields.insert("window_width".to_owned(), json!(WINDOW_WIDTH));
+    match pane_layout {
+        Some(layout) => fields.insert("pane_layout".to_owned(), layout),
+        None => fields.remove("pane_layout"),
+    };
+    let text = serde_json::to_string_pretty(&preferences).expect("serialize preferences");
+    fs::write(path, text).expect("write preferences");
+}
+
+/// Drags the divider on the left of the Viewport `dx` points to the right.
+fn drag_divider(harness: &mut Harness<'static, EditorShell>, dx: f32) {
+    let rect = harness.state().viewport.rect;
+    let start = egui::pos2(rect.left() - 1.0, rect.center().y);
+    let end = start + egui::vec2(dx, 0.0);
+    harness.hover_at(start);
+    harness.run();
+    harness.drag_at(start);
+    harness.run();
+    for step in 1..=4 {
+        harness.hover_at(start + egui::vec2(dx * step as f32 / 4.0, 0.0));
+        harness.run();
+    }
+    harness.drop_at(end);
+    harness.run();
+}
+
+#[test]
+fn req_editor_037_open_tab_and_divider_survive_a_restart() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+
+    let mut first = harness(&path);
+    first.get_by_label("Console").click();
+    first.run();
+    let left_before = first.state().viewport.rect.left();
+    drag_divider(&mut first, 120.0);
+    let left = first.state().viewport.rect.left();
+    assert!(
+        left > left_before + 60.0,
+        "the divider moved: {left_before} -> {left}"
+    );
+    let saved = stored_layout(&mut first);
+    assert_ne!(saved, default_layout());
+    first
+        .state()
+        .session
+        .save_preferences()
+        .expect("save preferences");
+    drop(first);
+
+    let on_disk: Value =
+        serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("parse");
+    assert_eq!(on_disk["pane_layout"], saved);
+
+    let mut second = harness(&path);
+    second.get_by_label_contains(CONSOLE_LINE);
+    assert!(second.query_by_label(ASSETS_WITHOUT_PROJECT).is_none());
+    let restored_left = second.state().viewport.rect.left();
+    assert!(
+        (restored_left - left).abs() < 0.5,
+        "{restored_left} != {left}"
+    );
+    assert_eq!(stored_layout(&mut second), saved);
+}
+
+#[test]
+fn req_editor_037_moved_panes_are_restored() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    write_preferences(&path, Some(moved_layout()));
+
+    let mut harness = harness(&path);
+    let x = |label: &str| harness.get_by_label(label).rect().left();
+    assert!(x("Inspector") < x("Viewport"));
+    assert!(x("Viewport") < x("Hierarchy"));
+    let viewport = harness.get_by_label("Viewport").rect();
+    assert!(viewport.top() < harness.get_by_label("Console").rect().top());
+    harness.get_by_label_contains(CONSOLE_LINE);
+    assert!(harness.query_by_label(ASSETS_WITHOUT_PROJECT).is_none());
+
+    assert_eq!(stored_layout(&mut harness), moved_layout());
+}
+
+#[test]
+fn req_editor_037_reset_layout_saves_the_default() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    write_preferences(&path, Some(moved_layout()));
+
+    let mut harness = harness(&path);
+    harness.get_by_label("Window").click();
+    harness.run();
+    harness.get_by_label("Reset Layout").click();
+    harness.run();
+
+    assert_eq!(stored_layout(&mut harness), default_layout());
+}
+
+#[test]
+fn req_editor_037_preferences_keep_both_layouts() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    let mut preferences = EditorPreferences::default();
+    preferences.set_dock_layout(LayoutPreset::WideViewport.create_layout());
+    preferences.pane_layout = Some(moved_layout());
+    preferences.save_to(&path).expect("save preferences");
+
+    // What the old interface does: load the file, change something, save it again.
+    let mut loaded = EditorPreferences::load_from(&path);
+    loaded.window_width = WINDOW_WIDTH;
+    loaded.save_to(&path).expect("save preferences");
+
+    let reloaded = EditorPreferences::load_from(&path);
+    assert_eq!(reloaded.window_width, WINDOW_WIDTH);
+    assert!(reloaded.dock_layout.is_some());
+    assert_eq!(reloaded.pane_layout, Some(moved_layout()));
+}
+
+/// Unusable variants of [`moved_layout`], each with what is wrong with it.
+fn unusable_layouts() -> Vec<(&'static str, Value)> {
+    let changed = |pointer: &str, value: Value| {
+        let mut layout = moved_layout();
+        *layout.pointer_mut(pointer).expect("pointer") = value;
+        layout
+    };
+    let panes = "/root/children/1/children/1/children";
+    vec![
+        ("not a layout", json!(42)),
+        ("no root", json!({ "version": 1 })),
+        ("another version", changed("/version", json!(2))),
+        (
+            "unknown pane",
+            changed("/root/children/0/children/0/pane", json!("Profiler")),
+        ),
+        (
+            "missing pane",
+            changed(panes, json!([{ "kind": "pane", "pane": "Assets" }])),
+        ),
+        (
+            "pane twice",
+            changed("/root/children/0/children/0/pane", json!("Hierarchy")),
+        ),
+        ("no open tab", changed("/root/children/0/active", json!(5))),
+        (
+            "empty group",
+            changed("/root/children/0/children", json!([])),
+        ),
+        ("too few shares", changed("/root/shares", json!([1.0, 1.0]))),
+        ("negative share", changed("/root/shares/0", json!(-1.0))),
+        ("unknown kind", changed("/root/kind", json!("grid"))),
+    ]
+}
+
+#[test]
+fn req_editor_038_unusable_layout_gives_the_default() {
+    let default = default_layout();
+    for (what, layout) in unusable_layouts() {
+        let dir = TempDir::new().expect("temp dir");
+        let path = dir.path().join("preferences.json");
+        write_preferences(&path, Some(layout));
+
+        let mut harness = harness(&path);
+        assert_eq!(
+            harness.state().session.preferences.window_width,
+            WINDOW_WIDTH,
+            "{what}: the other preferences are kept"
+        );
+        harness.get_by_label(ASSETS_WITHOUT_PROJECT);
+        assert_eq!(stored_layout(&mut harness), default, "{what}");
+    }
+}
+
+#[test]
+fn req_editor_038_preferences_without_a_layout_load() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    write_preferences(&path, None);
+    assert!(!fs::read_to_string(&path)
+        .expect("read")
+        .contains("pane_layout"));
+
+    let mut harness = harness(&path);
+    let preferences = &harness.state().session.preferences;
+    assert_eq!(preferences.window_width, WINDOW_WIDTH);
+    assert_eq!(preferences.pane_layout, None);
+    assert_eq!(stored_layout(&mut harness), default_layout());
+}
+
+#[test]
+fn req_editor_038_damaged_preferences_file_gives_the_default() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    fs::write(&path, "{ \"window_width\": 1000, \"pane_layout\": ").expect("write");
+
+    let mut harness = harness(&path);
+    harness.get_by_label(ASSETS_WITHOUT_PROJECT);
+    assert_eq!(stored_layout(&mut harness), default_layout());
+}

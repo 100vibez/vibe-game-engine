@@ -32,6 +32,12 @@ fn window_presents_frames() -> Result<(), Failed> {
     if !preferences_path.exists() {
         return Err("the preferences were not saved on exit".into());
     }
+    // REQ-EDITOR-037: the pane layout is saved with them.
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&preferences_path)?)?;
+    if !saved["pane_layout"].is_object() {
+        return Err("the pane layout was not saved on exit".into());
+    }
     Ok(())
 }
 
