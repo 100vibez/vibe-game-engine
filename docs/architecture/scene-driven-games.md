@@ -1,243 +1,98 @@
-# Scene-Driven Game Architecture
+# Scene-Driven Games
 
-## Vision
+`Game` is a builder that opens a window, loads one scene and draws it. The scene holds the content. Game logic is Rust code in plugins.
 
-Games should be buildable with minimal code. The editor creates scenes, and the runtime loads and runs them.
-
-## Target API
-
-```rust
-// Minimal game - everything defined in scene files
+```rust,no_run
 use vibe_engine::prelude::*;
 
 fn main() {
+    // The sun in the scene casts shadows, so the renderer has to draw them.
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
+
     Game::new()
-        .scene("assets/main.scene")
+        .title("Game From Scene Demo")
+        .window_size(1280, 720)
+        .scene("examples/game-from-scene/assets/main.scene.json")
+        .render_pipeline_config(config)
         .run();
 }
 ```
 
-```rust
-// Game with custom systems
+This is the `game-from-scene` example. Run it from the root of the repository with `cargo run -p game-from-scene`.
+
+## Builder methods
+
+| Method | Effect |
+|---|---|
+| `title(text)` | Window title. Default `"Vibe Game"` |
+| `window_size(width, height)` | Window size. Default 1280 × 720 |
+| `scene(path)` | Load the scene from a file when the game starts |
+| `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
+| `scene_document(document)` | Use a `SceneDocument` built in code |
+| `render_pipeline_config(config)` | Renderer settings. See [Rendering Overview](../rendering/overview.md) |
+| `plugin(plugin)` | Add a plugin |
+| `resource(value)` | Insert a resource |
+| `run()` | Start the game. Returns when the window is closed |
+
+Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
+
+A file path is relative to the working directory, not to the executable.
+
+`run` adds `DefaultPlugins` after the game's own plugins, then the system that loads the scene, then the renderer. The window is always resizable.
+
+## The scene
+
+The format is described in [Scene Format](scene-format.md). A scene can also be built in code with the entity builder, as in [Rendering Overview](../rendering/overview.md).
+
+The scene is loaded by a system during the first frame. A system of the game can run once before the entities exist.
+
+After the scene is spawned, two resources are available:
+
+| Resource | Contents |
+|---|---|
+| `SceneDocument` | The scene as loaded |
+| `vibe_engine::scene::EntityIdMap` | The `Entity` for each entity `id` in the file, and the reverse |
+
+Limits:
+
+- The scene is read once. There is no reloading while the game runs, and `Game` has no function to switch to another scene.
+- If the file is missing or invalid, the engine logs the error and tries again every frame ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). A scene whose `parent` names an unknown entity is spawned again every frame ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)).
+- A scene cannot carry game data. The spawner knows a fixed list of renderer components and skips every other name, including the physics components that the builder writes ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+- There are no prefabs, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
+
+## Game logic
+
+A plugin adds systems, and the systems find the scene's entities by `Name` or through `EntityIdMap`:
+
+```rust,no_run
 use vibe_engine::prelude::*;
 
-fn main() {
-    Game::new()
-        .plugin(MyGamePlugin)       // Custom behaviors
-        .scene("assets/main.scene") // Scene from editor
-        .run();
-}
-```
-
-## Architecture Components
-
-### 1. Scene Format (Already Exists: SceneDocument)
-
-Scenes are JSON files containing:
-- Entity hierarchy
-- Component data (serialized)
-- Optional: system bindings, prefab references
-
-```json
-{
-  "name": "Level 1",
-  "entities": [...],
-  "prefabs": ["player.prefab", "enemy.prefab"],
-  "settings": {
-    "physics": { "gravity": [0, -9.81, 0] },
-    "render": { "clear_color": [0.1, 0.1, 0.15, 1] }
-  }
-}
-```
-
-### 2. Game Builder (New)
-
-A simplified entry point that handles:
-- Plugin loading
-- Scene loading
-- Auto-rendering
-- Default systems
-
-```rust
-pub struct Game {
-    app: App,
-    initial_scene: Option<SceneSource>,
-}
-
-pub enum SceneSource {
-    File(PathBuf),
-    Embedded(&'static str),
-    Baked(fn(&mut World)),
-}
-
-impl Game {
-    pub fn new() -> Self { ... }
-
-    pub fn plugin<P: Plugin>(mut self, plugin: P) -> Self {
-        self.app.add_plugin(plugin);
-        self
-    }
-
-    pub fn scene(mut self, path: &str) -> Self {
-        self.initial_scene = Some(SceneSource::File(path.into()));
-        self
-    }
-
-    pub fn scene_embedded(mut self, json: &'static str) -> Self {
-        self.initial_scene = Some(SceneSource::Embedded(json));
-        self
-    }
-
-    pub fn run(mut self) {
-        // Add default plugins
-        self.app.add_plugin(DefaultPlugins);
-
-        // Load and spawn initial scene
-        if let Some(scene) = self.initial_scene {
-            self.app.insert_resource(InitialScene(scene));
-            self.app.add_startup_system(load_initial_scene);
+/// Moves the cube called "RedCube" up and down.
+fn bob(time: Res<Time>, mut query: Query<(&Name, &mut Transform)>) {
+    for (name, mut transform) in &mut query {
+        if name.as_str() == "RedCube" {
+            transform.position.y = 0.5 + 0.25 * time.elapsed_secs().sin();
         }
-
-        // Add auto-render system
-        self.app.add_system(auto_render_system);
-
-        self.app.run();
     }
 }
-```
 
-### 3. Auto-Render System (Needed)
+struct BobPlugin;
 
-Automatically renders all entities with Mesh + Material + Transform:
-
-```rust
-fn auto_render_system(
-    query: Query<(&Transform, &Mesh, &Material), With<Renderable>>,
-    mut render_world: ResMut<RenderWorld>,
-) {
-    for (transform, mesh, material) in query.iter() {
-        render_world.draw(mesh, material, transform);
-    }
-}
-```
-
-### 4. Behavior Components (New Pattern)
-
-Instead of writing systems, attach behavior components:
-
-```json
-{
-  "name": "Player",
-  "components": {
-    "PlayerController": { "speed": 5.0 },
-    "Health": { "current": 100, "max": 100 },
-    "Inventory": { "slots": 10 }
-  }
-}
-```
-
-The engine provides built-in behavior systems:
-- `CharacterController` - WASD movement
-- `CameraFollow` - Follow target entity
-- `Spawner` - Spawn prefabs on trigger
-- `TriggerZone` - Detect entity entry/exit
-
-Custom behaviors via plugins:
-
-```rust
-pub struct MyGamePlugin;
-
-impl Plugin for MyGamePlugin {
+impl Plugin for BobPlugin {
     fn build(&self, app: &mut App) {
-        app.register_behavior::<ScoreTracker>()
-           .register_behavior::<EnemyAI>();
+        app.add_system(bob);
     }
 }
-```
-
-### 5. Baked Scenes (build.rs)
-
-For release builds, convert scenes to pure Rust code:
-
-```rust
-// build.rs
-fn main() {
-    vibe_build::bake_scenes("assets/", "src/generated/");
-}
-```
-
-Generated code:
-```rust
-// src/generated/main_scene.rs
-pub fn spawn(world: &mut World) {
-    world.spawn((
-        Name::new("MainCamera"),
-        Transform::from_xyz(0.0, 5.0, 10.0),
-        Camera::perspective(60.0),
-    ));
-
-    world.spawn((
-        Name::new("Player"),
-        Transform::from_xyz(0.0, 1.0, 0.0),
-        Mesh::cube(),
-        Material::color(Color::RED),
-        RigidBodyType::Dynamic,
-        Collider::cuboid(0.5, 0.5, 0.5),
-    ));
-}
-```
-
-## Implementation Phases
-
-### Phase 1: Game Builder
-- Create `Game` struct with fluent API
-- Support `scene()` for file loading
-- Support `scene_embedded()` for static strings
-
-### Phase 2: Auto-Render
-- Implement automatic rendering for Mesh+Material entities
-- Remove need for manual render callbacks
-
-### Phase 3: Behavior Components
-- Create built-in behaviors (CharacterController, etc.)
-- Allow custom behavior registration
-
-### Phase 4: Scene Baking
-- Create `vibe-build` crate
-- Generate Rust code from scene files
-- Integrate with cargo build
-
-## Benefits
-
-1. **Designer-Friendly**: Non-programmers can build games in editor
-2. **Fast Iteration**: Change scenes without recompiling
-3. **Optimized Release**: Baked scenes have zero parsing overhead
-4. **Flexible**: Can mix scene-driven and code-driven approaches
-
-## Example: Complete Platformer
-
-```rust
-// main.rs
-use vibe_engine::prelude::*;
 
 fn main() {
     Game::new()
-        .plugin(PlatformerPlugin)
-        .scene("assets/levels/world1-1.scene")
+        .scene("examples/game-from-scene/assets/main.scene.json")
+        .plugin(BobPlugin)
         .run();
-}
-
-// platformer.rs
-pub struct PlatformerPlugin;
-
-impl Plugin for PlatformerPlugin {
-    fn build(&self, app: &mut App) {
-        app.register_behavior::<PlayerController>()
-           .register_behavior::<Enemy>()
-           .register_behavior::<Collectible>()
-           .register_behavior::<Checkpoint>();
-    }
 }
 ```
 
-All level design happens in the editor - code only defines behaviors.
+The engine has no ready-made behaviours such as a character controller or a trigger zone. The only one is `FlyCameraPlugin`, which moves the camera with the keyboard.
+
+Entities can also be created while the game runs. An entity with a `Transform`, a `Mesh` and a `Material` is drawn; no marker component is needed. See [Entity Component System](ecs.md).

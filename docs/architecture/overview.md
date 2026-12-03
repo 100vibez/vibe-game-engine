@@ -1,154 +1,95 @@
-# Vibe Engine Architecture Overview
+# Architecture Overview
 
-Vibe is a Rust-based 3D game engine targeting WebGPU with cross-platform support for desktop, web, and mobile platforms.
+Vibe is a Cargo workspace of Rust crates. A game depends on `vibe-engine`, which re-exports the others. The engine stores game state in an ECS world from `bevy_ecs`, opens a window with `winit`, and draws with `wgpu`.
 
-## Design Principles
+This page describes what the code does today.
 
-1. **Modular Architecture** - Each subsystem is a separate crate
-2. **ECS-First** - Entity Component System using `bevy_ecs`
-3. **WebGPU Native** - Modern graphics API with web compatibility
-4. **Serialization Ready** - All components support JSON serialization
-5. **Editor Integration** - Built with visual editing in mind
+## Crates
 
-## High-Level Architecture
+| Crate | Contents | Vibe crates it depends on |
+|---|---|---|
+| `vibe-input` | `Keyboard`, `Mouse`, `Touches` and `InputActions` | None |
+| `vibe-core` | `App`, `Plugin`, `Time`, the window and the frame loop, `Transform` and the entity hierarchy | `vibe-input` |
+| `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes | `vibe-core` |
+| `vibe-physics` | Rigid body and collider components on top of Rapier | `vibe-core` |
+| `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | None |
+| `vibe-audio` | An empty `AudioEngine` type | None |
+| `vibe-ui` | Widgets, layout and text drawing | None |
+| `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
+| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `HeadlessRenderer` and the prelude | All of the above |
+| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-input`, `vibe-renderer`, `vibe-scene`, `vibe-ui` |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      vibe-engine                            │
-│                   (umbrella crate)                          │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
-│  │ vibe-scene  │  │vibe-renderer│  │ vibe-input  │         │
-│  │   (JSON)    │  │  (WebGPU)   │  │ (keyboard,  │         │
-│  │             │  │             │  │  mouse)     │         │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘         │
-│         │                │                │                 │
-│  ┌──────┴────────────────┴────────────────┴──────┐         │
-│  │                  vibe-core                     │         │
-│  │     (ECS, game loop, transforms, time)        │         │
-│  └───────────────────────────────────────────────┘         │
-│                                                             │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
-│  │vibe-physics │  │ vibe-audio  │  │ vibe-assets │         │
-│  │ (Rapier3D)  │  │  (rodio)    │  │ (GLTF, PNG) │         │
-│  └─────────────┘  └─────────────┘  └─────────────┘         │
-│                                                             │
-│  ┌───────────────────────────────────────────────┐         │
-│  │                  vibe-ui                       │         │
-│  │     (immediate-mode UI for editor)            │         │
-│  └───────────────────────────────────────────────┘         │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-              ┌─────────────────────────┐
-              │      vibe-editor        │
-              │  (native desktop app)   │
-              └─────────────────────────┘
-```
+`vibe-core` is not independent of the platform: it depends on `winit` and on `vibe-input`, and its frame loop feeds window events into the input resources.
 
-## Crate Dependencies
+`vibe-audio` cannot play sound yet.
 
-```
-vibe-engine (umbrella)
-├── vibe-core       (foundation - ECS, transforms, time)
-├── vibe-renderer   (WebGPU rendering, PBR, post-processing)
-├── vibe-input      (keyboard, mouse, touch input)
-├── vibe-physics    (Rapier3D integration)
-├── vibe-audio      (sound playback)
-├── vibe-assets     (GLTF loading, textures)
-├── vibe-scene      (scene serialization, spawner)
-└── vibe-ui         (immediate-mode UI framework)
+The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube, and the component data it writes differs from what a game reads. See [Scene Format](scene-format.md#scenes-from-the-editor).
 
-vibe-editor (standalone application)
-└── Uses: vibe-engine, vibe-ui
-```
+`vibe-engine` exposes the other crates as modules: `vibe_engine::core`, `input`, `renderer`, `physics`, `assets`, `audio` and `scene`. `vibe_engine::prelude` holds the types most games need.
 
-## Core Subsystems
+## Two ways to start
 
-### Game Loop
+`Game` is the short way. It opens a window, adds the default plugins, loads a scene and draws it. See [Scene-Driven Games](scene-driven-games.md).
 
-The engine uses a `RedrawRequested`-based game loop via `winit`:
+`App` is the layer below. It owns the world and the schedule and runs the frame loop, but it draws nothing by itself:
 
-```
-┌─────────────────────────────────────────┐
-│              Main Loop                   │
-├─────────────────────────────────────────┤
-│  1. Process Window Events               │
-│  2. Update Input State                  │
-│  3. Update Time Resource                │
-│  4. Run ECS Systems                     │
-│     - Update Stage                      │
-│     - PreRender Stage                   │
-│     - Render Stage                      │
-│     - PostRender Stage                  │
-│  5. Present Frame                       │
-└─────────────────────────────────────────┘
-```
+```rust,no_run
+use vibe_engine::prelude::*;
 
-### Entity Component System
+fn main() {
+    let mut app = App::new();
+    app.add_plugin(CorePlugin)
+        .insert_resource(WindowConfig::new("My Game", 1280, 720))
+        .add_system(hello);
+    app.run();
+}
 
-Vibe uses `bevy_ecs` for its ECS implementation:
-
-- **Entities** - Unique identifiers for game objects
-- **Components** - Data attached to entities (Transform, Mesh, etc.)
-- **Resources** - Global singleton data (Time, Input, etc.)
-- **Systems** - Functions that operate on queries of components
-
-### Rendering Pipeline
-
-WebGPU-based forward rendering:
-
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   Meshes    │ -> │  Pipeline   │ -> │   Output    │
-│  Materials  │    │  Shaders    │    │   Surface   │
-│   Camera    │    │  Uniforms   │    │             │
-└─────────────┘    └─────────────┘    └─────────────┘
-```
-
-### Scene Format
-
-JSON-based scene serialization for editor integration:
-
-```json
-{
-  "name": "Level 1",
-  "entities": [
-    {
-      "id": "uuid-here",
-      "name": "Player",
-      "transform": { "position": [0, 1, 0] },
-      "components": {
-        "Camera": { "fov": 60 },
-        "Mesh": { "source": { "Primitive": "Cube" } }
-      }
-    }
-  ]
+fn hello(time: Res<Time>) {
+    println!("frame {}", time.frame_count());
 }
 ```
 
-## Platform Support
+`add_plugin`, `insert_resource`, `add_system` and `set_render_callback` return `&mut App`, and `run` takes the `App` by value. Keep the `App` in a variable and call `run` in a separate statement, as above.
 
-| Platform | Status | Backend |
-|----------|--------|---------|
-| Windows | Supported | DirectX 12 via WebGPU |
-| macOS | Supported | Metal via WebGPU |
-| Linux | Supported | Vulkan via WebGPU |
-| Web | Planned | WebGPU/WebGL2 |
-| iOS | Planned | Metal via WebGPU |
-| Android | Planned | Vulkan via WebGPU |
+To draw, an `App` needs a render callback. `vibe_engine::setup_renderer(&mut app)` installs the one that `Game` uses.
 
-## Memory Management
+## Plugins
 
-- **GPU Resources** - Managed by `wgpu` with automatic cleanup
-- **Asset Handles** - Reference-counted handles for loaded assets
-- **ECS Storage** - Archetypal storage via `bevy_ecs`
+A plugin is a type with a `build(&self, app: &mut App)` method that adds systems and resources.
 
-## Threading Model
+| Plugin | What it adds |
+|---|---|
+| `CorePlugin` | The `propagate_transforms` system |
+| `RenderPlugin` | One system that has no effect yet. Drawing is done by the render callback, not by this plugin |
+| `PhysicsPlugin` | The physics resources. It adds no systems, so nothing moves ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)) |
+| `DefaultPlugins` | The three plugins above |
+| `FlyCameraPlugin` | Keyboard movement for the first camera |
 
-Currently single-threaded with planned parallelism:
+## The frame
 
-- Main thread: Window events, ECS, rendering
-- Future: Parallel system execution, async asset loading
+`App::run` opens the window and starts the `winit` event loop. Window events arrive between frames. Key, mouse and touch events are written straight into the `Keyboard`, `Mouse` and `Touches` resources. A resize inserts a `PendingResize` resource. Closing the window ends the loop.
+
+Each time the window asks to be redrawn, the engine does this:
+
+1. Updates `Time` with the time since the previous frame.
+2. Runs the schedule once. All systems are in this one schedule.
+3. Calls the render callback, if one is set.
+4. Clears the per-frame input state, such as `just_pressed`.
+5. Asks for the next redraw.
+
+With `Game`, the render callback creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. See [Rendering Overview](../rendering/overview.md).
+
+What is missing:
+
+- There is no fixed timestep. Systems run once per drawn frame, and the time step is not limited after a long frame ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+- There is no startup schedule. Work that should happen once is a normal system that checks a flag ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)).
+- The schedule has no stages. Systems have no defined order unless the game orders them itself ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)). See [Entity Component System](ecs.md).
+- `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
+
+## Threads
+
+Everything runs on the main thread: window events, systems and drawing. The schedule runs systems one after another, because the multi-threaded executor of `bevy_ecs` is not enabled. Assets are loaded on the same thread, when they are first drawn.
+
+## Platforms
+
+The automated build and tests run on Linux. The code has no web or mobile target.

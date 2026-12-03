@@ -1,311 +1,257 @@
-# Scene File Format
+# Scene Format
 
-Vibe uses a JSON-based scene format for serializing game scenes. This format is designed for both human readability and editor integration.
+A scene is a JSON file that `SceneDocument` reads and writes with `serde`. The file name and extension do not matter. The example scene in the repository is `examples/game-from-scene/assets/main.scene.json`.
 
-## File Extension
+The format has no version number. Fields that the reader does not know are ignored without a message.
 
-- `.vibe` - Vibe scene files (JSON format)
-- `.json` - Also supported
-
-## Schema Overview
+## Example
 
 ```json
 {
-  "id": "uuid",
-  "name": "Scene Name",
-  "description": "Optional description",
-  "entities": [...],
-  "metadata": {...}
-}
-```
-
-## Complete Example
-
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Main Level",
-  "description": "The first level of the game",
+  "id": "00000000-0000-0000-0000-000000000001",
+  "name": "Main Scene",
   "entities": [
     {
-      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "name": "Main Camera",
+      "id": "10000000-0000-0000-0000-000000000001",
+      "name": "MainCamera",
       "transform": {
-        "position": [0.0, 5.0, 10.0],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "position": [0.0, 3.0, 6.0],
+        "rotation": [-0.229753, 0.0, 0.0, 0.973249],
         "scale": [1.0, 1.0, 1.0]
       },
       "components": {
         "Camera": {
           "projection": {
-            "Perspective": {
-              "fov": 60.0,
-              "near": 0.1,
-              "far": 1000.0
-            }
-          },
-          "clear_color": [0.1, 0.1, 0.1, 1.0]
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
-      "name": "Player",
-      "parent": null,
-      "transform": {
-        "position": [0.0, 1.0, 0.0],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [1.0, 1.0, 1.0]
-      },
-      "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+            "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
           }
-        },
-        "Material": {
-          "color": [0.2, 0.6, 1.0, 1.0],
-          "metallic": 0.0,
-          "roughness": 0.5,
-          "emissive": [0.0, 0.0, 0.0]
         }
-      },
-      "tags": ["player", "dynamic"],
-      "enabled": true
-    },
-    {
-      "id": "c3d4e5f6-a7b8-9012-cdef-345678901234",
-      "name": "Ground",
-      "transform": {
-        "position": [0.0, 0.0, 0.0],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [10.0, 0.1, 10.0]
-      },
-      "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "Material": {
-          "color": [0.3, 0.3, 0.3, 1.0],
-          "metallic": 0.0,
-          "roughness": 0.8,
-          "emissive": [0.0, 0.0, 0.0]
-        }
-      },
-      "tags": ["ground", "static"],
-      "enabled": true
-    }
-  ],
-  "metadata": {
-    "author": "Developer Name",
-    "created": "2025-12-30",
-    "engine_version": "0.1.0"
-  }
-}
-```
-
-## Field Reference
-
-### SceneDocument
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | UUID | Yes | Unique scene identifier |
-| `name` | String | Yes | Human-readable name |
-| `description` | String | No | Optional description |
-| `entities` | Array | Yes | List of entities |
-| `metadata` | Object | No | Custom key-value data |
-
-### EntityData
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | UUID | Yes | Persistent entity identifier |
-| `name` | String | Yes | Entity name |
-| `parent` | UUID | No | Parent entity ID (null for root) |
-| `transform` | Transform | Yes | Local transform |
-| `components` | Object | No | Component data map |
-| `enabled` | Boolean | No | Whether entity is active (default: true) |
-| `tags` | Array | No | String tags for categorization |
-
-### Transform
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `position` | [f32; 3] | XYZ position |
-| `rotation` | [f32; 4] | XYZW quaternion |
-| `scale` | [f32; 3] | XYZ scale |
-
-Default transform:
-```json
-{
-  "position": [0.0, 0.0, 0.0],
-  "rotation": [0.0, 0.0, 0.0, 1.0],
-  "scale": [1.0, 1.0, 1.0]
-}
-```
-
-## Component Types
-
-### Camera
-
-```json
-{
-  "Camera": {
-    "projection": {
-      "Perspective": {
-        "fov": 60.0,
-        "near": 0.1,
-        "far": 1000.0
       }
     },
-    "clear_color": [0.1, 0.1, 0.1, 1.0]
-  }
-}
-```
-
-Or orthographic:
-
-```json
-{
-  "Camera": {
-    "projection": {
-      "Orthographic": {
-        "left": -10.0,
-        "right": 10.0,
-        "bottom": -10.0,
-        "top": 10.0,
-        "near": 0.1,
-        "far": 100.0
+    {
+      "id": "20000000-0000-0000-0000-000000000001",
+      "name": "RedCube",
+      "transform": { "position": [0.0, 0.5, 0.0] },
+      "components": {
+        "Mesh": { "source": { "Primitive": "Cube" } },
+        "Material": { "base_color": [1.0, 0.2, 0.2, 1.0], "roughness": 0.5 }
       }
     },
-    "clear_color": [0.0, 0.0, 0.0, 1.0]
-  }
-}
-```
-
-### Mesh
-
-Primitive mesh:
-```json
-{
-  "Mesh": {
-    "source": {
-      "Primitive": "Cube"
-    }
-  }
-}
-```
-
-Available primitives:
-- `"Cube"`
-- `"Plane"`
-- `"Sphere"` (with subdivisions)
-- `"Capsule"` (with radius/height)
-- `"Cylinder"` (with radius/height)
-
-Asset mesh:
-```json
-{
-  "Mesh": {
-    "source": {
-      "Asset": "models/character.gltf"
-    }
-  }
-}
-```
-
-### Material
-
-```json
-{
-  "Material": {
-    "color": [1.0, 1.0, 1.0, 1.0],
-    "metallic": 0.0,
-    "roughness": 0.5,
-    "emissive": [0.0, 0.0, 0.0]
-  }
-}
-```
-
-## Hierarchy
-
-Parent-child relationships use UUID references:
-
-```json
-{
-  "entities": [
     {
-      "id": "parent-uuid",
-      "name": "Parent",
-      "parent": null
-    },
-    {
-      "id": "child-uuid",
-      "name": "Child",
-      "parent": "parent-uuid"
+      "id": "40000000-0000-0000-0000-000000000001",
+      "name": "Sun",
+      "components": {
+        "DirectionalLight": {
+          "direction": [-0.5, -1.0, -0.3],
+          "color": [1.0, 0.95, 0.9],
+          "intensity": 1.2,
+          "cast_shadows": true
+        }
+      }
     }
   ]
 }
 ```
 
-## Loading Scenes
+## Scene
 
-### Rust API
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | UUID string | Yes | Identifier of the scene |
+| `name` | String | Yes | Name of the scene |
+| `description` | String | No | Free text |
+| `entities` | Array | No | The entities. Empty if left out |
+| `metadata` | Object | No | Any JSON values. The engine stores them and does not read them |
 
-```rust
-use vibe_scene::{SceneDocument, SceneSpawner};
+## Entity
 
-// Load from file
-let scene = SceneDocument::load("level.vibe")?;
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | UUID string | Yes | Identifier of the entity. Becomes its `EntityId` |
+| `name` | String | Yes | Becomes its `Name` |
+| `parent` | UUID string | No | `id` of the parent entity. Leave it out for a root entity |
+| `transform` | Object | No | Local transform. Identity if left out |
+| `components` | Object | No | Component data by component name |
+| `enabled` | Boolean | No | Default `true`. See below |
+| `tags` | Array of strings | No | Labels |
 
-// Spawn into world
-let entity_map = SceneSpawner::spawn(&mut world, &scene)?;
+Every `id` and `parent` has to be a valid UUID, or the file is rejected.
 
-// Access spawned entities by persistent ID
-let player_entity = entity_map.get_entity(player_uuid);
-```
+`enabled` and `tags` are stored in the document but the spawner ignores them. A game spawns and draws an entity that has `"enabled": false`. Only the editor's viewport hides it.
 
-### From JSON String
+A `parent` that names no entity in the file makes spawning fail, but only after the entities have been created ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)). Parents that form a loop are not detected ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
 
-```rust
-let json = r#"{ "name": "Test", "entities": [] }"#;
-let scene = SceneDocument::from_json(json)?;
-```
+## Transform
 
-## Saving Scenes
+| Field | Type | Default |
+|---|---|---|
+| `position` | `[x, y, z]` | `[0, 0, 0]` |
+| `rotation` | Quaternion `[x, y, z, w]` | `[0, 0, 0, 1]` |
+| `scale` | `[x, y, z]` | `[1, 1, 1]` |
 
-```rust
-// Save to file
-scene.save("level.vibe")?;
+Each field can be left out.
 
-// To JSON string
-let json = scene.to_json()?;
-let compact = scene.to_json_compact()?;
-```
+## Components
 
-## Best Practices
+The spawner knows the component names in this section and no others. Any other name is skipped with a message at debug log level. There is a `ComponentRegistry` type for registering more components, but the spawner does not use it.
 
-1. **Use meaningful entity names** - Helps with debugging and editor use
-2. **Keep hierarchies shallow** - Deep nesting can impact transform propagation
-3. **Use tags for grouping** - Instead of complex naming conventions
-4. **Store scene-level data in metadata** - Game-specific settings, author info
-5. **Use relative asset paths** - For portability
+If the data of a known component cannot be read, the engine logs a warning and spawns the entity without that component.
 
-## Version Compatibility
-
-The scene format version is tracked in metadata:
+### Camera
 
 ```json
-{
-  "metadata": {
-    "format_version": "1.0",
-    "engine_version": "0.1.0"
+"Camera": {
+  "projection": {
+    "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
   }
 }
 ```
 
-Future versions will maintain backward compatibility where possible.
+`fov` is the vertical field of view in degrees. All four fields of `Perspective` are required, but the renderer replaces `aspect` with the window's aspect ratio. Without `projection`, the camera is a 60° perspective camera with `near` 0.1 and `far` 1000.
+
+An orthographic camera needs all six fields:
+
+```json
+"Camera": {
+  "projection": {
+    "Orthographic": {
+      "left": -10.0, "right": 10.0, "bottom": -10.0, "top": 10.0, "near": 0.1, "far": 100.0
+    }
+  }
+}
+```
+
+`is_active` (default `true`) is read but has no effect: the renderer uses the first camera it finds. See [Rendering Basics](../rendering/basics.md).
+
+### Mesh
+
+`source` is either a primitive or a model file:
+
+| `source` | Shape |
+|---|---|
+| `{ "Primitive": "Cube" }` | Cube |
+| `{ "Primitive": "Plane" }` | Plane |
+| `{ "Primitive": { "Sphere": { "subdivisions": 32 } } }` | Sphere |
+| `{ "Primitive": { "Cylinder": { "radius": 0.5, "height": 2.0 } } }` | Cylinder |
+| `{ "Primitive": { "Capsule": { "radius": 0.5, "height": 2.0 } } }` | Capsule |
+| `{ "Asset": "assets/models/crate.glb" }` | `.gltf` or `.glb` file, relative to the working directory |
+
+Without `source`, the mesh is a cube.
+
+### Material
+
+| Field | Type | Default |
+|---|---|---|
+| `base_color` | `[r, g, b, a]` | `[1, 1, 1, 1]` |
+| `metallic` | Number | `0.0` |
+| `roughness` | Number | `0.5` |
+| `emissive` | `[r, g, b]` | `[0, 0, 0]` |
+| `emissive_intensity` | Number | `1.0` |
+| `normal_scale` | Number | `1.0` |
+| `ao_strength` | Number | `1.0` |
+| `alpha_cutoff` | Number | None |
+| `base_color_texture`, `metallic_roughness_texture`, `normal_texture`, `emissive_texture`, `ao_texture` | Path | None |
+
+Every field can be left out. [Materials](../rendering/materials.md) explains what they do.
+
+The colour field is `base_color`. A field called `color` is ignored, and the material stays white.
+
+### Lights
+
+Every field of these three components can be left out. Angles are in radians, unlike the camera's `fov`.
+
+| Component | Field | Type | Default |
+|---|---|---|---|
+| `DirectionalLight` | `direction` | `[x, y, z]` | `[0, -1, 0]` |
+| | `color` | `[r, g, b]` | `[1, 1, 1]` |
+| | `intensity` | Number | `1.0` |
+| | `cast_shadows` | Boolean | `false` |
+| | `shadow_distance` | Number | `50.0` |
+| | `shadow_resolution`, `shadow_bias` | Number | `2048`, `0.002`. No effect yet |
+| `PointLight` | `color`, `intensity`, `cast_shadows` | | As above |
+| | `range` | Number | `10.0` |
+| `SpotLight` | `direction`, `color`, `intensity`, `cast_shadows` | | As above |
+| | `range` | Number | `10.0` |
+| | `inner_angle`, `outer_angle` | Number | π/8 and π/6 |
+
+A point or spot light shines from the position of its entity. `direction` is a field and does not follow the entity's rotation ([REQ-RND-003](../requirements/rendering/REQ-RND-003.md)). See [PBR Pipeline](../rendering/pbr-pipeline.md) and [Shadows](../rendering/shadows.md).
+
+### AmbientLight and FogSettings
+
+These two are not components. `Game` and `HeadlessRenderer` take the first entity that has one and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not.
+
+All fields are required. If one is missing, the entry is ignored without a message.
+
+```json
+"AmbientLight": { "color": [1.0, 1.0, 1.0], "intensity": 0.1 },
+"FogSettings": {
+  "enabled": true,
+  "mode": "ExponentialSquared",
+  "color": [0.7, 0.8, 0.9],
+  "density": 0.01,
+  "start": 10.0,
+  "end": 100.0,
+  "height_falloff": 0.1,
+  "base_height": 0.0
+}
+```
+
+`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. See [Post-Processing](../rendering/post-processing.md).
+
+### Skybox
+
+```json
+"Skybox": { "intensity": 1.0 }
+```
+
+`intensity` is required. See [Image-Based Lighting](../rendering/ibl.md).
+
+### Physics
+
+The scene builder writes `RigidBody` and `Collider` entries. The spawner drops them, so a scene cannot create physics bodies ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+
+## Scenes from the editor
+
+The editor reads and writes the same file, but its component data has a different shape from what the spawner reads:
+
+| Editor writes | In a game |
+|---|---|
+| `"Material": { "color": [...] }` | White material, because the field is `base_color` |
+| `"Mesh": { "path": "..." }`, for a model dragged into the scene | A cube, because the field is `source` |
+| `"Sprite": { "texture": "...", ... }`, for a texture dragged into the scene | Skipped: unknown name |
+
+The editor's viewport takes an entity's colour from `Material.color` and does not read `base_color`.
+
+The entity list, names, transforms and parents load the same way in both. `assets/scenes/test_scene.json` is a scene of this kind.
+
+## Reading and writing in code
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::scene::SceneError;
+
+fn main() -> Result<(), SceneError> {
+    let mut scene = SceneDocument::load("examples/game-from-scene/assets/main.scene.json")?;
+    scene.spawn_sphere().position(0.0, 2.0, 0.0).build();
+    scene.save("copy.scene.json")?;
+
+    let mut world = World::new();
+    let ids = SceneSpawner::spawn(&mut world, &scene)?;
+    if let Some(camera) = scene.find_entity_by_name("MainCamera") {
+        let entity = ids.get_entity(camera.id);
+        println!("camera entity: {entity:?}");
+    }
+    Ok(())
+}
+```
+
+| Function | Purpose |
+|---|---|
+| `SceneDocument::load(path)`, `save(path)` | Read or write a file |
+| `SceneDocument::from_json(text)` | Read a string |
+| `to_json()`, `to_json_compact()` | Write a string, indented or on one line |
+| `SceneSpawner::spawn(&mut world, &scene)` | Create the entities. Returns an `EntityIdMap` |
+| `SceneSpawner::despawn(&mut world, &ids)` | Remove them again |
+
+The spawner gives each entity `EntityId`, `Name`, `Transform`, `GlobalTransform`, `ParentId` and `ChildrenIds`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`.
+
+Nothing writes a scene from a running world: there is no function that turns ECS entities back into a `SceneDocument`.
