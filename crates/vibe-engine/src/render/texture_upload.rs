@@ -154,6 +154,7 @@ mod tests {
         }
     }
 
+    // REQ-RND-005
     #[test]
     fn colours_are_averaged_in_linear_light() {
         let level = half_size(&black_and_white(2, 2), true);
@@ -161,12 +162,14 @@ mod tests {
         assert_eq!(level.pixels, [188, 188, 188, 128]);
     }
 
+    // REQ-RND-005
     #[test]
     fn data_is_averaged_as_it_is() {
         let level = half_size(&black_and_white(2, 2), false);
         assert_eq!(level.pixels, [128, 128, 128, 128]);
     }
 
+    // REQ-RND-005
     #[test]
     fn odd_and_thin_textures_keep_at_least_one_pixel() {
         let level = half_size(&black_and_white(5, 1), false);

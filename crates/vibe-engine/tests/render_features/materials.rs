@@ -260,3 +260,21 @@ fn detailed_textures_do_not_shimmer_in_the_distance() {
     let error = (shot.luma(point) - even.luma(point)).abs();
     assert!(error < 0.02, "average brightness is off by {error}");
 }
+
+// REQ-RND-005
+#[test]
+fn odd_sized_textures_are_drawn() {
+    for (width, height) in [(1, 1), (5, 1), (3, 64), (257, 129)] {
+        let image = image::RgbaImage::from_pixel(width, height, image::Rgba([255, 0, 0, 255]));
+        let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("odd_{width}x{height}.png"));
+        image.save(&path).expect("save texture");
+        let material = matte(1.0, 1.0, 1.0).with_base_color_texture(path.to_string_lossy());
+        let shot = require_gpu!(shoot(&format!("odd_{width}x{height}"), material));
+        let color = shot.color(LEFT);
+        assert!(
+            color.x > color.y + 0.2,
+            "{width}x{height} looks like {color}"
+        );
+    }
+}

@@ -5,7 +5,7 @@
 | ID | REQ-RND-004 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | Found while writing the rendering guide (`devlog/status/rendering.md`) |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
@@ -15,7 +15,7 @@ Every mesh SHALL be shaded so that a normal map with green above its middle valu
 
 ## Rationale
 
-The plane, sphere, cylinder, capsule and imported models tilt the surface the other way. Bumps in glTF files and in textures marked `NormalGL` are lit from the wrong side. The cube follows the convention, so the same material looks different on a cube and on a sphere.
+Before this was implemented, the plane, sphere, cylinder, capsule and imported models tilted the surface the other way. Bumps in glTF files and in textures marked `NormalGL` were lit from the wrong side. The cube already followed the convention, so the same material looked different on a cube and on a sphere.
 
 ## Acceptance criteria
 
@@ -25,7 +25,11 @@ The plane, sphere, cylinder, capsule and imported models tilt the surface the ot
 
 ## Verification
 
-A rendering feature test for criterion 1, a unit test over all built-in meshes for criterion 2, and a unit test on the tangent calculation of imported models for criterion 3.
+| Criterion | Test |
+|---|---|
+| 1 | `normal_maps_follow_the_gltf_convention` in `crates/vibe-engine/tests/render_features/materials.rs` |
+| 2 | `tangents_match_the_texture_coordinates` in `crates/vibe-renderer/src/mesh_shapes.rs` |
+| 3 | `imported_tangents_follow_the_gltf_convention` in `crates/vibe-engine/src/render/mesh_cache.rs` |
 
 ## Notes
 
