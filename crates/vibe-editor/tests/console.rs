@@ -190,6 +190,9 @@ fn req_editor_021_console_matches_the_snapshot() {
     harness.run();
     harness.get_by_label("Console").click();
     harness.run();
+    // The pointer is not part of the picture.
+    harness.remove_cursor();
+    harness.run();
     harness.snapshot("console_pane");
 }
 
