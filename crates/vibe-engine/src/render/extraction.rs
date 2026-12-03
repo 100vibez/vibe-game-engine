@@ -431,3 +431,6 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         fog,
     }
 }
+
+#[cfg(test)]
+mod tests;

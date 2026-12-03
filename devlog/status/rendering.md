@@ -21,7 +21,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Feature | Notes | Tests |
 |---|---|---|
 | Camera position and rotation | One camera | `camera_and_meshes::camera_looks_at_its_target` |
-| Parent transforms | Meshes, cameras, positions of point and spot lights | `camera_and_meshes::child_entities_follow_their_parent` (meshes only) |
+| Parent transforms | Meshes, cameras, positions of point and spot lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/tests.rs` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
 | glTF models | Geometry only, drawn with the entity's material | `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
