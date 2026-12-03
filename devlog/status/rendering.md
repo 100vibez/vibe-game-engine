@@ -57,9 +57,9 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 |---|---|---|
 | White metal spheres in a white world | 74% | Rough metals lose light. At full roughness, 31% is left of what should come back |
 | White plastic spheres in a white world | 106% | A few percent too much light |
-| Gold spheres in the sun | 58% | The same loss, and highlights of smooth surfaces are cut off |
-| Plastic spheres in the sun | 99% | Close, except for the highlight of the smoothest sphere |
-| Plastic spheres and a point light | 100% | Close |
+| Gold spheres in the sun | 74% | The same loss |
+| Plastic spheres in the sun | 100% | Close. Edges of smooth spheres are a little too bright |
+| Plastic spheres and a point light | 101% | Close |
 | Sponza, light from the sun only | 98% | Close on the whole. Surfaces that the sun only grazes are too bright |
 | Sponza, sun and an evenly bright sky | 1544% | The light of the sky reaches places that cannot see it |
 
@@ -71,7 +71,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
 - Materials with an alpha cutoff cast solid shadows.
-- Highlights of smooth surfaces (roughness below about 0.25) are too weak, and almost gone at 0.1. `distribution_ggx` in `pbr_forward.wgsl` limits a value that has to be smaller.
 - Rough metals are too dark, because light that is reflected more than once between facets is lost.
 - Light from the sky ignores walls and roofs.
 
