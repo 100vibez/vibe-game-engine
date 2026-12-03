@@ -297,6 +297,7 @@ As of 2026-12-03:
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |
+| Interface tests of the editor | Run in the job `Tests`: interaction tests and picture snapshots on the software Vulkan driver, and the window test on a virtual display. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.5. |
 | Pull request template | In place, with the G4 and G5 checklists. |
 | AI review | **Not set up.** |
 | Nightly workflow | Runs. Results are not connected to any gate. |
