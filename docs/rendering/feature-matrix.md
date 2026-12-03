@@ -232,7 +232,7 @@ After the scene is lit.
 | Debug views | Surface data, light parts, overdraw | U H | 🟡&nbsp;Partly | Depth, depth pyramid, overdraw, shadow maps and cascades |
 | Times per pass and counters |  |  | ❌&nbsp;No | Step 1 |
 | Benchmarks |  |  | ❌&nbsp;No | Step 1 |
-| Reference by path tracing | In the engine or outside | U H | ❌&nbsp;No | Step 1, REQ-RND-019 |
+| Reference by path tracing | In the engine or outside | U H | 🟡&nbsp;Partly | A tool compares with Blender Cycles (`tools/reference`). Ambient occlusion alone and moving cameras are missing. REQ-RND-019 |
 | Pictures without a window |  |  | ✅&nbsp;Yes | Used by the picture tests in CI |
 | Shaders reloaded while running |  |  | ❌&nbsp;No | Planned during all steps |
 

@@ -4,10 +4,11 @@
 
 use std::sync::Arc;
 
-use wgpu::{BindGroup, BindGroupLayout, Device, Queue};
+use wgpu::util::DeviceExt;
+use wgpu::{BindGroup, BindGroupLayout, Device, Queue, Sampler, Texture, TextureView};
 
 use crate::brdf_lut::BrdfLut;
-use crate::irradiance::IrradianceMap;
+use crate::irradiance::{f32_to_f16, IrradianceMap};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
 use crate::prefilter::PrefilterMap;
 use crate::skybox::CubeMapTexture;
@@ -85,7 +86,43 @@ impl IblManager {
         let dummy_cubemap = CubeMapTexture::new(device, 1);
         let prefilter_map = PrefilterMap::generate(device, queue, &dummy_cubemap);
 
-        // Create bind group layout and bind group
+        log::info!("IBL textures generated successfully");
+        Self::from_maps(device, brdf_lut, irradiance_map, prefilter_map)
+    }
+
+    /// Creates the light of a sky with the same brightness in all directions.
+    ///
+    /// It has a known effect on every surface, so it is used for checking the
+    /// light model. With a brightness of 0, the sky gives no light.
+    #[must_use]
+    pub fn uniform(device: &Device, queue: &Queue, brightness: f32) -> Self {
+        // All directions are equal, so one pixel for each face is enough, and no
+        // filtering for rough surfaces is needed.
+        let (texture, view, sampler) = create_uniform_cube(device, queue, brightness);
+        let irradiance_map = IrradianceMap {
+            texture,
+            view,
+            sampler,
+            size: 1,
+        };
+        let (texture, view, sampler) = create_uniform_cube(device, queue, brightness);
+        let prefilter_map = PrefilterMap {
+            texture,
+            view,
+            sampler,
+            mip_levels: 1,
+            base_size: 1,
+        };
+        let brdf_lut = BrdfLut::generate(device, queue);
+        Self::from_maps(device, brdf_lut, irradiance_map, prefilter_map)
+    }
+
+    fn from_maps(
+        device: &Device,
+        brdf_lut: BrdfLut,
+        irradiance_map: IrradianceMap,
+        prefilter_map: PrefilterMap,
+    ) -> Self {
         let bind_group_layout = create_ibl_bind_group_layout(device);
         let bind_group = Arc::new(create_ibl_bind_group(
             device,
@@ -94,8 +131,6 @@ impl IblManager {
             &irradiance_map,
             &prefilter_map,
         ));
-
-        log::info!("IBL textures generated successfully");
 
         Self {
             brdf_lut,
@@ -146,6 +181,44 @@ impl IblManager {
     pub fn prefilter_map(&self) -> &PrefilterMap {
         &self.prefilter_map
     }
+}
+
+/// Creates a cube map with one pixel for each face.
+fn create_uniform_cube(
+    device: &Device,
+    queue: &Queue,
+    brightness: f32,
+) -> (Texture, TextureView, Sampler) {
+    let pixel = [brightness, brightness, brightness, 1.0].map(f32_to_f16);
+    let texture = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("Uniform Sky"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 6,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        bytemuck::cast_slice(&[pixel; 6]),
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::Cube),
+        ..Default::default()
+    });
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    (texture, view, sampler)
 }
 
 impl std::fmt::Debug for IblManager {

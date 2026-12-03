@@ -7,7 +7,7 @@
 | Priority | Critical |
 | Status | Accepted |
 | Source | `devlog/research/rendering-survey-2026-12-03.md`; `docs/decisions/ADR-0005-choosing-rendering-techniques.md` |
-| Crates | To be decided in the issue: a tool next to the benchmarks, `vibe-engine` |
+| Crates | `vibe-reference` (`tools/reference`), `vibe-engine`, `vibe-renderer` |
 
 ## Requirement
 
@@ -35,6 +35,6 @@ Criteria 1 to 6 and 8 by running the command on the reference machine, with the 
 
 ## Notes
 
-Which path tracer is used is decided in the issue. Blender Cycles, and path tracers that read glTF, are candidates. The second way of Frostbite, a reference mode inside the engine that samples by brute force, is faster in daily work and can follow.
+The path tracer is Blender Cycles. It gives the answers that can be calculated by hand within 0.1%. The second way of Frostbite, a reference mode inside the engine that samples by brute force, is faster in daily work and can follow.
 
 Belongs to step 1 (measure) of the renderer design, next to REQ-RND-013 to REQ-RND-015. FLIP has no Rust version that we know of; its Python tool and its C++ header are under a BSD license.

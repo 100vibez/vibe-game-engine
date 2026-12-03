@@ -143,7 +143,10 @@ impl RenderState {
         // Create render settings from pipeline configuration.
         let settings = settings_from_pipeline_config(&pipeline_config);
 
-        let ibl_manager = IblManager::new(&context.device, &context.queue);
+        let ibl_manager = match pipeline_config.debug.uniform_sky {
+            Some(brightness) => IblManager::uniform(&context.device, &context.queue, brightness),
+            None => IblManager::new(&context.device, &context.queue),
+        };
 
         let graph_pipeline = build_graph_pipeline(
             &context.device,
@@ -503,7 +506,10 @@ impl RenderState {
         pass_resources.set_shadow_light_direction(shadow_light_direction);
 
         // Create skybox buffer (use procedural sky with intensity from scene or default)
-        let skybox_intensity = scene_data.skybox_intensity.unwrap_or(1.0);
+        let skybox_intensity = match self.pipeline_config.debug.uniform_sky {
+            Some(_) => 0.0,
+            None => scene_data.skybox_intensity.unwrap_or(1.0),
+        };
         let skybox_buffer = create_skybox_buffer(
             &self.context.device,
             &scene_data.camera,

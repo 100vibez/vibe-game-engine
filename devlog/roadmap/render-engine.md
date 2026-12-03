@@ -34,7 +34,7 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Generated benchmark scenes and a fixed camera path (REQ-RND-015).
 - [ ] Counters per frame, checked in CI (REQ-RND-013).
 - [ ] CPU and GPU timings per pass (REQ-RND-014).
-- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen.
+- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference` and compares still pictures; FLIP, ambient occlusion alone and moving cameras are missing.
 
 ## Step 2: Reference scene
 
