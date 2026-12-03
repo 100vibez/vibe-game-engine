@@ -207,8 +207,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check requirement files and generated index
-        run: python3 scripts/requirements_index.py --check
+      # Validates every requirement file, then writes the index and the
+      # book's table of contents. Neither is committed.
+      - name: Validate requirements and generate the index
+        run: python3 scripts/requirements_index.py
 
       - name: Install mdBook
         uses: taiki-e/install-action@v2

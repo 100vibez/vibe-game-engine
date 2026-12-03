@@ -6,7 +6,8 @@ criteria that can be checked and a named way to verify it.
 The files here are the source of truth. GitHub issues track the work and link back to a
 requirement; they do not restate it.
 
-See the [requirements index](catalog.md) for the full list.
+The full list is the *Index* page of the built book. It is generated from these files and is
+not committed; see "Building the index" below.
 
 ## What a requirement is
 
@@ -35,7 +36,7 @@ One file per requirement, in a folder per area:
 docs/requirements/
 ├── README.md         this page
 ├── TEMPLATE.md       copy this to start a new requirement
-├── catalog.md        the index; generated, do not edit
+├── catalog.md        the index; generated, not committed
 ├── core/             REQ-CORE-NNN.md
 ├── input/            REQ-INPUT-NNN.md
 ├── physics/          REQ-PHYS-NNN.md
@@ -96,17 +97,29 @@ and the allowed values are fixed.
 
 1. Copy `TEMPLATE.md` into the area's folder under the next free identifier.
 2. Fill in every section. Leave *Notes* out if there is nothing to say.
-3. Run `python3 scripts/requirements_index.py` to regenerate `catalog.md` and the book's table of contents.
+3. Run `python3 scripts/requirements_index.py --check` to validate the file.
 4. Open a pull request. The requirement is reviewed like code.
 
 Changing the *Requirement* or *Acceptance criteria* of an `Accepted` requirement also needs a
 pull request. If the change alters what must be built, set the status back to `Accepted`.
 
+## Building the index
+
+`catalog.md` and the book's table of contents (`docs/SUMMARY.md`) are generated, ignored by git
+and never edited by hand. Two pull requests that add requirements therefore never conflict in them.
+
+```bash
+python3 scripts/requirements_index.py   # validate, then generate both files
+mdbook build docs                       # build the site into target/book
+```
+
+Pages of the book outside this section are listed by hand in `docs/SUMMARY.in.md`.
+
 ## Traceability
 
 - A pull request that implements a requirement names its identifier in the description.
 - A test that verifies an acceptance criterion names the identifier in a comment or in its name.
-- The issue that tracks a requirement links to its file.
+- The issue that tracks the work on a requirement names its identifier and links to its file.
 
 Searching the repository for an identifier therefore finds the requirement, the code review that
 implemented it and the tests that verify it.

@@ -13,7 +13,9 @@ Rules:
   1. The title is `type(scope): description`.
   2. The description names a requirement (REQ-AREA-NNN) or contains a line
      `No requirement: <reason>`.
-  3. Neither the description nor any commit message carries AI attribution.
+  3. The description references the issue the work belongs to, as `Closes #N`,
+     `Fixes #N`, `Resolves #N` or `Refs #N`.
+  4. Neither the description nor any commit message carries AI attribution.
 
 Exits 1 and prints every problem when a rule is broken.
 """
@@ -29,6 +31,7 @@ TYPES = ["feat", "fix", "refactor", "docs", "test", "chore"]
 TITLE_RE = re.compile(rf"^({'|'.join(TYPES)})\([a-z0-9][a-z0-9-]*\): \S.*$")
 REQUIREMENT_RE = re.compile(r"\bREQ-[A-Z]+-\d{3}\b")
 EXEMPTION_RE = re.compile(r"^No requirement:[ \t]*\S.*$", re.MULTILINE)
+ISSUE_RE = re.compile(r"\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\s+#\d+\b", re.IGNORECASE)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 ATTRIBUTION_RES = [
     re.compile(r"co-authored-by:.*\b(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)\b", re.I),
@@ -54,6 +57,15 @@ def check_requirement(body: str) -> list[str]:
     return [
         "description names no requirement: add an identifier such as REQ-CORE-001, "
         "or a line `No requirement: <reason>`"
+    ]
+
+
+def check_issue(body: str) -> list[str]:
+    if ISSUE_RE.search(HTML_COMMENT_RE.sub("", body)):
+        return []
+    return [
+        "description references no issue: add `Closes #N` for the issue this completes, "
+        "or `Refs #N` if the issue stays open"
     ]
 
 
@@ -83,7 +95,7 @@ def main() -> int:
     base = os.environ.get("BASE_SHA", "")
     head = os.environ.get("HEAD_SHA", "")
 
-    problems = check_title(title) + check_requirement(body)
+    problems = check_title(title) + check_requirement(body) + check_issue(body)
     problems += check_attribution("description", body)
     if base and head:
         for sha, message in commit_messages(base, head):
