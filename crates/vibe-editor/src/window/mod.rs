@@ -102,8 +102,10 @@ struct App {
 }
 
 impl App {
-    /// Saves the window size with the preferences and stops the event loop.
+    /// Saves the window size and the pane layout with the preferences and stops the event
+    /// loop.
     fn exit(&mut self, event_loop: &ActiveEventLoop) {
+        self.shell.store_layout();
         if let Some(gpu) = &self.gpu {
             let size = gpu.logical_size();
             self.shell

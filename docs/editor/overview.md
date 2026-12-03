@@ -11,7 +11,18 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 | Program | Start it with | State |
 |---|---|---|
 | `vibe-editor` | `cargo run -p vibe-editor` | The complete editor on `vibe-ui`. This guide describes it. |
-| `vibe-editor-egui` | `cargo run -p vibe-editor --bin vibe-editor-egui` | The new shell: a menu bar, panes that can be dragged and docked, the viewport with its camera, the Hierarchy, which can also rename an entity and move it under another one, the Inspector, which changes the name, the Enabled flag, the transform and the component values (flags, numbers, texts and lists of numbers) of the selected entity, each change undoable, the Console, which filters its messages by level and by text, and the Assets pane, which shows the open project's content folder as a folder tree and a grid with pictures of images, finds files by name and type, opens scenes and has a context menu. It starts with an empty scene, and it cannot open a project or save a scene yet, so the Assets pane says "No project is open". |
+| `vibe-editor-egui` | `cargo run -p vibe-editor --bin vibe-editor-egui` | The new editor on egui. What it has so far is listed below. |
+
+`vibe-editor-egui` has:
+
+- a menu bar and panes that can be dragged and docked; the arrangement of the panes is saved when the window closes and restored at the next start;
+- the viewport with its camera;
+- the Hierarchy, which can also rename an entity and move it under another one;
+- the Inspector, which changes the name, the Enabled flag, the transform and the component values (flags, numbers, texts and lists of numbers) of the selected entity, each change undoable;
+- the Console, which filters its messages by level and by text;
+- the Assets pane, which shows the open project's content folder as a folder tree and a grid with pictures of images, finds files by name and type, opens scenes and has a context menu.
+
+It starts with an empty scene, and it cannot open a project or save a scene yet, so the Assets pane says "No project is open".
 
 Both use the same editor state, so a panel behaves the same once it is ported. When the last one is, `vibe-editor-egui` becomes `vibe-editor` and the old interface is removed.
 

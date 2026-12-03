@@ -14,6 +14,7 @@ mod inspector;
 mod layout;
 mod menu;
 mod panes;
+mod saved_layout;
 
 use egui_tiles::Tree;
 
@@ -58,13 +59,15 @@ pub struct EditorShell {
 }
 
 impl EditorShell {
-    /// Creates the interface for `session`, with the default layout.
+    /// Creates the interface for `session`, with the pane layout saved in its preferences, or
+    /// the default layout when none is saved or the saved one cannot be used.
     #[must_use]
     pub fn new(session: EditorSession) -> Self {
+        let tree = saved_layout::restore_or_default(session.preferences.pane_layout.as_ref());
         Self {
             session,
             viewport: ViewportLink::default(),
-            tree: layout::default_tree(),
+            tree,
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
@@ -93,6 +96,13 @@ impl EditorShell {
     /// Puts the panes back in the default layout.
     pub fn reset_layout(&mut self) {
         self.tree = layout::default_tree();
+    }
+
+    /// Writes the current pane layout into the session's preferences, so that
+    /// [`EditorSession::save_preferences`] saves it and the next [`EditorShell::new`] restores
+    /// it.
+    pub fn store_layout(&mut self) {
+        self.session.preferences.pane_layout = saved_layout::save(&self.tree);
     }
 
     /// Whether the user asked to close the editor.
