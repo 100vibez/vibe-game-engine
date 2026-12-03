@@ -1,270 +1,160 @@
-# Getting Started with Vibe
+# Quick Start
 
-This guide will help you set up your first Vibe project and create a simple 3D scene.
+This page takes you from a checkout of the repository to a running scene with your own behaviour in it.
 
-## Prerequisites
+## What you need
 
-- **Rust** 1.77+ (install via [rustup](https://rustup.rs))
-- **Git** for version control
-- A GPU with WebGPU/Vulkan/Metal/DirectX 12 support
+- The current stable Rust toolchain. The repository's `rust-toolchain.toml` selects it, so `rustup` installs the right one the first time you run `cargo`.
+- A GPU and driver that support Vulkan, Metal or DirectX 12.
 
-## Installation
+The engine is developed and tested on Linux. Windows and macOS are expected to work through `wgpu`, but nothing checks them. There is no web or mobile build.
 
-### Clone the Repository
-
-```bash
-git clone https://github.com/vibe-engine/vibe.git
-cd vibe
-```
-
-### Build the Engine
+## Run an example
 
 ```bash
-# Build all crates
-cargo build --all
-
-# Run tests
-cargo test --all
+git clone https://github.com/100vibez/vibe-game-engine.git
+cd vibe-game-engine
+cargo run -p simple-scene
 ```
 
-### Run the Example
+The first build compiles the whole engine and takes several minutes. A window opens with a few coloured shapes on a plane.
 
-```bash
-cargo run --example endless-runner
-```
+Each directory under `examples/` is a package you can run the same way:
 
-## Creating a New Project
+| Example | Shows |
+|---|---|
+| `simple-scene` | A scene built in code |
+| `game-from-scene` | A scene loaded from a JSON file |
+| `lighting-demo`, `multi-light-demo` | Directional, point and spot lights |
+| `shadow-demo`, `csm-demo`, `contact-shadows-demo` | Shadows |
+| `material-showcase`, `normal-mapping-demo`, `emissive-demo` | Materials and textures |
+| `ibl-demo`, `skybox-demo` | Sky and sky lighting |
+| `post-processing-demo`, `fog-demo`, `ssr-demo`, `taa-demo` | Effects and anti-aliasing |
+| `all-features-demo` | Everything switched on |
+| `physics-demo` | Rigid bodies, with the physics systems added by hand |
+| `stress-test` | Many objects |
 
-### Option 1: Using vibe-engine as a Dependency
+## A scene in code
 
-Create a new Cargo project:
-
-```bash
-cargo new my-game
-cd my-game
-```
-
-Add Vibe to your `Cargo.toml`:
+Add the engine as a path dependency of your own package:
 
 ```toml
 [dependencies]
-vibe-engine = { path = "../vibe/crates/vibe-engine" }
+vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine" }
 ```
 
-### Option 2: Adding to Vibe Workspace
+Build a scene and hand it to `Game`, which opens the window and renders it:
 
-Add your game to the workspace in the root `Cargo.toml`:
-
-```toml
-[workspace]
-members = [
-    # ... existing crates
-    "games/my-game",
-]
-```
-
-## Hello Cube
-
-Create a simple application that displays a rotating cube:
-
-```rust
+```rust,no_run
 use vibe_engine::prelude::*;
 
 fn main() {
-    App::new()
-        .add_plugin(CorePlugin)
-        .add_plugin(RenderPlugin)
-        .add_startup_system(setup)
-        .add_system(Stage::Update, rotate_cube)
+    let mut scene = SceneDocument::new("My Scene");
+
+    scene
+        .spawn_camera()
+        .position(0.0, 3.0, 6.0)
+        .looking_at(Vec3::ZERO)
+        .build();
+
+    scene
+        .spawn_cube()
+        .position(0.0, 0.5, 0.0)
+        .color(Color::RED)
+        .build();
+
+    scene
+        .spawn_plane()
+        .scale(10.0, 1.0, 10.0)
+        .color(Color::GRAY)
+        .build();
+
+    Game::new()
+        .title("My Game")
+        .window_size(1280, 720)
+        .scene_document(scene)
         .run();
-}
-
-fn setup(mut commands: Commands) {
-    // Spawn a camera
-    commands.spawn((
-        Name::new("Camera"),
-        Transform::from_xyz(0.0, 2.0, 5.0).looking_at(Vec3::ZERO),
-        Camera::perspective(60.0, 0.1, 1000.0),
-    ));
-
-    // Spawn a cube
-    commands.spawn((
-        Name::new("Cube"),
-        Transform::default(),
-        Mesh::cube(),
-        Material::new([0.2, 0.6, 1.0, 1.0]),
-        RotatingCube,
-    ));
-}
-
-#[derive(Component)]
-struct RotatingCube;
-
-fn rotate_cube(time: Res<Time>, mut query: Query<&mut Transform, With<RotatingCube>>) {
-    let dt = time.delta_seconds();
-    for mut transform in &mut query {
-        transform.rotation *= Quat::from_rotation_y(dt);
-    }
 }
 ```
 
-## Understanding the Code
+`spawn_cube`, `spawn_sphere`, `spawn_plane`, `spawn_camera` and `spawn_empty` each return a builder. Position, rotation, scale, colour or material, a parent and tags can be set before `build()`, which returns the entity's id.
 
-### App Builder
+The built-in sky lights every scene, so objects are visible without a light. See [Rendering Basics](../rendering/basics.md) for lights and for the renderer's settings.
 
-```rust
-App::new()
-    .add_plugin(CorePlugin)      // ECS, time, transforms
-    .add_plugin(RenderPlugin)    // WebGPU rendering
-    .add_startup_system(setup)   // Run once at start
-    .add_system(Stage::Update, rotate_cube)  // Run every frame
+## A scene from a file
+
+A scene can be saved as JSON and loaded when the game starts, or compiled into the binary:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn main() {
+    // Read at start-up
+    Game::new().scene("assets/main.scene.json").run();
+}
+```
+
+```rust,ignore
+// Compiled in
+Game::new()
+    .scene_embedded(include_str!("../assets/main.scene.json"))
     .run();
 ```
 
-### Spawning Entities
+The file format is described in [Scene Format](../architecture/scene-format.md). If the file is missing or invalid, nothing is spawned and the engine logs the error. It tries the load again on every frame, so the error repeats ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
 
-Use `Commands` to spawn entities with components:
+## Add behaviour
 
-```rust
-commands.spawn((
-    Name::new("My Entity"),      // Debug name
-    Transform::default(),         // Position/rotation/scale
-    // ... more components
-));
-```
+Behaviour is written as systems: functions that run once per frame and ask for the data they need. A plugin registers them.
 
-### Systems
+```rust,no_run
+use vibe_engine::prelude::*;
 
-Systems are functions that process entities:
+struct SpinPlugin;
 
-```rust
-fn my_system(
-    time: Res<Time>,                          // Access resources
-    mut query: Query<&mut Transform, With<Player>>,  // Query entities
-) {
-    for mut transform in &mut query {
-        // Update each matching entity
+impl Plugin for SpinPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_system(spin_meshes);
     }
 }
-```
 
-## Adding Input
-
-Handle keyboard input:
-
-```rust
-fn player_movement(
+/// Turns every mesh while the space bar is held.
+fn spin_meshes(
     keyboard: Res<Keyboard>,
-    mut query: Query<&mut Transform, With<Player>>,
+    time: Res<Time>,
+    mut meshes: Query<&mut Transform, With<Mesh>>,
 ) {
-    for mut transform in &mut query {
-        if keyboard.pressed(KeyCode::KeyW) {
-            transform.position.z -= 0.1;
-        }
-        if keyboard.pressed(KeyCode::KeyS) {
-            transform.position.z += 0.1;
-        }
-        if keyboard.pressed(KeyCode::KeyA) {
-            transform.position.x -= 0.1;
-        }
-        if keyboard.pressed(KeyCode::KeyD) {
-            transform.position.x += 0.1;
-        }
+    if !keyboard.pressed(KeyCode::Space) {
+        return;
+    }
+    for mut transform in &mut meshes {
+        transform.rotation *= Quat::from_rotation_y(time.delta_secs());
     }
 }
-```
 
-## Loading Assets
+fn main() {
+    let mut scene = SceneDocument::new("Spin");
+    scene.spawn_camera().position(0.0, 2.0, 5.0).looking_at(Vec3::ZERO).build();
+    scene.spawn_cube().color(Color::BLUE).build();
 
-Load GLTF models:
-
-```rust
-fn setup(mut commands: Commands, mut assets: ResMut<Assets<MeshData>>) {
-    // Load a GLTF file
-    let mesh_handle = assets.load("models/character.gltf");
-
-    commands.spawn((
-        Name::new("Character"),
-        Transform::default(),
-        Mesh::from_handle(mesh_handle),
-        Material::default(),
-    ));
+    Game::new().scene_document(scene).plugin(SpinPlugin).run();
 }
 ```
 
-## Using the Editor
+`Time`, `Keyboard`, `Mouse` and `Touches` are always available as resources. `Time::delta_secs()` is the time since the previous frame. There is one schedule: every system runs once per rendered frame, and there is no fixed-timestep or start-up schedule yet ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md), [REQ-CORE-003](../requirements/core/REQ-CORE-003.md)).
 
-Launch the visual editor:
+To move around a scene while developing, add the built-in fly camera with `.plugin(FlyCameraPlugin)`: W, A, S and D move, Q and E go down and up, and Shift moves faster.
 
-```bash
-cd apps/vibe-editor
-npm install
-npm run tauri dev
-```
-
-The editor allows you to:
-- Create and edit scenes visually
-- Manage entity hierarchies
-- Modify transforms and components
-- Save/load scene files
-
-## Project Structure
-
-Recommended project layout:
-
-```
-my-game/
-├── Cargo.toml
-├── src/
-│   ├── main.rs
-│   ├── player.rs
-│   ├── enemies.rs
-│   └── ui.rs
-├── assets/
-│   ├── models/
-│   ├── textures/
-│   └── scenes/
-└── scenes/
-    └── level1.vibe
-```
-
-## Next Steps
-
-- Read the [Architecture Overview](../architecture/overview.md)
-- Learn about [ECS patterns](../architecture/ecs.md)
-- Understand the [Rendering Pipeline](../architecture/rendering.md)
-- Explore the [Scene Format](../architecture/scene-format.md)
-
-## Troubleshooting
-
-### GPU Not Detected
-
-Ensure you have up-to-date graphics drivers. WebGPU requires:
-- Windows: DirectX 12
-- macOS: Metal
-- Linux: Vulkan
-
-### Build Errors
+## Run the editor
 
 ```bash
-# Clean and rebuild
-cargo clean
-cargo build --all
+cargo run -p vibe-editor
 ```
 
-### Window Doesn't Open
+See the [editor guide](../editor/overview.md) for what it can do.
 
-Check that your GPU supports the required features:
+## Next
 
-```bash
-# On Linux, check Vulkan support
-vulkaninfo
-
-# On macOS, Metal is always available on supported hardware
-```
-
-## Getting Help
-
-- Check existing issues on GitHub
-- Read the API documentation: `cargo doc --open`
-- Review the example code in `examples/`
+- [Features](features.md): what works today
+- [Entity Component System](../architecture/ecs.md): entities, components, systems and resources
+- [Rendering](../rendering/overview.md): lights, materials, shadows and effects

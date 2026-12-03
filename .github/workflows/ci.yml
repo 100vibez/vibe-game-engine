@@ -212,6 +212,10 @@ jobs:
       - name: Validate requirements and generate the index
         run: python3 scripts/requirements_index.py
 
+      # Runs after the index is generated, because pages link to it.
+      - name: Check links between pages
+        run: python3 scripts/check_links.py
+
       - name: Install mdBook
         uses: taiki-e/install-action@v2
         with:

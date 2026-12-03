@@ -1,115 +1,55 @@
-# Vibe Game Engine - Technical Specification
+# Technical Specifications
 
-## Overview
+## Scope
 
-**Vibe** is a 3D game engine written in Rust, designed for cross-platform deployment including desktop, web browsers, and mobile devices. The engine uses a modern Entity-Component-System (ECS) architecture and targets the WebGPU graphics API.
+Vibe is a 3D game engine written in Rust, with an entity component system at its centre, a `wgpu` renderer and a native scene editor.
 
-## Design Goals
+Not in scope today: networking, skeletal animation, a scripting language, ray tracing and global illumination.
 
-- **Cross-platform**: Windows, macOS, Linux, Web (WASM), iOS, Android
-- **Modern Architecture**: ECS-based design using `bevy_ecs`
-- **WebGPU-First**: Modern GPU capabilities via `wgpu`
-- **Developer-Friendly**: Clean, ergonomic API
-- **Visual Editor**: Native scene editor with real-time preview
+## Technology
 
-## Non-Goals (Current Scope)
+| Part | Library | Version |
+|---|---|---|
+| Language | Rust | current stable |
+| Entity component system | `bevy_ecs` | 0.15 |
+| Graphics | `wgpu` | 28 |
+| Windowing | `winit` | 0.30 |
+| Math | `glam` | 0.30 |
+| Physics | `rapier3d` | 0.31 |
+| Models | `gltf` | 1.4 |
+| Images | `image` | 0.25 |
+| UI layout | `taffy` | 0.9 |
+| UI text | `glyphon` | 0.10 |
+| Serialization | `serde`, `serde_json` | 1.0 |
 
-- Networking / multiplayer
-- Global illumination / ray tracing
-- Skeletal animation
-- Scripting language integration
+Only `bevy_ecs` is used from Bevy. The app loop, the renderer and everything else are the engine's own.
 
-## Technology Stack
+## Crates
 
-| Component | Technology | Version |
-|-----------|------------|---------|
-| Language | Rust | 1.75+ |
-| Graphics | wgpu | 28 |
-| ECS | bevy_ecs | 0.15 |
-| Math | glam | 0.29 |
-| Windowing | winit | 0.30 |
-| Physics | rapier3d | 0.29 |
-| UI Layout | taffy | 0.6 |
-| Text | glyphon | git main |
-| Assets | gltf | 1.4 |
-| Images | image | 0.25 |
-| Serialization | serde | 1.0 |
-| Async | tokio | 1.x |
+| Crate | Role | Depends on |
+|---|---|---|
+| `vibe-input` | Keyboard, mouse and touch state | |
+| `vibe-core` | App loop, plugins, time, transforms, hierarchy, window | `vibe-input` |
+| `vibe-renderer` | Renderer, lights, materials, meshes | `vibe-core` |
+| `vibe-physics` | Rapier integration | `vibe-core` |
+| `vibe-scene` | Scene documents, the entity builder, spawning | `vibe-core`, `vibe-renderer` |
+| `vibe-assets` | Texture and glTF loading, asset identifiers, asset packs | |
+| `vibe-audio` | Placeholder; no audio is implemented | |
+| `vibe-ui` | Retained-mode UI framework used by the editor | |
+| `vibe-engine` | The crate games depend on: `Game`, the prelude, the link between ECS and renderer | all of the above |
+| `vibe-editor` | Scene editor (binary) | `vibe-core`, `vibe-renderer`, `vibe-input`, `vibe-scene`, `vibe-assets`, `vibe-ui` |
 
-## Crate Structure
+See the [architecture overview](../architecture/overview.md) for how they work together.
 
-```
-crates/
-├── vibe-core       # ECS, game loop, transforms, hierarchy
-├── vibe-renderer   # WebGPU rendering, PBR materials, lights
-├── vibe-physics    # Rapier integration, colliders, rigidbodies
-├── vibe-input      # Keyboard, mouse, touch, gamepad
-├── vibe-audio      # Audio playback (placeholder)
-├── vibe-assets     # Asset loading, GLTF, textures
-├── vibe-scene      # Scene serialization, spawning
-├── vibe-ui         # Native retained-mode GUI framework
-├── vibe-editor     # Visual scene editor
-└── vibe-engine     # Umbrella crate with prelude
-```
+## Platforms
 
-## Architecture
+| Platform | State |
+|---|---|
+| Linux | Developed and tested here. CI builds and runs the tests, including rendering tests on a software driver |
+| Windows, macOS | Expected to work through `wgpu` and `winit`; not built or tested by CI |
+| Web | Not supported. No part of the engine is built for WebAssembly |
+| iOS, Android | Not supported |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Game / Application                        │
-├─────────────────────────────────────────────────────────────┤
-│                     vibe-engine (umbrella)                   │
-├──────────┬──────────┬──────────┬──────────┬────────────────┤
-│ Renderer │  Physics │  Audio   │  Input   │     Assets     │
-│  (PBR)   │ (Rapier) │          │          │   (GLTF/PNG)   │
-├──────────┴──────────┴──────────┴──────────┴────────────────┤
-│                     vibe-core (ECS)                          │
-├─────────────────────────────────────────────────────────────┤
-│                   Platform (winit, wgpu)                     │
-└─────────────────────────────────────────────────────────────┘
-```
+## Performance
 
-## Detailed Documentation
-
-Architecture documentation is in the `architecture/` directory:
-
-| Document | Description |
-|----------|-------------|
-| [overview.md](architecture/overview.md) | High-level engine architecture |
-| [ecs.md](architecture/ecs.md) | Entity Component System patterns |
-| [rendering-pipeline.md](architecture/rendering-pipeline.md) | PBR rendering, lights, shadows |
-| [physics.md](architecture/physics.md) | Rapier physics integration |
-| [ui-system.md](architecture/ui-system.md) | vibe-ui framework design |
-| [scene-format.md](architecture/scene-format.md) | JSON scene specification |
-| [scene-driven-games.md](architecture/scene-driven-games.md) | High-level game API |
-
-## Performance Targets
-
-| Metric | Target |
-|--------|--------|
-| Frame Rate | 60 FPS desktop, 30 FPS minimum mobile |
-| Draw Calls | < 100 per frame (typical scene) |
-| Memory | < 200MB RAM |
-| Load Time | < 3 seconds to gameplay |
-| WASM Size | < 10MB (gzipped < 3MB) |
-
-## Platform Support
-
-### Desktop (Windows, macOS, Linux)
-- Native compilation with `cargo build --release`
-- wgpu uses Vulkan/Metal/DX12 backends
-- Full feature support
-
-### Web (WASM)
-- `cargo build --target wasm32-unknown-unknown`
-- WebGPU primary, WebGL2 fallback planned
-- Some features may be limited
-
-### Mobile (iOS, Android)
-- WebView wrapper approach (Capacitor/Tauri Mobile)
-- Touch input support
-- Performance-adjusted settings
-
----
-
-*Last Updated: January 2026*
+No performance targets are set and nothing measures frame time yet. The `stress-test` example exists for manual checks.
