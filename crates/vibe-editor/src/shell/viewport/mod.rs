@@ -13,7 +13,7 @@ mod toolbar;
 use glam::{Mat4, Vec3, Vec4Swizzles};
 
 use crate::picking::{self, Ray};
-use crate::session::EditorSession;
+use crate::session::{EditorSession, GizmoMode};
 
 use super::assets::DraggedAsset;
 use super::ViewportLink;
@@ -52,6 +52,9 @@ pub(super) fn show(
         click(ui, &response, &view, session);
     }
     drop_asset(&response, &view, session);
+    if response.hovered() && !ui.ctx().text_edit_focused() {
+        keys(ui, session);
+    }
 
     let view = View::new(rect, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
@@ -91,6 +94,30 @@ fn click(ui: &egui::Ui, response: &egui::Response, view: &View, session: &mut Ed
         (Some(entity), false) => session.set_selection(vec![entity]),
         (None, true) => {}
         (None, false) => session.set_selection(Vec::new()),
+    }
+}
+
+/// The keys of the viewport, which work while the pointer is over it and no text is being
+/// typed: Q, W, E and R choose the tool, F moves the camera to the selection and Home puts
+/// the camera back where it starts.
+fn keys(ui: &egui::Ui, session: &mut EditorSession) {
+    use egui::Key;
+    let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
+    for (key, tool) in [
+        (Key::Q, GizmoMode::Select),
+        (Key::W, GizmoMode::Translate),
+        (Key::E, GizmoMode::Rotate),
+        (Key::R, GizmoMode::Scale),
+    ] {
+        if pressed(key) {
+            session.gizmo_mode = tool;
+        }
+    }
+    if pressed(Key::F) {
+        session.focus_on_selection();
+    }
+    if pressed(Key::Home) {
+        session.camera.reset();
     }
 }
 

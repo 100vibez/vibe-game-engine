@@ -5,6 +5,7 @@
 //! device, so tests drive it with `egui_kittest`. The window that hosts it is
 //! [`crate::window`].
 
+mod actions;
 mod assets;
 mod console;
 mod console_log;
@@ -16,6 +17,7 @@ mod layout;
 mod menu;
 mod panes;
 mod saved_layout;
+mod scene_tabs;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -85,7 +87,10 @@ impl EditorShell {
 
     /// Draws the whole editor into `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.shortcuts(&ctx);
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
+        egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
         self.collect_notices();
         egui::CentralPanel::default().show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
@@ -99,8 +104,19 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
-        let ctx = ui.ctx().clone();
         self.dialogs_ui(&ctx);
+    }
+
+    /// The tabs of the open scenes: a click makes a scene the active one, and its close
+    /// button closes it, after the question about unsaved changes when it has any.
+    fn scene_tabs(&mut self, ui: &mut egui::Ui) {
+        match scene_tabs::show(ui, &self.session) {
+            Some(scene_tabs::TabAction::Activate(tab_id)) => {
+                self.session.activate_scene(tab_id);
+            }
+            Some(scene_tabs::TabAction::Close(tab_id)) => self.request_close_scene(tab_id),
+            None => {}
+        }
     }
 
     /// Puts the panes back in the default layout.

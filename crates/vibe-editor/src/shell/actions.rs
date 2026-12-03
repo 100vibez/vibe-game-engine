@@ -1,0 +1,237 @@
+//! The actions of the menu bar and the keyboard shortcuts.
+//!
+//! A menu item and its shortcut are the same [`Action`], so they are enabled by the same
+//! rule and do the same thing.
+
+use egui::{Key, KeyboardShortcut, Modifiers};
+
+use crate::session::{Notice, NoticeLevel};
+
+use super::{layout, EditorShell, Pane};
+
+/// Something the user can ask for from a menu or with a shortcut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Action {
+    NewProject,
+    OpenProject,
+    SaveProject,
+    NewScene,
+    OpenScene,
+    SaveScene,
+    SaveSceneAs,
+    CloseScene,
+    Exit,
+    Undo,
+    Redo,
+    Copy,
+    Paste,
+    Duplicate,
+    Delete,
+    SelectAll,
+    CreateEmpty,
+    /// Show the pane if it is hidden, and hide it if it is shown.
+    TogglePane(Pane),
+    ResetLayout,
+    About,
+}
+
+const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+
+/// Every shortcut and its action. A shortcut with Shift comes before the same key without
+/// it, because egui lets a shortcut match when more modifiers are held.
+const SHORTCUTS: [(Modifiers, Key, Action); 15] = [
+    (COMMAND_SHIFT, Key::S, Action::SaveSceneAs),
+    (COMMAND_SHIFT, Key::Z, Action::Redo),
+    (Modifiers::COMMAND, Key::N, Action::NewScene),
+    (Modifiers::COMMAND, Key::O, Action::OpenScene),
+    (Modifiers::COMMAND, Key::S, Action::SaveScene),
+    (Modifiers::COMMAND, Key::W, Action::CloseScene),
+    (Modifiers::COMMAND, Key::Z, Action::Undo),
+    (Modifiers::COMMAND, Key::Y, Action::Redo),
+    (Modifiers::COMMAND, Key::C, Action::Copy),
+    (Modifiers::COMMAND, Key::V, Action::Paste),
+    (Modifiers::COMMAND, Key::D, Action::Duplicate),
+    (Modifiers::COMMAND, Key::A, Action::SelectAll),
+    (Modifiers::NONE, Key::Delete, Action::Delete),
+    (Modifiers::NONE, Key::Backspace, Action::Delete),
+    (
+        Modifiers::NONE,
+        Key::Backtick,
+        Action::TogglePane(Pane::Console),
+    ),
+];
+
+impl Action {
+    /// The shortcut shown next to the action in its menu: the first one in the list.
+    pub(super) fn shortcut(self) -> Option<KeyboardShortcut> {
+        let shown = match self {
+            Action::Redo => Some((Modifiers::COMMAND, Key::Y)),
+            _ => None,
+        };
+        shown
+            .or_else(|| {
+                let mut all = SHORTCUTS.iter().filter(|(_, _, action)| *action == self);
+                all.next().map(|&(modifiers, key, _)| (modifiers, key))
+            })
+            .map(|(modifiers, key)| KeyboardShortcut::new(modifiers, key))
+    }
+
+    /// Whether the shortcut of the action also works while the user types in a text field.
+    /// The others would take keys that the text field needs.
+    fn works_while_typing(self) -> bool {
+        matches!(
+            self,
+            Action::NewScene
+                | Action::OpenScene
+                | Action::SaveScene
+                | Action::SaveSceneAs
+                | Action::CloseScene
+        )
+    }
+}
+
+impl EditorShell {
+    /// Whether `action` can be carried out now. A menu item that cannot is shown disabled,
+    /// and its shortcut does nothing.
+    pub(super) fn is_enabled(&self, action: Action) -> bool {
+        let session = &self.session;
+        let has_scene = session.active_document().is_some();
+        let has_selection = !session.selection().is_empty();
+        // Play mode belongs to the scene it started in, so the active scene stays.
+        let editing = session.play_state().is_editing();
+        match action {
+            Action::NewProject | Action::OpenProject | Action::NewScene | Action::OpenScene => {
+                editing
+            }
+            Action::SaveProject => session.project.is_some(),
+            Action::SaveScene | Action::SaveSceneAs | Action::SelectAll | Action::CreateEmpty => {
+                has_scene
+            }
+            Action::CloseScene => has_scene && editing,
+            Action::Undo => session.can_undo(),
+            Action::Redo => session.can_redo(),
+            Action::Copy | Action::Duplicate | Action::Delete => has_selection,
+            Action::Paste => has_scene && !session.clipboard().is_empty(),
+            Action::Exit | Action::TogglePane(_) | Action::ResetLayout | Action::About => true,
+        }
+    }
+
+    /// Carries out `action` if it is enabled.
+    pub(super) fn perform(&mut self, ctx: &egui::Context, action: Action) {
+        if !self.is_enabled(action) {
+            return;
+        }
+        match action {
+            Action::NewProject => self.show_create_project(),
+            Action::OpenProject => self.show_project_browser(),
+            Action::SaveProject => {
+                self.session.save_project();
+            }
+            Action::NewScene => self.session.new_scene(),
+            Action::OpenScene => self.open_scene_file(),
+            Action::SaveScene => self.save_active_scene(),
+            Action::SaveSceneAs => self.save_active_scene_as(),
+            Action::CloseScene => self.close_active_scene(),
+            Action::Exit => self.request_exit(),
+            _ => self.perform_edit(ctx, action),
+        }
+    }
+
+    /// The actions of the Edit, Entity, Window and Help menus.
+    fn perform_edit(&mut self, ctx: &egui::Context, action: Action) {
+        match action {
+            Action::Undo => {
+                self.session.undo();
+            }
+            Action::Redo => {
+                self.session.redo();
+            }
+            Action::Copy => self.copy_entities(ctx),
+            Action::Paste => {
+                self.session.paste();
+            }
+            Action::Duplicate => {
+                self.session.duplicate_selected();
+            }
+            Action::Delete => {
+                self.session.delete_selected();
+            }
+            Action::SelectAll => {
+                self.session.select_all();
+            }
+            Action::CreateEmpty => {
+                self.session.create_entity("Empty");
+            }
+            Action::TogglePane(pane) => layout::toggle_pane(&mut self.tree, pane),
+            Action::ResetLayout => self.reset_layout(),
+            Action::About => self.about(),
+            _ => {}
+        }
+    }
+
+    /// Copies the selected entities, and puts their names on the system clipboard: the
+    /// window passes on a Paste only when the system clipboard holds something.
+    fn copy_entities(&mut self, ctx: &egui::Context) {
+        if self.session.copy_selected() == 0 {
+            return;
+        }
+        let names: Vec<&str> = self
+            .session
+            .clipboard()
+            .iter()
+            .map(|entity| entity.name.as_str())
+            .collect();
+        ctx.copy_text(names.join("\n"));
+    }
+
+    /// Help > About: writes the name and the version of the editor to the Console and
+    /// shows the Console.
+    fn about(&mut self) {
+        let message = format!("Vibe Editor {}", env!("CARGO_PKG_VERSION"));
+        let level = NoticeLevel::Info;
+        self.console.extend([Notice { level, message }]);
+        if !layout::is_pane_shown(&self.tree, Pane::Console) {
+            layout::toggle_pane(&mut self.tree, Pane::Console);
+        }
+    }
+
+    fn close_active_scene(&mut self) {
+        let active = self.session.scenes.active_scene();
+        if let Some(tab_id) = active.map(crate::scene::OpenScene::tab_id) {
+            self.request_close_scene(tab_id);
+        }
+    }
+
+    /// Carries out the actions whose shortcut was pressed in this frame.
+    ///
+    /// No shortcut works while a dialog is open. While the user types in a text field, only
+    /// the shortcuts of the scene file actions work. Copy and Paste also arrive as the
+    /// clipboard events that the window makes of Ctrl+C and Ctrl+V.
+    pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.dialogs.is_open() {
+            return;
+        }
+        let typing = ctx.text_edit_focused();
+        let mut pressed = Vec::new();
+        ctx.input_mut(|input| {
+            for (modifiers, key, action) in SHORTCUTS {
+                if typing && !action.works_while_typing() {
+                    continue;
+                }
+                if input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)) {
+                    pressed.push(action);
+                }
+            }
+            if !typing {
+                pressed.extend(input.events.iter().filter_map(|event| match event {
+                    egui::Event::Copy => Some(Action::Copy),
+                    egui::Event::Paste(_) => Some(Action::Paste),
+                    _ => None,
+                }));
+            }
+        });
+        for action in pressed {
+            self.perform(ctx, action);
+        }
+    }
+}

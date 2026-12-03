@@ -22,6 +22,15 @@ pub enum Pane {
 }
 
 impl Pane {
+    /// Every pane, in the order of the Window menu.
+    pub const ALL: [Pane; 5] = [
+        Pane::Hierarchy,
+        Pane::Viewport,
+        Pane::Inspector,
+        Pane::Assets,
+        Pane::Console,
+    ];
+
     /// The title shown on the pane's tab.
     #[must_use]
     pub fn title(self) -> &'static str {
@@ -55,6 +64,25 @@ pub(super) fn default_tree() -> Tree<Pane> {
         &[(hierarchy, 0.2), (centre, 0.6), (inspector, 0.2)],
     );
     Tree::new(tree_id(), root, tiles)
+}
+
+/// Whether `pane` is shown: it is in the layout and not hidden.
+pub(super) fn is_pane_shown(tree: &Tree<Pane>, pane: Pane) -> bool {
+    let tile = tree.tiles.find_pane(&pane);
+    tile.is_some_and(|tile| tree.is_visible(tile))
+}
+
+/// Hides `pane` if it is shown. Otherwise shows it and, in a group of tabs, brings it to
+/// the front.
+pub(super) fn toggle_pane(tree: &mut Tree<Pane>, pane: Pane) {
+    let Some(tile) = tree.tiles.find_pane(&pane) else {
+        return;
+    };
+    let show = !tree.is_visible(tile);
+    tree.set_visible(tile, show);
+    if show {
+        tree.make_active(|id, _| id == tile);
+    }
 }
 
 /// The id of the tree of panes, the same for the default and a restored layout.

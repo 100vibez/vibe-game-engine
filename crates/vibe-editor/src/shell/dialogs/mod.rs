@@ -51,6 +51,15 @@ enum Pending {
     CreateProject { location: PathBuf, name: String },
     /// Close the editor.
     Exit,
+    /// Close the scene with this tab id. Only that scene is asked about.
+    CloseScene(u64),
+}
+
+impl DialogsState {
+    /// Whether a dialog is shown.
+    pub(super) fn is_open(&self) -> bool {
+        self.browser.is_some() || self.create.is_some() || self.confirm.is_some()
+    }
 }
 
 impl EditorShell {
@@ -108,6 +117,12 @@ impl EditorShell {
     /// no scene has unsaved changes, and otherwise once the user has answered for each.
     pub fn request_exit(&mut self) {
         self.request(Pending::Exit);
+    }
+
+    /// Closes the open scene `tab_id`, at once when it has no unsaved changes, and
+    /// otherwise once the user has answered the question about them.
+    pub fn request_close_scene(&mut self, tab_id: u64) {
+        self.request(Pending::CloseScene(tab_id));
     }
 
     /// Draws the open dialog, if any, and carries out what the user chose in it.
@@ -171,10 +186,13 @@ impl EditorShell {
         }
     }
 
-    /// Runs `action` at once when no scene has unsaved changes, and otherwise asks about
-    /// each such scene first.
+    /// Runs `action` at once when no scene that it closes has unsaved changes, and otherwise
+    /// asks about each such scene first.
     fn request(&mut self, action: Pending) {
-        let scenes: VecDeque<_> = self.session.unsaved_scenes().into();
+        let mut scenes: VecDeque<_> = self.session.unsaved_scenes().into();
+        if let Pending::CloseScene(tab_id) = action {
+            scenes.retain(|scene| scene.tab_id == tab_id);
+        }
         if scenes.is_empty() {
             self.dialogs.confirm = None;
             self.run(action);
@@ -253,6 +271,9 @@ impl EditorShell {
     fn run(&mut self, action: Pending) {
         match action {
             Pending::Exit => self.exit_requested = true,
+            Pending::CloseScene(tab_id) => {
+                self.session.close_scene(tab_id);
+            }
             Pending::OpenProject(path) => match self.session.switch_project(&path) {
                 Ok(()) => self.close_project_dialogs(),
                 Err(e) => {
