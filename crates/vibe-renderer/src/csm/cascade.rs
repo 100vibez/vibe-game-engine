@@ -1,6 +1,6 @@
 //! Cascade split calculation and light matrix computation for CSM.
 
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{Mat4, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
@@ -239,86 +239,64 @@ impl CascadeSplits {
         camera_far: f32,
         light_dir: Vec3,
     ) {
-        let camera_inv_view_proj = (camera_proj * camera_view).inverse();
+        let inv_view = camera_view.inverse();
+        let inv_proj = camera_proj.inverse();
+
+        // A light that points straight up or down needs another up vector.
+        let up = if light_dir.y.abs() > 0.99 {
+            Vec3::Z
+        } else {
+            Vec3::Y
+        };
+        let light_view = Mat4::look_to_rh(Vec3::ZERO, -light_dir, up);
 
         for i in 0..self.config.cascade_count as usize {
             let cascade = &mut self.cascades[i];
             let near = cascade.near;
             let far = cascade.far;
 
-            // Get frustum corners for this cascade in world space
-            let corners = Self::get_frustum_corners_world(
-                camera_inv_view_proj,
-                camera_near,
-                camera_far,
-                near,
-                far,
-            );
+            // A sphere around the corners of this part of the view. It is measured
+            // in view space, where the corners do not depend on the camera's place,
+            // so its size is exactly the same in every frame.
+            let corners = Self::get_frustum_corners(inv_proj, camera_near, camera_far, near, far);
+            let view_center = corners.iter().sum::<Vec3>() / 8.0;
+            let radius = corners
+                .iter()
+                .map(|corner| corner.distance(view_center))
+                .fold(0.0, f32::max);
+            let center = inv_view.transform_point3(view_center);
 
-            // Calculate cascade center
-            let center = corners.iter().fold(Vec3::ZERO, |acc, &c| acc + c) / 8.0;
+            // Leave a border for the edge filter and the offset along normals.
+            let resolution = self.config.cascade_resolution as f32;
+            let half_size = radius * (1.0 + 16.0 / resolution);
+            let texel_size = 2.0 * half_size / resolution;
 
-            // Create light view matrix looking at cascade center. A light that
-            // points straight up or down needs another up vector.
-            let up = if light_dir.y.abs() > 0.99 {
-                Vec3::Z
-            } else {
-                Vec3::Y
-            };
-            let light_view = Mat4::look_at_rh(center + light_dir * 100.0, center, up);
+            // Move the map in whole texels, in a light space that is fixed in the
+            // world. Every texel then covers the same spot from frame to frame,
+            // which keeps shadow edges from crawling while the camera moves.
+            let light_center = light_view.transform_point3(center);
+            let x = (light_center.x / texel_size).round() * texel_size;
+            let y = (light_center.y / texel_size).round() * texel_size;
 
-            // Transform corners to light space and find bounding box
-            let mut min_bounds = Vec3::splat(f32::MAX);
-            let mut max_bounds = Vec3::splat(f32::MIN);
-
-            for corner in &corners {
-                let light_space = light_view.transform_point3(*corner);
-                min_bounds = min_bounds.min(light_space);
-                max_bounds = max_bounds.max(light_space);
-            }
-
-            // Add some padding to prevent edge artifacts
-            let padding = (max_bounds - min_bounds) * 0.1;
-            min_bounds -= padding;
-            max_bounds += padding;
-
-            // Stabilize the projection by snapping to the shadow texel grid.
-            // This reduces shimmering when the camera moves.
-            let extent = max_bounds - min_bounds;
-            let texel_size = Vec2::new(
-                extent.x / self.config.cascade_resolution as f32,
-                extent.y / self.config.cascade_resolution as f32,
-            );
-            let center = (min_bounds + max_bounds) * 0.5;
-            let snapped_center = Vec3::new(
-                (center.x / texel_size.x).round() * texel_size.x,
-                (center.y / texel_size.y).round() * texel_size.y,
-                center.z,
-            );
-            let snap_offset = snapped_center - center;
-            min_bounds += snap_offset;
-            max_bounds += snap_offset;
-
-            // Create orthographic projection that fits the bounding box
-            // Note: Z is flipped for depth buffer (near = max_z, far = min_z)
+            // Extend towards the light and away from it to catch shadow casters.
             let light_proj = Mat4::orthographic_rh(
-                min_bounds.x,
-                max_bounds.x,
-                min_bounds.y,
-                max_bounds.y,
-                -max_bounds.z - 100.0, // Extend behind to catch shadow casters
-                -min_bounds.z + 100.0,
+                x - half_size,
+                x + half_size,
+                y - half_size,
+                y + half_size,
+                -light_center.z - radius - 100.0,
+                -light_center.z + radius + 100.0,
             );
 
             // glam's projection already uses WebGPU's 0..1 depth range.
             cascade.view_proj = light_proj * light_view;
-            cascade.world_texel_size = texel_size.max_element();
+            cascade.world_texel_size = texel_size;
         }
     }
 
-    /// Gets the 8 frustum corners in world space for a given near/far range.
-    fn get_frustum_corners_world(
-        inv_view_proj: Mat4,
+    /// Gets the 8 frustum corners in view space for a given near/far range.
+    fn get_frustum_corners(
+        inv_proj: Mat4,
         camera_near: f32,
         camera_far: f32,
         cascade_near: f32,
@@ -343,10 +321,10 @@ impl CascadeSplits {
         let mut far_corners = [Vec3::ZERO; 4];
 
         for i in 0..4 {
-            let near_world = inv_view_proj * ndc_near[i];
-            let far_world = inv_view_proj * ndc_far[i];
-            near_corners[i] = near_world.truncate() / near_world.w;
-            far_corners[i] = far_world.truncate() / far_world.w;
+            let near_view = inv_proj * ndc_near[i];
+            let far_view = inv_proj * ndc_far[i];
+            near_corners[i] = near_view.truncate() / near_view.w;
+            far_corners[i] = far_view.truncate() / far_view.w;
         }
 
         let range = (camera_far - camera_near).max(0.0001);
@@ -448,6 +426,45 @@ mod tests {
 
         for cascade in &splits.cascades[..4] {
             assert!((cascade.atlas_scale - 0.5).abs() < 0.001);
+        }
+    }
+
+    /// Where a world point falls on a cascade's shadow map, in texels, and the
+    /// size of a texel in the world.
+    fn texel_position(eye: Vec3, yaw: f32, cascade: usize, point: Vec3) -> (glam::Vec2, f32) {
+        let config = CsmConfig::high();
+        let (near, far) = (0.1, 1000.0);
+        let mut splits = CascadeSplits::calculate(&config, near, far);
+        let rotation = glam::Quat::from_rotation_y(yaw);
+        let view = Mat4::from_rotation_translation(rotation, eye).inverse();
+        let proj = Mat4::perspective_rh(1.0, 16.0 / 9.0, near, far);
+        let light = Vec3::new(0.5, 1.0, 0.3).normalize();
+        splits.calculate_light_matrices(view, proj, near, far, light);
+        let cascade = &splits.cascades[cascade];
+        let ndc = cascade.view_proj.project_point3(point);
+        let texels = (ndc.truncate() * 0.5 + 0.5) * config.cascade_resolution as f32;
+        (texels, cascade.world_texel_size)
+    }
+
+    // REQ-RND-006
+    #[test]
+    fn shadow_texels_stay_fixed_in_the_world() {
+        // If a point keeps its place inside a texel, shadow edges do not crawl
+        // while the camera moves or turns.
+        let point = Vec3::new(1.0, 0.0, -3.0);
+        for cascade in 0..3 {
+            let (reference, size) = texel_position(Vec3::Y * 2.0, 0.0, cascade, point);
+            for step in 1..20 {
+                let eye = Vec3::new(0.013 * step as f32, 2.0, 0.007 * step as f32);
+                let (moved, moved_size) = texel_position(eye, 0.01 * step as f32, cascade, point);
+                let shift = moved - reference;
+                let error = (shift - shift.round()).abs().max_element();
+                assert!(
+                    error < 0.05,
+                    "cascade {cascade}, step {step}: {error} texels"
+                );
+                assert_eq!(size, moved_size, "cascade {cascade} changed its size");
+            }
         }
     }
 }

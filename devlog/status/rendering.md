@@ -35,7 +35,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
 | Alpha cutoff | | `materials::alpha_cutoff_cuts_holes` |
 | Transparency | Sorted by object centre | `materials::transparent_material_…` |
-| Directional shadows | 1 to 4 cascades, one light | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
+| Directional shadows | 1 to 4 cascades, one light. Edges stay still while the camera moves (unit test in `csm/cascade.rs`) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
 | Point and spot light shadows | 24 shared shadow maps | `shadows::point_light*`, `shadows::spot_lights_cast_shadows` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Dims indirect light only | `post_processing::ssao_…` |
@@ -56,7 +56,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - The depth, HiZ and shadow debug views are upside down. The overdraw view does not count hidden surfaces. The test only checks that each view shows something.
 - Medium rough surfaces reflect a sky that is slightly too blurry, because the shader assumes one mip level too many (#39).
-- Directional shadow edges can shimmer while the camera moves (#41).
 - TAA does not know how objects moved, so moving ones can leave a trail (#46).
 - Materials with an alpha cutoff cast solid shadows.
 

@@ -593,7 +593,8 @@ impl Node for ShadowPass {
                         resources.camera_near,
                         resources.camera_far,
                         resources.camera_view,
-                        resources.camera_projection,
+                        // Without the TAA jitter, which would move the maps
+                        resources.camera_projection_unjittered,
                         light_dir,
                     );
                 } else if let Some(buffer) = self.csm_uniform_buffer.as_ref() {

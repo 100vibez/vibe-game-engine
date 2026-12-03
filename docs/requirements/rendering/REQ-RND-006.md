@@ -5,7 +5,7 @@
 | ID | REQ-RND-006 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #41, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-renderer` |
 
@@ -15,7 +15,7 @@ The edge of a directional shadow on static geometry SHALL stay in the same place
 
 ## Rationale
 
-The shadow map of each cascade is fitted to the view in a light space that is centred again in every frame. The step that should align it to whole texels therefore has no effect, and shadow edges crawl when the camera moves (`CascadeSplits::calculate_light_matrices` in `crates/vibe-renderer/src/csm/cascade.rs`).
+Before this was implemented, the shadow map of each cascade was fitted to the view in a light space that was centred again in every frame. The step that should align it to whole texels had no effect, and shadow edges crawled when the camera moved.
 
 ## Acceptance criteria
 
@@ -26,7 +26,11 @@ The shadow map of each cascade is fitted to the view in a light space that is ce
 
 ## Verification
 
-A unit test on the cascade matrices for criteria 1 and 2, an inspection for criterion 3, and the `shadows` rendering feature tests for criterion 4.
+| Criterion | Test |
+|---|---|
+| 1, 2 | `shadow_texels_stay_fixed_in_the_world` in `crates/vibe-renderer/src/csm/cascade.rs` |
+| 3 | Inspection: `ShadowPass::run` passes `camera_projection_unjittered` to `update_cascades` |
+| 4 | The `shadows` tests in `crates/vibe-engine/tests/render_features/shadows.rs` |
 
 ## Notes
 
