@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/scene_tabs.rs`, named `re
 
 ## Notes
 
-Play mode keeps a copy of the scene it started in and puts it back into the active scene at Stop, so the active scene must not change meanwhile. A scene opened in play mode by a double click in the Assets pane or by a drop on the viewport is not covered here. Closing a scene is REQ-EDITOR-039.
+Play mode keeps a copy of the scene it started in and puts it back into the active scene at Stop, so the active scene must not change meanwhile. The other ways to change the scene in play mode are refused by REQ-EDITOR-044. Closing a scene is REQ-EDITOR-039.

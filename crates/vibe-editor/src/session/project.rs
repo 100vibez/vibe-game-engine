@@ -20,8 +20,10 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns the error of [`ProjectState::load`]; the session is unchanged then.
+    /// Returns [`ProjectError::InPlayMode`] in play mode, or the error of
+    /// [`ProjectState::load`]; the session is unchanged then.
     pub fn open_project(&mut self, path: &Path) -> Result<(), ProjectError> {
+        self.editing_for_project()?;
         log::info!("Opening project at: {}", path.display());
         let project = ProjectState::load(path)?;
         self.adopt_project(project, path);
@@ -37,9 +39,11 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns the error of [`ProjectState::load`], also reported as a notice; the open
-    /// scenes and the open project are unchanged then.
+    /// Returns [`ProjectError::InPlayMode`] in play mode, or the error of
+    /// [`ProjectState::load`]. Either is also reported as a notice; the open scenes and the
+    /// open project are unchanged then.
     pub fn switch_project(&mut self, path: &Path) -> Result<(), ProjectError> {
+        self.editing_for_project()?;
         log::info!("Switching to project at: {}", path.display());
         let project = ProjectState::load(path).inspect_err(|e| {
             self.notify(NoticeLevel::Error, format!("Failed to open project: {e}"));
@@ -55,11 +59,13 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::InvalidPath`] with the reason of
+    /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::InvalidPath`] with
+    /// the reason of
     /// [`EditorSession::new_project_folder`] when the name or the location cannot be used,
     /// or the error of [`ProjectState::create`]. Either is also reported as a notice, and the
     /// session is unchanged then.
     pub fn create_project(&mut self, location: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+        self.editing_for_project()?;
         let result = Self::new_project_folder(location, name)
             .map_err(ProjectError::InvalidPath)
             .and_then(|root| ProjectState::create(&root, name.trim()).map(|p| (root, p)));
@@ -72,6 +78,16 @@ impl EditorSession {
         );
         self.replace_scenes_with(project, &root);
         Ok(root)
+    }
+
+    /// Refuses to open or create a project in play mode, with a notice.
+    fn editing_for_project(&mut self) -> Result<(), ProjectError> {
+        if self.play_state.is_editing() {
+            return Ok(());
+        }
+        let error = ProjectError::InPlayMode;
+        self.notify(NoticeLevel::Warn, error.to_string());
+        Err(error)
     }
 
     /// The folder in which a project named `name` is created inside `location`.
