@@ -201,6 +201,23 @@ jobs:
       - name: cargo doc (deny warnings)
         run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
+  requirements:
+    name: Requirements and book
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check requirement files and generated index
+        run: python3 scripts/requirements_index.py --check
+
+      - name: Install mdBook
+        uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook
+
+      - name: Build the book
+        run: mdbook build docs
+
   security:
     name: Security (audit + deny)
     needs: changes
