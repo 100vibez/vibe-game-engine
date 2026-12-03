@@ -42,7 +42,8 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Double-sided surfaces from model files (REQ-RND-012).
 - [ ] Shadows with holes for materials with an alpha cutoff.
 - [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016).
-- [ ] Cheaper ambient occlusion (REQ-RND-017) and shadow maps that are kept (REQ-RND-018). Moved forward from later steps, see issue #100.
+- [x] Cheaper ambient occlusion (REQ-RND-017).
+- [ ] Shadow maps that are kept (REQ-RND-018). Moved forward from later steps, see issue #100.
 
 ## Step 3: Render scene
 

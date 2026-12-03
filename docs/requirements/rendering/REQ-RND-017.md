@@ -5,7 +5,7 @@
 | ID | REQ-RND-017 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Measurements in issue #100 |
 | Crates | `vibe-renderer` |
 
@@ -15,7 +15,7 @@ At its default quality, screen-space ambient occlusion SHALL take at most 1.2 ms
 
 ## Rationale
 
-The pass takes about 4.3 ms, a fifth of the frame. It looks at 32 samples for every pixel of the picture, and then blurs the full picture four times (`render` and `apply_blur` in `crates/vibe-renderer/src/ssao.rs`). Ambient occlusion is soft, so it does not need the full resolution. With half the resolution, 16 samples and half of the blurring, a scratch test took 0.9 ms. That test did not look at the picture.
+Before this was implemented, the pass took about 4.3 ms, a fifth of the frame. It looked at 32 samples for every pixel of the picture, and then blurred the full picture four times. Ambient occlusion is soft, so it does not need the full resolution.
 
 ## Acceptance criteria
 
@@ -28,7 +28,16 @@ The pass takes about 4.3 ms, a fifth of the frame. It looks at 32 samples for ev
 
 ## Verification
 
-Criterion 1 by measuring on an Apple M5, with the method of issue #100 until REQ-RND-014 is there. Criterion 2 by the existing test `ssao_darkens_corners_but_not_open_floor`. Criteria 3 to 5 by rendering feature tests. Criterion 6 by measuring and by a unit test on the settings.
+Picture tests are in `crates/vibe-engine/tests/render_features/ambient_occlusion.rs`.
+
+| Criterion | Test |
+|---|---|
+| 1 | Measured on an Apple M5 on 2026-12-03: 0.96 ms, including about 0.2 ms for measuring the pass on its own |
+| 2 | `ssao_darkens_corners_but_not_open_floor` in `render_features/post_processing.rs` |
+| 3 | `occlusion_does_not_spread_over_edges` and `a_surface_keeps_its_occlusion_next_to_an_object_in_front_of_it` |
+| 4 | `occlusion_has_no_visible_pattern` |
+| 5 | `occlusion_works_at_any_size` |
+| 6 | `test_ssao_settings_presets` in `crates/vibe-renderer/src/ssao/tests.rs` for the samples. Measured on an Apple M5 at 1920×1080: `Low`, `Medium` and `High` add 0.7, 0.8 and 1.3 ms to a frame, and 1.1, 3.0 and 7.0 ms before |
 
 ## Notes
 
