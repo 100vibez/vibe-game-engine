@@ -20,6 +20,7 @@ if ! command -v mdbook >/dev/null; then
 fi
 
 python3 scripts/requirements_index.py
+python3 scripts/check_links.py
 
 case "${1:-serve}" in
   serve) mdbook serve docs --open ;;

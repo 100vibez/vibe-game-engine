@@ -1,139 +1,50 @@
-# API Reference
+# API Documentation
 
-This directory contains API documentation for the Vibe game engine.
-
-## Generating Documentation
-
-The primary API documentation is generated from Rust doc comments using `cargo doc`:
+The API reference is generated from the doc comments in the source with `rustdoc`. It is not published; build it locally:
 
 ```bash
-# Generate and open documentation
 cargo doc --no-deps --open
-
-# Generate for all crates including dependencies
-cargo doc --open
-
-# Generate documentation with private items
-cargo doc --no-deps --document-private-items
 ```
 
-## Crate Documentation
+This builds the documentation of every crate in the workspace and opens it in the browser. The output is in `target/doc`.
 
-Each crate provides detailed API documentation:
+## Crates
 
-| Crate | Description |
-|-------|-------------|
-| [vibe-core](../../crates/vibe-core/README.md) | Core ECS, transforms, time |
-| [vibe-renderer](../../crates/vibe-renderer/README.md) | WebGPU rendering |
-| [vibe-input](../../crates/vibe-input/README.md) | Input handling |
-| [vibe-physics](../../crates/vibe-physics/README.md) | Physics (planned) |
-| [vibe-audio](../../crates/vibe-audio/README.md) | Audio (planned) |
-| [vibe-assets](../../crates/vibe-assets/README.md) | Asset loading |
-| [vibe-scene](../../crates/vibe-scene/README.md) | Scene serialization |
-| [vibe-engine](../../crates/vibe-engine/README.md) | Umbrella crate |
+Games depend on `vibe-engine`, which re-exports the others.
 
-## Key Types
+| Crate | Contents | Re-exported as |
+|---|---|---|
+| `vibe-engine` | The `Game` builder, the connection between the ECS and the renderer, the fly camera, the prelude | |
+| `vibe-core` | `App`, plugins, `Time`, transforms and hierarchy, the window | `vibe_engine::core` |
+| `vibe-renderer` | Renderer, lights, materials, meshes, render settings | `vibe_engine::renderer` |
+| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, input actions | `vibe_engine::input` |
+| `vibe-physics` | Rigid body and collider components, the Rapier world | `vibe_engine::physics` |
+| `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
+| `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
+| `vibe-audio` | A placeholder; no audio is implemented | `vibe_engine::audio` |
+| `vibe-ui` | The UI framework used by the editor | not re-exported |
+| `vibe-editor` | The scene editor, a binary | not re-exported |
 
-### Core Types
+## The prelude
 
-```rust
-// Application
-App, Plugin, Stage
-
-// ECS
-Entity, Component, Resource
-Query, Commands, Res, ResMut
-
-// Transforms
-Transform, GlobalTransform
-Parent, Children
-
-// Time
-Time
+```rust,ignore
+use vibe_engine::prelude::*;
 ```
 
-### Renderer Types
+brings in what most games need:
 
-```rust
-// Rendering
-Camera, Projection
-Mesh, MeshData, GpuMesh
-Material, Vertex
-RenderContext, RenderPlugin
-```
+| Group | Items |
+|---|---|
+| Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Color` |
+| App | `App`, `Plugin`, `Game`, `Time`, `WindowConfig`, `DefaultPlugins` |
+| Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
+| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderPipelineConfig`, `FlyCameraPlugin` |
+| Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
+| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions` |
+| Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `PhysicsConfig`, `PhysicsPlugin` |
+| Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
+| ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `With`, `Without` |
 
-### Input Types
+The ECS items are a subset of `bevy_ecs`. The whole of `bevy_ecs::prelude` is available as `vibe_engine::advanced::ecs`, together with lower-level types such as `RenderContext` and `PhysicsWorld` in `vibe_engine::advanced`.
 
-```rust
-// Input
-Keyboard, Mouse, Touches
-KeyCode, MouseButton
-InputActions, TouchPhase
-```
-
-### Asset Types
-
-```rust
-// Assets
-Handle<T>, Assets<T>
-AssetId, LoadState
-AssetPath, AssetMeta
-Texture, GltfScene
-```
-
-### Scene Types
-
-```rust
-// Scene
-SceneDocument, EntityData
-ComponentData, SceneSpawner
-EntityIdMap, SceneError
-```
-
-## Documentation Standards
-
-All public items should have:
-
-1. **Summary** - One-line description
-2. **Details** - Extended explanation if needed
-3. **Examples** - Code showing usage
-4. **Panics** - Document panic conditions
-5. **Errors** - Document error conditions
-
-Example:
-
-```rust
-/// Spawns a new entity with the given components.
-///
-/// Creates an entity in the ECS world and attaches all provided
-/// components to it.
-///
-/// # Arguments
-///
-/// * `components` - Tuple of components to attach
-///
-/// # Returns
-///
-/// The `Entity` ID of the spawned entity.
-///
-/// # Example
-///
-/// ```
-/// let entity = commands.spawn((
-///     Transform::default(),
-///     Name::new("Player"),
-/// )).id();
-/// ```
-pub fn spawn<T: Bundle>(&mut self, components: T) -> EntityCommands {
-    // ...
-}
-```
-
-## Online Documentation
-
-When published to crates.io, documentation will be available at:
-
-- https://docs.rs/vibe-engine
-- https://docs.rs/vibe-core
-- https://docs.rs/vibe-renderer
-- etc.
+Many examples in the doc comments are marked `ignore` and are not compiled, so some of them are out of date. The examples under `examples/` are compiled by CI and are the reliable reference.

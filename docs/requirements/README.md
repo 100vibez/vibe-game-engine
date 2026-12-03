@@ -118,6 +118,9 @@ The book is published at <https://100vibez.github.io/vibe-game-engine/> from eve
 
 Pages of the book outside this section are listed by hand in `docs/SUMMARY.in.md`.
 
+Both commands, and CI, also run `scripts/check_links.py`, which fails when a relative link in
+any page points at a file that does not exist or that is outside `docs/`.
+
 ## Traceability
 
 - A pull request that implements a requirement names its identifier in the description.
