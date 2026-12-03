@@ -2,7 +2,7 @@ name: Issue Labels
 
 on:
   issues:
-    types: [closed]
+    types: [closed, labeled]
 
 permissions:
   issues: write
@@ -10,6 +10,7 @@ permissions:
 jobs:
   clear-status:
     name: Clear status labels
+    if: github.event.action == 'closed'
     runs-on: ubuntu-latest
     steps:
       # A closed issue carries no status label, so a search for
@@ -26,3 +27,19 @@ jobs:
               *",$label,"*) gh issue edit "$ISSUE" --repo "$REPO" --remove-label "$label" ;;
             esac
           done
+
+  assign-on-claim:
+    name: Assign on claim
+    # Quoted: the label name contains ": ", which YAML would read as a mapping.
+    if: "github.event.action == 'labeled' && github.event.label.name == 'status: in-progress'"
+    runs-on: ubuntu-latest
+    steps:
+      # Claiming an issue assigns it to whoever added the label, so the
+      # assignee is never forgotten.
+      - name: Assign the user who claimed the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          ACTOR: ${{ github.actor }}
+        run: gh issue edit "$ISSUE" --repo "$REPO" --add-assignee "$ACTOR"
