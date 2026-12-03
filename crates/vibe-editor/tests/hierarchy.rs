@@ -2,7 +2,7 @@
 //!
 //! Rows are found by the entity's name, as a user reads them.
 
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::{AccessKitNode, NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -253,17 +253,19 @@ fn req_editor_007_a_click_under_the_rows_clears_the_selection() {
 
 // --- REQ-EDITOR-008: renaming -------------------------------------------------------------
 
+/// Whether `node` is the rename field: any text field but the Inspector's "Name" field.
+fn is_rename_field(node: &AccessKitNode<'_>) -> bool {
+    node.role() == egui::accesskit::Role::TextInput && node.label().as_deref() != Some("Name")
+}
+
 /// Opens the rename field of `name` from the context menu and replaces its text.
 fn rename_to(harness: &mut Shell, name: &str, text: &str) {
     right_click(harness, name);
     click(harness, "Rename");
-    let field = harness.get_by_role(egui::accesskit::Role::TextInput);
-    field.focus();
+    harness.get_by(is_rename_field).focus();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.run();
-    harness
-        .get_by_role(egui::accesskit::Role::TextInput)
-        .type_text(text);
+    harness.get_by(is_rename_field).type_text(text);
     harness.run();
 }
 
@@ -278,9 +280,7 @@ fn req_editor_008_enter_commits_a_rename_that_can_be_undone() {
 
     assert_eq!(names(&harness), ["Cube", "Wheel", "Planet", "Light"]);
     harness.get_by_label("Planet");
-    assert!(harness
-        .query_by_role(egui::accesskit::Role::TextInput)
-        .is_none());
+    assert!(harness.query_by(is_rename_field).is_none());
 
     harness.state_mut().session.undo();
     harness.run();
@@ -335,7 +335,7 @@ fn req_editor_008_a_double_click_starts_a_rename() {
     harness.get_by_label("Light").click();
     harness.run();
 
-    harness.get_by_role(egui::accesskit::Role::TextInput);
+    harness.get_by(is_rename_field);
 }
 
 // --- REQ-EDITOR-009: moving under another parent --------------------------------------------

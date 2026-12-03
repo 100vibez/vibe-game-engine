@@ -8,7 +8,8 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell};
 
-const INSPECTOR_PLACEHOLDER: &str = "The inspector is ported by issue #69.";
+/// What the Inspector says when nothing is selected (REQ-EDITOR-011).
+const INSPECTOR_EMPTY: &str = "Nothing is selected";
 /// What the Assets pane shows while no project is open, as in these tests.
 const ASSETS_WITHOUT_PROJECT: &str = "No project is open";
 
@@ -59,7 +60,7 @@ fn req_editor_002_default_layout_shows_every_pane() {
     for menu in ["File", "Edit", "Entity", "Window"] {
         harness.get_by_label(menu);
     }
-    harness.get_by_label(INSPECTOR_PLACEHOLDER);
+    harness.get_by_label(INSPECTOR_EMPTY);
     harness.get_by_label(ASSETS_WITHOUT_PROJECT);
 }
 

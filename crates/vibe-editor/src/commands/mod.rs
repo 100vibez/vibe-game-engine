@@ -11,6 +11,7 @@
 //! - `transform` - Transform modification command
 //! - `component` - Component add/remove commands
 //! - `hierarchy` - Hierarchy commands (reparent, paste)
+//! - `values` - Command that sets the Enabled flag, transform and components of an entity
 //! - `asset` - Asset-related commands
 //! - `history` - Command history for undo/redo
 //!
@@ -37,6 +38,7 @@ mod hierarchy;
 mod history;
 mod trait_def;
 mod transform;
+mod values;
 
 // Re-export the Command trait
 pub use trait_def::Command;
@@ -56,6 +58,9 @@ pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};
 // Re-export component commands
 #[allow(unused_imports)] // Public API for component manipulation commands
 pub use component::{AddComponentCommand, RemoveComponentCommand};
+
+// Re-export the command of the Inspector
+pub use values::{EntityValues, SetEntityValuesCommand};
 
 // Re-export asset commands
 pub use asset::{AddAssetToSceneCommand, DroppedAssetKind};

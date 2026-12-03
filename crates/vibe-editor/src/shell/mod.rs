@@ -4,12 +4,11 @@
 //! [`EditorSession`]. It opens no window and uses no GPU
 //! device, so tests drive it with `egui_kittest`. The window that hosts it is
 //! [`crate::window`].
-//!
-//! A panel is a placeholder until it is ported from the old interface, one issue each.
 
 mod assets;
 mod fonts;
 mod hierarchy;
+mod inspector;
 mod layout;
 mod menu;
 mod panes;
@@ -53,6 +52,7 @@ pub struct EditorShell {
     tree: Tree<Pane>,
     hierarchy: hierarchy::HierarchyState,
     assets: assets::AssetsState,
+    inspector: inspector::InspectorState,
     console: Vec<Notice>,
     exit_requested: bool,
 }
@@ -67,6 +67,7 @@ impl EditorShell {
             tree: layout::default_tree(),
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
+            inspector: inspector::InspectorState::default(),
             console: Vec::new(),
             exit_requested: false,
         }
@@ -82,6 +83,7 @@ impl EditorShell {
                 viewport: &mut self.viewport,
                 hierarchy: &mut self.hierarchy,
                 assets: &mut self.assets,
+                inspector: &mut self.inspector,
                 console: &self.console,
             };
             self.tree.ui(&mut behavior, ui);

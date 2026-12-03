@@ -6,6 +6,7 @@ use crate::session::{EditorSession, Notice, NoticeLevel};
 
 use super::assets::{self, AssetsState};
 use super::hierarchy::{self, HierarchyState};
+use super::inspector::{self, InspectorState};
 use super::{Pane, ViewportLink};
 
 /// Camera orbit per point of pointer movement, in radians.
@@ -24,6 +25,7 @@ pub(super) struct PaneBehavior<'a> {
     pub viewport: &'a mut ViewportLink,
     pub hierarchy: &'a mut HierarchyState,
     pub assets: &'a mut AssetsState,
+    pub inspector: &'a mut InspectorState,
     pub console: &'a [Notice],
 }
 
@@ -37,7 +39,7 @@ impl Behavior<Pane> for PaneBehavior<'_> {
             Pane::Viewport => self.viewport(ui),
             Pane::Console => self.console(ui),
             Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
-            Pane::Inspector => placeholder(ui, "The inspector is ported by issue #69."),
+            Pane::Inspector => inspector::show(ui, self.session, self.inspector),
             Pane::Assets => assets::show(ui, self.session, self.assets),
         }
         UiResponse::None
@@ -50,11 +52,6 @@ impl Behavior<Pane> for PaneBehavior<'_> {
             ..SimplificationOptions::default()
         }
     }
-}
-
-/// A pane whose content is not ported yet.
-fn placeholder(ui: &mut egui::Ui, text: &str) {
-    ui.centered_and_justified(|ui| ui.weak(text));
 }
 
 impl PaneBehavior<'_> {

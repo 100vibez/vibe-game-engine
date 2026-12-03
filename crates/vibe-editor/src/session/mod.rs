@@ -11,6 +11,7 @@ mod entities;
 mod play;
 mod project;
 mod scenes;
+mod values;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
