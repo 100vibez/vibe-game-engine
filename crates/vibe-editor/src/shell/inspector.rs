@@ -88,6 +88,7 @@ enum Shown {
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut InspectorState) {
     state.text_drawn = false;
     let mut actions = Vec::new();
+    let editing = session.play_state().is_editing();
     match shown(session) {
         Shown::Nothing => message(ui, "Nothing is selected"),
         Shown::Several(count) => message(ui, &format!("{count} entities selected")),
@@ -100,7 +101,9 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
                         state: &mut *state,
                         actions: &mut actions,
                     };
-                    fields.entity(ui, &entity);
+                    // In play mode the session refuses every change, so the fields are
+                    // shown disabled.
+                    ui.add_enabled_ui(editing, |ui| fields.entity(ui, &entity));
                 });
         }
     }

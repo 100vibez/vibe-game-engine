@@ -246,9 +246,14 @@ impl EditorSession {
     /// and a file, and the interval has passed since the last save. Returns `true` when the
     /// scene was saved.
     pub fn autosave_if_due(&mut self, now: Instant) -> bool {
-        if !self.preferences.auto_save {
+        if !self.preferences.auto_save || !self.play_state.is_editing() {
             return false;
         }
+        // The interval starts at the first check, not at a save that never happened.
+        let Some(last_autosave) = self.last_autosave else {
+            self.last_autosave = Some(now);
+            return false;
+        };
         let due = self
             .scenes
             .active_scene()
@@ -257,10 +262,7 @@ impl EditorSession {
             return false;
         }
         let interval = Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
-        let interval_passed = self
-            .last_autosave
-            .is_none_or(|last| now.duration_since(last) >= interval);
-        if !interval_passed {
+        if now.duration_since(last_autosave) < interval {
             return false;
         }
         let Some(scene) = self.scenes.active_scene_mut() else {
@@ -286,18 +288,32 @@ impl EditorSession {
 
     /// Executes a command on the active scene and records it for undo.
     ///
-    /// Returns `true` when the command ran.
+    /// Returns `true` when the command ran. Refused in play mode, where the scene cannot be
+    /// changed; a notice says so.
     pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
+        if self.refused_in_play("change the scene") {
+            return false;
+        }
         self.change_active_scene(|scene| scene.execute_command(command))
     }
 
     /// Undoes the last command of the active scene. Returns `true` when one was undone.
+    ///
+    /// Refused in play mode, like every change of the scene; a notice says so.
     pub fn undo(&mut self) -> bool {
+        if self.refused_in_play("undo") {
+            return false;
+        }
         self.change_active_scene(OpenScene::undo)
     }
 
     /// Redoes the last undone command. Returns `true` when one was redone.
+    ///
+    /// Refused in play mode, like every change of the scene; a notice says so.
     pub fn redo(&mut self) -> bool {
+        if self.refused_in_play("redo") {
+            return false;
+        }
         self.change_active_scene(OpenScene::redo)
     }
 
