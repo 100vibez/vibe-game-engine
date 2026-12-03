@@ -15,7 +15,9 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 
 `vibe-editor-egui` has:
 
-- a menu bar, whose File menu opens and creates projects and opens and saves scenes with the system's file dialogs;
+- a menu bar with the File, Edit, Entity, Window and Help menus; the File menu opens and creates projects and opens and saves scenes with the system's file dialogs, and the Window menu shows and hides the panes;
+- the keyboard shortcuts of the menu items, and the keys Q, W, E, R, F and Home over the viewport;
+- a tab for each open scene, which makes it the active scene or closes it;
 - panes that can be dragged and docked; the arrangement of the panes is saved when the window closes and restored at the next start;
 - the viewport with its camera, a toolbar (the Select, Move, Rotate and Scale tools, Focus, and Play, Pause and Stop), selection with a click, and gizmos that move, rotate and scale the selected entity, each drag one undo step;
 - the Hierarchy, which can also rename an entity and move it under another one;
@@ -23,7 +25,7 @@ The editor's interface is being rebuilt on [egui](https://github.com/emilk/egui)
 - the Console, which filters its messages by level and by text;
 - the Assets pane, which shows the open project's content folder as a folder tree and a grid with pictures of images, finds files by name and type, opens scenes and has a context menu; a model or scene dragged from it onto the viewport is added or opened.
 
-It starts with an empty scene and the project browser, or with the last project when the preferences ask for it, and it asks before it closes scenes with unsaved changes. There are no scene tabs yet, so only the active scene is shown.
+It starts with an empty scene and the project browser, or with the last project when the preferences ask for it, and it asks before it closes scenes with unsaved changes.
 
 Both use the same editor state, so a panel behaves the same once it is ported. When the last one is, `vibe-editor-egui` becomes `vibe-editor` and the old interface is removed.
 

@@ -1,70 +1,105 @@
 //! The menu bar of the shell.
 //!
-//! It holds the actions the shell needs to be usable and testable: the File menu opens and
-//! creates projects and opens and saves scenes. The full menus and the keyboard shortcuts
-//! are ported by issue #73.
+//! Every item is an [`Action`], apart from the recent scenes: it is enabled by
+//! [`EditorShell::is_enabled`], shows its shortcut, and is carried out by
+//! [`EditorShell::perform`].
 
-use super::EditorShell;
+use std::path::PathBuf;
+
+use super::actions::Action;
+use super::{layout, EditorShell, Pane};
+
+/// How many recent scenes the File menu lists.
+const RECENT_SCENES_SHOWN: usize = 10;
 
 impl EditorShell {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| self.file_menu(ui));
             ui.menu_button("Edit", |ui| {
-                let undo = egui::Button::new("Undo");
-                if ui.add_enabled(self.session.can_undo(), undo).clicked() {
-                    self.session.undo();
-                }
-                let redo = egui::Button::new("Redo");
-                if ui.add_enabled(self.session.can_redo(), redo).clicked() {
-                    self.session.redo();
-                }
+                self.item(ui, Action::Undo, "Undo");
+                self.item(ui, Action::Redo, "Redo");
+                ui.separator();
+                self.item(ui, Action::Copy, "Copy");
+                self.item(ui, Action::Paste, "Paste");
+                self.item(ui, Action::Duplicate, "Duplicate");
+                self.item(ui, Action::Delete, "Delete");
+                ui.separator();
+                self.item(ui, Action::SelectAll, "Select All");
             });
             ui.menu_button("Entity", |ui| {
-                let has_scene = self.session.active_document().is_some();
-                let create = egui::Button::new("Create Empty");
-                if ui.add_enabled(has_scene, create).clicked() {
-                    self.session.create_entity("Empty");
-                }
+                self.item(ui, Action::CreateEmpty, "Create Empty");
             });
-            ui.menu_button("Window", |ui| {
-                if ui.button("Reset Layout").clicked() {
-                    self.reset_layout();
+            ui.menu_button("Window", |ui| self.window_menu(ui));
+            ui.menu_button("Help", |ui| {
+                self.item(ui, Action::About, "About Vibe Editor");
+            });
+        });
+    }
+
+    /// The File menu: projects, scenes and Exit.
+    fn file_menu(&mut self, ui: &mut egui::Ui) {
+        self.item(ui, Action::NewProject, "New Project...");
+        self.item(ui, Action::OpenProject, "Open Project...");
+        self.item(ui, Action::SaveProject, "Save Project");
+        ui.separator();
+        self.item(ui, Action::NewScene, "New Scene");
+        self.item(ui, Action::OpenScene, "Open Scene...");
+        self.recent_scenes_menu(ui);
+        self.item(ui, Action::SaveScene, "Save Scene");
+        self.item(ui, Action::SaveSceneAs, "Save Scene As...");
+        self.item(ui, Action::CloseScene, "Close Scene");
+        ui.separator();
+        self.item(ui, Action::Exit, "Exit");
+    }
+
+    /// The scene files opened or saved last, newest first. An item shows the file name, and
+    /// the whole path when the pointer is over it.
+    fn recent_scenes_menu(&mut self, ui: &mut egui::Ui) {
+        let recent: Vec<PathBuf> = self.session.preferences.recent_files.get_recent().to_vec();
+        let enabled = !recent.is_empty() && self.is_enabled(Action::OpenScene);
+        ui.add_enabled_ui(enabled, |ui| {
+            ui.menu_button("Open Recent Scene", |ui| {
+                for path in recent.iter().take(RECENT_SCENES_SHOWN) {
+                    let name = path.file_name().unwrap_or(path.as_os_str());
+                    let item = ui.button(name.to_string_lossy());
+                    if item.on_hover_text(path.display().to_string()).clicked() {
+                        self.session.open_scene(path);
+                    }
                 }
             });
         });
     }
 
-    /// The File menu: projects, scenes and Exit. Save Scene and Save Scene As are disabled
-    /// while no scene is open.
-    fn file_menu(&mut self, ui: &mut egui::Ui) {
-        if ui.button("New Project...").clicked() {
-            self.show_create_project();
-        }
-        if ui.button("Open Project...").clicked() {
-            self.show_project_browser();
-        }
-        ui.separator();
-        if ui.button("New Scene").clicked() {
-            self.session.new_scene();
-        }
-        if ui.button("Open Scene...").clicked() {
-            self.open_scene_file();
-        }
-        let has_scene = self.session.active_document().is_some();
-        if ui
-            .add_enabled(has_scene, egui::Button::new("Save Scene"))
-            .clicked()
-        {
-            self.save_active_scene();
-        }
-        let save_as = egui::Button::new("Save Scene As...");
-        if ui.add_enabled(has_scene, save_as).clicked() {
-            self.save_active_scene_as();
+    /// The Window menu: one item per pane, shown selected while the pane is shown, and Reset
+    /// Layout.
+    fn window_menu(&mut self, ui: &mut egui::Ui) {
+        for pane in Pane::ALL {
+            let action = Action::TogglePane(pane);
+            let shown = layout::is_pane_shown(&self.tree, pane);
+            let mut item = egui::Button::selectable(shown, pane.title());
+            if let Some(shortcut) = action.shortcut() {
+                item = item.shortcut_text(ui.ctx().format_shortcut(&shortcut));
+            }
+            let name = format!("Show {}", pane.title());
+            if ui.add(item).accessible_name(name).clicked() {
+                self.perform(ui.ctx(), action);
+            }
         }
         ui.separator();
-        if ui.button("Exit").clicked() {
-            self.request_exit();
+        self.item(ui, Action::ResetLayout, "Reset Layout");
+    }
+
+    /// One menu item: disabled when the action cannot be carried out, with its shortcut.
+    fn item(&mut self, ui: &mut egui::Ui, action: Action, label: &str) {
+        let mut button = egui::Button::new(label);
+        if let Some(shortcut) = action.shortcut() {
+            button = button.shortcut_text(ui.ctx().format_shortcut(&shortcut));
+        }
+        let item = ui.add_enabled(self.is_enabled(action), button);
+        // Without it the item is named by its label and its shortcut together.
+        if item.accessible_name(label).clicked() {
+            self.perform(ui.ctx(), action);
         }
     }
 }

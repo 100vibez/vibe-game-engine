@@ -34,4 +34,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, and `re
 
 ## Notes
 
-New Scene and Open Scene... close no scene, so they ask nothing; the old interface asks on New Scene although the scene stays open. Closing one scene is part of the scene tabs, issue #73, which can reuse the same question. Autosave and the Stop of play mode, the other items of issue #45, are not part of this requirement.
+New Scene and Open Scene... close no scene, so they ask nothing; the old interface asks on New Scene although the scene stays open. Closing one scene asks the same question about that scene (REQ-EDITOR-039). Autosave and the Stop of play mode, the other items of issue #45, are not part of this requirement.

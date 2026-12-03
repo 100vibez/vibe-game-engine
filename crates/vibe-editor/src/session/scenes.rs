@@ -66,6 +66,32 @@ impl EditorSession {
         }
     }
 
+    /// Makes the open scene `tab_id` the active one. Returns `true` when it is now active.
+    ///
+    /// Refused in play mode, which belongs to the scene it started in.
+    pub fn activate_scene(&mut self, tab_id: u64) -> bool {
+        self.play_state.is_editing() && self.scenes.set_active_by_tab_id(tab_id)
+    }
+
+    /// Closes the open scene `tab_id` without saving it. Returns `true` when it was closed.
+    ///
+    /// When it was the active scene, the scene that takes its place in the order becomes
+    /// active, or the last one. Refused in play mode.
+    pub fn close_scene(&mut self, tab_id: u64) -> bool {
+        if !self.play_state.is_editing() {
+            return false;
+        }
+        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
+            return false;
+        };
+        let Some(scene) = self.scenes.close_scene(index) else {
+            return false;
+        };
+        let name = scene.display_name().to_string();
+        self.notify(NoticeLevel::Info, format!("Closed scene: {name}"));
+        true
+    }
+
     /// Saves the active scene to its file.
     ///
     /// `now` restarts the autosave interval.
@@ -301,6 +327,17 @@ impl EditorSession {
         if let Some(scene) = self.scenes.active_scene_mut() {
             scene.set_selection(selection);
         }
+    }
+
+    /// Selects every entity of the active scene. Returns how many are selected.
+    pub fn select_all(&mut self) -> usize {
+        let Some(document) = self.active_document() else {
+            return 0;
+        };
+        let all: Vec<Uuid> = document.entities.iter().map(|entity| entity.id).collect();
+        let count = all.len();
+        self.set_selection(all);
+        count
     }
 
     /// Clears the entity selection of the active scene.
