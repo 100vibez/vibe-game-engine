@@ -7,8 +7,9 @@ Single source of truth for render-engine work across `crates/vibe-engine` and
 `devlog/roadmap/renderer-phase2-plan.md`,
 `devlog/roadmap/pass-implementation-plan.md`.
 
-The proposed [Renderer Design](../../docs/rendering/design.md) has a new order of work. Once it is
-accepted, that order replaces the phases below.
+The steps are those of the [Renderer Design](../../docs/rendering/design.md#order-of-the-work), which
+says why they are in this order, what each one needs and when it is done. This page tracks their
+state. The steps replace the phases that were here before 2026-12-03.
 
 For what works today and for known problems, see [rendering status](../status/rendering.md).
 
@@ -16,29 +17,11 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ---
 
-## Next Phases
+## Done before the steps
 
-### Phase 0: Render Graph Parity and Validation
-
-Done:
 - [x] Automated tests for every feature, run in CI (`crates/vibe-engine/tests/render_features/`).
-
-Open:
-- [ ] Build debug passes only when a debug view is on.
-- [ ] Report missing pass inputs and resource hazards.
-
-### Phase 1: G-Buffer and Motion Vectors
-
-Done:
 - [x] Normals, roughness and reflectance for SSAO and SSR.
 - [x] Motion vectors for camera movement, and TAA that uses them.
-
-Open:
-- [ ] Motion vectors for moving objects.
-
-### Phase 2: Picture Quality
-
-Done:
 - [x] SSR that follows the material and replaces the sky reflection where a ray hits.
 - [x] Debug views that match the picture, and the correct mip range for sky reflections.
 - [x] SSAO quality tiers and a blur that respects edges.
@@ -46,84 +29,80 @@ Done:
 - [x] Directional shadows that stay still while the camera moves.
 - [x] Normal maps that follow the glTF convention, and mipmaps for textures.
 
-Open:
+## Step 1: Measure
+
+- [ ] Generated benchmark scenes and a fixed camera path.
+- [ ] Counters per frame, checked in CI.
+- [ ] CPU and GPU timings per pass.
+
+## Step 2: Reference scene
+
 - [ ] Materials and textures from model files (REQ-RND-009 to REQ-RND-012).
-- [ ] Skies from HDR images.
-- [ ] Temporal accumulation for SSR.
 - [ ] Shadows with holes for materials with an alpha cutoff.
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A).
 
-### Phase 2b: Cost per Frame
+## Step 3: Render scene
 
-- [ ] Skip objects outside the view.
 - [ ] Keep GPU buffers and bind groups between frames.
+- [ ] Skip objects outside the view.
+- [ ] Draw equal objects as instances.
+
+## Step 4: Shader library
+
+- [ ] Shader modules and variants. Each piece of maths exists once.
+- [ ] Reversed depth.
+- [ ] At most four bind groups, and the picture tests at the base level.
+
+## Step 5: Frame graph
+
+- [ ] Typed resources. Missing inputs are reported when the graph is built.
+- [ ] Views.
+- [ ] Features that a game can add.
 - [ ] Keep passes and sky textures when the window is resized.
-- [ ] A benchmark scene, so that changes can be measured.
+- [ ] Build debug passes only when a debug view is on.
 
-### Phase 3: GPU-Driven Rendering (mid-term)
+## Step 6: Assets and materials
 
-**Goal:** Wire GPU culling and indirect draws into the graph path.
+- [ ] Loading in the background, with a budget.
+- [ ] Compressed textures and the texture table.
+- [ ] Shared materials and surface functions.
+- [ ] Skies from HDR images.
 
-Deliverables:
-- [ ] GPU frustum culling pass integrated with draw submission.
-- [ ] Indirect draw command generation and consumption.
-- [ ] Persistent GPU scene buffers for instances and mesh data.
-- [ ] Optional HiZ occlusion culling integration.
+## Step 7: Light
 
-Validation:
-- [ ] GPU culling reduces draw counts in high-object scenes.
-- [ ] Indirect draw path matches forward output for parity cases.
+- [ ] Clusters, with a debug view of how full they are.
+- [ ] Shadow atlas that keeps maps which did not change.
+- [ ] Physical units and automatic exposure.
 
-### Phase 4: Clustered/Tiled Lighting (mid-term)
+## Step 8: Motion
 
-**Goal:** Scale to 1000+ dynamic lights.
+- [ ] Motion vectors for moving objects.
+- [ ] Skinning.
+- [ ] Temporal anti-aliasing on the HDR image, and upscaling.
+- [ ] Temporal accumulation for SSR.
 
-Deliverables:
-- [ ] Cluster grid definition + per-frame constants.
-- [ ] Light culling compute pass + cluster light lists.
-- [ ] Shading integration for clustered light evaluation.
-- [ ] Debug visualization of cluster occupancy.
+## Step 9: GPU-driven drawing
 
-Validation:
-- [ ] Lighting performance stable with 1k lights.
-- [ ] Cluster occupancy matches expectations.
+- [ ] Frustum test and draw commands on the GPU.
+- [ ] Skip objects that are hidden behind others.
+- [ ] Levels of detail.
 
-### Phase 5: Volumetrics (mid-term)
+## Step 10: Indirect light and air
 
-**Goal:** Add volumetric fog and lighting.
+- [ ] Reflection probes and light probes.
+- [ ] Fog with light and shadows in it.
 
-Deliverables:
-- [ ] Froxel grid, scattering integration, temporal accumulation.
-- [ ] Volumetric shadowing from CSM.
-- [ ] Dithering and noise controls.
+## Step 11: World content
 
-Validation:
-- [ ] Stable volumes under camera motion.
-- [ ] Tunable quality/performance tiers.
+- [ ] Depth of field and motion blur.
+- [ ] Decals, particles, terrain, vegetation, water.
+- [ ] Bloom and glare refinements.
 
-### Phase 6: Cinematics + Post (mid-term)
+## Step 12: Web
 
-**Goal:** Add filmic camera effects.
+- [ ] The renderer in a browser, at the base level.
 
-Deliverables:
-- [ ] Depth of field (gather + bokeh).
-- [ ] Motion blur (velocity buffer + reprojection).
-- [ ] Auto exposure and filmic tuning.
-- [ ] Bloom/glare refinements.
+## During all steps
 
-Validation:
-- [ ] DOF without halos on high-frequency geometry.
-- [ ] Exposure converges within target timeframe.
-
-### Phase 7: Pipeline Modularity + Live Editing (mid-term)
-
-**Goal:** Allow safe hot-reloads and configurable pipelines.
-
-Deliverables:
-- [ ] Hot-reload of graph and pipeline settings.
-- [ ] Pass registry to reduce per-pass boilerplate.
-- [ ] UI/editor hooks for pipeline toggles and quality tiers.
-- [ ] Versioned cache with rollback on failure.
-
-Validation:
-- [ ] Live reload without crashes or resource leaks.
-- [ ] Clean rollback when validation fails.
+- [ ] Reload changed shaders and settings while the game runs, and keep the old ones on an error.
+- [ ] Controls in the editor for features and quality levels.

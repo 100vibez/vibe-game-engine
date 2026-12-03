@@ -5,7 +5,7 @@
 | ID | REQ-RND-009 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Finding #54, `devlog/research/engine-review-2026-12-02.md`; *Missing* list in `devlog/status/rendering.md` |
 | Crates | `vibe-assets`, `vibe-engine` |
 
@@ -32,7 +32,7 @@ Rendering feature tests with small model files that the tests write themselves, 
 
 ## Notes
 
-How a scene chooses between the two materials is decided in `docs/decisions/ADR-0002-model-materials.md`.
+How a scene chooses between the two materials is decided in `docs/decisions/ADR-0003-model-materials.md`.
 
 Textures are covered by REQ-RND-010, transparency by REQ-RND-011 and double-sided surfaces by REQ-RND-012.
 

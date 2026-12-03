@@ -1,25 +1,46 @@
 # Renderer Design
 
-> **Status: proposed.** This page describes the renderer that Vibe should grow into. It is not what the engine does today: for that, see the [Rendering Overview](overview.md).
+> **Status: accepted** on 2026-12-03. This page describes the renderer that Vibe should grow into. It is not what the engine does today: for that, see the [Rendering Overview](overview.md).
 
 The page is the shared picture behind the rendering work. Requirements say what must be true, decision records say why a choice was made, and issues track the work. Each of them should be a step towards this design. If one does not fit, either it or this page has to change.
 
 ## Goal
 
-A renderer for large, high-end 3D games on desktop that a game can extend without changing the engine.
+A renderer for the most advanced 3D games of the next ten years, that a game can extend and change without changing the engine. Desktop comes first, and the web follows.
 
-That means four things, in this order:
+That means four things:
 
-1. **Scale.** The cost of a frame follows what is visible and what has changed, not the size of the world.
-2. **Flexibility.** Effects, materials and whole views can be added, removed and replaced from outside the renderer.
+1. **Flexibility.** Effects, materials, whole views and the techniques behind the picture can be added, removed and replaced from outside the renderer.
+2. **Scale.** The cost of a frame follows what is visible and what has changed, not the size of the world.
 3. **Picture quality.** Physically based light, stable images in motion, and quality levels that fit different machines.
 4. **Predictability.** No pauses when something new appears, and a known cost for every part.
 
+Vibe is new and has no old games to stay compatible with. An interface that stands in the way is changed, not worked around, for as long as no released game depends on it.
+
 A renderer alone does not make an AAA game. Animation, tools, content and physics matter as much. The renderer's part is to never be the reason that such a game is impossible.
+
+### The reference scene
+
+Progress is measured with a real scene: [Intel Sponza](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html), an atrium made for physically based rendering, which Intel offers under a Creative Commons Attribution license. It comes as glTF, so every engine can load the same file. It grows in stages:
+
+| Stage | Scene | What it tests | After step |
+|---|---|---|---|
+| A | Base scene | Materials, textures, the sun and its shadows | 2 |
+| B | Base scene, at the speed of other engines | The path from the scene to the GPU | 6 |
+| C | With curtains, ivy, trees and candles | Cut-out leaves, dense geometry, many lights | 7 |
+| D | Larger scenes, such as Amazon Bistro | Size, detail, streaming | 9 |
+
+The same scene is measured in other engines, one after the other:
+
+- Same machine, file, camera path, resolution and light.
+- Frame time on the CPU and the GPU (average and slowest 1%), memory, loading time, and the pictures side by side.
+- Two comparisons: the same work, with matching settings, and the best picture each engine reaches at 60 frames per second.
+
+The aim is to reach their level on the same hardware first, and to go beyond it afterwards. The projects for the other engines and their results are kept in a separate repository.
 
 ### Targets
 
-Measured on a mid-range desktop graphics card at 2560×1440 and 60 frames per second. The numbers are proposals until the first measurements on such a machine.
+The reference scene does not test every kind of size. These targets are measured with generated scenes, at 2560×1440 and 60 frames per second on a mid-range desktop graphics card. They are adjusted after the first measurements.
 
 | What | Today | Target |
 |---|---|---|
@@ -69,7 +90,7 @@ There is no big rewrite. Each step replaces one part, keeps the picture tests gr
  Frame graph             orders the passes, owns their textures
         │
         ▼
- wgpu                    Vulkan, Metal, DX12
+ wgpu                    Vulkan, Metal, DX12, later WebGPU
 ```
 
 Rules between the layers:
@@ -77,6 +98,38 @@ Rules between the layers:
 - A layer knows only the one below it. The frame graph knows nothing about entities, and the game world knows nothing about passes.
 - Everything above the frame graph is data that stays from one frame to the next. Only changes travel down.
 - The editor and the game use the same layers. An editor viewport is one more view.
+
+## Parts that can be replaced
+
+Nobody knows which techniques games will use in ten years. The design does not guess. It puts a border around each part that is likely to change, so that a new technique replaces one part and not the renderer.
+
+| Part | First version | What can replace or join it | The border that stays |
+|---|---|---|---|
+| Solid objects to pixels | Depth pass and clustered forward shading | Visibility buffer, clusters of triangles with streamed detail, mesh shaders | In: the tables and a list of visible objects. Out: depth, surface data, lit image |
+| Visible objects | Frustum test on the CPU | Tests on the GPU | In: a view. Out: a list to draw |
+| Textures in shaders | One group per material | One large table | One shader function that reads a texture of a material |
+| Shading models | Standard, then cloth, skin, hair, clear coat | Models that a game brings | A shader module with a fixed set of functions |
+| Shadows | Cascades and an atlas | Virtual shadow maps, traced rays | "How much of this light reaches this point" |
+| Indirect light | Sky, probes, screen-space effects | Traced rays, caches of light in the world | "The light that arrives here from this direction" |
+| Smoothing and upscaling | Temporal anti-aliasing | Upscalers of GPU vendors, learned ones | In: HDR image, depth, motion. Out: the full-size image |
+| The frame as a whole | The engine's standard list of features | A list that a game writes | Features and the frame graph |
+
+Rules for these borders:
+
+- A border is data or a small set of shader functions, never knowledge of how the other side works.
+- The engine's own versions use the same border as a replacement. They have no private way in.
+- All versions of a part pass the same picture tests.
+- A border is built when its first version is built or changed. The second version is written only when something needs it.
+- The choice is made when the frame is put together, not for every object, so that flexibility costs nothing while drawing.
+
+### What this means for wgpu
+
+`wgpu` is the part that limits new techniques most. In version 30, ray queries work on Vulkan only, mesh shaders written in WGSL too, and the upscalers of GPU vendors need access to the API below it.
+
+- `wgpu` stays the base. It gives one code for all desktop systems and the web.
+- Only the GPU scene and the frame graph create `wgpu` objects. Features ask the graph for them.
+- A feature may use the API below `wgpu` on one platform, if it stays behind its border and another version exists for the rest.
+- If the reference scene shows a gap that cannot be closed in `wgpu`, a decision record compares the ways out, such as adding what is missing to `wgpu`.
 
 ## Render scene
 
@@ -94,7 +147,7 @@ The render scene is the renderer's own copy of what can be drawn. It is the most
 - **Upload** sends only changed rows. A frame in which nothing moves creates no GPU object and uploads only the data of its views.
 - A model with several materials is several instances that share one transform. The scene still has one entity.
 - All meshes live in a few large buffers, so that drawing another mesh does not need another binding.
-- Textures live in one table. A material refers to them by number, so that objects with different materials can be drawn together.
+- A material refers to its textures by number. Where the machine has large texture tables, all textures live in one, and objects with different materials can be drawn together. Elsewhere, objects are grouped by material.
 
 This also gives the renderer a border. Later, the next frame of the game can be computed while the renderer still works on the last one.
 
@@ -155,6 +208,7 @@ trait RenderFeature {
 ```
 
 - A feature says where it belongs by what it reads and writes, or by naming a fixed point such as "after solid objects" or "before tone mapping".
+- A feature says what it needs from the machine. Where that is missing, it uses another way or is left out, and the engine reports it.
 - A feature brings its own shaders. They can import the engine's shader library.
 - Removing a feature removes all of its cost.
 
@@ -190,22 +244,22 @@ Vibe shades solid and transparent objects in the same way: the view is cut into 
 | Deferred | Cost of light does not depend on the geometry | A second path is needed for transparent objects and special materials. More memory and bandwidth |
 | Visibility buffer | Best for extremely detailed geometry | Needs the most infrastructure. Skinning, cut-out leaves and special materials are harder |
 
-The render scene, with its tables of meshes, materials and textures, is also what a visibility buffer needs. It can be added later for solid objects, without changing materials or lights. The `Deferred` and `Hybrid` settings, which have no effect today, are removed until there is something behind them.
+The render scene, with its tables of meshes, materials and textures, is also what a visibility buffer needs. It can be added later for solid objects, without changing materials or lights, and both can exist side by side. The `Deferred` and `Hybrid` settings, which have no effect today, are removed until there is something behind them.
 
 ## Light
 
 - **Direct light.** Lights are in a table of any length, sorted into clusters. Units are physical: lux for the sun, lumen for lamps. Exposure adapts to the scene.
 - **Shadows.** The sun has stable cascades. All other shadow maps share one atlas, where a light gets space according to its size on the screen. Maps are drawn only when something in them changes.
 - **Indirect light.** It comes in layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
-- **Ray tracing** is optional. In `wgpu` it is experimental and works on Vulkan only. No part of the picture may depend on it.
+- **Ray tracing** is optional. In `wgpu` it is experimental and works on Vulkan only. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
 
 ## Materials
 
-- A **shading model** defines how a surface reacts to light: standard, cloth, skin, hair, clear coat, unlit. The engine has a small fixed number of them.
+- A **shading model** defines how a surface reacts to light: standard, cloth, skin, hair, clear coat, unlit. The engine brings a small number of them, and a game can add its own.
 - A **material** chooses a shading model and gives it values and textures. Many objects share one material, and changing it changes all of them.
 - A **surface function**, written in WGSL, can compute the values of a material, for example to blend moss onto stone. It runs the same way in every pass, so that shadows and depth match the picture.
 - The `Material` component stays as the simple way for a scene to describe a surface.
-- A model that has no `Material` in the scene uses the materials of its file.
+- A model that has no `Material` in the scene uses the materials of its file ([ADR-0003](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0003-model-materials.md)). The file is the lowest layer. Shared materials, and changes to a single part of a model, are layers above it that come later. The layer closest to the entity wins.
 
 A visual editor for materials would produce surface functions. It is not part of this design.
 
@@ -246,17 +300,24 @@ A visual editor for materials would produce surface functions. It is not part of
 
 ## Platforms and quality
 
-The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`.
+The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. The **web** is on the [engine roadmap](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/roadmap/engine.md). It is not urgent, but no decision may close the door to it.
 
-| Group | Examples | Rule |
+What a machine offers is sorted into three levels:
+
+| Level | What it offers | Where |
 |---|---|---|
-| Required | Compute, storage buffers, a large table of textures | The engine reports clearly if the machine cannot do it |
-| Used when present | Draw counts on the GPU, timing inside passes, mesh shaders, ray queries | A feature has another way to work, or is switched off |
+| **Base** | What WebGPU promises everywhere: compute, up to 8 storage buffers and 16 textures per shader stage, 4 bind groups | Everywhere, and later the web |
+| **Full** | Large tables of textures, larger limits | Windows, Linux, macOS |
+| **Extra** | Draw counts on the GPU, 64-bit atomics, mesh shaders, ray queries | Where present |
 
-Consequences:
+- Every scene can be drawn at the base level. It may be slower, and its large effects may be missing.
+- The targets on this page are for the full level. The base level never holds it back: a faster way may be added above it.
+- The base level can be chosen on a desktop machine. CI draws the picture tests with it, so that it keeps working before there is a web version.
+- New code does not wait for files or for the GPU on the main thread, and reads files only through the asset loader. A browser allows neither.
 
-- The **web** is not a target. Browsers do not offer large tables of textures, and supporting both ways would double the most important part of the renderer.
-- **Consoles** are not possible with `wgpu` today. The frame graph and the GPU scene are the only parts that talk to `wgpu` for drawing, which keeps that door open, but it is not a goal.
+Today's renderer is close to the base level. It asks for no extra features, and the only limit it raises is the number of bind groups, because it uses five.
+
+**Consoles** are not possible with `wgpu` today. Keeping `wgpu` inside the GPU scene and the frame graph leaves that door open, but it is not a goal.
 
 Quality levels change numbers, such as resolutions, distances and sample counts. They do not change which code runs, as far as possible, so that every level is tested.
 
@@ -271,42 +332,46 @@ Quality levels change numbers, such as resolutions, distances and sample counts.
 - **Picture tests** for every feature, as today. A step is done only when they pass.
 - **Counters** for every frame: draw calls, visible objects, uploaded bytes, created GPU objects. They are the same on every machine, so CI can check them.
 - **Timings** for every pass on the CPU and the GPU, shown in the debug overlay. They are compared on real machines, because the software driver of CI says little about speed.
-- **Benchmark scenes** that are part of the repository: many objects, many lights, many materials, and a moving camera.
+- **Benchmarks** with a fixed camera path: generated scenes for many objects, lights and materials, and the reference scene. A script fetches the reference scene, because it is too large for the repository.
 
 ## Order of the work
 
 | Step | Result | Done when | Needs |
 |---|---|---|---|
-| 1. Measure | Benchmark scenes, counters, timings per pass | Every later step can show its effect | None |
-| 2. Render scene | Tables that stay on the GPU, frustum test, instances, parts of a model | 10,000 cubes without effects take at most 4 ms on the machine of the assessment. A still scene creates no GPU objects | 1 |
-| 3. Shader library | Modules, variants, kept pipelines, reversed depth | Each piece of shader maths exists once | 1 |
-| 4. Frame graph | Typed resources, views, features from outside, cheap resize | A test adds an effect without changing the engine. Two views in one frame | 2, 3 |
-| 5. Materials and assets | Materials and textures of models, background loading, compressed textures, HDR skies | A model looks like in the program it was made with. Loading causes no pause | 2 |
-| 6. Light | Clusters, shadow atlas with kept maps, physical units, automatic exposure | 1,000 lights within the target | 2, 3 |
-| 7. Motion | Motion of objects, skinning, temporal anti-aliasing on HDR, upscaling | Moving objects leave no trail | 2, 4 |
-| 8. GPU-driven drawing | Visibility on the GPU, hidden objects, levels of detail | 100,000 objects within the target | 2, 4 |
-| 9. Indirect light and air | Reflection probes, light probes, fog with light in it | Indoor scenes look right without hand-placed fill lights | 4, 6 |
-| 10. World content | Decals, particles, terrain, vegetation, water, depth of field, motion blur | One feature at a time | 4, most need 7 |
+| 1. Measure | Benchmarks, counters, timings per pass | Every later step can show its effect | None |
+| 2. Reference scene | Materials and textures of models, cut-out and double-sided surfaces | Stage A: the base scene of Sponza looks right and is measured | None |
+| 3. Render scene | Tables that stay on the GPU, frustum test, instances, parts of a model | 10,000 cubes without effects take at most 4 ms on the machine of the assessment. A still scene creates no GPU objects | 1, 2 |
+| 4. Shader library | Modules, variants, kept pipelines, reversed depth, at most four bind groups | Each piece of shader maths exists once. The picture tests pass at the base level | 1 |
+| 5. Frame graph | Typed resources, views, features from outside, cheap resize | A test adds an effect without changing the engine. Two views in one frame | 3, 4 |
+| 6. Assets and materials | Background loading, compressed textures, the texture table, shared materials, HDR skies | Loading causes no pause. Stage B | 3, 4 |
+| 7. Light | Clusters, shadow atlas with kept maps, physical units, automatic exposure | 1,000 lights within the target. Stage C | 3, 4 |
+| 8. Motion | Motion of objects, skinning, temporal anti-aliasing on HDR, upscaling | Moving objects leave no trail | 3, 5 |
+| 9. GPU-driven drawing | Visibility on the GPU, hidden objects, levels of detail | 100,000 objects within the target. Stage D | 3, 5, 6 |
+| 10. Indirect light and air | Reflection probes, light probes, fog with light in it | Indoor scenes look right without hand-placed fill lights | 5, 7 |
+| 11. World content | Decals, particles, terrain, vegetation, water, depth of field, motion blur | One feature at a time | 5, most need 8 |
+| 12. Web | The renderer in a browser, at the base level | The picture tests pass in a browser | 5, 6 |
 
 ```text
- 1 ──┬──► 2 ──┬──► 5
-     │        ├──► 6 ──────┐
-     └──► 3 ──┤            ├──► 9
-              └──► 4 ──┬───┘
-                       ├──► 7 ──► 10
-                       └──► 8
+ 1 ──┬──► 3 ──┬──► 5 ──┬──► 8 ──► 11
+ 2 ──┤        │        ├──► 9   (also needs 6)
+     │        │        ├──► 10  (also needs 7)
+     │        │        └──► 12  (also needs 6)
+     └──► 4 ──┼──► 6
+              └──► 7
 ```
 
-Steps 2 and 3 can be done at the same time by different people, because one is about data and the other about shader text. So can steps 4, 5 and 6, once 2 and 3 are done.
+Steps 1 and 2 can be done at the same time, and so can 3 and 4, because one is about data and the other about shader text. Steps 5, 6 and 7 can be done side by side once 3 and 4 are done. Step 12 can wait for as long as the rules for the base level are kept.
 
 Each step becomes one or more requirements, a decision record for each lasting choice, and issues of a size that fits one pull request.
 
-## Decisions that this page proposes
+## Decisions behind this page
 
-| Decision | Proposal | Main cost |
+| Decision | Choice | Main cost |
 |---|---|---|
 | Rewrite or replace in steps | In steps, with the picture tests as the safety net | Old and new parts live side by side for a while |
-| Platforms | Desktop first. No web | Games cannot run in a browser |
+| Platforms | Desktop first, with a base level that fits the web | Two ways to reach textures, both tested |
+| Graphics API | `wgpu`, kept inside two layers | New GPU features arrive later than in the native APIs |
 | Shading | Clustered forward, with room for a visibility buffer | Extremely dense geometry has to wait |
-| Textures | One large table | Needs a feature that older machines lack |
-| Extension | Features with the same interface for engine and games | The interface has to stay stable |
+| Textures | One large table at the full level | Objects are grouped by material at the base level |
+| Extension | The same borders for the engine and for games | They need care, and change until a released game depends on them |
+| Progress | A reference scene, compared with other engines on the same machine | The scene has to be kept equal in every engine |

@@ -1,8 +1,8 @@
-# ADR-0002: A model uses the materials of its file unless its entity has a Material
+# ADR-0003: A model uses the materials of its file unless its entity has a Material
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-03 |
 | Serves | REQ-RND-009 (models are drawn with the materials of their file), REQ-RND-010, REQ-RND-011, REQ-RND-012 |
 
@@ -50,4 +50,5 @@ Option 1.
 - A model can need several draw calls. Parts that share a material can be merged, so that a model costs one draw call per material and not one per part.
 - The editor adds a placeholder `Material` to every model dropped into a scene. It has to stop doing that, or the placeholder hides the materials of the file. This belongs to issue #46.
 - An entity with a model and no `Material`, which was invisible, becomes visible.
+- The materials of the file are the lowest layer. Shared materials and a change to a single part can be added above it later, as the [Renderer Design](../rendering/design.md#materials) describes, without changing this rule.
 - Option 2 stays possible later, for example as an explicit command that takes a model apart.
