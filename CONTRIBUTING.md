@@ -313,7 +313,33 @@ Policy:
 
 ---
 
-### 7.5 Test Naming & Organization
+### 7.5 Interface Tests and Snapshots of the Editor
+
+**Tool:** `egui_kittest`, in `crates/vibe-editor/tests/`
+
+The tests drive the editor's interface without a window: they find widgets by their accessible name, click and type, and check the editor's state. Some compare a picture of the interface with a picture stored in `crates/vibe-editor/tests/snapshots/`. They run with the other tests, locally and in the CI job `Tests`, which uses Mesa's software Vulkan driver.
+
+Rules for a snapshot test:
+
+- Call `harness.remove_cursor(); harness.run();` before `harness.snapshot("name")`.
+- Show nothing that differs between runs or machines: no temporary paths, dates or times.
+- Run a new snapshot test several times before committing its picture.
+
+When a snapshot test fails, it writes `name.new.png` (what it got) and `name.diff.png` (the difference) next to the stored picture. In CI these are in the artifact `snapshot-failures` of the run. Git ignores them.
+
+To update a picture after an intended change of the interface:
+
+```bash
+UPDATE_SNAPSHOTS=1 cargo test -p vibe-editor
+```
+
+Then look at every changed picture before committing it, and name the changed pictures in the pull request. A picture that changed without an intended change of the interface is a defect, not a reason to update.
+
+The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignored when there is no display; CI gives it a virtual display.
+
+---
+
+### 7.6 Test Naming & Organization
 
 **Naming Convention:**
 

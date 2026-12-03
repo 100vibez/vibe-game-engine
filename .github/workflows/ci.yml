@@ -122,7 +122,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers
+          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers xvfb libxkbcommon-x11-0
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -146,6 +146,27 @@ jobs:
         env:
           VIBE_REQUIRE_GPU: "1"
         run: cargo nextest run --all-features
+
+      # The editor's window test (REQ-EDITOR-005) is reported as ignored without a
+      # display. It gets a virtual one here, in a step of its own so that no other
+      # test sees a display.
+      - name: Editor window test on a virtual display
+        env:
+          VIBE_REQUIRE_GPU: "1"
+        # The same build as the step before: selecting the package would build again.
+        run: xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)'
+
+      # A failed snapshot test writes the picture it got (.new.png) and the difference
+      # (.diff.png) next to the stored picture.
+      - name: Upload the pictures of failed snapshot tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-failures
+          path: |
+            crates/**/tests/snapshots/**/*.new.png
+            crates/**/tests/snapshots/**/*.diff.png
+          if-no-files-found: ignore
 
   doctest:
     name: Doctests
