@@ -9,7 +9,8 @@ use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell};
 
 const INSPECTOR_PLACEHOLDER: &str = "The inspector is ported by issue #69.";
-const ASSETS_PLACEHOLDER: &str = "The asset browser is ported by issue #70.";
+/// What the Assets pane shows while no project is open, as in these tests.
+const ASSETS_WITHOUT_PROJECT: &str = "No project is open";
 
 /// A session whose preferences live in `dir`, with or without an open scene.
 fn session(dir: &TempDir, with_scene: bool) -> EditorSession {
@@ -59,7 +60,7 @@ fn req_editor_002_default_layout_shows_every_pane() {
         harness.get_by_label(menu);
     }
     harness.get_by_label(INSPECTOR_PLACEHOLDER);
-    harness.get_by_label(ASSETS_PLACEHOLDER);
+    harness.get_by_label(ASSETS_WITHOUT_PROJECT);
 }
 
 #[test]
@@ -74,10 +75,10 @@ fn req_editor_002_tabs_switch_and_reset_layout_restores_them() {
     harness.get_by_label("Console").click();
     harness.run();
     harness.get_by_label_contains("[INFO] Created new scene");
-    assert!(harness.query_by_label(ASSETS_PLACEHOLDER).is_none());
+    assert!(harness.query_by_label(ASSETS_WITHOUT_PROJECT).is_none());
 
     click_menu(&mut harness, "Window", "Reset Layout");
-    harness.get_by_label(ASSETS_PLACEHOLDER);
+    harness.get_by_label(ASSETS_WITHOUT_PROJECT);
     assert!(harness
         .query_by_label_contains("Created new scene")
         .is_none());

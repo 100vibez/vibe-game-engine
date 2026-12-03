@@ -216,6 +216,21 @@ fn req_editor_001_selecting_entities_clears_the_asset_selection() {
 }
 
 #[test]
+fn req_editor_018_selecting_an_asset_clears_the_entity_selection() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    session.create_entity("Cube");
+    session.set_selection(vec![id_of(&session, "Cube")]);
+
+    let texture = dir.path().join("texture.png");
+    session.select_asset(texture.clone());
+
+    assert_eq!(session.selected_asset_path, Some(texture));
+    assert!(session.selection().is_empty());
+}
+
+#[test]
 fn req_editor_001_open_and_save_a_project() {
     let dir = TempDir::new().expect("temp dir");
     let root = dir.path().join("demo");

@@ -64,7 +64,8 @@ pub struct EditorSession {
     pub asset_registry: Option<AssetRegistry>,
     /// The recently opened projects.
     pub recent_projects: RecentProjectsManager,
-    /// The asset selected in the asset browser. Selecting entities clears it.
+    /// The asset selected in the asset browser. Selecting entities clears it, and
+    /// [`EditorSession::select_asset`] clears the entity selection.
     pub selected_asset_path: Option<PathBuf>,
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
