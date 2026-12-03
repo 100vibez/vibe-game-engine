@@ -1,749 +1,349 @@
-# Vibe UI System Architecture
+# UI Framework
 
-This document describes the architecture of `vibe-ui`, a custom retained-mode GUI library built on top of `vibe-renderer`.
+`vibe-ui` is a retained-mode widget library. Widgets live in a tree owned by a `UiContext`, [taffy](https://github.com/DioxusLabs/taffy) computes their layout, and they draw into a list of commands that is rendered with `wgpu`. Text is rendered with [glyphon](https://github.com/grovesNL/glyphon).
 
----
+This page describes what the crate does today. It was built for the editor and covers what the editor needs. Read [Not working yet](#not-working-yet) before using it for anything else.
 
-## Overview
+The crate is not connected to the engine. A game built with `Game` has no `UiContext`, and there is no UI plugin. The engine uses only `DrawList` and `TextRenderer`, to draw the lines of its `DebugOverlay`. The editor is the only program that uses the widgets, and it drives them by hand as shown below.
 
-`vibe-ui` is a native Rust GUI framework designed specifically for the Vibe Game Engine editor and runtime UI needs. It renders directly via wgpu, eliminating the complexity of mixing webviews with native rendering.
+## Building a tree
 
-### Design Goals
-
-1. **Unified Rendering** - UI renders through the same wgpu pipeline as the 3D viewport
-2. **Retained Mode** - Stateful widget tree for efficient updates (inspired by Fyrox UI)
-3. **Flexible Layout** - CSS Flexbox/Grid via `taffy`
-4. **High-Quality Text** - GPU-accelerated text via `glyphon`
-5. **Editor-First** - Optimized for complex editor interfaces (docking, properties, hierarchy)
-6. **Game Runtime** - Can be used for in-game UI (HUD, menus)
-
----
-
-## Core Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Application                              │
-├─────────────────────────────────────────────────────────────────┤
-│                          vibe-ui                                 │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
-│  │   Widgets    │  │    Layout    │  │      Rendering       │  │
-│  │              │  │   (taffy)    │  │                      │  │
-│  │  - Button    │  │              │  │  - 2D Pipeline       │  │
-│  │  - TextBox   │  │  - Flexbox   │  │  - Text (glyphon)    │  │
-│  │  - Panel     │  │  - Grid      │  │  - Shapes            │  │
-│  │  - Tree      │  │  - Absolute  │  │  - Images            │  │
-│  │  - Dock      │  │              │  │                      │  │
-│  │  - ...       │  │              │  │                      │  │
-│  └──────────────┘  └──────────────┘  └──────────────────────┘  │
-├─────────────────────────────────────────────────────────────────┤
-│                       vibe-renderer                              │
-│                    (wgpu abstraction)                            │
-├─────────────────────────────────────────────────────────────────┤
-│                          wgpu                                    │
-└─────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Widget System
-
-### Widget Trait
-
-Every UI element implements the `Widget` trait:
-
-```rust
-pub trait Widget: Send + Sync + 'static {
-    /// Returns the unique type ID for this widget type.
-    fn type_id(&self) -> TypeId;
-
-    /// Returns the widget's handle (unique identifier).
-    fn handle(&self) -> WidgetHandle;
-
-    /// Returns the base widget data (position, size, children, etc.).
-    fn base(&self) -> &WidgetBase;
-    fn base_mut(&mut self) -> &mut WidgetBase;
-
-    /// Measures the widget's desired size given constraints.
-    fn measure(&self, ctx: &MeasureContext) -> Size;
-
-    /// Arranges the widget and its children within the allocated bounds.
-    fn arrange(&mut self, ctx: &ArrangeContext, bounds: Rect);
-
-    /// Handles input events (mouse, keyboard, touch).
-    fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse;
-
-    /// Renders the widget to the draw list.
-    fn draw(&self, ctx: &mut DrawContext);
-
-    /// Returns custom layout bounds for a child widget.
-    /// Container widgets like SplitPanel can override this to provide
-    /// custom bounds for children instead of using taffy's computed layout.
-    fn child_bounds(&self, child: WidgetHandle) -> Option<Rect> {
-        None
-    }
-
-    /// Returns the cursor icon this widget wants when hovered.
-    /// Widgets can override this to request specific cursors (e.g., resize cursors).
-    fn cursor_icon(&self) -> CursorIcon {
-        CursorIcon::Default
-    }
-}
-```
-
-### WidgetBase
-
-Common data shared by all widgets:
-
-```rust
-pub struct WidgetBase {
-    /// Unique handle for this widget instance.
-    pub handle: WidgetHandle,
-
-    /// Human-readable name (for debugging).
-    pub name: String,
-
-    /// Parent widget handle (None for root).
-    pub parent: Option<WidgetHandle>,
-
-    /// Child widget handles.
-    pub children: Vec<WidgetHandle>,
-
-    /// Layout properties (taffy node).
-    pub layout: LayoutStyle,
-
-    /// Computed layout rectangle (after arrange).
-    pub rect: Rect,
-
-    /// Visibility state.
-    pub visible: bool,
-
-    /// Whether widget can receive focus.
-    pub focusable: bool,
-
-    /// Whether widget is enabled for interaction.
-    pub enabled: bool,
-
-    /// Custom user data.
-    pub user_data: Option<Box<dyn Any + Send + Sync>>,
-}
-```
-
-### Widget Handle
-
-Widgets are identified by handles, not references:
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WidgetHandle(u64);
-
-impl WidgetHandle {
-    pub fn new() -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(1);
-        Self(COUNTER.fetch_add(1, Ordering::Relaxed))
-    }
-
-    pub const NONE: Self = Self(0);
-}
-```
-
-### Widget Storage
-
-Widgets are stored in a flat arena for cache-friendly iteration:
-
-```rust
-pub struct UiContext {
-    /// All widgets stored by handle.
-    widgets: HashMap<WidgetHandle, Box<dyn Widget>>,
-
-    /// Root widget handle.
-    root: WidgetHandle,
-
-    /// Currently focused widget.
-    focus: Option<WidgetHandle>,
-
-    /// Widget under mouse cursor.
-    hover: Option<WidgetHandle>,
-
-    /// Layout engine (taffy).
-    layout_engine: TaffyTree,
-
-    /// Text rendering system.
-    text_renderer: TextRenderer,
-
-    /// 2D shape renderer.
-    shape_renderer: ShapeRenderer,
-}
-```
-
----
-
-## Layout System
-
-Layout is handled by `taffy`, a Rust implementation of CSS Flexbox and Grid.
-
-### Layout Style
-
-```rust
-pub struct LayoutStyle {
-    /// Display mode (Flex, Grid, Block, None).
-    pub display: Display,
-
-    /// Position mode (Relative, Absolute).
-    pub position: Position,
-
-    /// Size constraints.
-    pub width: Dimension,
-    pub height: Dimension,
-    pub min_width: Dimension,
-    pub min_height: Dimension,
-    pub max_width: Dimension,
-    pub max_height: Dimension,
-
-    /// Flexbox properties.
-    pub flex_direction: FlexDirection,
-    pub flex_wrap: FlexWrap,
-    pub flex_grow: f32,
-    pub flex_shrink: f32,
-    pub flex_basis: Dimension,
-    pub align_items: AlignItems,
-    pub align_self: AlignSelf,
-    pub justify_content: JustifyContent,
-
-    /// Spacing.
-    pub margin: Edges,
-    pub padding: Edges,
-    pub gap: Size,
-}
-```
-
-### Layout Process
-
-1. **Measure Phase** - Calculate each widget's intrinsic size
-2. **Layout Phase** - taffy computes final positions/sizes
-3. **Arrange Phase** - Widgets receive their computed bounds
-
-```rust
-impl UiContext {
-    pub fn layout(&mut self, available_size: Size) {
-        // Build taffy tree from widget hierarchy
-        self.sync_taffy_tree();
-
-        // Compute layout
-        self.layout_engine.compute_layout(
-            self.root_taffy_node,
-            taffy::Size {
-                width: AvailableSpace::Definite(available_size.width),
-                height: AvailableSpace::Definite(available_size.height),
-            },
-        ).unwrap();
-
-        // Apply computed layout to widgets
-        self.apply_layout_recursive(self.root);
-    }
-}
-```
-
----
-
-## Rendering System
-
-### 2D Render Pipeline
-
-A dedicated pipeline for UI rendering:
-
-```rust
-pub struct UiPipeline {
-    /// Shape rendering (rectangles, rounded rects, circles).
-    shape_pipeline: RenderPipeline,
-
-    /// Image/texture rendering.
-    image_pipeline: RenderPipeline,
-
-    /// Text rendering (glyphon).
-    text_renderer: TextRenderer,
-
-    /// Vertex buffer for batched shapes.
-    vertex_buffer: Buffer,
-
-    /// Index buffer.
-    index_buffer: Buffer,
-}
-```
-
-### Draw List
-
-Widgets emit draw commands to a draw list:
-
-```rust
-pub struct DrawList {
-    /// Batched draw commands.
-    commands: Vec<DrawCommand>,
-
-    /// Clip rectangle stack.
-    clip_stack: Vec<Rect>,
-}
-
-pub enum DrawCommand {
-    /// Filled rectangle with optional rounded corners.
-    Rect {
-        rect: Rect,
-        color: Color,
-        corner_radius: f32,
-    },
-
-    /// Rectangle outline.
-    RectOutline {
-        rect: Rect,
-        color: Color,
-        thickness: f32,
-        corner_radius: f32,
-    },
-
-    /// Text at position.
-    Text {
-        text: String,
-        position: Vec2,
-        font_size: f32,
-        color: Color,
-    },
-
-    /// Image/texture.
-    Image {
-        texture: TextureHandle,
-        rect: Rect,
-        uv: Rect,
-        tint: Color,
-    },
-
-    /// Push clip rectangle.
-    PushClip(Rect),
-
-    /// Pop clip rectangle.
-    PopClip,
-}
-```
-
-### Text Rendering
-
-Text is rendered via `glyphon`:
-
-```rust
-pub struct TextRenderer {
-    /// Font system (cosmic-text).
-    font_system: FontSystem,
-
-    /// Glyph cache.
-    swash_cache: SwashCache,
-
-    /// Text atlas for GPU.
-    atlas: TextAtlas,
-
-    /// Text renderer.
-    renderer: glyphon::TextRenderer,
-}
-
-impl TextRenderer {
-    pub fn prepare(&mut self, texts: &[PreparedText], device: &Device, queue: &Queue) {
-        // Upload glyphs to atlas
-    }
-
-    pub fn render<'a>(&'a self, pass: &mut RenderPass<'a>) {
-        // Render all prepared text
-    }
-}
-```
-
----
-
-## Event System
-
-### Event Types
-
-```rust
-pub enum UiEvent {
-    /// Mouse events.
-    MouseMove { position: Vec2 },
-    MouseButton { button: MouseButton, state: ButtonState, position: Vec2 },
-    MouseWheel { delta: Vec2, position: Vec2 },
-
-    /// Keyboard events.
-    KeyDown { key: KeyCode, modifiers: Modifiers },
-    KeyUp { key: KeyCode, modifiers: Modifiers },
-    CharInput { char: char },
-
-    /// Focus events.
-    FocusGained,
-    FocusLost,
-
-    /// Hover events.
-    HoverEnter,  // Mouse cursor entered the widget
-    HoverLeave,  // Mouse cursor left the widget
-
-    /// Touch events (mobile).
-    TouchStart { id: u64, position: Vec2 },
-    TouchMove { id: u64, position: Vec2 },
-    TouchEnd { id: u64, position: Vec2 },
-}
-
-/// Cursor icon types for mouse cursor display.
-pub enum CursorIcon {
-    Default,           // Default arrow cursor
-    Text,              // Text selection cursor (I-beam)
-    Pointer,           // Pointer/hand cursor for clickable items
-    ResizeHorizontal,  // Horizontal resize cursor (left-right)
-    ResizeVertical,    // Vertical resize cursor (up-down)
-    Move,              // Move/drag cursor (four-way arrow)
-    Crosshair,         // Crosshair cursor
-    NotAllowed,        // Not allowed / forbidden cursor
-    Grab,              // Grab (open hand) cursor
-    Grabbing,          // Grabbing (closed hand) cursor
-}
-```
-
-### Event Propagation
-
-Events follow a capture-bubble pattern:
-
-1. **Capture Phase** - Events travel from root to target
-2. **Target Phase** - Target widget handles event
-3. **Bubble Phase** - Events travel from target to root
-
-```rust
-pub enum EventResponse {
-    /// Event was not handled, continue propagation.
-    Ignored,
-
-    /// Event was handled, stop propagation.
-    Handled,
-
-    /// Event was handled, prevent default behavior.
-    PreventDefault,
-}
-```
-
-### Hit Testing
-
-```rust
-impl UiContext {
-    pub fn hit_test(&self, position: Vec2) -> Option<WidgetHandle> {
-        self.hit_test_recursive(self.root, position)
-    }
-
-    fn hit_test_recursive(&self, handle: WidgetHandle, position: Vec2) -> Option<WidgetHandle> {
-        let widget = self.widgets.get(&handle)?;
-        let base = widget.base();
-
-        if !base.visible || !base.rect.contains(position) {
-            return None;
-        }
-
-        // Check children in reverse order (top-most first)
-        for &child in base.children.iter().rev() {
-            if let Some(hit) = self.hit_test_recursive(child, position) {
-                return Some(hit);
-            }
-        }
-
-        Some(handle)
-    }
-}
-```
-
----
-
-## Core Widgets
-
-### Available Widgets
-
-| Widget | Description |
-|--------|-------------|
-| `Container` | Basic container with layout |
-| `Panel` | Styled container with background |
-| `Text` | Static text label |
-| `Button` | Clickable button with hover/press states |
-| `TextBox` | Single-line text input with cursor and selection |
-| `ScrollView` | Scrollable container with scrollbars |
-| `Tree` | Hierarchical tree view with expand/collapse |
-| `PropertyGrid` | Key-value property editor for inspectors |
-| `Menu` / `MenuBar` | Dropdown menus and menu bars with submenus |
-| `SplitPanel` | Resizable split panes with draggable splitter |
-| `TabControl` | Tabbed container with closable tabs |
-
-### Future Widgets
-
-The following widgets are planned for future development:
-
-- `DockPanel` - Dockable panel system for flexible layouts
-- `ListView` - Virtualized list for large datasets
-- `NumberInput` - Numeric input with drag-to-adjust
-- `Slider` - Value slider control
-- `ComboBox` - Dropdown selection
-- `ColorPicker` - Color selection dialog
-- `CheckBox` - Toggle checkbox
-
----
-
-## Styling System
-
-### Theme
-
-Global styling via theme:
-
-```rust
-pub struct Theme {
-    /// Colors.
-    pub background: Color,
-    pub foreground: Color,
-    pub primary: Color,
-    pub secondary: Color,
-    pub accent: Color,
-    pub error: Color,
-    pub border: Color,
-
-    /// Typography.
-    pub font_family: String,
-    pub font_size: f32,
-    pub font_size_small: f32,
-    pub font_size_large: f32,
-
-    /// Spacing.
-    pub spacing_small: f32,
-    pub spacing_medium: f32,
-    pub spacing_large: f32,
-
-    /// Borders.
-    pub border_radius: f32,
-    pub border_width: f32,
-}
-```
-
-### Widget Styles
-
-Per-widget styling:
-
-```rust
-pub struct ButtonStyle {
-    pub background: Color,
-    pub background_hovered: Color,
-    pub background_pressed: Color,
-    pub background_disabled: Color,
-    pub text_color: Color,
-    pub border_color: Color,
-    pub border_width: f32,
-    pub corner_radius: f32,
-    pub padding: Edges,
-}
-```
-
----
-
-## Integration with vibe-editor
-
-### Editor Application Structure
-
-```rust
-pub struct EditorApp {
-    /// Window handle.
-    window: Window,
-
-    /// wgpu render context.
-    render_context: RenderContext,
-
-    /// UI context.
-    ui: UiContext,
-
-    /// 3D viewport (renders to texture).
-    viewport: Viewport3D,
-
-    /// Editor state.
-    state: EditorState,
-}
-
-impl EditorApp {
-    pub fn render(&mut self) {
-        // 1. Render 3D viewport to texture
-        self.viewport.render(&self.state.scene);
-
-        // 2. Layout UI
-        let size = self.window.inner_size();
-        self.ui.layout(Size::new(size.width as f32, size.height as f32));
-
-        // 3. Draw UI (including viewport texture in a panel)
-        self.ui.draw();
-
-        // 4. Render to screen
-        let output = self.render_context.surface.get_current_texture().unwrap();
-        let view = output.texture.create_view(&Default::default());
-
-        let mut encoder = self.render_context.device.create_command_encoder(&Default::default());
-
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-
-            self.ui.render(&mut pass);
-        }
-
-        self.render_context.queue.submit(std::iter::once(encoder.finish()));
-        output.present();
-    }
-}
-```
-
-### Viewport Widget
-
-A custom widget that displays the 3D viewport texture:
-
-```rust
-pub struct ViewportWidget {
-    base: WidgetBase,
-    texture_handle: TextureHandle,
-    camera_controller: OrbitCameraController,
-}
-
-impl Widget for ViewportWidget {
-    fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse {
-        match event {
-            UiEvent::MouseMove { position } if ctx.is_dragging() => {
-                self.camera_controller.orbit(ctx.drag_delta());
-                EventResponse::Handled
-            }
-            UiEvent::MouseWheel { delta, .. } => {
-                self.camera_controller.zoom(delta.y);
-                EventResponse::Handled
-            }
-            _ => EventResponse::Ignored,
-        }
-    }
-
-    fn draw(&self, ctx: &mut DrawContext) {
-        ctx.draw_image(self.texture_handle, self.base.rect, Rect::UNIT, Color::WHITE);
-    }
-}
-```
-
----
-
-## Dependencies
-
-| Crate | Purpose | Version |
-|-------|---------|---------|
-| `taffy` | Layout engine (Flexbox/Grid) | 0.6 |
-| `glyphon` | wgpu text rendering | 0.6 |
-| `cosmic-text` | Text shaping/layout (via glyphon) | - |
-| `wgpu` | GPU rendering | 24.0 |
-| `winit` | Windowing | 0.30 |
-
----
-
-## File Structure
-
-```
-crates/vibe-ui/
-├── Cargo.toml
-├── README.md
-├── src/
-│   ├── lib.rs              # Public exports
-│   ├── context.rs          # UiContext
-│   ├── widget.rs           # Widget trait and WidgetBase
-│   ├── handle.rs           # WidgetHandle
-│   ├── event.rs            # Event types
-│   ├── layout.rs           # taffy integration
-│   ├── draw.rs             # DrawList and DrawCommand
-│   ├── theme.rs            # Theming system
-│   ├── render/
-│   │   ├── mod.rs
-│   │   ├── pipeline.rs     # UI render pipeline
-│   │   ├── shapes.rs       # Shape rendering
-│   │   └── text.rs         # glyphon integration
-│   └── widgets/
-│       ├── mod.rs
-│       ├── container.rs
-│       ├── panel.rs
-│       ├── text.rs
-│       ├── button.rs
-│       ├── textbox.rs
-│       ├── scrollview.rs
-│       ├── tree.rs
-│       ├── listview.rs
-│       ├── tabcontrol.rs
-│       ├── splitpanel.rs
-│       ├── dockpanel.rs
-│       └── ...
-```
-
----
-
-## Usage Example
-
-### Basic UI Setup
-
-```rust
+```rust,no_run
+use vibe_ui::layout::{Dimension, LayoutStyle};
 use vibe_ui::prelude::*;
 
-// Create UI context
-let mut ui = UiContext::new(&device, &queue, surface_format);
+let mut ui = UiContext::new();
 
-// Create a button
-let button = ui.add_widget(Button::new("Click Me"));
-
-// Create a panel with the button as a child
-let panel = ui.add_widget(
-    Panel::new()
-        .with_layout(LayoutStyle::new().padding(10.0))
+let root = ui.add_widget(
+    Container::new().with_name("Root").with_layout(
+        LayoutStyle::new()
+            .flex()
+            .column()
+            .width(Dimension::percent(1.0))
+            .height(Dimension::percent(1.0)),
+    ),
 );
-ui.add_child(panel, button);
+ui.set_root(root);
 
-// In your render loop:
-ui.handle_event(&event);  // Handle input
-ui.layout(window_size);   // Compute layout
-ui.render(&mut render_pass);  // Draw UI
+let toolbar = ui.add_child(
+    root,
+    Panel::new().with_corner_radius(0.0).with_layout(
+        LayoutStyle::new()
+            .flex()
+            .row()
+            .width(Dimension::percent(1.0))
+            .height_px(34.0)
+            .padding_horizontal_px(12.0)
+            .gap_px(12.0)
+            .items_center(),
+    ),
+);
+
+let play = ui.add_child(
+    toolbar,
+    Button::new("Play").with_layout(LayoutStyle::new().width_px(50.0).height_px(22.0)),
+);
+ui.add_child(toolbar, Text::new("Ready"));
 ```
 
-### Creating Custom Widgets
+`add_widget` and `add_child` return a `WidgetHandle`, a copyable identifier. The first widget added becomes the root unless `set_root` names another.
 
-To create a custom widget, implement the `Widget` trait:
+| `UiContext` method | Purpose |
+|---|---|
+| `new()`, `with_theme(theme)` | Create a context. The default theme is `Theme::dark()` |
+| `add_widget(widget)` | Add a widget without a parent |
+| `add_child(parent, widget)` | Add a widget under `parent` |
+| `set_parent(child, parent)` | Attach an existing widget |
+| `remove_widget(handle)` | Remove one widget. Its children are not removed |
+| `get::<W>(handle)`, `get_mut::<W>(handle)` | Borrow a widget as its concrete type |
+| `widget(handle)`, `widget_mut(handle)` | Borrow a widget as `dyn Widget` |
+| `set_root(handle)`, `root()` | The widget where layout, drawing and hit testing start |
+| `layout(size)` | Compute every widget's rectangle |
+| `handle_event(&event)` | Deliver one input event |
+| `draw()` | Rebuild the draw list |
+| `draw_list()`, `draw_list_mut()` | The commands produced by `draw()` |
+| `hit_test(position)` | The deepest visible widget at a point |
+| `focus()`, `set_focus(Some(handle))` | The widget that receives key events |
+| `cursor()` | The cursor icon the hovered widget asks for |
+| `theme()`, `set_theme(theme)` | The current theme |
 
-```rust
-pub struct MyWidget {
+## Layout
+
+Each widget has a `LayoutStyle`, a builder over a taffy style. Set it with the widget's `with_layout` method.
+
+| Group | Methods |
+|---|---|
+| Display | `flex()`, `grid()`, `hidden()` |
+| Direction | `row()`, `column()`, `wrap()` |
+| Size | `width_px`, `height_px`, `width_percent`, `height_percent`, `width`, `height`, `size`, `min_width`, `min_height`, `max_width`, `max_height`, `aspect_ratio` |
+| Flex | `flex_grow`, `flex_shrink`, `flex_basis` |
+| Spacing | `padding_px`, `padding_hv_px`, `padding_horizontal_px`, `padding_vertical_px`, `margin_px`, `gap_px` |
+| Alignment | `items_start`, `items_center`, `items_end`, `items_stretch`, `justify_start`, `justify_center`, `justify_end`, `justify_between`, `justify_around`, `justify_evenly`, `align_self` |
+| Position | `absolute()`, `relative()`, `inset` |
+
+`width_percent(100.0)` and `width(Dimension::percent(1.0))` mean the same. `Dimension` and the other taffy types are re-exported from `vibe_ui::layout`.
+
+Layout does not ask a widget how large its content is: `Widget::measure` exists but is never called. A widget without children gets only the size that its own style and its parent's flex rules give it. A `Button` with no width has a width of zero. A `Text` with no size still draws its text, but takes up no room. Give leaf widgets an explicit size, as the editor does.
+
+`SplitPanel`, `TabControl` and `DockContainer` place their content themselves. Create the content with `add_widget` and pass its handle to the container.
+
+## A frame
+
+The host owns the GPU objects. Create them once:
+
+```rust,ignore
+use vibe_ui::render::{TextRenderer, UiPipeline};
+
+let ui_pipeline = UiPipeline::new(&device, surface_format);
+let text_renderer = TextRenderer::new(&device, &queue, surface_format);
+```
+
+Then, every frame:
+
+```rust,ignore
+use vibe_ui::widget::Size;
+
+// Layout and events use logical pixels: physical pixels divided by the window's scale factor.
+ui.layout(Size::new(logical_width, logical_height));
+ui.draw();
+
+ui_pipeline.set_screen_size(logical_width, logical_height);
+ui_pipeline.set_physical_size(physical_width, physical_height);
+ui_pipeline.prepare(&device, &queue, ui.draw_list());
+
+text_renderer.set_screen_size(physical_width, physical_height);
+text_renderer.set_scale_factor(scale_factor);
+text_renderer.prepare(&device, &queue, ui.draw_list());
+
+// Inside a render pass that targets the surface, with no depth attachment:
+ui_pipeline.render(&mut render_pass);
+text_renderer.render(&mut render_pass).expect("text rendering failed");
+
+// After the frame:
+text_renderer.trim();
+```
+
+All rectangles are drawn first and all text second. To draw something above the text of the main tree, such as an open menu, fill a second `DrawList`, submit the first pass, then call `prepare` and `render` again in a second pass. The editor does this for menus and dialogs.
+
+## Input
+
+The host converts window events to `UiEvent` and passes them to `handle_event`. Positions are in logical pixels.
+
+Continuing with the tree above, after `layout` has run:
+
+```rust,ignore
+let position = Vec2::new(40.0, 17.0);
+ui.handle_event(&UiEvent::MouseMove { position });
+ui.handle_event(&UiEvent::MouseButton {
+    button: MouseButton::Left,
+    state: ButtonState::Pressed,
+    position,
+    modifiers: Modifiers::default(),
+});
+ui.handle_event(&UiEvent::MouseButton {
+    button: MouseButton::Left,
+    state: ButtonState::Released,
+    position,
+    modifiers: Modifiers::default(),
+});
+
+if let Some(button) = ui.get_mut::<Button>(play) {
+    if button.was_clicked() {
+        println!("Play");
+    }
+}
+```
+
+Each event goes to exactly one widget:
+
+| Event | Receiver |
+|---|---|
+| `MouseMove` | The focused widget while a mouse button is down, otherwise the widget under the cursor. Widgets also get `HoverEnter` and `HoverLeave` |
+| `MouseButton`, pressed | The widget under the cursor. It becomes the focused widget first; the old and new one get `FocusLost` and `FocusGained` |
+| `MouseButton`, released | The focused widget |
+| `MouseWheel` | The widget under the cursor |
+| `KeyDown`, `KeyUp`, `CharInput` | The focused widget |
+| `TouchStart`, `TouchMove`, `TouchEnd` | Nobody |
+
+"The widget under the cursor" is the deepest visible widget whose rectangle contains the point. If it ignores the event, no parent receives it: events do not bubble. `handle_event` returns that one widget's `EventResponse`.
+
+Widgets report results through methods that the host polls after delivering events:
+
+| Widget | Poll with |
+|---|---|
+| `Button` | `was_clicked()` |
+| `TextBox` | `was_modified()`, `was_submitted()`, `text()` |
+| `Dropdown` | `take_changed()`, `selected()` |
+| `Tree`, `PropertyGrid`, `MenuBar` | `take_events()` |
+| `TabControl` | `take_tab_changed_event()`, `take_tab_closed_event()` |
+| `Dialog` | `take_result()` |
+
+`UiContext::cursor()` returns a `CursorIcon`. The host applies it to the window.
+
+## Widgets
+
+All are in `vibe_ui::widgets`. The prelude exports the ones marked with *.
+
+| Widget | What it does | Limits |
+|---|---|---|
+| `Container` * | Invisible box for layout | |
+| `Panel` * | Box with `background`, `border_color`, `border_width` (default `1.0`) and `corner_radius` (default `4.0`) | |
+| `Text` * | One line of text with optional `color` and `font_size` | |
+| `Button` * | Label, hover and pressed states, optional `background` and `text_color` | The label is centred using an estimated text width |
+| `TextBox` * | Single-line input with cursor, selection, placeholder | See below |
+| `Tree` * | Expandable rows built from `TreeNode`, single or multiple selection | Does not scroll |
+| `PropertyGrid` * | Sections of named `PropertyValue` rows (`Bool`, `Float`, `Vec3`, `String`, `Color`) | Only `Bool` rows can be edited, by clicking the checkbox. Does not scroll |
+| `SplitPanel` * | Two panes with a draggable splitter. `SplitPanel::horizontal()` or `vertical()`, then `with_first`, `with_second`, `with_ratio` | |
+| `TabControl` * | Tab bar with closable tabs. The content of the active tab fills the area below | Inactive content is not hidden. It gets an empty rectangle at the top-left corner of the window, and children with a fixed size are still drawn there |
+| `DockContainer` * | Lays out panels from a `DockLayout` tree of splits, stacks and leaves. Splitters can be dragged | See below |
+| `ScrollView` * | Draws scrollbars and tracks a scroll offset | Does not move or clip its children. See below |
+| `MenuBar`, `Menu`, `MenuItem` | Menu bar with dropdown menus, submenus, separators, check marks and shortcut labels | The host must draw the open menu with `draw_overlay` and forward events to it |
+| `Dialog`, `DialogManager` | Modal window with title, buttons and a `DialogResult` | Draws nothing in the tree. The host must call `draw_overlay` and route events through `DialogManager::handle_event` |
+| `Dropdown` | Button that opens a list of options | The open list is outside the widget's rectangle, so clicks on the options do not reach it. Arrow keys and Enter work |
+| `DockPanel` | Five fixed zones: left, right, top, bottom, centre | Not used by the editor |
+
+### TextBox
+
+`TextBox` handles `CharInput`, Backspace, Delete, Left, Right, Home, End, Shift for selection, Ctrl+A, Enter (sets `was_submitted`) and Escape. Call `update(delta_seconds)` every frame to make the cursor blink.
+
+- `cursor_position`, `set_cursor_position` and `selection` use byte offsets into the UTF-8 text, not character counts. Setting an offset inside a multi-byte character causes a panic on the next edit.
+- A `KeyDown` for a letter, digit or space also inserts a character, assuming a US keyboard. A host that sends both `KeyDown` and `CharInput` for the same key press gets the character twice.
+- A mouse click places the cursor using an estimated character width, so it is only correct for some fonts.
+- Long text is not scrolled or clipped.
+
+### DockContainer
+
+```rust,no_run
+use vibe_ui::prelude::*;
+
+let mut ui = UiContext::new();
+let root = ui.add_widget(Container::new());
+
+let hierarchy = ui.add_widget(Panel::new());
+let viewport = ui.add_widget(Container::new());
+let console = ui.add_widget(Panel::new());
+
+let layout = DockLayout {
+    root: DockNode::horizontal_split(
+        DockNode::leaf("hierarchy"),
+        DockNode::vertical_split(DockNode::leaf("viewport"), DockNode::leaf("console"), 0.7),
+        0.25,
+    ),
+    floating: vec![],
+};
+
+let mut dock = DockContainer::new()
+    .with_dock_layout(layout)
+    .with_layout_style(LayoutStyle::new().flex().flex_grow(1.0).width_percent(100.0));
+dock.set_panel_widget("hierarchy", hierarchy);
+dock.set_panel_widget("viewport", viewport);
+dock.set_panel_widget("console", console);
+ui.add_child(root, dock);
+```
+
+The tree is fixed apart from the split ratios. Panels cannot be dragged to another place, and `DockLayout::floating` is ignored. A `Stack` node draws a tab bar, but clicking a tab does nothing and every panel of the stack is drawn in the same rectangle. To change the arrangement, build a new `DockLayout` and call `set_dock_layout`.
+
+### ScrollView
+
+`ScrollView` handles the mouse wheel and scrollbar dragging and exposes the result as `scroll_offset()`. It does not apply that offset to its children and does not clip them. The wheel only reaches it where no child covers it, because events do not bubble. Content size is not measured; set it with `set_content_size`.
+
+## Drawing
+
+Widgets draw through a `DrawContext`, which appends to the `DrawList`:
+
+| Method | Draws |
+|---|---|
+| `rect(rect, color)` | Filled rectangle |
+| `rounded_rect(rect, color, radius)` | Filled rectangle with round corners |
+| `rect_outline(rect, color, thickness)` | Outline |
+| `rounded_rect_outline(rect, color, thickness, radius)` | Outline with round corners |
+| `text(text, position, font_size, color)` | Text with its top-left corner at `position` |
+| `push_clip(rect)`, `pop_clip()` | Limit drawing to a rectangle |
+| `image(texture, rect, tint)` | Nothing. Image commands are skipped by the renderer |
+
+Text uses the system UI font: `.AppleSystemUIFont` on macOS, `Segoe UI` on Windows, the default sans-serif elsewhere. `Theme::font_family` is not used.
+
+## Theme
+
+`Theme::dark()` is the default and `Theme::light()` is the alternative. A theme is a plain struct with public fields:
+
+| Group | Fields |
+|---|---|
+| Backgrounds | `background`, `background_secondary`, `background_hover`, `background_active` |
+| Text | `foreground`, `foreground_secondary`, `foreground_disabled` |
+| Buttons | `accent`, `accent_hover`, `accent_active` |
+| Status | `success`, `warning`, `error` |
+| Borders | `border`, `border_focus`, `border_width`, `border_radius`, `border_radius_small`, `border_radius_large` |
+| Font sizes | `font_size` (`13.0` in the dark theme), `font_size_small`, `font_size_large`, `font_size_heading` |
+| Spacing | `spacing_xs`, `spacing_sm`, `spacing_md`, `spacing_lg`, `spacing_xl` |
+
+Colours are `vibe_ui::theme::Color`, with `Color::rgb`, `Color::new`, `Color::from_rgb8` and `Color::from_hex("#252526")`, which returns an `Option`.
+
+## Writing a widget
+
+```rust,no_run
+use vibe_ui::draw::DrawContext;
+use vibe_ui::impl_widget_base;
+use vibe_ui::prelude::*;
+use vibe_ui::theme::Color;
+
+pub struct Swatch {
     base: WidgetBase,
-    // Your widget state here
+    color: Color,
 }
 
-impl Widget for MyWidget {
-    impl_widget_base!(MyWidget);
-
-    fn measure(&self, ctx: &MeasureContext) -> Size {
-        Size::new(100.0, 50.0)  // Desired size
+impl Swatch {
+    pub fn new(color: Color) -> Self {
+        let mut base = WidgetBase::new("Swatch");
+        base.layout = LayoutStyle::new().width_px(24.0).height_px(24.0);
+        Self { base, color }
     }
+}
 
-    fn handle_event(&mut self, ctx: &mut EventContext, event: &UiEvent) -> EventResponse {
-        match event {
-            UiEvent::MouseButton { button, state, .. } => {
-                // Handle click
-                EventResponse::Handled
-            }
-            _ => EventResponse::Ignored,
-        }
-    }
+impl Widget for Swatch {
+    impl_widget_base!(Swatch);
 
     fn draw(&self, ctx: &mut DrawContext) {
-        ctx.rect(self.base.rect, ctx.theme.background);
-        ctx.text("Hello", self.base.rect.position(), ctx.theme.font_size, ctx.theme.foreground);
+        let radius = ctx.theme.border_radius;
+        ctx.rounded_rect(self.base.rect, self.color, radius);
     }
 }
 ```
 
----
+`impl_widget_base!` expects a field named `base`. Override `handle_event` to react to input; the `EventContext` tells the widget whether it is focused or hovered and gives the drag distance. Override `cursor_icon` to request a cursor, and `child_bounds` to position children without taffy.
 
-*Last Updated: January 2026*
+## Not working yet
+
+Events and focus:
+
+- Events do not bubble. A parent never sees an event that a child ignored.
+- There is no keyboard focus traversal. Tab does not move focus, and `WidgetBase::focusable` is not read: a click focuses whatever widget is under the cursor.
+- Touch events are dropped.
+- There is no clipboard, no IME composition and no accessibility support.
+
+Layout:
+
+- `Widget::measure` is never called, so widgets are not sized to their content.
+- `remove_widget` leaves the children of the removed widget in the context.
+
+Rendering:
+
+- Clip rectangles for shapes are not multiplied by the scale factor, so they are wrong on HiDPI displays. Text clipping is scaled correctly.
+- Nested clips are broken for shapes: `pop_clip` removes all clipping instead of restoring the outer rectangle.
+- All text is drawn over all shapes, whatever the widget order. There is no overlay layer; the host has to render a second draw list.
+- Images are not drawn.
+- The vertex buffer holds 65,536 vertices, which is 16,384 rectangles per `prepare` call. It does not grow, and the limit is not checked.
+- Every text command is shaped again on every frame.
+- `Theme::font_family` and `Theme::animation_duration` are not used. There are no animations.
+
+Widgets:
+
+- `ScrollView` does not scroll or clip its children.
+- `Tree` and `PropertyGrid` do not scroll.
+- `PropertyGrid` cannot edit numbers, vectors, strings or colours.
+- `TextBox` uses byte offsets, cannot scroll, and can insert characters twice.
+- `Dropdown` cannot be operated with the mouse through `UiContext`.
+- `DockContainer` has no drag-and-drop docking, no floating panels and no working tab stacks.
+- `TabControl` does not hide the content of inactive tabs.
+- `list_view.rs` and `popup.rs` are in the source tree but are not compiled, so there is no list view or popup widget.
+- There is no checkbox, slider, number input or colour picker.

@@ -1,592 +1,205 @@
-# Physics Architecture
+# Physics
 
-Vibe uses [Rapier](https://rapier.rs/) for physics simulation, supporting both 2D and 3D physics via feature flags.
+`vibe-physics` wraps the [Rapier](https://rapier.rs/) physics engine. A game adds components to entities, a set of systems copies them into a Rapier world, steps it, and writes the resulting positions back to `Transform`.
 
-## Overview
+This page describes what the crate does today. The integration is incomplete: the plugin does not run the simulation, and several components have no effect. Read [Not working yet](#not-working-yet) before relying on it.
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                      Physics Pipeline                                │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                      │
-│  ┌──────────┐   ┌──────────┐   ┌──────────┐   ┌──────────────────┐ │
-│  │   ECS    │ → │   Sync   │ → │  Rapier  │ → │  Sync Transforms │ │
-│  │Components│   │ to Rapier│   │   Step   │   │   back to ECS    │ │
-│  └──────────┘   └──────────┘   └──────────┘   └──────────────────┘ │
-│                                                                      │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │                    Collision Events                           │  │
-│  │              (Started, Stopped, ContactForce)                 │  │
-│  └──────────────────────────────────────────────────────────────┘  │
-│                                                                      │
-└─────────────────────────────────────────────────────────────────────┘
-```
+## Running the simulation
 
-## Why Rapier?
+`PhysicsPlugin` is part of `DefaultPlugins`, so `Game` and any app that adds `DefaultPlugins` already have it. The plugin inserts the `PhysicsConfig` and `PhysicsWorld` resources and nothing else. It registers no systems, so bodies do not move until the game adds the systems itself ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
 
-- **Performance**: Written in Rust with optional SIMD and parallelism
-- **Stability**: Mature, well-tested physics engine used in production
-- **Features**: Full rigid body dynamics, joints, sensors, scene queries
-- **Cross-platform**: Works on native and WASM targets
-- **Determinism**: Optional cross-platform deterministic simulation
-- **2D and 3D**: Separate optimized implementations for each dimension
+```rust,no_run
+use vibe_engine::physics::{
+    apply_forces, physics_step, sync_new_bodies, sync_new_colliders, sync_removed_bodies,
+    sync_transforms_to_ecs, sync_velocities_from_rapier,
+};
+use vibe_engine::prelude::*;
 
----
+fn main() {
+    let mut app = App::new();
+    app.add_plugin(DefaultPlugins);
 
-## Dimension Support
+    // The plugin does not register these.
+    app.add_system(
+        (
+            sync_removed_bodies,
+            sync_new_bodies,
+            sync_new_colliders,
+            apply_forces,
+            physics_step,
+            sync_transforms_to_ecs,
+            sync_velocities_from_rapier,
+        )
+            .chain(),
+    );
 
-Vibe physics supports both 2D and 3D via Cargo feature flags:
+    let world = app.world_mut();
 
-```toml
-# For 2D games (platformers, top-down, etc.)
-vibe-physics = { path = "...", features = ["2d"] }
+    // Ground: a static box, 20 x 1 x 20.
+    world.spawn((
+        Transform::from_xyz(0.0, -0.5, 0.0),
+        GlobalTransform::default(),
+        RigidBodyType::Static,
+        Collider::cuboid(10.0, 0.5, 10.0),
+    ));
 
-# For 3D games (default)
-vibe-physics = { path = "...", features = ["3d"] }
-```
+    // A ball that falls onto it.
+    world.spawn((
+        Transform::from_xyz(0.0, 5.0, 0.0),
+        GlobalTransform::default(),
+        RigidBodyType::Dynamic,
+        Collider::sphere(0.5).with_restitution(0.6),
+        Velocity::default(),
+    ));
 
-### Type Aliases
-
-The crate provides dimension-agnostic type aliases:
-
-```rust
-// With feature "2d"
-pub type Vector = Vec2;
-pub type Rotation = f32;  // Angle in radians
-
-// With feature "3d"
-pub type Vector = Vec3;
-pub type Rotation = Quat;
-```
-
-### 2D vs 3D Differences
-
-| Aspect | 2D | 3D |
-|--------|----|----|
-| Position | `Vec2` | `Vec3` |
-| Rotation | `f32` (radians) | `Quat` |
-| Angular velocity | `f32` | `Vec3` |
-| Gravity | `Vec2` (default: 0, -9.81) | `Vec3` (default: 0, -9.81, 0) |
-| Shapes | Box, Circle, Capsule, ConvexPolygon, etc. | Box, Sphere, Capsule, Cylinder, ConvexHull, TriMesh |
-
----
-
-## Core Components
-
-### RigidBody
-
-Defines how an entity participates in physics simulation:
-
-```rust
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RigidBody {
-    /// Affected by forces and collisions
-    Dynamic,
-    /// Never moves, infinite mass (floors, walls)
-    Static,
-    /// Moved by code, affects dynamic bodies but not affected by them
-    KinematicPositionBased,
-    /// Like above but uses velocity for movement
-    KinematicVelocityBased,
+    app.run();
 }
 ```
+
+The order matters. `sync_new_bodies` must run before `sync_new_colliders`, or a collider is created without its body and stays at the origin. `.chain()` fixes the order.
+
+This sample simulates the bodies but does not draw them. The `physics-demo` example adds the same systems and draws the bodies with its own render callback.
+
+| System | What it does |
+|---|---|
+| `sync_removed_bodies` | Removes the Rapier body or collider when `RigidBodyType` or `Collider` is removed or the entity is despawned |
+| `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the position and rotation of its `Transform` |
+| `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, attached to the entity's body if it already exists |
+| `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
+| `physics_step` | Advances the Rapier world by one step |
+| `sync_transforms_to_ecs` | Copies position and rotation of dynamic and kinematic bodies into `Transform` |
+| `sync_velocities_from_rapier` | Copies body velocity into `Velocity` |
+
+## Components
+
+`Transform` is required: `sync_new_bodies` skips an entity without one.
+
+| Component | Effect today |
+|---|---|
+| `RigidBodyType` | Creates a body. `Dynamic` (default), `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
+| `Collider` | Creates a collider. See below |
+| `Velocity` | Read only. `linear` and `angular` are overwritten with the body's velocity after each step. Values set by the game are ignored |
+| `ExternalImpulse` | `impulse` and `torque_impulse` are applied once, then reset to zero |
+| `ExternalForce` | `force` and `torque` are applied, but they accumulate. See [Not working yet](#not-working-yet) |
+| `GravityScale`, `Damping`, `CollisionGroups`, `Ccd`, `LockedAxes`, `Sensor` | None. No system reads them |
+
+A kinematic body is created with the right Rapier type, but nothing moves it: its `Transform` and `Velocity` are not copied to Rapier after creation.
 
 ### Collider
 
-Defines collision shape attached to an entity:
+| Field | Default | Meaning |
+|---|---|---|
+| `shape` | Sphere, radius `0.5` | A `ColliderShape` |
+| `sensor` | `false` | A sensor does not push other bodies; they pass through it. Set with `.sensor()` |
+| `friction` | `0.5` | Set with `.with_friction(f)` |
+| `restitution` | `0.0` | Bounciness. Set with `.with_restitution(r)` |
+| `density` | `1.0` | The body's mass is computed from this and the shape. Set with `.with_density(d)` |
 
-```rust
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
-pub struct Collider {
-    pub shape: ColliderShape,
-    pub sensor: bool,           // Trigger only, no physics response
-    pub friction: f32,          // 0.0 - 1.0
-    pub restitution: f32,       // Bounciness 0.0 - 1.0
-}
-```
+| `ColliderShape` | Constructor on `Collider` |
+|---|---|
+| `Box { half_extents }` | `Collider::cuboid(half_x, half_y, half_z)` |
+| `Sphere { radius }` | `Collider::sphere(radius)` |
+| `Capsule { half_height, radius }`, along Y | `Collider::capsule(half_height, radius)` |
+| `Cylinder { half_height, radius }`, along Y | `Collider::cylinder(half_height, radius)` |
+| `Cone { half_height, radius }`, along Y | `Collider::new(shape)` |
+| `ConvexHull { points }` | `Collider::new(shape)` |
+| `TriMesh { vertices, indices }` | `Collider::new(shape)` |
 
-#### 2D Shapes
+Sizes are in world units and are not multiplied by the entity's scale. If a convex hull or triangle mesh cannot be built, a sphere of radius `0.5` is used instead, without a warning.
 
-```rust
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum ColliderShape2D {
-    /// Rectangle with half-extents
-    Box { half_extents: Vec2 },
-    /// Circle with radius
-    Circle { radius: f32 },
-    /// Capsule along Y axis
-    Capsule { half_height: f32, radius: f32 },
-    /// Convex polygon from points
-    ConvexPolygon { points: Vec<Vec2> },
-    /// Line segment
-    Segment { a: Vec2, b: Vec2 },
-    /// Triangle
-    Triangle { a: Vec2, b: Vec2, c: Vec2 },
-    /// Polyline (chain of segments)
-    Polyline { vertices: Vec<Vec2> },
-    /// Heightfield (terrain)
-    HeightField { heights: Vec<f32>, scale: Vec2 },
-}
-```
+A collider is read once, when it is created. Later changes to the component are ignored.
 
-#### 3D Shapes
+### Impulses
 
-```rust
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum ColliderShape3D {
-    /// Box with half-extents
-    Box { half_extents: Vec3 },
-    /// Sphere with radius
-    Sphere { radius: f32 },
-    /// Capsule along Y axis
-    Capsule { half_height: f32, radius: f32 },
-    /// Cylinder along Y axis
-    Cylinder { half_height: f32, radius: f32 },
-    /// Cone along Y axis
-    Cone { half_height: f32, radius: f32 },
-    /// Convex hull from points
-    ConvexHull { points: Vec<Vec3> },
-    /// Triangle mesh (static only)
-    TriMesh { vertices: Vec<Vec3>, indices: Vec<[u32; 3]> },
-    /// Heightfield (terrain)
-    HeightField { heights: Vec<Vec<f32>>, scale: Vec3 },
-}
-```
+```rust,no_run
+use vibe_engine::prelude::*;
 
-### Velocity
-
-```rust
-// 2D
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct Velocity2D {
-    pub linear: Vec2,    // Units per second
-    pub angular: f32,    // Radians per second
-}
-
-// 3D
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct Velocity3D {
-    pub linear: Vec3,    // Units per second
-    pub angular: Vec3,   // Radians per second (axis-angle)
-}
-```
-
-### Forces and Impulses
-
-```rust
-// 2D
-#[derive(Component, Debug, Clone, Default)]
-pub struct ExternalForce2D {
-    pub force: Vec2,
-    pub torque: f32,
-}
-
-#[derive(Component, Debug, Clone, Default)]
-pub struct ExternalImpulse2D {
-    pub impulse: Vec2,
-    pub torque_impulse: f32,
-}
-
-// 3D
-#[derive(Component, Debug, Clone, Default)]
-pub struct ExternalForce3D {
-    pub force: Vec3,
-    pub torque: Vec3,
-}
-
-#[derive(Component, Debug, Clone, Default)]
-pub struct ExternalImpulse3D {
-    pub impulse: Vec3,
-    pub torque_impulse: Vec3,
-}
-```
-
-### Shared Components (Dimension-Agnostic)
-
-```rust
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
-pub struct Damping {
-    pub linear: f32,   // Velocity damping (air resistance)
-    pub angular: f32,  // Rotation damping
-}
-
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct GravityScale(pub f32);  // 1.0 = normal, 0.0 = no gravity
-
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
-pub struct CollisionGroups {
-    pub memberships: u32,  // Groups this entity belongs to
-    pub filters: u32,      // Groups this entity collides with
-}
-
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct Sleeping {
-    pub sleeping: bool,
-    pub linear_threshold: f32,
-    pub angular_threshold: f32,
-}
-```
-
-### Axis Locking
-
-```rust
-// 2D (only Z rotation possible)
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct LockedAxes2D {
-    pub translation_x: bool,
-    pub translation_y: bool,
-    pub rotation: bool,
-}
-
-// 3D
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
-pub struct LockedAxes3D {
-    pub translation_x: bool,
-    pub translation_y: bool,
-    pub translation_z: bool,
-    pub rotation_x: bool,
-    pub rotation_y: bool,
-    pub rotation_z: bool,
-}
-```
-
----
-
-## Resources
-
-### PhysicsConfig
-
-```rust
-#[derive(Resource, Debug, Clone, Serialize, Deserialize)]
-pub struct PhysicsConfig {
-    pub gravity: Vector,            // Vec2 or Vec3 based on feature
-    pub timestep: PhysicsTimestep,
-    pub solver_iterations: u32,     // Default: 4
-    pub paused: bool,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum PhysicsTimestep {
-    Fixed(f32),           // Fixed dt (e.g., 1/60)
-    Variable,             // Use frame delta
-}
-
-impl Default for PhysicsConfig {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "2d")]
-            gravity: Vec2::new(0.0, -9.81),
-            #[cfg(feature = "3d")]
-            gravity: Vec3::new(0.0, -9.81, 0.0),
-            timestep: PhysicsTimestep::Fixed(1.0 / 60.0),
-            solver_iterations: 4,
-            paused: false,
-        }
-    }
-}
-```
-
-### PhysicsWorld
-
-Wrapper around Rapier's simulation context:
-
-```rust
-#[derive(Resource)]
-pub struct PhysicsWorld {
-    // Rapier components
-    pub bodies: RigidBodySet,
-    pub colliders: ColliderSet,
-    pub impulse_joints: ImpulseJointSet,
-    pub multibody_joints: MultibodyJointSet,
-
-    // Pipeline components
-    pub physics_pipeline: PhysicsPipeline,
-    pub query_pipeline: QueryPipeline,
-    pub island_manager: IslandManager,
-    pub broad_phase: DefaultBroadPhase,
-    pub narrow_phase: NarrowPhase,
-    pub ccd_solver: CCDSolver,
-    pub integration_parameters: IntegrationParameters,
-
-    // Entity <-> Handle mappings
-    entity_to_body: HashMap<Entity, RigidBodyHandle>,
-    entity_to_collider: HashMap<Entity, ColliderHandle>,
-    body_to_entity: HashMap<RigidBodyHandle, Entity>,
-    collider_to_entity: HashMap<ColliderHandle, Entity>,
-}
-```
-
----
-
-## Systems
-
-### Execution Order
-
-```
-PreUpdate:
-  └── sync_removed_bodies        (handle despawned entities)
-  └── sync_new_bodies            (spawn new rigid bodies in Rapier)
-  └── sync_new_colliders         (spawn new colliders in Rapier)
-  └── sync_body_properties       (update mass, damping, etc.)
-  └── apply_forces               (ExternalForce, ExternalImpulse)
-
-FixedUpdate:
-  └── physics_step               (run Rapier simulation)
-
-PostUpdate:
-  └── sync_transforms_to_ecs     (write positions back to Transform)
-  └── dispatch_collision_events  (generate collision events)
-```
-
----
-
-## Events
-
-```rust
-#[derive(Event, Debug, Clone)]
-pub struct CollisionStarted {
-    pub entity_a: Entity,
-    pub entity_b: Entity,
-}
-
-#[derive(Event, Debug, Clone)]
-pub struct CollisionStopped {
-    pub entity_a: Entity,
-    pub entity_b: Entity,
-}
-
-#[derive(Event, Debug, Clone)]
-pub struct ContactForceEvent {
-    pub entity_a: Entity,
-    pub entity_b: Entity,
-    pub total_force_magnitude: f32,
-}
-```
-
----
-
-## Scene Queries
-
-```rust
-impl PhysicsWorld {
-    /// Cast a ray and get the first hit
-    pub fn ray_cast(
-        &self,
-        origin: Vector,
-        direction: Vector,
-        max_distance: f32,
-        filter: QueryFilter,
-    ) -> Option<RayHit>;
-
-    /// Cast a ray and get all hits
-    pub fn ray_cast_all(
-        &self,
-        origin: Vector,
-        direction: Vector,
-        max_distance: f32,
-        filter: QueryFilter,
-    ) -> Vec<RayHit>;
-
-    /// Sweep a shape through space
-    pub fn shape_cast(
-        &self,
-        shape: &ColliderShape,
-        origin: Vector,
-        direction: Vector,
-        max_distance: f32,
-        filter: QueryFilter,
-    ) -> Option<ShapeHit>;
-
-    /// Find all colliders at a point
-    pub fn point_intersections(
-        &self,
-        point: Vector,
-        filter: QueryFilter,
-    ) -> Vec<Entity>;
-}
-
-pub struct RayHit {
-    pub entity: Entity,
-    pub point: Vector,
-    pub normal: Vector,
-    pub distance: f32,
-}
-```
-
----
-
-## Plugin
-
-```rust
-/// Physics plugin - use Physics2DPlugin or Physics3DPlugin
-pub struct PhysicsPlugin;
-
-impl Plugin for PhysicsPlugin {
-    fn build(&self, app: &mut App) {
-        app
-            .insert_resource(PhysicsConfig::default())
-            .insert_resource(PhysicsWorld::new())
-            .add_event::<CollisionStarted>()
-            .add_event::<CollisionStopped>()
-            .add_event::<ContactForceEvent>()
-            .add_systems(PreUpdate, (
-                sync_removed_bodies,
-                sync_new_bodies,
-                sync_new_colliders,
-                sync_body_properties,
-                apply_forces,
-            ).chain())
-            .add_systems(FixedUpdate, physics_step)
-            .add_systems(PostUpdate, (
-                sync_transforms_to_ecs,
-                dispatch_collision_events,
-            ));
-    }
-}
-```
-
----
-
-## Usage Examples
-
-### 2D Platformer
-
-```rust
-use vibe_physics::prelude::*;
-
-fn spawn_2d_scene(mut commands: Commands) {
-    // Static ground
-    commands.spawn((
-        Transform2D::from_xy(0.0, 0.0),
-        RigidBody::Static,
-        Collider::box_2d(Vec2::new(20.0, 0.5)),
-    ));
-
-    // Dynamic player
-    commands.spawn((
-        Transform2D::from_xy(0.0, 5.0),
-        RigidBody::Dynamic,
-        Collider::capsule_2d(0.5, 0.3),
-        Velocity2D::default(),
-        LockedAxes2D { rotation: true, ..default() }, // No rotation
-        Player,
-    ));
-}
-
-fn player_jump(
-    keyboard: Res<Keyboard>,
-    mut query: Query<&mut ExternalImpulse2D, With<Player>>,
-) {
+fn jump(keyboard: Res<Keyboard>, mut bodies: Query<&mut ExternalImpulse>) {
     if keyboard.just_pressed(KeyCode::Space) {
-        for mut impulse in query.iter_mut() {
-            impulse.impulse = Vec2::new(0.0, 15.0);
+        for mut impulse in &mut bodies {
+            impulse.impulse = Vec3::new(0.0, 5.0, 0.0);
         }
     }
 }
 ```
 
-### 3D Game
+The entity needs an `ExternalImpulse` component, for example `ExternalImpulse::default()`, and `apply_forces` has to be registered.
 
-```rust
-use vibe_physics::prelude::*;
+## Configuration
 
-fn spawn_3d_scene(mut commands: Commands) {
-    // Static floor
-    commands.spawn((
-        Transform::from_xyz(0.0, 0.0, 0.0),
-        RigidBody::Static,
-        Collider::box_3d(Vec3::new(10.0, 0.1, 10.0)),
-    ));
+`PhysicsConfig` is a resource. Systems can change it, and the next step uses the new values.
 
-    // Dynamic sphere
-    commands.spawn((
-        Transform::from_xyz(0.0, 5.0, 0.0),
-        RigidBody::Dynamic,
-        Collider::sphere(0.5),
-        Velocity3D::default(),
-        Restitution(0.8), // Bouncy!
-    ));
+| Field | Default | Meaning |
+|---|---|---|
+| `gravity` | `(0, -9.81, 0)` | Gravity vector |
+| `timestep` | `PhysicsTimestep::Fixed(1.0 / 60.0)` | Length of one step in seconds. `Variable` is accepted but behaves as `Fixed(1.0 / 60.0)` |
+| `solver_iterations` | `4` | More iterations are more accurate and slower |
+| `paused` | `false` | Skips the step while `true` |
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn toggle_gravity(keyboard: Res<Keyboard>, mut config: ResMut<PhysicsConfig>) {
+    if keyboard.just_pressed(KeyCode::G) {
+        config.gravity = Vec3::new(0.0, -20.0, 0.0);
+    }
 }
 ```
 
----
+To start with other values, insert the resource after the plugins: `app.insert_resource(PhysicsConfig::new().with_gravity(Vec3::new(0.0, -20.0, 0.0)))`. `PhysicsPluginWithConfig::new(config)` does the same as `PhysicsPlugin` with a given configuration, but `DefaultPlugins` adds `PhysicsPlugin`, and whichever plugin is added last replaces both resources.
 
-## Implementation Phases
+`physics_step` runs once per rendered frame and always advances by `timestep`. The simulation therefore runs faster on a display with a higher refresh rate ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
 
-### Phase 1: Foundation
-| Task | Status | Notes |
-|------|--------|-------|
-| Add rapier2d + rapier3d to workspace | Not Started | Feature-flagged |
-| Set up feature flags (2d/3d) | Not Started | Cargo.toml configuration |
-| Create dimension type aliases | Not Started | Vector, Rotation, etc. |
-| Create PhysicsConfig resource | Not Started | Gravity, timestep |
-| Create PhysicsWorld resource | Not Started | Rapier context wrapper |
-| Create glam <-> nalgebra conversions | Not Started | Both 2D and 3D |
+## Queries
 
-### Phase 2: Core Components
-| Task | Status | Notes |
-|------|--------|-------|
-| RigidBody component | Not Started | Shared across dimensions |
-| Collider component (2D shapes) | Not Started | Box, Circle, Capsule, etc. |
-| Collider component (3D shapes) | Not Started | Box, Sphere, Capsule, etc. |
-| Velocity component (2D/3D) | Not Started | Linear + angular |
-| ExternalForce/Impulse (2D/3D) | Not Started | Force application |
-| Damping, GravityScale | Not Started | Shared components |
-| CollisionGroups, LockedAxes | Not Started | Filtering and constraints |
+`PhysicsWorld` is a resource. It is exported as `vibe_engine::advanced::PhysicsWorld`.
 
-### Phase 3: Systems
-| Task | Status | Notes |
-|------|--------|-------|
-| physics_step system | Not Started | Run Rapier simulation |
-| sync_transforms_to_ecs | Not Started | Rapier → ECS |
-| sync_new_bodies/colliders | Not Started | ECS → Rapier |
-| sync_removed_bodies | Not Started | Handle despawns |
-| apply_forces system | Not Started | Apply forces/impulses |
-| Collision events | Not Started | Started, Stopped |
+```rust,no_run
+use vibe_engine::advanced::PhysicsWorld;
+use vibe_engine::prelude::*;
 
-### Phase 4: Advanced Features
-| Task | Status | Notes |
-|------|--------|-------|
-| Ray casting (2D/3D) | Not Started | ray_cast, ray_cast_all |
-| Shape casting (2D/3D) | Not Started | shape_cast |
-| Intersection tests | Not Started | point, shape intersections |
-
-### Phase 5: Integration
-| Task | Status | Notes |
-|------|--------|-------|
-| PhysicsPlugin | Not Started | Full plugin integration |
-| Serialization support | Not Started | Save/load physics components |
-| Unit tests | Not Started | 2D and 3D tests |
-| vibe-engine re-exports | Not Started | Prelude updates |
-| Debug rendering | Not Started | Visualize colliders |
-
----
-
-## Dependencies
-
-```toml
-[dependencies]
-rapier2d = { version = "0.29", optional = true }
-rapier3d = { version = "0.29", optional = true }
-
-[features]
-default = ["3d"]
-2d = ["dep:rapier2d"]
-3d = ["dep:rapier3d"]
+fn look_down(physics: Res<PhysicsWorld>) {
+    let origin = Vec3::new(0.0, 10.0, 0.0);
+    if let Some(hit) = physics.ray_cast(origin, Vec3::NEG_Y, 100.0, true) {
+        println!("{:?} is {} below, at {:?}", hit.entity, hit.distance, hit.point);
+    }
+}
 ```
 
----
+| Method | Returns |
+|---|---|
+| `ray_cast(origin, direction, max_distance, solid)` | The nearest `RayHit`, with `entity`, `distance` and `point`. With `solid` set, a ray that starts inside a shape hits it at distance 0 |
+| `point_intersections(point)` | Every entity whose collider contains the point |
+| `body_handle(entity)`, `collider_handle(entity)` | The Rapier handle of an entity |
+| `body_entity(handle)`, `collider_entity(handle)` | The entity of a Rapier handle |
+| `bodies()`, `bodies_mut()`, `colliders()`, `colliders_mut()` | The Rapier sets, for direct access |
 
-## Future Considerations
+Pass a `direction` of length 1, so that `distance` and `max_distance` are in world units.
 
-- **Joints**: Revolute, prismatic, fixed, rope joints
-- **Character Controller**: Built-in kinematic character controller
-- **Continuous Collision Detection (CCD)**: For fast-moving objects
-- **Debug Rendering**: Visualize colliders, contacts, rays
-- **Physics Materials**: Reusable material definitions
-- **Compound Colliders**: Multiple shapes per entity
-- **Collision Layers**: Named layer system
+`RayHit::normal` is always zero. Both queries test every collider in the world, one by one, and have no filter.
 
----
+The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. Changing a body through `bodies_mut()` is the only way to set a velocity or move a kinematic body today.
 
-*Last Updated: December 2025*
+## Features
+
+| Feature | Backend |
+|---|---|
+| `3d` (default) | `rapier3d` |
+| `2d` | `rapier2d`. Used only when `3d` is off |
+
+`vibe-engine` uses the default, so games built on it get 3D. The 2D code is not built or tested by CI ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
+
+## Not working yet
+
+- **The plugin runs nothing.** The systems have to be added by hand, as shown above ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+- **Collision events are never sent.** `CollisionStarted`, `CollisionStopped` and `ContactForceEvent` exist and the plugin registers them, but `physics_step` does not collect events from Rapier ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+- **`ExternalForce` grows every frame.** The force is added again on each frame without being reset, so a constant value gives an increasing acceleration, and the body never sleeps ([REQ-PHYS-002](../requirements/physics/REQ-PHYS-002.md)).
+- **Speed depends on the frame rate.** There is one fixed step per rendered frame ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
+- **Components are read only at creation.** An initial `Velocity` is ignored. Changing `Transform`, `Velocity`, `RigidBodyType` or `Collider` afterwards does not reach Rapier, and a changed `Transform` on a dynamic or kinematic body is overwritten after the next step ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
+- **A collider without a body is placed at the origin**, whatever the entity's `Transform` is. Scale is ignored for every collider ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)).
+- **Bodies with a parent are misplaced.** The world position from Rapier is written into the local `Transform` ([REQ-PHYS-006](../requirements/physics/REQ-PHYS-006.md)).
+- **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
+- **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+- **`GravityScale`, `Damping`, `CollisionGroups`, `Ccd`, `LockedAxes` and `Sensor` have no effect.**
+- **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
+- **There are no joints, shape casts or character controller.**
