@@ -1,0 +1,28 @@
+name: Issue Labels
+
+on:
+  issues:
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  clear-status:
+    name: Clear status labels
+    runs-on: ubuntu-latest
+    steps:
+      # A closed issue carries no status label, so a search for
+      # "status: in-progress" shows only work that is really in progress.
+      - name: Remove status labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+        run: |
+          for label in "status: in-progress" "status: blocked"; do
+            case ",$LABELS," in
+              *",$label,"*) gh issue edit "$ISSUE" --repo "$REPO" --remove-label "$label" ;;
+            esac
+          done

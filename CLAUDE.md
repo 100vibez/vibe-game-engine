@@ -55,8 +55,9 @@ GitHub issue.
    state another session can continue from.
 5. **Before describing existing code** in a requirement, a decision record or documentation,
    check it against the current `develop`, not against what was read earlier.
-6. **Finish**: the pull request says `Closes #N`. Merging closes the issue; remove
-   `status: in-progress` if the issue stays open.
+6. **Finish**: the pull request says `Closes #N`. Merging closes the issue and a workflow
+   removes its status labels. If the pull request says `Refs #N` and the issue stays open,
+   remove `status: in-progress` yourself when you stop working on it.
 
 Shared files (`.github/`, the root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) are changed
 under their own issue, not as a side effect of other work.

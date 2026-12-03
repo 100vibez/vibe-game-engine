@@ -273,7 +273,7 @@ has it and how far it is.
 | One git worktree per issue on a shared machine | Two sessions in one directory overwrite each other's files |
 | Record progress, changes of plan and blockers as issue comments | Another session can continue from the issue alone |
 | Check existing code against the current `develop` before describing it | A description written from an earlier read can be out of date within the hour |
-| The pull request says `Closes #N` | Merging closes the issue |
+| The pull request says `Closes #N` | Merging closes the issue; a workflow then removes its status labels |
 | Change shared files (`.github/`, root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) under their own issue | These are where unrelated work collides |
 | Generated files are not committed | `docs/requirements/catalog.md` and `docs/SUMMARY.md` changed in every requirements pull request and conflicted |
 
