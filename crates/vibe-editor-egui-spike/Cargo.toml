@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-egui = "0.38"
+egui = { version = "0.38", features = ["default_fonts"] }
 egui-wgpu = "0.38"
 egui-winit = "0.38"
 egui_tiles = "0.19"
@@ -27,3 +27,8 @@ vibe-scene = { path = "../vibe-scene" }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+tempfile = "3"
+image.workspace = true
+
+[lints]
+workspace = true
