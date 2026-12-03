@@ -124,13 +124,13 @@ impl PbrPipeline {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("PBR Pipeline Layout"),
             bind_group_layouts: &[
-                &camera_bind_group_layout,
-                &lighting_bind_group_layout,
-                &model_bind_group_layout,
-                &shadow_bind_group_layout,
-                &material_texture_bind_group_layout,
-                &skybox_bind_group_layout,
-                &fog_bind_group_layout,
+                Some(&camera_bind_group_layout),
+                Some(&lighting_bind_group_layout),
+                Some(&model_bind_group_layout),
+                Some(&shadow_bind_group_layout),
+                Some(&material_texture_bind_group_layout),
+                Some(&skybox_bind_group_layout),
+                Some(&fog_bind_group_layout),
             ],
             immediate_size: 0,
         });
@@ -142,8 +142,8 @@ impl PbrPipeline {
         // Configure depth stencil state if depth format is provided
         let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
             format,
-            depth_write_enabled,
-            depth_compare: wgpu::CompareFunction::LessEqual,
+            depth_write_enabled: Some(depth_write_enabled),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
@@ -155,7 +155,7 @@ impl PbrPipeline {
             vertex: VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: Default::default(),
             },
             fragment: Some(FragmentState {

@@ -15,9 +15,29 @@ pub enum RenderError {
 
     /// Surface error occurred.
     #[error("Surface error: {0}")]
-    SurfaceError(#[from] wgpu::SurfaceError),
+    SurfaceError(#[from] SurfaceError),
 
     /// Failed to create surface.
     #[error("Failed to create surface")]
     CreateSurfaceError,
+}
+
+/// Why the next frame's surface texture could not be acquired.
+#[derive(Error, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceError {
+    /// Acquiring the texture timed out; skip the frame.
+    #[error("timed out acquiring the surface texture")]
+    Timeout,
+    /// The window is occluded or minimized; skip the frame.
+    #[error("the surface is occluded")]
+    Occluded,
+    /// The surface configuration is outdated; reconfigure and retry.
+    #[error("the surface configuration is outdated")]
+    Outdated,
+    /// The surface was lost, or there is none; recreate or reconfigure it.
+    #[error("the surface was lost")]
+    Lost,
+    /// A validation error was raised while acquiring the texture.
+    #[error("validation error acquiring the surface texture")]
+    Validation,
 }

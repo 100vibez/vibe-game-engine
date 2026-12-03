@@ -220,11 +220,11 @@ impl SsrResolvePipeline {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("SSR Resolve Pipeline Layout"),
             bind_group_layouts: &[
-                &params_layout,
-                &ssr_layout,
-                &scene_layout,
-                &gbuffer_layout,
-                &ibl_layout,
+                Some(&params_layout),
+                Some(&ssr_layout),
+                Some(&scene_layout),
+                Some(&gbuffer_layout),
+                Some(&ibl_layout),
             ],
             immediate_size: 0,
         });

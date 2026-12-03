@@ -63,7 +63,10 @@ impl UnlitPipeline {
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Unlit Pipeline Layout"),
-            bind_group_layouts: &[&camera_bind_group_layout, &model_bind_group_layout],
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&model_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 
@@ -74,8 +77,8 @@ impl UnlitPipeline {
         // Configure depth stencil state
         let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
             format,
-            depth_write_enabled: true,
-            depth_compare: wgpu::CompareFunction::Less,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Less),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
@@ -87,7 +90,7 @@ impl UnlitPipeline {
             vertex: VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(FragmentState {
@@ -199,9 +202,9 @@ impl TexturedPipeline {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Textured Pipeline Layout"),
             bind_group_layouts: &[
-                &camera_bind_group_layout,
-                &model_bind_group_layout,
-                &texture_bind_group_layout,
+                Some(&camera_bind_group_layout),
+                Some(&model_bind_group_layout),
+                Some(&texture_bind_group_layout),
             ],
             immediate_size: 0,
         });
@@ -217,7 +220,7 @@ impl TexturedPipeline {
             vertex: VertexState {
                 module: &shader_module,
                 entry_point: Some("vs_main"),
-                buffers: &[Vertex::desc()],
+                buffers: &[Some(Vertex::desc())],
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(FragmentState {

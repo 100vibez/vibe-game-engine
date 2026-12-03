@@ -256,7 +256,10 @@ fn render_frame(world: &mut World) {
 
     let output = match render_state.context.get_current_texture() {
         Ok(output) => output,
-        Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => return,
+        Err(
+            vibe_engine::renderer::SurfaceError::Lost
+            | vibe_engine::renderer::SurfaceError::Outdated,
+        ) => return,
         Err(e) => {
             log::error!("Surface error: {e:?}");
             return;
@@ -422,7 +425,7 @@ fn render_frame(world: &mut World) {
             .submit(std::iter::once(encoder.finish()));
     }
 
-    output.present();
+    render_state.context.queue.present(output);
 }
 
 /// Set up the initial scene with ground and some cubes

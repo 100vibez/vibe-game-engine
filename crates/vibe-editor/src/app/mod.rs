@@ -297,9 +297,9 @@ impl EditorApp {
         let show_project_browser_on_startup = !preferences.project.auto_load_last_project
             || preferences.project.last_project_path.is_none();
 
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
-            ..Default::default()
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
 
         Self {
@@ -432,6 +432,7 @@ impl EditorApp {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface: Some(&surface),
                 force_fallback_adapter: false,
+                apply_limit_buckets: false,
             }))
             .expect("Failed to find GPU adapter");
 
@@ -479,6 +480,7 @@ impl EditorApp {
             alpha_mode,
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Auto,
         };
         surface.configure(&device, &config);
 

@@ -485,7 +485,10 @@ impl SkyboxPipeline {
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Skybox Pipeline Layout"),
-            bind_group_layouts: &[&uniform_bind_group_layout, &texture_bind_group_layout],
+            bind_group_layouts: &[
+                Some(&uniform_bind_group_layout),
+                Some(&texture_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 
@@ -496,8 +499,8 @@ impl SkyboxPipeline {
         // Use LessEqual so skybox is rendered at max depth but geometry still occludes it
         let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
             format,
-            depth_write_enabled: false, // Don't write to depth buffer
-            depth_compare: wgpu::CompareFunction::LessEqual,
+            depth_write_enabled: Some(false), // Don't write to depth buffer
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
