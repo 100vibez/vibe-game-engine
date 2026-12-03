@@ -31,15 +31,15 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ## Step 1: Measure
 
-- [ ] Generated benchmark scenes and a fixed camera path.
-- [ ] Counters per frame, checked in CI.
-- [ ] CPU and GPU timings per pass.
+- [ ] Generated benchmark scenes and a fixed camera path (REQ-RND-015).
+- [ ] Counters per frame, checked in CI (REQ-RND-013).
+- [ ] CPU and GPU timings per pass (REQ-RND-014).
 
 ## Step 2: Reference scene
 
 - [ ] Materials and textures from model files (REQ-RND-009 to REQ-RND-012).
 - [ ] Shadows with holes for materials with an alpha cutoff.
-- [ ] The base scene of Intel Sponza looks right and is measured (stage A).
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016).
 
 ## Step 3: Render scene
 
