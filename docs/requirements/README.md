@@ -42,7 +42,8 @@ docs/requirements/
 ├── input/            REQ-INPUT-NNN.md
 ├── physics/          REQ-PHYS-NNN.md
 ├── rendering/        REQ-RND-NNN.md
-└── scene/            REQ-SCENE-NNN.md
+├── scene/            REQ-SCENE-NNN.md
+└── text/             REQ-TEXT-NNN.md
 ```
 
 ## Identifiers
@@ -58,6 +59,7 @@ renumbered, even when the requirement is rejected or superseded.
 | `PHYS` | `physics/` | Rigid bodies, colliders, simulation, queries |
 | `RND` | `rendering/` | Renderer, lighting, shading, post-processing |
 | `SCENE` | `scene/` | Scene documents, loading, spawning, saving |
+| `TEXT` | `text/` | Fonts, layout and drawing of text |
 
 New areas (assets, UI) are added to this table when their first requirement is written.
 

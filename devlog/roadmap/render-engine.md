@@ -103,6 +103,14 @@ For what works today and for known problems, see [rendering status](../status/re
 
 - [ ] The renderer in a browser, at the base level.
 
+## Text
+
+Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
+
+- [ ] Fonts and layout in their own crate, and the debug overlay on top (REQ-TEXT-001 to REQ-TEXT-004). Before the times per pass are shown.
+- [ ] Text on the screen for games (REQ-TEXT-005).
+- [ ] Text in the world (REQ-TEXT-006). Needs step 5.
+
 ## During all steps
 
 - [ ] Reload changed shaders and settings while the game runs, and keep the old ones on an error.

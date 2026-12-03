@@ -291,6 +291,15 @@ A visual editor for materials would produce surface functions. It is not part of
 - The asset identifiers and pack files that exist in `vibe-assets` are the base for this.
 - Loading a source file directly keeps working during development.
 
+## Text
+
+Text is a part of the engine, for the debug overlay, for games, and later for interfaces inside games. The editor has its own toolkit. The proposal behind this section is [ADR-0004](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0004-text-rendering.md).
+
+- **Fonts** come with the engine or the game. The same text looks the same on every machine.
+- **Layout** turns a text into glyphs with positions. It needs no GPU, can be asked for the size of a text, and is kept until the text changes.
+- **Drawing** is a feature. On the screen, text is drawn after tone mapping, at the resolution of the display. In the world, it is drawn with the transparent objects.
+- Small text uses pictures of glyphs in their exact size. Text in the world uses distance fields, which stay sharp at every size.
+
 ## Large worlds and stable images
 
 - **Depth is reversed** (1 near, 0 far), which keeps precision over long distances.
@@ -359,6 +368,8 @@ Quality levels change numbers, such as resolutions, distances and sample counts.
      └──► 4 ──┼──► 6
               └──► 7
 ```
+
+**Text** has its own order next to these steps. The overlay comes first, because step 1 shows its times there. Text on the screen for games follows, and text in the world needs step 5.
 
 Steps 1 and 2 can be done at the same time, and so can 3 and 4, because one is about data and the other about shader text. Steps 5, 6 and 7 can be done side by side once 3 and 4 are done. Step 12 can wait for as long as the rules for the base level are kept.
 
