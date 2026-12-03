@@ -1,0 +1,188 @@
+//! The window, its surface and the egui renderer, and the frame that uses them.
+
+use std::sync::Arc;
+
+use winit::event::WindowEvent;
+use winit::event_loop::ActiveEventLoop;
+use winit::window::Window;
+
+use crate::shell::EditorShell;
+
+use super::viewport_target::ViewportTarget;
+use super::WindowError;
+
+pub(super) struct Gpu {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    egui_state: egui_winit::State,
+    egui_renderer: egui_wgpu::Renderer,
+    viewport: ViewportTarget,
+}
+
+impl Gpu {
+    /// Opens the window with the logical size `size` and prepares the GPU to draw into it.
+    pub fn new(
+        event_loop: &ActiveEventLoop,
+        ctx: &egui::Context,
+        size: [u32; 2],
+    ) -> Result<Self, WindowError> {
+        let attributes = Window::default_attributes()
+            .with_title("Vibe Editor (egui)")
+            .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]));
+        let window = Arc::new(event_loop.create_window(attributes)?);
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let surface = instance.create_surface(window.clone())?;
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            compatible_surface: Some(&surface),
+            ..Default::default()
+        }))?;
+        log::info!("Using GPU: {}", adapter.get_info().name);
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
+
+        let physical = window.inner_size();
+        let mut config = surface
+            .get_default_config(&adapter, physical.width.max(1), physical.height.max(1))
+            .ok_or(WindowError::UnsupportedSurface)?;
+        // egui blends in gamma space and expects a surface format that is not sRGB.
+        let formats = surface.get_capabilities(&adapter).formats;
+        if let Some(format) = formats.iter().copied().find(|format| !format.is_srgb()) {
+            config.format = format;
+        }
+        surface.configure(&device, &config);
+
+        let egui_state = egui_winit::State::new(
+            ctx.clone(),
+            egui::ViewportId::ROOT,
+            &window,
+            Some(window.scale_factor() as f32),
+            None,
+            Some(device.limits().max_texture_dimension_2d as usize),
+        );
+        let mut egui_renderer = egui_wgpu::Renderer::new(
+            &device,
+            config.format,
+            egui_wgpu::RendererOptions::default(),
+        );
+        let viewport = ViewportTarget::new(&device, &mut egui_renderer);
+        Ok(Self {
+            window,
+            surface,
+            config,
+            device,
+            queue,
+            egui_state,
+            egui_renderer,
+            viewport,
+        })
+    }
+
+    /// The size of the window's content in logical pixels.
+    pub fn logical_size(&self) -> winit::dpi::LogicalSize<u32> {
+        self.window
+            .inner_size()
+            .to_logical(self.window.scale_factor())
+    }
+
+    pub fn on_window_event(&mut self, event: &WindowEvent) {
+        let _ = self.egui_state.on_window_event(&self.window, event);
+    }
+
+    pub fn request_redraw(&self) {
+        self.window.request_redraw();
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        self.config.width = width;
+        self.config.height = height;
+        self.surface.configure(&self.device, &self.config);
+    }
+
+    /// Draws one frame. Returns `true` when it was presented to the window.
+    pub fn frame(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> bool {
+        // The surface texture is acquired first: when there is none, nothing else runs, so
+        // no egui texture update is left unapplied.
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&self.device, &self.config);
+                return false;
+            }
+            other => {
+                log::warn!("Skipping a frame: {other:?}");
+                return false;
+            }
+        };
+        self.viewport
+            .render(&self.device, &self.queue, &mut self.egui_renderer, shell);
+
+        let input = self.egui_state.take_egui_input(&self.window);
+        let mut output = ctx.run_ui(input, |ui| shell.ui(ui));
+        self.egui_state
+            .handle_platform_output(&self.window, output.platform_output);
+        let jobs = ctx.tessellate(output.shapes, output.pixels_per_point);
+        for (id, deltas) in output.textures_delta.set.drain() {
+            for delta in deltas {
+                self.egui_renderer
+                    .update_texture(&self.device, &self.queue, id, &delta);
+            }
+        }
+
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: [self.config.width, self.config.height],
+            pixels_per_point: output.pixels_per_point,
+        };
+        self.draw(&frame, &jobs, &screen);
+        self.queue.present(frame);
+        for id in output.textures_delta.free.drain() {
+            self.egui_renderer.free_texture(&id);
+        }
+        true
+    }
+
+    /// Draws the tessellated interface into the surface texture.
+    fn draw(
+        &mut self,
+        frame: &wgpu::SurfaceTexture,
+        jobs: &[egui::ClippedPrimitive],
+        screen: &egui_wgpu::ScreenDescriptor,
+    ) {
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        self.egui_renderer
+            .update_buffers(&self.device, &self.queue, &mut encoder, jobs, screen);
+        {
+            let mut pass = encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("egui Pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                })
+                .forget_lifetime();
+            self.egui_renderer.render(&mut pass, jobs, screen);
+        }
+        self.queue.submit(std::iter::once(encoder.finish()));
+    }
+}

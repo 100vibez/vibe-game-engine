@@ -1,0 +1,63 @@
+//! The panes of the editor and their default arrangement.
+
+use egui_tiles::{Container, Tile, TileId, Tiles, Tree};
+
+/// A docked pane of the editor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pane {
+    /// The entity tree of the active scene.
+    Hierarchy,
+    /// The 3D view of the active scene.
+    Viewport,
+    /// The properties of the selection.
+    Inspector,
+    /// The files of the project.
+    Assets,
+    /// The messages of the editor.
+    Console,
+}
+
+impl Pane {
+    /// The title shown on the pane's tab.
+    #[must_use]
+    pub fn title(self) -> &'static str {
+        match self {
+            Pane::Hierarchy => "Hierarchy",
+            Pane::Viewport => "Viewport",
+            Pane::Inspector => "Inspector",
+            Pane::Assets => "Assets",
+            Pane::Console => "Console",
+        }
+    }
+}
+
+/// The default layout: Hierarchy on the left, Inspector on the right, and between them the
+/// Viewport above a tab group of Assets and Console.
+pub(super) fn default_tree() -> Tree<Pane> {
+    let mut tiles = Tiles::default();
+    let hierarchy = tiles.insert_pane(Pane::Hierarchy);
+    let viewport = tiles.insert_pane(Pane::Viewport);
+    let inspector = tiles.insert_pane(Pane::Inspector);
+    let assets = tiles.insert_pane(Pane::Assets);
+    let console = tiles.insert_pane(Pane::Console);
+
+    let bottom = tiles.insert_tab_tile(vec![assets, console]);
+    let centre = tiles.insert_vertical_tile(vec![viewport, bottom]);
+    set_shares(&mut tiles, centre, &[(viewport, 0.7), (bottom, 0.3)]);
+    let root = tiles.insert_horizontal_tile(vec![hierarchy, centre, inspector]);
+    set_shares(
+        &mut tiles,
+        root,
+        &[(hierarchy, 0.2), (centre, 0.6), (inspector, 0.2)],
+    );
+    Tree::new(egui::Id::unique("editor_panes"), root, tiles)
+}
+
+/// Sets how a row or column divides its space among its children.
+fn set_shares(tiles: &mut Tiles<Pane>, container: TileId, shares: &[(TileId, f32)]) {
+    if let Some(Tile::Container(Container::Linear(linear))) = tiles.get_mut(container) {
+        for &(child, share) in shares {
+            linear.shares.set_share(child, share);
+        }
+    }
+}

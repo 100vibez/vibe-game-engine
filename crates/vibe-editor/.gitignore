@@ -1,0 +1,3 @@
+# Written by egui_kittest when a snapshot does not match
+tests/snapshots/*.new.png
+tests/snapshots/*.diff.png
