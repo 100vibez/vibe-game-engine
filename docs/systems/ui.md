@@ -2,9 +2,9 @@
 
 `vibe-ui` is a retained-mode widget library. Widgets live in a tree owned by a `UiContext`, [taffy](https://github.com/DioxusLabs/taffy) computes their layout, and they draw into a list of commands that is rendered with `wgpu`. Text is rendered with [glyphon](https://github.com/grovesNL/glyphon).
 
-This page describes what the crate does today. It was built for the editor and covers what the editor needs. Read [Not working yet](#not-working-yet) before using it for anything else.
+This page describes what the crate does today. It was built for the editor and covers what the editor needed. The editor has moved to egui ([ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md)) and no longer uses this crate, which is to be removed when the engine's debug overlay has its own text drawing. Read [Not working yet](#not-working-yet) before using it for anything else.
 
-The crate is not connected to the engine. A game built with `Game` has no `UiContext`, and there is no UI plugin. The engine uses only `DrawList` and `TextRenderer`, to draw the lines of its `DebugOverlay`. The editor is the only program that uses the widgets, and it drives them by hand as shown below.
+The crate is not connected to the engine. A game built with `Game` has no `UiContext`, and there is no UI plugin. The engine uses only `DrawList` and `TextRenderer`, to draw the lines of its `DebugOverlay`. No program uses the widgets any more; a host drives them by hand as shown below.
 
 ## Building a tree
 
@@ -123,7 +123,7 @@ text_renderer.render(&mut render_pass).expect("text rendering failed");
 text_renderer.trim();
 ```
 
-All rectangles are drawn first and all text second. To draw something above the text of the main tree, such as an open menu, fill a second `DrawList`, submit the first pass, then call `prepare` and `render` again in a second pass. The editor does this for menus and dialogs.
+All rectangles are drawn first and all text second. To draw something above the text of the main tree, such as an open menu, fill a second `DrawList`, submit the first pass, then call `prepare` and `render` again in a second pass. The old editor did this for menus and dialogs.
 
 ## Input
 
@@ -200,7 +200,7 @@ All are in `vibe_ui::widgets`. The prelude exports the ones marked with *.
 | `MenuBar`, `Menu`, `MenuItem` | Menu bar with dropdown menus, submenus, separators, check marks and shortcut labels | The host must draw the open menu with `draw_overlay` and forward events to it |
 | `Dialog`, `DialogManager` | Modal window with title, buttons and a `DialogResult` | Draws nothing in the tree. The host must call `draw_overlay` and route events through `DialogManager::handle_event` |
 | `Dropdown` | Button that opens a list of options | The open list is outside the widget's rectangle, so clicks on the options do not reach it. Arrow keys and Enter work |
-| `DockPanel` | Five fixed zones: left, right, top, bottom, centre | Not used by the editor |
+| `DockPanel` | Five fixed zones: left, right, top, bottom, centre | Was not used by the editor |
 
 ### TextBox
 

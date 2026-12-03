@@ -1,4 +1,4 @@
-# REQ-EDITOR-037: The egui editor saves the pane layout and restores it at start
+# REQ-EDITOR-037: The editor saves the pane layout and restores it at start
 
 | Field | Value |
 |---|---|
@@ -11,18 +11,18 @@
 
 ## Requirement
 
-The egui editor SHALL save the arrangement of its panes with the preferences when its window closes, and SHALL start with the saved arrangement.
+The editor SHALL save the arrangement of its panes with the preferences when its window closes, and SHALL start with the saved arrangement.
 
 ## Rationale
 
-The panes can be dragged into other places, grouped as tabs and resized (REQ-EDITOR-002). Without a saved layout the user has to arrange them again at every start. The old interface keeps its layout in the preference `dock_layout`, whose type is defined by `vibe-ui`; the egui editor cannot use that type, and the old interface still needs the field until it is removed (issue #77).
+The panes can be dragged into other places, grouped as tabs and resized (REQ-EDITOR-002). Without a saved layout the user has to arrange them again at every start. The old interface kept its layout in the preference `dock_layout`, whose type was defined by `vibe-ui`; the layout of the panes has a preference of its own.
 
 ## Acceptance criteria
 
 1. After a restart with the same preferences file, the panes are in the same places: the same rows, columns and tab groups, in the same order, with the same division of space and the same open tab in each group.
 2. Closing the window, by File > Exit or by the window's close button, writes the layout to the preferences file.
 3. After Window > Reset Layout, the layout that is saved is the default one.
-4. The layout is kept in a preference of its own that uses no `vibe-ui` type. Loading and saving the preferences, as both programs do, keeps that preference and `dock_layout`.
+4. The layout is kept in a preference of its own. A preferences file written by the old interface, with fields that are no longer read (`dock_layout`, `layout_preset`, `theme`), loads with its other preferences and its pane layout.
 
 ## Verification
 

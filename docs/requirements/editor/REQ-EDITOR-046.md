@@ -30,4 +30,4 @@ With autosave on and nothing saved yet in the run, the first check counted the i
 
 ## Notes
 
-Autosave still writes to the scene file itself; whether it should write to a separate file instead is an open decision. Only the old interface calls `autosave_if_due`; the egui editor does not autosave until that decision is made. Autosave is off by default.
+Autosave still writes to the scene file itself; whether it should write to a separate file instead is an open decision. Nothing in the editor calls `autosave_if_due` since the old interface was removed (issue #144): the editor does not autosave until that decision is made (issue #129). Autosave is off by default.

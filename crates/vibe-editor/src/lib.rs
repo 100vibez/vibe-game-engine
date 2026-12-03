@@ -1,30 +1,20 @@
 //! Vibe Editor - Visual scene editor for Vibe Game Engine.
 //!
-//! The editor is split in two layers:
+//! The editor is split in layers:
 //!
 //! - [`session`]: the editor's state and its operations (scenes, selection, commands, play
 //!   mode, project, preferences). It needs no window and no GPU device, so tests drive it
 //!   directly.
-//! - [`app`]: the window, the renderers and the widgets of the old interface, built on
-//!   `vibe-ui`. It forwards user actions to the session and then refreshes what is shown.
-//!
-//! The interface is moving to egui (ADR-0002). Until the last panel is ported, the new one
-//! lives next to the old one and has its own binary, `vibe-editor-egui`:
-//!
-//! - [`shell`]: the menu bar and the docked panes, drawn with egui. No window, no GPU.
+//! - [`shell`]: the interface, drawn with egui (ADR-0002): the menu bar, the docked panes and
+//!   the dialogs. No window, no GPU, so tests drive it with `egui_kittest`.
 //! - [`window`]: the window that hosts the shell, and the rendering of the scene into the
 //!   viewport pane.
 
-pub mod app;
 mod commands;
-mod context_menu;
-mod dialogs;
 mod entity_renderer;
 mod gizmo;
 mod grid;
-pub mod layout;
 mod mesh_thumbnails;
-mod panels;
 mod picking;
 pub mod preferences;
 pub mod project;

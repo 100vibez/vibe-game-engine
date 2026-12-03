@@ -1,32 +1,36 @@
 # User Interface
 
-From top to bottom the window has a menu bar, a toolbar, an area with five panels, and a status bar.
+From top to bottom the window has a menu bar, a row of scene tabs, an area with five panes, and a status bar.
 
-In the Standard layout the panels are arranged like this:
+By default the panes are arranged like this:
 
 ```text
 ┌───────────┬────────────────────────┬───────────┐
-│ Hierarchy │        Viewport        │           │
-├───────────┤                        │ Inspector │
-│  Assets   ├────────────────────────┤           │
-│           │        Console         │           │
+│           │        Viewport        │           │
+│ Hierarchy ├────────────────────────┤ Inspector │
+│           │   Assets │ Console     │           │
 └───────────┴────────────────────────┴───────────┘
 ```
 
+Assets and Console share one area as two tabs.
+
 ## Menus
+
+An item that cannot act is shown disabled. An item with a [shortcut](keyboard-shortcuts.md) shows it at its right side.
 
 ### File
 
 | Item | Action |
 |---|---|
-| New Project... | Opens the Create New Project dialog |
-| Open Project... | Opens the Open Project dialog |
+| New Project... | Shows the New Project dialog |
+| Open Project... | Shows the project browser |
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
 | New Scene | Adds an untitled scene in a new tab |
 | Open Scene... | Opens a scene file in a new tab |
-| Open Recent | Up to ten recently used scene files |
+| Open Recent Scene | Up to ten scene files opened or saved last, newest first |
 | Save Scene | Saves the active scene |
 | Save Scene As... | Saves the active scene under a new name |
+| Close Scene | Closes the active scene |
 | Exit | Closes the editor |
 
 See [Scene Management](scene-management.md) for how these behave.
@@ -35,12 +39,17 @@ See [Scene Management](scene-management.md) for how these behave.
 
 | Item | Action |
 |---|---|
-| Undo, Redo | Greyed out when there is nothing to undo or redo |
-| Create > Empty Entity, Cube, Sphere, Plane | Adds an entity with that name |
+| Undo, Redo | Disabled when there is nothing to undo or redo |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
 | Duplicate | Copy followed by paste |
 | Delete | Deletes the selected entities |
 | Select All | Selects every entity in the active scene |
+
+### Entity
+
+| Item | Action |
+|---|---|
+| Create Empty | Adds an entity called "Empty" to the active scene |
 
 See [Entity Operations](entity-operations.md).
 
@@ -48,26 +57,26 @@ See [Entity Operations](entity-operations.md).
 
 | Item | Action |
 |---|---|
-| Console | Shows or hides the contents of the Console panel |
-| Inspector, Hierarchy, Asset Browser | Nothing |
-| Layout > Standard, Wide Viewport, Debug | Switches to that layout |
-| Reset Layout | Switches to the Standard layout |
+| Hierarchy, Viewport, Inspector, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
+| Reset Layout | Shows every pane in the default arrangement |
 
 ### Help
 
 | Item | Action |
 |---|---|
-| Documentation, GitHub Repository | Open a web page in the browser |
-| About Vibe Editor | Writes one line to the Console |
+| About Vibe Editor | Writes the editor's version to the Console, and shows the Console if it is hidden |
 
-## Toolbar
+## Scene tabs
 
-| Button | Action |
-|---|---|
-| Sel, Move, Rot, Scl | Choose the [transform tool](transform-tools.md). The active one is blue |
-| Play, Pause, Stop | See [Play, Pause and Stop](scene-management.md#play-pause-and-stop) |
+There is one tab for each open scene, in the order the scenes were opened. The tab of the active scene is highlighted. A mark after the name shows that closing the scene would lose changes.
 
-The text next to the buttons shows `[Edit Mode]`, `[Playing]` or `[Paused]`.
+Click a tab to make its scene the active one. Click its close button to close the scene. In play mode the tabs are disabled.
+
+## Panes
+
+A pane can be dragged by its title to another place: next to another pane, or into the same area as another pane, where the two become tabs. Drag the border between two panes to resize them.
+
+The arrangement is saved when the window closes and restored at the next start. A hidden pane gives its room to the others and comes back where it was.
 
 ## Viewport
 
@@ -75,10 +84,17 @@ The viewport shows the active scene from an orbit camera.
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
 - Each enabled entity is drawn as a cube, one unit wide before scaling. The colour is grey, or the `color` value of the entity's `Material` component if it has one. A selected entity is drawn brighter.
-- The name of the active tool is shown in the top left corner.
-- When no scene is open the viewport is dimmed and shows "No Scene Loaded".
+- When no scene is open the viewport says "No scene is open".
 
-The bar above the viewport has one tab for each open scene. A dot after the name marks unsaved changes. Click a tab to switch to that scene, or its close button to close it.
+### Toolbar
+
+| Button | Action |
+|---|---|
+| Select, Move, Rotate, Scale | Choose the [transform tool](transform-tools.md). The active one is highlighted |
+| Focus | Brings the selected entities into view. Disabled with nothing selected |
+| Play, Pause, Stop | See [Play, Pause and Stop](scene-management.md#play-pause-and-stop) |
+
+The text next to the buttons says "Editing", "Playing" or "Paused".
 
 ### Camera
 
@@ -88,44 +104,63 @@ The bar above the viewport has one tab for each open scene. A dot after the name
 | Alt + middle drag | Pan |
 | Alt + right drag | Zoom |
 | Scroll wheel | Zoom |
-| F | Move the focus point to the first selected entity, or to the origin when nothing is selected |
+| F, or the Focus button | Make the centre of the selected entities the focus point, at a distance that shows all of them |
 | Home | Reset the camera |
 
-F and Home work only while the pointer is over the viewport. F does not change the distance to the focus point. The distance can be between 0.5 and 500 units. All scene tabs share one camera.
+F and Home work only while the pointer is over the viewport. Focus does not change the direction from which the camera looks. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
 
 ### Selecting
 
-Click a cube to select its entity. Click empty space to clear the selection. A click with Alt held does not select.
+| Input | Action |
+|---|---|
+| Click a cube | Select that entity only |
+| Click empty space | Clear the selection |
+| Ctrl + click a cube (Cmd on macOS) | Add the entity to the selection or remove it |
 
-The test uses a box around the entity's position that follows its scale but not its rotation. Disabled entities are not drawn but can still be clicked.
+A click with Alt held does not select. The test follows the cube as it is drawn, with the entity's position, rotation and scale. A disabled entity cannot be selected in the viewport.
 
 ## Hierarchy
 
-The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, expanded.
+The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent.
 
 | Input | Action |
 |---|---|
 | Click | Select the entity |
 | Ctrl + click (Cmd on macOS) | Add the entity to the selection or remove it |
 | Shift + click | Select a range |
-| Click the arrow | Expand or collapse |
+| Click the empty space under the rows | Clear the selection |
+| Click the arrow | Show or hide the children |
+| Double click | Rename the entity |
+| Drag a row onto another row | Make the entity a child of that entity |
+| Drag a row onto the empty space | Make the entity a root |
 | Right click | Open the context menu |
+
+A right click on a row that is not selected selects it first.
+
+| Where | Items of the context menu |
+|---|---|
+| A row | Create, Rename, Duplicate, Copy, Paste, Delete |
+| The empty space | Create, Paste |
+
+Create offers Empty Entity, Cube, Plane and Sphere.
 
 ## Inspector
 
-The Inspector shows the selected entity:
+The Inspector shows the selected entity, and its values can be changed there:
 
 | Section | Values |
 |---|---|
-| Entity | Name, Enabled |
-| Transform | Position, Rotation as XYZ angles in degrees, Scale |
-| One section for each component | The values stored in that component |
+| | Name, Enabled |
+| Transform | Position, Rotation as X, Y and Z angles in degrees, Scale |
+| One section for each component, in alphabetical order | The values stored in that component |
 
-Click a section header to collapse or expand it.
+- A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
+- A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. Any other value of a component is shown as text and cannot be changed.
+- Each change is one undo step. One drag is one step, however long it lasts.
 
-With several entities selected it shows only how many. With an asset selected in the Assets panel it shows the asset's GUID, its path and its type.
+With nothing selected the pane says "Nothing is selected". With several entities selected it says how many. With a file selected in the Assets pane it shows the path of the file.
 
-Only the **Enabled** checkbox can be changed. See the limitations below.
+In play mode the fields are disabled.
 
 ## Assets
 
@@ -133,9 +168,13 @@ See [Asset Browser](asset-browser.md).
 
 ## Console
 
-The Console lists messages from the editor with the time in UTC: scenes created, opened and saved, projects opened, and errors from those actions. It keeps the last 1000 messages.
+The Console lists the messages of the editor, one line each, as `[INFO]`, `[WARN]` or `[ERROR]` and the text: scenes created, opened, saved and closed, projects opened, and errors from those actions. It keeps the last 1000 messages.
 
-The **All**, **Info**, **Warn** and **Error** buttons filter the list. **Clear** empties it.
+- The **Info**, **Warn** and **Error** buttons each show or hide the lines of their level, and show how many lines of that level are kept.
+- The search field shows only the lines whose message contains the text. Upper and lower case are treated the same.
+- **Clear** empties the list.
+
+While the list is scrolled to its end it follows new lines.
 
 Most diagnostic output does not appear here. It goes to the terminal that the editor was started from.
 
@@ -143,44 +182,20 @@ Most diagnostic output does not appear here. It goes to the terminal that the ed
 
 | Field | Content |
 |---|---|
-| Selection | "No selection", the name of the selected entity, or the number of selected entities |
+| Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
-| Cam | Camera position |
-| Frame time | Smoothed frame time in milliseconds, and frames per second |
+| Camera | Camera position |
 
-## Context menus
+## Window title
 
-A right click in the viewport or the Hierarchy opens a menu when a scene is open. The menu acts on the current selection, not on what is under the pointer.
-
-| Where | Selection | Items |
-|---|---|---|
-| Viewport | None | Create > Empty Entity, Cube, Plane, Sphere |
-| Viewport | Some | Focus, Duplicate, Delete, Copy |
-| Hierarchy | None | Create, Paste |
-| Hierarchy | Some | Create, Duplicate, Delete, Copy, Paste |
-
-## Layouts
-
-| Layout | Arrangement |
-|---|---|
-| Standard | Hierarchy above Assets on the left, Viewport above Console in the centre, Inspector on the right |
-| Wide Viewport | Viewport on top, Hierarchy and Console below it, Inspector on the right |
-| Debug | Hierarchy, Viewport and Inspector in a row, a large Console below |
-
-Drag the border between two panels to resize them. The layout and the window size are saved when the editor closes.
+The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is left out. The scene name is followed by `*` while closing the scene would lose changes.
 
 ## Known limitations
 
-- **The Inspector is almost read-only.** Name, Position, Rotation, Scale and component values cannot be typed in. A checkbox in a component section changes on screen, but the change is not stored.
-- **The Inspector can show old values.** It is not refreshed while the same entity stays selected. After a gizmo drag or an undo, click empty space and select the entity again to see the new values.
-- **Duplicate in a context menu does nothing.** Use Edit > Duplicate.
-- **Assets is unreachable in two layouts.** In Wide Viewport and Debug, Hierarchy and Assets share one area with two tabs. Clicking the Assets tab does nothing, so only the Hierarchy is shown.
-- Panels cannot be moved, closed or detached.
-- Hiding the Console leaves its area empty. The other panels do not grow.
-- Open Recent is filled when the editor starts. Scenes opened or saved later appear after a restart.
-- Selecting an entity in the viewport does not highlight its row in the Hierarchy.
-- After Alt + right drag, the context menu opens when the button is released.
-- A click on a context menu item in the viewport also counts as a click on the scene behind it, which usually clears the selection.
-- A right click in the Assets panel does nothing.
-- Help > Documentation and Help > GitHub Repository open pages under `github.com/paxsonsa/vibe-game-engine`, which is not the address of this repository.
+- A pane cannot be detached into a window of its own.
+- Which panes are hidden is not saved: at the next start every pane is shown.
+- The Hierarchy cannot change the order of entities under one parent.
+- The Inspector cannot change several entities together, and cannot add or remove components.
+- The Console shows no time for a message.
+- There is no context menu in the viewport.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport-is-a-placeholder).

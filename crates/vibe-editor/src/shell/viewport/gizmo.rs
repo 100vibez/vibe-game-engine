@@ -5,7 +5,7 @@
 //! axes, on the first selected entity. The old gizmo is drawn with wgpu inside the scene; here
 //! only its toolkit-free math is reused, and the handles are projected with the camera.
 
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 use uuid::Uuid;
 use vibe_core::Transform;
 
@@ -147,7 +147,6 @@ impl GizmoState {
             start_position: gizmo.transform.position,
             start_rotation: gizmo.transform.rotation,
             start_scale: gizmo.transform.scale,
-            start_mouse: Vec2::new(origin.x, origin.y),
             start_world_point: point,
         });
     }

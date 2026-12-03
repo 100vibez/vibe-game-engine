@@ -1,4 +1,4 @@
-//! The window of the egui editor: event loop, surface, and the frame that draws the shell.
+//! The window of the editor: event loop, surface, and the frame that draws the shell.
 //!
 //! Everything the user can do is in [`crate::shell`] and [`crate::session`]; this module only
 //! gives them a window, input and a GPU.

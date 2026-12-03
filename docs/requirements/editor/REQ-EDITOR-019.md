@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`, named `req_ed
 
 ## Notes
 
-Models get no picture yet. The old interface renders them with its own wgpu device (`mesh_thumbnails.rs`); the egui shell has no GPU device of its own, so that renderer is not ported here. An image that cannot be decoded keeps the square of its kind.
+Models get no picture yet. The old interface rendered them with its own wgpu device; that renderer is still in the crate (`mesh_thumbnails.rs`) but nothing creates it, because the shell has no GPU device of its own. An image that cannot be decoded keeps the square of its kind.

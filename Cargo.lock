@@ -5138,10 +5138,8 @@ dependencies = [
  "uuid",
  "vibe-assets",
  "vibe-core",
- "vibe-input",
  "vibe-renderer",
  "vibe-scene",
- "vibe-ui",
  "wgpu",
  "winit",
 ]
