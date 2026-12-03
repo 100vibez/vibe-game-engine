@@ -34,6 +34,7 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Generated benchmark scenes and a fixed camera path (REQ-RND-015).
 - [ ] Counters per frame, checked in CI (REQ-RND-013).
 - [ ] CPU and GPU timings per pass (REQ-RND-014).
+- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen.
 
 ## Step 2: Reference scene
 
@@ -112,6 +113,17 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
 - [ ] Fonts and layout in their own crate, and the debug overlay on top (REQ-TEXT-001 to REQ-TEXT-004). Before the times per pass are shown.
 - [ ] Text on the screen for games (REQ-TEXT-005).
 - [ ] Text in the world (REQ-TEXT-006). Needs step 5.
+
+## Studies
+
+A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`, proposed). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
+
+- [ ] Shading, light units and exposure
+- [ ] Geometry and shading architecture. Before step 5
+- [ ] Temporal anti-aliasing and motion
+- [ ] Shadows of the sun. Before REQ-RND-018 is implemented
+- [ ] Ambient occlusion
+- [ ] Casting rays on every platform, then indirect light, reflections and many lights
 
 ## During all steps
 

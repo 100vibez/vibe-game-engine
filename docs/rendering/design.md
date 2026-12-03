@@ -4,6 +4,8 @@
 
 The page is the shared picture behind the rendering work. Requirements say what must be true, decision records say why a choice was made, and issues track the work. Each of them should be a step towards this design. If one does not fit, either it or this page has to change.
 
+> **Under review.** The techniques named on this page were chosen without comparing sources. The [survey of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md) checked them against published work. [How a technique is chosen](#how-a-technique-is-chosen) lists which are confirmed and which are open.
+
 ## Goal
 
 A renderer for the most advanced 3D games of the next ten years, that a game can extend and change without changing the engine. Desktop comes first, and the web follows.
@@ -130,6 +132,23 @@ Rules for these borders:
 - Only the GPU scene and the frame graph create `wgpu` objects. Features ask the graph for them.
 - A feature may use the API below `wgpu` on one platform, if it stays behind its border and another version exists for the rest.
 - If the reference scene shows a gap that cannot be closed in `wgpu`, a decision record compares the ways out, such as adding what is missing to `wgpu`.
+
+## How a technique is chosen
+
+The borders above say where a technique can be replaced. Which one is used is decided by a study, as proposed in [ADR-0005](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0005-choosing-rendering-techniques.md): published work first, then at least two candidates, then a comparison with a path-traced reference, then the code. Our own ideas start from the best published result and have to beat it in the same comparison.
+
+| Choice on this page | State |
+|---|---|
+| Data that stays on the GPU, materials by number | Confirmed |
+| Temporal anti-aliasing on HDR, upscaling, motion of objects | Confirmed, and needed earlier than step 8 |
+| Physical light units, automatic exposure | Confirmed |
+| Clustered forward shading first, a visibility buffer later | **Open.** Both are compared before the frame graph |
+| Stable cascades for the sun | **Open.** Kept cascades and virtual pages are compared |
+| Atlas and clusters for other lights | Confirmed as a base. **Open** as the way to 1,000 lights with shadows |
+| Ambient occlusion | **Open.** The present method is to be replaced |
+| Reflections in screen space | **Open** in their details |
+| Probes for indirect light | **Open.** First comes a study of casting rays on every platform |
+| Shading models | Incomplete: lost energy of rough surfaces and occlusion of specular light are missing |
 
 ## Render scene
 
@@ -347,7 +366,7 @@ Quality levels change numbers, such as resolutions, distances and sample counts.
 
 | Step | Result | Done when | Needs |
 |---|---|---|---|
-| 1. Measure | Benchmarks, counters, timings per pass | Every later step can show its effect | None |
+| 1. Measure | Benchmarks, counters, timings per pass, comparison with a path-traced reference | Every later step can show its effect on speed and on the picture | None |
 | 2. Reference scene | Materials and textures of models, cut-out and double-sided surfaces | Stage A: the base scene of Sponza looks right and is measured | None |
 | 3. Render scene | Tables that stay on the GPU, frustum test, instances, parts of a model | 10,000 cubes without effects take at most 4 ms on the machine of the assessment. A still scene creates no GPU objects | 1, 2 |
 | 4. Shader library | Modules, variants, kept pipelines, reversed depth, at most four bind groups | Each piece of shader maths exists once. The picture tests pass at the base level | 1 |
