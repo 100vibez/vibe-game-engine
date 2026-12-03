@@ -3,8 +3,6 @@
 //! This module provides `CommandHistory`, which maintains stacks of executed
 //! commands for undo/redo operations with a configurable limit.
 
-#![allow(dead_code)]
-
 use super::Command;
 use vibe_scene::SceneDocument;
 

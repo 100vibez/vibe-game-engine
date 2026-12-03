@@ -2,8 +2,6 @@
 //!
 //! Renders an XZ plane grid with major and minor lines, and colored axis lines.
 
-#![allow(dead_code)]
-
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
@@ -27,13 +25,6 @@ pub struct LineVertex {
 }
 
 impl LineVertex {
-    pub fn new(position: Vec3, color: [f32; 4]) -> Self {
-        Self {
-            position: position.to_array(),
-            color,
-        }
-    }
-
     /// Creates a new vertex with alpha fading applied based on distance from grid edge.
     ///
     /// The `effective_boundary` is the actual visual boundary of the grid (`grid_size` - margin).

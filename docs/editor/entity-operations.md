@@ -2,20 +2,20 @@
 
 An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, and components stored as JSON.
 
-All operations act on the active scene. One must be open: use File > New Scene first.
+All operations act on the active scene. One must be open: use File > New Scene first. In [play mode](scene-management.md#play-pause-and-stop) the scene cannot be changed.
 
 ## Creating
 
 | Way | Result |
 |---|---|
-| **Edit > Create > Empty Entity** | An entity called "New Entity" |
-| **Edit > Create > Cube**, **Sphere**, **Plane** | An entity called "Cube", "Sphere" or "Plane" |
-| Right click in the Hierarchy, or in the viewport with nothing selected, then **Create** | The same four choices |
-| Drag a `.gltf` or `.glb` file from the Assets panel onto the viewport | See [Asset Browser](asset-browser.md#dropping-assets-into-the-viewport) |
+| **Entity > Create Empty** | An entity called "Empty" |
+| Right click in the Hierarchy, then **Create > Empty Entity** | An entity called "New Entity" |
+| Right click in the Hierarchy, then **Create > Cube**, **Plane** or **Sphere** | An entity called "Cube", "Plane" or "Sphere" |
+| Drag a `.gltf` or `.glb` file from the Assets pane onto the viewport | See [Asset Browser](asset-browser.md#dropping-assets-into-the-viewport) |
 
-A new entity is placed at the origin with no rotation, scale 1, no parent and no components. It is not selected automatically.
+A new entity is placed at the origin with no rotation, scale 1, no parent and no components.
 
-The four menu choices differ only in the name. Cube, Sphere and Plane do not attach a mesh. In the viewport every entity is a cube.
+The Create choices differ only in the name. Cube, Sphere and Plane do not attach a mesh. In the viewport every entity is a cube.
 
 ## Selecting
 
@@ -24,67 +24,75 @@ The four menu choices differ only in the name. Cube, Sphere and Plane do not att
 | Click a cube in the viewport | Selects that entity |
 | Click empty space in the viewport | Clears the selection |
 | Click a row in the Hierarchy | Selects that entity |
-| Ctrl + click a row (Cmd on macOS) | Adds or removes that entity |
+| Ctrl + click a cube or a row (Cmd on macOS) | Adds or removes that entity |
 | Shift + click a row | Selects a range |
-| **Edit > Select All** | Selects every entity in the scene |
+| **Edit > Select All** or Ctrl+A | Selects every entity in the scene |
 
-Selected entities are drawn brighter. The status bar shows the name of the selected entity or the number selected.
+Selected entities are drawn brighter, and their rows in the Hierarchy are highlighted. The status bar shows the name of the selected entity or the number selected.
 
-Each scene tab keeps its own selection.
+Each scene keeps its own selection.
+
+## Renaming
+
+Double-click a row in the Hierarchy, or choose Rename in its context menu, or select the entity and type in the Name field of the Inspector. Enter or a click elsewhere applies the name; Escape leaves it as it was.
+
+Spaces around the name are dropped. An empty name is refused. Two entities may have the same name.
+
+## Changing values
+
+Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, and the values of its components. The [transform tools](transform-tools.md) change the transform in the viewport.
+
+A disabled entity is not drawn in the viewport.
+
+## Parents and children
+
+The Hierarchy shows children under their parent.
+
+- Drag a row onto another row to make the entity a child of that entity.
+- Drag a row onto the empty space under the rows to make it a root.
+- Dragging a selected row moves every selected entity.
+
+An entity cannot be dropped on itself or on one of its descendants. Deleting a parent deletes its children.
 
 ## Copy, paste and duplicate
 
 | Action | How |
 |---|---|
-| Copy | Ctrl+C, Edit > Copy, or Copy in a context menu |
-| Paste | Ctrl+V, Edit > Paste, or Paste in the Hierarchy context menu |
-| Duplicate | Edit > Duplicate. It copies and then pastes |
+| Copy | Ctrl+C, Edit > Copy, or Copy in the Hierarchy's context menu |
+| Paste | Ctrl+V, Edit > Paste, or Paste in the Hierarchy's context menu |
+| Duplicate | Ctrl+D, Edit > Duplicate, or Duplicate in the Hierarchy's context menu. It copies and then pastes |
 
 Pasted entities get new ids and " (Copy)" after the name. They are moved one unit along X and one unit along Z, and become the selection.
 
 A pasted entity keeps its parent only if the parent was copied with it. Otherwise it has no parent. Children are not copied unless they are selected too.
 
-The clipboard belongs to the editor, not to the operating system. It is shared by all scene tabs, so entities can be copied from one scene to another. It is empty again after a restart.
+The copied entities are kept by the editor, not by the operating system; Copy puts only their names on the system clipboard. They are shared by all scenes, so entities can be copied from one scene to another, and are gone after a restart.
 
 ## Deleting
 
-Press Delete or Backspace, or use Edit > Delete or Delete in a context menu. All selected entities are deleted, together with their children.
-
-## Enabling and disabling
-
-Select one entity and click the **Enabled** checkbox in the Inspector. A disabled entity is not drawn in the viewport.
+Press Delete or Backspace, or use Edit > Delete or Delete in the Hierarchy's context menu. All selected entities are deleted, together with their children.
 
 ## Undo and redo
 
 Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history of up to 100 steps.
 
-| Action | Undo |
+| Action | Undo steps |
 |---|---|
-| Create an entity | Yes |
-| Drop a model into the viewport | Yes |
-| Paste, duplicate | Yes, one step for the whole paste |
-| Delete | Yes, one step for each selected entity |
-| Move, rotate or scale with a gizmo | Yes, but see below |
-| Enabled checkbox | No |
-| Play and Stop | No |
-
-Gizmo drags on the same entity that follow one another are merged into one step. If you move an entity, then rotate it, then scale it, one undo puts back the transform it had before the first drag. A different action in between starts a new step.
-
-## Parents and children
-
-The Hierarchy shows children under their parent, and deleting a parent deletes its children.
-
-The editor cannot make an entity the child of another, or change or remove a parent. Parent links exist only in scenes that were written elsewhere, and in copies pasted together with their parent.
+| Create an entity | One |
+| Drop a model into the viewport | One |
+| Paste, duplicate | One for the whole paste |
+| Delete | One for each selected entity |
+| Rename | One |
+| Give entities another parent | One for each entity moved |
+| A change in the Inspector | One for each drag or typed value |
+| A gizmo drag | One |
+| Play and Stop | None |
 
 ## Known limitations
 
-- **No rename.** The Inspector shows the name but it cannot be edited.
-- **No component editing.** Components cannot be added, removed or changed. The Inspector only shows them.
-- **Transform values cannot be typed.** Use the [gizmos](transform-tools.md).
-- **Duplicate in a context menu does nothing.**
-- **Context menus use the selection.** A right click does not select what is under the pointer. Delete and Copy act on everything that is selected.
+- **No component editing beyond values.** Components cannot be added or removed.
+- **One entity at a time.** The Inspector and the gizmos change one entity; several selected entities cannot be changed together.
 - **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
 - **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
-- Selecting in the viewport always replaces the selection. There is no box selection and no Ctrl + click in the viewport.
-- The Inspector may show old transform values after a gizmo drag or an undo. See [User Interface](user-interface.md#known-limitations).
-- Delete and Backspace also act while you type in the asset search box.
+- The order of entities under one parent cannot be changed.
+- There is no box selection in the viewport.

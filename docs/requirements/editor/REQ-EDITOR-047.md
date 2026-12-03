@@ -15,7 +15,7 @@ The editor SHALL show, in a bar at the bottom of its window, what is selected, h
 
 ## Rationale
 
-The old interface has this bar. It answers at a glance what the Inspector and the Hierarchy need a pane for, and it is the only place that shows where the camera is.
+The old interface had this bar. It answers at a glance what the Inspector and the Hierarchy need a pane for, and it is the only place that shows where the camera is.
 
 ## Acceptance criteria
 

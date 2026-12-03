@@ -7,7 +7,7 @@ use glam::Vec3;
 use uuid::Uuid;
 use vibe_core::Transform;
 
-use crate::commands::{AddAssetToSceneCommand, DroppedAssetKind, TransformDragCommand};
+use crate::commands::{AddAssetToSceneCommand, TransformDragCommand};
 
 use super::{EditorSession, NoticeLevel};
 
@@ -138,11 +138,7 @@ impl EditorSession {
             self.notify(NoticeLevel::Warn, "Cannot add a model: no scene is open");
             return false;
         }
-        let command = AddAssetToSceneCommand::new(
-            path.to_path_buf(),
-            DroppedAssetKind::Mesh,
-            position.to_array(),
-        );
+        let command = AddAssetToSceneCommand::new(path.to_path_buf(), position.to_array());
         let added = self.execute_command(Box::new(command));
         if added {
             let name = path.file_name().unwrap_or_default().to_string_lossy();

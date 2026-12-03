@@ -128,12 +128,6 @@ impl PasteEntitiesCommand {
             added: false,
         }
     }
-
-    /// Returns the IDs of the entities that will be/were pasted.
-    #[allow(dead_code)] // Unused; unused editor code is removed by issue #48
-    pub fn pasted_entity_ids(&self) -> Vec<Uuid> {
-        self.entities.iter().map(|e| e.id).collect()
-    }
 }
 
 impl Command for PasteEntitiesCommand {

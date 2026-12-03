@@ -1,6 +1,6 @@
 //! Drag state management for gizmo operations.
 
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use super::{GizmoAxis, GizmoMode};
 use crate::picking::Ray;
@@ -18,8 +18,6 @@ pub struct GizmoDragState {
     pub start_rotation: Quat,
     /// The initial scale of the entity when drag started.
     pub start_scale: Vec3,
-    /// The initial mouse position in screen space.
-    pub start_mouse: Vec2,
     /// The initial world position on the manipulation plane.
     pub start_world_point: Vec3,
 }
@@ -190,7 +188,6 @@ mod tests {
             start_position: Vec3::new(1.0, 2.0, 3.0),
             start_rotation: Quat::IDENTITY,
             start_scale: Vec3::ONE,
-            start_mouse: Vec2::new(100.0, 200.0),
             start_world_point: Vec3::new(1.5, 2.0, 3.0),
         };
 
@@ -207,7 +204,6 @@ mod tests {
             start_position: Vec3::ZERO,
             start_rotation: Quat::from_rotation_y(1.0),
             start_scale: Vec3::splat(2.0),
-            start_mouse: Vec2::ZERO,
             start_world_point: Vec3::ZERO,
         };
 

@@ -8,9 +8,7 @@
 //!
 //! - `trait_def` - The `Command` trait definition
 //! - `entity` - Entity lifecycle commands (create, delete, rename)
-//! - `transform` - Transform modification command
 //! - `transform_drag` - The command of one gizmo drag
-//! - `component` - Component add/remove commands
 //! - `hierarchy` - Hierarchy commands (reparent, paste)
 //! - `values` - Command that sets the Enabled flag, transform and components of an entity
 //! - `asset` - Asset-related commands
@@ -33,12 +31,10 @@
 //! ```
 
 mod asset;
-mod component;
 mod entity;
 mod hierarchy;
 mod history;
 mod trait_def;
-mod transform;
 mod transform_drag;
 mod values;
 
@@ -51,19 +47,14 @@ pub use history::CommandHistory;
 // Re-export entity commands
 pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 
-// Re-export transform command
-pub use transform::TransformChangeCommand;
+// Re-export the command of a gizmo drag
 pub use transform_drag::TransformDragCommand;
 
 // Re-export hierarchy commands
 pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};
 
-// Re-export component commands
-#[allow(unused_imports)] // Public API for component manipulation commands
-pub use component::{AddComponentCommand, RemoveComponentCommand};
-
 // Re-export the command of the Inspector
 pub use values::{EntityValues, SetEntityValuesCommand};
 
 // Re-export asset commands
-pub use asset::{AddAssetToSceneCommand, DroppedAssetKind};
+pub use asset::AddAssetToSceneCommand;
