@@ -5,7 +5,7 @@
 | ID | REQ-RND-001 |
 | Area | Rendering |
 | Priority | Critical |
-| Status | Implemented |
+| Status | Verified |
 | Source | Finding #1, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-engine` |
 
@@ -29,11 +29,9 @@ At the time of the review the view matrix was built with `look_at_rh(position, V
 | Criterion | Test |
 |---|---|
 | 1 | `camera_looks_at_its_target` in `crates/vibe-engine/tests/render_features/camera_and_meshes.rs` |
-| 2 | None yet |
-| 3 | None yet |
-| 4 | None yet |
-
-Criteria 2 to 4 need unit tests on `collect_camera_data` comparing the returned view matrix and position with the expected values for parented and origin-placed cameras.
+| 2 | `camera_view_follows_the_parent` in `crates/vibe-engine/src/render/extraction/tests.rs` |
+| 3 | `camera_at_the_origin_has_a_finite_view` in the same file |
+| 4 | `shading_uses_the_world_position_of_the_camera` in the same file |
 
 ## Notes
 
