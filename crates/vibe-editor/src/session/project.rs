@@ -50,6 +50,13 @@ impl EditorSession {
         Ok(())
     }
 
+    /// Selects the asset at `path` and clears the entity selection: the two are mutually
+    /// exclusive.
+    pub fn select_asset(&mut self, path: PathBuf) {
+        self.clear_selection();
+        self.selected_asset_path = Some(path);
+    }
+
     /// The registry cache file of the loaded project.
     fn registry_cache_path(&self) -> Option<PathBuf> {
         self.project

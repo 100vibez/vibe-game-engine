@@ -7,6 +7,7 @@
 //!
 //! A panel is a placeholder until it is ported from the old interface, one issue each.
 
+mod assets;
 mod fonts;
 mod hierarchy;
 mod layout;
@@ -51,6 +52,7 @@ pub struct EditorShell {
     pub viewport: ViewportLink,
     tree: Tree<Pane>,
     hierarchy: hierarchy::HierarchyState,
+    assets: assets::AssetsState,
     console: Vec<Notice>,
     exit_requested: bool,
 }
@@ -64,6 +66,7 @@ impl EditorShell {
             viewport: ViewportLink::default(),
             tree: layout::default_tree(),
             hierarchy: hierarchy::HierarchyState::default(),
+            assets: assets::AssetsState::default(),
             console: Vec::new(),
             exit_requested: false,
         }
@@ -78,6 +81,7 @@ impl EditorShell {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
                 hierarchy: &mut self.hierarchy,
+                assets: &mut self.assets,
                 console: &self.console,
             };
             self.tree.ui(&mut behavior, ui);
