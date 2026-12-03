@@ -55,6 +55,8 @@ let ambient = AmbientLight {
 scene.spawn("Ambient").component("AmbientLight", &ambient).build();
 ```
 
+The direction of a light is relative to its entity, so a light turns with the object it is attached to. See [Rendering Basics](basics.md#parents-and-children).
+
 Point and spot lights fade with the square of the distance and reach zero at `range`.
 
 If a scene has no directional, point or spot light, the renderer adds a default sun. If it has no ambient light, it adds a dim grey one.

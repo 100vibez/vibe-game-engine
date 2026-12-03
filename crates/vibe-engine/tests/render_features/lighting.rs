@@ -103,6 +103,43 @@ fn spot_light_only_lights_its_cone() {
     );
 }
 
+// REQ-RND-003, criteria 1 and 2
+#[test]
+fn spot_light_turns_with_its_entity_and_parent() {
+    // The light shines down and to the right. A quarter turn around Y makes it
+    // shine down and away from the camera.
+    let direction = Vec3::new(1.0, -1.0, 0.0);
+    let shoot = |name: &str, own: f32, parent: f32| {
+        let mut scene = dark_scene();
+        let parent = scene
+            .doc
+            .spawn("Parent")
+            .position(0.0, 3.0, 0.0)
+            .rotation_degrees(0.0, parent, 0.0)
+            .build();
+        let light = SpotLight::new(direction, Vec3::ONE, 12.0, 0.3).with_intensity(40.0);
+        scene
+            .doc
+            .spawn("Spot")
+            .parent(parent)
+            .rotation_degrees(0.0, own, 0.0)
+            .component("SpotLight", &light)
+            .build();
+        scene.shoot(name, &config(), 1)
+    };
+    let (right, away) = (Vec3::new(3.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -3.0));
+    let straight = require_gpu!(shoot("spot_straight", 0.0, 0.0));
+    assert!(straight.luma(right) > straight.luma(away) + 0.1);
+    for (name, own, parent) in [
+        ("spot_turned", 90.0, 0.0),
+        ("spot_parent_turned", 0.0, 90.0),
+    ] {
+        let turned = require_gpu!(shoot(name, own, parent));
+        let (right, away) = (turned.luma(right), turned.luma(away));
+        assert!(away > right + 0.1, "{name}: right {right}, away {away}");
+    }
+}
+
 #[test]
 fn ambient_light_brightens_everything() {
     let dark = require_gpu!(dark_scene().shoot("ambient_off", &config(), 1));

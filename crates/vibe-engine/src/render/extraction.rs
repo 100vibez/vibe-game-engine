@@ -4,7 +4,7 @@
 //! including entities, lights, and camera data.
 
 use bevy_ecs::prelude::*;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use vibe_core::{Parent, Transform};
 use vibe_renderer::{
     fog::FogSettings,
@@ -38,7 +38,15 @@ fn world_transform(world: &World, entity: Entity) -> Mat4 {
     matrix
 }
 
-/// Light data collected from the world.
+/// Returns an entity's world rotation, without the scale.
+fn world_rotation(world: &World, entity: Entity) -> Quat {
+    world_transform(world, entity)
+        .to_scale_rotation_translation()
+        .1
+}
+
+/// Light data collected from the world, with positions and directions in world
+/// space.
 pub(crate) struct CollectedLights {
     pub ambient: Option<AmbientLight>,
     pub directional: Vec<DirectionalLight>,
@@ -53,8 +61,15 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
 
     // Collect directional lights
     let directional: Vec<_> = {
-        let mut query = world.query::<&DirectionalLight>();
-        query.iter(world).cloned().collect()
+        let mut query = world.query::<(Entity, &DirectionalLight)>();
+        query
+            .iter(world)
+            .map(|(entity, light)| {
+                let mut light = light.clone();
+                light.direction = world_rotation(world, entity) * light.direction;
+                light
+            })
+            .collect()
     };
 
     // Collect point lights with their positions
@@ -76,7 +91,9 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
             .iter(world)
             .map(|(entity, light)| {
                 let position = world_transform(world, entity).w_axis.truncate();
-                (position, light.clone())
+                let mut light = light.clone();
+                light.direction = world_rotation(world, entity) * light.direction;
+                (position, light)
             })
             .collect()
     };
@@ -431,3 +448,6 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         fog,
     }
 }
+
+#[cfg(test)]
+mod light_direction_tests;
