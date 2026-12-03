@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/shell.rs`, named `req_edi
 
 ## Notes
 
-Focus on the selection (F) and reset (Home) are shortcuts and belong to issue #73.
+The keys F (focus on the selection) and Home (reset) belong to issue #73. Focus is also a button of the viewport's toolbar (REQ-EDITOR-028).

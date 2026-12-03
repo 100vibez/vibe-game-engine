@@ -81,6 +81,14 @@ impl Content {
     }
 }
 
+/// An asset dragged from the grid, which the Viewport pane accepts.
+pub(super) enum DraggedAsset {
+    /// A model file, which the viewport adds to the scene.
+    Model(PathBuf),
+    /// A scene file, which the viewport opens.
+    Scene(PathBuf),
+}
+
 /// What the user did in the pane this frame. Applied after the pane is drawn.
 enum Action {
     /// Show this folder in the grid.

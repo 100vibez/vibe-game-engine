@@ -1,0 +1,34 @@
+# REQ-EDITOR-030: A model or scene dropped from the Assets pane on the viewport is added or opened
+
+| Field | Value |
+|---|---|
+| ID | REQ-EDITOR-030 |
+| Area | Editor |
+| Priority | Medium |
+| Status | Verified |
+| Source | Issue #72; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Crates | `vibe-editor` |
+
+## Requirement
+
+Dropping a model file dragged from the Assets pane on the viewport SHALL add an entity for it at the point of the ground under the pointer, as one undo step, and dropping a scene file SHALL open that scene.
+
+## Rationale
+
+The old interface accepts the same drops: a scene file is opened, and a model becomes an entity with a `Mesh` component that names the file. It does so without checking the play state, so a model dropped during Play is lost when Stop restores the scene.
+
+## Acceptance criteria
+
+1. Model and scene tiles of the Assets pane can be dragged; tiles of folders, images and other files cannot.
+2. A model (`.gltf`, `.glb`) dropped on the viewport adds an entity named after the file, without its extension, where the ray under the pointer meets the plane Y = 0.
+3. Undo removes the added entity.
+4. A scene (`.json`, `.vibe`) dropped on the viewport is opened and becomes the active scene.
+5. In play mode a dropped model adds nothing, and the console says why.
+
+## Verification
+
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session.rs` drives the operation of the session.
+
+## Notes
+
+When the ray meets the ground behind the camera or more than 100 units away, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The entity gets the `Mesh` and `Material` components that the old interface gives it, through the same command (`AddAssetToSceneCommand`); the runtime does not read them yet (see the overview of the editor). Images are not accepted, as in the old interface.

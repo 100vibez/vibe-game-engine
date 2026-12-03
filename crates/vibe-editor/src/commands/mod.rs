@@ -9,6 +9,7 @@
 //! - `trait_def` - The `Command` trait definition
 //! - `entity` - Entity lifecycle commands (create, delete, rename)
 //! - `transform` - Transform modification command
+//! - `transform_drag` - The command of one gizmo drag
 //! - `component` - Component add/remove commands
 //! - `hierarchy` - Hierarchy commands (reparent, paste)
 //! - `values` - Command that sets the Enabled flag, transform and components of an entity
@@ -38,6 +39,7 @@ mod hierarchy;
 mod history;
 mod trait_def;
 mod transform;
+mod transform_drag;
 mod values;
 
 // Re-export the Command trait
@@ -51,6 +53,7 @@ pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 
 // Re-export transform command
 pub use transform::TransformChangeCommand;
+pub use transform_drag::TransformDragCommand;
 
 // Re-export hierarchy commands
 pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};

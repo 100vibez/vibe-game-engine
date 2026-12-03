@@ -15,6 +15,7 @@ mod layout;
 mod menu;
 mod panes;
 mod saved_layout;
+mod viewport;
 
 use egui_tiles::Tree;
 
@@ -51,6 +52,7 @@ pub struct EditorShell {
     /// The link between the viewport pane and the scene renderer.
     pub viewport: ViewportLink,
     tree: Tree<Pane>,
+    viewport_state: viewport::ViewportState,
     hierarchy: hierarchy::HierarchyState,
     assets: assets::AssetsState,
     inspector: inspector::InspectorState,
@@ -68,6 +70,7 @@ impl EditorShell {
             session,
             viewport: ViewportLink::default(),
             tree,
+            viewport_state: viewport::ViewportState::default(),
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
@@ -84,6 +87,7 @@ impl EditorShell {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
+                viewport_state: &mut self.viewport_state,
                 hierarchy: &mut self.hierarchy,
                 assets: &mut self.assets,
                 inspector: &mut self.inspector,
