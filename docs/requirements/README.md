@@ -109,9 +109,12 @@ pull request. If the change alters what must be built, set the status back to `A
 and never edited by hand. Two pull requests that add requirements therefore never conflict in them.
 
 ```bash
-python3 scripts/requirements_index.py   # validate, then generate both files
-mdbook build docs                       # build the site into target/book
+scripts/docs.sh          # generate, then serve the book locally and open it
+scripts/docs.sh build    # generate, then build the site into target/book
 ```
+
+The book is published at <https://100vibez.github.io/vibe-game-engine/> from every push to
+`develop` that changes the documentation.
 
 Pages of the book outside this section are listed by hand in `docs/SUMMARY.in.md`.
 
