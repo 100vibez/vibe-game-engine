@@ -35,6 +35,11 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) f32 {
 
     // Results belong to the pixels with even coordinates.
     let last = vec2<i32>(textureDimensions(occlusion_texture)) - vec2<i32>(1);
+    // At the full resolution, there is nothing to bring up.
+    let full = all(textureDimensions(occlusion_texture) == textureDimensions(depth_texture));
+    if full {
+        return textureLoad(occlusion_texture, pixel, 0).x;
+    }
     let base = pixel / 2;
     let between = vec2<f32>(pixel % 2) * 0.5;
 

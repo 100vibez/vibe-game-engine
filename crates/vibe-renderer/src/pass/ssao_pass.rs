@@ -69,19 +69,12 @@ impl SsaoPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue for uploading data
     /// * `width` - Width of the render target
     /// * `height` - Height of the render target
     /// * `settings` - SSAO configuration settings
     #[must_use]
-    pub fn new(
-        device: &Device,
-        queue: &Queue,
-        width: u32,
-        height: u32,
-        settings: &SsaoSettings,
-    ) -> Self {
-        let pipeline = SsaoPipeline::new(device, queue, width, height, settings);
+    pub fn new(device: &Device, width: u32, height: u32, settings: &SsaoSettings) -> Self {
+        let pipeline = SsaoPipeline::new(device, width, height, settings);
 
         Self {
             enabled: settings.enabled,
@@ -98,12 +91,11 @@ impl SsaoPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue for uploading data
     /// * `width` - Width of the render target
     /// * `height` - Height of the render target
     #[must_use]
-    pub fn with_defaults(device: &Device, queue: &Queue, width: u32, height: u32) -> Self {
-        Self::new(device, queue, width, height, &SsaoSettings::default())
+    pub fn with_defaults(device: &Device, width: u32, height: u32) -> Self {
+        Self::new(device, width, height, &SsaoSettings::default())
     }
 
     /// Sets whether SSAO is enabled.
@@ -225,7 +217,6 @@ impl Node for SsaoPass {
         self.settings.enabled = ao_settings.enabled;
         self.settings.radius = ao_settings.radius;
         self.settings.intensity = ao_settings.intensity;
-        self.settings.sample_count = u32::from(ao_settings.samples);
     }
 
     fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {

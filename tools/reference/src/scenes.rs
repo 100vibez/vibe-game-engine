@@ -259,7 +259,7 @@ fn point_light() -> Scene {
     scene
 }
 
-fn sponza_scenes(model: String) -> [Scene; 3] {
+fn sponza_scenes(model: String) -> [Scene; 4] {
     let sun = Scene::sponza(
         "sponza-sun",
         "Materials, textures and shadows, with light from the sun only",
@@ -275,7 +275,18 @@ fn sponza_scenes(model: String) -> [Scene; 3] {
     let occlusion = occlusion::alone(Scene::sponza(
         "occlusion-sponza",
         "Ambient occlusion in a real scene",
+        model.clone(),
+    ));
+    // The third camera of the file. No setting was chosen with it.
+    let mut unseen = occlusion::alone(Scene::sponza(
+        "occlusion-unseen",
+        "Ambient occlusion at a place that was not used for choosing the settings",
         model,
     ));
-    [sun, full, occlusion]
+    unseen.camera = Camera {
+        eye: [2.7, 1.35, 2.11],
+        target: [1.76, 1.44, 1.78],
+        fov_degrees: 36.3,
+    };
+    [sun, full, occlusion, unseen]
 }

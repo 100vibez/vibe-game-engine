@@ -496,15 +496,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 ssao_node,
-                move |ctx| {
-                    SsaoPass::new(
-                        ctx.device,
-                        ctx.queue,
-                        scaled_width,
-                        scaled_height,
-                        &ssao_settings,
-                    )
-                },
+                move |ctx| SsaoPass::new(ctx.device, scaled_width, scaled_height, &ssao_settings),
             ),
         );
     }

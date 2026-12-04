@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Sources, candidates and criteria are done. The comparison waits for the ground truth (REQ-RND-019, issue #116) |
+| State | Done for the closeness to the reference. Motion is not measured yet |
 | Started | 2026-12-03, issue #115 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md) |
 
@@ -102,11 +102,53 @@ Constants are searched automatically against the reference, as Intel did, and se
 
 ## 4. Comparison
 
-Waits for issue #116.
+Made on 2026-12-04 with `tools/reference`, on an Apple M5. All results are at half the resolution, with the same smoothing. Each cell is the mean difference to the reference and FLIP. Smaller is better.
+
+| Method | Samples | Corner | Thin things | Objects | Sponza |
+|---|---|---|---|---|---|
+| 0: the method before | 16 | 9.0%, 0.132 | 3.6%, 0.074 | 3.8%, 0.075 | 8.6%, 0.168 |
+| A: GTAO, horizons without a limit for the thickness | 12 | 3.6%, 0.071 | 3.0%, 0.069 | 1.7%, 0.045 | 6.1%, 0.127 |
+| B: bitmask, 5 cm thick | 12 | 8.9%, 0.131 | 4.4%, 0.084 | 4.7%, 0.084 | 8.0%, 0.160 |
+| B: bitmask, 10 cm thick | 12 | 6.9%, 0.112 | 3.3%, 0.068 | 3.7%, 0.073 | 7.0%, 0.144 |
+| **C: bitmask with connected samples** | 12 | **2.5%, 0.053** | **2.0%, 0.050** | 2.1%, 0.051 | **5.6%, 0.118** |
+
+A and B are not ports of the code of Intel or of the paper. They are the same shader as C with the rules of each method, so that only the method differs. Intel's fitted constants, its depth pyramid and its denoiser were **not** compared.
+
+The settings of C were chosen with these four scenes. At a fifth place, which was not used for that (`occlusion-unseen`), the mean difference fell from 9.6% to 6.0%, and FLIP from 0.175 to 0.125.
+
+### What was found
+
+- **The integral is right.** With 2,048 samples, the corner agrees with its formula within 0.005.
+- **The baseline shows what its sources describe.** Horizons are close on thick things and too dark behind thin ones. The effect is much larger with many samples: 10.8% of difference in the scene with thin things, at 512 samples.
+- **The bitmask needs many samples.** With few, there are gaps between them, because each hides only its own thickness. The paper uses 8 to 16 samples and a filter over time, which we do not have.
+
+### The idea of our own
+
+A sample hides more than its thickness when it belongs to a surface that goes on. The method finds out in two ways:
+
+1. Two samples in a row that are close in depth belong to one surface, and hide everything between them.
+2. Otherwise, the normal of the sample gives its plane. Where the plane passes **behind** the sample before it, the surface may go on unseen, and is taken to do so. Where it would pass **in front**, it would be seen there. So it ends, and only its thickness counts.
+
+Two smaller changes matter as well. The bits are spread so that each stands for the same part of the integral of GTAO, so that counting them needs no further weights. And samples are moved into the slice in parallel to the surface, so that a flat floor never hides itself.
+
+We do not know whether others have published the same. The sources that were read do not have it.
+
+### Against the criteria
+
+| Criterion | Result |
+|---|---|
+| Closeness to the reference | C is better than candidate 0 in every scene, and has the lowest average. A is better in one scene |
+| Thin things | 3.6% before, 2.0% now |
+| Baseline is right | Met, see above |
+| Time | See `devlog/status/rendering.md`, where the times of all passes are |
+| Motion | **Not measured.** Waits for the camera paths of REQ-RND-019 |
+| Platforms | Fragment shaders and no storage textures, so the base level is enough |
+| Large radius | Not measured |
+| What comes after | Bent normals, occlusion of reflections and directional light can come from the same bits. Not done |
 
 ## Ideas of our own
 
 For after the comparison, each to be measured against the better of A and B:
 
-- **A thickness that is not a constant.** Both sources name it as the open problem. The engine knows more than the depth buffer: the size of an object, or the depth of its back from a second cheap pass. The gain has to pay for the pass.
+- **A thickness that is not a constant.** Partly done, see above. Both sources name it as the open problem. The engine knows more than the depth buffer: the size of an object, or the depth of its back from a second cheap pass. The gain has to pay for the pass.
 - **One denoiser for several effects.** The authors of GTAO say that the denoising can be shared with other effects at half resolution, such as reflections.

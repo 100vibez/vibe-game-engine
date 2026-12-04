@@ -178,9 +178,8 @@ pub use csm::{
 
 // SSAO exports
 pub use ssao::{
-    generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
-    DEFAULT_BLUR_RADIUS, DEFAULT_SSAO_BIAS, DEFAULT_SSAO_INTENSITY, DEFAULT_SSAO_RADIUS,
-    DEFAULT_SSAO_SAMPLE_COUNT, MAX_SSAO_SAMPLES, NOISE_TEXTURE_SIZE,
+    SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings, DEFAULT_SSAO_RADIUS,
+    DEFAULT_SSAO_THICKNESS,
 };
 
 // Contact shadows exports

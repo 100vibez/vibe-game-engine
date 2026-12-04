@@ -45,10 +45,10 @@ fn run(names: &[String]) -> Result<(), String> {
     }
 
     println!("Checking the path tracer with known answers ...");
-    let check = cycles::check()?;
+    let folder = PathBuf::from("target/reference");
+    let check = cycles::check(&folder.join("cache"))?;
     println!("{check}\n");
 
-    let folder = PathBuf::from("target/reference");
     let mut entries = Vec::new();
     for scene in &scenes {
         if names.is_empty() || names.iter().any(|name| name == scene.name) {

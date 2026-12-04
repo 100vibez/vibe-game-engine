@@ -3,7 +3,9 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{FeatureToggles, QualityTier, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    AmbientLight, FeatureToggles, QualityTier, RenderPipelineConfig, DEFAULT_SSAO_RADIUS,
+};
 
 use crate::common::*;
 
@@ -138,5 +140,78 @@ fn occlusion_works_at_any_size() {
             value(&without).abs_diff(value(&with))
         };
         assert!(edge(width - 1, height - 1) < 8, "the last pixel is wrong");
+    }
+}
+
+/// The part of the surroundings that the engine finds free, for each point.
+/// The only light is a sky that is the same everywhere.
+fn visible(scene: &mut TestScene, points: &[Vec3]) -> Option<Vec<f32>> {
+    // Without any light, the engine adds one of its own.
+    scene.sun(sun_light().with_intensity(0.0));
+    let draw = |ssao| {
+        let mut config = config(ssao);
+        config.quality.ssao = QualityTier::High;
+        config.debug.uniform_sky = Some(1.0);
+        let mut renderer = scene.renderer(&config)?;
+        renderer.world_mut().insert_resource(AmbientLight {
+            color: Vec3::ZERO,
+            intensity: 0.0,
+        });
+        let image = renderer.render_hdr(1).expect("frame should render");
+        let light = |point: &Vec3| {
+            let (x, y) = scene.pixel(*point, WIDTH, HEIGHT);
+            image.get_pixel(x, y).0[1]
+        };
+        Some(points.iter().map(light).collect::<Vec<_>>())
+    };
+    let (with, without) = (draw(true)?, draw(false)?);
+    let parts = with.iter().zip(&without);
+    Some(parts.map(|(with, without)| with / without).collect())
+}
+
+// REQ-RND-017, criterion 2
+#[test]
+fn a_corner_is_as_dark_as_it_should_be() {
+    let mut scene = TestScene::with_floor(Vec3::new(1.4, 1.0, 1.0), Vec3::new(0.0, 0.0, -0.8));
+    let wall = matte(0.5, 0.5, 0.5);
+    scene.cube(Vec3::new(0.0, 2.0, -1.5), Vec3::new(12.0, 4.0, 1.0), wall);
+
+    // Distances from the wall, in units of the radius. From above, the directions
+    // that the wall closes are the part of a circle beyond a straight line.
+    let distances = [0.2_f32, 0.4, 0.6, 0.8, 1.5];
+    let points = distances.map(|h| Vec3::new(0.0, 0.0, -1.0 + h * DEFAULT_SSAO_RADIUS));
+    let found = require_gpu!(visible(&mut scene, &points));
+    for (h, found) in distances.into_iter().zip(found) {
+        let h = h.min(1.0);
+        let closed = (h.acos() - h * (1.0 - h * h).sqrt()) / std::f32::consts::PI;
+        assert!(
+            (found - (1.0 - closed)).abs() < 0.05,
+            "{found} is free at {h} radii from the wall, and not {}",
+            1.0 - closed
+        );
+    }
+}
+
+#[test]
+fn light_passes_behind_thin_things() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 3.0), Vec3::ZERO);
+    let grey = matte(0.5, 0.5, 0.5);
+    scene.cube(
+        Vec3::new(0.0, 0.0, -0.5),
+        Vec3::new(8.0, 8.0, 1.0),
+        grey.clone(),
+    );
+    // A bar of 3 cm, 25 cm in front of a wall. It hides few directions.
+    scene.cube(Vec3::new(0.0, 0.0, 0.25), Vec3::new(0.03, 8.0, 0.03), grey);
+    let points: Vec<_> = [0.06, 0.1, 0.15, 0.2]
+        .map(|x| Vec3::new(x, 0.0, 0.0))
+        .into();
+    let found = require_gpu!(visible(&mut scene, &points));
+    for (point, found) in points.iter().zip(found) {
+        assert!(
+            found > 0.85,
+            "only {found} is free at {} m from the bar",
+            point.x
+        );
     }
 }
