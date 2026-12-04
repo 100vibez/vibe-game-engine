@@ -21,7 +21,7 @@ With right light, the inside of a building is a hundred times darker than the pl
 
 1. The same scene in a light that is 200 times stronger looks the same.
 2. A small and very bright lamp does not change the rest of the picture.
-3. After the light changes, the first frame is too bright or too dark. After three seconds, the picture is as before.
+3. After the light changes, the first frame is too bright or too dark. The rest of the difference shrinks by the same part in each second, and the speed can be set.
 4. The exposure stays within limits that a game can set, so that night stays darker than day.
 5. Bloom depends on what is bright in the picture, and not on fixed amounts of light.
 6. The first frame has the right exposure.

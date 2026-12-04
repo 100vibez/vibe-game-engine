@@ -64,6 +64,9 @@ fn exposure_follows_the_light_after_a_moment_and_keeps_its_limits() {
     let scene = scene(1.0);
     let mut config = config(true);
     config.output.auto_exposure.highest = 5.0;
+    // Faster than the default, so that fewer frames are enough.
+    config.output.auto_exposure.speed_to_bright = 12.0;
+    config.output.auto_exposure.speed_to_dark = 12.0;
     let mut renderer = require_gpu!(scene.renderer(&config));
     let mut look = |sun: Option<f32>, frames: u32| {
         if let Some(sun) = sun {
@@ -76,16 +79,16 @@ fn exposure_follows_the_light_after_a_moment_and_keeps_its_limits() {
         let shot = scene.shoot_with(&mut renderer, "exposure_follows", frames);
         shot.luma(PLACE)
     };
-    let start = look(None, 10);
+    let start = look(None, 2);
     let blinded = look(Some(16.0), 1);
     assert!(blinded > start + 0.2, "{start} became {blinded} at once");
-    let used_to_it = look(None, 180);
+    let used_to_it = look(None, 30);
     assert!(
         (used_to_it - start).abs() < 0.03,
-        "{start} became {used_to_it} after 3 seconds"
+        "{start} became {used_to_it} after 30 frames"
     );
     // This needs more than 5 stops.
-    let night = look(Some(0.001), 900);
+    let night = look(Some(0.001), 60);
     assert!(night < start - 0.2, "night is as bright as day: {night}");
 }
 
