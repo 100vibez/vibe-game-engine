@@ -30,4 +30,4 @@ Autosave could be turned on only by editing the preferences file, and since the 
 
 ## Notes
 
-The interval is the preference `auto_save_interval_secs`, 300 seconds by default; it has no place in the interface yet. The item is in the Edit menu, not the File menu, so that this change and the pull request of issue #125, which changes the picture of the File menu, do not touch the same snapshot; it can move later.
+The interval is the preference `auto_save_interval_secs`, 300 seconds by default; it is chosen in the Edit menu (REQ-EDITOR-065). The item is in the Edit menu, not the File menu, so that this change and the pull request of issue #125, which changes the picture of the File menu, do not touch the same snapshot; it can move later.

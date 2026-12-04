@@ -3,6 +3,8 @@
 //! A menu item and its shortcut are the same [`Action`], so they are enabled by the same
 //! rule and do the same thing.
 
+use std::time::Duration;
+
 use egui::{Key, KeyboardShortcut, Modifiers};
 
 use crate::session::{Notice, NoticeLevel};
@@ -41,6 +43,8 @@ pub(super) enum Action {
     About,
     /// Turn autosave on when it is off, and off when it is on.
     ToggleAutosave,
+    /// Let autosave wait this many minutes between two rounds.
+    SetAutosaveMinutes(u32),
 }
 
 const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
@@ -131,7 +135,8 @@ impl EditorShell {
             | Action::TogglePane(_)
             | Action::ResetLayout
             | Action::About
-            | Action::ToggleAutosave => true,
+            | Action::ToggleAutosave
+            | Action::SetAutosaveMinutes(_) => true,
         }
     }
 
@@ -184,6 +189,10 @@ impl EditorShell {
             Action::ToggleAutosave => {
                 let on = !self.session.is_autosave_on();
                 self.session.set_autosave(on);
+            }
+            Action::SetAutosaveMinutes(minutes) => {
+                let interval = Duration::from_secs(u64::from(minutes) * 60);
+                self.session.set_autosave_interval(interval);
             }
             Action::TogglePane(pane) => layout::toggle_pane(&mut self.tree, pane),
             Action::ResetLayout => self.reset_layout(),
