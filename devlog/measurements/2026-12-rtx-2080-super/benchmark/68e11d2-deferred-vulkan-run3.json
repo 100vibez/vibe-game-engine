@@ -1,0 +1,350 @@
+{
+  "commit": "68e11d2",
+  "machine": "linux x86_64 model name\t: Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz",
+  "gpu": "NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08",
+  "lighting": "deferred",
+  "width": 1920,
+  "height": 1080,
+  "runs": [
+    {
+      "scene": "objects-2500",
+      "fps": 202.92674946495632,
+      "low_fps": 165.85411969194257,
+      "slowest_ms": 6.342427000000001,
+      "load_ms": 591.090861,
+      "passes": [
+        {
+          "name": "shadows",
+          "ms": 0.9250890499999999
+        },
+        {
+          "name": "local_shadows",
+          "ms": 0.10199704999999999
+        },
+        {
+          "name": "indirect_light",
+          "ms": 0.6457428000000001
+        },
+        {
+          "name": "gbuffer",
+          "ms": 0.45717735
+        },
+        {
+          "name": "motion_vectors",
+          "ms": 0.23112119999999997
+        },
+        {
+          "name": "hiz_generate",
+          "ms": 0.84571235
+        },
+        {
+          "name": "ssao",
+          "ms": 0.5534458
+        },
+        {
+          "name": "skybox",
+          "ms": 0.1881152
+        },
+        {
+          "name": "opaque",
+          "ms": 0.84466885
+        },
+        {
+          "name": "ssr",
+          "ms": 1.1282104499999999
+        },
+        {
+          "name": "transparent",
+          "ms": 0.09630040000000001
+        },
+        {
+          "name": "taa",
+          "ms": 0.5178592
+        },
+        {
+          "name": "exposure",
+          "ms": 0.25866449999999996
+        },
+        {
+          "name": "bloom",
+          "ms": 0.46080354999999995
+        },
+        {
+          "name": "depth_debug",
+          "ms": 0.08851015
+        },
+        {
+          "name": "hiz_debug",
+          "ms": 0.07395505
+        },
+        {
+          "name": "shadow_debug",
+          "ms": 0.07228475000000001
+        },
+        {
+          "name": "overdraw_debug",
+          "ms": 0.06073295000000001
+        },
+        {
+          "name": "tonemap",
+          "ms": 0.23852625
+        }
+      ]
+    },
+    {
+      "scene": "objects-10000",
+      "fps": 161.81789441685194,
+      "low_fps": 135.67081484705423,
+      "slowest_ms": 7.603190000000001,
+      "load_ms": 585.376227,
+      "passes": [
+        {
+          "name": "shadows",
+          "ms": 1.2440418
+        },
+        {
+          "name": "local_shadows",
+          "ms": 0.10208785000000001
+        },
+        {
+          "name": "indirect_light",
+          "ms": 0.6745579
+        },
+        {
+          "name": "gbuffer",
+          "ms": 0.61900205
+        },
+        {
+          "name": "motion_vectors",
+          "ms": 0.25792305
+        },
+        {
+          "name": "hiz_generate",
+          "ms": 0.8517606499999999
+        },
+        {
+          "name": "ssao",
+          "ms": 0.5611264499999999
+        },
+        {
+          "name": "skybox",
+          "ms": 0.18810395000000002
+        },
+        {
+          "name": "opaque",
+          "ms": 0.76683455
+        },
+        {
+          "name": "ssr",
+          "ms": 1.0956465999999998
+        },
+        {
+          "name": "transparent",
+          "ms": 0.0946805
+        },
+        {
+          "name": "taa",
+          "ms": 0.5100352
+        },
+        {
+          "name": "exposure",
+          "ms": 0.27232344999999997
+        },
+        {
+          "name": "bloom",
+          "ms": 0.4592009
+        },
+        {
+          "name": "depth_debug",
+          "ms": 0.0850658
+        },
+        {
+          "name": "hiz_debug",
+          "ms": 0.08383145
+        },
+        {
+          "name": "shadow_debug",
+          "ms": 0.0810989
+        },
+        {
+          "name": "overdraw_debug",
+          "ms": 0.07907879999999999
+        },
+        {
+          "name": "tonemap",
+          "ms": 0.24492615
+        }
+      ]
+    },
+    {
+      "scene": "lights-64",
+      "fps": 185.7964169761727,
+      "low_fps": 151.1719301541339,
+      "slowest_ms": 6.878596,
+      "load_ms": 567.498464,
+      "passes": [
+        {
+          "name": "shadows",
+          "ms": 0.9334893000000001
+        },
+        {
+          "name": "local_shadows",
+          "ms": 0.09351129999999999
+        },
+        {
+          "name": "indirect_light",
+          "ms": 0.8348362999999999
+        },
+        {
+          "name": "gbuffer",
+          "ms": 0.46597910000000003
+        },
+        {
+          "name": "motion_vectors",
+          "ms": 0.24128280000000002
+        },
+        {
+          "name": "hiz_generate",
+          "ms": 0.8204434
+        },
+        {
+          "name": "ssao",
+          "ms": 0.55487
+        },
+        {
+          "name": "skybox",
+          "ms": 0.17222525
+        },
+        {
+          "name": "opaque",
+          "ms": 0.9259187000000001
+        },
+        {
+          "name": "ssr",
+          "ms": 1.12490045
+        },
+        {
+          "name": "transparent",
+          "ms": 0.10049559999999999
+        },
+        {
+          "name": "taa",
+          "ms": 0.51440915
+        },
+        {
+          "name": "exposure",
+          "ms": 0.26303164999999995
+        },
+        {
+          "name": "bloom",
+          "ms": 0.46895310000000007
+        },
+        {
+          "name": "depth_debug",
+          "ms": 0.08602185
+        },
+        {
+          "name": "hiz_debug",
+          "ms": 0.09036735
+        },
+        {
+          "name": "shadow_debug",
+          "ms": 0.09052875
+        },
+        {
+          "name": "overdraw_debug",
+          "ms": 0.08911145000000001
+        },
+        {
+          "name": "tonemap",
+          "ms": 0.23802615
+        }
+      ]
+    },
+    {
+      "scene": "lights-1024",
+      "fps": 172.70215518225965,
+      "low_fps": 144.79795954576684,
+      "slowest_ms": 7.259373,
+      "load_ms": 577.451732,
+      "passes": [
+        {
+          "name": "shadows",
+          "ms": 0.92739185
+        },
+        {
+          "name": "local_shadows",
+          "ms": 0.10064354999999998
+        },
+        {
+          "name": "indirect_light",
+          "ms": 0.8065394999999999
+        },
+        {
+          "name": "gbuffer",
+          "ms": 0.45966065
+        },
+        {
+          "name": "motion_vectors",
+          "ms": 0.24749485
+        },
+        {
+          "name": "hiz_generate",
+          "ms": 0.8151135
+        },
+        {
+          "name": "ssao",
+          "ms": 0.56823665
+        },
+        {
+          "name": "skybox",
+          "ms": 0.18488549999999998
+        },
+        {
+          "name": "opaque",
+          "ms": 0.93435855
+        },
+        {
+          "name": "ssr",
+          "ms": 1.13140755
+        },
+        {
+          "name": "transparent",
+          "ms": 0.09847895
+        },
+        {
+          "name": "taa",
+          "ms": 0.52488605
+        },
+        {
+          "name": "exposure",
+          "ms": 0.27721114999999996
+        },
+        {
+          "name": "bloom",
+          "ms": 0.47168045000000003
+        },
+        {
+          "name": "depth_debug",
+          "ms": 0.10055940000000001
+        },
+        {
+          "name": "hiz_debug",
+          "ms": 0.09798135
+        },
+        {
+          "name": "shadow_debug",
+          "ms": 0.0912033
+        },
+        {
+          "name": "overdraw_debug",
+          "ms": 0.07864825
+        },
+        {
+          "name": "tonemap",
+          "ms": 0.2544877
+        }
+      ]
+    }
+  ]
+}
