@@ -1,0 +1,23 @@
+//! Indirect light: the light of the sky as far as it reaches a place, and light that
+//! bounces from surfaces.
+//!
+//! A grid of probes is spread over the scene. Each measures the light that arrives from
+//! all directions, with rays through a simplified copy of the scene. The rays run in
+//! compute shaders, so that no ray tracing hardware is needed. Surfaces read the probes
+//! around them, and leave out those that are behind a wall.
+//!
+//! The method is that of Majercik et al. (*Dynamic Diffuse Global Illumination with
+//! Ray-Traced Irradiance Fields*, 2019, and *Scaling Probe-Based Real-Time Dynamic Global
+//! Illumination for Production*, 2021). Ours differs in two points: the probes average
+//! until they are exact and then stop, so that a still scene costs nothing, and the rays
+//! use a software structure instead of the one of a GPU driver.
+
+mod bvh;
+mod grid;
+mod probes;
+mod proxy;
+
+pub use bvh::{Bvh, BvhNode, TraceTriangle};
+pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
+pub use probes::{LightSources, ProbeResources, Probes};
+pub use proxy::{ProxyMesh, TraceObject};

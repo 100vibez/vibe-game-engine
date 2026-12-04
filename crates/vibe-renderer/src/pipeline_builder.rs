@@ -12,10 +12,10 @@ use crate::graph::{
 };
 use crate::pass::{
     resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
-    LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError, OpaquePass,
-    OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
-    TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
-    ROUGHNESS_FORMAT,
+    IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError,
+    OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass,
+    SsaoPass, SsrPass, TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT,
+    NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
@@ -303,6 +303,24 @@ fn build_forward_plus_pipeline(
         None
     };
 
+    let order_indirect_light = config.features.indirect_light.then(|| {
+        let order = graph.create_buffer("order_indirect_light", BufferDesc::uniform(4));
+        let node = Arc::new(Mutex::new(None::<IndirectLightPass>));
+        graph.add_render_pass(
+            RenderPassBuilder::new("indirect_light")
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "indirect_light",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                node,
+                move |ctx| IndirectLightPass::new(ctx.device),
+            ),
+        );
+        order
+    });
+
     // Use GBuffer pass when SSAO or SSR is enabled (provides normals + roughness)
     // Otherwise use simple depth prepass
     if needs_gbuffer {
@@ -530,7 +548,10 @@ fn build_forward_plus_pipeline(
     if let Some(ssao_order) = order_ssao {
         opaque_builder = opaque_builder.read_buffer(ssao_order);
     }
-    if let Some(order) = order_local_shadows {
+    for order in [order_local_shadows, order_indirect_light]
+        .into_iter()
+        .flatten()
+    {
         opaque_builder = opaque_builder.read_buffer(order);
     }
     let opaque_pass = opaque_builder.build();

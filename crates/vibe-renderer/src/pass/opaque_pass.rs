@@ -45,6 +45,7 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
+use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
 use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs};
@@ -106,6 +107,8 @@ pub struct OpaquePass {
     default_shadow_maps_view: TextureView,
     /// Fallback buffer for point and spot light shadows.
     default_local_shadow_buffer: Buffer,
+    /// For pictures without indirect light.
+    no_probes: ProbeResources,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -248,6 +251,7 @@ impl OpaquePass {
             default_fog_buffer,
             default_shadow_maps_view,
             default_local_shadow_buffer,
+            no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
     }
@@ -405,6 +409,7 @@ impl Node for OpaquePass {
             .unwrap_or(&self.default_textures.white_view);
         let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
         let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
+        let probes = resources.probes();
         let effects = FrameEffects {
             fog: fog_buffer,
             occlusion: occlusion_view,
@@ -414,6 +419,8 @@ impl Node for OpaquePass {
             local_shadows: local_shadows
                 .as_deref()
                 .unwrap_or(&self.default_local_shadow_buffer),
+            probes: probes.as_ref().unwrap_or(&self.no_probes),
+            probe_sampler: &self.default_textures.sampler,
         };
         let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &effects);
 

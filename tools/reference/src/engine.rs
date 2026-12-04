@@ -14,6 +14,9 @@ use crate::scenes::{Part, Scene, Shape};
 /// engine looks at one point in each pixel, and the path tracer at many.
 const SUPERSAMPLING: u32 = 4;
 
+/// Frames until the indirect light does not change any more.
+const SETTLE_FRAMES: u32 = 450;
+
 /// Point lights of the engine end at a distance. This one is far enough away to
 /// have no effect.
 const POINT_LIGHT_RANGE: f32 = 10_000.0;
@@ -46,6 +49,7 @@ fn render(scene: &Scene, occlusion: bool, scale: u32) -> Result<Rgba32FImage, St
     config.debug.uniform_sky = Some(scene.sky);
     config.features.shadows = scene.shadows;
     config.features.ssao = occlusion;
+    config.features.indirect_light = scene.bounces > 0;
 
     let [width, height] = scene.size.map(|side| side * scale);
     let mut renderer = HeadlessRenderer::new(document(scene), config, width, height)?;
@@ -53,6 +57,10 @@ fn render(scene: &Scene, occlusion: bool, scale: u32) -> Result<Rgba32FImage, St
         color: Vec3::ZERO,
         intensity: 0.0,
     });
+    if scene.bounces > 0 {
+        // The indirect light is measured over many frames.
+        renderer.run(SETTLE_FRAMES)?;
+    }
     renderer.render_hdr(1)
 }
 

@@ -2,6 +2,8 @@
 
 use std::sync::OnceLock;
 
+use glam::Vec3;
+
 /// An 8-bit RGBA image.
 struct Level {
     width: u32,
@@ -40,6 +42,22 @@ impl MipmappedImage {
             levels.push(half_size(&levels[mip_level], is_srgb));
         }
         Self { levels, is_srgb }
+    }
+
+    /// The average colour, in linear light.
+    pub fn average_color(&self) -> Vec3 {
+        let smallest = self.levels.last().map(|level| level.pixels.as_slice());
+        let Some([r, g, b, ..]) = smallest else {
+            return Vec3::ONE;
+        };
+        let decode = |value: &u8| {
+            if self.is_srgb {
+                srgb_to_linear(*value)
+            } else {
+                f32::from(*value) / 255.0
+            }
+        };
+        Vec3::new(decode(r), decode(g), decode(b))
     }
 
     /// Creates a GPU texture with the image.

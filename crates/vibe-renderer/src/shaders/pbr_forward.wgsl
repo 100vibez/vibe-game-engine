@@ -176,6 +176,13 @@ struct LocalShadows {
 @group(6) @binding(2) var local_shadow_maps: texture_depth_2d_array;
 @group(6) @binding(3) var<uniform> local_shadows: LocalShadows;
 
+// Indirect light. The structures are in probes.wgsl, which is added to the end.
+@group(6) @binding(4) var<uniform> probe_grid: ProbeGrid;
+@group(6) @binding(5) var<storage, read> probe_states: array<ProbeState>;
+@group(6) @binding(6) var probe_light: texture_2d<f32>;
+@group(6) @binding(7) var probe_depth: texture_2d<f32>;
+@group(6) @binding(8) var probe_sampler: sampler;
+
 // ============================================================================
 // Vertex Shader
 // ============================================================================
@@ -675,37 +682,39 @@ fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {
     return color;
 }
 
-/// Samples environment for specular IBL reflection using the split-sum approximation.
-///
-/// Uses the pre-filtered environment map and BRDF LUT for physically accurate
-/// specular reflections with proper roughness-based blur.
-///
-/// N: Surface normal
-/// V: View direction
-/// F0: Base reflectivity
-/// roughness: Material roughness
-/// Returns: Specular IBL contribution
-fn sample_environment_specular(N: vec3<f32>, V: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let R = compute_reflection_direction(V, N);
-    return sample_prefiltered(R, roughness) * energy.reflected;
+/// Light that arrives from the surroundings.
+struct Surroundings {
+    /// What a matt surface reflects.
+    matt: vec3<f32>,
+    /// What is seen in the mirror direction, blurred by the roughness.
+    mirrored: vec3<f32>,
 }
 
-/// Samples environment for diffuse IBL using the pre-convolved irradiance map.
+/// Light from the sky, or what the probes know about it and about other surfaces.
 ///
-/// The irradiance map contains the hemisphere-integrated incoming light,
-/// providing physically accurate diffuse ambient lighting.
-///
-/// N: Surface normal
-/// albedo: Surface albedo color
-/// metallic: Metallic factor (metals don't have diffuse IBL)
-/// Returns: Diffuse IBL contribution
-fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) -> vec3<f32> {
-    // Sample pre-convolved irradiance map in normal direction
-    let irradiance = sample_irradiance(N);
-
-    // The map stores irradiance / PI (a cosine-weighted average), so the PI of
-    // the Lambertian BRDF is already included.
-    return albedo * (1.0 - metallic) * energy.entered * irradiance;
+/// The probes are too coarse for reflections. A smooth surface therefore mirrors the sky,
+/// as bright as the probes find the light from that side. In a room, that is dark.
+fn light_around(
+    position: vec3<f32>,
+    N: vec3<f32>,
+    V: vec3<f32>,
+    reflected: vec3<f32>,
+    roughness: f32,
+) -> Surroundings {
+    var result: Surroundings;
+    result.matt = sample_irradiance(N);
+    result.mirrored = sample_prefiltered(reflected, roughness);
+    let probes = light_from_probes(position, flat_normal, V, N, reflected);
+    if probes.trust <= 0.0 {
+        return result;
+    }
+    let brightness = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let sky = dot(sample_irradiance_level(reflected), brightness);
+    let open = clamp(dot(probes.second, brightness) / max(sky, 1e-4), 0.0, 1.0);
+    let mirrored = mix(result.mirrored * open, probes.second, smoothstep(0.3, 0.9, roughness));
+    result.matt = mix(result.matt, probes.first, probes.trust);
+    result.mirrored = mix(result.mirrored, mirrored, probes.trust);
+    return result;
 }
 
 // ============================================================================
@@ -722,6 +731,11 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
 /// Returns: Irradiance (RGB) from the environment in the normal direction
 fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
     return textureSample(irradiance_map, ibl_sampler, N).rgb;
+}
+
+/// The same without the need that neighbouring pixels do it, too.
+fn sample_irradiance_level(N: vec3<f32>) -> vec3<f32> {
+    return textureSampleLevel(irradiance_map, ibl_sampler, N, 0.0).rgb;
 }
 
 // ============================================================================
@@ -1168,11 +1182,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location
     // Ambient light is diffuse, which metals do not reflect
     let ambient = lighting.ambient_color.xyz * albedo * (1.0 - metallic) * occlusion;
 
-    // IBL (Image-Based Lighting) contribution
-    // Specular IBL: environment reflections on metallic surfaces
-    let ibl_specular = sample_environment_specular(N, V, roughness) * occlusion;
-    // Diffuse IBL: ambient lighting from environment
-    let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic) * occlusion;
+    // Light from the surroundings
+    let reflected = compute_reflection_direction(V, N);
+    let surroundings = light_around(in.world_position, N, V, reflected, roughness);
+    let ibl_diffuse = albedo * (1.0 - metallic) * energy.entered * surroundings.matt * occlusion;
+    let ibl_specular = surroundings.mirrored * energy.reflected * occlusion;
 
     // Emissive contribution
     // emissive_strength is stored in metallic_roughness.z

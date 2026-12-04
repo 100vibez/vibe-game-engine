@@ -4,7 +4,9 @@
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
 use bevy_ecs::prelude::*;
+use glam::Vec3;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
@@ -17,8 +19,9 @@ use vibe_renderer::{
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, HdrRenderTarget, IblManager, Material, PipelineBuilder, PipelineResources,
-    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData, MAX_CASCADES,
+    ForwardPlusBuilder, HdrRenderTarget, IblManager, LightingUniform, Material, PipelineBuilder,
+    PipelineResources, QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
+    MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -91,6 +94,9 @@ pub struct RenderState {
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
+
+    /// Average colour of each loaded colour texture, by path.
+    average_colors: HashMap<String, Vec3>,
 
     /// Cached loaded textures: path -> (texture, view).
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
@@ -210,6 +216,7 @@ impl RenderState {
             model_cache: HashMap::new(),
             objects,
             known_entities: Vec::new(),
+            average_colors: HashMap::new(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -300,6 +307,8 @@ impl RenderState {
         };
 
         let image = MipmappedImage::new(texture_data.size(), texture_data.data(), is_srgb);
+        let average = image.average_color();
+        self.average_colors.insert(path.to_string(), average);
         let gpu_texture = image.upload(&self.context.device, &self.context.queue, path);
         let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
         log::info!(
@@ -551,6 +560,7 @@ impl RenderState {
             ));
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
+        pass_resources.light_version = light_version(&scene_data.lighting);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -765,6 +775,13 @@ fn build_graph_pipeline(
     })
 }
 
+/// A number that is another one when a light changes.
+fn light_version(lighting: &LightingUniform) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    bytemuck::bytes_of(lighting).hash(&mut hasher);
+    hasher.finish()
+}
+
 fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources) {
     target.target_size = source.target_size;
     target.frame_index = source.frame_index;
@@ -772,6 +789,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.surface_format = source.surface_format;
     target.objects.clone_from(&source.objects);
     target.camera_lists = Arc::clone(&source.camera_lists);
+    target.light_version = source.light_version;
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
     target.camera_projection_unjittered = source.camera_projection_unjittered;

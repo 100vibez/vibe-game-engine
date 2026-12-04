@@ -4,7 +4,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use bevy_ecs::entity::Entity;
-use glam::Mat4;
+use glam::{Mat4, Vec3};
+use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 
@@ -58,6 +59,7 @@ struct Piece<'a> {
 struct NewTable {
     rows: Vec<ModelUniformPbr>,
     objects: Vec<DrawObject>,
+    traced: Vec<TraceObject>,
 }
 
 impl RenderState {
@@ -125,7 +127,7 @@ impl RenderState {
         }
         self.known_entities = known;
         let mut table = self.objects.write().expect("object table lock poisoned");
-        table.replace(&self.context.device, new.rows, new.objects);
+        table.replace(&self.context.device, new.rows, new.objects, new.traced);
     }
 
     /// Adds a row and its objects, and returns where they are.
@@ -140,6 +142,14 @@ impl RenderState {
             .push(ModelUniformPbr::from_material(transform, piece.material));
         let material = self.get_or_create_material_bind_group(piece.material);
         let first = new.objects.len();
+        if piece.kind != SurfaceKind::Transparent {
+            new.traced.push(TraceObject {
+                mesh: Arc::clone(&piece.mesh.proxy),
+                row,
+                albedo: self.average_albedo(piece.material),
+                emissive: piece.material.emissive * piece.material.emissive_intensity,
+            });
+        }
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
             vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
@@ -156,6 +166,13 @@ impl RenderState {
         (row, first..new.objects.len())
     }
 
+    /// The colour of a surface from far away.
+    fn average_albedo(&self, material: &Material) -> Vec3 {
+        let texture = material.base_color_texture.as_ref();
+        let average = texture.and_then(|path| self.average_colors.get(path));
+        material.base_color.truncate() * average.copied().unwrap_or(Vec3::ONE)
+    }
+
     /// Returns the parts of a model, which are loaded on first use. A model
     /// that cannot be loaded has no parts, and is reported once.
     fn model_parts(&mut self, path: &str) -> Arc<[ModelPart]> {
@@ -163,14 +180,19 @@ impl RenderState {
             return Arc::clone(parts);
         }
         let (device, queue) = (&self.context.device, &self.context.queue);
-        let parts: Arc<[ModelPart]> =
-            match load_model_parts(device, queue, path, &mut self.texture_cache) {
-                Ok(parts) => parts.into(),
-                Err(err) => {
-                    log::error!("Failed to load model '{path}': {err}");
-                    Arc::new([])
-                }
-            };
+        let parts: Arc<[ModelPart]> = match load_model_parts(
+            device,
+            queue,
+            path,
+            &mut self.texture_cache,
+            &mut self.average_colors,
+        ) {
+            Ok(parts) => parts.into(),
+            Err(err) => {
+                log::error!("Failed to load model '{path}': {err}");
+                Arc::new([])
+            }
+        };
         self.model_cache
             .insert(path.to_string(), Arc::clone(&parts));
         parts

@@ -53,6 +53,7 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
+use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::create_objects_layout;
 use crate::pbr::{
@@ -70,7 +71,7 @@ use crate::vertex::Vertex;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
 /// Embedded transparent shader source (reuses PBR forward shader with blend modifications).
-const TRANSPARENT_SHADER: &str = include_str!("../shaders/pbr_forward.wgsl");
+const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
 
 /// Transparent pass for rendering alpha-blended geometry.
 ///
@@ -131,6 +132,8 @@ pub struct TransparentPass {
     default_shadow_maps_view: TextureView,
     /// Fallback buffer for point and spot light shadows.
     default_local_shadow_buffer: Buffer,
+    /// For pictures without indirect light.
+    no_probes: ProbeResources,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -361,6 +364,7 @@ impl TransparentPass {
             default_fog_buffer,
             default_shadow_maps_view,
             default_local_shadow_buffer,
+            no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
     }
@@ -532,6 +536,7 @@ impl Node for TransparentPass {
         let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
         let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
         let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
+        let probes = resources.probes();
         // The occlusion texture belongs to the surfaces behind transparent objects.
         let effects = FrameEffects {
             fog: fog_buffer,
@@ -542,6 +547,8 @@ impl Node for TransparentPass {
             local_shadows: local_shadows
                 .as_deref()
                 .unwrap_or(&self.default_local_shadow_buffer),
+            probes: probes.as_ref().unwrap_or(&self.no_probes),
+            probe_sampler: &self.default_textures.sampler,
         };
         let fog_bind_group = self.create_fog_bind_group(ctx.device, &effects);
 

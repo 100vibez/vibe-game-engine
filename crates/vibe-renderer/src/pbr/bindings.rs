@@ -3,6 +3,7 @@
 //! This module provides functions for creating bind group layouts and bind groups
 //! used in both forward and indirect PBR rendering pipelines.
 
+use crate::gi::ProbeResources;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
 /// Creates a camera bind group layout for PBR rendering.
@@ -262,6 +263,29 @@ pub fn create_ibl_bind_group_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+const PROBE_PICTURE: wgpu::BindingType = wgpu::BindingType::Texture {
+    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+    view_dimension: wgpu::TextureViewDimension::D2,
+    multisampled: false,
+};
+
+fn buffer_type(ty: wgpu::BufferBindingType) -> wgpu::BindingType {
+    wgpu::BindingType::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    }
+}
+
+fn probe_entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty,
+        count: None,
+    }
+}
+
 /// Creates a fog bind group layout.
 ///
 /// Layout: Group 6
@@ -313,6 +337,17 @@ pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLa
                 },
                 count: None,
             },
+            probe_entry(4, buffer_type(wgpu::BufferBindingType::Uniform)),
+            probe_entry(
+                5,
+                buffer_type(wgpu::BufferBindingType::Storage { read_only: true }),
+            ),
+            probe_entry(6, PROBE_PICTURE),
+            probe_entry(7, PROBE_PICTURE),
+            probe_entry(
+                8,
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            ),
         ],
     })
 }
@@ -550,6 +585,9 @@ pub struct FrameEffects<'a> {
     pub local_shadow_maps: &'a TextureView,
     /// Buffer containing `LocalShadowUniform` data.
     pub local_shadows: &'a Buffer,
+    /// Indirect light, or none.
+    pub probes: &'a ProbeResources,
+    pub probe_sampler: &'a Sampler,
 }
 
 /// Creates the bind group for fog and other per-frame effects.
@@ -578,6 +616,26 @@ pub fn create_fog_bind_group(
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: effects.local_shadows.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: effects.probes.grid.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: effects.probes.states.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: wgpu::BindingResource::TextureView(&effects.probes.light),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::TextureView(&effects.probes.depth),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::Sampler(effects.probe_sampler),
             },
         ],
     })

@@ -34,6 +34,9 @@ pub struct FeatureToggles {
     /// Short screen-space shadows where objects touch. Needs `shadows`.
     pub contact_shadows: bool,
     pub ssao: bool,
+    /// Light from the sky as far as it reaches a place, and light that bounces. Without it,
+    /// the sky lights everything, indoors as well.
+    pub indirect_light: bool,
     pub ssr: bool,
     pub bloom: bool,
     pub taa: bool,

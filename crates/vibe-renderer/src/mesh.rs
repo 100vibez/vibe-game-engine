@@ -1,3 +1,4 @@
+use crate::gi::ProxyMesh;
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
 use bevy_ecs::prelude::*;
@@ -356,6 +357,8 @@ pub struct GpuMesh {
     pub vertex_buffer: std::sync::Arc<wgpu::Buffer>,
     pub index_buffer: std::sync::Arc<wgpu::Buffer>,
     pub num_indices: u32,
+    /// A coarse copy for rays.
+    pub proxy: std::sync::Arc<ProxyMesh>,
     /// The mesh in pieces that can be left out when they are not visible.
     pub chunks: std::sync::Arc<[MeshChunk]>,
 }
@@ -437,6 +440,7 @@ impl GpuMesh {
             vertex_buffer,
             index_buffer,
             num_indices: data.indices.len() as u32,
+            proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
             chunks: chunks.into(),
         }
     }

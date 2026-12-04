@@ -35,6 +35,7 @@ pub mod depth_prepass;
 mod error;
 pub mod fog;
 mod fxaa;
+pub mod gi;
 pub mod graph;
 mod hdr_target;
 pub mod ibl;

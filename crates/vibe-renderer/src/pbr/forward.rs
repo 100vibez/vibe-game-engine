@@ -14,7 +14,11 @@ use crate::{shader, vertex::Vertex};
 use super::bindings::{self, ShadowInputs};
 
 /// Embedded PBR forward shader source.
-pub const PBR_FORWARD_SHADER: &str = include_str!("../shaders/pbr_forward.wgsl");
+pub const PBR_FORWARD_SHADER: &str = concat!(
+    include_str!("../shaders/pbr_forward.wgsl"),
+    include_str!("../shaders/probes.wgsl"),
+    include_str!("../shaders/probe_common.wgsl")
+);
 
 /// PBR forward rendering pipeline.
 ///

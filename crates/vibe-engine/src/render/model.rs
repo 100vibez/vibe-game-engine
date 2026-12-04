@@ -32,6 +32,7 @@ pub(super) fn load_model_parts(
     queue: &wgpu::Queue,
     path: &str,
     textures: &mut TextureCache,
+    colors: &mut HashMap<String, Vec3>,
 ) -> Result<Vec<ModelPart>, String> {
     let scene = GltfLoader::load_from_file(path).map_err(|err| err.to_string())?;
     let mut meshes = merge_by_material(&scene);
@@ -49,7 +50,7 @@ pub(super) fn load_model_parts(
                 .unwrap_or(&file_default)
         })
         .collect();
-    load_textures(device, queue, path, &scene, &sources, textures);
+    load_textures(device, queue, path, &scene, &sources, textures, colors);
 
     Ok(meshes
         .values()
@@ -137,6 +138,7 @@ fn load_textures(
     scene: &GltfScene,
     materials: &[&GltfMaterial],
     textures: &mut TextureCache,
+    colors: &mut HashMap<String, Vec3>,
 ) {
     let images: Vec<_> = used_images(scene, materials).into_iter().collect();
     let batch_size = std::thread::available_parallelism().map_or(4, usize::from);
@@ -160,6 +162,7 @@ fn load_textures(
                 Ok(levels) => {
                     for (is_srgb, image) in levels {
                         let name = texture_name(path, *index, is_srgb);
+                        colors.insert(name.clone(), image.average_color());
                         let texture = image.upload(device, queue, &name);
                         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
                         textures.insert(name, (texture, view));

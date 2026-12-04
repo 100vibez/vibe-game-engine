@@ -11,6 +11,7 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
+use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
 use crate::settings::RenderSettings;
 
@@ -112,6 +113,8 @@ pub struct PassResources {
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,
+    /// Another number whenever a light or the sky changes.
+    pub light_version: u64,
     /// Camera view matrix for effects that need camera-space transforms.
     pub camera_view: glam::Mat4,
     /// Camera projection matrix for depth conversions.
@@ -161,6 +164,7 @@ impl Default for PassResources {
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
             camera_lists: Arc::default(),
+            light_version: 0,
             camera_view: glam::Mat4::IDENTITY,
             camera_projection: glam::Mat4::IDENTITY,
             camera_projection_unjittered: glam::Mat4::IDENTITY,
@@ -332,6 +336,17 @@ impl PassResources {
         self.prev_view_proj
     }
 
+    /// Returns the probes with the indirect light, if there are any.
+    #[must_use]
+    pub fn probes(&self) -> Option<ProbeResources> {
+        Some(ProbeResources {
+            grid: self.get_buffer(resources::PROBE_GRID)?,
+            states: self.get_buffer(resources::PROBE_STATES)?,
+            light: self.get_texture(resources::PROBE_LIGHT)?,
+            depth: self.get_texture(resources::PROBE_DEPTH)?,
+        })
+    }
+
     /// Returns the table of objects for drawing from it.
     pub fn object_table(&self) -> Result<RwLockReadGuard<'_, ObjectTable>, NodeError> {
         let table = self
@@ -373,6 +388,14 @@ pub mod resources {
 
     /// Shadow atlas texture.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
+    /// Place and size of the grid of probes.
+    pub const PROBE_GRID: &str = "probe_grid";
+    /// Which probes can be used.
+    pub const PROBE_STATES: &str = "probe_states";
+    /// Light that probes have measured.
+    pub const PROBE_LIGHT: &str = "probe_light";
+    /// Distances that probes have measured.
+    pub const PROBE_DEPTH: &str = "probe_depth";
     /// Shadow uniform buffer.
     pub const SHADOW_UNIFORM: &str = "shadow_uniform";
     /// CSM uniform buffer.

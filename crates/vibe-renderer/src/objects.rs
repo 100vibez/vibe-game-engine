@@ -8,7 +8,7 @@
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
@@ -17,6 +17,7 @@ use wgpu::util::DeviceExt;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPass, RenderPipeline};
 
 use crate::culling::Frustum;
+use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
@@ -174,6 +175,8 @@ pub struct ObjectTable {
     batches: Vec<u32>,
     /// One object for each batch.
     batch_objects: Vec<u32>,
+    /// Simplified copies, for rays.
+    traced: Vec<TraceObject>,
     rows: Vec<ModelUniformPbr>,
     rows_buffer: Buffer,
     visible: Mutex<Visible>,
@@ -202,6 +205,7 @@ impl ObjectTable {
             objects: Vec::new(),
             batches: Vec::new(),
             batch_objects: Vec::new(),
+            traced: Vec::new(),
             rows: Vec::new(),
             rows_buffer,
             visible: Mutex::new(visible),
@@ -222,7 +226,9 @@ impl ObjectTable {
         device: &Device,
         rows: Vec<ModelUniformPbr>,
         objects: Vec<DrawObject>,
+        traced: Vec<TraceObject>,
     ) {
+        self.traced = traced;
         self.frame = self.frame.wrapping_add(1);
         self.changes = changed_places(&self.objects, &objects);
         self.still_changes.clone_from(&self.changes);
@@ -484,6 +490,20 @@ impl ObjectTable {
             pass.draw_indexed(object.indices.clone(), 0, batch.instances.clone());
             last = Some(object);
         }
+    }
+
+    /// Simplified copies of the objects that do not move, and their places.
+    pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
+        let moving: HashSet<u32> = self
+            .moving
+            .keys()
+            .map(|index| self.objects[*index].row)
+            .collect();
+        let still = self.traced.iter().filter(move |t| !moving.contains(&t.row));
+        still.map(|object| {
+            let row = &self.rows[object.row as usize];
+            (object, Mat4::from_cols_array_2d(&row.model))
+        })
     }
 
     /// All objects.
