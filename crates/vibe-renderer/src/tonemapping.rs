@@ -53,6 +53,7 @@ pub const TONEMAPPING_SHADER: &str = include_str!("shaders/tonemapping.wgsl");
 /// | Reinhard Extended | Controlled highlights | Bright scenes |
 /// | ACES | Filmic, cinematic | Games, realistic |
 /// | Uncharted 2 | Filmic, warm | Games |
+/// | AgX | Soft, with natural bright colours | Strong coloured lights |
 /// | Linear | Raw HDR | Debugging |
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub enum ToneMappingMode {
@@ -89,6 +90,11 @@ pub enum ToneMappingMode {
     /// slightly different characteristic. Good for games.
     Uncharted2,
 
+    /// AgX by Troy Sobotka, as Blender has it.
+    ///
+    /// Very bright colours fade to white and keep their hue on the way.
+    AgX,
+
     /// Linear passthrough (no tone mapping).
     ///
     /// Values are clamped to 0-1 without any curve applied.
@@ -106,6 +112,7 @@ impl ToneMappingMode {
             ToneMappingMode::ACES => 2,
             ToneMappingMode::Uncharted2 => 3,
             ToneMappingMode::Linear => 4,
+            ToneMappingMode::AgX => 5,
         }
     }
 

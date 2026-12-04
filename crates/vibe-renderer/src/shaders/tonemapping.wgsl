@@ -13,6 +13,7 @@ const MODE_REINHARD_EXTENDED: u32 = 1u;
 const MODE_ACES: u32 = 2u;
 const MODE_UNCHARTED2: u32 = 3u;
 const MODE_LINEAR: u32 = 4u;
+const MODE_AGX: u32 = 5u;
 
 // ============================================================================
 // Uniform Structures
@@ -121,7 +122,7 @@ fn reinhard_extended(color: vec3<f32>, white: f32) -> vec3<f32> {
 /// Industry-standard curve used in film and games. Provides excellent
 /// color preservation and a pleasing S-curve response.
 ///
-/// This is the Stephen Hill approximation of the RRT+ODT fit.
+/// This is the approximation of Krzysztof Narkowicz.
 fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
     let b = 0.03;
@@ -157,6 +158,46 @@ fn uncharted2(color: vec3<f32>) -> vec3<f32> {
     return curr * white_scale;
 }
 
+// From linear light with the colours of sRGB to those of Rec. 2020, and back
+const SRGB_TO_REC2020 = mat3x3<f32>(
+    vec3<f32>(0.6274, 0.0691, 0.0164),
+    vec3<f32>(0.3293, 0.9195, 0.0880),
+    vec3<f32>(0.0433, 0.0113, 0.8956),
+);
+const REC2020_TO_SRGB = mat3x3<f32>(
+    vec3<f32>(1.6605, -0.1246, -0.0182),
+    vec3<f32>(-0.5876, 1.1329, -0.1006),
+    vec3<f32>(-0.0728, -0.0083, 1.1187),
+);
+// Moves colours towards grey before the curve, so that strong ones become white and do not
+// change their hue when they get too bright, and back
+const AGX_INSET = mat3x3<f32>(
+    vec3<f32>(0.856627153315983, 0.137318972929847, 0.11189821299995),
+    vec3<f32>(0.0951212405381588, 0.761241990602591, 0.0767994186031903),
+    vec3<f32>(0.0482516061458583, 0.101439036467562, 0.811302368396859),
+);
+const AGX_OUTSET = mat3x3<f32>(
+    vec3<f32>(1.1271005818144368, -0.1413297634984383, -0.14132976349843826),
+    vec3<f32>(-0.11060664309660323, 1.157823702216272, -0.11060664309660294),
+    vec3<f32>(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405),
+);
+// Range of light in stops. 0.18 is in the middle of 10 stops below and 6.5 above.
+const AGX_DARKEST: f32 = -12.47393;
+const AGX_BRIGHTEST: f32 = 4.026069;
+
+/// AgX by Troy Sobotka, with the matrices of Filament and the curve of Benjamin Wrensch.
+fn agx(color: vec3<f32>) -> vec3<f32> {
+    let inset = AGX_INSET * (SRGB_TO_REC2020 * color);
+    let stops = log2(max(inset, vec3<f32>(1e-10)));
+    let x = saturate((stops - AGX_DARKEST) / (AGX_BRIGHTEST - AGX_DARKEST));
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    let curve = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x
+        + 0.4298 * x2 + 0.1191 * x - 0.00232;
+    let outset = max(AGX_OUTSET * curve, vec3<f32>(0.0));
+    return REC2020_TO_SRGB * pow(outset, vec3<f32>(2.2));
+}
+
 /// Linear passthrough (clamp only).
 ///
 /// No tone mapping applied, just clamps values to [0, 1].
@@ -186,6 +227,9 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
         }
         case MODE_LINEAR: {
             return linear(hdr);
+        }
+        case MODE_AGX: {
+            return agx(hdr);
         }
         default: {
             // Default to ACES

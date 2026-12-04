@@ -178,7 +178,7 @@ After the scene is lit.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Tone mapping | ACES, AgX, filmic, Reinhard | U H G O B | 🟡&nbsp;Partly | ACES, filmic and Reinhard. `AgX` gives ACES |
+| Tone mapping | ACES, AgX, filmic, Reinhard | U H G O B | ✅&nbsp;Yes | All four of these |
 | Exposure by hand |  | U H G O | ✅&nbsp;Yes | Not tested |
 | Automatic exposure | Histogram, with a mask | U H G O B | ✅&nbsp;Yes | Histogram. No mask |
 | Physical camera | Aperture, shutter, sensitivity | U H | ❌&nbsp;No | Step 7. Study on shading |

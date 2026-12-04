@@ -196,7 +196,8 @@ impl TonemapPass {
         match mode {
             Tonemapping::None => ToneMappingMode::Linear,
             Tonemapping::Reinhard => ToneMappingMode::Reinhard,
-            Tonemapping::ACES | Tonemapping::AgX => ToneMappingMode::ACES,
+            Tonemapping::ACES => ToneMappingMode::ACES,
+            Tonemapping::AgX => ToneMappingMode::AgX,
             Tonemapping::Filmic => ToneMappingMode::Uncharted2,
         }
     }

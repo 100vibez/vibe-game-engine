@@ -57,7 +57,7 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::Filmic` | The Uncharted 2 curve |
 | `Tonemapping::Reinhard` | Soft, with lower contrast |
 | `Tonemapping::None` | Cuts off everything above 1.0 |
-| `Tonemapping::AgX` | Not implemented yet; uses ACES |
+| `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
 `exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
 

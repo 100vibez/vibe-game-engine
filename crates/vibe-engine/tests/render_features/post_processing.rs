@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{FeatureToggles, QualityTier};
+use vibe_engine::renderer::{FeatureToggles, QualityTier, Tonemapping};
 use vibe_engine::renderer::{Material, RenderPipelineConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -204,6 +204,31 @@ fn fxaa_softens_edges() {
     let (before, after) = (blended_pixels(&without), blended_pixels(&with));
     assert!(before < 20, "scene is not black and white: {before}");
     assert!(after > 100, "only {after} blended pixels along the edges");
+}
+
+/// A cube that glows in a colour, in the middle of the picture.
+fn glow_with(curve: Tonemapping, color: Vec3, intensity: f32) -> Option<Vec3> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
+    scene.cube(Vec3::ZERO, Vec3::splat(2.0), glowing(color, intensity));
+    let mut config = off();
+    config.output.tonemapping = curve;
+    config.debug.uniform_sky = Some(0.0);
+    let shot = scene.shoot(&format!("curve_{curve:?}_{intensity}"), &config, 1)?;
+    Some(shot.color(Vec3::new(0.0, 0.0, 1.0)))
+}
+
+#[test]
+fn agx_keeps_the_hue_of_bright_colours() {
+    let blue = Vec3::new(0.02, 0.1, 1.0);
+    let dim = require_gpu!(glow_with(Tonemapping::AgX, blue, 0.5));
+    assert!(dim.z > 2.0 * dim.x.max(0.1), "blue is {dim}");
+    let bright = glow_with(Tonemapping::AgX, blue, 200.0).expect("there is a GPU");
+    assert!(bright.min_element() > 0.7, "a glaring blue is {bright}");
+    // Middle grey stays in the middle, and grey stays grey.
+    let grey = glow_with(Tonemapping::AgX, Vec3::ONE, 0.18).expect("there is a GPU");
+    let spread = grey.max_element() - grey.min_element();
+    assert!((0.4..0.55).contains(&grey.y), "middle grey is {grey}");
+    assert!(spread < 0.02, "grey has a tint: {grey}");
 }
 
 #[test]

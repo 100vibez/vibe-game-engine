@@ -44,7 +44,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*` |
 | Bloom | Fixed settings | `post_processing::bloom_…` |
-| Tone mapping | ACES, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral` (ACES only) |
+| Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
 | Exposure | By hand, or adapted to the brightness of the picture | `exposure::*` (by hand: not tested) |
 | FXAA | One quality level | `post_processing::fxaa_softens_edges` |
 | TAA | Before bloom and tone mapping. Follows the camera and each object | `temporal::*` |
@@ -118,7 +118,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 - `features.gpu_culling`. Objects outside of the view are skipped on the CPU. The code for doing it on the GPU is not connected to the renderer (#17).
 - `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
 - `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
-- `Tonemapping::AgX` uses ACES.
 - `shadow_resolution` and `shadow_bias` on directional lights.
 - `QualityPreset` and most of `RenderSettings` (#28).
 - `DebugVisualization` values other than depth, HiZ, shadow cascades, shadow atlas and overdraw.
