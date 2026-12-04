@@ -48,7 +48,7 @@ pub use history::CommandHistory;
 pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 
 // Re-export the command of a gizmo drag
-pub use transform_drag::TransformDragCommand;
+pub use transform_drag::{DraggedTransform, TransformDragCommand};
 
 // Re-export hierarchy commands
 pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};
