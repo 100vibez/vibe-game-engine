@@ -209,3 +209,55 @@ fn what_is_seen_through_a_moving_hole_does_not_smear() {
     let difference = still.difference(&moving);
     assert!(difference < 0.0005, "the picture changes by {difference}");
 }
+
+/// Changes the size of the picture and back, which builds the render graph anew.
+fn resize(renderer: &mut HeadlessRenderer) {
+    renderer.resize(WIDTH / 2, HEIGHT / 2);
+    renderer.resize(WIDTH, HEIGHT);
+}
+
+// REQ-RND-020
+#[test]
+fn indirect_light_stays_when_the_size_of_the_window_changes() {
+    // A panel that glows lights the floor. The rest is dark.
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(0.0));
+    let glow = glowing(Vec3::ONE, 20.0);
+    scene.cube(Vec3::new(0.0, 1.5, -2.0), Vec3::new(4.0, 2.0, 0.5), glow);
+    let mut config = RenderPipelineConfig::default();
+    config.features.indirect_light = true;
+    config.debug.uniform_sky = Some(0.0);
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    let before = scene.shoot_with(&mut renderer, "resize_light_before", 24);
+    let next = scene.shoot_with(&mut renderer, "resize_light_next", 1);
+    resize(&mut renderer);
+    let after = scene.shoot_with(&mut renderer, "resize_light_after", 1);
+    let usual = before.difference(&next);
+    let change = next.difference(&after);
+    assert!(
+        change < 2.0 * usual + 0.001,
+        "the picture changed by {change}, and by {usual} without a new size"
+    );
+}
+
+// REQ-RND-023
+#[test]
+fn the_exposure_stays_when_the_size_of_the_window_changes() {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 6.0, 6.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(1.0));
+    let mut config = RenderPipelineConfig::default();
+    config.features.auto_exposure = true;
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    renderer.run(2).expect("frames should render");
+    let world = renderer.world_mut();
+    let mut suns = world.query::<&mut DirectionalLight>();
+    for mut sun in suns.iter_mut(world) {
+        sun.intensity = 16.0;
+    }
+    // The eyes are not used to the light yet, and a new size must not change that.
+    let before = scene.shoot_with(&mut renderer, "resize_exposure_before", 1);
+    resize(&mut renderer);
+    let after = scene.shoot_with(&mut renderer, "resize_exposure_after", 1);
+    let (before, after) = (before.luma(Vec3::ZERO), after.luma(Vec3::ZERO));
+    assert!((before - after).abs() < 0.05, "{before} became {after}");
+}

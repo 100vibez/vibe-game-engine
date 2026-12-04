@@ -42,7 +42,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Point and spot light shadows | 24 shared shadow maps | `shadows::point_light*`, `shadows::spot_lights_cast_shadows` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
-| SSR | Four quality tiers | `post_processing::ssr_*` |
+| SSR | Four quality tiers | `post_processing::ssr_*`, `post_processing::reflections_*` |
 | Bloom | Fixed settings | `post_processing::bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
 | Exposure | By hand, or adapted to the brightness of the picture | `exposure::*` (by hand: not tested) |
@@ -99,7 +99,7 @@ Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A p
 | Transparent decals | 1.6 ms |
 | Ambient occlusion | 1.4 ms |
 | Temporal anti-aliasing | 1.2 ms |
-| Reflections | 0.8 ms |
+| Reflections | 1.1 ms |
 | Depth pyramid | 0.7 ms |
 | Bloom | 0.6 ms |
 | Tone mapping | 0.3 ms |
@@ -136,5 +136,5 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
-- Resizing the window rebuilds all passes (#22).
+- Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (#22).
 - Textures are not compressed. Sponza needs about 6.4 GB for them.

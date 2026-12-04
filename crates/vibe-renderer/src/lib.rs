@@ -38,6 +38,7 @@ mod fxaa;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
+mod kept_passes;
 mod light;
 mod light_clusters;
 mod light_uniform;
@@ -73,6 +74,7 @@ pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::{RenderError, SurfaceError};
+pub use kept_passes::KeptPasses;
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{

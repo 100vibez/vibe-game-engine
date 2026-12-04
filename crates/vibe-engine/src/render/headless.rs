@@ -39,20 +39,7 @@ impl HeadlessRenderer {
     ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new_headless(width, height))
             .map_err(|err| err.to_string())?;
-        let target = context.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Headless Render Target"),
-            size: wgpu::Extent3d {
-                width: context.surface_config.width,
-                height: context.surface_config.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: context.surface_format(),
-            usage: context.surface_config.usage,
-            view_formats: &[],
-        });
+        let target = create_target(&context);
         let state = RenderState::from_context(context, config)?;
 
         let mut world = World::new();
@@ -68,6 +55,13 @@ impl HeadlessRenderer {
     /// Returns the ECS world, for changing the scene between frames.
     pub fn world_mut(&mut self) -> &mut World {
         &mut self.world
+    }
+
+    /// Changes the size of the picture, like a window whose size changes.
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.state.context.resize(width, height);
+        self.state.resize(width, height);
+        self.target = create_target(&self.state.context);
     }
 
     /// Moves all cameras of the scene to a place.
@@ -142,4 +136,21 @@ impl HeadlessRenderer {
         }
         Ok(())
     }
+}
+
+fn create_target(context: &RenderContext) -> wgpu::Texture {
+    context.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Headless Render Target"),
+        size: wgpu::Extent3d {
+            width: context.surface_config.width,
+            height: context.surface_config.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: context.surface_format(),
+        usage: context.surface_config.usage,
+        view_formats: &[],
+    })
 }

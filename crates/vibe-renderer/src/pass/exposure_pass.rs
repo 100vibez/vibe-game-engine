@@ -88,6 +88,11 @@ impl ExposurePass {
             is_first: AtomicBool::new(true),
         }
     }
+
+    /// Changes the limits and speeds. The exposure goes on from where it is.
+    pub fn set_settings(&mut self, settings: AutoExposure) {
+        self.settings = settings;
+    }
 }
 
 fn create_layout(device: &Device) -> BindGroupLayout {

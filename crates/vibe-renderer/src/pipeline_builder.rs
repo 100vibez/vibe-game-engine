@@ -10,6 +10,7 @@ use crate::graph::{
     BufferDesc, CompiledGraph, ComputePassBuilder, DepthAttachmentDesc, RenderGraph,
     RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
+use crate::kept_passes::KeptPasses;
 use crate::pass::{
     resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, ExposurePass, GBufferPass,
     HizDebugPass, IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext,
@@ -33,6 +34,8 @@ pub struct RenderWorldData {
     pub frame_index: u64,
     pub target_size: (u32, u32),
     pub surface_format: wgpu::TextureFormat,
+    /// Passes of the graph before this one that go on.
+    pub kept: KeptPasses,
 }
 
 impl Default for RenderWorldData {
@@ -41,6 +44,7 @@ impl Default for RenderWorldData {
             frame_index: 0,
             target_size: (0, 0),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            kept: KeptPasses::default(),
         }
     }
 }
@@ -118,6 +122,8 @@ fn build_forward_plus_pipeline(
     if width == 0 || height == 0 {
         return Err(PipelineBuildError::InvalidTargetSize(width, height));
     }
+
+    world.kept.prepare(config);
 
     let scaled_width = ((width as f32) * config.output.scale).round().max(1.0) as u32;
     let scaled_height = ((height as f32) * config.output.scale).round().max(1.0) as u32;
@@ -306,7 +312,7 @@ fn build_forward_plus_pipeline(
 
     let order_indirect_light = config.features.indirect_light.then(|| {
         let order = graph.create_buffer("order_indirect_light", BufferDesc::uniform(4));
-        let node = Arc::new(Mutex::new(None::<IndirectLightPass>));
+        let node = Arc::clone(&world.kept.indirect_light);
         graph.add_render_pass(
             RenderPassBuilder::new("indirect_light")
                 .write_buffer(order)
@@ -662,7 +668,7 @@ fn build_forward_plus_pipeline(
                 "exposure",
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
-                Arc::new(Mutex::new(None::<ExposurePass>)),
+                Arc::clone(&world.kept.exposure),
                 move |ctx| ExposurePass::new(ctx.device, settings),
             ),
         );
@@ -1025,6 +1031,7 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
@@ -1041,6 +1048,7 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
         let mut config = RenderPipelineConfig::default();
         let without = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
@@ -1061,6 +1069,7 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
