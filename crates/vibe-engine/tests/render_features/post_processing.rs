@@ -163,7 +163,7 @@ fn bloom_spreads_light_around_bright_objects() {
 
 /// Counts pixels that are neither black nor white. In a black and white scene
 /// those only appear where an edge has been smoothed.
-fn blended_pixels(shot: &Shot) -> usize {
+pub fn blended_pixels(shot: &Shot) -> usize {
     // The sky is visible at the sides, so only look at the middle.
     let columns = WIDTH / 4..WIDTH * 3 / 4;
     shot.image
@@ -172,7 +172,8 @@ fn blended_pixels(shot: &Shot) -> usize {
         .count()
 }
 
-fn edge_scene() -> TestScene {
+/// A white bar in front of a black wall, `place` to the side.
+pub fn edge_scene(place: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(1.5, 2.0, 6.0), Vec3::ZERO);
     scene.cube(
         Vec3::new(0.0, 0.0, -3.0),
@@ -182,6 +183,7 @@ fn edge_scene() -> TestScene {
     scene
         .doc
         .spawn("Bar")
+        .position(place, 0.0, 0.0)
         .rotation_degrees(0.0, 0.0, 12.0)
         .scale(1.0, 4.0, 0.2)
         .mesh_cube()
@@ -192,7 +194,7 @@ fn edge_scene() -> TestScene {
 
 #[test]
 fn fxaa_softens_edges() {
-    let scene = edge_scene();
+    let scene = edge_scene(0.0);
     let without = require_gpu!(scene.shoot("fxaa_off", &off(), 1));
     let on = config(FeatureToggles {
         fxaa: true,
@@ -202,27 +204,6 @@ fn fxaa_softens_edges() {
     let (before, after) = (blended_pixels(&without), blended_pixels(&with));
     assert!(before < 20, "scene is not black and white: {before}");
     assert!(after > 100, "only {after} blended pixels along the edges");
-}
-
-#[test]
-fn taa_softens_edges_and_settles() {
-    let scene = edge_scene();
-    let without = require_gpu!(scene.shoot("taa_off", &off(), 1));
-    let on = config(FeatureToggles {
-        taa: true,
-        ..Default::default()
-    });
-    let mut renderer = require_gpu!(scene.renderer(&on));
-    let first = scene.shoot_with(&mut renderer, "taa_on", 64);
-    let second = scene.shoot_with(&mut renderer, "taa_on_next", 1);
-    let (before, after) = (blended_pixels(&without), blended_pixels(&first));
-    assert!(before < 20, "scene is not black and white: {before}");
-    assert!(after > 180, "only {after} blended pixels along the edges");
-    let flicker = first.difference(&second);
-    assert!(
-        flicker < 0.001,
-        "image still changes between frames: {flicker}"
-    );
 }
 
 #[test]

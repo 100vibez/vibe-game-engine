@@ -57,8 +57,6 @@ pub mod ssr;
 mod taa;
 mod tonemapping;
 
-pub mod post_process;
-
 pub mod material;
 pub mod mesh;
 mod mesh_shapes;
@@ -128,39 +126,12 @@ pub use texture_utils::{
 // HDR and post-processing exports
 pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
-pub use post_process::{PostProcessPipeline, PostProcessSettings};
 pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
 };
 
-// TAA (Temporal Anti-Aliasing) exports
-pub use taa::{
-    apply_jitter_to_projection,
-    get_jitter_offset,
-    halton,
-    // AAA-style texture formats
-    texture_formats,
-    TaaCameraUniform,
-    TaaParams,
-    TaaPipeline,
-    TaaSettings,
-    DEFAULT_CLIP_K,
-    DEFAULT_CLIP_K_HIST,
-    DEFAULT_DEPTH_REJECT_ABS,
-    DEFAULT_DEPTH_REJECT_REL,
-    // Legacy constants
-    DEFAULT_FEEDBACK_FACTOR,
-    DEFAULT_FEEDBACK_MAX,
-    DEFAULT_FEEDBACK_MIN,
-    // AAA-style TAA constants
-    DEFAULT_JITTER_SAMPLES,
-    DEFAULT_LUMA_DIFF_SCALE,
-    DEFAULT_MOTION_SENSITIVITY,
-    DEFAULT_NORMAL_DOT_MIN,
-    DEFAULT_REACTIVE_SCALE,
-    DEFAULT_VARIANCE_GAMMA,
-    TAA_SHADER,
-};
+// Temporal anti-aliasing
+pub use taa::{apply_jitter_to_projection, get_jitter_offset, halton};
 
 // Depth prepass and HiZ exports
 pub use depth_prepass::{

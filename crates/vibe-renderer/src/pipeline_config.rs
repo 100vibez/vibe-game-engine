@@ -35,7 +35,10 @@ pub struct FeatureToggles {
     pub indirect_light: bool,
     pub ssr: bool,
     pub bloom: bool,
+    /// Temporal anti-aliasing: mixes each frame with the ones before it.
     pub taa: bool,
+    /// Smooths edges in the finished picture. With `taa` as well, the game starts with temporal
+    /// anti-aliasing and can switch between the two while it runs.
     pub fxaa: bool,
     pub gpu_culling: bool,
 }
@@ -206,20 +209,9 @@ pub enum ConfigError {
     InvalidOutputScale,
     #[error("history_length must be >= 2 when temporal is enabled")]
     InvalidHistoryLength,
-    #[error("taa and fxaa are mutually exclusive")]
-    ConflictingAntiAliasing,
 }
 
 impl RenderPipelineConfig {
-    /// Returns a normalized configuration that enforces internal invariants.
-    #[must_use]
-    pub fn normalized(mut self) -> Self {
-        if self.features.taa {
-            self.features.fxaa = false;
-        }
-        self
-    }
-
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {
@@ -228,10 +220,6 @@ impl RenderPipelineConfig {
 
         if self.temporal.enabled && self.temporal.history_length < 2 {
             return Err(ConfigError::InvalidHistoryLength);
-        }
-
-        if self.features.taa && self.features.fxaa {
-            return Err(ConfigError::ConflictingAntiAliasing);
         }
 
         Ok(())
@@ -257,15 +245,6 @@ mod tests {
         config.temporal.history_length = 1;
 
         assert_eq!(config.validate(), Err(ConfigError::InvalidHistoryLength));
-    }
-
-    #[test]
-    fn validate_rejects_conflicting_aa() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
-        config.features.fxaa = true;
-
-        assert_eq!(config.validate(), Err(ConfigError::ConflictingAntiAliasing));
     }
 
     #[test]

@@ -67,6 +67,7 @@ mod shadow_pass;
 mod skybox_pass;
 mod ssao_pass;
 mod ssr_pass;
+mod temporal_pass;
 mod tonemap_pass;
 mod transparent_pass;
 
@@ -90,5 +91,6 @@ pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;
 pub use ssao_pass::SsaoPass;
 pub use ssr_pass::SsrPass;
+pub use temporal_pass::TemporalPass;
 pub use tonemap_pass::TonemapPass;
 pub use transparent_pass::TransparentPass;

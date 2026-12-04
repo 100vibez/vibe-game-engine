@@ -19,3 +19,4 @@ mod pipeline;
 mod post_processing;
 mod reference;
 mod shadows;
+mod temporal;

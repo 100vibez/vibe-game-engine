@@ -14,8 +14,8 @@ use crate::pass::{
     resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
     IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError,
     OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass,
-    SsaoPass, SsrPass, TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT,
-    NORMALS_FORMAT, ROUGHNESS_FORMAT,
+    SsaoPass, SsrPass, TemporalPass, TonemapPass, TransparentPass, HDR_FORMAT,
+    MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::{ConfigError, PipelineTemplate, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
@@ -166,8 +166,8 @@ fn build_forward_plus_pipeline(
     } else {
         AntiAliasingMode::Off
     };
-    let aa_needs_ldr = matches!(aa_mode, AntiAliasingMode::FXAA | AntiAliasingMode::TAA);
-    if aa_needs_ldr {
+    // FXAA can be switched on and off while the game runs, if it is in the configuration.
+    if config.features.fxaa {
         let desc =
             TextureDesc::new_2d(scaled_width, scaled_height, surface_format).with_label("ldr");
         ldr_output = Some(graph.create_texture("ldr_output", desc));
@@ -622,6 +622,29 @@ fn build_forward_plus_pipeline(
         post_order = ssr_order;
     }
 
+    if let Some(motion) = motion_vectors.filter(|_| config.features.taa) {
+        let order = graph.create_buffer("order_taa", BufferDesc::uniform(4));
+        let node = Arc::new(Mutex::new(None::<TemporalPass>));
+        graph.add_render_pass(
+            RenderPassBuilder::new("taa")
+                .read(hdr)
+                .read(depth)
+                .read(motion)
+                .read_buffer(post_order)
+                .write(hdr)
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "taa",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                node,
+                move |ctx| TemporalPass::new(ctx.device, scaled_width, scaled_height),
+            ),
+        );
+        post_order = order;
+    }
+
     let bloom_dependency = if config.features.bloom {
         let bloom_settings = BloomSettings::default();
         let bloom_node = Arc::new(Mutex::new(None::<BloomPass>));
@@ -756,15 +779,11 @@ fn build_forward_plus_pipeline(
     // Anti-aliasing reads the tone mapped image, so it has to come last.
     if let Some(ldr_handle) = ldr_output {
         let aa_node = Arc::new(Mutex::new(None::<AAPass>));
-        let mut aa_builder = RenderPassBuilder::new("aa")
-            .read(ldr_handle)
-            .read(depth)
-            .write(output);
-        if let Some(motion_handle) = motion_vectors {
-            aa_builder = aa_builder.read(motion_handle);
-        }
         graph.add_render_pass(
-            aa_builder.build(),
+            RenderPassBuilder::new("aa")
+                .read(ldr_handle)
+                .write(output)
+                .build(),
             make_node_callback(
                 "aa",
                 Arc::clone(&frame_resources),
@@ -773,7 +792,6 @@ fn build_forward_plus_pipeline(
                 move |ctx| {
                     AAPass::new(
                         ctx.device,
-                        ctx.queue,
                         scaled_width,
                         scaled_height,
                         surface_format,
@@ -975,19 +993,6 @@ fn hiz_mip_count(width: u32, height: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn forward_plus_builder_rejects_invalid_config() {
-        let builder = ForwardPlusBuilder::default();
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
-        config.features.fxaa = true;
-
-        let error = config.validate().expect_err("expected config error");
-        assert_eq!(error, ConfigError::ConflictingAntiAliasing);
-
-        let _ = builder;
-    }
 
     #[test]
     fn forward_plus_builder_compiles_minimal_graph() {

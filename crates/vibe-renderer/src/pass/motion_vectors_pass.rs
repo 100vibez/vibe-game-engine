@@ -24,8 +24,12 @@ use wgpu::{
     Texture, TextureFormat, TextureUsages, TextureView,
 };
 
+use crate::culling::Frustum;
+use crate::objects::{create_objects_layout, SurfaceKind};
 use crate::settings::RenderSettings;
 use crate::shader;
+use crate::vertex::Vertex;
+use wgpu::util::DeviceExt;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -109,6 +113,8 @@ pub struct MotionVectorsPass {
     motion_texture: Option<Texture>,
     /// Motion vectors texture view (fallback when no external output is provided).
     motion_view: Option<TextureView>,
+    /// Draws objects that move by themselves.
+    object_motion: ObjectMotion,
     /// Current render target dimensions.
     width: u32,
     height: u32,
@@ -131,6 +137,7 @@ impl MotionVectorsPass {
             uniform_buffer: None,
             motion_texture: None,
             motion_view: None,
+            object_motion: ObjectMotion::new(device),
             width,
             height,
         };
@@ -235,7 +242,9 @@ impl MotionVectorsPass {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: MOTION_VECTORS_FORMAT,
-            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING,
+            usage: TextureUsages::STORAGE_BINDING
+                | TextureUsages::TEXTURE_BINDING
+                | TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
         });
 
@@ -324,6 +333,132 @@ impl MotionVectorsPass {
     }
 }
 
+/// Draws how far objects that move by themselves have moved on the screen.
+struct ObjectMotion {
+    pipeline: wgpu::RenderPipeline,
+    views_layout: BindGroupLayout,
+}
+
+impl ObjectMotion {
+    fn new(device: &Device) -> Self {
+        let views_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Object Motion Views"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Object Motion"),
+            bind_group_layouts: &[Some(&views_layout), Some(&create_objects_layout(device))],
+            immediate_size: 0,
+        });
+        let source = include_str!("../shaders/object_motion.wgsl");
+        let module = shader::create_shader_module(device, source, "Object Motion");
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Object Motion"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(Vertex::desc())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                targets: &[Some(MOTION_VECTORS_FORMAT.into())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                // The same triangles are in the depth already. Rounding must not hide them.
+                bias: wgpu::DepthBiasState {
+                    constant: -4,
+                    ..Default::default()
+                },
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            pipeline,
+            views_layout,
+        }
+    }
+
+    fn draw(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        depth: &TextureView,
+        motion: &TextureView,
+    ) -> Result<(), NodeError> {
+        let table = resources.object_table()?;
+        let drawn = resources.camera_projection * resources.camera_view;
+        let frustum = Frustum::from_view_proj(&drawn);
+        let list = table.list(ctx.queue, None, |object| {
+            object.moving
+                && object.kind != SurfaceKind::Transparent
+                && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
+        });
+        if list.is_empty() {
+            return Ok(());
+        }
+        let now = resources.camera_projection_unjittered * resources.camera_view;
+        let views = [drawn, now, resources.prev_view_proj].map(|view| view.to_cols_array_2d());
+        let buffer = ctx
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Object Motion Views"),
+                contents: bytemuck::bytes_of(&views),
+                usage: BufferUsages::UNIFORM,
+            });
+        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Object Motion Views"),
+            layout: &self.views_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        });
+        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Object Motion"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: motion,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: depth,
+                depth_ops: None,
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_bind_group(0, &group, &[]);
+        table.draw(&mut pass, &list, 1, None, |_| &self.pipeline);
+        Ok(())
+    }
+}
+
 impl Node for MotionVectorsPass {
     fn name(&self) -> &str {
         "motion_vectors_pass"
@@ -373,6 +508,8 @@ impl Node for MotionVectorsPass {
         pass.dispatch_workgroups(workgroups_x, workgroups_y, 1);
 
         drop(pass);
+        self.object_motion
+            .draw(ctx, resources, &depth_view, output_view)?;
 
         // Export motion vectors texture when using the internal fallback.
         if output_arc.is_none() {

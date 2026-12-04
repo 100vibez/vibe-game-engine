@@ -146,7 +146,6 @@ impl RenderState {
         context: RenderContext,
         pipeline_config: RenderPipelineConfig,
     ) -> Result<Self, String> {
-        let pipeline_config = pipeline_config.normalized();
         let width = context.surface_config.width;
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
@@ -331,7 +330,6 @@ impl RenderState {
 
     /// Updates the pipeline configuration and returns whether a rebuild is needed.
     pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
-        let config = config.normalized();
         if self.pipeline_config == config {
             return false;
         }
@@ -549,9 +547,9 @@ impl RenderState {
         self.update_objects(&scene_data.entities);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
-            // The camera, the maps of the sun twice (still and moving objects), and one
-            // for each layer of the other lights.
-            let lists = 1 + 2 * MAX_CASCADES + pass_resources.local_shadow_matrices.len();
+            // The camera, its moving objects, the maps of the sun twice (still and moving
+            // objects), and one for each layer of the other lights.
+            let lists = 2 + 2 * MAX_CASCADES + pass_resources.local_shadow_matrices.len();
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,
