@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-014 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46; `SceneSpawner::spawn_components` in `crates/vibe-scene/src/spawner.rs` |
 | Crates | `vibe-scene` |
 
@@ -32,9 +32,13 @@ With a report, a scene in an old shape, or a scene with a typing error, says wha
 
 ## Verification
 
-To be written: unit tests named `req_scene_014_*` in `crates/vibe-scene/src/spawner.rs`, or in a `tests` module beside it, and `req_scene_014_the_example_scene_spawns_without_a_warning` for criterion 4.
+Unit tests named `req_scene_014_*` in `crates/vibe-scene/src/spawner.rs` cover criteria 1 to 3, 5 and 6, and the first part of criterion 4. They read the warnings from `SceneSpawner::spawn_reporting`. `req_scene_014_the_example_scene_spawns_without_a_warning` in `crates/vibe-scene/tests/repository_scenes.rs` covers the second part of criterion 4. Unit tests of the same prefix in `crates/vibe-scene/src/fields.rs` check how the field names of a component type are found.
 
 ## Notes
+
+`SceneSpawner::spawn` writes each warning to the log. `SceneSpawner::spawn_reporting` returns them as `SpawnWarning` values and writes nothing.
+
+The field names of a component type are not listed by hand: they are the names that the type's derived `Deserialize` asks for. A component type that is not a struct with named fields is not checked.
 
 REQ-SCENE-003, criterion 3, asks for a warning for a component name that the spawner does not know. This requirement is about the fields of a component it does know.
 

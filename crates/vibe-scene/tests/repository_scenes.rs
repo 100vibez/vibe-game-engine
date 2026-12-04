@@ -1,0 +1,107 @@
+//! REQ-SCENE-015: the scene files of the repository use the format that the spawner reads.
+//!
+//! The tests find every file of the workspace whose name ends in `.scene.json` and spawn it.
+//! A scene file with a field that the engine does not read makes them fail.
+
+use std::path::{Path, PathBuf};
+
+use vibe_core::World;
+use vibe_renderer::{Material, Mesh, MeshSource, PrimitiveType};
+use vibe_scene::{SceneDocument, SceneSpawner};
+
+/// The root of the workspace: two folders above this crate.
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .canonicalize()
+        .expect("the workspace root exists")
+}
+
+/// Every scene file below `dir`. Build output and hidden folders are left out.
+fn scene_files(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("the folder can be read") {
+        let path = entry.expect("the entry can be read").path();
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
+        if path.is_dir() {
+            if name != "target" && !name.starts_with('.') {
+                scene_files(&path, found);
+            }
+        } else if name.ends_with(".scene.json") {
+            found.push(path);
+        }
+    }
+}
+
+fn repository_scenes() -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    scene_files(&workspace_root(), &mut found);
+    found.sort();
+    found
+}
+
+#[test]
+fn req_scene_015_the_scene_files_of_the_repository_spawn_as_written() {
+    let scenes = repository_scenes();
+    let names: Vec<_> = scenes
+        .iter()
+        .filter_map(|path| path.file_name()?.to_str())
+        .collect();
+    assert!(names.contains(&"main.scene.json"), "found {names:?}");
+    assert!(names.contains(&"test.scene.json"), "found {names:?}");
+
+    for path in &scenes {
+        let document = SceneDocument::load(path)
+            .unwrap_or_else(|e| panic!("{} does not load: {e}", path.display()));
+        let mut world = World::new();
+        let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, &document)
+            .unwrap_or_else(|e| panic!("{} does not spawn: {e}", path.display()));
+        let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
+        assert!(
+            warnings.is_empty(),
+            "{} has fields that the engine does not read: {warnings:#?}",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn req_scene_014_the_example_scene_spawns_without_a_warning() {
+    let path = workspace_root().join("examples/game-from-scene/assets/main.scene.json");
+    let document = SceneDocument::load(&path).expect("the example scene loads");
+    let mut world = World::new();
+
+    let (ids, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &document).expect("the example scene spawns");
+
+    assert_eq!(warnings, []);
+    assert_eq!(ids.len(), document.entities.len());
+}
+
+#[test]
+fn req_scene_015_the_red_cube_of_the_test_scene_is_a_red_cube() {
+    let path = workspace_root().join("assets/scenes/test.scene.json");
+    let document = SceneDocument::load(&path).expect("the test scene loads");
+    let mut world = World::new();
+    let ids = SceneSpawner::spawn(&mut world, &document).expect("the test scene spawns");
+
+    let red_cube = document
+        .entities
+        .iter()
+        .find(|entity| entity.name == "Red Cube")
+        .expect("the scene has a Red Cube");
+    let entity = ids
+        .get_entity(red_cube.id)
+        .expect("the Red Cube is spawned");
+    let material = world.get::<Material>(entity).expect("a Material");
+    assert_eq!(material.base_color.to_array(), [1.0, 0.2, 0.2, 1.0]);
+    let mesh = world.get::<Mesh>(entity).expect("a Mesh");
+    assert!(matches!(
+        mesh.source,
+        MeshSource::Primitive(PrimitiveType::Cube)
+    ));
+}

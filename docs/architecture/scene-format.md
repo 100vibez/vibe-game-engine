@@ -2,7 +2,7 @@
 
 A scene is a JSON file that `SceneDocument` reads and writes with `serde`. The file name and extension do not matter. The example scene in the repository is `examples/game-from-scene/assets/main.scene.json`.
 
-The format has no version number. Fields that the reader does not know are ignored without a message.
+The format has no version number. Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
 
 ## Example
 
@@ -155,7 +155,7 @@ A primitive is only drawn when the entity also has a `Material`. A model file wi
 
 Every field can be left out. [Materials](../rendering/materials.md) explains what they do.
 
-The colour field is `base_color`. A field called `color` is ignored, and the material stays white.
+The colour field is `base_color`. A field called `color` is not read, and the material stays white.
 
 ### Lights
 
@@ -211,6 +211,16 @@ All fields are required. If one is missing, the entry is ignored without a messa
 
 The scene builder writes `RigidBody` and `Collider` entries. The spawner drops them, so a scene cannot create physics bodies ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
 
+## Fields that are not read
+
+When a `Camera`, `Mesh`, `Material`, `DirectionalLight`, `PointLight`, `SpotLight` or `Skybox` has a field that its type does not have, the component is created from its other fields, and the spawner writes a warning to the log that names the entity, the component and the field:
+
+```text
+Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
+```
+
+This is usually a typing error, or a name from an older shape of the format. `AmbientLight`, `FogSettings` and components that the spawner does not know are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)).
+
 ## Scenes from the editor
 
 The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport takes an entity's colour from `Material.base_color`.
@@ -222,7 +232,9 @@ Scenes saved by the editor before that are in another shape:
 | `"Material": { "color": [...] }` | White material, because the field is `base_color` |
 | `"Mesh": { "path": "..." }`, for a model dragged into the scene | A cube, because the field is `source` |
 
-`assets/scenes/test_scene.json` is a scene of this kind.
+Spawning such a scene gives a warning for each of these fields.
+
+`assets/scenes/test.scene.json` is a scene with parents and children, for trying the editor by hand.
 
 ## Reading and writing in code
 
@@ -251,6 +263,7 @@ fn main() -> Result<(), SceneError> {
 | `SceneDocument::from_json(text)` | Read a string |
 | `to_json()`, `to_json_compact()` | Write a string, indented or on one line |
 | `SceneSpawner::spawn(&mut world, &scene)` | Create the entities. Returns an `EntityIdMap` |
+| `SceneSpawner::spawn_reporting(&mut world, &scene)` | The same, and returns the fields that were not read as `SpawnWarning` values |
 | `SceneSpawner::despawn(&mut world, &ids)` | Remove them again |
 
 The spawner gives each entity `EntityId`, `Name`, `Transform`, `GlobalTransform`, `ParentId` and `ChildrenIds`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`.
