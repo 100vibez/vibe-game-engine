@@ -52,7 +52,7 @@ impl MipmappedImage {
         };
         let decode = |value: &u8| {
             if self.is_srgb {
-                srgb_to_linear(*value)
+                SrgbCurve::get().decode(*value)
             } else {
                 f32::from(*value) / 255.0
             }
@@ -100,33 +100,32 @@ impl MipmappedImage {
 /// Averages blocks of 2x2 pixels.
 fn half_size(source: &Level, is_srgb: bool) -> Level {
     let (width, height) = ((source.width / 2).max(1), (source.height / 2).max(1));
+    let curve = is_srgb.then(SrgbCurve::get);
+    let row_of = |y: u32| {
+        let row = (source.width * 4) as usize;
+        let start = y.min(source.height - 1) as usize * row;
+        &source.pixels[start..start + row]
+    };
     let mut pixels = Vec::with_capacity((width * height * 4) as usize);
     for y in 0..height {
+        let rows = [row_of(2 * y), row_of(2 * y + 1)];
         for x in 0..width {
-            let columns = [2 * x, (2 * x + 1).min(source.width - 1)];
-            let rows = [2 * y, (2 * y + 1).min(source.height - 1)];
+            let left = (2 * x * 4) as usize;
+            let right = ((2 * x + 1).min(source.width - 1) * 4) as usize;
             for channel in 0..4 {
+                let values = rows.map(|row| [row[left + channel], row[right + channel]]);
+                let values = [values[0][0], values[0][1], values[1][0], values[1][1]];
                 // Alpha is never sRGB encoded.
-                let decode = is_srgb && channel < 3;
-                let mut sum = 0.0;
-                for row in rows {
-                    for column in columns {
-                        let index = (row * source.width + column) * 4 + channel;
-                        let value = source.pixels[index as usize];
-                        sum += if decode {
-                            srgb_to_linear(value)
-                        } else {
-                            f32::from(value) / 255.0
-                        };
+                pixels.push(match curve {
+                    Some(curve) if channel < 3 => {
+                        let sum: f32 = values.iter().map(|v| curve.decode(*v)).sum();
+                        curve.encode(sum / 4.0)
                     }
-                }
-                let average = sum / 4.0;
-                let encoded = if decode {
-                    linear_to_srgb(average)
-                } else {
-                    average
-                };
-                pixels.push((encoded * 255.0).round() as u8);
+                    _ => {
+                        let sum: u32 = values.iter().map(|v| u32::from(*v)).sum();
+                        ((sum + 2) / 4) as u8
+                    }
+                });
             }
         }
     }
@@ -137,26 +136,60 @@ fn half_size(source: &Level, is_srgb: bool) -> Level {
     }
 }
 
-fn srgb_to_linear(value: u8) -> f32 {
-    static TABLE: OnceLock<[f32; 256]> = OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        std::array::from_fn(|i| {
-            let value = i as f32 / 255.0;
-            if value <= 0.040_45 {
-                value / 12.92
-            } else {
-                ((value + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    });
-    table[usize::from(value)]
+/// The curve of sRGB as tables, because calculating it for each pixel takes longer than
+/// everything else that is done with it.
+struct SrgbCurve {
+    /// Light of each value.
+    light: [f32; 256],
+    /// Light from which on a value is rounded up to the next one.
+    rounds_up: [f32; 256],
+    /// The value for evenly spaced amounts of light, rounded down.
+    first_guess: [u8; Self::GUESSES + 1],
 }
 
-fn linear_to_srgb(value: f32) -> f32 {
-    if value <= 0.003_130_8 {
-        value * 12.92
+impl SrgbCurve {
+    const GUESSES: usize = 1024;
+
+    fn get() -> &'static Self {
+        static CURVE: OnceLock<SrgbCurve> = OnceLock::new();
+        CURVE.get_or_init(|| {
+            let rounds_up = std::array::from_fn(|i| match i {
+                255 => f32::INFINITY,
+                _ => srgb_to_linear(i as f32 + 0.5),
+            });
+            Self {
+                light: std::array::from_fn(|i| srgb_to_linear(i as f32)),
+                first_guess: std::array::from_fn(|i| {
+                    let light = i as f32 / Self::GUESSES as f32;
+                    rounds_up.partition_point(|limit| *limit <= light) as u8
+                }),
+                rounds_up,
+            }
+        })
+    }
+
+    fn decode(&self, value: u8) -> f32 {
+        self.light[usize::from(value)]
+    }
+
+    /// The value that is closest to an amount of light from 0 to 1.
+    fn encode(&self, light: f32) -> u8 {
+        let guess = (light * Self::GUESSES as f32) as usize;
+        let mut value = self.first_guess[guess.min(Self::GUESSES)];
+        while self.rounds_up[usize::from(value)] <= light {
+            value += 1;
+        }
+        value
+    }
+}
+
+/// Light from 0 to 1 of a value from 0 to 255.
+fn srgb_to_linear(value: f32) -> f32 {
+    let value = value / 255.0;
+    if value <= 0.040_45 {
+        value / 12.92
     } else {
-        1.055 * value.powf(1.0 / 2.4) - 0.055
+        ((value + 0.055) / 1.055).powf(2.4)
     }
 }
 
@@ -184,6 +217,24 @@ mod tests {
         let level = half_size(&black_and_white(2, 2), true);
         // Half the light is 188 in sRGB. Alpha is a plain average.
         assert_eq!(level.pixels, [188, 188, 188, 128]);
+    }
+
+    #[test]
+    fn the_tables_agree_with_the_curve() {
+        let curve = SrgbCurve::get();
+        for value in 0..=255 {
+            assert_eq!(curve.encode(curve.decode(value)), value);
+        }
+        for i in 0..=10_000 {
+            let light = i as f32 / 10_000.0;
+            let exact = if light <= 0.003_130_8 {
+                light * 12.92
+            } else {
+                1.055 * light.powf(1.0 / 2.4) - 0.055
+            };
+            let difference = f32::from(curve.encode(light)) - exact * 255.0;
+            assert!(difference.abs() < 0.51, "{light}: off by {difference}");
+        }
     }
 
     // REQ-RND-005

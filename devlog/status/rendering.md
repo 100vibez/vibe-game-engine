@@ -87,7 +87,7 @@ The last line is the weakest. Its light is measured by probes that are far apart
 
 After several runs in a row the machine is warm, and the same scenes are up to 7% slower.
 
-Loading Sponza takes 8 seconds. It took 6.5 before, because the simplified meshes for the rays are new.
+Loading Sponza takes 4.8 seconds. It took 6.5 before, without the simplified meshes for the rays.
 
 Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A pass that is measured alone takes about 0.2 ms longer than in a normal frame:
 
