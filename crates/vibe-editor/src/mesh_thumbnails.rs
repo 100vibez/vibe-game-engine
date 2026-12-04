@@ -586,14 +586,12 @@ impl MeshThumbnailRenderer {
         // Ensure minimum radius
         let radius = radius.max(0.1);
 
-        // GLTF models from Blender have raw vertices in Z-up coordinate system.
-        // The GLTF node transform (90° X rotation) converts to Y-up but we don't apply it.
-        // These camera values were empirically determined to give a good 3/4 front-right view.
-        // TODO: Properly apply GLTF node transforms in the loader for correct Y-up handling.
+        // A glTF file is Y-up, with the front of the model towards +Z: the model is seen
+        // from the front right, a little from above.
         let distance = radius * 2.5;
-        let camera_dir = Vec3::new(-1.0, 1.0, -0.7).normalize();
+        let camera_dir = Vec3::new(0.7, 0.5, 0.7).normalize();
         let eye = center + camera_dir * distance;
-        let view = Mat4::look_at_rh(eye, center, -Vec3::Z);
+        let view = Mat4::look_at_rh(eye, center, Vec3::Y);
 
         // Orthographic projection for clean look
         let proj = Mat4::orthographic_rh(
@@ -638,6 +636,21 @@ impl MeshThumbnailRenderer {
             }
         };
 
+        self.render_scene(device, queue, &scene)
+    }
+
+    /// Renders a model that was already read to a thumbnail: the first primitive of its
+    /// first mesh.
+    ///
+    /// # Returns
+    ///
+    /// RGBA pixel data for the thumbnail, or None if the model has no mesh.
+    pub fn render_scene(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &GltfScene,
+    ) -> Option<Vec<u8>> {
         // Get the first mesh and primitive
         let mesh = scene.meshes.first()?;
         let primitive = mesh.primitives.first()?;
@@ -647,7 +660,7 @@ impl MeshThumbnailRenderer {
 
         // Get material color and texture
         let (base_color, texture_index) =
-            Self::get_material_color_and_texture(&scene, primitive.material_index);
+            Self::get_material_color_and_texture(scene, primitive.material_index);
 
         // Try to load texture if available
         let texture_bind_group = texture_index.and_then(|idx| {

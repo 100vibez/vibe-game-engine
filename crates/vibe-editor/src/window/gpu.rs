@@ -139,6 +139,7 @@ impl Gpu {
         };
         self.viewport
             .render(&self.device, &self.queue, &mut self.egui_renderer, shell);
+        shell.render_model_thumbnails(&self.device, &self.queue);
 
         let input = self.egui_state.take_egui_input(&self.window);
         let mut output = ctx.run_ui(input, |ui| shell.ui(ui));

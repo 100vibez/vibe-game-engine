@@ -13,6 +13,8 @@ use std::thread;
 use std::time::SystemTime;
 
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
+use crate::model_loader::ModelLoader;
+use vibe_assets::gltf_loader::GltfScene;
 
 use image::{DynamicImage, GenericImageView};
 use thiserror::Error;
@@ -168,8 +170,10 @@ pub struct ThumbnailCache {
     result_receiver: Option<Receiver<ThumbnailMessage>>,
     /// Mesh thumbnail renderer (GPU-based, requires wgpu device).
     mesh_renderer: Option<MeshThumbnailRenderer>,
-    /// Queue of mesh files waiting for thumbnail generation.
+    /// Mesh files waiting for their picture: being read, or read and not drawn yet.
     mesh_queue: VecDeque<PathBuf>,
+    /// The background thread that reads mesh files; started with the first request.
+    mesh_loader: Option<ModelLoader>,
 }
 
 impl ThumbnailCache {
@@ -209,6 +213,7 @@ impl ThumbnailCache {
             result_receiver: Some(result_receiver),
             mesh_renderer: None,
             mesh_queue: VecDeque::new(),
+            mesh_loader: None,
         }
     }
 
@@ -250,27 +255,15 @@ impl ThumbnailCache {
 
     /// Requests a mesh thumbnail for the given path.
     ///
-    /// The mesh thumbnail will be generated on the main thread during
-    /// `generate_pending_mesh_thumbnails()` calls.
+    /// A picture in the disk cache is taken at once. Otherwise, and only when a mesh
+    /// renderer is set, the file is read on a background thread and its picture is drawn
+    /// during `generate_pending_mesh_thumbnails()` calls. A path that has an answer, also a
+    /// failed one, is not asked for again until [`Self::clear`] or [`Self::invalidate`].
     pub fn request_mesh_thumbnail(&mut self, path: &Path) {
-        if !Self::is_supported_mesh(path) {
+        if !Self::is_supported_mesh(path) || self.textures.contains_key(path) {
             return;
         }
-
-        // Check if already cached in memory
-        if let Some(entry) = self.textures.get(path) {
-            if entry.status == ThumbnailStatus::Ready {
-                return;
-            }
-        }
-
-        // Check if already in queue
         if self.mesh_queue.iter().any(|p| p == path) {
-            return;
-        }
-
-        // Check if already pending (being processed)
-        if self.pending.contains_key(path) {
             return;
         }
 
@@ -281,10 +274,15 @@ impl ThumbnailCache {
                 return;
             }
         }
+        if self.mesh_renderer.is_none() {
+            return;
+        }
 
-        // Add to queue for GPU generation
-        log::info!("Adding mesh to thumbnail queue: {path:?}");
+        log::debug!("Reading the model for a thumbnail: {path:?}");
         self.mesh_queue.push_back(path.to_path_buf());
+        self.mesh_loader
+            .get_or_insert_with(ModelLoader::new)
+            .request(path);
     }
 
     /// Gets all cached mesh thumbnails that the browser hasn't received yet.
@@ -300,7 +298,7 @@ impl ThumbnailCache {
             .collect()
     }
 
-    /// Generates pending mesh thumbnails using the GPU.
+    /// Draws the pictures of models that the background thread has read, using the GPU.
     ///
     /// This should be called from the main thread each frame.
     /// Generates up to `max_per_frame` thumbnails to avoid blocking.
@@ -313,58 +311,49 @@ impl ThumbnailCache {
         max_per_frame: usize,
     ) -> Vec<(PathBuf, ThumbnailEntry)> {
         let mut completed = Vec::new();
-
-        let Some(renderer) = &self.mesh_renderer else {
-            log::warn!("No mesh renderer available for thumbnail generation");
-            return completed;
-        };
-
-        if !self.mesh_queue.is_empty() {
-            log::debug!(
-                "Generating mesh thumbnails, queue size: {}",
-                self.mesh_queue.len()
-            );
-        }
-
         for _ in 0..max_per_frame {
-            let Some(path) = self.mesh_queue.pop_front() else {
+            let Some((path, scene)) = self.mesh_loader.as_ref().and_then(ModelLoader::try_take)
+            else {
                 break;
             };
-
-            // Get file modification time
-            let modified = match fs::metadata(&path).and_then(|m| m.modified()) {
-                Ok(t) => t,
-                Err(e) => {
-                    log::warn!("Failed to get metadata for mesh {:?}: {}", path, e);
-                    self.textures.insert(path, ThumbnailEntry::failed());
-                    continue;
-                }
+            // A model that is no longer waited for was asked for before `clear`.
+            let Some(waiting) = self.mesh_queue.iter().position(|p| *p == path) else {
+                continue;
             };
-
-            // Render the mesh
-            match renderer.render_gltf(device, queue, &path) {
-                Some(pixels) => {
-                    let size = crate::mesh_thumbnails::MESH_THUMBNAIL_SIZE;
-                    let entry = ThumbnailEntry::new(pixels.clone(), size, size, modified);
-
-                    // Save to disk cache
-                    if let Err(e) =
-                        Self::save_to_disk_cache(&path, &pixels, size, size, &self.cache_dir)
-                    {
-                        log::warn!("Failed to save mesh thumbnail to disk: {}", e);
-                    }
-
-                    completed.push((path.clone(), entry.clone()));
-                    self.textures.insert(path, entry);
-                }
-                None => {
-                    log::warn!("Failed to render mesh thumbnail for {path:?}");
-                    self.textures.insert(path, ThumbnailEntry::failed());
-                }
+            self.mesh_queue.remove(waiting);
+            let entry = scene
+                .and_then(|scene| self.render_model(device, queue, &path, &scene))
+                .unwrap_or_else(ThumbnailEntry::failed);
+            if entry.status == ThumbnailStatus::Ready {
+                completed.push((path.clone(), entry.clone()));
             }
+            self.textures.insert(path, entry);
         }
-
         completed
+    }
+
+    /// Draws the picture of one model and saves it to the disk cache.
+    fn render_model(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        path: &Path,
+        scene: &GltfScene,
+    ) -> Option<ThumbnailEntry> {
+        let modified = fs::metadata(path).and_then(|m| m.modified()).ok()?;
+        let pixels = self
+            .mesh_renderer
+            .as_ref()?
+            .render_scene(device, queue, scene);
+        let Some(pixels) = pixels else {
+            log::warn!("Failed to render mesh thumbnail for {path:?}");
+            return None;
+        };
+        let size = crate::mesh_thumbnails::MESH_THUMBNAIL_SIZE;
+        if let Err(e) = Self::save_to_disk_cache(path, &pixels, size, size, &self.cache_dir) {
+            log::warn!("Failed to save mesh thumbnail to disk: {e}");
+        }
+        Some(ThumbnailEntry::new(pixels, size, size, modified))
     }
 
     /// Returns the number of pending mesh thumbnails.
@@ -521,6 +510,7 @@ impl ThumbnailCache {
     pub fn clear(&mut self) {
         self.textures.clear();
         self.pending.clear();
+        self.mesh_queue.clear();
     }
 
     /// Clears the disk cache directory.

@@ -149,6 +149,13 @@ impl EditorShell {
         self.tree = layout::default_tree();
     }
 
+    /// Draws the pictures of the models in the Assets pane that are ready to be drawn, at
+    /// most one per call. The window calls it once per frame with its GPU; without these
+    /// calls a model shows a picture only when one is in the project's cache folder.
+    pub fn render_model_thumbnails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.assets.render_model_thumbnails(device, queue);
+    }
+
     /// Writes the current pane layout into the session's preferences, so that
     /// [`EditorSession::save_preferences`] saves it and the next [`EditorShell::new`] restores
     /// it.
