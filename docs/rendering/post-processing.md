@@ -45,7 +45,7 @@ Only objects on screen can be reflected, and only the side that faces the camera
 
 ## Bloom
 
-Parts of the image brighter than 1.0 spread a soft glow over their surroundings. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
+Parts of the image brighter than 1.0 spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
 
 ## Tone mapping and exposure
 
@@ -59,7 +59,29 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::None` | Cuts off everything above 1.0 |
 | `Tonemapping::AgX` | Not implemented yet; uses ACES |
 
-`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. There is no automatic exposure.
+`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
+
+## Automatic exposure
+
+With `auto_exposure`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut config = RenderPipelineConfig::default();
+config.features.auto_exposure = true;
+config.output.auto_exposure.highest = 3.0; // dark places stay darker
+config.output.exposure = 0.5; // a little brighter than what was measured
+```
+
+| Field of `output.auto_exposure` | Default | Meaning |
+|---|---|---|
+| `lowest` | `-8.0` | Smallest exposure in stops, for bright pictures |
+| `highest` | `4.0` | Largest exposure in stops, for dark pictures |
+| `speed_to_bright` | `3.0` | How fast it gets used to more light. At `1.0`, two thirds of the way take a second |
+| `speed_to_dark` | `1.0` | How fast it gets used to the dark |
+
+The darkest and the brightest tenth of the picture do not count, so a small lamp changes nothing.
 
 ## Anti-aliasing
 

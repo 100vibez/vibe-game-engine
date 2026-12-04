@@ -61,6 +61,7 @@ Every effect is off by default. Turn on what the game needs in `config.features`
 | `indirect_light` | Light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light) |
 | `ssr` | Reflects objects that are visible on screen |
 | `bloom` | Glow around very bright areas |
+| `auto_exposure` | Adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure) |
 | `taa` | Temporal anti-aliasing |
 | `fxaa` | Fast anti-aliasing. With `taa` as well, the game starts with `taa` and can switch while it runs |
 
@@ -83,6 +84,7 @@ Some effects have a quality tier (`Low`, `Medium`, `High` or `Ultra`) in `config
 | `scale` | `1.0` | Size of the rendered image relative to the window |
 | `tonemapping` | `Tonemapping::ACES` | Curve that converts HDR colours for the display |
 | `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
+| `auto_exposure` | | Limits and speed of the automatic exposure |
 
 `output.hdr`, `output.target_format` and `temporal` are accepted but have no effect yet.
 
@@ -119,11 +121,12 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 9. Transparent objects, from back to front
 10. SSR
 11. TAA
-12. Bloom
-13. Tone mapping
-14. FXAA
+12. Automatic exposure: the brightness of the picture is measured
+13. Bloom
+14. Tone mapping
+15. FXAA
 
-Passes 7 to 12 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
+Passes 7 to 13 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
 
 ## Further reading
 

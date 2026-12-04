@@ -141,7 +141,7 @@ The borders above say where a technique can be replaced. Which one is used is de
 |---|---|
 | Data that stays on the GPU, materials by number | Confirmed |
 | Temporal anti-aliasing on HDR, upscaling, motion of objects | Confirmed, and needed earlier than step 8 |
-| Physical light units, automatic exposure | Confirmed |
+| Physical light units, automatic exposure | Confirmed. Automatic exposure is built |
 | Solid objects are lit once for each pixel (deferred) | Built, and proposed in [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
 | Stable cascades for the sun, kept between frames | Built, and proposed in ADR-0006. Comparing them with virtual pages is **open** |
 | Atlas and clusters for other lights | Confirmed as a base. **Open** as the way to 1,000 lights with shadows |

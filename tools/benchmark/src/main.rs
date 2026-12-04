@@ -64,6 +64,7 @@ fn config() -> RenderPipelineConfig {
     config.features.indirect_light = true;
     config.features.ssr = true;
     config.features.bloom = true;
+    config.features.auto_exposure = true;
     config.features.taa = true;
     config
 }

@@ -180,7 +180,7 @@ After the scene is lit.
 |---|---|---|---|---|
 | Tone mapping | ACES, AgX, filmic, Reinhard | U H G O B | 🟡&nbsp;Partly | ACES, filmic and Reinhard. `AgX` gives ACES |
 | Exposure by hand |  | U H G O | ✅&nbsp;Yes | Not tested |
-| Automatic exposure | Histogram, with a mask | U H G O B | ❌&nbsp;No | Step 7 |
+| Automatic exposure | Histogram, with a mask | U H G O B | ✅&nbsp;Yes | Histogram. No mask |
 | Physical camera | Aperture, shutter, sensitivity | U H | ❌&nbsp;No | Step 7. Study on shading |
 | Colour grading | Curves and 3D tables | U H G O B | ❌&nbsp;No | Settings exist without effect |
 | Bloom | With lens dirt | U H G O B | 🟡&nbsp;Partly | Fixed settings |

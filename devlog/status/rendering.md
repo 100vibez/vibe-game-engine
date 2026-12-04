@@ -45,7 +45,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | SSR | Four quality tiers | `post_processing::ssr_*` |
 | Bloom | Fixed settings | `post_processing::bloom_…` |
 | Tone mapping | ACES, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral` (ACES only) |
-| Exposure | | Not tested |
+| Exposure | By hand, or adapted to the brightness of the picture | `exposure::*` (by hand: not tested) |
 | FXAA | One quality level | `post_processing::fxaa_softens_edges` |
 | TAA | Before bloom and tone mapping. Follows the camera and each object | `temporal::*` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
@@ -123,7 +123,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Missing**
 
-- MSAA, volumetric light, depth of field, motion blur and automatic exposure.
+- MSAA, volumetric light, depth of field and motion blur.
 
 **Performance**
 

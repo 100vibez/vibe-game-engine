@@ -4,15 +4,15 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-04 |
-| Serves | REQ-RND-012, REQ-RND-017, REQ-RND-018, REQ-RND-019, REQ-RND-020, REQ-RND-021 |
+| Serves | REQ-RND-012 and REQ-RND-017 to REQ-RND-023 |
 
 ## Context
 
 The [comparison with a path tracer](https://github.com/100vibez/vibe-game-engine/blob/develop/tools/reference/README.md) showed where the picture was wrong: rough metals lost a quarter of their light, the sun left gaps in its shadows, and the sky lit rooms through their walls. In Sponza with sun and sky, the picture was 15 times too bright. The [benchmark](https://github.com/100vibez/vibe-game-engine/blob/develop/tools/benchmark/README.md) showed that 10,000 objects reached 6 frames per second.
 
-This record holds five choices that were made to repair that. They are in one record because they depend on each other.
+This record holds six choices. The first five were made to repair that, and the last one shows the new range of light. They are in one record because they depend on each other.
 
-**The rule of ADR-0005 was not followed in full.** It asks for a study with at least two candidates before the code. Only ambient occlusion has one. For the five choices here, the code was written first and then compared with the path tracer and with the state before. The section "What was not compared" says what is missing for each. That is why this record is a proposal: accepting it also accepts this order, for this one time.
+**The rule of ADR-0005 was not followed in full.** It asks for a study with at least two candidates before the code. Only ambient occlusion has one. For the six choices here, the code was written first and then compared with the path tracer and with the state before. The section "What was not compared" says what is missing for each. That is why this record is a proposal: accepting it also accepts this order, for this one time.
 
 ## Decision
 
@@ -62,6 +62,10 @@ Temporal anti-aliasing works on light, before bloom and tone mapping, and knows 
 
 On still edges, the difference from 16 samples for each pixel is about a third of what it is without anti-aliasing. In motion, edges are smooth and there is no trail. They are 0.2 pixels off at two pixels of motion in each frame, and softer than in a still picture.
 
+### 6. The exposure comes from a histogram
+
+The brightness of every sixteenth pixel is counted, the darkest and the brightest tenth are left out, and the average of the rest becomes a middle grey. Frostbite uses a histogram too, because a simple average changes with every small and very bright spot. The limits of a tenth and the speeds were chosen by us and not compared.
+
 ## Sources
 
 | Choice | Read | Named in the code and not read for this work |
@@ -71,6 +75,7 @@ On still edges, the difference from 16 samples for each pixel is about a third o
 | 3 | Majercik et al. 2019 and 2021 (DDGI) in parts | Wald 2007, Möller and Trumbore 1997, Rossignac and Borrel 1993, Cigolle et al. 2014 |
 | 4 | Burns and Hunt 2013 (visibility buffer), and the survey | |
 | 5 | The [survey](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md) has an abstract and a page on the topic | Karis 2014, Salvi 2016, Jimenez 2016 |
+| 6 | Lagarde and de Rousiers 2014, section 5.1 | |
 
 ## What was not compared
 
@@ -81,13 +86,14 @@ On still edges, the difference from 16 samples for each pixel is about a third o
 | 3 | Caches of light on the screen (Lumen, GI-1.0), and distance fields as the scene for the rays |
 | 4 | A visibility buffer, and clusters of lights. Measured on one Apple GPU only. Such GPUs work in tiles, and a desktop card can behave differently |
 | 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet, because the comparison tool has no camera paths |
+| 6 | The average of logarithms, and exposure by the light before it meets the colours of surfaces |
 
-Each of them can still be compared, with the numbers of this record as what has to be beaten. All five lie behind the borders of the [renderer design](../rendering/design.md#parts-that-can-be-replaced).
+Each of them can still be compared, with the numbers of this record as what has to be beaten. All of them lie behind the borders of the [renderer design](../rendering/design.md#parts-that-can-be-replaced).
 
 ## Consequences
 
 - Old scenes look different. Rough metals are brighter, and scenes with `indirect_light` are darker indoors.
-- Public types are gone: `DrawCall`, `PbrIndirectPipeline`, the old single shadow map (`ShadowMap` and its relatives), `CascadeSplits`, `CsmParams`, `TaaPipeline` with its settings, and `PostProcessPipeline`. Nothing in the repository used them from outside the renderer.
+- Public types are gone: `DrawCall`, `PbrIndirectPipeline`, the old single shadow map (`ShadowMap` and its relatives), `CascadeSplits`, `CsmParams`, `TaaPipeline` with its settings, `PostProcessPipeline`, `IblManager`, `IrradianceMap`, `PrefilterMap`, and `CubeMapTexture` with its functions. `Skybox` has a picture in place of a texture handle that nothing could fill. Nothing outside of the crates of the engine used them.
 - Objects that move do not take part in the rays: they receive indirect light, and neither block nor reflect it.
 - A scene larger than the grid of probes gets a grid that follows the camera, with a probe every 2.5 m.
 - The cost of lights still grows with their number. Clusters remain the next step.

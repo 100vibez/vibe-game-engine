@@ -63,6 +63,7 @@ fn main() {
         indirect_light: true,
         ssr: true,
         bloom: true,
+        auto_exposure: true,
         taa: true,
         fxaa: false,
         gpu_culling: false,

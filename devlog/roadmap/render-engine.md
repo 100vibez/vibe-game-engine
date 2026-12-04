@@ -77,7 +77,8 @@ For what works today and for known problems, see [rendering status](../status/re
 
 - [ ] Clusters, with a debug view of how full they are.
 - [ ] Shadow atlas that keeps maps which did not change.
-- [ ] Physical units and automatic exposure.
+- [x] Automatic exposure (REQ-RND-023).
+- [ ] Physical units.
 
 ## Step 8: Motion
 
