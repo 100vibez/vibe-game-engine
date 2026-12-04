@@ -107,7 +107,9 @@ impl SceneSpawner {
         // Second pass: set up parent-child relationships
         for entity_data in &scene.entities {
             if let Some(parent_uuid) = entity_data.parent {
-                let entity = id_map.get_entity(entity_data.id).unwrap();
+                let entity = id_map
+                    .get_entity(entity_data.id)
+                    .ok_or(SceneError::EntityNotFound(entity_data.id))?;
                 let parent_entity = id_map
                     .get_entity(parent_uuid)
                     .ok_or(SceneError::EntityNotFound(parent_uuid))?;

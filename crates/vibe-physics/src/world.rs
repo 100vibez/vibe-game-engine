@@ -165,7 +165,7 @@ impl PhysicsWorld {
                     .shape()
                     .cast_ray(collider.position(), &ray, max_distance, solid)
             {
-                if closest_hit.is_none() || toi < closest_hit.unwrap().1 {
+                if closest_hit.is_none_or(|(_, closest)| toi < closest) {
                     closest_hit = Some((handle, toi));
                 }
             }
