@@ -13,7 +13,7 @@ state. The steps replace the phases that were here before 2026-12-03.
 
 For what works today and for known problems, see [rendering status](../status/rendering.md).
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 ---
 
@@ -31,26 +31,26 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ## Step 1: Measure
 
-- [ ] Generated benchmark scenes and a fixed camera path (REQ-RND-015).
+- [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`. Scenes for many materials, the counters and the run in CI are missing.
 - [ ] Counters per frame, checked in CI (REQ-RND-013).
-- [ ] CPU and GPU timings per pass (REQ-RND-014).
-- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference` and compares still pictures; FLIP, ambient occlusion alone and moving cameras are missing.
+- [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing.
+- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference`. Moving cameras are missing.
 
 ## Step 2: Reference scene
 
 - [x] Materials and textures from model files (REQ-RND-009, REQ-RND-010).
 - [x] Transparency mode from model files (REQ-RND-011).
-- [ ] Double-sided surfaces from model files (REQ-RND-012).
-- [ ] Shadows with holes for materials with an alpha cutoff.
+- [x] Double-sided surfaces from model files (REQ-RND-012).
+- [x] Shadows with holes for materials with an alpha cutoff.
 - [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016).
 - [x] Cheaper ambient occlusion (REQ-RND-017).
-- [ ] Shadow maps that are kept (REQ-RND-018). Moved forward from later steps, see issue #100.
+- [x] Shadow maps that are kept (REQ-RND-018), for the sun.
 
 ## Step 3: Render scene
 
-- [ ] Keep GPU buffers and bind groups between frames.
-- [ ] Skip objects outside the view.
-- [ ] Draw equal objects as instances.
+- [x] Keep the buffers of objects between frames. Bind groups of effects are still made in every frame.
+- [x] Skip objects outside the view.
+- [x] Draw equal objects as instances.
 
 ## Step 4: Shader library
 
@@ -71,19 +71,22 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Loading in the background, with a budget.
 - [ ] Compressed textures and the texture table.
 - [ ] Shared materials and surface functions.
-- [ ] Skies from HDR images.
+- [x] Skies from HDR images (REQ-RND-022).
 
 ## Step 7: Light
 
-- [ ] Clusters, with a debug view of how full they are.
+- [x] Clusters (REQ-RND-024).
+- [ ] A debug view of how full the clusters are.
 - [ ] Shadow atlas that keeps maps which did not change.
-- [ ] Physical units and automatic exposure.
+- [x] Automatic exposure (REQ-RND-023).
+- [ ] Physical units.
 
 ## Step 8: Motion
 
-- [ ] Motion vectors for moving objects.
+- [x] Motion vectors for moving objects.
 - [ ] Skinning.
-- [ ] Temporal anti-aliasing on the HDR image, and upscaling.
+- [x] Temporal anti-aliasing on the HDR image.
+- [ ] Upscaling.
 - [ ] Temporal accumulation for SSR.
 
 ## Step 9: GPU-driven drawing
@@ -94,7 +97,9 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ## Step 10: Indirect light and air
 
-- [ ] Reflection probes and light probes.
+- [x] Light probes that measure indirect light with rays.
+- [ ] Objects that move as part of the rays.
+- [ ] Reflection probes.
 - [ ] Fog with light and shadows in it.
 
 ## Step 11: World content
@@ -119,12 +124,12 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
 
 A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
 
-- [ ] Shading, light units and exposure
-- [ ] Geometry and shading architecture. Before step 5
-- [ ] Temporal anti-aliasing and motion
-- [ ] Shadows of the sun. Before REQ-RND-018 is implemented
-- [ ] Ambient occlusion. [Started](../research/study-ambient-occlusion.md): sources, candidates and criteria are done
-- [ ] Casting rays on every platform, then indirect light, reflections and many lights
+- [ ] Shading, light units and exposure. The energy of rough surfaces is done, see `docs/decisions/ADR-0006-light-and-frame.md`
+- [ ] Geometry and shading architecture. Before step 5. Deferred is in use and measured, a visibility buffer is not compared
+- [ ] Temporal anti-aliasing and motion. Built before its study, see ADR-0006
+- [ ] Shadows of the sun. Built before its study, see ADR-0006
+- [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
+- [ ] Casting rays on every platform (a first version is in use, see ADR-0006), then indirect light, reflections and many lights
 
 ## During all steps
 

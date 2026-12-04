@@ -4,9 +4,12 @@
 //! as [`Game`](crate::Game), and returns the result as an image. This is what
 //! the automated rendering tests are built on.
 
-use bevy_ecs::prelude::World;
+use bevy_ecs::prelude::{With, World};
+use glam::{Quat, Vec3};
 use image::{Rgba32FImage, RgbaImage};
-use vibe_renderer::{RenderContext, RenderPipelineConfig};
+use vibe_core::Transform;
+use vibe_renderer::graph::PassTime;
+use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_hdr_texture, read_texture};
@@ -36,20 +39,7 @@ impl HeadlessRenderer {
     ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new_headless(width, height))
             .map_err(|err| err.to_string())?;
-        let target = context.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Headless Render Target"),
-            size: wgpu::Extent3d {
-                width: context.surface_config.width,
-                height: context.surface_config.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: context.surface_format(),
-            usage: context.surface_config.usage,
-            view_formats: &[],
-        });
+        let target = create_target(&context);
         let state = RenderState::from_context(context, config)?;
 
         let mut world = World::new();
@@ -65,6 +55,22 @@ impl HeadlessRenderer {
     /// Returns the ECS world, for changing the scene between frames.
     pub fn world_mut(&mut self) -> &mut World {
         &mut self.world
+    }
+
+    /// Changes the size of the picture, like a window whose size changes.
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.state.context.resize(width, height);
+        self.state.resize(width, height);
+        self.target = create_target(&self.state.context);
+    }
+
+    /// Moves all cameras of the scene to a place.
+    pub fn move_camera(&mut self, position: Vec3, rotation: Quat) {
+        let mut cameras = self.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut self.world) {
+            transform.position = position;
+            transform.rotation = rotation;
+        }
     }
 
     /// Renders the given number of frames and returns the last one.
@@ -88,6 +94,34 @@ impl HeadlessRenderer {
         read_hdr_texture(&context.device, &context.queue, texture)
     }
 
+    /// Renders frames and waits until the GPU has finished them, without reading a
+    /// picture. For measuring how long frames take.
+    pub fn run(&mut self, frames: u32) -> Result<(), String> {
+        self.draw(frames)?;
+        let device = &self.state.context.device;
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    /// Renders one frame, one pass at a time, and returns the time of each pass.
+    ///
+    /// The passes are in the order in which they ran. Waiting for the GPU after
+    /// each makes the sum larger than the time of a normal frame.
+    pub fn measure_passes(&mut self) -> Result<Vec<PassTime>, String> {
+        let view = self
+            .target
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
+        let times = self
+            .state
+            .run_graph(&view, &scene_data, FRAME_SECONDS, true)
+            .map_err(|err| err.to_string())?;
+        self.state.next_frame();
+        Ok(times)
+    }
+
     fn draw(&mut self, frames: u32) -> Result<(), String> {
         let view = self
             .target
@@ -102,4 +136,21 @@ impl HeadlessRenderer {
         }
         Ok(())
     }
+}
+
+fn create_target(context: &RenderContext) -> wgpu::Texture {
+    context.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Headless Render Target"),
+        size: wgpu::Extent3d {
+            width: context.surface_config.width,
+            height: context.surface_config.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: context.surface_format(),
+        usage: context.surface_config.usage,
+        view_formats: &[],
+    })
 }

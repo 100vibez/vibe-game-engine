@@ -1,0 +1,48 @@
+# REQ-RND-020: Indirect light reaches only what it can reach
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-020 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Comparison with a path tracer (REQ-RND-019), issue #116; `docs/decisions/ADR-0006-light-and-frame.md` |
+| Crates | `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+With `features.indirect_light` on, the light of the sky SHALL reach a surface only as far as the still objects of the scene leave a way for it, and the light of all sources SHALL reach surfaces again after it was reflected by still objects.
+
+## Rationale
+
+Without it, the sky lights every surface as if it stood in the open. In Intel Sponza, with the sun and an evenly bright sky, the picture is 15 times as bright as that of a path tracer. Light that bounces is missing, so places that no lamp reaches have no light of their own.
+
+## Acceptance criteria
+
+1. The sky does not light a closed room.
+2. An open place gets the same light from the sky as without the feature, within 3%.
+3. Light that bounces has the colour of what it touched.
+4. When a lamp is switched on, at least 40% of its indirect light is there after 15 frames.
+5. The brightness of the Sponza scene with sun and sky differs from the reference by at most 10%.
+6. When nothing changes, the feature takes at most 1 ms of a frame on an Apple M5.
+7. It works on every platform that the engine supports, without hardware for ray tracing.
+
+## Verification
+
+Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs`.
+
+| Criterion | Test |
+|---|---|
+| 1 | `the_sky_does_not_light_a_closed_room` |
+| 2 | `an_open_place_gets_the_whole_sky` |
+| 3 | `light_bounces_and_takes_the_colour_of_what_it_touches` |
+| 4 | `indirect_light_follows_the_lamps`, and `a_panel_that_begins_to_glow_lights_the_scene` in `changes.rs` |
+| 5 | `vibe-reference -- sponza-full`. Measured on 2026-12-04: 106.7% of the reference |
+| 6 | `vibe-benchmark -- sponza`, pass `indirect_light`. Measured on an Apple M5: 0.2 ms, including the time for measuring the pass on its own |
+| 7 | By inspection: compute shaders and storage buffers only. The tests run in CI on a software driver |
+
+## Notes
+
+Objects that move receive indirect light. They do not block or reflect it.
+
+The mean difference of the Sponza scene is still 16%. A lower limit is set when the next technique is compared.

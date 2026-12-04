@@ -1,9 +1,12 @@
 //! Shadow maps, contact shadows and shadow quality.
 
 use crate::common::*;
-use vibe_engine::math::Vec3;
-use vibe_engine::renderer::QualityTier;
+use bevy_ecs::prelude::{Entity, With};
+use vibe_engine::core::Transform;
+use vibe_engine::math::{Mat4, Vec3};
+use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{DirectionalLight, PointLight, RenderPipelineConfig, SpotLight};
+use vibe_engine::renderer::{Mesh, QualityTier};
 use vibe_engine::scene::SceneBuilderExt;
 
 fn config(shadows: bool) -> RenderPipelineConfig {
@@ -257,4 +260,103 @@ fn directional_shadows_turn_with_the_light_entity() {
     assert!(straight.luma(left) < straight.luma(front) - 0.05);
     let (left, front) = (turned.luma(left), turned.luma(front));
     assert!(front < left - 0.05, "left {left}, front {front}");
+}
+
+/// Places of all entities with a mesh that is higher than the floor.
+fn move_casters(renderer: &mut HeadlessRenderer, place: Vec3) {
+    let mut query = renderer
+        .world_mut()
+        .query_filtered::<&mut Transform, With<Mesh>>();
+    for mut transform in query.iter_mut(renderer.world_mut()) {
+        if transform.position.y > 1.0 {
+            transform.position = place;
+        }
+    }
+}
+
+// REQ-RND-018
+#[test]
+fn shadows_follow_objects_that_move_and_vanish() {
+    let scene = floating_cube(Vec3::new(-3.0, 0.0, 0.0), Vec3::new(0.0, 6.0, 14.0));
+    let (left, right) = (Vec3::new(-3.0, 0.0, 0.0), Vec3::new(3.0, 0.0, 0.0));
+    let open = require_gpu!(scene.shoot("shadow_move_off", &config(false), 1));
+    let dark = |shot: &Shot, place: Vec3| shot.luma(place) < open.luma(place) - 0.1;
+
+    let mut renderer = scene.renderer(&config(true)).expect("there is a GPU");
+    let shot = scene.shoot_with(&mut renderer, "shadow_move_start", 5);
+    assert!(
+        dark(&shot, left) && !dark(&shot, right),
+        "wrong at the start"
+    );
+
+    // The shadow moves with the object, and is the same when it stands still again.
+    move_casters(&mut renderer, right + Vec3::Y * 2.5);
+    for frames in [1, 1, 60] {
+        let shot = scene.shoot_with(&mut renderer, "shadow_moved", frames);
+        assert!(!dark(&shot, left), "the old shadow stays");
+        assert!(dark(&shot, right), "the object lost its shadow");
+    }
+    let world = renderer.world_mut();
+    let mut query = world.query_filtered::<(Entity, &Transform), With<Mesh>>();
+    let cube = query.iter(world).find(|(_, t)| t.position.y > 1.0);
+    let cube = cube.expect("the cube is there").0;
+    world.despawn(cube);
+    let shot = scene.shoot_with(&mut renderer, "shadow_gone", 1);
+    assert!(!dark(&shot, right), "the shadow outlives its object");
+}
+
+// REQ-RND-018
+#[test]
+fn shadows_are_right_after_the_camera_has_moved() {
+    // Far enough to need new shadow maps, and in steps that keep some of them.
+    let place = Vec3::new(0.0, 0.0, -20.0);
+    let start = floating_cube(place, Vec3::new(0.0, 6.0, 25.0));
+    let mut near = floating_cube(place, Vec3::new(0.0, 6.0, -6.0));
+    near.target = place;
+    let mut renderer = require_gpu!(start.renderer(&config(true)));
+    renderer.run(2).expect("frames should render");
+    let view = Mat4::look_at_rh(near.eye, near.target, Vec3::Y).inverse();
+    let (_, rotation, _) = view.to_scale_rotation_translation();
+    for step in 1..=10 {
+        let eye = start.eye.lerp(near.eye, step as f32 / 10.0);
+        renderer.move_camera(eye, rotation);
+        renderer.run(1).expect("a frame should render");
+    }
+    let shot = near.shoot_with(&mut renderer, "shadow_camera_moved", 1);
+    let (shadow, open) = (shot.luma(place), shot.luma(place + Vec3::X * 4.0));
+    assert!(shadow < open - 0.1, "shadow {shadow}, open ground {open}");
+}
+
+#[test]
+fn holes_of_a_material_let_light_through() {
+    let texture = split_texture("split_shadow", [255, 255, 255, 255], [255, 255, 255, 0]);
+    let material = matte(1.0, 1.0, 1.0)
+        .with_base_color_texture(texture)
+        .with_alpha_cutoff(0.5);
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 6.0, 12.0), Vec3::ZERO);
+    let down = Vec3::new(0.001, -1.0, 0.0).normalize();
+    scene.sun(
+        DirectionalLight::new(down, Vec3::ONE)
+            .with_intensity(2.0)
+            .with_shadows(true),
+    );
+    let _ = scene
+        .doc
+        .spawn_plane()
+        .position(0.0, 2.0, 0.0)
+        .scale(6.0, 1.0, 2.0)
+        .material(material)
+        .build();
+    let shot = require_gpu!(scene.shoot("shadow_holes", &config(true), 1));
+    let open = shot.luma(Vec3::new(0.0, 0.0, 3.0));
+    let sides = [-1.5, 1.5].map(|x| shot.luma(Vec3::new(x, 0.0, 0.0)));
+    let (solid, hole) = (sides[0].min(sides[1]), sides[0].max(sides[1]));
+    assert!(
+        solid < open - 0.1,
+        "the solid half has no shadow: {sides:?}, {open}"
+    );
+    assert!(
+        (hole - open).abs() < 0.05,
+        "the hole has a shadow: {sides:?}, {open}"
+    );
 }

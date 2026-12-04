@@ -3,7 +3,7 @@
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::settings::DebugVisualization;
-use vibe_engine::renderer::RenderPipelineConfig;
+use vibe_engine::renderer::{QualityTier, RenderPipelineConfig};
 
 fn view(scene: &TestScene, mode: DebugVisualization) -> Option<Shot> {
     let mut config = RenderPipelineConfig::default();
@@ -55,7 +55,12 @@ fn cascade_view_shows_the_nearest_cascade_at_the_bottom() {
 fn shadow_map_view_shows_the_casters() {
     let mut scene = TestScene::with_floor(Vec3::new(0.0, 2.0, 6.0), Vec3::ZERO);
     scene.sun(sun_light().with_shadows(true));
-    let shot = require_gpu!(view(&scene, DebugVisualization::ShadowAtlas));
+    let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
+    config.debug.mode = Some(DebugVisualization::ShadowAtlas);
+    // Two cascades.
+    config.quality.shadows = QualityTier::Medium;
+    let shot = require_gpu!(scene.shoot("shadow_atlas", &config, 1));
     // The first cascade is the top left quarter, and the fourth is unused.
     let first = shot.color_at(WIDTH / 4, HEIGHT / 4);
     let unused = shot.color_at(WIDTH * 3 / 4, HEIGHT * 3 / 4);

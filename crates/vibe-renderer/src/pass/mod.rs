@@ -55,8 +55,10 @@ mod aa_pass;
 mod bloom_pass;
 mod depth_debug_pass;
 mod depth_prepass;
+mod exposure_pass;
 mod gbuffer_pass;
 mod hiz_debug_pass;
+mod indirect_light_pass;
 mod local_shadow_pass;
 mod motion_vectors_pass;
 mod opaque_pass;
@@ -66,19 +68,22 @@ mod shadow_pass;
 mod skybox_pass;
 mod ssao_pass;
 mod ssr_pass;
+mod temporal_pass;
 mod tonemap_pass;
 mod transparent_pass;
 
 // Re-export the Node trait and related types
-pub use node::{resources, DrawCall, Node, NodeContext, NodeError, NodeId, PassResources};
+pub use node::{resources, LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
 
 // Re-export pass implementations
 pub use aa_pass::{AAMode, AAPass};
 pub use bloom_pass::BloomPass;
 pub use depth_debug_pass::DepthDebugPass;
 pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};
+pub use exposure_pass::ExposurePass;
 pub use gbuffer_pass::{GBufferPass, GBUFFER_DEPTH_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
 pub use hiz_debug_pass::HizDebugPass;
+pub use indirect_light_pass::IndirectLightPass;
 pub use local_shadow_pass::LocalShadowPass;
 pub use motion_vectors_pass::{MotionVectorsPass, MotionVectorsUniform, MOTION_VECTORS_FORMAT};
 pub use opaque_pass::{OpaquePass, HDR_FORMAT};
@@ -88,5 +93,6 @@ pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;
 pub use ssao_pass::SsaoPass;
 pub use ssr_pass::SsrPass;
+pub use temporal_pass::TemporalPass;
 pub use tonemap_pass::TonemapPass;
 pub use transparent_pass::TransparentPass;

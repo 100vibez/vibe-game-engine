@@ -1,0 +1,362 @@
+//! The probes on the GPU, and the passes that measure them.
+
+use crate::pass::LightBuffers;
+use std::sync::Arc;
+
+use wgpu::util::DeviceExt;
+use wgpu::{
+    BindGroup, BindGroupLayout, Buffer, CommandEncoder, ComputePipeline, Device, Queue, Sampler,
+    TextureView,
+};
+
+use crate::shader;
+
+use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
+use super::Bvh;
+
+const TRACE: &str = concat!(
+    include_str!("../shaders/probe_trace.wgsl"),
+    include_str!("../shaders/probes.wgsl"),
+    include_str!("../shaders/probe_common.wgsl")
+);
+const UPDATE: &str = concat!(
+    include_str!("../shaders/probe_update.wgsl"),
+    include_str!("../shaders/probe_common.wgsl")
+);
+
+/// Probes next to each other in the pictures. The shader has the same number.
+const COLUMNS: u32 = 64;
+const LIGHT_PIXELS: u32 = 8;
+const DEPTH_PIXELS: u32 = 16;
+/// Size of a `ProbeState` of the shader.
+const STATE_SIZE: u64 = 32;
+
+/// What surfaces read. It is the same from frame to frame.
+#[derive(Clone)]
+pub struct ProbeResources {
+    pub grid: Arc<Buffer>,
+    pub states: Arc<Buffer>,
+    pub light: Arc<TextureView>,
+    pub depth: Arc<TextureView>,
+}
+
+impl ProbeResources {
+    /// No probes, for pictures without indirect light.
+    #[must_use]
+    pub fn none(device: &Device) -> Self {
+        let grid = ProbeGridUniform {
+            enabled: 0,
+            count: [1; 3],
+            ..bytemuck::Zeroable::zeroed()
+        };
+        Self::new(device, 1, &grid)
+    }
+
+    fn new(device: &Device, probes: u32, grid: &ProbeGridUniform) -> Self {
+        let picture = |label, pixels: u32| {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: COLUMNS * pixels,
+                    height: probes.div_ceil(COLUMNS) * pixels,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+                view_formats: &[],
+            });
+            Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()))
+        };
+        let grid = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Probe Grid"),
+            contents: bytemuck::bytes_of(grid),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        Self {
+            grid: Arc::new(grid),
+            states: Arc::new(storage(device, "Probe States", probes, STATE_SIZE)),
+            light: picture("Probe Light", LIGHT_PIXELS),
+            depth: picture("Probe Depth", DEPTH_PIXELS),
+        }
+    }
+}
+
+/// Where the light of a frame comes from.
+pub struct LightSources<'a> {
+    pub light: &'a LightBuffers,
+    /// Cube map.
+    pub sky: &'a TextureView,
+    pub sky_sampler: &'a Sampler,
+}
+
+/// Measures the light at the probes of a grid.
+pub struct Probes {
+    resources: ProbeResources,
+    sampler: Sampler,
+    rays: Buffer,
+    trace: ComputePipeline,
+    read_group: BindGroup,
+    sources_layout: BindGroupLayout,
+    update_light: ComputePipeline,
+    update_depth: ComputePipeline,
+    update_state: ComputePipeline,
+    update_group: BindGroup,
+    /// Boxes and triangles of the scene.
+    scene: Option<(Buffer, Buffer)>,
+}
+
+impl Probes {
+    /// Creates the probes and their pipelines.
+    #[must_use]
+    pub fn new(device: &Device) -> Self {
+        let empty = bytemuck::Zeroable::zeroed();
+        let resources = ProbeResources::new(device, MAX_PROBES, &empty);
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Probe Sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let rays = storage(device, "Probe Rays", PROBES_PER_FRAME * RAYS_PER_PROBE, 16);
+
+        let trace_module = shader::create_shader_module(device, TRACE, "Probe Trace");
+        let trace = compute(device, &trace_module, "main");
+        let update_module = shader::create_shader_module(device, UPDATE, "Probe Update");
+        let update_layout = update_layout(device);
+        let update = |entry| compute_with(device, &update_module, entry, Some(&update_layout));
+        Self {
+            read_group: create_read_group(device, &trace, &resources, &sampler),
+            sources_layout: trace.get_bind_group_layout(1),
+            update_group: create_update_group(device, &update_layout, &resources, &rays),
+            trace,
+            update_light: update("update_light"),
+            update_depth: update("update_depth"),
+            update_state: update("update_state"),
+            resources,
+            sampler,
+            rays,
+            scene: None,
+        }
+    }
+
+    #[must_use]
+    pub fn resources(&self) -> &ProbeResources {
+        &self.resources
+    }
+
+    #[must_use]
+    pub fn sampler(&self) -> &Sampler {
+        &self.sampler
+    }
+
+    /// Replaces the scene that the rays go through.
+    pub fn set_scene(&mut self, device: &Device, bvh: &Bvh) {
+        if bvh.triangles.is_empty() {
+            self.scene = None;
+            return;
+        }
+        let create = |label, contents| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage: wgpu::BufferUsages::STORAGE,
+            })
+        };
+        self.scene = Some((
+            create("Trace Boxes", bytemuck::cast_slice(&bvh.nodes)),
+            create("Trace Triangles", bytemuck::cast_slice(&bvh.triangles)),
+        ));
+    }
+
+    /// Switches the probes off for surfaces.
+    pub fn disable(&self, queue: &Queue) {
+        let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
+        queue.write_buffer(&self.resources.grid, 0, bytemuck::bytes_of(&empty));
+    }
+
+    /// Measures the probes that a frame is for.
+    pub fn measure(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        frame: &ProbeGridUniform,
+        sources: &LightSources<'_>,
+    ) {
+        queue.write_buffer(&self.resources.grid, 0, bytemuck::bytes_of(frame));
+        let Some((boxes, triangles)) = &self.scene else {
+            return;
+        };
+        if frame.update_count == 0 {
+            return;
+        }
+        let resources = [
+            boxes.as_entire_binding(),
+            triangles.as_entire_binding(),
+            self.rays.as_entire_binding(),
+            sources.light.lighting.as_entire_binding(),
+            wgpu::BindingResource::TextureView(sources.sky),
+            wgpu::BindingResource::Sampler(sources.sky_sampler),
+            sources.light.lamps.as_entire_binding(),
+        ];
+        let sources_group = group(device, &self.sources_layout, resources);
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("Indirect Light"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&self.trace);
+        pass.set_bind_group(0, &self.read_group, &[]);
+        pass.set_bind_group(1, &sources_group, &[]);
+        pass.dispatch_workgroups((frame.update_count * frame.rays).div_ceil(64), 1, 1);
+
+        pass.set_bind_group(0, &self.update_group, &[]);
+        for (pipeline, groups) in [
+            (&self.update_light, frame.update_count),
+            (&self.update_depth, frame.update_count),
+            (&self.update_state, frame.update_count.div_ceil(64)),
+        ] {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(groups, 1, 1);
+        }
+    }
+}
+
+fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: u64::from(count) * size,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
+    })
+}
+
+fn compute(device: &Device, module: &wgpu::ShaderModule, entry: &str) -> ComputePipeline {
+    compute_with(device, module, entry, None)
+}
+
+/// Creates a pipeline. Without a layout, it follows from what the shader uses.
+fn compute_with(
+    device: &Device,
+    module: &wgpu::ShaderModule,
+    entry: &str,
+    layout: Option<&BindGroupLayout>,
+) -> ComputePipeline {
+    let layout = layout.map(|layout| {
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(entry),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        })
+    });
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some(entry),
+        layout: layout.as_ref(),
+        module,
+        entry_point: Some(entry),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    })
+}
+
+/// Creates a bind group whose bindings are numbered in the order of the resources.
+fn group<const N: usize>(
+    device: &Device,
+    layout: &BindGroupLayout,
+    resources: [wgpu::BindingResource<'_>; N],
+) -> BindGroup {
+    let entries: Vec<_> = (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Probes"),
+        layout,
+        entries: &entries,
+    })
+}
+
+fn create_read_group(
+    device: &Device,
+    trace: &ComputePipeline,
+    resources: &ProbeResources,
+    sampler: &Sampler,
+) -> BindGroup {
+    let bindings = [
+        resources.grid.as_entire_binding(),
+        resources.states.as_entire_binding(),
+        wgpu::BindingResource::TextureView(&resources.light),
+        wgpu::BindingResource::TextureView(&resources.depth),
+        wgpu::BindingResource::Sampler(sampler),
+    ];
+    group(device, &trace.get_bind_group_layout(0), bindings)
+}
+
+/// The layout of the three passes that add the rays to the probes. They share a group.
+fn update_layout(device: &Device) -> BindGroupLayout {
+    let buffer = |ty| wgpu::BindingType::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let writable = || buffer(wgpu::BufferBindingType::Storage { read_only: false });
+    let picture = || wgpu::BindingType::StorageTexture {
+        access: wgpu::StorageTextureAccess::WriteOnly,
+        format: wgpu::TextureFormat::Rgba16Float,
+        view_dimension: wgpu::TextureViewDimension::D2,
+    };
+    let types = [
+        buffer(wgpu::BufferBindingType::Uniform),
+        writable(),
+        buffer(wgpu::BufferBindingType::Storage { read_only: true }),
+        writable(),
+        writable(),
+        picture(),
+        picture(),
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(types)
+        .map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty,
+            count: None,
+        })
+        .collect();
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Probe Update Layout"),
+        entries: &entries,
+    })
+}
+
+fn create_update_group(
+    device: &Device,
+    layout: &BindGroupLayout,
+    resources: &ProbeResources,
+    rays: &Buffer,
+) -> BindGroup {
+    let light = storage(
+        device,
+        "Probe Light Memory",
+        MAX_PROBES * LIGHT_PIXELS.pow(2),
+        16,
+    );
+    let depth = storage(
+        device,
+        "Probe Depth Memory",
+        MAX_PROBES * DEPTH_PIXELS.pow(2),
+        8,
+    );
+    let bindings = [
+        resources.grid.as_entire_binding(),
+        resources.states.as_entire_binding(),
+        rays.as_entire_binding(),
+        light.as_entire_binding(),
+        depth.as_entire_binding(),
+        wgpu::BindingResource::TextureView(&resources.light),
+        wgpu::BindingResource::TextureView(&resources.depth),
+    ];
+    group(device, layout, bindings)
+}

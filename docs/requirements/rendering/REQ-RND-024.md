@@ -1,0 +1,40 @@
+# REQ-RND-024: A scene can have a thousand lamps
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-024 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Finding #43, `devlog/research/engine-review-2026-12-02.md`; step 7 of the Renderer Design |
+| Crates | `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+A scene SHALL be able to have at least 1,000 point and spot lights, and the cost of a pixel SHALL depend on the lamps near it and not on all lamps of the scene.
+
+## Rationale
+
+A scene could have 64 point lights and 32 spot lights. More were ignored without a message. Every pixel calculated the distance to every lamp, so 64 lamps cost 1.5 ms at 1920×1080 on an Apple M5 also where none of them was near.
+
+## Acceptance criteria
+
+1. Each of 1,024 lamps lights its place.
+2. A place never misses a lamp that reaches it, for perspective and orthographic cameras.
+3. Solid and transparent objects use the same lists.
+4. 1,024 lamps that reach 6 objects each cost at most 1 ms more than no lamps, at 1920×1080 on an Apple M5.
+5. Indirect light takes all lamps into account.
+
+## Verification
+
+| Criterion | Test |
+|---|---|
+| 1 | `each_of_a_thousand_lamps_lights_its_place` in `crates/vibe-engine/tests/render_features/lighting.rs` |
+| 2 | `every_place_finds_the_lamps_that_reach_it` in `crates/vibe-renderer/src/light_clusters.rs` |
+| 3 | By inspection: both use `calculate_lamps` in `shaders/pbr_forward.wgsl` |
+| 4 | `vibe-benchmark`: 137 FPS without lamps and 119 FPS with 1,024, which is 1.1 ms more. **Not met** |
+| 5 | `indirect_light_follows_the_lamps` for one lamp. With more than 64, each ray looks at 64 of them by chance, which is not tested |
+
+## Notes
+
+Only 24 shadow maps exist, so at most four point lights or 24 spot lights cast shadows.

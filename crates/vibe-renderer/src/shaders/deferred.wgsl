@@ -1,0 +1,54 @@
+// Lights all solid objects at once, from the pictures that the G-buffer pass has drawn.
+// Added to the end of pbr_forward.wgsl, whose light functions it uses.
+
+// Normals with and without the normal map, unfolded, in view space
+@group(2) @binding(2) var gbuffer_normals: texture_2d<f32>;
+// Roughness (x)
+@group(2) @binding(3) var gbuffer_reflectance: texture_2d<f32>;
+// Base colour (rgb) and metallic (a)
+@group(2) @binding(4) var gbuffer_base_color: texture_2d<f32>;
+// Light that the surface sends out (rgb), and occlusion of the material (a)
+@group(2) @binding(5) var gbuffer_emissive: texture_2d<f32>;
+@group(2) @binding(6) var gbuffer_depth: texture_depth_2d;
+
+@vertex
+fn vs_deferred(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let x = f32(i32(vertex_index & 1u) * 4 - 1);
+    let y = f32(i32(vertex_index >> 1u) * 4 - 1);
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+
+/// Turns a direction from view space into the world. The view only turns and moves.
+fn to_world(direction: vec3<f32>) -> vec3<f32> {
+    return normalize((vec4<f32>(direction, 0.0) * camera.view).xyz);
+}
+
+@fragment
+fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let pixel = vec2<i32>(position.xy);
+    let depth = textureLoad(gbuffer_depth, pixel, 0);
+    if depth >= 1.0 {
+        // The sky is there already.
+        discard;
+    }
+    let uv = position.xy / vec2<f32>(textureDimensions(gbuffer_depth));
+    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let world = camera.inverse_view_proj * clip;
+    let normals = textureLoad(gbuffer_normals, pixel, 0);
+    let base_color = textureLoad(gbuffer_base_color, pixel, 0);
+    let emissive = textureLoad(gbuffer_emissive, pixel, 0);
+
+    var surface: Surface;
+    surface.position = world.xyz / world.w;
+    surface.viewer = normalize(camera.camera_position.xyz - surface.position);
+    surface.normal = to_world(oct_decode(normals.xy));
+    surface.flat_normal = to_world(oct_decode(normals.zw));
+    surface.albedo = base_color.rgb;
+    surface.metallic = base_color.a;
+    surface.roughness = textureLoad(gbuffer_reflectance, pixel, 0).r;
+    surface.emissive = emissive.rgb;
+    surface.occlusion = emissive.a;
+    surface.pixel = pixel;
+    let light = light_of(surface);
+    return vec4<f32>(light, mirrored_light);
+}

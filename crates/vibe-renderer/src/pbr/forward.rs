@@ -3,17 +3,23 @@
 //! This module implements physically-based rendering using a traditional forward
 //! rendering approach with per-object uniform buffers.
 
+use crate::pass::LightBuffers;
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
-    PrimitiveState, RenderPipeline, Sampler, TextureFormat, TextureView, VertexState,
+    PrimitiveState, RenderPipeline, Sampler, TextureFormat, VertexState,
 };
 
+use crate::objects::create_objects_layout;
 use crate::{shader, vertex::Vertex};
 
-use super::bindings;
+use super::bindings::{self, ShadowInputs};
 
 /// Embedded PBR forward shader source.
-pub const PBR_FORWARD_SHADER: &str = include_str!("../shaders/pbr_forward.wgsl");
+pub const PBR_FORWARD_SHADER: &str = concat!(
+    include_str!("../shaders/pbr_forward.wgsl"),
+    include_str!("../shaders/probes.wgsl"),
+    include_str!("../shaders/probe_common.wgsl")
+);
 
 /// PBR forward rendering pipeline.
 ///
@@ -57,11 +63,12 @@ pub const PBR_FORWARD_SHADER: &str = include_str!("../shaders/pbr_forward.wgsl")
 pub struct PbrPipeline {
     /// The compiled render pipeline.
     pub pipeline: RenderPipeline,
+    source: PipelineSource,
     /// Bind group layout for camera uniform (group 0).
     pub camera_bind_group_layout: BindGroupLayout,
     /// Bind group layout for lighting uniform (group 1).
     pub lighting_bind_group_layout: BindGroupLayout,
-    /// Bind group layout for model uniform (group 2).
+    /// Bind group layout for the table of objects (group 2).
     pub model_bind_group_layout: BindGroupLayout,
     /// Bind group layout for shadow data (group 3).
     pub shadow_bind_group_layout: BindGroupLayout,
@@ -73,7 +80,76 @@ pub struct PbrPipeline {
     pub fog_bind_group_layout: BindGroupLayout,
 }
 
+/// What all variants of the pipeline have in common.
+struct PipelineSource {
+    layout: wgpu::PipelineLayout,
+    shader: wgpu::ShaderModule,
+    color_format: TextureFormat,
+    depth_format: Option<TextureFormat>,
+}
+
+impl PipelineSource {
+    fn create(&self, device: &Device, writes_depth: bool, double_sided: bool) -> RenderPipeline {
+        let depth_stencil = self.depth_format.map(|format| wgpu::DepthStencilState {
+            format,
+            depth_write_enabled: Some(writes_depth),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        });
+
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("PBR Render Pipeline"),
+            layout: Some(&self.layout),
+            vertex: VertexState {
+                module: &self.shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(Vertex::desc())],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(FragmentState {
+                module: &self.shader,
+                entry_point: Some("fs_solid"),
+                targets: &[Some(ColorTargetState {
+                    format: self.color_format,
+                    blend: Some(wgpu::BlendState::REPLACE),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: (!double_sided).then_some(wgpu::Face::Back),
+                polygon_mode: wgpu::PolygonMode::Fill,
+                unclipped_depth: false,
+                conservative: false,
+            },
+            depth_stencil,
+            multisample: MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+}
+
 impl PbrPipeline {
+    /// Creates another variant of the pipeline, for the same bind groups.
+    #[must_use]
+    pub fn variant(
+        &self,
+        device: &Device,
+        writes_depth: bool,
+        double_sided: bool,
+    ) -> RenderPipeline {
+        self.source.create(device, writes_depth, double_sided)
+    }
+
     /// Creates a new PBR render pipeline.
     ///
     /// # Arguments
@@ -107,8 +183,7 @@ impl PbrPipeline {
             bindings::create_camera_bind_group_layout(device, "PBR Camera Bind Group Layout");
         let lighting_bind_group_layout =
             bindings::create_lighting_bind_group_layout(device, "PBR Lighting Bind Group Layout");
-        let model_bind_group_layout =
-            bindings::create_model_bind_group_layout(device, "PBR Model Bind Group Layout");
+        let model_bind_group_layout = create_objects_layout(device);
         let shadow_bind_group_layout =
             bindings::create_shadow_bind_group_layout(device, "PBR Shadow Bind Group Layout");
         let material_texture_bind_group_layout =
@@ -139,56 +214,17 @@ impl PbrPipeline {
         let shader_module =
             shader::create_shader_module(device, PBR_FORWARD_SHADER, "PBR Forward Shader");
 
-        // Configure depth stencil state if depth format is provided
-        let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {
-            format,
-            depth_write_enabled: Some(depth_write_enabled),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        });
-
-        // Create the render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("PBR Render Pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(ColorTargetState {
-                    format: surface_format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                polygon_mode: wgpu::PolygonMode::Fill,
-                unclipped_depth: false,
-                conservative: false,
-            },
-            depth_stencil,
-            multisample: MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let source = PipelineSource {
+            layout: pipeline_layout,
+            shader: shader_module,
+            color_format: surface_format,
+            depth_format,
+        };
+        let pipeline = source.create(device, depth_write_enabled, false);
 
         Self {
             pipeline,
+            source,
             camera_bind_group_layout,
             lighting_bind_group_layout,
             model_bind_group_layout,
@@ -230,119 +266,26 @@ impl PbrPipeline {
         )
     }
 
-    /// Creates a lighting bind group for the given buffer.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `buffer` - Buffer containing `LightingUniform` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 1 during rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let lighting_uniform = LightingUniform::new();
-    /// let lighting_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    ///     label: Some("Lighting Buffer"),
-    ///     contents: bytemuck::cast_slice(&[lighting_uniform]),
-    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    /// });
-    /// let lighting_bind_group = pipeline.create_lighting_bind_group(&device, &lighting_buffer);
-    /// ```
-    pub fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
+    /// Creates the bind group for the light of the scene, for group 1.
+    pub fn create_lighting_bind_group(&self, device: &Device, light: &LightBuffers) -> BindGroup {
         bindings::create_lighting_bind_group(
             device,
             &self.lighting_bind_group_layout,
-            buffer,
+            light,
             "PBR Lighting Bind Group",
         )
     }
 
-    /// Creates a model bind group for the given buffer.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `buffer` - Buffer containing `ModelUniformPbr` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 2 during rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let model_uniform = ModelUniformPbr::from_components(
-    ///     transform,
-    ///     base_color,
-    ///     metallic,
-    ///     roughness,
-    ///     emissive_color,
-    ///     emissive_strength,
-    /// );
-    /// let model_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    ///     label: Some("Model Buffer"),
-    ///     contents: bytemuck::cast_slice(&[model_uniform]),
-    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    /// });
-    /// let model_bind_group = pipeline.create_model_bind_group(&device, &model_buffer);
-    /// ```
-    pub fn create_model_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
-        bindings::create_model_bind_group(
-            device,
-            &self.model_bind_group_layout,
-            buffer,
-            "PBR Model Bind Group",
-        )
-    }
-
-    /// Creates a shadow bind group for shadow mapping, contact shadows, and CSM.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `shadow_texture_view` - View of the legacy shadow map depth texture
-    /// * `shadow_sampler` - Comparison sampler for PCF shadow sampling
-    /// * `shadow_data_buffer` - Buffer containing `ShadowDataUniform` data
-    /// * `contact_shadow_buffer` - Buffer containing `ContactShadowUniform` data
-    /// * `depth_texture_view` - View of the scene depth texture for contact shadow ray marching
-    /// * `depth_sampler` - Filtering sampler for depth texture sampling
-    /// * `csm_atlas_view` - View of the CSM atlas depth texture (4 cascades in 2x2 layout)
-    /// * `csm_sampler` - Comparison sampler for CSM shadow sampling
-    /// * `csm_uniform_buffer` - Buffer containing `CsmUniform` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 3 during rendering.
-    #[allow(clippy::too_many_arguments)]
+    /// Creates a shadow bind group, for group 3.
     pub fn create_shadow_bind_group(
         &self,
         device: &Device,
-        shadow_texture_view: &TextureView,
-        shadow_sampler: &Sampler,
-        shadow_data_buffer: &Buffer,
-        contact_shadow_buffer: &Buffer,
-        depth_texture_view: &TextureView,
-        depth_sampler: &Sampler,
-        csm_atlas_view: &TextureView,
-        csm_sampler: &Sampler,
-        csm_uniform_buffer: &Buffer,
+        inputs: &ShadowInputs<'_>,
     ) -> BindGroup {
         bindings::create_shadow_bind_group(
             device,
             &self.shadow_bind_group_layout,
-            shadow_texture_view,
-            shadow_sampler,
-            shadow_data_buffer,
-            contact_shadow_buffer,
-            depth_texture_view,
-            depth_sampler,
-            csm_atlas_view,
-            csm_sampler,
-            csm_uniform_buffer,
+            inputs,
             "PBR Shadow Bind Group",
         )
     }
@@ -395,61 +338,6 @@ impl PbrPipeline {
         bindings::create_ibl_bind_group_layout(device)
     }
 
-    /// Creates an IBL bind group containing the BRDF LUT, irradiance map, and
-    /// pre-filtered environment map.
-    ///
-    /// This bind group can be used with a pipeline that includes the IBL bind
-    /// group layout for full image-based lighting support with both diffuse
-    /// and specular IBL.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `layout` - The IBL bind group layout (from `create_ibl_bind_group_layout`)
-    /// * `brdf_lut` - The BRDF Look-Up Table
-    /// * `irradiance_map` - The pre-convolved irradiance map for diffuse IBL
-    /// * `prefilter_map` - The pre-filtered environment map for specular IBL
-    ///
-    /// # Returns
-    ///
-    /// A bind group for IBL textures.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::{BrdfLut, IrradianceMap, PrefilterMap, PbrPipeline};
-    ///
-    /// // Generate BRDF LUT
-    /// let brdf_lut = BrdfLut::generate(&device, &queue);
-    ///
-    /// // Generate irradiance map for diffuse IBL
-    /// let irradiance_map = IrradianceMap::generate(&device, &queue, &source_cubemap);
-    ///
-    /// // Generate pre-filtered environment map for specular IBL
-    /// let prefilter_map = PrefilterMap::generate(&device, &queue, &source_cubemap);
-    ///
-    /// // Create IBL bind group layout
-    /// let ibl_layout = PbrPipeline::create_ibl_bind_group_layout(&device);
-    ///
-    /// // Create the bind group
-    /// let ibl_bind_group = PbrPipeline::create_ibl_bind_group(
-    ///     &device,
-    ///     &ibl_layout,
-    ///     &brdf_lut,
-    ///     &irradiance_map,
-    ///     &prefilter_map,
-    /// );
-    /// ```
-    pub fn create_ibl_bind_group(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        brdf_lut: &crate::brdf_lut::BrdfLut,
-        irradiance_map: &crate::irradiance::IrradianceMap,
-        prefilter_map: &crate::prefilter::PrefilterMap,
-    ) -> wgpu::BindGroup {
-        bindings::create_ibl_bind_group(device, layout, brdf_lut, irradiance_map, prefilter_map)
-    }
-
     /// Creates a fog bind group for atmospheric fog effects.
     ///
     /// # Arguments
@@ -487,31 +375,5 @@ impl PbrPipeline {
             effects,
             "PBR Fog Bind Group",
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_pbr_shader_embedded() {
-        // Verify the shader source is properly embedded
-        assert!(!PBR_FORWARD_SHADER.is_empty());
-        assert!(PBR_FORWARD_SHADER.contains("vs_main"));
-        assert!(PBR_FORWARD_SHADER.contains("fs_main"));
-        assert!(PBR_FORWARD_SHADER.contains("CameraUniform"));
-        assert!(PBR_FORWARD_SHADER.contains("LightingUniform"));
-        assert!(PBR_FORWARD_SHADER.contains("ModelUniform"));
-        // Verify shadow-related content
-        assert!(PBR_FORWARD_SHADER.contains("ShadowData"));
-        assert!(PBR_FORWARD_SHADER.contains("shadow_texture"));
-        assert!(PBR_FORWARD_SHADER.contains("shadow_sampler"));
-        assert!(PBR_FORWARD_SHADER.contains("sample_shadow_pcf"));
-        // Verify BRDF LUT / IBL related content
-        assert!(PBR_FORWARD_SHADER.contains("BRDF LUT Sampling"));
-        assert!(PBR_FORWARD_SHADER.contains("fresnel_schlick_roughness"));
-        assert!(PBR_FORWARD_SHADER.contains("sample_brdf_lut"));
-        assert!(PBR_FORWARD_SHADER.contains("compute_ibl_specular"));
     }
 }

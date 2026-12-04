@@ -1,111 +1,87 @@
-//! Skybox Pass for rendering the sky/environment background.
-//!
-//! The `SkyboxPass` renders the skybox using either a procedural sky or a
-//! cube map texture. It renders before opaque geometry (but after depth prepass
-//! if enabled) and writes to the HDR color buffer.
-//!
-//! # Features
-//!
-//! - **Procedural Sky**: Simple gradient-based sky when no texture is provided
-//! - **Cube Map Sky**: Traditional 6-face cube map for HDR environments
-//! - **HDR Output**: Full HDR rendering for physically-based skies
-//!
-//! # Usage
-//!
-//! ```ignore
-//! use vibe_renderer::pass::SkyboxPass;
-//!
-//! let skybox_pass = SkyboxPass::new(
-//!     &device,
-//!     &queue,
-//!     surface_format,
-//!     wgpu::TextureFormat::Depth32Float,
-//! );
-//! manager.add_pass(skybox_pass);
-//! ```
+//! Draws the sky behind everything.
 
-use wgpu::{
-    BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TextureFormat,
-};
+use wgpu::{BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureViewDimension};
 
-use crate::settings::RenderSettings;
-use crate::skybox::{create_default_cube_map, CubeMapTexture, SkyboxPipeline};
+use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
-/// Skybox pass for rendering the sky/environment.
-///
-/// This pass renders the skybox to the HDR color buffer. It should execute
-/// after shadows and depth prepass, but before opaque geometry.
-///
-/// # Outputs
-///
-/// - Writes to `hdr_color` render target
+/// Clears the HDR image and draws the sky where no object is.
 pub struct SkyboxPass {
-    /// Whether the skybox is enabled.
-    enabled: bool,
-    /// The skybox pipeline.
-    pipeline: Option<SkyboxPipeline>,
-    /// Surface format (needed for pipeline creation).
-    surface_format: TextureFormat,
-    /// Current intensity multiplier.
-    intensity: f32,
-    /// Default cube map texture for procedural sky (shader still needs a valid texture bound).
-    default_cube_map: Option<CubeMapTexture>,
-    /// Pre-created texture bind group using the default cube map.
-    default_texture_bind_group: Option<BindGroup>,
+    pipeline: RenderPipeline,
+    layout: BindGroupLayout,
 }
 
 impl SkyboxPass {
-    /// Creates a new skybox pass.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue (needed to initialize default cube map)
-    /// * `surface_format` - The surface texture format
-    pub fn new(
-        device: &Device,
-        queue: &Queue,
-        surface_format: TextureFormat,
-        depth_format: TextureFormat,
-    ) -> Self {
-        let pipeline = SkyboxPipeline::new(device, surface_format, Some(depth_format));
-
-        // Create a default 1x1 cube map for procedural sky rendering.
-        // The shader needs a valid texture bound even when using procedural sky.
-        let default_cube_map = create_default_cube_map(device, queue);
-
-        // Create the texture bind group using the default cube map.
-        let default_texture_bind_group =
-            pipeline.create_texture_bind_group(device, &default_cube_map);
-
-        Self {
-            enabled: true,
-            pipeline: Some(pipeline),
-            surface_format,
-            intensity: 1.0,
-            default_cube_map: Some(default_cube_map),
-            default_texture_bind_group: Some(default_texture_bind_group),
-        }
-    }
-
-    /// Sets whether the skybox is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    /// Sets the intensity multiplier.
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
-    }
-
-    /// Returns the current intensity.
+    /// Creates the pass for an image and a depth buffer.
     #[must_use]
-    pub fn intensity(&self) -> f32 {
-        self.intensity
+    pub fn new(device: &Device, format: TextureFormat, depth_format: TextureFormat) -> Self {
+        let layout = create_layout(device);
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Skybox"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let source = include_str!("../shaders/skybox.wgsl");
+        let module = shader::create_shader_module(device, source, "Skybox");
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Skybox"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                targets: &[Some(format.into())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: depth_format,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self { pipeline, layout }
     }
+}
+
+fn create_layout(device: &Device) -> BindGroupLayout {
+    let types = [
+        wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: TextureViewDimension::Cube,
+            multisampled: false,
+        },
+        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(types)
+        .map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty,
+            count: None,
+        })
+        .collect();
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Skybox"),
+        entries: &entries,
+    })
 }
 
 impl Node for SkyboxPass {
@@ -114,90 +90,62 @@ impl Node for SkyboxPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, res: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
+        let missing = |name: &str| NodeError::MissingResource(name.into());
+        let hdr = res.hdr_view.as_ref().ok_or_else(|| missing("hdr_view"))?;
+        let depth = res.depth_view.as_ref();
+        let depth = depth.ok_or_else(|| missing("depth_view"))?;
+        let camera = res.get_buffer(resources::SKYBOX);
+        let camera = camera.ok_or_else(|| missing(resources::SKYBOX))?;
+        let sky = res.sky_view.as_ref().ok_or_else(|| missing("sky_view"))?;
+        let sampler = res.ibl_prefilter_sampler.as_ref();
+        let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
 
-        let pipeline = self
-            .pipeline
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("skybox_pipeline".into()))?;
-
-        let texture_bind_group = self
-            .default_texture_bind_group
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("skybox_texture_bind_group".into()))?;
-
-        // Get required resources
-        let hdr_view = res
-            .hdr_view
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
-
-        let depth_view = res
-            .depth_view
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
-
-        // Get skybox uniform buffer from resources
-        let skybox_buffer = res
-            .get_buffer(resources::SKYBOX)
-            .ok_or_else(|| NodeError::MissingResource("skybox_buffer".into()))?;
-
-        // Create uniform bind group for this frame
-        let uniform_bind_group =
-            pipeline.create_uniform_bind_group(ctx.device, skybox_buffer.as_ref());
-
-        // Begin render pass
-        {
-            let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
-                label: Some("Skybox Pass"),
-                color_attachments: &[Some(RenderPassColorAttachment {
-                    view: hdr_view,
-                    resolve_target: None,
-                    ops: Operations {
-                        // Clear to dark sky color - skybox is first pass to write HDR
-                        load: LoadOp::Clear(wgpu::Color {
-                            r: 0.05,
-                            g: 0.05,
-                            b: 0.1,
-                            a: 1.0,
-                        }),
-                        store: StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view: depth_view,
-                    depth_ops: Some(Operations {
-                        load: LoadOp::Load,
-                        store: StoreOp::Store,
-                    }),
-                    stencil_ops: None,
+        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Skybox"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(sky),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Skybox"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: hdr,
+                resolve_target: None,
+                // The first pass that writes to the image.
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
                 }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-
-            // Set the pipeline and bind groups
-            pass.set_pipeline(&pipeline.pipeline);
-            pass.set_bind_group(0, &uniform_bind_group, &[]);
-            pass.set_bind_group(1, texture_bind_group, &[]);
-
-            // Draw fullscreen triangle (3 vertices, generated in vertex shader)
-            pass.draw(0..3, 0..1);
-        }
-
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.draw(0..3, 0..1);
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, _settings: &RenderSettings) {
-        // Skybox settings could be added to RenderSettings if needed
-    }
-
-    fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {
-        // Skybox doesn't need size-dependent resources
     }
 
     fn inputs(&self) -> Vec<&'static str> {
@@ -206,36 +154,5 @@ impl Node for SkyboxPass {
 
     fn outputs(&self) -> Vec<&'static str> {
         vec![resources::HDR_COLOR]
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-}
-
-impl std::fmt::Debug for SkyboxPass {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SkyboxPass")
-            .field("enabled", &self.enabled)
-            .field("intensity", &self.intensity)
-            .field("has_pipeline", &self.pipeline.is_some())
-            .field("has_default_cube_map", &self.default_cube_map.is_some())
-            .field(
-                "has_texture_bind_group",
-                &self.default_texture_bind_group.is_some(),
-            )
-            .finish()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::resources;
-
-    #[test]
-    fn test_skybox_pass_outputs() {
-        // Test that inputs/outputs are declared correctly
-        // Actual pipeline tests require a GPU device
-        assert_eq!(resources::HDR_COLOR, "hdr_color");
     }
 }

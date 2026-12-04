@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -43,7 +44,8 @@ def start(size, samples, bounces, sky):
     cycles.diffuse_bounces = bounces
     cycles.glossy_bounces = bounces
     cycles.transparent_max_bounces = 64
-    # Each pixel is the average of its area, as in the engine's picture.
+    # Each pixel is the average of its area. A filter that looks only at the
+    # middle of a pixel is not possible: the narrow ones give 6% too little light.
     cycles.pixel_filter_type = "BOX"
 
     world = bpy.data.worlds.new("Sky")
@@ -175,14 +177,58 @@ def add_object(description):
     add("Object", mesh)
 
 
+def show_occlusion(radius):
+    """Makes every surface show which part of its surroundings is free."""
+    for material in bpy.data.materials:
+        if not material.use_nodes:
+            continue
+        tree = material.node_tree
+        surface = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+        occlusion = tree.nodes.new("ShaderNodeAmbientOcclusion")
+        occlusion.samples = 8
+        occlusion.inputs["Distance"].default_value = radius
+        # The engine looks along the normals of the normal map, too.
+        for link in surface.inputs["Normal"].links:
+            tree.links.new(link.from_socket, occlusion.inputs["Normal"])
+        light = tree.nodes.new("ShaderNodeEmission")
+        tree.links.new(occlusion.outputs["AO"], light.inputs["Strength"])
+        output = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
+        tree.links.new(light.outputs["Emission"], output.inputs["Surface"])
+
+
+def remove_see_through():
+    """Removes surfaces that are blended, because they close nothing."""
+    for mesh in {t.data for t in bpy.data.objects if t.type == "MESH"}:
+        blended = {
+            index
+            for index, material in enumerate(mesh.materials)
+            if material is not None and material.surface_render_method == "BLENDED"
+        }
+        shape = bmesh.new()
+        shape.from_mesh(mesh)
+        faces = [face for face in shape.faces if face.material_index in blended]
+        if faces:
+            names = {mesh.materials[index].name for index in blended}
+            print(f"LEFT OUT {len(faces)} of {len(shape.faces)} faces: {names}")
+            bmesh.ops.delete(shape, geom=faces, context="FACES")
+            shape.to_mesh(mesh)
+        shape.free()
+
+
 def draw(scene_path, output_path):
     with open(scene_path, encoding="utf-8") as file:
         description = json.load(file)
     # Two pictures show how much noise is left.
     samples = max(1, description["samples"] // 2)
-    start(description["size"], samples, description["bounces"], description["sky"])
+    part = description["part"]
+    alone = part != "light"
+    size, bounces, sky = (description[key] for key in ("size", "bounces", "sky"))
+    start(size, samples, bounces, sky)
     for thing in description["objects"]:
         add_object(thing)
+    if alone:
+        remove_see_through()
+        show_occlusion(part["occlusion"]["radius"])
     camera = description["camera"]
     add_camera(place(camera["eye"]), place(camera["target"]), camera["fov_degrees"])
     if description["sun"]:
@@ -235,6 +281,23 @@ def known_lights():
     yield "half of the sky", middle(24), 0.5
 
 
+def known_occlusion():
+    """Yields name, found and expected occlusion of a floor beside a wall."""
+    radius = 0.5
+    for distance in (0.1, 0.25, 0.4):
+        start((64, 64), 1024, 0, 0)
+        surface = metallic_roughness((1, 1, 1), 0, 1)
+        add_plane(20, surface)
+        wall = {"location": (-distance, 0, 10), "rotation": (0, math.radians(90), 0)}
+        add_plane(20, surface, **wall)
+        show_occlusion(radius)
+        add_camera(Vector((0, 0, 5)), Vector((0, 0, 0)), 0.1)
+        # The part of a circle that a straight line cuts off.
+        h = distance / radius
+        expected = 1 - (math.acos(h) - h * math.sqrt(1 - h * h)) / math.pi
+        yield f"occlusion {distance} m from a wall", middle(), expected
+
+
 def white_furnaces():
     """Yields name, found and expected light of white spheres in a white world."""
     surfaces = [(None, None)]
@@ -256,7 +319,7 @@ def white_furnaces():
 def check():
     """Compares Cycles with scenes that can be calculated by hand."""
     wrong = False
-    for name, found, expected in [*known_lights(), *white_furnaces()]:
+    for name, found, expected in [*known_lights(), *known_occlusion(), *white_furnaces()]:
         error = found / expected - 1
         # Also true when the result is not a number.
         wrong |= not abs(error) <= TOLERANCE

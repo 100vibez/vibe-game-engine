@@ -20,17 +20,21 @@ config.output.exposure = 0.5;
 
 Screen-space ambient occlusion darkens corners and crevices, where less light from the surroundings arrives. It runs before objects are shaded and dims only indirect light, so directly lit surfaces stay bright.
 
-| Tier | Samples | Radius |
-|---|---|---|
-| `Low` | 8 | 0.3 |
-| `Medium` | 16 | 0.5 |
-| `High`, `Ultra` | 32 | 0.75 |
+| Tier | Directions | Samples in each | Radius |
+|---|---|---|---|
+| `Low` | 1 | 6 | 0.5 |
+| `Medium` | 1 | 12 | 0.5 |
+| `High`, `Ultra` | 2 | 12 | 0.5 |
+
+The method is based on GTAO and the visibility bitmask. In the test scenes, it differs by 2 to 6% from a path tracer.
 
 It is computed for a quarter of the pixels, smoothed, and brought to the full resolution. Each pixel takes the results of its own surface, so edges stay sharp.
 
 ## SSR
 
 Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, the reflection of the sky is replaced with it. Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
+
+At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `taa`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
 
 | Tier | Steps | Resolution | Highest roughness |
 |---|---|---|---|
@@ -39,11 +43,11 @@ Screen-space reflections show other objects in smooth surfaces. Where a reflecte
 | `High` | 96 | Full | 0.6 |
 | `Ultra` | 128 | Full | 0.7 |
 
-Only objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
+Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
 
 ## Bloom
 
-Parts of the image brighter than 1.0 spread a soft glow over their surroundings. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
+Parts of the image brighter than 1.0 spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
 
 ## Tone mapping and exposure
 
@@ -55,9 +59,31 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::Filmic` | The Uncharted 2 curve |
 | `Tonemapping::Reinhard` | Soft, with lower contrast |
 | `Tonemapping::None` | Cuts off everything above 1.0 |
-| `Tonemapping::AgX` | Not implemented yet; uses ACES |
+| `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
-`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. There is no automatic exposure.
+`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
+
+## Automatic exposure
+
+With `auto_exposure`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut config = RenderPipelineConfig::default();
+config.features.auto_exposure = true;
+config.output.auto_exposure.highest = 3.0; // dark places stay darker
+config.output.exposure = 0.5; // a little brighter than what was measured
+```
+
+| Field of `output.auto_exposure` | Default | Meaning |
+|---|---|---|
+| `lowest` | `-8.0` | Smallest exposure in stops, for bright pictures |
+| `highest` | `4.0` | Largest exposure in stops, for dark pictures |
+| `speed_to_bright` | `3.0` | How fast it gets used to more light. At `1.0`, two thirds of the way take a second |
+| `speed_to_dark` | `1.0` | How fast it gets used to the dark |
+
+The darkest and the brightest tenth of the picture do not count, so a small lamp changes nothing.
 
 ## Anti-aliasing
 
@@ -66,9 +92,9 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | Method | Blurs edges in the finished image | Combines several slightly shifted frames |
 | Thin lines and small details | Can break up | Smooth |
 | Moving camera | No side effects | Follows the motion |
-| Moving objects | No side effects | Can leave a trail |
+| Moving objects | No side effects | Follows the motion. Edges are a little softer |
 
-TAA knows how the camera moved, but not how objects moved. If both are enabled, TAA is used.
+TAA does not know how transparent objects moved. If both are enabled, the game starts with TAA, and `RenderState::set_fxaa_enabled` switches to FXAA while it runs.
 
 ## Fog
 

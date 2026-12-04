@@ -1,5 +1,8 @@
+use crate::gi::ProxyMesh;
+use crate::objects::Bounds;
 use crate::vertex::Vertex;
 use bevy_ecs::prelude::*;
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 /// Mesh data containing vertices and indices
@@ -354,9 +357,69 @@ pub struct GpuMesh {
     pub vertex_buffer: std::sync::Arc<wgpu::Buffer>,
     pub index_buffer: std::sync::Arc<wgpu::Buffer>,
     pub num_indices: u32,
+    /// A coarse copy for rays.
+    pub proxy: std::sync::Arc<ProxyMesh>,
+    /// The mesh in pieces that can be left out when they are not visible.
+    pub chunks: std::sync::Arc<[MeshChunk]>,
+}
+
+/// Triangles of a mesh that are close to each other.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeshChunk {
+    pub indices: std::ops::Range<u32>,
+    pub bounds: Bounds,
+}
+
+/// Triangles that a chunk has at most.
+const CHUNK_TRIANGLES: usize = 16 * 1024;
+
+/// Splits a mesh into chunks, and sorts its triangles by them.
+fn split_into_chunks(vertices: &[Vertex], indices: &mut [u32]) -> Vec<MeshChunk> {
+    let position = |index: u32| Vec3::from(vertices[index as usize].position);
+    let mut chunks = Vec::new();
+    let (triangles, _) = indices.as_chunks_mut::<3>();
+    // Parts of the mesh that may still be too large.
+    let mut open = Vec::new();
+    open.push(0..triangles.len());
+    while let Some(range) = open.pop() {
+        let part = &mut triangles[range.clone()];
+        if part.len() <= CHUNK_TRIANGLES {
+            let corners = part.iter().flatten().map(|index| position(*index));
+            chunks.push(MeshChunk {
+                indices: range.start as u32 * 3..range.end as u32 * 3,
+                bounds: Bounds::around(corners),
+            });
+            continue;
+        }
+        // Half of the triangles on each side, along the longest direction.
+        let middle = |t: &[u32; 3]| t.iter().map(|index| position(*index)).sum::<Vec3>();
+        let min = part
+            .iter()
+            .map(middle)
+            .reduce(Vec3::min)
+            .unwrap_or_default();
+        let max = part
+            .iter()
+            .map(middle)
+            .reduce(Vec3::max)
+            .unwrap_or_default();
+        let axis = (max - min).max_position();
+        let half = part.len() / 2;
+        part.select_nth_unstable_by(half, |a, b| middle(a)[axis].total_cmp(&middle(b)[axis]));
+        open.push(range.start + half..range.end);
+        open.push(range.start..range.start + half);
+    }
+    chunks
 }
 
 impl GpuMesh {
+    /// Distance from the origin of the mesh to its farthest part.
+    #[must_use]
+    pub fn radius(&self) -> f32 {
+        let reach = |chunk: &MeshChunk| chunk.bounds.center.length() + chunk.bounds.radius;
+        self.chunks.iter().map(reach).fold(0.0, f32::max)
+    }
+
     #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
         use std::sync::Arc;
@@ -370,10 +433,12 @@ impl GpuMesh {
             },
         ));
 
+        let mut indices = data.indices.clone();
+        let chunks = split_into_chunks(&data.vertices, &mut indices);
         let index_buffer = Arc::new(
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Index Buffer"),
-                contents: bytemuck::cast_slice(&data.indices),
+                contents: bytemuck::cast_slice(&indices),
                 usage: wgpu::BufferUsages::INDEX,
             }),
         );
@@ -382,6 +447,8 @@ impl GpuMesh {
             vertex_buffer,
             index_buffer,
             num_indices: data.indices.len() as u32,
+            proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
+            chunks: chunks.into(),
         }
     }
 }
@@ -461,5 +528,50 @@ impl Mesh {
     #[must_use]
     pub fn plane() -> Self {
         Self::primitive(PrimitiveType::Plane)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn large_meshes_are_split_into_compact_chunks() {
+        // A flat grid with more triangles than fit into one chunk.
+        let side = 200_u32;
+        let vertices: Vec<_> = (0..side * side)
+            .map(|i| Vertex {
+                position: [(i % side) as f32, 0.0, (i / side) as f32],
+                normal: [0.0, 1.0, 0.0],
+                uv: [0.0, 0.0],
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            })
+            .collect();
+        let mut indices: Vec<u32> = (0..side * side)
+            .filter(|i| i % side < side - 1 && i / side < side - 1)
+            .flat_map(|i| [i, i + side, i + 1, i + 1, i + side, i + side + 1])
+            .collect();
+        let sorted = |indices: &[u32]| {
+            let mut triangles = indices.as_chunks::<3>().0.to_vec();
+            triangles.sort_unstable();
+            triangles
+        };
+        let before = sorted(&indices);
+        let chunks = split_into_chunks(&vertices, &mut indices);
+        assert_eq!(sorted(&indices), before, "triangles got lost or changed");
+
+        assert!(chunks.len() >= 5, "there are {} chunks", chunks.len());
+        let mut next = 0;
+        for chunk in &chunks {
+            assert_eq!(chunk.indices.start, next, "the chunks have gaps");
+            next = chunk.indices.end;
+            assert!(chunk.indices.len() <= CHUNK_TRIANGLES * 3);
+            assert!(
+                chunk.bounds.radius < 100.0,
+                "{:?} is too large",
+                chunk.bounds
+            );
+        }
+        assert_eq!(next as usize, indices.len());
     }
 }

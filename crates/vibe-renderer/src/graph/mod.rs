@@ -167,7 +167,8 @@ pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, Re
 
 // Re-export executor types
 pub use executor::{
-    GraphExecuteError, GraphExecutor, GraphImports, PooledBuffer, PooledTexture, ResourcePool,
+    GraphExecuteError, GraphExecutor, GraphImports, PassTime, PooledBuffer, PooledTexture,
+    ResourcePool,
 };
 
 // Re-export aliasing types

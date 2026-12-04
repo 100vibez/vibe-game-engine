@@ -36,6 +36,7 @@ fn main() {
     let scene = create_taa_scene();
     let mut config = RenderPipelineConfig::default();
     config.features.taa = true;
+    config.features.fxaa = true;
 
     Game::new()
         .title("TAA Demo - [T] Toggle TAA | [F] Toggle FXAA")

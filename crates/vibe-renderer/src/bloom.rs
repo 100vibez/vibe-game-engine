@@ -261,6 +261,17 @@ impl BloomPipeline {
                     },
                     count: None,
                 },
+                // Factor for the light from the automatic exposure
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
             ],
         });
 
@@ -492,6 +503,7 @@ impl BloomPipeline {
         device: &Device,
         encoder: &mut wgpu::CommandEncoder,
         source_hdr: &TextureView,
+        exposure: &Buffer,
     ) -> &'a TextureView {
         let mip_count = self.settings.mip_levels as usize;
 
@@ -551,6 +563,10 @@ impl BloomPipeline {
                     wgpu::BindGroupEntry {
                         binding: 2,
                         resource: params_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: exposure.as_entire_binding(),
                     },
                 ],
             });
@@ -616,6 +632,10 @@ impl BloomPipeline {
                     wgpu::BindGroupEntry {
                         binding: 2,
                         resource: params_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: exposure.as_entire_binding(),
                     },
                 ],
             });

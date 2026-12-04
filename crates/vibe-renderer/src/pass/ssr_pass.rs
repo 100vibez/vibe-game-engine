@@ -30,8 +30,7 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
-use crate::blit::BlitPipeline;
-use crate::settings::RenderSettings;
+use crate::settings::{AntiAliasingMode, RenderSettings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -67,8 +66,6 @@ pub struct SsrPass {
     height: u32,
     /// Linear sampler for G-buffer sampling.
     gbuffer_sampler: Option<Sampler>,
-    /// Blit pipeline for copying scene color.
-    blit_pipeline: Option<BlitPipeline>,
     /// Scene color copy for SSR resolve input.
     scene_copy_view: Option<TextureView>,
     /// Scene color copy texture.
@@ -77,8 +74,6 @@ pub struct SsrPass {
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
     hiz_sampler: Option<Sampler>,
-    /// Current frame index for temporal jittering.
-    frame_index: u32,
 }
 
 impl SsrPass {
@@ -94,8 +89,6 @@ impl SsrPass {
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
         let pipeline = SsrPipeline::new(device, width, height, settings);
         let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
-        let mut blit_pipeline = BlitPipeline::new(device, HDR_FORMAT);
-        blit_pipeline.set_apply_tonemap(false);
         let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
 
         // Create G-buffer sampler
@@ -128,12 +121,10 @@ impl SsrPass {
             width,
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
-            blit_pipeline: Some(blit_pipeline),
             scene_copy_view: Some(scene_copy_view),
             scene_copy_texture: Some(scene_copy_texture),
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
-            frame_index: 0,
         }
     }
 
@@ -210,11 +201,6 @@ impl SsrPass {
     pub fn pipeline(&self) -> Option<&SsrPipeline> {
         self.pipeline.as_ref()
     }
-
-    /// Prepares SSR parameters for the current frame.
-    fn create_ssr_params(&self) -> SsrParams {
-        SsrParams::from_settings(&self.settings, self.frame_index)
-    }
 }
 
 impl Node for SsrPass {
@@ -281,7 +267,8 @@ impl Node for SsrPass {
         let roughness_view: &wgpu::TextureView = &roughness_arc;
 
         // Create SSR parameters
-        let ssr_params = self.create_ssr_params();
+        let mixes_frames = resources.settings.anti_aliasing == AntiAliasingMode::TAA;
+        let ssr_params = SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
 
         let projection = resources.camera_projection;
         let camera_params = SsrCameraParams {
@@ -336,10 +323,6 @@ impl Node for SsrPass {
             .scene_copy_view
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ssr_scene_copy".into()))?;
-        let blit_pipeline = self
-            .blit_pipeline
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("ssr_scene_blit".into()))?;
         let prefilter_view = resources
             .ibl_prefilter_view
             .as_ref()
@@ -349,21 +332,21 @@ impl Node for SsrPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ibl_prefilter_sampler".into()))?;
 
-        blit_pipeline.blit(
-            ctx.encoder,
-            ctx.queue,
-            ctx.device,
-            hdr_view,
-            scene_copy_view,
+        // With its alpha, which is the brightness of the sky in the reflections.
+        ctx.encoder.copy_texture_to_texture(
+            hdr_view.texture().as_image_copy(),
+            scene_copy_view.texture().as_image_copy(),
+            hdr_view.texture().size(),
         );
 
-        let resolve_params = SsrResolveParams::new(
+        let mut resolve_params = SsrResolveParams::new(
             self.width,
             self.height,
             resources.camera_view,
             projection,
             self.settings.debug_mode,
         );
+        resolve_params.traced_pixel = ssr_params.traced_pixel;
         let resolve_params_bind_group = resolve_pipeline.create_params_bind_group(ctx.device);
         let resolve_ssr_bind_group = resolve_pipeline.create_ssr_bind_group(
             ctx.device,
@@ -453,7 +436,7 @@ fn create_scene_copy(device: &Device, width: u32, height: u32) -> (wgpu::Texture
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: HDR_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -470,7 +453,6 @@ impl std::fmt::Debug for SsrPass {
             .field("height", &self.height)
             .field("has_gbuffer_sampler", &self.gbuffer_sampler.is_some())
             .field("has_hiz_sampler", &self.hiz_sampler.is_some())
-            .field("frame_index", &self.frame_index)
             .finish()
     }
 }
@@ -537,18 +519,10 @@ mod tests {
     #[allow(clippy::float_cmp)]
     fn test_ssr_params_from_settings() {
         let settings = SsrSettings::default();
-        let params = SsrParams::from_settings(&settings, 5);
+        let params = SsrParams::from_settings(&settings, 5, false);
 
         assert_eq!(params.max_steps, settings.max_steps);
         // Use approximate comparison for f32
         assert!((params.max_distance - settings.max_distance).abs() < f32::EPSILON);
-        assert_eq!(params.frame_index, 5);
-
-        // Half resolution should result in 0.5 resolution scale
-        if settings.half_resolution {
-            assert!((params.resolution_scale - 0.5).abs() < 0.001);
-        } else {
-            assert!((params.resolution_scale - 1.0).abs() < 0.001);
-        }
     }
 }

@@ -8,8 +8,8 @@ use wgpu::{
     TextureView,
 };
 
-use crate::prefilter::DEFAULT_PREFILTER_MIP_LEVELS;
 use crate::shader;
+use crate::sky::MIRRORED_LEVELS;
 
 /// Embedded SSR resolve shader source.
 pub const SSR_RESOLVE_SHADER: &str = include_str!("../shaders/ssr_resolve.wgsl");
@@ -34,6 +34,10 @@ pub struct SsrResolveParams {
     pub debug_mode: u32,
     /// Padding for 16-byte alignment.
     pub _padding: u32,
+    /// Which pixel of a block was traced. See [`super::SsrParams::traced_pixel`].
+    pub traced_pixel: [u32; 2],
+    /// Padding for 16-byte alignment.
+    pub _padding_2: [u32; 2],
 }
 
 impl SsrResolveParams {
@@ -50,10 +54,12 @@ impl SsrResolveParams {
             inv_view: view.inverse().to_cols_array_2d(),
             screen_size: [width as f32, height as f32],
             inv_screen_size: [1.0 / width as f32, 1.0 / height as f32],
-            max_roughness_mip: (DEFAULT_PREFILTER_MIP_LEVELS - 1) as f32,
+            max_roughness_mip: (MIRRORED_LEVELS - 1) as f32,
             ssr_enabled: 1,
             debug_mode,
             _padding: 0,
+            traced_pixel: [0, 0],
+            _padding_2: [0, 0],
         }
     }
 }
@@ -455,8 +461,8 @@ mod tests {
 
     #[test]
     fn test_ssr_resolve_params_size() {
-        // Two matrices and two vec4s
-        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 160);
+        // Two matrices and three vec4s
+        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 176);
     }
 
     #[test]
@@ -470,11 +476,10 @@ mod tests {
     // REQ-RND-008
     #[test]
     fn roughest_surfaces_use_the_last_sky_mip_level() {
-        let last = (DEFAULT_PREFILTER_MIP_LEVELS - 1) as f32;
+        let last = (MIRRORED_LEVELS - 1) as f32;
         let params = SsrResolveParams::new(1, 1, glam::Mat4::IDENTITY, glam::Mat4::IDENTITY, 0);
         assert_eq!(params.max_roughness_mip, last);
         let constant = format!("const MAX_PREFILTER_MIP: f32 = {last:.1};");
         assert!(include_str!("../shaders/pbr_forward.wgsl").contains(&constant));
-        assert!(include_str!("../shaders/pbr_indirect.wgsl").contains(&constant));
     }
 }

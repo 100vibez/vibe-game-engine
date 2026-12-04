@@ -1,13 +1,13 @@
 # PBR Pipeline
 
-Surfaces are shaded in `pbr_forward.wgsl` with the Cook-Torrance model and the metallic-roughness workflow that glTF uses.
+Surfaces are shaded by the functions in `pbr_forward.wgsl`, which `deferred.wgsl` uses as well, with the Cook-Torrance model and the metallic-roughness workflow that glTF uses.
 
 ## Shading model
 
 For each light, the shader adds a diffuse and a specular part:
 
-- **Diffuse:** Lambert, `albedo / π`. Metals have none.
-- **Specular:** GGX distribution, Smith geometry term with the Schlick-GGX approximation, and Schlick's Fresnel approximation.
+- **Diffuse:** Lambert, `albedo / π`, for the light that is not reflected. Metals have none.
+- **Specular:** GGX distribution, height-correlated Smith term, and Schlick's Fresnel approximation. Light that is reflected more than once between the facets of a rough surface is added, so that rough metals do not become too dark.
 - **Reflectance at normal incidence (F0):** 0.04 for non-metals and the base colour for metals.
 
 To this it adds light from the sky (see [Image-Based Lighting](ibl.md)), ambient light and the material's own emission, and then applies fog. The result is HDR; tone mapping converts it for the display.
@@ -17,11 +17,11 @@ To this it adds light from the sky (see [Image-Based Lighting](ibl.md)), ambient
 | Component | Limit | Range | Casts shadows |
 |---|---|---|---|
 | `DirectionalLight` | 4 | Unlimited | The first one with shadows enabled |
-| `PointLight` | 64 | `range` | Yes |
-| `SpotLight` | 32 | `range` | Yes |
+| `PointLight` | None | `range` | Yes |
+| `SpotLight` | None | `range` | Yes |
 | `AmbientLight` | 1 | Everywhere | No |
 
-Lights over the limit are ignored. Every pixel is shaded by every light in the scene, so many lights are expensive.
+Directional lights over the limit are ignored. Point and spot lights are sorted into blocks of the view, and a pixel only looks at those that can reach it. What costs time is therefore how many lights overlap, so keep `range` as small as the light needs.
 
 ```rust,no_run
 use vibe_engine::prelude::*;

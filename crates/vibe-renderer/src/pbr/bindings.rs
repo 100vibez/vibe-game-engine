@@ -3,6 +3,8 @@
 //! This module provides functions for creating bind group layouts and bind groups
 //! used in both forward and indirect PBR rendering pipelines.
 
+use crate::gi::ProbeResources;
+use crate::pass::LightBuffers;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
 /// Creates a camera bind group layout for PBR rendering.
@@ -25,91 +27,46 @@ pub fn create_camera_bind_group_layout(device: &Device, label: &str) -> BindGrou
     })
 }
 
-/// Creates a lighting bind group layout for PBR rendering.
+/// Creates the layout for the light of the scene (group 1).
 ///
-/// Layout: Group 1
-/// - Binding 0: Lighting uniform buffer (ambient, directional, point, spot lights)
+/// - Binding 0: ambient and directional light, and how the lists are ordered
+/// - Binding 1: lamps
+/// - Binding 2: lists of the lamps in each block of the view
 pub fn create_lighting_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
+    let storage = wgpu::BufferBindingType::Storage { read_only: true };
+    let entries = [
+        (0, wgpu::BufferBindingType::Uniform),
+        (1, storage),
+        (2, storage),
+    ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
+        entries: &entries.map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
+                ty,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
-}
-
-/// Creates a model bind group layout for PBR rendering.
-///
-/// Layout: Group 2
-/// - Binding 0: Model uniform buffer (model matrix, normal matrix, PBR material properties)
-pub fn create_model_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
+        }),
     })
 }
 
 /// Creates a shadow bind group layout for PBR rendering.
 ///
 /// Layout: Group 3
-/// - Binding 0: Shadow map texture (depth 2D) - legacy single shadow map
-/// - Binding 1: Shadow sampler (comparison)
-/// - Binding 2: Shadow data uniform
 /// - Binding 3: Contact shadow uniform
 /// - Binding 4: Depth texture for contact shadow ray marching (R32Float)
-/// - Binding 5: Depth sampler
-/// - Binding 6: CSM atlas texture (depth 2D) - cascaded shadow map atlas
-/// - Binding 7: CSM sampler (comparison)
-/// - Binding 8: CSM uniform buffer
+/// - Binding 5: Depth sampler for contact shadows
+/// - Binding 6: Shadow maps of the sun, one layer for each cascade
+/// - Binding 7: Comparison sampler for shadow maps
+/// - Binding 8: Cascades of the sun
 pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
         entries: &[
-            // binding 0: shadow_texture (texture_depth_2d) - legacy single shadow map
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 1: shadow_sampler (sampler_comparison)
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                count: None,
-            },
-            // binding 2: shadow_data uniform
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
             // binding 3: contact_shadow uniform
             wgpu::BindGroupLayoutEntry {
                 binding: 3,
@@ -139,13 +96,13 @@ pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGrou
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
-            // binding 6: csm_atlas (texture_depth_2d) - cascaded shadow map atlas
+            // binding 6: shadow maps of the sun (texture_depth_2d_array)
             wgpu::BindGroupLayoutEntry {
                 binding: 6,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
                     multisampled: false,
                 },
                 count: None,
@@ -314,6 +271,29 @@ pub fn create_ibl_bind_group_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+const PROBE_PICTURE: wgpu::BindingType = wgpu::BindingType::Texture {
+    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+    view_dimension: wgpu::TextureViewDimension::D2,
+    multisampled: false,
+};
+
+fn buffer_type(ty: wgpu::BufferBindingType) -> wgpu::BindingType {
+    wgpu::BindingType::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    }
+}
+
+fn probe_entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty,
+        count: None,
+    }
+}
+
 /// Creates a fog bind group layout.
 ///
 /// Layout: Group 6
@@ -365,6 +345,17 @@ pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLa
                 },
                 count: None,
             },
+            probe_entry(4, buffer_type(wgpu::BufferBindingType::Uniform)),
+            probe_entry(
+                5,
+                buffer_type(wgpu::BufferBindingType::Storage { read_only: true }),
+            ),
+            probe_entry(6, PROBE_PICTURE),
+            probe_entry(7, PROBE_PICTURE),
+            probe_entry(
+                8,
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            ),
         ],
     })
 }
@@ -457,134 +448,67 @@ pub fn create_camera_bind_group(
     })
 }
 
-/// Creates a lighting bind group.
+/// Creates the bind group for the light of the scene (group 1).
 pub fn create_lighting_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    buffer: &Buffer,
+    light: &LightBuffers,
     label: &str,
 ) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
+    fn entry(binding: u32, buffer: &Buffer) -> wgpu::BindGroupEntry<'_> {
+        wgpu::BindGroupEntry {
+            binding,
             resource: buffer.as_entire_binding(),
-        }],
-    })
-}
-
-/// Creates a model bind group.
-pub fn create_model_bind_group(
-    device: &Device,
-    layout: &BindGroupLayout,
-    buffer: &Buffer,
-    label: &str,
-) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
-    })
-}
-
-/// Creates a shadow bind group with all shadow-related resources including CSM.
-#[allow(clippy::too_many_arguments)]
-pub fn create_shadow_bind_group(
-    device: &Device,
-    layout: &BindGroupLayout,
-    shadow_texture_view: &TextureView,
-    shadow_sampler: &Sampler,
-    shadow_data_buffer: &Buffer,
-    contact_shadow_buffer: &Buffer,
-    depth_texture_view: &TextureView,
-    depth_sampler: &Sampler,
-    csm_atlas_view: &TextureView,
-    csm_sampler: &Sampler,
-    csm_uniform_buffer: &Buffer,
-    label: &str,
-) -> BindGroup {
+        }
+    }
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
-            // Legacy single shadow map (bindings 0-1)
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(shadow_texture_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(shadow_sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: shadow_data_buffer.as_entire_binding(),
-            },
-            // Contact shadows (bindings 3-5)
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: contact_shadow_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(depth_texture_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: wgpu::BindingResource::Sampler(depth_sampler),
-            },
-            // CSM (bindings 6-8)
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::TextureView(csm_atlas_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 7,
-                resource: wgpu::BindingResource::Sampler(csm_sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 8,
-                resource: csm_uniform_buffer.as_entire_binding(),
-            },
+            entry(0, &light.lighting),
+            entry(1, &light.lamps),
+            entry(2, &light.lists),
         ],
     })
 }
 
-/// Creates a shadow bind group without CSM (for backward compatibility).
-/// Uses the legacy single shadow map only.
-pub fn create_shadow_bind_group_legacy(
+/// What a shader needs for the shadows of the sun.
+pub struct ShadowInputs<'a> {
+    pub contact_shadows: &'a Buffer,
+    /// Depth of the picture, for contact shadows.
+    pub depth: &'a TextureView,
+    pub depth_sampler: &'a Sampler,
+    /// Shadow maps, one layer for each cascade.
+    pub maps: &'a TextureView,
+    pub map_sampler: &'a Sampler,
+    pub cascades: &'a Buffer,
+}
+
+/// Creates a shadow bind group.
+pub fn create_shadow_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    shadow_texture_view: &TextureView,
-    shadow_sampler: &Sampler,
-    shadow_data_buffer: &Buffer,
-    contact_shadow_buffer: &Buffer,
-    depth_texture_view: &TextureView,
-    depth_sampler: &Sampler,
-    // Fallback CSM resources (can be same as shadow_texture_view for placeholder)
-    fallback_csm_view: &TextureView,
-    fallback_csm_sampler: &Sampler,
-    fallback_csm_buffer: &Buffer,
+    inputs: &ShadowInputs<'_>,
     label: &str,
 ) -> BindGroup {
-    create_shadow_bind_group(
-        device,
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let resources = [
+        inputs.contact_shadows.as_entire_binding(),
+        TextureView(inputs.depth),
+        Sampler(inputs.depth_sampler),
+        TextureView(inputs.maps),
+        Sampler(inputs.map_sampler),
+        inputs.cascades.as_entire_binding(),
+    ];
+    let entries: Vec<_> = (3..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
         layout,
-        shadow_texture_view,
-        shadow_sampler,
-        shadow_data_buffer,
-        contact_shadow_buffer,
-        depth_texture_view,
-        depth_sampler,
-        fallback_csm_view,
-        fallback_csm_sampler,
-        fallback_csm_buffer,
-        label,
-    )
+        entries: &entries,
+    })
 }
 
 /// Texture views of a material. Unused slots need a fallback texture.
@@ -630,39 +554,31 @@ pub fn create_material_texture_bind_group(
     })
 }
 
-/// Creates an IBL bind group for image-based lighting.
+/// Creates the bind group for the light of the sky (group 5).
 pub fn create_ibl_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    brdf_lut: &crate::brdf_lut::BrdfLut,
-    irradiance_map: &crate::irradiance::IrradianceMap,
-    prefilter_map: &crate::prefilter::PrefilterMap,
+    brdf: &crate::brdf_lut::BrdfLut,
+    matt: &TextureView,
+    mirrored: &TextureView,
+    sampler: &Sampler,
 ) -> BindGroup {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let resources = [
+        TextureView(&brdf.view),
+        Sampler(&brdf.sampler),
+        TextureView(matt),
+        Sampler(sampler),
+        TextureView(mirrored),
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("IBL Bind Group"),
+        label: Some("Light of the Sky"),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&brdf_lut.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&brdf_lut.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&irradiance_map.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(&irradiance_map.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&prefilter_map.view),
-            },
-        ],
+        entries: &entries,
     })
 }
 
@@ -676,6 +592,9 @@ pub struct FrameEffects<'a> {
     pub local_shadow_maps: &'a TextureView,
     /// Buffer containing `LocalShadowUniform` data.
     pub local_shadows: &'a Buffer,
+    /// Indirect light, or none.
+    pub probes: &'a ProbeResources,
+    pub probe_sampler: &'a Sampler,
 }
 
 /// Creates the bind group for fog and other per-frame effects.
@@ -704,6 +623,26 @@ pub fn create_fog_bind_group(
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: effects.local_shadows.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: effects.probes.grid.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: effects.probes.states.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: wgpu::BindingResource::TextureView(&effects.probes.light),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::TextureView(&effects.probes.depth),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::Sampler(effects.probe_sampler),
             },
         ],
     })

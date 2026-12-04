@@ -2,14 +2,11 @@
 
 use wgpu::util::DeviceExt;
 use wgpu::{
-    BindGroupLayout, BindingType, Buffer, CommandEncoder, Device, Queue, RenderPipeline, Texture,
+    BindGroupLayout, BindingType, Buffer, CommandEncoder, Device, Queue, RenderPipeline,
     TextureFormat, TextureSampleType, TextureView,
 };
 
-use super::{
-    generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoSettings, MAX_SSAO_SAMPLES,
-    NOISE_TEXTURE_SIZE,
-};
+use super::{SsaoCameraUniform, SsaoParams, SsaoSettings};
 
 /// Occlusion and distance, at half the resolution.
 const WORK_FORMAT: TextureFormat = TextureFormat::Rg16Float;
@@ -24,7 +21,6 @@ pub struct SsaoPipeline {
     generate: Stage,
     blur: Stage,
     upscale: Stage,
-    noise_view: TextureView,
     params_buffer: Buffer,
     camera_buffer: Buffer,
     /// One step along a row, and one along a column.
@@ -43,9 +39,9 @@ struct Targets {
 }
 
 impl Targets {
-    fn new(device: &Device, width: u32, height: u32) -> Self {
-        let half = (width.div_ceil(2), height.div_ceil(2));
-        let work = || create_target(device, "SSAO Work Texture", half, WORK_FORMAT);
+    fn new(device: &Device, width: u32, height: u32, scale: u32) -> Self {
+        let size = (width.div_ceil(scale), height.div_ceil(scale));
+        let work = || create_target(device, "SSAO Work Texture", size, WORK_FORMAT);
         Self {
             width,
             height,
@@ -58,13 +54,7 @@ impl Targets {
 impl SsaoPipeline {
     /// Creates a new SSAO pipeline for pictures of the given size.
     #[must_use]
-    pub fn new(
-        device: &Device,
-        queue: &Queue,
-        width: u32,
-        height: u32,
-        settings: &SsaoSettings,
-    ) -> Self {
+    pub fn new(device: &Device, width: u32, height: u32, settings: &SsaoSettings) -> Self {
         let uniform = |label, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
@@ -80,7 +70,7 @@ impl SsaoPipeline {
                 "SSAO",
                 include_str!("../shaders/ssao.wgsl"),
                 WORK_FORMAT,
-                &[depth, float, float, uniform_type(), uniform_type()],
+                &[depth, float, uniform_type(), uniform_type()],
             ),
             blur: Stage::new(
                 device,
@@ -96,7 +86,6 @@ impl SsaoPipeline {
                 OUTPUT_FORMAT,
                 &[uniform_type(), float, depth],
             ),
-            noise_view: create_noise_texture(device, queue),
             params_buffer: uniform("SSAO Params", bytemuck::bytes_of(&params(settings))),
             camera_buffer: uniform(
                 "SSAO Camera",
@@ -104,7 +93,7 @@ impl SsaoPipeline {
             ),
             blur_directions: [[1, 0, 0, 0], [0, 1, 0, 0]]
                 .map(|step: [i32; 4]| uniform("SSAO Blur Direction", bytemuck::bytes_of(&step))),
-            targets: Targets::new(device, width, height),
+            targets: Targets::new(device, width, height, settings.scale()),
             settings: settings.clone(),
         }
     }
@@ -112,7 +101,7 @@ impl SsaoPipeline {
     /// Resizes the SSAO textures to match the new dimensions.
     pub fn resize(&mut self, device: &Device, width: u32, height: u32) {
         if (width, height) != (self.targets.width, self.targets.height) {
-            self.targets = Targets::new(device, width, height);
+            self.targets = Targets::new(device, width, height, self.settings.scale());
         }
     }
 
@@ -155,12 +144,11 @@ impl SsaoPipeline {
             vec![
                 View(depth_view),
                 View(normal_view),
-                View(&self.noise_view),
                 self.params_buffer.as_entire_binding(),
                 camera.clone(),
             ],
         );
-        for _ in 0..self.settings.blur_radius {
+        for _ in 0..self.settings.blur_passes {
             // Rows go from the first texture to the second, and columns go back.
             for (i, direction) in self.blur_directions.iter().enumerate() {
                 let inputs = vec![direction.as_entire_binding(), View(&work[i])];
@@ -312,16 +300,15 @@ fn uniform_type() -> BindingType {
 }
 
 fn params(settings: &SsaoSettings) -> SsaoParams {
-    let mut params = SsaoParams {
-        sample_count: settings.sample_count.clamp(1, MAX_SSAO_SAMPLES as u32),
+    SsaoParams {
         radius: settings.radius,
-        bias: settings.bias,
+        thickness: settings.thickness,
         intensity: settings.intensity,
-        ..Default::default()
-    };
-    let samples = generate_hemisphere_samples(params.sample_count);
-    params.samples[..samples.len()].copy_from_slice(&samples);
-    params
+        slices: settings.slices.max(1),
+        steps: settings.steps.max(1),
+        scale: settings.scale(),
+        _padding: [0; 2],
+    }
 }
 
 fn create_target(
@@ -344,37 +331,5 @@ fn create_target(
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
-}
-
-/// Creates the 4x4 texture with the directions in which the samples are turned.
-fn create_noise_texture(device: &Device, queue: &Queue) -> TextureView {
-    let size = NOISE_TEXTURE_SIZE;
-    let data: Vec<u8> = (0..size * size)
-        .flat_map(|i| {
-            let angle = (i as f32 * 7.0 + 0.5) * std::f32::consts::TAU / (size * size) as f32;
-            let encode = |value: f32| ((value * 0.5 + 0.5) * 255.0) as u8;
-            [encode(angle.cos()), encode(angle.sin()), 0, 255]
-        })
-        .collect();
-    let texture: Texture = device.create_texture_with_data(
-        queue,
-        &wgpu::TextureDescriptor {
-            label: Some("SSAO Noise Texture"),
-            size: wgpu::Extent3d {
-                width: size,
-                height: size,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        &data,
-    );
     texture.create_view(&wgpu::TextureViewDescriptor::default())
 }

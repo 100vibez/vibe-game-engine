@@ -3,21 +3,26 @@
 //! This module provides `RenderState`, a slim resource that manages GPU context
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
+use self::sky::SceneSky;
 use bevy_ecs::prelude::*;
+use glam::Vec3;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Arc, Mutex, RwLock};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
-    graph::{GraphExecuteError, GraphExecutor, GraphImports},
+    graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
+    objects::ObjectTable,
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, HdrRenderTarget, IblManager, Material, PipelineBuilder, PipelineResources,
-    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
+    ForwardPlusBuilder, HdrRenderTarget, KeptPasses, Lighting, Material, PipelineBuilder,
+    PipelineResources, QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
+    MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -26,8 +31,8 @@ use super::mesh_cache::MeshCache;
 use super::model::ModelPart;
 use super::texture_upload::MipmappedImage;
 
-mod draw_calls;
-pub(super) use draw_calls::SurfaceKind;
+mod scene_objects;
+mod sky;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -67,8 +72,8 @@ pub struct RenderState {
     /// Core GPU context (device, queue, surface config).
     pub context: RenderContext,
 
-    /// IBL manager for image-based lighting.
-    pub ibl_manager: IblManager,
+    /// The sky, and the light that comes from it.
+    sky: SceneSky,
 
     /// Main depth texture.
     pub depth_texture: wgpu::Texture,
@@ -84,8 +89,16 @@ pub struct RenderState {
     /// Models that are drawn with the materials of their file, by path.
     model_cache: HashMap<String, Arc<[ModelPart]>>,
 
+    /// Everything that can be drawn.
+    objects: Arc<RwLock<ObjectTable>>,
+    /// The entities that the table was made from.
+    known_entities: Vec<scene_objects::KnownEntity>,
+
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
+
+    /// Average colour of each loaded colour texture, by path.
+    average_colors: HashMap<String, Vec3>,
 
     /// Cached loaded textures: path -> (texture, view).
     pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
@@ -105,6 +118,8 @@ pub struct RenderState {
     pub pipeline_config: RenderPipelineConfig,
     /// Render graph pipeline state (executor + handles).
     graph_pipeline: GraphPipelineState,
+    /// What goes on when a new graph is built.
+    kept_passes: KeptPasses,
 
     /// Frame counter.
     frame_index: u64,
@@ -135,7 +150,6 @@ impl RenderState {
         context: RenderContext,
         pipeline_config: RenderPipelineConfig,
     ) -> Result<Self, String> {
-        let pipeline_config = pipeline_config.normalized();
         let width = context.surface_config.width;
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
@@ -143,11 +157,9 @@ impl RenderState {
         // Create render settings from pipeline configuration.
         let settings = settings_from_pipeline_config(&pipeline_config);
 
-        let ibl_manager = match pipeline_config.debug.uniform_sky {
-            Some(brightness) => IblManager::uniform(&context.device, &context.queue, brightness),
-            None => IblManager::new(&context.device, &context.queue),
-        };
+        let sky = SceneSky::new(&context.device, &context.queue);
 
+        let kept_passes = KeptPasses::default();
         let graph_pipeline = build_graph_pipeline(
             &context.device,
             &context.queue,
@@ -155,6 +167,7 @@ impl RenderState {
             width,
             height,
             surface_format,
+            &kept_passes,
         )
         .map_err(|err| {
             log::warn!("Graph pipeline build failed: {}", err);
@@ -176,6 +189,7 @@ impl RenderState {
         let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
 
         // Create default textures
+        let objects = Arc::new(RwLock::new(ObjectTable::new(&context.device)));
         let default_textures = DefaultTextures::new(&context.device, &context.queue);
 
         // Create material bind group layout for material texture bind groups
@@ -196,12 +210,15 @@ impl RenderState {
 
         Ok(Self {
             context,
-            ibl_manager,
+            sky,
             depth_texture,
             depth_view,
             hdr_target,
             mesh_cache: MeshCache::default(),
             model_cache: HashMap::new(),
+            objects,
+            known_entities: Vec::new(),
+            average_colors: HashMap::new(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -210,6 +227,7 @@ impl RenderState {
             settings,
             pipeline_config,
             graph_pipeline,
+            kept_passes,
             frame_index: 0,
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
@@ -247,6 +265,7 @@ impl RenderState {
             width,
             height,
             self.context.surface_format(),
+            &self.kept_passes,
         ) {
             Ok(pipeline) => {
                 self.graph_pipeline = pipeline;
@@ -292,6 +311,8 @@ impl RenderState {
         };
 
         let image = MipmappedImage::new(texture_data.size(), texture_data.data(), is_srgb);
+        let average = image.average_color();
+        self.average_colors.insert(path.to_string(), average);
         let gpu_texture = image.upload(&self.context.device, &self.context.queue, path);
         let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
         log::info!(
@@ -314,7 +335,6 @@ impl RenderState {
 
     /// Updates the pipeline configuration and returns whether a rebuild is needed.
     pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
-        let config = config.normalized();
         if self.pipeline_config == config {
             return false;
         }
@@ -361,6 +381,7 @@ impl RenderState {
             surface_width,
             surface_height,
             surface_format,
+            &self.kept_passes,
         ) {
             Ok(pipeline) => {
                 self.graph_pipeline = pipeline;
@@ -383,9 +404,8 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{
-            calculate_shadow_settings, create_camera_buffer, create_contact_shadow_buffer,
-            create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
-            find_shadow_casting_light, CameraData,
+            create_camera_buffer, create_contact_shadow_buffer, create_light_buffers,
+            create_skybox_buffer, find_shadow_casting_light, CameraData,
         };
         use std::sync::Arc;
         use vibe_renderer::pass::resources;
@@ -450,7 +470,7 @@ impl RenderState {
             near: scene_data.camera.near,
             far: scene_data.camera.far,
         };
-        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+        if self.mixes_frames() {
             const TAA_SEQUENCE_LENGTH: u32 = 16;
             let jitter_px = get_jitter_offset(self.taa_frame_index, TAA_SEQUENCE_LENGTH);
             apply_jitter_to_projection(
@@ -467,28 +487,19 @@ impl RenderState {
         }
 
         let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
-        let mut lighting = scene_data.lighting;
+        let mut lighting = scene_data.lighting.clone();
         if self.settings.shadows.enabled {
             pass_resources.local_shadow_matrices = assign_local_shadows(
-                &mut lighting,
+                &mut lighting.lamps,
                 &scene_data.lights.point,
                 &scene_data.lights.spot,
                 scene_data.camera.position,
             );
         }
-        let lighting_buffer = create_lighting_buffer(&self.context.device, &lighting);
-        let shadow_buffer = create_shadow_buffer(
-            &self.context.device,
-            &scene_data.lights,
-            self.settings.shadows.enabled,
-        );
+        let light = create_light_buffers(&self.context.device, &lighting, &camera_for_buffer);
         let contact_shadow_buffer =
             create_contact_shadow_buffer(&self.context.device, &self.settings.shadows);
 
-        // Calculate and set light view-projection matrix for shadow pass
-        let (light_view_proj, _shadow_bias, _shadow_resolution) =
-            calculate_shadow_settings(&scene_data.lights);
-        pass_resources.set_light_view_proj(light_view_proj);
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
             scene_data.camera.view,
@@ -505,22 +516,17 @@ impl RenderState {
             .map(|light| -light.direction.normalize_or_zero());
         pass_resources.set_shadow_light_direction(shadow_light_direction);
 
-        // Create skybox buffer (use procedural sky with intensity from scene or default)
-        let skybox_intensity = match self.pipeline_config.debug.uniform_sky {
-            Some(_) => 0.0,
-            None => scene_data.skybox_intensity.unwrap_or(1.0),
-        };
-        let skybox_buffer = create_skybox_buffer(
-            &self.context.device,
-            &scene_data.camera,
-            skybox_intensity,
-            false, // use_texture = false (procedural sky for now)
-        );
+        let uniform_sky = self.pipeline_config.debug.uniform_sky;
+        let (device, queue) = (&self.context.device, &self.context.queue);
+        self.sky
+            .update(device, queue, scene_data.skybox.as_ref(), uniform_sky);
+        let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
         // Add scene buffers to PassResources
         pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
-        pass_resources.add_buffer(resources::LIGHTING, Arc::new(lighting_buffer));
-        pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
+        pass_resources.add_buffer(resources::LIGHTING, light.lighting);
+        pass_resources.add_buffer(resources::LAMPS, light.lamps);
+        pass_resources.add_buffer(resources::LAMP_LISTS, light.lists);
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
         let fog_buffer =
@@ -533,15 +539,27 @@ impl RenderState {
                 });
         pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
 
-        // Set IBL bind group for PBR rendering
-        pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
-        pass_resources.ibl_prefilter_view =
-            Some(Arc::new(self.ibl_manager.prefilter_map().view.clone()));
-        pass_resources.ibl_prefilter_sampler =
-            Some(Arc::new(self.ibl_manager.prefilter_map().sampler.clone()));
+        let sky = &self.sky.maps;
+        pass_resources.set_ibl_bind_group(Arc::clone(sky.light()));
+        pass_resources.sky_view = Some(Arc::clone(sky.sky()));
+        pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
+        pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
-        let draw_calls = self.create_draw_calls(&scene_data.entities);
-        pass_resources.set_draw_calls(draw_calls);
+        self.update_objects(&scene_data.entities);
+        {
+            let mut table = self.objects.write().expect("object table lock poisoned");
+            // The camera, its moving objects, the maps of the sun twice (still and moving
+            // objects), and one for each layer of the other lights.
+            let lists = 2 + 2 * MAX_CASCADES + pass_resources.local_shadow_matrices.len();
+            table.begin_frame(&self.context.device, lists);
+            pass_resources.camera_lists = Arc::new(table.camera_lists(
+                &self.context.queue,
+                &(camera_for_buffer.projection * camera_for_buffer.view),
+                scene_data.camera.position,
+            ));
+        }
+        pass_resources.objects = Some(Arc::clone(&self.objects));
+        pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -550,7 +568,7 @@ impl RenderState {
         self.prev_view_proj = current_view_proj;
 
         // Increment TAA frame index for next frame's jitter pattern
-        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+        if self.mixes_frames() {
             // Halton sequence typically uses 8 or 16 samples
             const TAA_SEQUENCE_LENGTH: u32 = 16;
             self.taa_frame_index = (self.taa_frame_index + 1) % TAA_SEQUENCE_LENGTH;
@@ -634,6 +652,18 @@ impl RenderState {
         scene_data: &super::extraction::ExtractedSceneData,
         delta_time: f32,
     ) -> Result<(), GraphExecuteError> {
+        self.run_graph(output_view, scene_data, delta_time, false)
+            .map(|_| ())
+    }
+
+    /// Renders a frame, and measures each pass if that is asked for.
+    pub(crate) fn run_graph(
+        &mut self,
+        output_view: &wgpu::TextureView,
+        scene_data: &super::extraction::ExtractedSceneData,
+        delta_time: f32,
+        measure: bool,
+    ) -> Result<Vec<PassTime>, GraphExecuteError> {
         let prepared = self.prepare_resources(output_view, scene_data, delta_time);
         {
             let mut frame_resources = self
@@ -660,14 +690,22 @@ impl RenderState {
         let buffers = HashMap::new();
         let imports = GraphImports::new(&textures, &buffers);
 
-        self.graph_pipeline.executor.execute_with_imports(
-            &self.context.device,
-            &self.context.queue,
-            &imports,
-        )
+        let (device, queue) = (&self.context.device, &self.context.queue);
+        let executor = &mut self.graph_pipeline.executor;
+        if measure {
+            return executor.measure_with_imports(device, queue, &imports);
+        }
+        executor.execute_with_imports(device, queue, &imports)?;
+        Ok(Vec::new())
     }
 
     // ===== Anti-Aliasing Convenience Methods =====
+
+    /// Whether frames are drawn with their samples at other places, and mixed. The passes
+    /// for that exist only if the configuration asks for them.
+    fn mixes_frames(&self) -> bool {
+        self.is_taa_enabled() && self.pipeline_config.features.taa
+    }
 
     /// Returns true if TAA is enabled.
     pub fn is_taa_enabled(&self) -> bool {
@@ -679,7 +717,7 @@ impl RenderState {
         matches!(self.settings.anti_aliasing, AntiAliasingMode::FXAA)
     }
 
-    /// Enables or disables TAA.
+    /// Enables or disables TAA. Has an effect only if `features.taa` is on in the configuration.
     ///
     /// When TAA is enabled, FXAA is automatically disabled.
     /// When TAA is disabled, falls back to Off (use `set_fxaa_enabled` to enable FXAA).
@@ -692,7 +730,8 @@ impl RenderState {
         self.settings.anti_aliasing = new_mode;
     }
 
-    /// Enables or disables FXAA.
+    /// Enables or disables FXAA. Has an effect only if `features.fxaa` is on in the
+    /// configuration.
     ///
     /// When FXAA is enabled, TAA is automatically disabled.
     /// When FXAA is disabled, falls back to Off.
@@ -723,12 +762,14 @@ fn build_graph_pipeline(
     width: u32,
     height: u32,
     surface_format: wgpu::TextureFormat,
+    kept: &KeptPasses,
 ) -> Result<GraphPipelineState, String> {
     let builder = ForwardPlusBuilder::default();
     let world = RenderWorldData {
         frame_index: 0,
         target_size: (width, height),
         surface_format,
+        kept: kept.clone(),
     };
 
     let pipeline = builder
@@ -742,13 +783,23 @@ fn build_graph_pipeline(
     })
 }
 
+/// A number that is another one when a light or the sky changes.
+fn light_version(lighting: &Lighting, sky: u64) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    sky.hash(&mut hasher);
+    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
+    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
+    hasher.finish()
+}
+
 fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources) {
     target.target_size = source.target_size;
     target.frame_index = source.frame_index;
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
-    target.draw_calls = source.draw_calls.clone();
-    target.light_view_proj = source.light_view_proj;
+    target.objects.clone_from(&source.objects);
+    target.camera_lists = Arc::clone(&source.camera_lists);
+    target.light_version = source.light_version;
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
     target.camera_projection_unjittered = source.camera_projection_unjittered;
@@ -760,6 +811,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
         .clone_from(&source.local_shadow_matrices);
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
+    target.sky_view = source.sky_view.clone();
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
     target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.settings = source.settings.clone();

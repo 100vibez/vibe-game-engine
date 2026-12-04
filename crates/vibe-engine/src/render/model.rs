@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Vec3, Vec4};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfMaterial, GltfScene};
-use vibe_renderer::{GpuMesh, Material, MeshData};
+use vibe_renderer::objects::SurfaceKind;
+use vibe_renderer::{GpuMesh, Material};
 
 use super::mesh_cache::merge_by_material;
-use super::state::SurfaceKind;
 use super::texture_upload::MipmappedImage;
 
 /// Textures by path, as [`RenderState`](super::RenderState) keeps them.
@@ -19,8 +19,8 @@ pub(super) struct ModelPart {
     pub material: Material,
     /// How the part is drawn. The file says it, and not the material's alpha.
     pub kind: SurfaceKind,
-    /// Centre of the part, relative to the model.
-    pub center: Vec3,
+    /// Whether the file says that both sides are visible.
+    pub double_sided: bool,
 }
 
 /// Loads a model with one part for each material that it uses.
@@ -32,6 +32,7 @@ pub(super) fn load_model_parts(
     queue: &wgpu::Queue,
     path: &str,
     textures: &mut TextureCache,
+    colors: &mut HashMap<String, Vec3>,
 ) -> Result<Vec<ModelPart>, String> {
     let scene = GltfLoader::load_from_file(path).map_err(|err| err.to_string())?;
     let mut meshes = merge_by_material(&scene);
@@ -49,15 +50,25 @@ pub(super) fn load_model_parts(
                 .unwrap_or(&file_default)
         })
         .collect();
-    load_textures(device, queue, path, &scene, &sources, textures);
+    // Preparing the meshes takes long, too, so it happens next to the images.
+    let gpu_meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
+        let threads: Vec<_> = meshes
+            .values()
+            .map(|mesh| scope.spawn(|| GpuMesh::from_mesh_data(device, mesh)))
+            .collect();
+        load_textures(device, queue, path, &scene, &sources, textures, colors);
+        let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();
+        threads.into_iter().map(join).collect::<Result<_, _>>()
+    })
+    .map_err(|_| "a mesh could not be prepared".to_string())?;
 
-    Ok(meshes
-        .values()
+    Ok(gpu_meshes
+        .into_iter()
         .zip(sources)
         .map(|(mesh, source)| ModelPart {
-            mesh: GpuMesh::from_mesh_data(device, mesh),
+            mesh,
             kind: surface_kind(source.alpha_mode),
-            center: center(mesh),
+            double_sided: source.double_sided,
             material: to_material(source, |texture, is_srgb| {
                 let image = scene.textures.get(texture)?.image_index;
                 Some(texture_name(path, image, is_srgb)).filter(|name| textures.contains_key(name))
@@ -72,14 +83,6 @@ fn surface_kind(mode: GltfAlphaMode) -> SurfaceKind {
         GltfAlphaMode::Mask { .. } => SurfaceKind::Masked,
         GltfAlphaMode::Blend => SurfaceKind::Transparent,
     }
-}
-
-/// The centre of the box around a mesh.
-fn center(mesh: &MeshData) -> Vec3 {
-    let positions = || mesh.vertices.iter().map(|v| Vec3::from(v.position));
-    let min = positions().reduce(Vec3::min).unwrap_or_default();
-    let max = positions().reduce(Vec3::max).unwrap_or_default();
-    (min + max) / 2.0
 }
 
 /// The name of a model's image in the texture cache. An image that is used for
@@ -145,6 +148,7 @@ fn load_textures(
     scene: &GltfScene,
     materials: &[&GltfMaterial],
     textures: &mut TextureCache,
+    colors: &mut HashMap<String, Vec3>,
 ) {
     let images: Vec<_> = used_images(scene, materials).into_iter().collect();
     let batch_size = std::thread::available_parallelism().map_or(4, usize::from);
@@ -168,6 +172,7 @@ fn load_textures(
                 Ok(levels) => {
                     for (is_srgb, image) in levels {
                         let name = texture_name(path, *index, is_srgb);
+                        colors.insert(name.clone(), image.average_color());
                         let texture = image.upload(device, queue, &name);
                         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
                         textures.insert(name, (texture, view));

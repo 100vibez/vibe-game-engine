@@ -17,12 +17,11 @@ struct SsrParams {
     roughness_threshold: f32,
     edge_fade_distance: f32,
     intensity: f32,
-    jitter_x: f32,
-
-    jitter_y: f32,
-    frame_index: u32,
-    resolution_scale: f32,
     _padding: f32,
+
+    // Which pixel of a block is traced, when there is one ray for several.
+    traced_pixel: vec2<u32>,
+    _padding_2: vec2<u32>,
 }
 
 struct CameraParams {
@@ -92,6 +91,16 @@ fn sample_depth(uv: vec2<f32>) -> f32 {
     return textureLoad(hiz_pyramid, clamped, 0).r;
 }
 
+/// Folds a place on a square back to a direction (octahedral map).
+fn oct_decode(place: vec2<f32>) -> vec3<f32> {
+    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
+    if v.z < 0.0 {
+        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
+        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
+    }
+    return normalize(v);
+}
+
 fn load_depth_at(uv: vec2<f32>) -> f32 {
     let dims = textureDimensions(gbuffer_depth);
     let coord = vec2<i32>(uv * vec2<f32>(dims));
@@ -103,7 +112,7 @@ fn load_normal_at(uv: vec2<f32>) -> vec3<f32> {
     let dims = textureDimensions(gbuffer_normal);
     let coord = vec2<i32>(uv * vec2<f32>(dims));
     let clamped = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
-    return textureLoad(gbuffer_normal, clamped, 0).xyz;
+    return oct_decode(textureLoad(gbuffer_normal, clamped, 0).xy);
 }
 
 fn calculate_edge_fade(uv: vec2<f32>) -> f32 {
@@ -227,7 +236,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let pixel = vec2<i32>(global_id.xy);
-    let uv = (vec2<f32>(global_id.xy) + 0.5) / vec2<f32>(output_size);
+    let full_size = textureDimensions(gbuffer_depth);
+    let block = full_size / output_size;
+    let traced = min(global_id.xy * block + params.traced_pixel, full_size - vec2<u32>(1u));
+    let uv = (vec2<f32>(traced) + 0.5) / vec2<f32>(full_size);
 
     // Sample GBuffer
     let depth = load_depth_at(uv);

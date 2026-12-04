@@ -7,7 +7,11 @@ pub const UNLIT_SHADER: &str = include_str!("shaders/unlit.wgsl");
 pub const TEXTURED_SHADER: &str = include_str!("shaders/textured.wgsl");
 
 /// Embedded PBR forward lighting shader source
-pub const PBR_FORWARD_SHADER: &str = include_str!("shaders/pbr_forward.wgsl");
+pub const PBR_FORWARD_SHADER: &str = concat!(
+    include_str!("shaders/pbr_forward.wgsl"),
+    include_str!("shaders/probes.wgsl"),
+    include_str!("shaders/probe_common.wgsl")
+);
 
 /// Embedded shadow mapping shader source
 pub const SHADOW_SHADER: &str = include_str!("shaders/shadow.wgsl");

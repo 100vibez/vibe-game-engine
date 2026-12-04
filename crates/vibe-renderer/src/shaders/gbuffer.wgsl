@@ -20,18 +20,26 @@ struct ModelUniform {
     metallic_roughness: vec4<f32>,
     emissive_color: vec4<f32>,
     texture_params: vec4<f32>,
+    // Model matrix of the frame before.
+    previous_model: mat4x4<f32>,
 }
 
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
 const HAS_METALLIC_ROUGHNESS_TEXTURE: u32 = 2u;
 const HAS_NORMAL_TEXTURE: u32 = 4u;
+const HAS_EMISSIVE_TEXTURE: u32 = 8u;
+const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
-@group(1) @binding(0) var<uniform> model: ModelUniform;
+@group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
+// Rows of the objects that this view sees, by instance.
+@group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
 @group(2) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(2) @binding(2) var normal_texture: texture_2d<f32>;
 @group(2) @binding(3) var material_sampler: sampler;
+@group(2) @binding(4) var emissive_texture: texture_2d<f32>;
+@group(2) @binding(5) var occlusion_texture: texture_2d<f32>;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -46,27 +54,48 @@ struct VertexOutput {
     @location(1) world_tangent: vec3<f32>,
     @location(2) bitangent_sign: f32,
     @location(3) uv: vec2<f32>,
+    @location(4) @interpolate(flat) row: u32,
 }
 
 struct GBufferOutput {
-    @location(0) normals: vec4<f32>,      // View-space normals (xyz), unused (w)
-    @location(1) reflectance: vec4<f32>,  // Roughness (x), F0 colour (yzw)
+    // Normals with and without the normal map, unfolded, in view space
+    @location(0) normals: vec4<f32>,
+    // Roughness (x), F0 colour (yzw)
+    @location(1) reflectance: vec4<f32>,
+    // Base colour (rgb) and metallic (a). Only for deferred lighting, like the next one.
+    @location(2) base_color: vec4<f32>,
+    // Light that the surface sends out (rgb), and occlusion of the material (a)
+    @location(3) emissive: vec4<f32>,
+}
+
+/// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).
+fn oct_encode(direction: vec3<f32>) -> vec2<f32> {
+    let v = direction / (abs(direction.x) + abs(direction.y) + abs(direction.z));
+    let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
+    return select((1.0 - abs(v.yx)) * signs, v.xy, v.z >= 0.0);
+}
+
+fn to_view(direction: vec3<f32>) -> vec3<f32> {
+    return (camera.view * vec4<f32>(direction, 0.0)).xyz;
 }
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out: VertexOutput;
-    let world_position = model.model * vec4<f32>(in.position, 1.0);
+    let row = visible_rows[instance];
+    let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_position;
-    out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
-    out.world_tangent = normalize((model.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
     out.bitangent_sign = in.tangent.w;
     out.uv = in.uv;
+    out.row = row;
     return out;
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> GBufferOutput {
+fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    let model = objects[in.row];
     let flags = u32(model.texture_params.x);
 
     // Sampled unconditionally, as derivatives need uniform control flow.
@@ -74,6 +103,8 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     let color_sample = textureSample(base_color_texture, material_sampler, in.uv);
     let surface_sample = textureSample(metallic_roughness_texture, material_sampler, in.uv);
     let normal_sample = textureSample(normal_texture, material_sampler, in.uv).xyz;
+    let emissive_sample = textureSample(emissive_texture, material_sampler, in.uv).rgb;
+    let occlusion_sample = textureSample(occlusion_texture, material_sampler, in.uv).r;
 
     var base_color = model.base_color;
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
@@ -91,7 +122,8 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         metallic = metallic * surface_sample.b;
     }
 
-    var normal = normalize(in.world_normal);
+    let flat_normal = normalize(in.world_normal);
+    var normal = flat_normal;
     if (flags & HAS_NORMAL_TEXTURE) != 0u {
         let tangent = normalize(in.world_tangent);
         let bitangent = cross(normal, tangent) * in.bitangent_sign;
@@ -99,9 +131,25 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         let scaled = vec3<f32>(mapped.xy * model.metallic_roughness.w, mapped.z);
         normal = normalize(mat3x3<f32>(tangent, bitangent, normal) * scaled);
     }
+    // The back of a double-sided surface has the normals turned around.
+    let side = select(-1.0, 1.0, is_front);
+
+    var emissive = model.emissive_color.xyz * model.metallic_roughness.z;
+    if (flags & HAS_EMISSIVE_TEXTURE) != 0u {
+        emissive *= emissive_sample;
+    }
+    var occlusion = 1.0;
+    if (flags & HAS_OCCLUSION_TEXTURE) != 0u {
+        occlusion = mix(1.0, occlusion_sample, model.texture_params.y);
+    }
 
     var out: GBufferOutput;
-    out.normals = vec4<f32>((camera.view * vec4<f32>(normal, 0.0)).xyz, 1.0);
+    out.normals = vec4<f32>(
+        oct_encode(to_view(normal * side)),
+        oct_encode(to_view(flat_normal * side)),
+    );
     out.reflectance = vec4<f32>(roughness, mix(vec3<f32>(0.04), base_color.rgb, metallic));
+    out.base_color = vec4<f32>(base_color.rgb, metallic);
+    out.emissive = vec4<f32>(emissive, occlusion);
     return out;
 }

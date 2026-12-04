@@ -45,6 +45,9 @@ fn check_feature_combinations(fxaa: bool, taa: bool) {
             ssao: on(1),
             ssr: on(2),
             bloom: on(3),
+            // With bloom, which reads the exposure.
+            auto_exposure: on(3),
+            indirect_light: false,
             taa,
             fxaa,
             gpu_culling: false,
@@ -72,16 +75,20 @@ fn rendering_is_reproducible() {
 #[test]
 fn templates_render_the_same_scene() {
     let scene = sample_scene();
-    let reference =
-        require_gpu!(scene.shoot("template_forward", &RenderPipelineConfig::default(), 1));
-    for template in [PipelineTemplate::Deferred, PipelineTemplate::Hybrid] {
-        let config = RenderPipelineConfig {
+    let shoot = |template| {
+        let mut config = RenderPipelineConfig {
             template,
             ..Default::default()
         };
-        let shot = require_gpu!(scene.shoot(&format!("template_{template:?}"), &config, 1));
-        let difference = reference.difference(&shot);
-        assert!(difference < 0.02, "{template:?} differs by {difference}");
+        config.features.shadows = true;
+        config.features.ssao = true;
+        scene.shoot(&format!("template_{template:?}"), &config, 1)
+    };
+    let forward = require_gpu!(shoot(PipelineTemplate::ForwardPlus));
+    for template in [PipelineTemplate::Deferred, PipelineTemplate::Hybrid] {
+        let shot = require_gpu!(shoot(template));
+        let difference = forward.difference(&shot);
+        assert!(difference < 0.002, "{template:?} differs by {difference}");
     }
 }
 

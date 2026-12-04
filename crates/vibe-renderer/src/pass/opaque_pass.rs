@@ -45,9 +45,12 @@ use wgpu::{
 use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
+use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
-use crate::pbr::{FrameEffects, PbrPipeline, ShadowDataUniform};
+use crate::objects::DrawObject;
+use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
 use crate::settings::RenderSettings;
+use crate::shader;
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -74,8 +77,10 @@ pub struct OpaquePass {
     enabled: bool,
     /// The PBR render pipeline.
     pipeline: Option<PbrPipeline>,
-    /// Variant that writes depth, for objects the prepass leaves out.
-    masked_pipeline: wgpu::RenderPipeline,
+    solid: Variants,
+    /// These write depth, for objects the prepass leaves out.
+    masked: Variants,
+    deferred: Option<DeferredLighting>,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// Whether to clear the color target (first pass to render to it).
@@ -94,20 +99,172 @@ pub struct OpaquePass {
     shadow_sampler: Sampler,
     /// Default depth sampler for contact shadows.
     depth_sampler: Sampler,
-    /// Default shadow data buffer.
-    default_shadow_buffer: Buffer,
     /// Default contact shadow buffer.
     default_contact_shadow_buffer: Buffer,
     /// Default CSM buffer.
     default_csm_buffer: Buffer,
     /// Default fog buffer.
     default_fog_buffer: Buffer,
-    /// Fallback shadow maps for point and spot lights, which are never sampled.
-    default_local_shadow_view: TextureView,
+    /// Fallback shadow maps, which are never sampled.
+    default_shadow_maps_view: TextureView,
     /// Fallback buffer for point and spot light shadows.
     default_local_shadow_buffer: Buffer,
+    /// For pictures without indirect light.
+    no_probes: ProbeResources,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
+}
+
+/// A pipeline for surfaces with one visible side, and one for those with two.
+struct Variants {
+    single_sided: wgpu::RenderPipeline,
+    double_sided: wgpu::RenderPipeline,
+}
+
+impl Variants {
+    fn new(device: &Device, pipeline: &PbrPipeline, writes_depth: bool) -> Self {
+        Self {
+            single_sided: pipeline.variant(device, writes_depth, false),
+            double_sided: pipeline.variant(device, writes_depth, true),
+        }
+    }
+
+    fn choose(&self, object: &DrawObject) -> &wgpu::RenderPipeline {
+        if object.double_sided {
+            &self.double_sided
+        } else {
+            &self.single_sided
+        }
+    }
+}
+
+/// Lights the pictures of the G-buffer pass.
+struct DeferredLighting {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+}
+
+impl DeferredLighting {
+    /// Creates the pipeline. It shares the bind groups of the forward pipeline, except for
+    /// those of the objects and their materials.
+    fn new(device: &Device, forward: &PbrPipeline, color_format: TextureFormat) -> Self {
+        let layout = deferred_layout(device);
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Deferred Lighting Layout"),
+            bind_group_layouts: &[
+                Some(&forward.camera_bind_group_layout),
+                Some(&forward.lighting_bind_group_layout),
+                Some(&layout),
+                Some(&forward.shadow_bind_group_layout),
+                None,
+                Some(&forward.skybox_bind_group_layout),
+                Some(&forward.fog_bind_group_layout),
+            ],
+            immediate_size: 0,
+        });
+        let source = [PBR_FORWARD_SHADER, include_str!("../shaders/deferred.wgsl")].concat();
+        let module = shader::create_shader_module(device, &source, "Deferred Lighting");
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Deferred Lighting"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_deferred"),
+                buffers: &[],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_deferred"),
+                targets: &[Some(color_format.into())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self { pipeline, layout }
+    }
+
+    fn run(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        hdr_view: &TextureView,
+        depth_view: &TextureView,
+        groups: &[(u32, &BindGroup)],
+    ) -> Result<(), NodeError> {
+        let names = [
+            resources::NORMALS,
+            resources::ROUGHNESS,
+            resources::BASE_COLOR,
+            resources::EMISSIVE,
+        ];
+        let mut pictures = Vec::new();
+        for name in names {
+            let picture = resources.get_texture(name);
+            pictures.push(picture.ok_or_else(|| NodeError::MissingResource(name.into()))?);
+        }
+        let views = pictures.iter().map(AsRef::as_ref).chain([depth_view]);
+        let entries: Vec<_> = (2..)
+            .zip(views)
+            .map(|(binding, view)| wgpu::BindGroupEntry {
+                binding,
+                resource: wgpu::BindingResource::TextureView(view),
+            })
+            .collect();
+        let gbuffer = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Deferred Lighting"),
+            layout: &self.layout,
+            entries: &entries,
+        });
+        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+            label: Some("Deferred Lighting"),
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: hdr_view,
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Load,
+                    store: StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        for (index, group) in groups {
+            pass.set_bind_group(*index, *group, &[]);
+        }
+        pass.set_bind_group(2, &gbuffer, &[]);
+        pass.draw(0..3, 0..1);
+        Ok(())
+    }
+}
+
+/// Four pictures and the depth, at the bindings 2 to 6.
+fn deferred_layout(device: &Device) -> wgpu::BindGroupLayout {
+    let picture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let color = wgpu::TextureSampleType::Float { filterable: false };
+    let mut entries: Vec<_> = (2..6).map(|binding| picture(binding, color)).collect();
+    entries.push(picture(6, wgpu::TextureSampleType::Depth));
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Deferred Lighting Pictures"),
+        entries: &entries,
+    })
 }
 
 impl OpaquePass {
@@ -118,17 +275,21 @@ impl OpaquePass {
     /// * `device` - The wgpu device
     /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
+    /// * `deferred` - Whether to light what the G-buffer pass has drawn, in place of drawing
+    ///   the objects again
     #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
         surface_format: TextureFormat,
         depth_format: TextureFormat,
+        deferred: bool,
     ) -> Self {
         // Depth prepass already writes depth; keep depth read-only for this pass.
         let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
-        let masked_pipeline =
-            PbrPipeline::new(device, surface_format, Some(depth_format), true).pipeline;
+        let deferred = deferred.then(|| DeferredLighting::new(device, &pipeline, surface_format));
+        let solid = Variants::new(device, &pipeline, false);
+        let masked = Variants::new(device, &pipeline, true);
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
@@ -151,7 +312,7 @@ impl OpaquePass {
         let default_shadow_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let default_local_shadow_view =
+        let default_shadow_maps_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()
@@ -178,13 +339,6 @@ impl OpaquePass {
             mag_filter: wgpu::FilterMode::Nearest,
             min_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
-        });
-
-        // Default shadow data buffer
-        let default_shadow_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Default Shadow Data Buffer"),
-            contents: bytemuck::bytes_of(&ShadowDataUniform::new()),
-            usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Default contact shadow buffer (disabled)
@@ -216,7 +370,9 @@ impl OpaquePass {
         Self {
             enabled: true,
             pipeline: Some(pipeline),
-            masked_pipeline,
+            solid,
+            masked,
+            deferred,
             surface_format,
             // Don't clear - skybox pass clears and renders first
             clear_color: false,
@@ -226,12 +382,12 @@ impl OpaquePass {
             default_shadow_view,
             shadow_sampler,
             depth_sampler,
-            default_shadow_buffer,
             default_contact_shadow_buffer,
             default_csm_buffer,
             default_fog_buffer,
-            default_local_shadow_view,
+            default_shadow_maps_view,
             default_local_shadow_buffer,
+            no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
     }
@@ -304,12 +460,11 @@ impl Node for OpaquePass {
             .get_buffer(resources::CAMERA)
             .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
 
-        let lighting_buffer = resources
-            .get_buffer(resources::LIGHTING)
-            .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
+        let light = resources.light_buffers()?;
 
-        // Skip if no draw calls
-        if resources.draw_calls.is_empty() {
+        // Skip if nothing is visible
+        let lists = &resources.camera_lists;
+        if lists.opaque.is_empty() && lists.masked.is_empty() {
             // Still need to clear the HDR target if configured
             if self.clear_color {
                 let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
@@ -342,13 +497,8 @@ impl Node for OpaquePass {
         // Create bind groups for this frame
         let camera_bind_group =
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let lighting_bind_group =
-            pipeline.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
+        let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
 
-        let shadow_data_buffer = resources.get_buffer(resources::SHADOW_DATA);
-        let shadow_data_buffer = shadow_data_buffer
-            .as_deref()
-            .unwrap_or(&self.default_shadow_buffer);
         let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
         let contact_shadow_buffer = contact_shadow_buffer
             .as_deref()
@@ -356,7 +506,7 @@ impl Node for OpaquePass {
         let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
-            .unwrap_or(&self.default_shadow_view);
+            .unwrap_or(&self.default_shadow_maps_view);
         let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
         let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
         let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
@@ -364,20 +514,16 @@ impl Node for OpaquePass {
             .as_deref()
             .unwrap_or(&self.default_csm_buffer);
 
-        // Create shadow bind group with best available resources.
-        // Note: Contact shadows need a separate depth texture from a previous pass,
-        // not the current depth target. Use default shadow view as placeholder.
         let shadow_bind_group = pipeline.create_shadow_bind_group(
             ctx.device,
-            shadow_atlas_view,
-            &self.shadow_sampler,
-            shadow_data_buffer,
-            contact_shadow_buffer,
-            contact_depth_view,
-            &self.depth_sampler,
-            shadow_atlas_view,
-            &self.shadow_sampler,
-            csm_uniform_buffer,
+            &ShadowInputs {
+                contact_shadows: contact_shadow_buffer,
+                depth: contact_depth_view,
+                depth_sampler: &self.depth_sampler,
+                maps: shadow_atlas_view,
+                map_sampler: &self.shadow_sampler,
+                cascades: csm_uniform_buffer,
+            },
         );
 
         // Create default material texture bind group
@@ -396,17 +542,34 @@ impl Node for OpaquePass {
             .unwrap_or(&self.default_textures.white_view);
         let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
         let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
+        let probes = resources.probes();
         let effects = FrameEffects {
             fog: fog_buffer,
             occlusion: occlusion_view,
             local_shadow_maps: local_shadow_maps
                 .as_deref()
-                .unwrap_or(&self.default_local_shadow_view),
+                .unwrap_or(&self.default_shadow_maps_view),
             local_shadows: local_shadows
                 .as_deref()
                 .unwrap_or(&self.default_local_shadow_buffer),
+            probes: probes.as_ref().unwrap_or(&self.no_probes),
+            probe_sampler: &self.default_textures.sampler,
         };
         let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &effects);
+
+        if let Some(deferred) = &self.deferred {
+            let ibl = resources
+                .ibl_bind_group()
+                .map_or(&self.default_ibl_bind_group, |group| group.as_ref());
+            let groups = [
+                (0, &camera_bind_group),
+                (1, &lighting_bind_group),
+                (3, &shadow_bind_group),
+                (5, ibl),
+                (6, &fog_bind_group),
+            ];
+            return deferred.run(ctx, resources, hdr_view, depth_view, &groups);
+        }
 
         // Determine load operation for color target
         let color_load_op = if self.clear_color {
@@ -451,39 +614,16 @@ impl Node for OpaquePass {
         }
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
-        // Render each draw call
-        for draw_call in resources
-            .draw_calls
-            .iter()
-            .filter(|call| !call.is_transparent)
-        {
-            pass.set_pipeline(if draw_call.is_masked {
-                &self.masked_pipeline
-            } else {
-                &pipeline.pipeline
-            });
+        pass.set_bind_group(3, &shadow_bind_group, &[]);
 
-            // Create model bind group for this entity
-            let model_bind_group =
-                pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
-
-            pass.set_bind_group(2, &model_bind_group, &[]);
-            pass.set_bind_group(3, &shadow_bind_group, &[]);
-
-            // Use per-entity material bind group if available, otherwise use default
-            if let Some(ref entity_material_bind_group) = draw_call.material_bind_group {
-                pass.set_bind_group(4, entity_material_bind_group.as_ref(), &[]);
-            } else {
-                pass.set_bind_group(4, &material_bind_group, &[]);
-            }
-
-            // Set vertex and index buffers
-            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
-            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-
-            // Draw
-            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
-        }
+        let table = resources.object_table()?;
+        let material = Some((4, &material_bind_group));
+        table.draw(&mut pass, &lists.opaque, 2, material, |object| {
+            self.solid.choose(object)
+        });
+        table.draw(&mut pass, &lists.masked, 2, material, |object| {
+            self.masked.choose(object)
+        });
 
         Ok(())
     }

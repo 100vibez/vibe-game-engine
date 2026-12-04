@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{FeatureToggles, QualityTier};
+use vibe_engine::renderer::{FeatureToggles, QualityTier, Tonemapping};
 use vibe_engine::renderer::{Material, RenderPipelineConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -91,6 +91,29 @@ fn ssr_reflects_objects_at_every_quality() {
 }
 
 #[test]
+fn reflections_reach_the_edge_of_a_mirror_with_one_ray_for_four_pixels() {
+    // The lower half of the sphere mirrors a dark floor, and the sky is bright.
+    let mut scene = TestScene::new(Vec3::new(0.0, 2.5, 5.0), Vec3::new(0.0, 1.0, 0.0));
+    let floor = scene.doc.spawn_plane().scale(60.0, 1.0, 60.0);
+    floor.material(matte(0.02, 0.02, 0.02)).build();
+    scene.sphere(Vec3::new(0.0, 1.2, 0.0), 2.0, mirror(Vec3::ONE));
+    let shoot = |tier: QualityTier| {
+        let mut config = config(FeatureToggles {
+            ssr: true,
+            taa: true,
+            ..Default::default()
+        });
+        config.quality.ssr = tier;
+        scene.shoot(&format!("ssr_edges_{tier:?}"), &config, 32)
+    };
+    let coarse = require_gpu!(shoot(QualityTier::Medium));
+    let every_pixel = shoot(QualityTier::Ultra).expect("there is a GPU");
+    let pixels = coarse.image.pixels().zip(every_pixel.image.pixels());
+    let wrong = pixels.filter(|(a, b)| a.0[1].abs_diff(b.0[1]) > 24).count();
+    assert!(wrong < 150, "{wrong} pixels differ from one ray for each");
+}
+
+#[test]
 fn ssr_is_tinted_by_metal_colour() {
     let mut scene = mirror_scene(Vec3::new(0.05, 0.05, 1.0));
     scene.cube(
@@ -163,7 +186,7 @@ fn bloom_spreads_light_around_bright_objects() {
 
 /// Counts pixels that are neither black nor white. In a black and white scene
 /// those only appear where an edge has been smoothed.
-fn blended_pixels(shot: &Shot) -> usize {
+pub fn blended_pixels(shot: &Shot) -> usize {
     // The sky is visible at the sides, so only look at the middle.
     let columns = WIDTH / 4..WIDTH * 3 / 4;
     shot.image
@@ -172,7 +195,8 @@ fn blended_pixels(shot: &Shot) -> usize {
         .count()
 }
 
-fn edge_scene() -> TestScene {
+/// A white bar in front of a black wall, `place` to the side.
+pub fn edge_scene(place: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(1.5, 2.0, 6.0), Vec3::ZERO);
     scene.cube(
         Vec3::new(0.0, 0.0, -3.0),
@@ -182,6 +206,7 @@ fn edge_scene() -> TestScene {
     scene
         .doc
         .spawn("Bar")
+        .position(place, 0.0, 0.0)
         .rotation_degrees(0.0, 0.0, 12.0)
         .scale(1.0, 4.0, 0.2)
         .mesh_cube()
@@ -192,7 +217,7 @@ fn edge_scene() -> TestScene {
 
 #[test]
 fn fxaa_softens_edges() {
-    let scene = edge_scene();
+    let scene = edge_scene(0.0);
     let without = require_gpu!(scene.shoot("fxaa_off", &off(), 1));
     let on = config(FeatureToggles {
         fxaa: true,
@@ -204,25 +229,29 @@ fn fxaa_softens_edges() {
     assert!(after > 100, "only {after} blended pixels along the edges");
 }
 
+/// A cube that glows in a colour, in the middle of the picture.
+fn glow_with(curve: Tonemapping, color: Vec3, intensity: f32) -> Option<Vec3> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
+    scene.cube(Vec3::ZERO, Vec3::splat(2.0), glowing(color, intensity));
+    let mut config = off();
+    config.output.tonemapping = curve;
+    config.debug.uniform_sky = Some(0.0);
+    let shot = scene.shoot(&format!("curve_{curve:?}_{intensity}"), &config, 1)?;
+    Some(shot.color(Vec3::new(0.0, 0.0, 1.0)))
+}
+
 #[test]
-fn taa_softens_edges_and_settles() {
-    let scene = edge_scene();
-    let without = require_gpu!(scene.shoot("taa_off", &off(), 1));
-    let on = config(FeatureToggles {
-        taa: true,
-        ..Default::default()
-    });
-    let mut renderer = require_gpu!(scene.renderer(&on));
-    let first = scene.shoot_with(&mut renderer, "taa_on", 64);
-    let second = scene.shoot_with(&mut renderer, "taa_on_next", 1);
-    let (before, after) = (blended_pixels(&without), blended_pixels(&first));
-    assert!(before < 20, "scene is not black and white: {before}");
-    assert!(after > 180, "only {after} blended pixels along the edges");
-    let flicker = first.difference(&second);
-    assert!(
-        flicker < 0.001,
-        "image still changes between frames: {flicker}"
-    );
+fn agx_keeps_the_hue_of_bright_colours() {
+    let blue = Vec3::new(0.02, 0.1, 1.0);
+    let dim = require_gpu!(glow_with(Tonemapping::AgX, blue, 0.5));
+    assert!(dim.z > 2.0 * dim.x.max(0.1), "blue is {dim}");
+    let bright = glow_with(Tonemapping::AgX, blue, 200.0).expect("there is a GPU");
+    assert!(bright.min_element() > 0.7, "a glaring blue is {bright}");
+    // Middle grey stays in the middle, and grey stays grey.
+    let grey = glow_with(Tonemapping::AgX, Vec3::ONE, 0.18).expect("there is a GPU");
+    let spread = grey.max_element() - grey.min_element();
+    assert!((0.4..0.55).contains(&grey.y), "middle grey is {grey}");
+    assert!(spread < 0.02, "grey has a tint: {grey}");
 }
 
 #[test]
@@ -263,4 +292,28 @@ fn colours_stay_neutral() {
         require_gpu!(scene.shoot("neutral_grey", &off(), 1)).color(Vec3::new(0.0, 0.0, 1.0));
     let spread = color.max_element() - color.min_element();
     assert!(spread < 0.05, "grey light looks tinted: {color}");
+}
+
+#[test]
+fn ssr_does_not_shine_through_what_covers_the_mirror() {
+    let shoot = |ssr: bool| {
+        let mut scene = mirror_scene(Vec3::ONE);
+        let cover = Material {
+            base_color: Vec4::new(0.0, 0.0, 0.0, 0.98),
+            ..matte(0.0, 0.0, 0.0)
+        };
+        scene.cube(Vec3::Y * 0.05, Vec3::new(20.0, 0.02, 20.0), cover);
+        let on = config(FeatureToggles {
+            ssr,
+            ..Default::default()
+        });
+        Some(
+            scene
+                .shoot(&format!("ssr_covered_{ssr}"), &on, 1)?
+                .color(REFLECTION),
+        )
+    };
+    let without = require_gpu!(shoot(false));
+    let with = shoot(true).expect("there is a GPU");
+    assert!((with - without).length() < 0.05, "{without} became {with}");
 }

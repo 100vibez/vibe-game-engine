@@ -33,6 +33,7 @@ members = [
     "examples/taa-demo",
     "examples/csm-demo",
     "examples/ssr-demo",
+    "tools/benchmark",
     "tools/reference",
 ]
 

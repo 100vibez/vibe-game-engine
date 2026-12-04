@@ -10,21 +10,17 @@ use crate::csm::CsmConfig;
 use crate::settings::{DebugVisualization, Tonemapping};
 use crate::ssao::SsaoSettings;
 
-/// Template defining the high-level pipeline structure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How solid objects are lit. Transparent ones are always lit when they are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PipelineTemplate {
-    /// Forward+ with minimal auxiliary buffers.
+    /// Objects are lit when they are drawn.
     ForwardPlus,
-    /// Deferred with full G-buffer.
+    /// Objects draw their materials first, and all of them are lit at once afterwards. It
+    /// is much faster with detailed models, and needs a little more memory.
+    #[default]
     Deferred,
-    /// Hybrid (deferred opaque + forward transparent).
+    /// The same as `ForwardPlus`.
     Hybrid,
-}
-
-impl Default for PipelineTemplate {
-    fn default() -> Self {
-        Self::ForwardPlus
-    }
 }
 
 /// Feature toggles for the render pipeline.
@@ -34,9 +30,18 @@ pub struct FeatureToggles {
     /// Short screen-space shadows where objects touch. Needs `shadows`.
     pub contact_shadows: bool,
     pub ssao: bool,
+    /// Light from the sky as far as it reaches a place, and light that bounces. Without it,
+    /// the sky lights everything, indoors as well.
+    pub indirect_light: bool,
     pub ssr: bool,
     pub bloom: bool,
+    /// Adapts the exposure to the brightness of the picture. See
+    /// [`OutputSettings::auto_exposure`].
+    pub auto_exposure: bool,
+    /// Temporal anti-aliasing: mixes each frame with the ones before it.
     pub taa: bool,
+    /// Smooths edges in the finished picture. With `taa` as well, the game starts with temporal
+    /// anti-aliasing and can switch between the two while it runs.
     pub fxaa: bool,
     pub gpu_culling: bool,
 }
@@ -120,8 +125,36 @@ pub struct OutputSettings {
     pub depth_format: wgpu::TextureFormat,
     /// Curve used to convert HDR colours for the display.
     pub tonemapping: Tonemapping,
-    /// Exposure in stops. Each step doubles the brightness.
+    /// Exposure in stops. Each step doubles the brightness. With `auto_exposure`, it is added
+    /// to the one that was found.
     pub exposure: f32,
+    /// Limits and speed of the automatic exposure.
+    pub auto_exposure: AutoExposure,
+}
+
+/// How the exposure follows the brightness of the picture.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AutoExposure {
+    /// Smallest exposure in stops, for bright pictures.
+    pub lowest: f32,
+    /// Largest exposure in stops, for dark pictures. Dark places stay dark if it is small.
+    pub highest: f32,
+    /// How fast the eye gets used to more light. At 1, two thirds of the way take a second,
+    /// and at 2 half as long.
+    pub speed_to_bright: f32,
+    /// How fast the eye gets used to the dark.
+    pub speed_to_dark: f32,
+}
+
+impl Default for AutoExposure {
+    fn default() -> Self {
+        Self {
+            lowest: -8.0,
+            highest: 4.0,
+            speed_to_bright: 3.0,
+            speed_to_dark: 1.0,
+        }
+    }
 }
 
 impl Default for OutputSettings {
@@ -133,6 +166,7 @@ impl Default for OutputSettings {
             depth_format: wgpu::TextureFormat::Depth32Float,
             tonemapping: Tonemapping::ACES,
             exposure: 0.0,
+            auto_exposure: AutoExposure::default(),
         }
     }
 }
@@ -167,7 +201,7 @@ pub struct RenderPipelineConfig {
 impl Default for RenderPipelineConfig {
     fn default() -> Self {
         Self {
-            template: PipelineTemplate::ForwardPlus,
+            template: PipelineTemplate::default(),
             features: FeatureToggles::default(),
             quality: QualitySettings::default(),
             output: OutputSettings::default(),
@@ -185,7 +219,7 @@ pub struct DebugSettings {
     pub ssr_debug_mode: u32,
     /// Replaces the sky by one that is equally bright in all directions, for
     /// checking the light model. 0 gives no light from the sky. The background
-    /// is black. Read once, when the renderer is created.
+    /// is black.
     pub uniform_sky: Option<f32>,
 }
 
@@ -207,20 +241,9 @@ pub enum ConfigError {
     InvalidOutputScale,
     #[error("history_length must be >= 2 when temporal is enabled")]
     InvalidHistoryLength,
-    #[error("taa and fxaa are mutually exclusive")]
-    ConflictingAntiAliasing,
 }
 
 impl RenderPipelineConfig {
-    /// Returns a normalized configuration that enforces internal invariants.
-    #[must_use]
-    pub fn normalized(mut self) -> Self {
-        if self.features.taa {
-            self.features.fxaa = false;
-        }
-        self
-    }
-
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {
@@ -229,10 +252,6 @@ impl RenderPipelineConfig {
 
         if self.temporal.enabled && self.temporal.history_length < 2 {
             return Err(ConfigError::InvalidHistoryLength);
-        }
-
-        if self.features.taa && self.features.fxaa {
-            return Err(ConfigError::ConflictingAntiAliasing);
         }
 
         Ok(())
@@ -258,15 +277,6 @@ mod tests {
         config.temporal.history_length = 1;
 
         assert_eq!(config.validate(), Err(ConfigError::InvalidHistoryLength));
-    }
-
-    #[test]
-    fn validate_rejects_conflicting_aa() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
-        config.features.fxaa = true;
-
-        assert_eq!(config.validate(), Err(ConfigError::ConflictingAntiAliasing));
     }
 
     #[test]

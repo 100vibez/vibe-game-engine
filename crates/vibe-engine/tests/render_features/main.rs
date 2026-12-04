@@ -9,8 +9,11 @@
 
 mod ambient_occlusion;
 mod camera_and_meshes;
+mod changes;
 mod common;
 mod debug_views;
+mod exposure;
+mod indirect_light;
 mod lighting;
 mod materials;
 mod models;
@@ -18,3 +21,4 @@ mod pipeline;
 mod post_processing;
 mod reference;
 mod shadows;
+mod temporal;

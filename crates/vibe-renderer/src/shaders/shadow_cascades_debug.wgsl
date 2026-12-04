@@ -1,20 +1,24 @@
+// One shadow map of the sun (matches Rust CsmCascadeUniform, 80 bytes)
 struct CsmCascade {
     light_view_proj: mat4x4<f32>,
-    split_depth: f32,
+    // Distance from the camera that the map reaches.
+    reach: f32,
+    // Size of a texel, as a part of the map.
     texel_size: f32,
-    atlas_offset: vec2<f32>,
-    atlas_scale: f32,
-    blend_threshold: f32,
-    _padding: vec2<f32>,
-};
+    // Largest change of the depth per texel.
+    max_slope: f32,
+    // Depth that a surface is moved towards the light.
+    depth_bias: f32,
+}
 
+// All of them (matches Rust CsmUniform, 336 bytes)
 struct CsmUniform {
     cascades: array<CsmCascade, 4>,
     cascade_count: u32,
-    shadow_bias: f32,
     pcf_kernel_size: u32,
     blend_enabled: u32,
-};
+    _padding: u32,
+}
 
 struct DebugDepthParams {
     near: f32,
@@ -71,7 +75,7 @@ fn cascade_color(index: u32) -> vec3<f32> {
 fn cascade_index(view_depth: f32) -> u32 {
     let count = max(csm.cascade_count, 1u);
     for (var i = 0u; i < count; i = i + 1u) {
-        if view_depth <= csm.cascades[i].split_depth {
+        if view_depth <= csm.cascades[i].reach {
             return i;
         }
     }

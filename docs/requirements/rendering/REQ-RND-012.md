@@ -5,7 +5,7 @@
 | ID | REQ-RND-012 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Finding #44, `devlog/research/engine-review-2026-12-02.md`; analysis for GitHub issue 54 |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-renderer` |
 
@@ -26,7 +26,7 @@ Leaves, hair, cloth and paper are usually modelled as single surfaces and marked
 
 ## Verification
 
-Rendering feature tests that draw a single square from both sides for criteria 1 to 3. Criterion 4 by a rendering test that compares the front and the back with SSAO on, and by inspection of the passes that write depth and normals.
+All criteria: `double_sided_materials_are_visible_and_lit_from_both_sides` in `crates/vibe-engine/tests/render_features/models.rs`. It draws a double-sided square and a normal one from both sides, with and without SSAO and SSR.
 
 ## Notes
 

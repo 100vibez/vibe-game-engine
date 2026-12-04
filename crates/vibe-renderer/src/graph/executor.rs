@@ -20,6 +20,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use thiserror::Error;
 use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureView};
@@ -45,6 +46,28 @@ impl<'a> GraphImports<'a> {
         buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
     ) -> Self {
         Self { textures, buffers }
+    }
+}
+
+/// Time of one pass that was run on its own.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PassTime {
+    /// Name of the pass.
+    pub name: String,
+    /// Time that the CPU took to record it.
+    pub record: Duration,
+    /// Time from the beginning of recording until the GPU was done.
+    pub total: Duration,
+}
+
+/// Runs what was recorded, waits for the GPU, and starts a new recording.
+fn finish_and_wait(device: &Device, queue: &Queue, encoder: &mut CommandEncoder) {
+    let next = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("Measured Pass"),
+    });
+    queue.submit([std::mem::replace(encoder, next).finish()]);
+    if let Err(err) = device.poll(wgpu::PollType::wait_indefinitely()) {
+        log::warn!("The GPU did not finish a measured pass: {err}");
     }
 }
 
@@ -188,7 +211,7 @@ impl CompiledGraph {
             label: Some("Render Graph Encoder"),
         });
 
-        self.execute_passes(device, queue, &mut encoder, &textures, &buffers);
+        self.execute_passes(device, queue, &mut encoder, &textures, &buffers, None);
 
         // Submit commands
         queue.submit(std::iter::once(encoder.finish()));
@@ -209,7 +232,7 @@ impl CompiledGraph {
         }
 
         let (textures, buffers) = self.build_resource_maps(device, pool, imports)?;
-        self.execute_passes(device, queue, encoder, &textures, &buffers);
+        self.execute_passes(device, queue, encoder, &textures, &buffers, None);
         Ok(())
     }
 
@@ -297,9 +320,15 @@ impl CompiledGraph {
         encoder: &mut CommandEncoder,
         textures: &HashMap<TextureHandle, TextureResource>,
         buffers: &HashMap<BufferHandle, Arc<Buffer>>,
+        mut times: Option<&mut Vec<PassTime>>,
     ) {
+        if times.is_some() {
+            // What was recorded before the first pass does not belong to it.
+            finish_and_wait(device, queue, encoder);
+        }
         for &pass_idx in &self.execution_order {
             let pass = &self.passes[pass_idx];
+            let start = Instant::now();
 
             match pass {
                 PassNode::Render(render_node) => {
@@ -328,6 +357,16 @@ impl CompiledGraph {
                         callback(&mut ctx);
                     }
                 }
+            }
+
+            if let Some(times) = times.as_deref_mut() {
+                let recorded = start.elapsed();
+                finish_and_wait(device, queue, encoder);
+                times.push(PassTime {
+                    name: pass.name().to_string(),
+                    record: recorded,
+                    total: start.elapsed(),
+                });
             }
         }
     }
@@ -559,6 +598,35 @@ impl GraphExecutor {
         self.pool.recycle();
         self.frame_index = self.frame_index.wrapping_add(1);
         Ok(())
+    }
+
+    /// Executes the compiled graph one pass at a time, and measures each.
+    ///
+    /// Waiting for the GPU after each pass takes time itself, and passes cannot
+    /// overlap. The sum is therefore larger than the time of a normal frame.
+    pub fn measure_with_imports(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        imports: &GraphImports<'_>,
+    ) -> Result<Vec<PassTime>, GraphExecuteError> {
+        let mut times = Vec::new();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let (textures, buffers) =
+            self.compiled
+                .build_resource_maps(device, &mut self.pool, imports)?;
+        self.compiled.execute_passes(
+            device,
+            queue,
+            &mut encoder,
+            &textures,
+            &buffers,
+            Some(&mut times),
+        );
+        queue.submit([encoder.finish()]);
+        self.pool.recycle();
+        self.frame_index = self.frame_index.wrapping_add(1);
+        Ok(times)
     }
 
     /// Returns the current frame index for the executor.

@@ -35,11 +35,12 @@ pub mod depth_prepass;
 mod error;
 pub mod fog;
 mod fxaa;
+pub mod gi;
 pub mod graph;
 mod hdr_target;
-pub mod ibl;
-mod irradiance;
+mod kept_passes;
 mod light;
+mod light_clusters;
 mod light_uniform;
 pub mod local_shadows;
 pub mod pass;
@@ -48,7 +49,6 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod plugin;
-mod prefilter;
 mod render_world;
 pub mod scene;
 mod ssao;
@@ -56,15 +56,14 @@ pub mod ssr;
 mod taa;
 mod tonemapping;
 
-pub mod post_process;
-
 pub mod material;
 pub mod mesh;
 mod mesh_shapes;
+pub mod objects;
 pub mod settings;
 pub mod shader;
 pub mod shadow;
-pub mod skybox;
+pub mod sky;
 pub mod systems;
 pub mod texture_utils;
 pub mod vertex;
@@ -75,10 +74,11 @@ pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::{RenderError, SurfaceError};
+pub use kept_passes::KeptPasses;
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
-    DirectionalLightUniform, LightingUniform, PointLightUniform, SpotLightUniform,
-    MAX_DIRECTIONAL_LIGHTS, MAX_POINT_LIGHTS, MAX_SPOT_LIGHTS,
+    DirectionalLightUniform, LampUniform, Lighting, LightingUniform, MAX_DIRECTIONAL_LIGHTS,
 };
 pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
@@ -87,15 +87,8 @@ pub use settings::{
     AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
     VsyncMode,
 };
-pub use shadow::{
-    calculate_light_view_proj, create_shadow_map, create_shadow_sampler, FrustumCorners,
-    PcfQuality, ShadowLightUniform, ShadowMap, ShadowMapArray, ShadowModelUniform,
-    ShadowPassDescriptor, ShadowPipeline, DEFAULT_SHADOW_MAP_SIZE,
-};
-pub use skybox::{
-    create_cube_map_from_faces, create_cube_map_texture, create_default_cube_map, CubeMapTexture,
-    CubeMapTextureHandle, Skybox, SkyboxPipeline, SkyboxUniform, SKYBOX_SHADER,
-};
+pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
+pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
@@ -103,12 +96,9 @@ pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LE
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
-pub use ibl::IblManager;
-pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    CameraUniformPbr, IndirectDrawCommand, MaterialTextureViews, ModelUniformPbr,
-    PbrIndirectPipeline, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
+    CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, PBR_FORWARD_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
 pub use pipeline_builder::{
@@ -116,12 +106,8 @@ pub use pipeline_builder::{
     RenderWorldData,
 };
 pub use pipeline_config::{
-    ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings, QualityTier,
-    RenderPipelineConfig, TemporalSettings,
-};
-pub use prefilter::{
-    PrefilterMap, DEFAULT_PREFILTER_MIP_LEVELS, DEFAULT_PREFILTER_SAMPLE_COUNT,
-    DEFAULT_PREFILTER_SIZE,
+    AutoExposure, ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings,
+    QualityTier, RenderPipelineConfig, TemporalSettings,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,
@@ -131,39 +117,12 @@ pub use texture_utils::{
 // HDR and post-processing exports
 pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
-pub use post_process::{PostProcessPipeline, PostProcessSettings};
 pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
 };
 
-// TAA (Temporal Anti-Aliasing) exports
-pub use taa::{
-    apply_jitter_to_projection,
-    get_jitter_offset,
-    halton,
-    // AAA-style texture formats
-    texture_formats,
-    TaaCameraUniform,
-    TaaParams,
-    TaaPipeline,
-    TaaSettings,
-    DEFAULT_CLIP_K,
-    DEFAULT_CLIP_K_HIST,
-    DEFAULT_DEPTH_REJECT_ABS,
-    DEFAULT_DEPTH_REJECT_REL,
-    // Legacy constants
-    DEFAULT_FEEDBACK_FACTOR,
-    DEFAULT_FEEDBACK_MAX,
-    DEFAULT_FEEDBACK_MIN,
-    // AAA-style TAA constants
-    DEFAULT_JITTER_SAMPLES,
-    DEFAULT_LUMA_DIFF_SCALE,
-    DEFAULT_MOTION_SENSITIVITY,
-    DEFAULT_NORMAL_DOT_MIN,
-    DEFAULT_REACTIVE_SCALE,
-    DEFAULT_VARIANCE_GAMMA,
-    TAA_SHADER,
-};
+// Temporal anti-aliasing
+pub use taa::{apply_jitter_to_projection, get_jitter_offset, halton};
 
 // Depth prepass and HiZ exports
 pub use depth_prepass::{
@@ -171,16 +130,12 @@ pub use depth_prepass::{
 };
 
 // Cascaded Shadow Maps exports
-pub use csm::{
-    CascadeData, CascadeSplits, CsmConfig, CsmParams, CsmUniform, DEFAULT_CASCADE_DISTANCES,
-    DEFAULT_CASCADE_RESOLUTION, DEFAULT_CSM_ATLAS_SIZE, MAX_CASCADES,
-};
+pub use csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 
 // SSAO exports
 pub use ssao::{
-    generate_hemisphere_samples, SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings,
-    DEFAULT_BLUR_RADIUS, DEFAULT_SSAO_BIAS, DEFAULT_SSAO_INTENSITY, DEFAULT_SSAO_RADIUS,
-    DEFAULT_SSAO_SAMPLE_COUNT, MAX_SSAO_SAMPLES, NOISE_TEXTURE_SIZE,
+    SsaoCameraUniform, SsaoParams, SsaoPipeline, SsaoSettings, DEFAULT_SSAO_RADIUS,
+    DEFAULT_SSAO_THICKNESS,
 };
 
 // Contact shadows exports
@@ -207,8 +162,8 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    resources, AAMode, AAPass, BloomPass, DepthPrepass, DrawCall, Node, NodeContext, NodeError,
-    NodeId, OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
+    resources, AAMode, AAPass, BloomPass, DepthPrepass, Node, NodeContext, NodeError, NodeId,
+    OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
     TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 

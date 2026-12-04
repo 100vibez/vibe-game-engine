@@ -10,14 +10,15 @@ use crate::graph::{
     BufferDesc, CompiledGraph, ComputePassBuilder, DepthAttachmentDesc, RenderGraph,
     RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
+use crate::kept_passes::KeptPasses;
 use crate::pass::{
-    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
-    LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError, OpaquePass,
-    OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
-    TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
-    ROUGHNESS_FORMAT,
+    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, ExposurePass, GBufferPass,
+    HizDebugPass, IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext,
+    NodeError, OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass,
+    SkyboxPass, SsaoPass, SsrPass, TemporalPass, TonemapPass, TransparentPass, HDR_FORMAT,
+    MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
-use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
+use crate::pipeline_config::{ConfigError, PipelineTemplate, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
 use crate::settings::{BloomSettings, ShadowSettings};
 use crate::ssr::SsrSettings;
@@ -33,6 +34,8 @@ pub struct RenderWorldData {
     pub frame_index: u64,
     pub target_size: (u32, u32),
     pub surface_format: wgpu::TextureFormat,
+    /// Passes of the graph before this one that go on.
+    pub kept: KeptPasses,
 }
 
 impl Default for RenderWorldData {
@@ -41,6 +44,7 @@ impl Default for RenderWorldData {
             frame_index: 0,
             target_size: (0, 0),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            kept: KeptPasses::default(),
         }
     }
 }
@@ -119,6 +123,8 @@ fn build_forward_plus_pipeline(
         return Err(PipelineBuildError::InvalidTargetSize(width, height));
     }
 
+    world.kept.prepare(config);
+
     let scaled_width = ((width as f32) * config.output.scale).round().max(1.0) as u32;
     let scaled_height = ((height as f32) * config.output.scale).round().max(1.0) as u32;
 
@@ -166,15 +172,16 @@ fn build_forward_plus_pipeline(
     } else {
         AntiAliasingMode::Off
     };
-    let aa_needs_ldr = matches!(aa_mode, AntiAliasingMode::FXAA | AntiAliasingMode::TAA);
-    if aa_needs_ldr {
+    // FXAA can be switched on and off while the game runs, if it is in the configuration.
+    if config.features.fxaa {
         let desc =
             TextureDesc::new_2d(scaled_width, scaled_height, surface_format).with_label("ldr");
         ldr_output = Some(graph.create_texture("ldr_output", desc));
     }
 
     // GBuffer is needed for SSAO and SSR (provides normals and roughness)
-    let needs_gbuffer = config.features.ssao || config.features.ssr;
+    let deferred = config.template == PipelineTemplate::Deferred;
+    let needs_gbuffer = deferred || config.features.ssao || config.features.ssr;
 
     let contact_shadows = config.features.shadows && config.features.contact_shadows;
     let hiz_enabled = config.features.ssr
@@ -277,7 +284,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 shadow_node,
-                move |ctx| ShadowPass::new(ctx.device, &shadow_settings),
+                move |ctx| ShadowPass::new(ctx.device, ctx.queue, &shadow_settings),
             ),
         );
     }
@@ -295,13 +302,31 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 node,
-                move |ctx| LocalShadowPass::new(ctx.device, resolution),
+                move |ctx| LocalShadowPass::new(ctx.device, ctx.queue, resolution),
             ),
         );
         Some(order)
     } else {
         None
     };
+
+    let order_indirect_light = config.features.indirect_light.then(|| {
+        let order = graph.create_buffer("order_indirect_light", BufferDesc::uniform(4));
+        let node = Arc::clone(&world.kept.indirect_light);
+        graph.add_render_pass(
+            RenderPassBuilder::new("indirect_light")
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "indirect_light",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                node,
+                move |ctx| IndirectLightPass::new(ctx.device),
+            ),
+        );
+        order
+    });
 
     // Use GBuffer pass when SSAO or SSR is enabled (provides normals + roughness)
     // Otherwise use simple depth prepass
@@ -335,6 +360,7 @@ fn build_forward_plus_pipeline(
                         scaled_height,
                         hiz_enabled,
                         depth_format,
+                        deferred,
                     )
                 },
             ),
@@ -391,6 +417,7 @@ fn build_forward_plus_pipeline(
                     if node_guard.is_none() {
                         *node_guard = Some(MotionVectorsPass::new(
                             ctx.device,
+                            ctx.queue,
                             scaled_width,
                             scaled_height,
                         ));
@@ -496,15 +523,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 ssao_node,
-                move |ctx| {
-                    SsaoPass::new(
-                        ctx.device,
-                        ctx.queue,
-                        scaled_width,
-                        scaled_height,
-                        &ssao_settings,
-                    )
-                },
+                move |ctx| SsaoPass::new(ctx.device, scaled_width, scaled_height, &ssao_settings),
             ),
         );
     }
@@ -524,7 +543,7 @@ fn build_forward_plus_pipeline(
             Arc::clone(&frame_resources),
             pipeline_resources.clone(),
             skybox_node,
-            move |ctx| SkyboxPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+            move |ctx| SkyboxPass::new(ctx.device, HDR_FORMAT, depth_format),
         ),
     );
 
@@ -538,7 +557,10 @@ fn build_forward_plus_pipeline(
     if let Some(ssao_order) = order_ssao {
         opaque_builder = opaque_builder.read_buffer(ssao_order);
     }
-    if let Some(order) = order_local_shadows {
+    for order in [order_local_shadows, order_indirect_light]
+        .into_iter()
+        .flatten()
+    {
         opaque_builder = opaque_builder.read_buffer(order);
     }
     let opaque_pass = opaque_builder.build();
@@ -549,31 +571,11 @@ fn build_forward_plus_pipeline(
             Arc::clone(&frame_resources),
             pipeline_resources.clone(),
             opaque_node,
-            move |ctx| OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+            move |ctx| OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, deferred),
         ),
     );
 
-    let transparent_node = Arc::new(Mutex::new(None::<TransparentPass>));
-    let transparent_pass = RenderPassBuilder::new("transparent")
-        .add_color_attachment(hdr, None)
-        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
-        .read(depth)
-        .write(hdr)
-        .read_buffer(order_transparent)
-        .write_buffer(order_post)
-        .build();
-    graph.add_render_pass(
-        transparent_pass,
-        make_node_callback(
-            "transparent",
-            Arc::clone(&frame_resources),
-            pipeline_resources.clone(),
-            transparent_node,
-            move |ctx| TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
-        ),
-    );
-
-    let mut post_order = order_post;
+    let mut post_order = order_transparent;
     if config.features.ssr {
         let mut ssr_settings = match config.quality.ssr {
             QualityTier::Low => SsrSettings::low(),
@@ -582,7 +584,6 @@ fn build_forward_plus_pipeline(
             QualityTier::Ultra => SsrSettings::ultra(),
         };
         ssr_settings.enabled = true;
-        ssr_settings.jitter_enabled = false;
         let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
         let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
         let mut ssr_builder = RenderPassBuilder::new("ssr")
@@ -605,6 +606,73 @@ fn build_forward_plus_pipeline(
             ),
         );
         post_order = ssr_order;
+    }
+
+    // After the reflections, which only know the solid objects.
+    let transparent_node = Arc::new(Mutex::new(None::<TransparentPass>));
+    let transparent_pass = RenderPassBuilder::new("transparent")
+        .add_color_attachment(hdr, None)
+        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
+        .read(depth)
+        .write(hdr)
+        .read_buffer(post_order)
+        .write_buffer(order_post)
+        .build();
+    graph.add_render_pass(
+        transparent_pass,
+        make_node_callback(
+            "transparent",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            transparent_node,
+            move |ctx| TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    post_order = order_post;
+
+    if let Some(motion) = motion_vectors.filter(|_| config.features.taa) {
+        let order = graph.create_buffer("order_taa", BufferDesc::uniform(4));
+        let node = Arc::new(Mutex::new(None::<TemporalPass>));
+        graph.add_render_pass(
+            RenderPassBuilder::new("taa")
+                .read(hdr)
+                .read(depth)
+                .read(motion)
+                .read_buffer(post_order)
+                .write(hdr)
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "taa",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                node,
+                move |ctx| TemporalPass::new(ctx.device, scaled_width, scaled_height),
+            ),
+        );
+        post_order = order;
+    }
+
+    if config.features.auto_exposure {
+        let order = graph.create_buffer("order_exposure", BufferDesc::uniform(4));
+        let settings = config.output.auto_exposure;
+        graph.add_render_pass(
+            RenderPassBuilder::new("exposure")
+                .read(hdr)
+                .read_buffer(post_order)
+                .write(hdr)
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "exposure",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                Arc::clone(&world.kept.exposure),
+                move |ctx| ExposurePass::new(ctx.device, settings),
+            ),
+        );
+        post_order = order;
     }
 
     let bloom_dependency = if config.features.bloom {
@@ -741,15 +809,11 @@ fn build_forward_plus_pipeline(
     // Anti-aliasing reads the tone mapped image, so it has to come last.
     if let Some(ldr_handle) = ldr_output {
         let aa_node = Arc::new(Mutex::new(None::<AAPass>));
-        let mut aa_builder = RenderPassBuilder::new("aa")
-            .read(ldr_handle)
-            .read(depth)
-            .write(output);
-        if let Some(motion_handle) = motion_vectors {
-            aa_builder = aa_builder.read(motion_handle);
-        }
         graph.add_render_pass(
-            aa_builder.build(),
+            RenderPassBuilder::new("aa")
+                .read(ldr_handle)
+                .write(output)
+                .build(),
             make_node_callback(
                 "aa",
                 Arc::clone(&frame_resources),
@@ -758,7 +822,6 @@ fn build_forward_plus_pipeline(
                 move |ctx| {
                     AAPass::new(
                         ctx.device,
-                        ctx.queue,
                         scaled_width,
                         scaled_height,
                         surface_format,
@@ -962,25 +1025,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forward_plus_builder_rejects_invalid_config() {
-        let builder = ForwardPlusBuilder::default();
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
-        config.features.fxaa = true;
-
-        let error = config.validate().expect_err("expected config error");
-        assert_eq!(error, ConfigError::ConflictingAntiAliasing);
-
-        let _ = builder;
-    }
-
-    #[test]
     fn forward_plus_builder_compiles_minimal_graph() {
         let config = RenderPipelineConfig::default();
         let world = RenderWorldData {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
@@ -997,6 +1048,7 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
         let mut config = RenderPipelineConfig::default();
         let without = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
@@ -1017,6 +1069,7 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..Default::default()
         };
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");

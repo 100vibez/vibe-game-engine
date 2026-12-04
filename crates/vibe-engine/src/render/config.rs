@@ -22,6 +22,6 @@ impl RenderPipelineConfigResource {
 
     /// Replaces the inner configuration.
     pub fn set(&mut self, config: RenderPipelineConfig) {
-        self.0 = config.normalized();
+        self.0 = config;
     }
 }

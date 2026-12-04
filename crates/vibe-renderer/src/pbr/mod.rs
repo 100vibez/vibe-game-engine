@@ -40,7 +40,6 @@
 
 mod bindings;
 mod forward;
-mod indirect;
 mod uniforms;
 
 // Re-export public types from submodules
@@ -49,9 +48,8 @@ pub use bindings::{
     create_fog_bind_group_layout, create_ibl_bind_group, create_ibl_bind_group_layout,
     create_lighting_bind_group, create_lighting_bind_group_layout,
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    create_model_bind_group, create_model_bind_group_layout, create_shadow_bind_group,
-    create_shadow_bind_group_layout, FrameEffects, MaterialTextureViews,
+    create_shadow_bind_group, create_shadow_bind_group_layout, FrameEffects, MaterialTextureViews,
+    ShadowInputs,
 };
 pub use forward::{PbrPipeline, PBR_FORWARD_SHADER};
-pub use indirect::{IndirectDrawCommand, PbrIndirectPipeline, PBR_INDIRECT_SHADER};
-pub use uniforms::{CameraUniformPbr, ModelUniformPbr, ShadowDataUniform};
+pub use uniforms::{CameraUniformPbr, ModelUniformPbr};

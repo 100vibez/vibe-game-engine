@@ -69,19 +69,12 @@ impl SsaoPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue for uploading data
     /// * `width` - Width of the render target
     /// * `height` - Height of the render target
     /// * `settings` - SSAO configuration settings
     #[must_use]
-    pub fn new(
-        device: &Device,
-        queue: &Queue,
-        width: u32,
-        height: u32,
-        settings: &SsaoSettings,
-    ) -> Self {
-        let pipeline = SsaoPipeline::new(device, queue, width, height, settings);
+    pub fn new(device: &Device, width: u32, height: u32, settings: &SsaoSettings) -> Self {
+        let pipeline = SsaoPipeline::new(device, width, height, settings);
 
         Self {
             enabled: settings.enabled,
@@ -98,12 +91,11 @@ impl SsaoPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue for uploading data
     /// * `width` - Width of the render target
     /// * `height` - Height of the render target
     #[must_use]
-    pub fn with_defaults(device: &Device, queue: &Queue, width: u32, height: u32) -> Self {
-        Self::new(device, queue, width, height, &SsaoSettings::default())
+    pub fn with_defaults(device: &Device, width: u32, height: u32) -> Self {
+        Self::new(device, width, height, &SsaoSettings::default())
     }
 
     /// Sets whether SSAO is enabled.
@@ -225,7 +217,6 @@ impl Node for SsaoPass {
         self.settings.enabled = ao_settings.enabled;
         self.settings.radius = ao_settings.radius;
         self.settings.intensity = ao_settings.intensity;
-        self.settings.sample_count = u32::from(ao_settings.samples);
     }
 
     fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {
@@ -293,8 +284,8 @@ mod tests {
         let high = SsaoSettings::high_quality();
 
         // Sample count should increase with quality
-        assert!(low.sample_count < medium.sample_count);
-        assert!(medium.sample_count < high.sample_count);
+        assert!(low.steps < medium.steps);
+        assert!(medium.slices < high.slices);
 
         // All presets should be enabled by default
         assert!(low.enabled);
@@ -308,8 +299,6 @@ mod tests {
 
         // Verify default values are reasonable
         assert!(settings.enabled);
-        assert!(settings.sample_count >= 16);
-        assert!(settings.sample_count <= 64);
         assert!(settings.radius > 0.0);
         assert!(settings.intensity > 0.0);
     }

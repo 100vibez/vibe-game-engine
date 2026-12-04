@@ -14,7 +14,7 @@ cargo run --release -p vibe-reference -- sun-metal # some scenes
 
 The scenes with Intel Sponza need its glTF version. Set `VIBE_SPONZA` to the path of the `.gltf` file.
 
-The report is `target/reference/report.md`, with a picture for each scene. References are kept in `target/reference/cache` and drawn again only when the scene or the script changes.
+The report is `target/reference/report.html`, with a picture for each scene. `report.md` has the same numbers as text. References are kept in `target/reference/cache` and drawn again only when the scene or the script changes.
 
 ## How to read the report
 
@@ -22,6 +22,7 @@ The report is `target/reference/report.md`, with a picture for each scene. Refer
 |---|---|
 | Brightness | All light of the engine's picture, as a part of the light of the reference. 100% is right |
 | Mean difference | Average difference of a pixel, as a part of the average light |
+| FLIP | How different the pictures look to a person who switches between them, from 0 (equal) to 1. The worst of several exposures counts |
 | Squared error | Difference relative to the light of each pixel, squared. Large for single places that are very wrong |
 | Noise of the reference | What is left because the number of paths is limited. A difference of this size says nothing |
 
@@ -31,17 +32,24 @@ Everything is compared in linear light, before exposure and tone mapping.
 
 ## Why the path tracer can be trusted
 
-Each run begins with scenes that can be calculated by hand: the sun and a point light on a matt surface, white surfaces in a white world, and a floor that sees half of the sky. The run stops when Cycles is wrong by more than 0.5%.
+Scenes that can be calculated by hand are drawn first: the sun and a point light on a matt surface, white surfaces in a white world, a floor that sees half of the sky, and the occlusion next to a wall. The run stops when Cycles is wrong by more than 0.5%. The result is kept until the script changes.
 
 Cycles uses the GGX distribution with the light that is reflected more than once between facets. Without that, a white and fully rough metal would give back 32% of the light in place of all of it.
 
 ## Where the scenes come from
 
-`src/scenes.rs` describes each scene once. The engine and Cycles draw it from that description, with the same triangles, so there is no second scene file that can become different. The engine draws 16 points for each pixel, because the path tracer averages over the area of a pixel.
+`src/scenes.rs` and `src/scenes/occlusion.rs` describe each scene once. The engine and Cycles draw it from that description, with the same triangles, so there is no second scene file that can become different. The engine draws 16 points for each pixel, because the path tracer averages over the area of a pixel.
+
+The scenes that start with `occlusion` compare ambient occlusion alone: how much of an evenly bright sky reaches a place, when only things within 0.5 m count. `occlusion-unseen` was not used to choose the settings of the engine, and should stay so.
+
+The scenes with a sky switch on `indirect_light` and draw 450 frames first, so that its probes have settled.
+
+## FLIP
+
+`src/flip.rs` is our own version in Rust of [FLIP](https://github.com/NVlabs/flip) by NVIDIA, under its BSD license (`LICENSE-FLIP`). It was checked against version 1.7 of the official program.
 
 ## Not there yet
 
-- FLIP, the measure that follows what a person sees
-- ambient occlusion and indirect light alone
-- scenes for a corner and for thin objects
-- moving cameras
+- moving cameras, for flicker and trails
+- pictures with reflections in screen space and with temporal anti-aliasing
+- indirect light alone

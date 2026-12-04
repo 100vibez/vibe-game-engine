@@ -103,5 +103,5 @@ fn only_models_can_be_drawn_without_a_material() {
     assert_eq!(entities.len(), 2);
     let model = entities.iter().find(|entity| entity.material.is_none());
     let model = model.expect("the model is drawn");
-    assert!(matches!(&model.mesh_source, MeshSource::Asset(path) if path == "car.glb"));
+    assert!(matches!(model.mesh.as_ref(), MeshSource::Asset(path) if path == "car.glb"));
 }

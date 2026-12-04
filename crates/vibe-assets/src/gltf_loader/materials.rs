@@ -79,6 +79,8 @@ pub struct GltfMaterial {
 
     /// Strength of the occlusion texture.
     pub occlusion_strength: f32,
+    /// Whether the back of the surface is visible, too.
+    pub double_sided: bool,
 
     /// How alpha is used.
     pub alpha_mode: GltfAlphaMode,
@@ -109,6 +111,7 @@ impl Default for GltfMaterial {
             emissive: [0.0, 0.0, 0.0],
             normal_scale: 1.0,
             occlusion_strength: 1.0,
+            double_sided: false,
             alpha_mode: GltfAlphaMode::Opaque,
             base_color_texture_index: None,
             metallic_roughness_texture_index: None,
@@ -147,6 +150,7 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
         normal_scale: normal
             .as_ref()
             .map_or(1.0, gltf::material::NormalTexture::scale),
+        double_sided: material.double_sided(),
         occlusion_strength: occlusion
             .as_ref()
             .map_or(1.0, gltf::material::OcclusionTexture::strength),

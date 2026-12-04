@@ -28,17 +28,13 @@ pub struct SsrParams {
     pub edge_fade_distance: f32,
     /// Intensity multiplier.
     pub intensity: f32,
-    /// Jitter offset for temporal stability (x component).
-    pub jitter_x: f32,
-
-    /// Jitter offset (y component).
-    pub jitter_y: f32,
-    /// Frame index for temporal jittering.
-    pub frame_index: u32,
-    /// Resolution scale (0.5 for half-res, 1.0 for full-res).
-    pub resolution_scale: f32,
     /// Padding for 16-byte alignment.
     pub _padding: f32,
+
+    /// Which pixel of a block is traced, when there is one ray for several.
+    pub traced_pixel: [u32; 2],
+    /// Padding for 16-byte alignment.
+    pub _padding_2: [u32; 2],
 }
 
 impl Default for SsrParams {
@@ -51,20 +47,17 @@ impl Default for SsrParams {
             roughness_threshold: 0.5,
             edge_fade_distance: 0.1,
             intensity: 1.0,
-            jitter_x: 0.0,
-            jitter_y: 0.0,
-            frame_index: 0,
-            resolution_scale: 0.5,
             _padding: 0.0,
+            traced_pixel: [0, 0],
+            _padding_2: [0, 0],
         }
     }
 }
 
 impl SsrParams {
-    /// Creates SSR params from settings.
-    pub fn from_settings(settings: &SsrSettings, frame_index: u32) -> Self {
-        let (jitter_x, jitter_y) = Self::calculate_jitter(frame_index, settings.jitter_enabled);
-
+    /// Creates SSR params from settings, for a frame of a picture with or without temporal
+    /// anti-aliasing.
+    pub fn from_settings(settings: &SsrSettings, frame_index: u64, has_history: bool) -> Self {
         Self {
             max_distance: settings.max_distance,
             thickness: settings.thickness,
@@ -73,43 +66,29 @@ impl SsrParams {
             roughness_threshold: settings.roughness_threshold,
             edge_fade_distance: settings.edge_fade_distance,
             intensity: settings.intensity,
-            jitter_x,
-            jitter_y,
-            frame_index,
-            resolution_scale: if settings.half_resolution { 0.5 } else { 1.0 },
             _padding: 0.0,
+            traced_pixel: traced_pixel(settings, frame_index, has_history),
+            _padding_2: [0, 0],
         }
-    }
-
-    /// Calculates jitter offset using Halton sequence for temporal stability.
-    fn calculate_jitter(frame_index: u32, enabled: bool) -> (f32, f32) {
-        if !enabled {
-            return (0.0, 0.0);
-        }
-
-        let index = (frame_index % 16) as usize;
-
-        // Halton(2, 3) sequence for 16 samples
-        let jitter_x = halton(index, 2);
-        let jitter_y = halton(index, 3);
-
-        // Map from [0,1] to [-0.5, 0.5] pixel offset
-        ((jitter_x - 0.5), (jitter_y - 0.5))
     }
 }
 
-/// Halton sequence for low-discrepancy sampling.
-fn halton(mut index: usize, base: usize) -> f32 {
-    let mut result = 0.0;
-    let mut f = 1.0 / base as f32;
-
-    while index > 0 {
-        result += f * (index % base) as f32;
-        index /= base;
-        f /= base as f32;
+/// Which pixel of a block of 2x2 gets the ray.
+///
+/// With temporal anti-aliasing, each gets it in turn, and the frames together have a ray for
+/// every pixel. Without, a change would be seen as flicker.
+fn traced_pixel(settings: &SsrSettings, frame_index: u64, has_history: bool) -> [u32; 2] {
+    if !(settings.half_resolution && settings.jitter_enabled && has_history) {
+        return [0, 0];
     }
-
-    result
+    // Another order after each 16 frames, so that a pixel does not always have its turn at
+    // the same places of the camera.
+    match (frame_index + frame_index / 16) % 4 {
+        0 => [0, 0],
+        1 => [1, 1],
+        2 => [1, 0],
+        _ => [0, 1],
+    }
 }
 
 /// Camera parameters for SSR ray marching.
@@ -165,31 +144,25 @@ mod tests {
     }
 
     #[test]
-    fn test_halton_sequence() {
-        // Base 2: 0.5, 0.25, 0.75, 0.125, 0.625, ...
-        assert!((halton(1, 2) - 0.5).abs() < 0.001);
-        assert!((halton(2, 2) - 0.25).abs() < 0.001);
-        assert!((halton(3, 2) - 0.75).abs() < 0.001);
-
-        // Base 3: 0.333, 0.666, 0.111, ...
-        assert!((halton(1, 3) - 0.333).abs() < 0.01);
-        assert!((halton(2, 3) - 0.666).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_jitter_disabled() {
-        let (x, y) = SsrParams::calculate_jitter(0, false);
-        assert_eq!(x, 0.0);
-        assert_eq!(y, 0.0);
-    }
-
-    #[test]
     fn test_from_settings() {
         let settings = SsrSettings::default();
-        let params = SsrParams::from_settings(&settings, 5);
-
+        let params = SsrParams::from_settings(&settings, 5, true);
         assert_eq!(params.max_steps, settings.max_steps);
-        assert_eq!(params.frame_index, 5);
-        assert_eq!(params.resolution_scale, 0.5); // half_resolution is true by default
+    }
+
+    #[test]
+    fn each_pixel_of_a_block_has_its_turn_when_frames_are_mixed() {
+        let settings = SsrSettings::default();
+        let turns = |settings: &SsrSettings, has_history| {
+            (0..16)
+                .map(|frame| SsrParams::from_settings(settings, frame, has_history).traced_pixel)
+                .fold([[0; 2]; 2], |mut count, [x, y]| {
+                    count[y as usize][x as usize] += 1;
+                    count
+                })
+        };
+        assert_eq!(turns(&settings, true), [[4, 4], [4, 4]]);
+        assert_eq!(turns(&settings, false), [[16, 0], [0, 0]]);
+        assert_eq!(turns(&SsrSettings::ultra(), true), [[16, 0], [0, 0]]);
     }
 }

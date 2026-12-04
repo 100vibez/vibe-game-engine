@@ -19,11 +19,20 @@ pub struct Reference {
 }
 
 /// Checks the path tracer with scenes that can be calculated by hand, and
-/// returns its report.
-pub fn check() -> Result<String, String> {
+/// returns its report. The check is repeated when the script is new.
+pub fn check(folder: &Path) -> Result<String, String> {
+    let mut hasher = DefaultHasher::new();
+    (SCRIPT, blender()).hash(&mut hasher);
+    let path = folder.join(format!("check-{:016x}.txt", hasher.finish()));
+    if let Ok(report) = std::fs::read_to_string(&path) {
+        return Ok(report);
+    }
     let output = run(&["check"])?;
     let report: Vec<_> = output.lines().filter(|l| l.starts_with("CHECK")).collect();
-    Ok(report.join("\n"))
+    let report = report.join("\n");
+    std::fs::create_dir_all(folder).map_err(|err| err.to_string())?;
+    std::fs::write(path, &report).map_err(|err| err.to_string())?;
+    Ok(report)
 }
 
 /// Returns the reference of a scene. It is drawn when the scene, the script or

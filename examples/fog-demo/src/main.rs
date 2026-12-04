@@ -236,7 +236,7 @@ fn create_fog_scene() -> SceneDocument {
 
     // ===== SKYBOX =====
     // Add a skybox for proper atmospheric rendering
-    use vibe_engine::renderer::skybox::Skybox;
+    use vibe_engine::renderer::Skybox;
     let skybox = Skybox::default();
     scene.spawn("Skybox").component("Skybox", &skybox).build();
 
