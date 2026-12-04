@@ -106,7 +106,7 @@ The text next to the buttons says "Editing", "Playing" or "Paused".
 | Alt + right drag | Zoom |
 | Scroll wheel | Zoom |
 | F, or the Focus button | Make the centre of the selected entities the focus point, at a distance that shows all of them |
-| Home | Reset the camera |
+| Home, or Reset Camera in the context menu | Reset the camera |
 
 F and Home work only while the pointer is over the viewport. Focus does not change the direction from which the camera looks. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
 
@@ -117,6 +117,13 @@ F and Home work only while the pointer is over the viewport. Focus does not chan
 | Click a cube | Select that entity only |
 | Click empty space | Clear the selection |
 | Ctrl + click a cube (Cmd on macOS) | Add the entity to the selection or remove it |
+
+A right click opens the context menu. On a cube that is not selected it selects that entity first.
+
+| Where | Items of the context menu |
+|---|---|
+| A cube | Create, Duplicate, Copy, Paste, Delete, Focus on Selection, Reset Camera |
+| Empty space | Create, Paste, Focus on Selection, Reset Camera |
 
 A click with Alt held does not select. The test follows the cube as it is drawn, with the entity's position, rotation and scale. A disabled entity cannot be selected in the viewport.
 
@@ -198,5 +205,4 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 - The Hierarchy cannot change the order of entities under one parent.
 - The Inspector cannot change several entities together, and cannot add or remove components.
 - The Console shows no time for a message.
-- There is no context menu in the viewport.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport-is-a-placeholder).

@@ -1,5 +1,5 @@
 //! The Viewport pane: the rendered scene under a toolbar, with the camera controls, picking,
-//! the transform gizmos and the drop of an asset.
+//! the transform gizmos, the context menu and the drop of an asset.
 //!
 //! The scene is rendered elsewhere ([`crate::window`]) into the texture of [`ViewportLink`].
 //! This pane paints that texture, draws the gizmo over it with the egui painter and turns
@@ -7,6 +7,7 @@
 
 mod camera;
 mod gizmo;
+mod menu;
 mod pick;
 mod toolbar;
 
@@ -22,6 +23,7 @@ use super::ViewportLink;
 #[derive(Default)]
 pub(super) struct ViewportState {
     gizmo: gizmo::GizmoState,
+    menu: menu::MenuState,
 }
 
 /// Draws the Viewport pane.
@@ -51,6 +53,7 @@ pub(super) fn show(
     if response.clicked() && !alt && !on_handle {
         click(ui, &response, &view, session);
     }
+    state.menu.show(&response, &view, session);
     drop_asset(&response, &view, session);
     if response.hovered() && !ui.ctx().text_edit_focused() {
         keys(ui, session);

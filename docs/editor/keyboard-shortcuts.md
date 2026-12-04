@@ -58,7 +58,7 @@ These keys do nothing when the pointer is over another pane, or while you type i
 | Shift + click | Hierarchy | Select a range |
 | Double click | Hierarchy | Rename the entity |
 | Drag a row | Hierarchy | Give the entity another parent |
-| Right click | Hierarchy, Assets | Context menu |
+| Right click | Hierarchy, Viewport, Assets | Context menu |
 | Double click | Assets | Open a scene file or a folder |
 | Drag | Assets to viewport | Open a scene, or add a model as an entity |
 
