@@ -309,7 +309,7 @@ impl<'a> EntityBuilder<'a> {
         self
     }
 
-    /// Shorthand for adding a dynamic rigid body.
+    /// Adds a rigid body of the given type. The same as [`Self::rigid_body`].
     #[must_use]
     pub fn with_physics(self, body_type: RigidBodyType) -> Self {
         self.rigid_body(body_type)
