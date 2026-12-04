@@ -112,6 +112,16 @@ fn environment_brdf(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
     return f0 * scale_bias.x + scale_bias.y;
 }
 
+/// Folds a place on a square back to a direction (octahedral map).
+fn oct_decode(place: vec2<f32>) -> vec3<f32> {
+    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
+    if v.z < 0.0 {
+        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
+        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
+    }
+    return normalize(v);
+}
+
 /// Returns the view-space direction from the camera through a pixel.
 fn view_ray(uv: vec2<f32>) -> vec3<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
@@ -137,7 +147,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let reflectance = textureSample(gbuffer_roughness, gbuffer_sampler, uv);
     let roughness = reflectance.r;
     let f0 = reflectance.gba;
-    let normal = normalize(textureSample(gbuffer_normal, gbuffer_sampler, uv).xyz);
+    let dims = textureDimensions(gbuffer_normal);
+    let pixel = min(vec2<u32>(uv * vec2<f32>(dims)), dims - vec2<u32>(1u));
+    let normal = oct_decode(textureLoad(gbuffer_normal, pixel, 0).xy);
 
     if params.debug_mode == 1u {
         return vec4<f32>(vec3<f32>(ssr_confidence), 1.0);

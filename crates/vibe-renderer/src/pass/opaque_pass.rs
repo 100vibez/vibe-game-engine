@@ -48,8 +48,9 @@ use crate::fog::FogUniform;
 use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
-use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs};
+use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
 use crate::settings::RenderSettings;
+use crate::shader;
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -79,6 +80,7 @@ pub struct OpaquePass {
     solid: Variants,
     /// These write depth, for objects the prepass leaves out.
     masked: Variants,
+    deferred: Option<DeferredLighting>,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// Whether to clear the color target (first pass to render to it).
@@ -136,6 +138,135 @@ impl Variants {
     }
 }
 
+/// Lights the pictures of the G-buffer pass.
+struct DeferredLighting {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+}
+
+impl DeferredLighting {
+    /// Creates the pipeline. It shares the bind groups of the forward pipeline, except for
+    /// those of the objects and their materials.
+    fn new(device: &Device, forward: &PbrPipeline, color_format: TextureFormat) -> Self {
+        let layout = deferred_layout(device);
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Deferred Lighting Layout"),
+            bind_group_layouts: &[
+                Some(&forward.camera_bind_group_layout),
+                Some(&forward.lighting_bind_group_layout),
+                Some(&layout),
+                Some(&forward.shadow_bind_group_layout),
+                None,
+                Some(&forward.skybox_bind_group_layout),
+                Some(&forward.fog_bind_group_layout),
+            ],
+            immediate_size: 0,
+        });
+        let source = [PBR_FORWARD_SHADER, include_str!("../shaders/deferred.wgsl")].concat();
+        let module = shader::create_shader_module(device, &source, "Deferred Lighting");
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Deferred Lighting"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_deferred"),
+                buffers: &[],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_deferred"),
+                targets: &[Some(color_format.into())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self { pipeline, layout }
+    }
+
+    fn run(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        hdr_view: &TextureView,
+        depth_view: &TextureView,
+        groups: &[(u32, &BindGroup)],
+    ) -> Result<(), NodeError> {
+        let names = [
+            resources::NORMALS,
+            resources::ROUGHNESS,
+            resources::BASE_COLOR,
+            resources::EMISSIVE,
+        ];
+        let mut pictures = Vec::new();
+        for name in names {
+            let picture = resources.get_texture(name);
+            pictures.push(picture.ok_or_else(|| NodeError::MissingResource(name.into()))?);
+        }
+        let views = pictures.iter().map(AsRef::as_ref).chain([depth_view]);
+        let entries: Vec<_> = (2..)
+            .zip(views)
+            .map(|(binding, view)| wgpu::BindGroupEntry {
+                binding,
+                resource: wgpu::BindingResource::TextureView(view),
+            })
+            .collect();
+        let gbuffer = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Deferred Lighting"),
+            layout: &self.layout,
+            entries: &entries,
+        });
+        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+            label: Some("Deferred Lighting"),
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: hdr_view,
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Load,
+                    store: StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        for (index, group) in groups {
+            pass.set_bind_group(*index, *group, &[]);
+        }
+        pass.set_bind_group(2, &gbuffer, &[]);
+        pass.draw(0..3, 0..1);
+        Ok(())
+    }
+}
+
+/// Four pictures and the depth, at the bindings 2 to 6.
+fn deferred_layout(device: &Device) -> wgpu::BindGroupLayout {
+    let picture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let color = wgpu::TextureSampleType::Float { filterable: false };
+    let mut entries: Vec<_> = (2..6).map(|binding| picture(binding, color)).collect();
+    entries.push(picture(6, wgpu::TextureSampleType::Depth));
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Deferred Lighting Pictures"),
+        entries: &entries,
+    })
+}
+
 impl OpaquePass {
     /// Creates a new opaque pass with all default resources.
     ///
@@ -144,15 +275,19 @@ impl OpaquePass {
     /// * `device` - The wgpu device
     /// * `queue` - The wgpu queue for uploading texture data
     /// * `surface_format` - The HDR texture format for rendering
+    /// * `deferred` - Whether to light what the G-buffer pass has drawn, in place of drawing
+    ///   the objects again
     #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
         surface_format: TextureFormat,
         depth_format: TextureFormat,
+        deferred: bool,
     ) -> Self {
         // Depth prepass already writes depth; keep depth read-only for this pass.
         let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
+        let deferred = deferred.then(|| DeferredLighting::new(device, &pipeline, surface_format));
         let solid = Variants::new(device, &pipeline, false);
         let masked = Variants::new(device, &pipeline, true);
 
@@ -237,6 +372,7 @@ impl OpaquePass {
             pipeline: Some(pipeline),
             solid,
             masked,
+            deferred,
             surface_format,
             // Don't clear - skybox pass clears and renders first
             clear_color: false,
@@ -423,6 +559,20 @@ impl Node for OpaquePass {
             probe_sampler: &self.default_textures.sampler,
         };
         let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &effects);
+
+        if let Some(deferred) = &self.deferred {
+            let ibl = resources
+                .ibl_bind_group()
+                .map_or(&self.default_ibl_bind_group, |group| group.as_ref());
+            let groups = [
+                (0, &camera_bind_group),
+                (1, &lighting_bind_group),
+                (3, &shadow_bind_group),
+                (5, ibl),
+                (6, &fog_bind_group),
+            ];
+            return deferred.run(ctx, resources, hdr_view, depth_view, &groups);
+        }
 
         // Determine load operation for color target
         let color_load_op = if self.clear_color {

@@ -92,6 +92,16 @@ fn sample_depth(uv: vec2<f32>) -> f32 {
     return textureLoad(hiz_pyramid, clamped, 0).r;
 }
 
+/// Folds a place on a square back to a direction (octahedral map).
+fn oct_decode(place: vec2<f32>) -> vec3<f32> {
+    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
+    if v.z < 0.0 {
+        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
+        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
+    }
+    return normalize(v);
+}
+
 fn load_depth_at(uv: vec2<f32>) -> f32 {
     let dims = textureDimensions(gbuffer_depth);
     let coord = vec2<i32>(uv * vec2<f32>(dims));
@@ -103,7 +113,7 @@ fn load_normal_at(uv: vec2<f32>) -> vec3<f32> {
     let dims = textureDimensions(gbuffer_normal);
     let coord = vec2<i32>(uv * vec2<f32>(dims));
     let clamped = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
-    return textureLoad(gbuffer_normal, clamped, 0).xyz;
+    return oct_decode(textureLoad(gbuffer_normal, clamped, 0).xy);
 }
 
 fn calculate_edge_fade(uv: vec2<f32>) -> f32 {

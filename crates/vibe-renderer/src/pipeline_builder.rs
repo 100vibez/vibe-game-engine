@@ -17,7 +17,7 @@ use crate::pass::{
     SsaoPass, SsrPass, TonemapPass, TransparentPass, HDR_FORMAT, MOTION_VECTORS_FORMAT,
     NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
-use crate::pipeline_config::{ConfigError, QualityTier, RenderPipelineConfig};
+use crate::pipeline_config::{ConfigError, PipelineTemplate, QualityTier, RenderPipelineConfig};
 use crate::settings::{AntiAliasingMode, DebugVisualization};
 use crate::settings::{BloomSettings, ShadowSettings};
 use crate::ssr::SsrSettings;
@@ -174,7 +174,8 @@ fn build_forward_plus_pipeline(
     }
 
     // GBuffer is needed for SSAO and SSR (provides normals and roughness)
-    let needs_gbuffer = config.features.ssao || config.features.ssr;
+    let deferred = config.template == PipelineTemplate::Deferred;
+    let needs_gbuffer = deferred || config.features.ssao || config.features.ssr;
 
     let contact_shadows = config.features.shadows && config.features.contact_shadows;
     let hiz_enabled = config.features.ssr
@@ -353,6 +354,7 @@ fn build_forward_plus_pipeline(
                         scaled_height,
                         hiz_enabled,
                         depth_format,
+                        deferred,
                     )
                 },
             ),
@@ -562,7 +564,7 @@ fn build_forward_plus_pipeline(
             Arc::clone(&frame_resources),
             pipeline_resources.clone(),
             opaque_node,
-            move |ctx| OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+            move |ctx| OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, deferred),
         ),
     );
 

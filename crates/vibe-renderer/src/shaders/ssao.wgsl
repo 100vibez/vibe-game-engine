@@ -60,6 +60,16 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<
     return vec4<f32>(x, y, 0.0, 1.0);
 }
 
+/// Folds a place on a square back to a direction (octahedral map).
+fn oct_decode(place: vec2<f32>) -> vec3<f32> {
+    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
+    if v.z < 0.0 {
+        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
+        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
+    }
+    return normalize(v);
+}
+
 /// Position of a pixel in view space.
 fn view_position(pixel: vec2<i32>, depth: f32, size: vec2<f32>) -> vec3<f32> {
     let uv = (vec2<f32>(pixel) + 0.5) / size;
@@ -178,7 +188,7 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec2<f32> {
         return vec2<f32>(1.0, SKY_DISTANCE);
     }
     let origin = view_position(pixel, depth, size);
-    let normal = normalize(textureLoad(normal_texture, pixel, 0).xyz);
+    let normal = oct_decode(textureLoad(normal_texture, pixel, 0).xy);
 
     // With an orthographic camera, it is in the same direction everywhere.
     let perspective = camera.proj[3].w == 0.0;
@@ -250,7 +260,7 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec2<f32> {
                 var end = select(before, front - up * dot(front, up), all(before == vec2<f32>(0.0)));
                 let change = abs(front - before);
                 if change.y >= change.x * MAX_SLOPE {
-                    let sample_normal = textureLoad(normal_texture, place, 0).xyz;
+                    let sample_normal = oct_decode(textureLoad(normal_texture, place, 0).xy);
                     let facing = vec2<f32>(dot(sample_normal, tangent), dot(sample_normal, to_camera));
                     end = continued(front, facing, before, camera_place);
                 }

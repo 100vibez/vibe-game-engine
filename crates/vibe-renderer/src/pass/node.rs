@@ -388,6 +388,10 @@ pub mod resources {
 
     /// Shadow atlas texture.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
+    /// Base colour and metallic, for deferred lighting.
+    pub const BASE_COLOR: &str = "base_color";
+    /// Light that surfaces send out, for deferred lighting.
+    pub const EMISSIVE: &str = "emissive";
     /// Place and size of the grid of probes.
     pub const PROBE_GRID: &str = "probe_grid";
     /// Which probes can be used.

@@ -29,6 +29,7 @@ struct CameraUniform {
     projection: mat4x4<f32>,
     view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
+    inverse_view_proj: mat4x4<f32>,
 }
 
 // Light structures
@@ -1077,132 +1078,108 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
 // Fragment Shader
 // ============================================================================
 
+/// A place on a surface, ready to be lit.
+struct Surface {
+    position: vec3<f32>,
+    // To the camera
+    viewer: vec3<f32>,
+    // With the normal map
+    normal: vec3<f32>,
+    // Of the surface itself
+    flat_normal: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    emissive: vec3<f32>,
+    // Part of the surroundings that the material leaves open
+    occlusion: f32,
+    // Place in the picture
+    pixel: vec2<i32>,
+}
+
+/// Light that a surface sends to the camera, before tone mapping.
+fn light_of(surface: Surface) -> vec3<f32> {
+    let N = surface.normal;
+    let V = surface.viewer;
+    let albedo = surface.albedo;
+    let metallic = surface.metallic;
+    let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
+    let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
+    flat_normal = surface.flat_normal;
+    energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
+
+    // Light from the sun and from lamps
+    let sun = sample_csm(surface.position, flat_normal);
+    var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
+    light += calculate_point_lights(surface.position, N, V, albedo, metallic, roughness, F0);
+    light += calculate_spot_lights(surface.position, N, V, albedo, metallic, roughness, F0);
+
+    // Occlusion only blocks light from the surroundings.
+    let last = vec2<i32>(textureDimensions(screen_occlusion)) - vec2<i32>(1);
+    let screen = textureLoad(screen_occlusion, min(surface.pixel, last), 0).r;
+    let occlusion = min(surface.occlusion, screen);
+
+    // Light from the surroundings. Metals have no diffuse reflection.
+    let reflected = compute_reflection_direction(V, N);
+    let surroundings = light_around(surface.position, N, V, reflected, roughness);
+    let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
+    light += albedo * (1.0 - metallic) * matt * occlusion;
+    light += energy.reflected * surroundings.mirrored * occlusion;
+
+    // Fog is light, too, so it comes before tone mapping.
+    return apply_fog(light + surface.emissive, surface.position, camera.camera_position.xyz);
+}
+
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
     object_row = in.row;
     let model = objects[in.row];
+    let flags = get_texture_flags();
     // The back of a double-sided surface has the normal turned around.
     let side = select(-1.0, 1.0, is_front);
-    let surface_normal = normalize(in.world_normal) * side;
 
-    // Get texture flags to determine which textures are available
-    let texture_flags = get_texture_flags();
-
-    // -------------------------------------------------------------------------
-    // Sample Base Color
-    // -------------------------------------------------------------------------
     var base_color = model.base_color;
-    if has_texture(texture_flags, HAS_BASE_COLOR_TEXTURE) {
-        // Sample base color texture and multiply with uniform base color
-        let sampled_color = textureSample(base_color_texture, material_sampler, in.uv);
-        base_color = base_color * sampled_color;
+    if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
+        base_color *= textureSample(base_color_texture, material_sampler, in.uv);
     }
-    let albedo = base_color.rgb;
-    let alpha = base_color.a;
-
-    // Alpha testing: cut holes instead of blending
-    let alpha_cutoff = model.texture_params.z;
-    if alpha_cutoff > 0.0 && alpha < alpha_cutoff {
+    // Holes are cut, and not blended.
+    let cutoff = model.texture_params.z;
+    if cutoff > 0.0 && base_color.a < cutoff {
         discard;
     }
 
-    // -------------------------------------------------------------------------
-    // Sample Metallic-Roughness
-    // -------------------------------------------------------------------------
-    // metallic_roughness: x = metallic, y = roughness, z = emissive_strength, w = normal_scale
-    var metallic = model.metallic_roughness.x;
-    var roughness = model.metallic_roughness.y;
-
-    if has_texture(texture_flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
-        // glTF convention: G channel = roughness, B channel = metallic
-        let mr_sample = textureSample(metallic_roughness_texture, material_sampler, in.uv);
-        roughness = roughness * mr_sample.g;
-        metallic = metallic * mr_sample.b;
-    }
-
-    // Clamp roughness to prevent numerical issues
-    roughness = clamp(roughness, MIN_ROUGHNESS, 1.0);
-
-    // Calculate surface normal
-    // Use normal mapping if normal texture is available, otherwise use vertex normal
-    var N: vec3<f32>;
-    if has_texture(texture_flags, HAS_NORMAL_TEXTURE) {
-        // Apply normal mapping using TBN matrix
-        // Normal scale is stored in metallic_roughness.w
-        let normal_scale = model.metallic_roughness.w;
-        N = apply_normal_mapping(
+    var surface: Surface;
+    surface.position = in.world_position;
+    surface.viewer = normalize(in.view_direction);
+    surface.flat_normal = normalize(in.world_normal) * side;
+    surface.normal = surface.flat_normal;
+    if has_texture(flags, HAS_NORMAL_TEXTURE) {
+        surface.normal = side * apply_normal_mapping(
             in.world_tangent,
             in.world_normal,
             in.bitangent_sign,
             in.uv,
-            normal_scale
-        ) * side;
-    } else {
-        // Use interpolated vertex normal
-        N = surface_normal;
+            model.metallic_roughness.w
+        );
     }
-
-    // View direction (from surface to camera)
-    let V = normalize(in.view_direction);
-
-    // Calculate F0 (base reflectivity)
-    // Dielectrics have F0 of ~0.04, metals use albedo as F0
-    let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
-
-    flat_normal = surface_normal;
-    energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
-
-    // Part of the light of the sun that arrives
-    let shadow_factor = sample_csm(in.world_position, surface_normal);
-
-    // Accumulate lighting contributions
-    var Lo = vec3<f32>(0.0);
-
-    // Directional lights (with shadow and contact shadow applied to primary light)
-    Lo = Lo + calculate_directional_lights(in.world_position, N, V, albedo, metallic, roughness, F0, shadow_factor);
-
-    // Point lights
-    Lo = Lo + calculate_point_lights(in.world_position, N, V, albedo, metallic, roughness, F0);
-
-    // Spot lights
-    Lo = Lo + calculate_spot_lights(in.world_position, N, V, albedo, metallic, roughness, F0);
-
-    // Ambient lighting (simple approximation)
-    // Note: Ambient is NOT affected by shadows (indirect lighting approximation)
-    // Occlusion only blocks indirect light.
-    var occlusion = 1.0;
-    if has_texture(texture_flags, HAS_OCCLUSION_TEXTURE) {
+    surface.albedo = base_color.rgb;
+    surface.metallic = model.metallic_roughness.x;
+    surface.roughness = model.metallic_roughness.y;
+    if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
+        // As in glTF, green is roughness and blue is metallic.
+        let sampled = textureSample(metallic_roughness_texture, material_sampler, in.uv);
+        surface.roughness *= sampled.g;
+        surface.metallic *= sampled.b;
+    }
+    surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z;
+    if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
+        surface.emissive *= textureSample(emissive_texture, material_sampler, in.uv).rgb;
+    }
+    surface.occlusion = 1.0;
+    if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
         let sampled = textureSample(occlusion_texture, material_sampler, in.uv).r;
-        occlusion = mix(1.0, sampled, model.texture_params.y);
+        surface.occlusion = mix(1.0, sampled, model.texture_params.y);
     }
-    let occlusion_size = vec2<i32>(textureDimensions(screen_occlusion));
-    let occlusion_pixel = min(vec2<i32>(in.clip_position.xy), occlusion_size - vec2<i32>(1));
-    occlusion = min(occlusion, textureLoad(screen_occlusion, occlusion_pixel, 0).r);
-
-    // Ambient light is diffuse, which metals do not reflect
-    let ambient = lighting.ambient_color.xyz * albedo * (1.0 - metallic) * occlusion;
-
-    // Light from the surroundings
-    let reflected = compute_reflection_direction(V, N);
-    let surroundings = light_around(in.world_position, N, V, reflected, roughness);
-    let ibl_diffuse = albedo * (1.0 - metallic) * energy.entered * surroundings.matt * occlusion;
-    let ibl_specular = surroundings.mirrored * energy.reflected * occlusion;
-
-    // Emissive contribution
-    // emissive_strength is stored in metallic_roughness.z
-    let emissive_strength = model.metallic_roughness.z;
-    var emissive = model.emissive_color.xyz * emissive_strength;
-    if has_texture(texture_flags, HAS_EMISSIVE_TEXTURE) {
-        emissive = emissive * textureSample(emissive_texture, material_sampler, in.uv).rgb;
-    }
-
-    // Final color: direct lighting + ambient + IBL + emissive
-    // Output raw linear HDR values - tonemapping and gamma are handled by post-processing
-    var final_color = ambient + Lo + ibl_specular + ibl_diffuse + emissive;
-
-    // Apply fog BEFORE tonemapping (in linear HDR space)
-    // Note: Fog is applied after all lighting to correctly fade distant objects
-    final_color = apply_fog(final_color, in.world_position, camera.camera_position.xyz);
-
-    return vec4<f32>(final_color, alpha);
+    surface.pixel = vec2<i32>(in.clip_position.xy);
+    return vec4<f32>(light_of(surface), base_color.a);
 }

@@ -11,7 +11,7 @@ use bytemuck::{Pod, Zeroable};
 /// calculations in the PBR shader.
 ///
 /// # Memory Layout
-/// - Total size: 208 bytes (13 x vec4)
+/// - Total size: 272 bytes (17 x vec4)
 /// - Alignment: 16 bytes (mat4x4 alignment)
 ///
 /// # Fields
@@ -31,6 +31,8 @@ pub struct CameraUniformPbr {
     pub view_proj: [[f32; 4]; 4],
     /// Camera position in world space (xyz) with padding (w).
     pub camera_position: [f32; 4],
+    /// From the picture back to the world.
+    pub inverse_view_proj: [[f32; 4]; 4],
 }
 
 impl CameraUniformPbr {
@@ -42,6 +44,7 @@ impl CameraUniformPbr {
             projection: glam::Mat4::IDENTITY.to_cols_array_2d(),
             view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
             camera_position: [0.0, 0.0, 0.0, 1.0],
+            inverse_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
         }
     }
 
@@ -60,6 +63,7 @@ impl CameraUniformPbr {
             projection: projection.to_cols_array_2d(),
             view_proj: view_proj.to_cols_array_2d(),
             camera_position: [position.x, position.y, position.z, 1.0],
+            inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
         }
     }
 
@@ -76,6 +80,7 @@ impl CameraUniformPbr {
         self.projection = projection.to_cols_array_2d();
         self.view_proj = view_proj.to_cols_array_2d();
         self.camera_position = [position.x, position.y, position.z, 1.0];
+        self.inverse_view_proj = view_proj.inverse().to_cols_array_2d();
     }
 }
 
@@ -416,7 +421,7 @@ mod tests {
     #[test]
     fn test_camera_uniform_pbr_size() {
         // 3 mat4x4 (3 * 64 = 192) + 1 vec4 (16) = 208 bytes
-        assert_eq!(std::mem::size_of::<CameraUniformPbr>(), 208);
+        assert_eq!(std::mem::size_of::<CameraUniformPbr>(), 272);
     }
 
     #[test]

@@ -10,21 +10,17 @@ use crate::csm::CsmConfig;
 use crate::settings::{DebugVisualization, Tonemapping};
 use crate::ssao::SsaoSettings;
 
-/// Template defining the high-level pipeline structure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How solid objects are lit. Transparent ones are always lit when they are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PipelineTemplate {
-    /// Forward+ with minimal auxiliary buffers.
+    /// Objects are lit when they are drawn.
     ForwardPlus,
-    /// Deferred with full G-buffer.
+    /// Objects draw their materials first, and all of them are lit at once afterwards. It
+    /// is much faster with detailed models, and needs a little more memory.
+    #[default]
     Deferred,
-    /// Hybrid (deferred opaque + forward transparent).
+    /// The same as `ForwardPlus`.
     Hybrid,
-}
-
-impl Default for PipelineTemplate {
-    fn default() -> Self {
-        Self::ForwardPlus
-    }
 }
 
 /// Feature toggles for the render pipeline.
@@ -170,7 +166,7 @@ pub struct RenderPipelineConfig {
 impl Default for RenderPipelineConfig {
     fn default() -> Self {
         Self {
-            template: PipelineTemplate::ForwardPlus,
+            template: PipelineTemplate::default(),
             features: FeatureToggles::default(),
             quality: QualitySettings::default(),
             output: OutputSettings::default(),
