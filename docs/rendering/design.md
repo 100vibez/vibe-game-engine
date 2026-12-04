@@ -48,7 +48,7 @@ The reference scene does not test every kind of size. These targets are measured
 |---|---|---|
 | Objects in the scene | 10,000 take 8.5 ms per frame on an Apple M5, with all effects. More were not measured | 100,000 |
 | Objects visible at once | Invisible ones are skipped | 10,000, with at most 2 ms of CPU time for the renderer |
-| Lights that reach the visible area | 1,024 take 1.2 ms at 1920×1080 on an Apple M5 | 1,000 |
+| Lights that reach the visible area | 1,024 take 1.1 ms at 1920×1080 on an Apple M5 | 1,000 |
 | Views per frame | One camera | Any number: split screen, mirrors, editor viewports, probes |
 | Loading during play | On the main thread, while the frame waits | In the background, with a fixed time and memory budget |
 | Pauses when something new appears | Passes and shaders are created when first needed | None longer than one frame |

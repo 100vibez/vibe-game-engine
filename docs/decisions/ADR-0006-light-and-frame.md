@@ -96,4 +96,4 @@ Each of them can still be compared, with the numbers of this record as what has 
 - Public types are gone: `DrawCall`, `PbrIndirectPipeline`, the old single shadow map (`ShadowMap` and its relatives), `CascadeSplits`, `CsmParams`, `TaaPipeline` with its settings, `PostProcessPipeline`, `PointLightUniform`, `SpotLightUniform`, `IblManager`, `IrradianceMap`, `PrefilterMap`, and `CubeMapTexture` with its functions. `Skybox` has a picture in place of a texture handle that nothing could fill. Nothing outside of the crates of the engine used them.
 - Objects that move do not take part in the rays: they receive indirect light, and neither block nor reflect it.
 - A scene larger than the grid of probes gets a grid that follows the camera, with a probe every 2.5 m.
-- Lamps are sorted into blocks of the view on the CPU (clusters), as the design had decided before this record. 1,024 lamps cost 1.2 ms in the benchmark.
+- Lamps are sorted into blocks of the view on the CPU (clusters), as the design had decided before this record. 1,024 lamps cost 1.1 ms in the benchmark.

@@ -32,7 +32,7 @@ A scene could have 64 point lights and 32 spot lights. More were ignored without
 | 1 | `each_of_a_thousand_lamps_lights_its_place` in `crates/vibe-engine/tests/render_features/lighting.rs` |
 | 2 | `every_place_finds_the_lamps_that_reach_it` in `crates/vibe-renderer/src/light_clusters.rs` |
 | 3 | By inspection: both use `calculate_lamps` in `shaders/pbr_forward.wgsl` |
-| 4 | `vibe-benchmark`: 137 FPS without lamps and 118 FPS with 1,024, which is 1.2 ms more. **Not met** |
+| 4 | `vibe-benchmark`: 137 FPS without lamps and 119 FPS with 1,024, which is 1.1 ms more. **Not met** |
 | 5 | `indirect_light_follows_the_lamps` for one lamp. With more than 64, each ray looks at 64 of them by chance, which is not tested |
 
 ## Notes

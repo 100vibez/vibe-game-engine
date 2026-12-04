@@ -82,8 +82,12 @@ The last line is the weakest. Its light is measured by probes that are far apart
 | Sponza | 57 FPS (17.5 ms) | 94 FPS (10.7 ms) |
 | 2,500 objects | 23 FPS (44.2 ms) | 137 FPS (7.3 ms) |
 | 10,000 objects | 6 FPS (181 ms) | 118 FPS (8.5 ms) |
-| 64 lights | 22 FPS (45.4 ms) | 120 FPS (8.3 ms) |
-| 1,024 lights | Not possible | 118 FPS (8.5 ms) |
+| 64 lights | 22 FPS (45.4 ms) | 121 FPS (8.3 ms) |
+| 1,024 lights | Not possible | 119 FPS (8.4 ms) |
+
+After several runs in a row the machine is warm, and the same scenes are up to 7% slower.
+
+Loading Sponza takes 8 seconds. It took 6.5 before, because the simplified meshes for the rays are new.
 
 Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A pass that is measured alone takes about 0.2 ms longer than in a normal frame:
 
@@ -110,6 +114,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 - Objects that move do not block or reflect indirect light.
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
+- The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
 - Flicker and trails have no measurement against a reference. Only single cases are tested.
 - A scene that is too large for the grid of probes gets one that follows the camera, with a probe every 2.5 m.
 

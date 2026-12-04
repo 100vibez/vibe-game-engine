@@ -29,7 +29,7 @@ The report is `target/benchmark/<commit>.json`. It is replaced when the same com
 - FPS is calculated from the time of all frames, and "slowest 1%" from the average of the slowest 1% of them.
 - After that, the passes of 20 more frames are measured one by one. Waiting after each of them makes their sum larger than the time of a frame.
 
-Run it twice and compare the two reports to see how much the numbers vary on a machine. Close other programs that use the GPU.
+Run it twice and compare the two reports to see how much the numbers vary on a machine. On an Apple M5, runs right after each other become up to 7% slower, because the machine gets warm. Close other programs that use the GPU.
 
 ## Not there yet
 

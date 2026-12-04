@@ -51,4 +51,5 @@ The scenes with a sky switch on `indirect_light` and draw 450 frames first, so t
 ## Not there yet
 
 - moving cameras, for flicker and trails
+- pictures with reflections in screen space and with temporal anti-aliasing
 - indirect light alone
