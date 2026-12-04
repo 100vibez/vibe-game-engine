@@ -52,6 +52,17 @@ impl HeadlessRenderer {
         })
     }
 
+    /// Describes the GPU that draws, with its driver and the API below `wgpu`.
+    pub fn gpu(&self) -> String {
+        let info = self.state.context.adapter.get_info();
+        let driver = format!("{} {}", info.driver, info.driver_info);
+        let driver = match driver.trim() {
+            "" => "driver of the system",
+            driver => driver,
+        };
+        format!("{}, {}, {driver}", info.name, info.backend)
+    }
+
     /// Returns the ECS world, for changing the scene between frames.
     pub fn world_mut(&mut self) -> &mut World {
         &mut self.world

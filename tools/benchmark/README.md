@@ -7,12 +7,15 @@ Draws fixed scenes with a moving camera and measures how fast the engine is. REQ
 ```bash
 cargo run --release -p vibe-benchmark                    # all scenes
 cargo run --release -p vibe-benchmark -- sponza          # some scenes
+cargo run --release -p vibe-benchmark -- --forward        # forward instead of deferred lighting
 cargo run --release -p vibe-benchmark -- compare A B     # what changed between two reports
 ```
 
 It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version: set `VIBE_SPONZA` to the path of the `.gltf` file.
 
-The report is `target/benchmark/<commit>.json`. It is replaced when the same commit is measured again. `A` and `B` are paths of two such files.
+The variable `WGPU_BACKEND` chooses the API below `wgpu`: `vulkan`, `dx12` or `metal`.
+
+The report is `target/benchmark/<commit>-<lighting>-<api>.json`. It names the machine, the GPU and its driver, and is replaced when the same is measured again. `A` and `B` are paths of two such files.
 
 | Scene | What it shows |
 |---|---|
