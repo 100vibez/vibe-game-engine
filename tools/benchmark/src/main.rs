@@ -16,7 +16,7 @@ use vibe_engine::renderer::RenderPipelineConfig;
 /// Path of the glTF file of Intel Sponza.
 const SPONZA: &str = "VIBE_SPONZA";
 /// Frames that are drawn before the first one that counts.
-const WARM_UP: u32 = 30;
+const WARM_UP: u32 = 450;
 /// Frames that count.
 const FRAMES: u32 = 300;
 /// Frames whose passes are measured one by one.
