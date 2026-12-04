@@ -12,9 +12,20 @@ const SETTLED: u32 = 24;
 
 /// A renderer whose only light from above is a sky that is the same everywhere.
 fn renderer(scene: &TestScene, indirect: bool, sky: f32) -> Option<HeadlessRenderer> {
+    renderer_with(scene, indirect, sky, false)
+}
+
+/// The same, with or without reflections of what is on the screen.
+fn renderer_with(
+    scene: &TestScene,
+    indirect: bool,
+    sky: f32,
+    reflections: bool,
+) -> Option<HeadlessRenderer> {
     let mut config = RenderPipelineConfig::default();
     config.features.indirect_light = indirect;
     config.features.shadows = true;
+    config.features.ssr = reflections;
     config.debug.uniform_sky = Some(sky);
     let mut renderer = scene.renderer(&config)?;
     renderer.world_mut().insert_resource(AmbientLight {
@@ -139,4 +150,33 @@ fn indirect_light_follows_the_lamps() {
         soon > 0.4 * settled,
         "only {soon} of {settled} after 15 frames"
     );
+}
+
+// REQ-RND-020
+#[test]
+fn reflections_do_not_take_light_away_in_a_room() {
+    // The sky is in the mirror direction of the floor, and little of it arrives.
+    let smooth = Material {
+        roughness: 0.2,
+        ..matte(0.5, 0.5, 0.5)
+    };
+    let mut scene = room(&smooth, true);
+    scene.target = FLOOR;
+    let shoot = |ssr: bool| {
+        let mut renderer = renderer_with(&scene, true, 4.0, ssr)?;
+        renderer.run(SETTLED).expect("frames should render");
+        Some(scene.shoot_with(&mut renderer, &format!("room_ssr_{ssr}"), 1))
+    };
+    let without = require_gpu!(shoot(false));
+    let with = shoot(true).expect("there is a GPU");
+    for x in [-1.5, -0.5, 0.5, 1.5] {
+        for z in [-1.5, -0.5, 0.5] {
+            let place = Vec3::new(x, 0.0, z);
+            let (before, after) = (without.luma(place), with.luma(place));
+            assert!(
+                after > before * 0.7,
+                "{place} went from {before} to {after}"
+            );
+        }
+    }
 }

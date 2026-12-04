@@ -660,33 +660,6 @@ fn compute_reflection_direction(V: vec3<f32>, N: vec3<f32>) -> vec3<f32> {
     return reflect(-V, N);
 }
 
-/// Generates a procedural sky color based on ray direction.
-/// Used for IBL when no environment map is available.
-///
-/// direction: Normalized world-space ray direction
-/// Returns: RGB sky color (in linear space)
-fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {
-    // Sky colors (in linear space)
-    let sky_zenith = vec3<f32>(0.15, 0.35, 0.65);     // Deep blue at top
-    let sky_horizon = vec3<f32>(0.55, 0.75, 0.95);    // Light blue at horizon
-    let ground_color = vec3<f32>(0.25, 0.22, 0.20);   // Brownish gray ground
-
-    let y = direction.y;
-
-    var color: vec3<f32>;
-    if y > 0.0 {
-        // Above horizon: blend from horizon to zenith
-        let t = pow(y, 0.5);
-        color = mix(sky_horizon, sky_zenith, t);
-    } else {
-        // Below horizon: blend from horizon to ground
-        let t = pow(-y, 0.5);
-        color = mix(sky_horizon, ground_color, t);
-    }
-
-    return color;
-}
-
 /// Light that arrives from the surroundings.
 struct Surroundings {
     /// What a matt surface reflects.
@@ -1063,6 +1036,10 @@ struct Surface {
 }
 
 /// Light that a surface sends to the camera, before tone mapping.
+/// How bright the mirrored surroundings are in the result of `light_of`. The pass for
+/// reflections takes them away where it knows better.
+var<private> mirrored_light: f32;
+
 fn light_of(surface: Surface) -> vec3<f32> {
     let N = surface.normal;
     let V = surface.viewer;
@@ -1088,14 +1065,32 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
     light += albedo * (1.0 - metallic) * matt * occlusion;
-    light += energy.reflected * surroundings.mirrored * occlusion;
+    let mirrored = energy.reflected * surroundings.mirrored * occlusion;
+    light += mirrored;
 
     // Fog is light, too, so it comes before tone mapping.
-    return apply_fog(light + surface.emissive, surface.position, camera.camera_position.xyz);
+    let eye = camera.camera_position.xyz;
+    let foggy = apply_fog(light + surface.emissive, surface.position, eye);
+    let without = apply_fog(light + surface.emissive - mirrored, surface.position, eye);
+    mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return foggy;
 }
 
+/// For solid objects. Alpha is the brightness of the mirrored surroundings.
+@fragment
+fn fs_solid(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    let color = shade(in, is_front);
+    return vec4<f32>(color.rgb, mirrored_light);
+}
+
+/// For transparent objects. Alpha is how much they cover.
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    return shade(in, is_front);
+}
+
+/// Light of the object at a pixel (rgb), and how much it covers (a).
+fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     object_row = in.row;
     let model = objects[in.row];
     let flags = get_texture_flags();

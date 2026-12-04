@@ -49,5 +49,6 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     surface.emissive = emissive.rgb;
     surface.occlusion = emissive.a;
     surface.pixel = pixel;
-    return vec4<f32>(light_of(surface), 1.0);
+    let light = light_of(surface);
+    return vec4<f32>(light, mirrored_light);
 }

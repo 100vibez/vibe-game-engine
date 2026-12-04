@@ -109,7 +109,7 @@ impl PipelineSource {
             },
             fragment: Some(FragmentState {
                 module: &self.shader,
-                entry_point: Some("fs_main"),
+                entry_point: Some("fs_solid"),
                 targets: &[Some(ColorTargetState {
                     format: self.color_format,
                     blend: Some(wgpu::BlendState::REPLACE),

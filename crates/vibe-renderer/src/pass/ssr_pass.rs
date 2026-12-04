@@ -30,7 +30,6 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
-use crate::blit::BlitPipeline;
 use crate::settings::RenderSettings;
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
@@ -67,8 +66,6 @@ pub struct SsrPass {
     height: u32,
     /// Linear sampler for G-buffer sampling.
     gbuffer_sampler: Option<Sampler>,
-    /// Blit pipeline for copying scene color.
-    blit_pipeline: Option<BlitPipeline>,
     /// Scene color copy for SSR resolve input.
     scene_copy_view: Option<TextureView>,
     /// Scene color copy texture.
@@ -94,8 +91,6 @@ impl SsrPass {
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
         let pipeline = SsrPipeline::new(device, width, height, settings);
         let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
-        let mut blit_pipeline = BlitPipeline::new(device, HDR_FORMAT);
-        blit_pipeline.set_apply_tonemap(false);
         let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
 
         // Create G-buffer sampler
@@ -128,7 +123,6 @@ impl SsrPass {
             width,
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
-            blit_pipeline: Some(blit_pipeline),
             scene_copy_view: Some(scene_copy_view),
             scene_copy_texture: Some(scene_copy_texture),
             resolve_pipeline: Some(resolve_pipeline),
@@ -336,10 +330,6 @@ impl Node for SsrPass {
             .scene_copy_view
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ssr_scene_copy".into()))?;
-        let blit_pipeline = self
-            .blit_pipeline
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("ssr_scene_blit".into()))?;
         let prefilter_view = resources
             .ibl_prefilter_view
             .as_ref()
@@ -349,12 +339,11 @@ impl Node for SsrPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ibl_prefilter_sampler".into()))?;
 
-        blit_pipeline.blit(
-            ctx.encoder,
-            ctx.queue,
-            ctx.device,
-            hdr_view,
-            scene_copy_view,
+        // With its alpha, which is the brightness of the sky in the reflections.
+        ctx.encoder.copy_texture_to_texture(
+            hdr_view.texture().as_image_copy(),
+            scene_copy_view.texture().as_image_copy(),
+            hdr_view.texture().size(),
         );
 
         let resolve_params = SsrResolveParams::new(
@@ -453,7 +442,7 @@ fn create_scene_copy(device: &Device, width: u32, height: u32) -> (wgpu::Texture
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: HDR_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());

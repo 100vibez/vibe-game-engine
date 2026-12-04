@@ -135,7 +135,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
 
     // Base scene color
-    let scene_color_sample = textureSample(scene_color, scene_sampler, uv).rgb;
+    let scene = textureSample(scene_color, scene_sampler, uv);
+    let scene_color_sample = scene.rgb;
 
     // Sample SSR results
     let hit_data = textureSample(ssr_hit_uv, ssr_sampler, uv);
@@ -177,6 +178,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let hit_color = sample_reflection(hit_uv, roughness);
 
     let brdf = environment_brdf(f0, roughness, saturate(dot(normal, -ray)));
-    let change = (hit_color - sky_color) * brdf * ssr_confidence;
+    // Only as much of the sky is taken away as was added. Indoors that is little. Its
+    // brightness is in the alpha of the scene.
+    let brightness = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let sky = sky_color * brdf;
+    let added = sky * min(scene.a / max(dot(sky, brightness), 1e-5), 1.0);
+    let change = (hit_color * brdf - added) * ssr_confidence;
     return vec4<f32>(max(scene_color_sample + change, vec3<f32>(0.0)), 1.0);
 }
