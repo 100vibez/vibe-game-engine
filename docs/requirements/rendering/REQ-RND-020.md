@@ -45,4 +45,4 @@ Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs
 
 Objects that move receive indirect light. They do not block or reflect it.
 
-The mean difference of the Sponza scene is still 16%. A lower limit is set when the next technique is compared.
+The mean difference of the Sponza scene is still 16%. The next technique was compared in `devlog/research/study-rays-and-indirect-light.md`, and REQ-RND-028 proposes the lower limit for it.
