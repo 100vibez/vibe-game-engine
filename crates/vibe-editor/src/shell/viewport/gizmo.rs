@@ -116,6 +116,11 @@ impl GizmoState {
                 self.start(ui, view, session, &gizmo);
             }
         }
+        if self.drag.is_some() && escape_pressed(ui) {
+            // The button is still down: nothing more happens until the next press.
+            self.drag = None;
+            session.cancel_transform_drag();
+        }
         if let Some(drag) = &self.drag {
             if response.dragged_by(egui::PointerButton::Primary) {
                 if let Some(point) = response.interact_pointer_pos() {
@@ -174,6 +179,11 @@ impl GizmoState {
             }
         }
     }
+}
+
+/// Whether Escape was pressed in this frame; the key press is used up.
+fn escape_pressed(ui: &egui::Ui) -> bool {
+    ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 
 /// Gives the dragged entity the transform that puts the grabbed point under the pointer.

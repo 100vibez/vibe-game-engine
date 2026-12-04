@@ -7,6 +7,7 @@
 //! The drops from the Assets pane (REQ-EDITOR-030) are in [`drop`].
 
 mod drop;
+mod keys;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

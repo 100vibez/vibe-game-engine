@@ -19,7 +19,7 @@ In the old interface a shortcut and its menu item are separate code, and Delete 
 
 ## Acceptance criteria
 
-1. Ctrl+N is New Scene, Ctrl+O Open Scene, Ctrl+S Save Scene, Ctrl+Shift+S Save Scene As and Ctrl+W Close Scene.
+1. Ctrl+N is New Scene, Ctrl+O Open Scene, Ctrl+S Save Scene, Ctrl+Shift+S Save Scene As and Ctrl+W Close Scene. Ctrl+Shift+N is New Project and Ctrl+Shift+O Open Project; they do not create or open a scene.
 2. Ctrl+Z is Undo; Ctrl+Y and Ctrl+Shift+Z are Redo. Ctrl+C is Copy, Ctrl+V Paste, Ctrl+D Duplicate and Ctrl+A Select All. Delete and Backspace are Delete.
 3. The backquote key hides the Console when it is shown and shows it when it is hidden (REQ-EDITOR-042).
 4. A shortcut whose menu item is disabled does nothing.
@@ -34,3 +34,5 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_edi
 ## Notes
 
 On macOS Cmd takes the place of Ctrl. The window passes on a Paste only when the system clipboard holds text or a picture, which is why Copy puts the names there; the entities themselves are kept by the editor. This path through the real window is not covered by an automatic test.
+
+egui lets a shortcut match when Shift or Alt is held as well, so that a key that needs Shift on some keyboard layout still works. Until issue #125 this made Ctrl+Shift+N act as New Scene and Ctrl+Shift+O as Open Scene. The keys of the play controls are REQ-EDITOR-050.

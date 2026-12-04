@@ -48,13 +48,15 @@ fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
     let can_play = state.is_editing() && session.active_document().is_some();
     if ui
         .add_enabled(can_play, egui::Button::new("Play"))
+        .on_hover_text("F5")
         .clicked()
     {
         session.play();
     }
     let pause_label = if state.is_paused() { "Resume" } else { "Pause" };
     let pause = egui::Button::new(pause_label);
-    if ui.add_enabled(state.is_play_mode(), pause).clicked() {
+    let pause = ui.add_enabled(state.is_play_mode(), pause);
+    if pause.on_hover_text("F6").clicked() {
         if state.is_paused() {
             session.resume();
         } else {
@@ -63,6 +65,7 @@ fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
     }
     if ui
         .add_enabled(state.is_play_mode(), egui::Button::new("Stop"))
+        .on_hover_text("Shift+F5")
         .clicked()
     {
         session.stop();

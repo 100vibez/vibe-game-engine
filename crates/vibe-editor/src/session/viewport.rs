@@ -87,6 +87,21 @@ impl EditorSession {
         self.execute_command(Box::new(command))
     }
 
+    /// Gives up the gizmo drag: the entity gets back the transform it had when the drag
+    /// began, and no undo step is recorded. Returns `false` when no drag was open.
+    pub fn cancel_transform_drag(&mut self) -> bool {
+        let Some(drag) = self.transform_drag.take() else {
+            return false;
+        };
+        if let Some(entity) = self
+            .active_document_mut()
+            .and_then(|document| document.get_entity_mut(drag.entity))
+        {
+            entity.transform = drag.before;
+        }
+        true
+    }
+
     /// Whether a gizmo drag is open.
     #[must_use]
     pub fn is_dragging_transform(&self) -> bool {
