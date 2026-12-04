@@ -102,7 +102,11 @@ Brightness and mean difference against the path tracer, next to the M5. `referen
 
 `all-features-demo` was started with `RUST_LOG=info` and ran for about 30 s. It opened a window of 1600×900, which the window manager made 1014×1106, and its output has no warning and no error.
 
-Nothing was looked at. The screen of the machine was locked, the work was done from another machine, and a picture of the screen showed only the lock. The window was not resized or minimised.
+In that run nothing was looked at. The screen of the machine was locked, the work was done from another machine, and a picture of the screen showed only the lock.
+
+In a second run, a person watched the window. The demo ran and drew as it should. Its output had the line `ERROR vibe_engine::render::setup] Surface error: Timeout` 25 times in 38 s, at first a few seconds apart and then once per second (issue #165). What the window was doing at that time was not written down.
+
+The window was not resized or minimised.
 
 ## What was not done
 
@@ -110,7 +114,7 @@ Nothing was looked at. The screen of the machine was locked, the work was done f
 |---|---|
 | DirectX 12, and question 5 | The machine has no Windows |
 | Speed and passes of Sponza, and the four pictures with Sponza | `Out of Memory`, issue #163 |
-| Step 5 by eye: resize, minimise, flicker, colours | The screen was locked; see above |
+| Step 5: resize and minimise, and a check for flicker and wrong colours | The first run had a locked screen. The second run was watched, but only that the demo runs was reported |
 | `pictures/` | There is no picture of Sponza, none of the window, and no test failed |
 | One kernel for all steps | The machine was updated and started again after step 3. The driver of NVIDIA did not change |
 | A machine with nothing else on the GPU | The desktop could not be closed |
@@ -120,3 +124,4 @@ Nothing was looked at. The screen of the machine was locked, the work was done f
 ## Defects
 
 - #163: Intel Sponza does not fit into a GPU with 8 GB, and the engine stops with a panic.
+- #165: a windowed game logs `Surface error: Timeout` about once per second.
