@@ -32,7 +32,7 @@ let lamp = Material {
 };
 ```
 
-An emissive surface does not light other objects. Add a light next to it for that.
+An emissive surface lights other objects only with `indirect_light`, and only softly. Add a light next to it for more.
 
 ## Textures
 
@@ -69,13 +69,14 @@ A model whose entity has no `Material` uses the materials of its `.gltf` or `.gl
 
 - base colour, metallic, roughness and emissive values
 - base colour, metallic-roughness, normal, occlusion and emissive textures, with the normal scale and the occlusion strength
+- whether both sides are visible (`doubleSided`)
 - the transparency mode (`alphaMode`): solid, with holes, or blended. Alpha has no effect on a solid material
 
 Images can be inside the file or next to it, as PNG or JPEG. An image that cannot be loaded is reported in the log, and the part is drawn without it.
 
 Parts with the same material are drawn together, so a model costs one draw call for each material.
 
-Not used yet: double-sided surfaces, a second set of texture coordinates, texture transforms and material extensions. Textures always repeat. All images of a model are loaded when it is first drawn, and the frame waits for them.
+Not used yet: a second set of texture coordinates, texture transforms and material extensions. Textures always repeat. All images of a model are loaded when it is first drawn, and the frame waits for them.
 
 ## Transparency
 
@@ -101,4 +102,4 @@ let leaves = Material::default()
 
 Transparent objects, and the parts of a model, are sorted from back to front by their centres. Large or intersecting ones can be drawn in the wrong order. They cast no shadows, and SSAO and SSR ignore them.
 
-Materials with an `alpha_cutoff` cast the shadow of the whole mesh, without the holes.
+The shadow of a material with an `alpha_cutoff` has the same holes.

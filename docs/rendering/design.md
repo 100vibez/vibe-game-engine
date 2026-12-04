@@ -107,7 +107,7 @@ Nobody knows which techniques games will use in ten years. The design does not g
 
 | Part | First version | What can replace or join it | The border that stays |
 |---|---|---|---|
-| Solid objects to pixels | Depth pass and clustered forward shading | Visibility buffer, clusters of triangles with streamed detail, mesh shaders | In: the tables and a list of visible objects. Out: depth, surface data, lit image |
+| Solid objects to pixels | Surface data for each pixel, then light | Visibility buffer, clusters of triangles with streamed detail, mesh shaders | In: the tables and a list of visible objects. Out: depth, surface data, lit image |
 | Visible objects | Frustum test on the CPU | Tests on the GPU | In: a view. Out: a list to draw |
 | Textures in shaders | One group per material | One large table | One shader function that reads a texture of a material |
 | Shading models | Standard, then cloth, skin, hair, clear coat | Models that a game brings | A shader module with a fixed set of functions |
@@ -142,13 +142,13 @@ The borders above say where a technique can be replaced. Which one is used is de
 | Data that stays on the GPU, materials by number | Confirmed |
 | Temporal anti-aliasing on HDR, upscaling, motion of objects | Confirmed, and needed earlier than step 8 |
 | Physical light units, automatic exposure | Confirmed |
-| Clustered forward shading first, a visibility buffer later | **Open.** Both are compared before the frame graph |
-| Stable cascades for the sun | **Open.** Kept cascades and virtual pages are compared |
+| Solid objects are lit once for each pixel (deferred) | Built, and proposed in [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
+| Stable cascades for the sun, kept between frames | Built, and proposed in ADR-0006. Comparing them with virtual pages is **open** |
 | Atlas and clusters for other lights | Confirmed as a base. **Open** as the way to 1,000 lights with shadows |
-| Ambient occlusion | **Open.** The present method is to be replaced |
+| Ambient occlusion | Decided by its [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ambient-occlusion.md). Motion is not measured yet |
 | Reflections in screen space | **Open** in their details |
-| Probes for indirect light | **Open.** First comes a study of casting rays on every platform |
-| Shading models | Incomplete: lost energy of rough surfaces and occlusion of specular light are missing |
+| Probes for indirect light | Built, and proposed in ADR-0006. Comparing them with caches of light on the screen is **open** |
+| Shading models | Incomplete: occlusion of specular light is missing. Rough surfaces keep their energy |
 | Area lights, physical atmosphere, refraction, HDR displays | **Open.** They belong to the design, and no source was studied yet |
 
 ## Render scene
@@ -254,24 +254,24 @@ trait RenderFeature {
 
 Only 4, 8 and 14 are always there. Everything else is a feature.
 
-### Why clustered forward shading
+### How solid and transparent objects are shaded
 
-Vibe shades solid and transparent objects in the same way: the view is cut into small blocks, each block has a list of the lights that reach it, and a pixel only looks at the lights of its block.
+Solid objects are drawn once to store their surface: normals, roughness, colour. The light is then computed for each pixel of the screen. Transparent objects compute it while they are drawn, with the same functions. The view will be cut into small blocks, each with a list of the lights that reach it, and both ways look only at the lights of their block.
 
 | Option | For | Against |
 |---|---|---|
-| **Clustered forward** with a small set of surface data (chosen) | One set of shaders for solid, transparent and special materials. Close to what exists. Little memory | Hidden pixels must be avoided with a depth pass. Very small triangles are expensive |
-| Deferred | Cost of light does not depend on the geometry | A second path is needed for transparent objects and special materials. More memory and bandwidth |
+| Forward with a depth pass (the first version) | One way for all objects. Little memory | Each triangle of a pixel is shaded again. In Sponza, the light takes 6.7 ms |
+| **Deferred** (in use, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md)) | Light does not depend on the geometry. In Sponza, it takes 3.1 ms. Ambient occlusion and reflections need the surface data in any case | More memory. A material that needs other surface data needs another way |
 | Visibility buffer | Best for extremely detailed geometry | Needs the most infrastructure. Skinning, cut-out leaves and special materials are harder |
 
-The render scene, with its tables of meshes, materials and textures, is also what a visibility buffer needs. It can be added later for solid objects, without changing materials or lights, and both can exist side by side. The `Deferred` and `Hybrid` settings, which have no effect today, are removed until there is something behind them.
+The render scene, with its tables of meshes, materials and textures, is also what a visibility buffer needs. It can replace the first pass later, without changing the light. The forward way stays as a setting, so that the two can be compared on other machines.
 
 ## Light
 
 - **Direct light.** Lights are in a table of any length, sorted into clusters. Units are physical: lux for the sun, lumen for lamps. Exposure adapts to the scene.
 - **Area lights.** Lamps have a size: rectangles, discs and tubes. Their highlights have the shape of the lamp, which a point cannot give, and their shadows get softer with the distance.
 - **Shadows.** The sun has stable cascades. All other shadow maps share one atlas, where a light gets space according to its size on the screen. Maps are drawn only when something in them changes.
-- **Indirect light.** It comes in layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
+- **Indirect light.** Today, a grid of light probes measures it with rays. The goal is layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
 - **Atmosphere.** The sky is computed from the sun and the air, so that it fits every time of day. It also lights the scene and colours what is far away. A sky picture stays possible.
 - **Ray tracing** is optional. In `wgpu` it is experimental and works on Vulkan only. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
 

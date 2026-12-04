@@ -1,6 +1,6 @@
 # Rendering: Current State
 
-**Last verified:** 2026-12-03
+**Last verified:** 2026-12-04
 
 This page is the source of truth for what the renderer does. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md).
 
@@ -28,40 +28,77 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Point lights | Up to 64 | `lighting::point_light_is_local_and_coloured` |
 | Spot lights | Up to 32 | `lighting::spot_light_*` |
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
+| Light on rough surfaces keeps its energy | Metals and plastics | `lighting::white_surface_…`, and the scenes `furnace-*` of the comparison below |
+| Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it | `indirect_light::*` |
 | Light from the sky | Built-in gradient only | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…` |
 | Sky background | Built-in gradient with adjustable brightness | `lighting::sky_intensity_changes_the_background` |
 | Fog | Linear, exponential, exponential squared, height falloff | `lighting::fog_hides_distant_objects` (height falloff is not tested) |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
-| Alpha cutoff | | `materials::alpha_cutoff_cuts_holes` |
+| Alpha cutoff | Its shadows have the same holes | `materials::alpha_cutoff_cuts_holes`, `shadows::holes_of_a_material_let_light_through` |
+| Double-sided surfaces | From the materials of models | `models::double_sided_…` |
 | Transparency | Sorted by object centre | `materials::transparent_material_…` |
-| Directional shadows | 1 to 4 cascades, one light. Edges stay still while the camera moves (unit test in `csm/cascade.rs`) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
+| Directional shadows | 1 to 4 cascades, one light. Maps are kept until something in them changes. Edges stay still while the camera moves (unit test in `csm/cascade.rs`) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…` |
 | Point and spot light shadows | 24 shared shadow maps | `shadows::point_light*`, `shadows::spot_lights_cast_shadows` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
-| SSAO | Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
+| SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*` |
 | Bloom | Fixed settings | `post_processing::bloom_…` |
 | Tone mapping | ACES, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral` (ACES only) |
 | Exposure | | Not tested |
 | FXAA | One quality level | `post_processing::fxaa_softens_edges` |
-| TAA | Still scenes | `post_processing::taa_softens_edges_and_settles` |
+| TAA | Before bloom and tone mapping. Follows the camera and each object | `temporal::*` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
 | Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
 | Every combination of features | | `pipeline::every_feature_combination_renders` |
 
 ## Compared with a path tracer
 
-`cargo run --release -p vibe-reference` draws the same scenes with the engine and with Blender Cycles. See the [readme of the tool](../../tools/reference/README.md). First results, 2026-12-03, on an Apple M5:
+`cargo run --release -p vibe-reference` draws the same scenes with the engine and with Blender Cycles. See the [readme of the tool](../../tools/reference/README.md). On an Apple M5, with the engine of 2026-12-03 and of 2026-12-04:
 
-| Scene | Brightness (100% is right) | Reading |
+| Scene | Brightness (100% is right) | Now | Mean difference | Now |
+|---|---|---|---|---|
+| White metal spheres in a white world | 73.7% | 99.9% | 26.3% | 0.3% |
+| White plastic spheres in a white world | 105.5% | 100.0% | 5.5% | 0.1% |
+| Gold spheres in the sun | 73.7% | 101.7% | 26.3% | 2.7% |
+| Plastic spheres in the sun | 100.4% | 100.6% | 2.2% | 0.7% |
+| Plastic spheres and a point light | 100.6% | 100.7% | 2.7% | 1.2% |
+| Ambient occlusion in a corner | | 102.5% | 9.0% | 2.6% |
+| Ambient occlusion behind thin things | | 100.2% | 3.6% | 2.0% |
+| Ambient occlusion of objects on a floor | | 102.0% | 3.8% | 2.1% |
+| Ambient occlusion in Sponza | | 103.9% | 8.6% | 5.6% |
+| The same at a place that was not used for choosing settings | | 104.7% | 9.6% | 6.0% |
+| Sponza, light from the sun only | 98.3% | 100.8% | 14.0% | 5.9% |
+| Sponza, sun and an evenly bright sky, now with indirect light | 1,544% | 106.7% | 1,444% | 16.3% |
+
+The last line is the weakest. Its light is measured by probes that are far apart, so small shadows of indirect light are missing.
+
+## Speed
+
+`cargo run --release -p vibe-benchmark` draws fixed scenes with a moving camera. See the [readme of the tool](../../tools/benchmark/README.md). On an Apple M5 at 1920×1080, with all effects:
+
+| Scene | 2026-12-03, without indirect light | 2026-12-04, with indirect light |
 |---|---|---|
-| White metal spheres in a white world | 74% | Rough metals lose light. At full roughness, 31% is left of what should come back |
-| White plastic spheres in a white world | 106% | A few percent too much light |
-| Gold spheres in the sun | 74% | The same loss |
-| Plastic spheres in the sun | 100% | Close. Edges of smooth spheres are a little too bright |
-| Plastic spheres and a point light | 101% | Close |
-| Sponza, light from the sun only | 98% | Close on the whole. Surfaces that the sun only grazes are too bright |
-| Sponza, sun and an evenly bright sky | 1544% | The light of the sky reaches places that cannot see it |
+| Sponza | 57 FPS (17.5 ms) | 91 FPS (11.0 ms) |
+| 2,500 objects | 23 FPS (44.2 ms) | 135 FPS (7.4 ms) |
+| 10,000 objects | 6 FPS (181 ms) | 117 FPS (8.5 ms) |
+| 64 lights | 22 FPS (45.4 ms) | 108 FPS (9.3 ms) |
+
+Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A pass that is measured alone takes about 0.2 ms longer than in a normal frame:
+
+| Pass | Time |
+|---|---|
+| Light on solid objects | 3.2 ms |
+| Surface data (depth, normals, colours) | 3.1 ms |
+| Transparent decals | 1.6 ms |
+| Ambient occlusion | 1.4 ms |
+| Temporal anti-aliasing | 1.2 ms |
+| Reflections | 0.8 ms |
+| Depth pyramid | 0.7 ms |
+| Bloom | 0.6 ms |
+| Tone mapping | 0.3 ms |
+
+While the camera moves, the shadow maps of the sun are drawn again from time to time. In Sponza, the pass then takes 4.2 ms on average when it is measured alone.
 
 ## Known problems
 
@@ -69,16 +106,16 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Wrong result**
 
-- TAA does not know how objects moved, so moving ones can leave a trail (#46).
-- Materials with an alpha cutoff cast solid shadows.
-- Rough metals are too dark, because light that is reflected more than once between facets is lost.
-- Light from the sky ignores walls and roofs.
+- Objects that move do not block or reflect indirect light.
+- The motion of transparent objects is not known to TAA.
+- Flicker and trails have no measurement against a reference. Only single cases are tested.
+- A scene that is too large for the grid of probes gets one that follows the camera, with a probe every 2.5 m.
 
 **Settings without effect**
 
-- `features.gpu_culling`. The culling, GPU scene and indirect drawing code is not connected to the renderer (#17).
-- `PipelineTemplate::Deferred` and `Hybrid`. The tests `pipeline::gpu_culling_…` and `pipeline::templates_…` only check that the image stays the same.
+- `features.gpu_culling`. Objects outside of the view are skipped on the CPU. The code for doing it on the GPU is not connected to the renderer (#17).
 - `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
+- `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `Tonemapping::AgX` uses ACES.
 - `shadow_resolution` and `shadow_bias` on directional lights.
 - `QualityPreset` and most of `RenderSettings` (#28).
@@ -87,14 +124,12 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 **Missing**
 
 - Cube map and HDR skies, as a background or for lighting (#40).
-- Double-sided surfaces of glTF materials (REQ-RND-012).
 - MSAA, volumetric light, depth of field, motion blur and automatic exposure.
 
 **Performance**
 
-There are no benchmarks. These are known to be slow:
-
-- Objects outside the view are drawn anyway (#24).
-- GPU buffers and bind groups are created again every frame (#21).
 - Every pixel is shaded by every light (#43).
+- Shadows of point and spot lights are drawn again in every frame.
+- Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
 - Resizing the window rebuilds all passes (#22).
+- Textures are not compressed. Sponza needs about 6.4 GB for them.

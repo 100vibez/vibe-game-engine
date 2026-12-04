@@ -1,13 +1,13 @@
 # PBR Pipeline
 
-Surfaces are shaded in `pbr_forward.wgsl` with the Cook-Torrance model and the metallic-roughness workflow that glTF uses.
+Surfaces are shaded by the functions in `pbr_forward.wgsl`, which `deferred.wgsl` uses as well, with the Cook-Torrance model and the metallic-roughness workflow that glTF uses.
 
 ## Shading model
 
 For each light, the shader adds a diffuse and a specular part:
 
-- **Diffuse:** Lambert, `albedo / π`. Metals have none.
-- **Specular:** GGX distribution, Smith geometry term with the Schlick-GGX approximation, and Schlick's Fresnel approximation.
+- **Diffuse:** Lambert, `albedo / π`, for the light that is not reflected. Metals have none.
+- **Specular:** GGX distribution, height-correlated Smith term, and Schlick's Fresnel approximation. Light that is reflected more than once between the facets of a rough surface is added, so that rough metals do not become too dark.
 - **Reflectance at normal incidence (F0):** 0.04 for non-metals and the base colour for metals.
 
 To this it adds light from the sky (see [Image-Based Lighting](ibl.md)), ambient light and the material's own emission, and then applies fog. The result is HDR; tone mapping converts it for the display.

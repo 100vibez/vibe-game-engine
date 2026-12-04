@@ -1,6 +1,6 @@
 # Rendering Overview
 
-Vibe draws scenes with a physically based forward renderer built on `wgpu`. A game chooses which effects to use through `RenderPipelineConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
+Vibe draws scenes with a physically based renderer built on `wgpu`. A game chooses which effects to use through `RenderPipelineConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
 
 This guide describes what the engine does today. For a list of every feature with the test that proves it, and for known gaps, see [`devlog/status/rendering.md`](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/status/rendering.md).
 
@@ -58,10 +58,11 @@ Every effect is off by default. Turn on what the game needs in `config.features`
 | `shadows` | Shadow maps for lights that cast shadows |
 | `contact_shadows` | Short shadows where objects touch. Needs `shadows` |
 | `ssao` | Darkens corners and crevices |
+| `indirect_light` | Light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light) |
 | `ssr` | Reflects objects that are visible on screen |
 | `bloom` | Glow around very bright areas |
 | `taa` | Temporal anti-aliasing |
-| `fxaa` | Fast anti-aliasing. Ignored when `taa` is on |
+| `fxaa` | Fast anti-aliasing. With `taa` as well, the game starts with `taa` and can switch while it runs |
 
 `gpu_culling` exists but has no effect yet.
 
@@ -83,7 +84,9 @@ Some effects have a quality tier (`Low`, `Medium`, `High` or `Ultra`) in `config
 | `tonemapping` | `Tonemapping::ACES` | Curve that converts HDR colours for the display |
 | `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
 
-`output.hdr`, `output.target_format`, `temporal` and the `Deferred` and `Hybrid` templates are accepted but have no effect yet.
+`output.hdr`, `output.target_format` and `temporal` are accepted but have no effect yet.
+
+`config.template` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `ForwardPlus` computes it while objects are drawn, and `Hybrid` does the same. The picture does not change.
 
 ## Changing settings while the game runs
 
@@ -105,20 +108,22 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 
 ## Order of passes
 
-1. Shadow maps: directional light cascades, then point and spot lights
-2. Depth. If SSAO or SSR is on, this pass also stores normals, roughness and reflectance
-3. Motion vectors, if TAA is on
-4. Depth pyramid, if SSR, SSAO or contact shadows need it
-5. SSAO
-6. Sky
-7. Opaque objects
-8. Transparent objects, from back to front
-9. SSR
-10. Bloom
-11. Tone mapping
-12. FXAA or TAA
+1. Shadow maps: the sun's, if something in them changed, then those of point and spot lights
+2. Indirect light, if it is on: rays are sent, and the probes that need it are updated
+3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `ForwardPlus`, only depth, and the surface if SSAO or SSR needs it
+4. Motion of the camera and of objects, if TAA is on
+5. Depth pyramid, if SSR, SSAO or contact shadows need it
+6. SSAO
+7. Sky
+8. Light on opaque objects
+9. Transparent objects, from back to front
+10. SSR
+11. TAA
+12. Bloom
+13. Tone mapping
+14. FXAA
 
-Passes 6 to 10 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
+Passes 7 to 12 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
 
 ## Further reading
 

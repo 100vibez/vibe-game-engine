@@ -1,0 +1,37 @@
+# Benchmark
+
+Draws fixed scenes with a moving camera and measures how fast the engine is. REQ-RND-015 says what it has to do.
+
+## Use
+
+```bash
+cargo run --release -p vibe-benchmark                    # all scenes
+cargo run --release -p vibe-benchmark -- sponza          # some scenes
+cargo run --release -p vibe-benchmark -- compare A B     # what changed between two reports
+```
+
+It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version: set `VIBE_SPONZA` to the path of the `.gltf` file.
+
+The report is `target/benchmark/<commit>.json`. It is replaced when the same commit is measured again. `A` and `B` are paths of two such files.
+
+| Scene | What it shows |
+|---|---|
+| `sponza` | Intel Sponza: a walk along the courtyard, into the arcade, and up |
+| `objects-2500`, `objects-10000` | A field of cubes and spheres, each with its own material. Most are out of view |
+| `lights-64` | 2,500 objects and 64 point lights |
+
+## How it measures
+
+- 1920×1080, with every effect on, including `indirect_light`.
+- 450 frames with a still camera come first, so that the probes of the indirect light have settled. They do not count.
+- Then 300 frames along a path that depends only on the number of the frame.
+- Each frame waits for the GPU, so that its time is known. In a game, the CPU and the GPU work side by side, so a game can be faster.
+- FPS is calculated from the time of all frames, and "slowest 1%" from the average of the slowest 1% of them.
+- After that, the passes of 20 more frames are measured one by one. Waiting after each of them makes their sum larger than the time of a frame.
+
+Run it twice and compare the two reports to see how much the numbers vary on a machine. Close other programs that use the GPU.
+
+## Not there yet
+
+- scenes for many different textures
+- the counters of REQ-RND-013, and a run in CI that checks them

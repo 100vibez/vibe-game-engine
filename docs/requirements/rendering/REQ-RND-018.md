@@ -5,7 +5,7 @@
 | ID | REQ-RND-018 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Measurements in issue #100 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -29,7 +29,16 @@ Every cascade draws every object of the scene in every frame (`ShadowPass` in `c
 
 ## Verification
 
-Rendering feature tests that compare pictures with and without kept maps, for criteria 2, 3, 4, 6 and 7. Criteria 1 and 5 with the counters of REQ-RND-013, or with a counter of the pass until they exist.
+Picture tests are in `crates/vibe-engine/tests/render_features/shadows.rs`.
+
+| Criterion | Test |
+|---|---|
+| 2 | `shadows_follow_objects_that_move_and_vanish`. That the other maps are not drawn is not tested |
+| 4 | `shadows_are_right_after_the_camera_has_moved` |
+| 6 | `shadows_are_right_after_the_camera_has_moved`, and REQ-RND-006 |
+| 1, 3, 5, 7 | By inspection of `pass/shadow_pass.rs`, until the counters of REQ-RND-013 exist |
+
+Measured in Sponza on an Apple M5: with a still camera, the pass is below 0.3 ms. It took 4.7 ms before.
 
 ## Notes
 

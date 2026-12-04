@@ -16,6 +16,24 @@ This is the split-sum approximation. The irradiance map stores the average incom
 
 Occlusion maps and SSAO dim this light. Shadow maps do not.
 
+## Indirect light
+
+By default, the sky lights every surface as if it stood in the open, also inside of buildings. Turn on `indirect_light` to change that:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut config = RenderPipelineConfig::default();
+config.features.indirect_light = true;
+```
+
+The engine then places a grid of probes in the scene. Each measures with rays how much light arrives at its place: from the sky, and from surfaces that lamps or the sun light. Closed rooms are dark without lamps, light comes in through windows, and a red wall colours the floor next to it.
+
+- When a lamp changes, most of the indirect light follows within a few frames, and the rest within a few seconds. When nothing changes, the probes rest and cost almost nothing.
+- Objects that move receive this light, but do not block or reflect it.
+- Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
+- `AmbientLight` is added on top. Set its intensity to 0 when rooms should be dark.
+
 ## The sky
 
 Add a `Skybox` to change how bright the sky looks:

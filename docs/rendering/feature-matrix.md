@@ -4,7 +4,7 @@ All features and techniques of a modern rendering engine that we know of, and ho
 
 The list was made from the public documentation of five engines and from published papers and talks, not from memory. The [sources](#sources) are at the end. It shows **what exists**. Which technique Vibe uses is decided by a study for each topic, as described in the [Renderer Design](design.md#how-a-technique-is-chosen).
 
-Last compared with the code: 2026-12-03.
+Last compared with the code: 2026-12-04.
 
 ## How to read it
 
@@ -39,10 +39,10 @@ What is drawn, and how it reaches the GPU.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Models from files | glTF, FBX, USD | B | ✅&nbsp;Yes | glTF, with its materials, textures and transparency mode. No FBX or USD |
-| Frustum culling | Per object on the CPU; per object or cluster on the GPU | U | ❌&nbsp;No | Everything is drawn. Step 3 |
+| Frustum culling | Per object on the CPU; per object or cluster on the GPU | U | ✅&nbsp;Yes | On the CPU, for the camera and each shadow map of the sun. Large meshes are split into parts |
 | Occlusion culling | Depth pyramid of the previous frame, then a second round for what became visible | U O B | ❌&nbsp;No | Step 9 |
-| Instancing | Equal objects in one draw; data of all objects in GPU tables | B | ❌&nbsp;No | One draw and one buffer per object. Step 3 |
-| GPU-driven drawing | Culling and draw commands in compute; triangle culling and merging (Doom Eternal) |  | ❌&nbsp;No | A first version is in the code and not connected. Step 9 |
+| Instancing | Equal objects in one draw; data of all objects in GPU tables | B | ✅&nbsp;Yes | Objects with the same mesh and material are drawn together, from one table on the GPU |
+| GPU-driven drawing | Culling and draw commands in compute; triangle culling and merging (Doom Eternal) |  | ❌&nbsp;No | The table of objects is on the GPU. A first version of the culling is in the code and not connected. Step 9 |
 | Levels of detail | Simplified meshes by size on screen; blended change | U B | ❌&nbsp;No | Step 9 |
 | Virtualised geometry | Clusters of triangles with continuous detail, and a visibility buffer (Nanite) | U B | ❌&nbsp;No | Open question of the study on geometry and shading |
 | Mesh shaders | Drawing clusters without a vertex pipeline | B | ❌&nbsp;No | In `wgpu`, shaders in WGSL work on Vulkan only. Optional later |
@@ -57,8 +57,8 @@ How passes work together, and what a game can change.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Forward shading | With a depth pass first | U G O B | ✅&nbsp;Yes | The only way today |
-| Deferred shading | Surface data in textures, light afterwards | U O B | ❌&nbsp;No | Not planned. The study on geometry and shading compares forward shading with a visibility buffer |
+| Forward shading | With a depth pass first | U G O B | ✅&nbsp;Yes | For transparent objects, and for all with `PipelineTemplate::ForwardPlus` |
+| Deferred shading | Surface data in textures, light afterwards | U O B | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) (proposed) |
 | Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Doom Eternal) | G O | ❌&nbsp;No | Every pixel tries every light. Step 7 |
 | Render graph | Passes declare what they read and write; memory is shared | U | 🟡&nbsp;Partly | Orders passes. Resources are found by name, and memory is not shared. Step 5 |
 | Custom passes and effects | Fixed points in the frame where a game adds its own | U H B | ❌&nbsp;No | Step 5 |
@@ -75,15 +75,15 @@ How surfaces react to light.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Metallic-roughness model | GGX with a height-correlated visibility term (Filament) | U H G O B | 🟡&nbsp;Partly | GGX with an approximated visibility term. Study on shading |
+| Metallic-roughness model | GGX with a height-correlated visibility term (Filament) | U H G O B | ✅&nbsp;Yes | Within 3% of a path tracer in the test scenes |
 | Unlit surfaces |  | U H | ❌&nbsp;No | An emissive material without other light comes close. Step 6 |
 | Normal, occlusion and emissive maps |  | H G | ✅&nbsp;Yes | With mipmaps |
-| Energy compensation | Gives back the light that rough surfaces lose (Turquin, Fdez-Agüera) |  | ❌&nbsp;No | Rough metals are too dark. Study on shading |
+| Energy compensation | Gives back the light that rough surfaces lose (Turquin, Fdez-Agüera) |  | ✅&nbsp;Yes | For lamps and for the sky, with the factor of Turquin |
 | Occlusion of reflections | Bent normals, horizon, GTSO | H G | ❌&nbsp;No | Studies on shading and on ambient occlusion |
 | Rough diffuse surfaces | Burley, Oren-Nayar with kept energy (EON) | G | ❌&nbsp;No | Lambert. Study on shading |
-| Cut-out surfaces | Alpha test; alpha to coverage; hashed alpha | G B | 🟡&nbsp;Partly | Alpha test. Their shadows have no holes |
+| Cut-out surfaces | Alpha test; alpha to coverage; hashed alpha | G B | 🟡&nbsp;Partly | Alpha test, with holes in the shadows. Edges are smooth only with TAA |
 | Blended transparency | Sorted; order-independent | U H G B | 🟡&nbsp;Partly | Sorted by centres |
-| Double-sided surfaces |  | U | 🟡&nbsp;Partly | Only blended ones. REQ-RND-012 |
+| Double-sided surfaces |  | U | ✅&nbsp;Yes | From the materials of models |
 | Clear coat | A second layer of reflections | U H B | ❌&nbsp;No | Step 6 |
 | Anisotropy | Brushed metal | H B | ❌&nbsp;No | Not planned yet |
 | Skin and subsurface scattering | Diffusion profiles; pre-integrated | U H G O | ❌&nbsp;No | Step 6 |
@@ -118,7 +118,7 @@ How surfaces react to light.
 | Filtered edges | PCF | H | ✅&nbsp;Yes |  |
 | Edges that soften with distance | PCSS; traced rays in the map | U H G B | ❌&nbsp;No | Study on the shadows of the sun |
 | Contact shadows | Short rays in the depth buffer | U H G B | ✅&nbsp;Yes | For the sun |
-| Maps that are kept | Still objects drawn once, moving ones on top; distant cascades in turns | U H | ❌&nbsp;No | REQ-RND-018, after its study |
+| Maps that are kept | Still objects drawn once, moving ones on top; distant cascades in turns | U H | 🟡&nbsp;Partly | For the sun, with moving objects on top. Not for point and spot lights |
 | Virtual shadow maps | Pages that exist where a pixel needs them | U | ❌&nbsp;No | Candidate in the study on the shadows of the sun |
 | Shadows of area lights |  | U H G | ❌&nbsp;No | Step 7, with area lights. Study |
 | Small shadows from normal and occlusion maps | Micro shadows | H | ❌&nbsp;No | Not planned yet |
@@ -130,13 +130,13 @@ Light that does not come straight from a light source.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Light from the sky | Prefiltered cube map and a lookup table (split sum) | U H G O B | 🟡&nbsp;Partly | From the built-in gradient only. HDR pictures: step 6 |
-| Ambient occlusion | GTAO; visibility bitmask | U H G O B | 🟡&nbsp;Partly | An older method at half resolution. Study started |
+| Light from the sky | Prefiltered cube map and a lookup table (split sum) | U H G O B | 🟡&nbsp;Partly | From the built-in gradient only. Walls block it with `indirect_light`. HDR pictures: step 6 |
+| Ambient occlusion | GTAO; visibility bitmask | U H G O B | ✅&nbsp;Yes | Visibility bitmask with connected samples, at half resolution. 2 to 6% from a path tracer. See its [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ambient-occlusion.md) |
 | Indirect light in screen space | One bounce of what is visible | U H G | ❌&nbsp;No | Part of the study on ambient occlusion |
 | Baked light maps | Computed on the CPU or GPU, denoised | U H G B | ❌&nbsp;No | Not planned yet |
-| Light probes | Grids, adaptive volumes, updated by ray tracing (DDGI) | U H G O B | ❌&nbsp;No | Step 10 |
-| Dynamic global illumination | Caches of light on the screen and in the world; distance fields; voxels (Lumen, GI-1.0) | U H G B | ❌&nbsp;No | Open question of the study on casting rays |
-| Emissive surfaces as light |  | H G | ❌&nbsp;No | They glow, and light nothing. Follows from global illumination |
+| Light probes | Grids, adaptive volumes, updated by ray tracing (DDGI) | U H G O B | 🟡&nbsp;Partly | DDGI, with rays in compute shaders. One grid for the scene, and no volumes that are placed by hand |
+| Dynamic global illumination | Caches of light on the screen and in the world; distance fields; voxels (Lumen, GI-1.0) | U H G B | 🟡&nbsp;Partly | The light probes follow lamps that change. Objects that move are not part of the rays. Caches of light on the screen: open question of the study on casting rays |
+| Emissive surfaces as light |  | H G | 🟡&nbsp;Partly | With `indirect_light`. Small ones can be missed by the rays, and there is no test |
 
 ## Reflections
 
@@ -199,8 +199,8 @@ After the scene is lit.
 | FXAA |  | U H G | ✅&nbsp;Yes | One level |
 | SMAA |  | H O | ❌&nbsp;No | The setting gives FXAA |
 | MSAA |  | U H G O | ❌&nbsp;No | Not planned yet |
-| Temporal anti-aliasing | On HDR, before tone mapping, with the motion of every object | U H G O | 🟡&nbsp;Partly | After tone mapping, and only for the motion of the camera. Study |
-| Motion vectors of objects |  | H O | ❌&nbsp;No | Step 8, needed earlier |
+| Temporal anti-aliasing | On HDR, before tone mapping, with the motion of every object | U H G O | ✅&nbsp;Yes | Flicker in motion is not measured yet |
+| Motion vectors of objects |  | H O | 🟡&nbsp;Partly | Solid objects. Not transparent ones |
 | Temporal upscaling | TSR, FSR, DLSS, XeSS | U H G | ❌&nbsp;No | Step 8 |
 | Lower render resolution |  | U H G | ✅&nbsp;Yes | Simple scaling |
 | Resolution that follows the load |  | H | ❌&nbsp;No | Not planned yet |
@@ -230,9 +230,9 @@ After the scene is lit.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Debug views | Surface data, light parts, overdraw | U H | 🟡&nbsp;Partly | Depth, depth pyramid, overdraw, shadow maps and cascades |
-| Times per pass and counters |  |  | ❌&nbsp;No | Step 1 |
-| Benchmarks |  |  | ❌&nbsp;No | Step 1 |
-| Reference by path tracing | In the engine or outside | U H | 🟡&nbsp;Partly | A tool compares with Blender Cycles (`tools/reference`). Ambient occlusion alone and moving cameras are missing. REQ-RND-019 |
+| Times per pass and counters |  |  | 🟡&nbsp;Partly | The benchmark measures each pass. Nothing is shown while a game runs, and there are no counters. Step 1 |
+| Benchmarks |  |  | 🟡&nbsp;Partly | `tools/benchmark`: four scenes, a moving camera, reports that can be compared. Not in CI |
+| Reference by path tracing | In the engine or outside | U H | 🟡&nbsp;Partly | `tools/reference` compares twelve scenes with Blender Cycles, also by FLIP, and ambient occlusion alone. Moving cameras are missing. REQ-RND-019 |
 | Pictures without a window |  |  | ✅&nbsp;Yes | Used by the picture tests in CI |
 | Shaders reloaded while running |  |  | ❌&nbsp;No | Planned during all steps |
 

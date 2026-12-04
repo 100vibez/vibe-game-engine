@@ -20,11 +20,13 @@ config.output.exposure = 0.5;
 
 Screen-space ambient occlusion darkens corners and crevices, where less light from the surroundings arrives. It runs before objects are shaded and dims only indirect light, so directly lit surfaces stay bright.
 
-| Tier | Samples | Radius |
-|---|---|---|
-| `Low` | 8 | 0.3 |
-| `Medium` | 16 | 0.5 |
-| `High`, `Ultra` | 32 | 0.75 |
+| Tier | Directions | Samples in each | Radius |
+|---|---|---|---|
+| `Low` | 1 | 6 | 0.5 |
+| `Medium` | 1 | 12 | 0.5 |
+| `High`, `Ultra` | 2 | 12 | 0.5 |
+
+The method is based on GTAO and the visibility bitmask. In the test scenes, it differs by 2 to 6% from a path tracer.
 
 It is computed for a quarter of the pixels, smoothed, and brought to the full resolution. Each pixel takes the results of its own surface, so edges stay sharp.
 
@@ -66,9 +68,9 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | Method | Blurs edges in the finished image | Combines several slightly shifted frames |
 | Thin lines and small details | Can break up | Smooth |
 | Moving camera | No side effects | Follows the motion |
-| Moving objects | No side effects | Can leave a trail |
+| Moving objects | No side effects | Follows the motion. Edges are a little softer |
 
-TAA knows how the camera moved, but not how objects moved. If both are enabled, TAA is used.
+TAA does not know how transparent objects moved. If both are enabled, the game starts with TAA, and `RenderState::set_fxaa_enabled` switches to FXAA while it runs.
 
 ## Fog
 
