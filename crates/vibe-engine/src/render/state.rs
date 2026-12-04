@@ -462,7 +462,7 @@ impl RenderState {
             near: scene_data.camera.near,
             far: scene_data.camera.far,
         };
-        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+        if self.mixes_frames() {
             const TAA_SEQUENCE_LENGTH: u32 = 16;
             let jitter_px = get_jitter_offset(self.taa_frame_index, TAA_SEQUENCE_LENGTH);
             apply_jitter_to_projection(
@@ -560,7 +560,7 @@ impl RenderState {
         self.prev_view_proj = current_view_proj;
 
         // Increment TAA frame index for next frame's jitter pattern
-        if self.settings.anti_aliasing == AntiAliasingMode::TAA {
+        if self.mixes_frames() {
             // Halton sequence typically uses 8 or 16 samples
             const TAA_SEQUENCE_LENGTH: u32 = 16;
             self.taa_frame_index = (self.taa_frame_index + 1) % TAA_SEQUENCE_LENGTH;
@@ -693,6 +693,12 @@ impl RenderState {
 
     // ===== Anti-Aliasing Convenience Methods =====
 
+    /// Whether frames are drawn with their samples at other places, and mixed. The passes
+    /// for that exist only if the configuration asks for them.
+    fn mixes_frames(&self) -> bool {
+        self.is_taa_enabled() && self.pipeline_config.features.taa
+    }
+
     /// Returns true if TAA is enabled.
     pub fn is_taa_enabled(&self) -> bool {
         matches!(self.settings.anti_aliasing, AntiAliasingMode::TAA)
@@ -703,7 +709,7 @@ impl RenderState {
         matches!(self.settings.anti_aliasing, AntiAliasingMode::FXAA)
     }
 
-    /// Enables or disables TAA.
+    /// Enables or disables TAA. Has an effect only if `features.taa` is on in the configuration.
     ///
     /// When TAA is enabled, FXAA is automatically disabled.
     /// When TAA is disabled, falls back to Off (use `set_fxaa_enabled` to enable FXAA).
@@ -716,7 +722,8 @@ impl RenderState {
         self.settings.anti_aliasing = new_mode;
     }
 
-    /// Enables or disables FXAA.
+    /// Enables or disables FXAA. Has an effect only if `features.fxaa` is on in the
+    /// configuration.
     ///
     /// When FXAA is enabled, TAA is automatically disabled.
     /// When FXAA is disabled, falls back to Off.

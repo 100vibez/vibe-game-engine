@@ -108,7 +108,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
             let place = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last);
-            let color = to_ycocg(squeeze(textureLoad(current, place, 0).rgb));
+            // One pixel that is too bright for the picture must not spoil its history.
+            let light = min(textureLoad(current, place, 0).rgb, vec3<f32>(65504.0));
+            let color = to_ycocg(squeeze(light));
             mean += color;
             squares += color * color;
             let away = vec2<f32>(f32(x), f32(y)) + params.sample_place;

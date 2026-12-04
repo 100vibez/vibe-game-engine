@@ -118,8 +118,8 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 6. SSAO
 7. Sky
 8. Light on opaque objects
-9. Transparent objects, from back to front
-10. SSR
+9. SSR
+10. Transparent objects, from back to front
 11. TAA
 12. Automatic exposure: the brightness of the picture is measured
 13. Bloom

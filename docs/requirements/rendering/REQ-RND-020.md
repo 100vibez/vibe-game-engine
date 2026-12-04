@@ -36,7 +36,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs
 | 1 | `the_sky_does_not_light_a_closed_room` |
 | 2 | `an_open_place_gets_the_whole_sky` |
 | 3 | `light_bounces_and_takes_the_colour_of_what_it_touches` |
-| 4 | `indirect_light_follows_the_lamps` |
+| 4 | `indirect_light_follows_the_lamps`, and `a_panel_that_begins_to_glow_lights_the_scene` in `changes.rs` |
 | 5 | `vibe-reference -- sponza-full`. Measured on 2026-12-04: 106.7% of the reference |
 | 6 | `vibe-benchmark -- sponza`, pass `indirect_light`. Measured on an Apple M5: 0.2 ms, including the time for measuring the pass on its own |
 | 7 | By inspection: compute shaders and storage buffers only. The tests run in CI on a software driver |

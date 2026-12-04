@@ -1,5 +1,6 @@
 //! Keeps the renderer's table of objects equal to the entities of the world.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -46,6 +47,13 @@ fn surface_kind(material: &Material) -> SurfaceKind {
     }
 }
 
+/// How an entity was in the last frame.
+#[derive(Clone, Copy)]
+struct Former {
+    transform: Mat4,
+    moving: bool,
+}
+
 /// A mesh with one material, as part of an entity.
 struct Piece<'a> {
     mesh: GpuMesh,
@@ -88,10 +96,16 @@ impl RenderState {
     }
 
     fn replace_objects(&mut self, entities: &[RenderableEntity]) {
+        let former = self.former_entities();
         let mut new = NewTable::default();
         let mut known = Vec::with_capacity(entities.len());
         for entity in entities {
             let mut rows = Vec::new();
+            let before = former.get(&entity.entity).copied().unwrap_or(Former {
+                transform: entity.transform,
+                moving: false,
+            });
+            let places = (before, entity.transform);
             match (&entity.material, entity.mesh.as_ref()) {
                 (Some(material), source) => {
                     if let Some(mesh) = self.mesh_cache.get(&self.context.device, source) {
@@ -101,7 +115,7 @@ impl RenderState {
                             kind: surface_kind(material),
                             double_sided: false,
                         };
-                        rows.push(self.add_piece(&mut new, entity.transform, piece));
+                        rows.push(self.add_piece(&mut new, places, piece));
                     }
                 }
                 (None, MeshSource::Asset(path)) => {
@@ -112,7 +126,7 @@ impl RenderState {
                             kind: part.kind,
                             double_sided: part.double_sided,
                         };
-                        rows.push(self.add_piece(&mut new, entity.transform, piece));
+                        rows.push(self.add_piece(&mut new, places, piece));
                     }
                 }
                 (None, MeshSource::Primitive(_)) => {}
@@ -130,16 +144,35 @@ impl RenderState {
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
     }
 
+    /// Where the known entities were, and whether they moved lately.
+    fn former_entities(&self) -> HashMap<Entity, Former> {
+        let table = self.objects.read().expect("object table lock poisoned");
+        let moves = |known: &KnownEntity| {
+            let mut objects = known.rows.iter().flat_map(|(_, objects)| objects.clone());
+            objects.any(|index| table.objects()[index].moving)
+        };
+        let former = self.known_entities.iter().map(|known| {
+            let former = Former {
+                transform: known.transform,
+                moving: moves(known),
+            };
+            (known.entity, former)
+        });
+        former.collect()
+    }
+
     /// Adds a row and its objects, and returns where they are.
     fn add_piece(
         &mut self,
         new: &mut NewTable,
-        transform: Mat4,
+        (before, transform): (Former, Mat4),
         piece: Piece<'_>,
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
-        new.rows
-            .push(ModelUniformPbr::from_material(transform, piece.material));
+        let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
+        values.move_to(transform);
+        new.rows.push(values);
+        let moving = before.moving || before.transform != transform;
         let material = self.get_or_create_material_bind_group(piece.material);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
@@ -162,7 +195,7 @@ impl RenderState {
             row,
             local: chunk.bounds,
             bounds: chunk.bounds.transformed(&transform),
-            moving: false,
+            moving,
         }));
         (row, first..new.objects.len())
     }

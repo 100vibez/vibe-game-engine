@@ -100,15 +100,18 @@ fn extreme_highlights_do_not_spoil_the_picture() {
     let light = vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE);
     scene.sun(light.with_intensity(1000.0));
     scene.sphere(Vec3::ZERO, 2.0, mirror(Vec3::ONE));
-    let mut config = RenderPipelineConfig::default();
-    config.features.bloom = true;
-    let shot = require_gpu!(scene.shoot("extreme", &config, 4));
-    let highlight = shot.luma(Vec3::new(0.0, 0.0, 1.0));
-    assert!(highlight > 0.9, "the highlight is {highlight}");
-    let dark = (0..WIDTH * HEIGHT)
-        .filter(|i| shot.color_at(i % WIDTH, i / WIDTH) == Vec3::ZERO)
-        .count();
-    assert_eq!(dark, 0, "{dark} pixels are black");
+    for taa in [false, true] {
+        let mut config = RenderPipelineConfig::default();
+        config.features.bloom = true;
+        config.features.taa = taa;
+        let shot = require_gpu!(scene.shoot(&format!("extreme_{taa}"), &config, 4));
+        let highlight = shot.luma(Vec3::new(0.0, 0.0, 1.0));
+        assert!(highlight > 0.9, "the highlight is {highlight}");
+        let dark = (0..WIDTH * HEIGHT)
+            .filter(|i| shot.color_at(i % WIDTH, i / WIDTH) == Vec3::ZERO)
+            .count();
+        assert_eq!(dark, 0, "{dark} pixels are black");
+    }
 }
 
 #[test]

@@ -102,11 +102,14 @@ impl CsmConfig {
         }
     }
 
-    /// Distance from the camera that each cascade reaches.
+    /// Distance from the camera that each cascade reaches. Without a distance, there are none.
     #[must_use]
     pub fn reaches(&self) -> Vec<f32> {
         let count = self.cascade_count.min(MAX_CASCADES as u32);
         let end = self.shadow_distance;
+        if end.is_nan() || end <= 0.0 {
+            return Vec::new();
+        }
         let start = SPLIT_START.min(end);
         (1..=count)
             .map(|i| {
@@ -224,5 +227,16 @@ mod tests {
         assert!(cascade.sees(Vec3::new(0.0, 50.0, 0.0), 1.0));
         assert!(cascade.sees(Vec3::new(10.5, 0.0, 0.0), 1.0));
         assert!(!cascade.sees(Vec3::new(11.5, 0.0, 0.0), 1.0));
+    }
+
+    #[test]
+    fn no_distance_means_no_cascades() {
+        for shadow_distance in [0.0, -1.0, f32::NAN] {
+            let config = CsmConfig {
+                shadow_distance,
+                ..Default::default()
+            };
+            assert!(config.reaches().is_empty(), "{shadow_distance}");
+        }
     }
 }

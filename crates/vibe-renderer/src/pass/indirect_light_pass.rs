@@ -58,7 +58,7 @@ impl State {
         table: &ObjectTable,
         resources: &PassResources,
     ) -> bool {
-        self.outdated |= !table.still_changes().is_empty();
+        self.outdated |= !table.still_changes().is_empty() || table.surfaces_changed();
         let mut ready = None;
         if let Some(coming) = self.coming.take_if(|coming| coming.is_finished()) {
             match coming.join() {

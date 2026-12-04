@@ -9,6 +9,7 @@
 
 mod ambient_occlusion;
 mod camera_and_meshes;
+mod changes;
 mod common;
 mod debug_views;
 mod exposure;

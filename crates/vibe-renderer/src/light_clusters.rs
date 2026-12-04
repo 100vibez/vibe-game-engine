@@ -245,6 +245,22 @@ mod tests {
     }
 
     #[test]
+    fn a_lamp_without_a_limit_reaches_everything() {
+        let lamp = PointLight::new(Vec3::ONE, f32::INFINITY);
+        let lamps = [LampUniform::from_point(&lamp, Vec3::ZERO)];
+        let view = Mat4::look_at_rh(Vec3::Z * 5.0, Vec3::ZERO, Vec3::Y);
+        let projection = Mat4::perspective_rh(1.2, 1.6, 0.1, 500.0);
+        let clusters = LightClusters::new(&lamps, &view, &projection, 0.1);
+        for place in [Vec3::ZERO, Vec3::new(1.0, 1.0, -50.0), Vec3::Z * 4.5] {
+            assert_eq!(
+                lamps_at(&clusters, &view, &projection, place),
+                [0],
+                "{place}"
+            );
+        }
+    }
+
+    #[test]
     fn a_scene_without_lamps_has_empty_lists() {
         let clusters = LightClusters::new(&[], &Mat4::IDENTITY, &Mat4::IDENTITY, 0.1);
         let counts = clusters.lists.iter().skip(1).step_by(2);

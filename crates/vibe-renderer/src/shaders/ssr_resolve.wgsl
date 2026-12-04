@@ -184,5 +184,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let sky = sky_color * brdf;
     let added = sky * min(scene.a / max(dot(sky, brightness), 1e-5), 1.0);
     let change = (hit_color * brdf - added) * ssr_confidence;
-    return vec4<f32>(max(scene_color_sample + change, vec3<f32>(0.0)), 1.0);
+    // Not more than the HDR picture can hold.
+    return vec4<f32>(clamp(scene_color_sample + change, vec3<f32>(0.0), vec3<f32>(65504.0)), 1.0);
 }

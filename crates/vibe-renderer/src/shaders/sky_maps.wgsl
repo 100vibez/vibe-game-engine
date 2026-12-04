@@ -83,7 +83,8 @@ fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
         let uv = vec2<f32>(turn / (2.0 * PI) + 0.5, acos(direction.y) / PI);
         light = textureSampleLevel(picture, map_sampler, uv, 0.0).rgb;
     }
-    return vec4<f32>(light * params.intensity, 1.0);
+    // Not more than the maps can hold.
+    return vec4<f32>(min(light * params.intensity, vec3<f32>(65504.0)), 1.0);
 }
 
 /// A level of the sky with half the size of the one that is bound.

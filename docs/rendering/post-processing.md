@@ -41,7 +41,7 @@ Screen-space reflections show other objects in smooth surfaces. Where a reflecte
 | `High` | 96 | Full | 0.6 |
 | `Ultra` | 128 | Full | 0.7 |
 
-Only objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
+Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
 
 ## Bloom
 

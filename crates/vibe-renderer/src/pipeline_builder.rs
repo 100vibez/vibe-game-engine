@@ -411,6 +411,7 @@ fn build_forward_plus_pipeline(
                     if node_guard.is_none() {
                         *node_guard = Some(MotionVectorsPass::new(
                             ctx.device,
+                            ctx.queue,
                             scaled_width,
                             scaled_height,
                         ));
@@ -568,27 +569,7 @@ fn build_forward_plus_pipeline(
         ),
     );
 
-    let transparent_node = Arc::new(Mutex::new(None::<TransparentPass>));
-    let transparent_pass = RenderPassBuilder::new("transparent")
-        .add_color_attachment(hdr, None)
-        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
-        .read(depth)
-        .write(hdr)
-        .read_buffer(order_transparent)
-        .write_buffer(order_post)
-        .build();
-    graph.add_render_pass(
-        transparent_pass,
-        make_node_callback(
-            "transparent",
-            Arc::clone(&frame_resources),
-            pipeline_resources.clone(),
-            transparent_node,
-            move |ctx| TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
-        ),
-    );
-
-    let mut post_order = order_post;
+    let mut post_order = order_transparent;
     if config.features.ssr {
         let mut ssr_settings = match config.quality.ssr {
             QualityTier::Low => SsrSettings::low(),
@@ -621,6 +602,29 @@ fn build_forward_plus_pipeline(
         );
         post_order = ssr_order;
     }
+
+    // After the reflections, which only know the solid objects.
+    let transparent_node = Arc::new(Mutex::new(None::<TransparentPass>));
+    let transparent_pass = RenderPassBuilder::new("transparent")
+        .add_color_attachment(hdr, None)
+        .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
+        .read(depth)
+        .write(hdr)
+        .read_buffer(post_order)
+        .write_buffer(order_post)
+        .build();
+    graph.add_render_pass(
+        transparent_pass,
+        make_node_callback(
+            "transparent",
+            Arc::clone(&frame_resources),
+            pipeline_resources.clone(),
+            transparent_node,
+            move |ctx| TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+        ),
+    );
+
+    post_order = order_post;
 
     if let Some(motion) = motion_vectors.filter(|_| config.features.taa) {
         let order = graph.create_buffer("order_taa", BufferDesc::uniform(4));

@@ -240,5 +240,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
     let light = t.emissive + albedo * (direct / PI + bounced.first);
-    rays[slot] = vec4<f32>(light, hit.distance);
+    // Not more than the probes can store.
+    rays[slot] = vec4<f32>(min(light, vec3<f32>(65504.0)), hit.distance);
 }

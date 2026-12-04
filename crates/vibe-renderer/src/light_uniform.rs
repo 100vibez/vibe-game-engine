@@ -6,6 +6,9 @@ use glam::Vec3;
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 use crate::light_clusters::ClusterUniform;
 
+/// Range of a lamp without a limit. With larger numbers, distances cannot be calculated.
+const MAX_RANGE: f32 = 1e6;
+
 /// Most directional lights in a scene.
 pub const MAX_DIRECTIONAL_LIGHTS: usize = 4;
 
@@ -57,7 +60,7 @@ impl LampUniform {
     #[must_use]
     pub fn from_point(light: &PointLight, position: Vec3) -> Self {
         Self {
-            position: position.extend(light.range).to_array(),
+            position: position.extend(light.range.min(MAX_RANGE)).to_array(),
             direction: [0.0, -1.0, 0.0, 0.0],
             color: (light.color * light.intensity).extend(0.0).to_array(),
             // No angle has such a cosine, so all are inside.
@@ -70,7 +73,7 @@ impl LampUniform {
     pub fn from_spot(light: &SpotLight, position: Vec3) -> Self {
         let (inner, outer) = (light.inner_angle.cos(), light.outer_angle.cos());
         Self {
-            position: position.extend(light.range).to_array(),
+            position: position.extend(light.range.min(MAX_RANGE)).to_array(),
             direction: light.direction.normalize_or_zero().extend(0.0).to_array(),
             color: (light.color * light.intensity).extend(0.0).to_array(),
             cone: [inner, outer, 0.0, 0.0],
@@ -82,7 +85,8 @@ impl LampUniform {
     pub fn bounds(&self) -> (Vec3, f32) {
         let [x, y, z, range] = self.position;
         let (place, direction) = (Vec3::new(x, y, z), Vec3::from_slice(&self.direction[..3]));
-        let outer = self.cone[1];
+        // The wider of the two, in case they are the wrong way round.
+        let outer = self.cone[0].min(self.cone[1]);
         if outer <= 0.0 {
             (place, range)
         } else if outer < std::f32::consts::FRAC_1_SQRT_2 {
@@ -209,5 +213,14 @@ mod tests {
             }
             assert!(middle.distance(place) <= radius + 1e-3, "{angle}: the tip");
         }
+    }
+
+    #[test]
+    fn the_ball_contains_an_inner_cone_that_is_wider_than_the_outer() {
+        let light = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 10.0, 0.5);
+        let light = light.with_inner_angle(1.0).with_outer_angle(0.3);
+        let (middle, radius) = LampUniform::from_spot(&light, Vec3::ZERO).bounds();
+        let edge = Vec3::new(1.0_f32.sin(), -1.0_f32.cos(), 0.0) * 10.0;
+        assert!(middle.distance(edge) <= radius + 1e-3);
     }
 }

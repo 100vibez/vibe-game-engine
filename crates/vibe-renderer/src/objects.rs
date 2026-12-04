@@ -91,7 +91,8 @@ pub struct DrawObject {
     pub local: Bounds,
     /// Place in the world.
     pub bounds: Bounds,
-    /// Whether it moved in the last frames. Set by the table.
+    /// Whether it moved in the last frames. Kept by the table, and carried over by whoever
+    /// replaces its contents.
     pub moving: bool,
 }
 
@@ -186,6 +187,8 @@ pub struct ObjectTable {
     changes: Vec<Bounds>,
     /// Places where the still objects changed in this frame.
     still_changes: Vec<Bounds>,
+    /// Whether a still object has another colour or glow in this frame.
+    surfaces_changed: bool,
     /// Rows that moved in the last frame, whose former transform is not up to date.
     moved: Vec<u32>,
     /// Objects that moved lately, and the frame in which they did so last.
@@ -213,6 +216,7 @@ impl ObjectTable {
             bind_group,
             changes: Vec::new(),
             still_changes: Vec::new(),
+            surfaces_changed: false,
             moved: Vec::new(),
             moving: HashMap::new(),
             frame: 0,
@@ -221,6 +225,10 @@ impl ObjectTable {
 
     /// Replaces all objects. Needed when objects appear or disappear, or when a mesh
     /// or material changes.
+    ///
+    /// Objects that were there before bring their `moving` with them, and their rows the
+    /// former transform as `previous_model`. Otherwise they would jump from the moving
+    /// objects to the still ones, where nobody has drawn them.
     pub fn replace(
         &mut self,
         device: &Device,
@@ -228,12 +236,20 @@ impl ObjectTable {
         objects: Vec<DrawObject>,
         traced: Vec<TraceObject>,
     ) {
+        self.surfaces_changed = surfaces_differ(&self.traced, &traced);
         self.traced = traced;
         self.frame = self.frame.wrapping_add(1);
-        self.changes = changed_places(&self.objects, &objects);
-        self.still_changes.clone_from(&self.changes);
-        self.moved.clear();
-        self.moving.clear();
+        let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
+        self.changes = places.iter().map(|(place, _)| *place).collect();
+        let still = places.iter().filter(|(_, moving)| !moving);
+        self.still_changes = still.map(|(place, _)| *place).collect();
+        self.moved = (0..)
+            .zip(&rows)
+            .filter(|(_, row)| row.previous_model != row.model)
+            .map(|(index, _)| index)
+            .collect();
+        let moving = objects.iter().enumerate().filter(|(_, o)| o.moving);
+        self.moving = moving.map(|(index, _)| (index, self.frame)).collect();
         let mut numbers = HashMap::new();
         self.batch_objects.clear();
         self.batches = (0..)
@@ -267,6 +283,7 @@ impl ObjectTable {
         self.frame = self.frame.wrapping_add(1);
         self.changes.clear();
         self.still_changes.clear();
+        self.surfaces_changed = false;
         let mut written: Vec<u32> = std::mem::take(&mut self.moved);
         for &row in &written {
             let row = &mut self.rows[row as usize];
@@ -519,6 +536,13 @@ impl ObjectTable {
         &self.still_changes
     }
 
+    /// Whether an object has another colour or glow in this frame, so that it reflects or
+    /// sends out other light.
+    #[must_use]
+    pub fn surfaces_changed(&self) -> bool {
+        self.surfaces_changed
+    }
+
     /// Places where something appeared, moved or disappeared in this frame.
     #[must_use]
     pub fn changes(&self) -> &[Bounds] {
@@ -526,17 +550,40 @@ impl ObjectTable {
     }
 }
 
-/// Where two sets of objects differ. Objects in the same order are compared with each
-/// other, which finds all changes, and more than needed when something is inserted.
-fn changed_places(before: &[DrawObject], after: &[DrawObject]) -> Vec<Bounds> {
-    let same =
-        |a: &DrawObject, b: &DrawObject| a.batch_key() == b.batch_key() && a.bounds == b.bounds;
-    let common = before.len().min(after.len());
-    let pairs = before.iter().zip(after).filter(|(a, b)| !same(a, b));
+/// Whether a surface reflects or sends out other light than before. Objects that appear
+/// or disappear are found by their place.
+fn surfaces_differ(before: &[TraceObject], after: &[TraceObject]) -> bool {
+    let mut pairs = before.iter().zip(after);
+    pairs.any(|(a, b)| a.albedo != b.albedo || a.emissive != b.emissive)
+}
+
+/// Where two sets of objects differ, and whether what is there moves. Objects in the same
+/// order are compared with each other, which finds all changes, and more than needed when
+/// something is inserted.
+fn changed_places(
+    before: (&[DrawObject], &[ModelUniformPbr]),
+    after: (&[DrawObject], &[ModelUniformPbr]),
+) -> Vec<(Bounds, bool)> {
+    // Where a masked object has holes depends on the values of its material.
+    let holes = |object: &DrawObject, rows: &[ModelUniformPbr]| {
+        let row = &rows[object.row as usize];
+        let alpha = (row.base_color[3], row.texture_params);
+        (object.kind == SurfaceKind::Masked).then_some(alpha)
+    };
+    let same = |a: &DrawObject, b: &DrawObject| {
+        a.batch_key() == b.batch_key()
+            && a.bounds == b.bounds
+            && a.moving == b.moving
+            && before.1[a.row as usize].model == after.1[b.row as usize].model
+            && holes(a, before.1) == holes(b, after.1)
+    };
+    let place = |object: &DrawObject| (object.bounds, object.moving);
+    let common = before.0.len().min(after.0.len());
+    let pairs = before.0.iter().zip(after.0).filter(|(a, b)| !same(a, b));
     pairs
-        .flat_map(|(a, b)| [a.bounds, b.bounds])
-        .chain(before[common..].iter().map(|object| object.bounds))
-        .chain(after[common..].iter().map(|object| object.bounds))
+        .flat_map(|(a, b)| [place(a), place(b)])
+        .chain(before.0[common..].iter().map(place))
+        .chain(after.0[common..].iter().map(place))
         .collect()
 }
 

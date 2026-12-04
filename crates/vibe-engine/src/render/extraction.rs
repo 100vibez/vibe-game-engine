@@ -290,6 +290,9 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
         .collect();
     let frame = cache.frame;
     cache.entities.retain(|_, known| known.frame == frame);
+    // Changes from now on are newer than what was read. Systems do this on their own, and a
+    // world without any would stand still.
+    world.increment_change_tick();
     world.insert_resource(cache);
     entities
 }

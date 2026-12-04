@@ -211,10 +211,8 @@ impl TransparentPass {
                 dst_factor: BlendFactor::OneMinusSrcAlpha,
                 operation: BlendOperation::Add,
             },
-            // The alpha of the scene is the brightness of its mirrored surroundings. What
-            // covers the scene covers them as well.
             alpha: BlendComponent {
-                src_factor: BlendFactor::Zero,
+                src_factor: BlendFactor::One,
                 dst_factor: BlendFactor::OneMinusSrcAlpha,
                 operation: BlendOperation::Add,
             },

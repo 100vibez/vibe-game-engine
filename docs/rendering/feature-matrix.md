@@ -136,7 +136,7 @@ Light that does not come straight from a light source.
 | Baked light maps | Computed on the CPU or GPU, denoised | U H G B | ❌&nbsp;No | Not planned yet |
 | Light probes | Grids, adaptive volumes, updated by ray tracing (DDGI) | U H G O B | 🟡&nbsp;Partly | DDGI, with rays in compute shaders. One grid for the scene, and no volumes that are placed by hand |
 | Dynamic global illumination | Caches of light on the screen and in the world; distance fields; voxels (Lumen, GI-1.0) | U H G B | 🟡&nbsp;Partly | The light probes follow lamps that change. Objects that move are not part of the rays. Caches of light on the screen: open question of the study on casting rays |
-| Emissive surfaces as light |  | H G | 🟡&nbsp;Partly | With `indirect_light`. Small ones can be missed by the rays, and there is no test |
+| Emissive surfaces as light |  | H G | 🟡&nbsp;Partly | With `indirect_light`. Small ones can be missed by the rays |
 
 ## Reflections
 

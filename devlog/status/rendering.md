@@ -50,6 +50,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | TAA | Before bloom and tone mapping. Follows the camera and each object | `temporal::*` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
 | Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
+| Changes while the game runs | Materials, shadows that are switched off and on, objects that stop | `changes::*` |
 | Every combination of features | | `pipeline::every_feature_combination_renders` |
 
 ## Compared with a path tracer

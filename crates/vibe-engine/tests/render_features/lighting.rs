@@ -389,3 +389,23 @@ fn fog_hides_distant_objects() {
         );
     }
 }
+
+// REQ-RND-022
+#[test]
+fn the_brightest_sun_that_a_picture_can_have_does_not_spoil_the_light() {
+    let mut picture = image::Rgb32FImage::from_pixel(256, 128, image::Rgb([0.2; 3]));
+    picture.put_pixel(128, 32, image::Rgb([200_000.0; 3]));
+    let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sky_extreme.hdr");
+    picture.save(&path).expect("save the sky");
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 6.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(0.001));
+    let sky = Skybox::from_picture(path.to_string_lossy()).with_intensity(2.0);
+    scene.doc.spawn("Sky").component("Skybox", &sky).build();
+    let mut config = config();
+    config.features.indirect_light = true;
+    config.features.auto_exposure = true;
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    let light = renderer.render_hdr(8).expect("frames should render");
+    let broken = light.pixels().flat_map(|p| p.0).filter(|v| !v.is_finite());
+    assert_eq!(broken.count(), 0, "values that are no numbers");
+}

@@ -233,10 +233,11 @@ impl Node for ShadowPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+        let mut state = self.state.lock().expect("shadow maps lock poisoned");
         if !self.enabled {
+            state.kept = Default::default();
             return Ok(());
         }
-        let mut state = self.state.lock().expect("shadow maps lock poisoned");
         let config = resources.settings.shadows.csm;
         if config.cascade_resolution != state.config.cascade_resolution {
             state.maps = Maps::new(ctx.device, config.cascade_resolution);
@@ -259,6 +260,9 @@ impl Node for ShadowPass {
                 .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (eye, reach)))
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
+        } else {
+            // Nobody follows what changes in the maps now.
+            state.kept = Default::default();
         }
         ctx.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));

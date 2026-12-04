@@ -270,3 +270,27 @@ fn colours_stay_neutral() {
     let spread = color.max_element() - color.min_element();
     assert!(spread < 0.05, "grey light looks tinted: {color}");
 }
+
+#[test]
+fn ssr_does_not_shine_through_what_covers_the_mirror() {
+    let shoot = |ssr: bool| {
+        let mut scene = mirror_scene(Vec3::ONE);
+        let cover = Material {
+            base_color: Vec4::new(0.0, 0.0, 0.0, 0.98),
+            ..matte(0.0, 0.0, 0.0)
+        };
+        scene.cube(Vec3::Y * 0.05, Vec3::new(20.0, 0.02, 20.0), cover);
+        let on = config(FeatureToggles {
+            ssr,
+            ..Default::default()
+        });
+        Some(
+            scene
+                .shoot(&format!("ssr_covered_{ssr}"), &on, 1)?
+                .color(REFLECTION),
+        )
+    };
+    let without = require_gpu!(shoot(false));
+    let with = shoot(true).expect("there is a GPU");
+    assert!((with - without).length() < 0.05, "{without} became {with}");
+}

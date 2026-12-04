@@ -13,6 +13,9 @@ const CLUSTER_ROWS: u32 = 9u;
 const CLUSTER_SLICES: u32 = 24u;
 const MAX_CASCADES: u32 = 4u;
 
+// The brightest light that the HDR picture can hold.
+const MAX_LIGHT: f32 = 65504.0;
+
 // Minimum roughness to prevent divide-by-zero in specular calculations
 const MIN_ROUGHNESS: f32 = 0.04;
 // Light that a surface with a refractive index of 1.5 reflects straight back.
@@ -1077,7 +1080,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let foggy = apply_fog(light + surface.emissive, surface.position, eye);
     let without = apply_fog(light + surface.emissive - mirrored, surface.position, eye);
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
-    return foggy;
+    return min(foggy, vec3<f32>(MAX_LIGHT));
 }
 
 /// For solid objects. Alpha is the brightness of the mirrored surroundings.

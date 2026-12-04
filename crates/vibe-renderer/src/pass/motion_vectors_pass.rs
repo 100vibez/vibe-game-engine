@@ -26,8 +26,10 @@ use wgpu::{
 
 use crate::culling::Frustum;
 use crate::objects::{create_objects_layout, SurfaceKind};
+use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::settings::RenderSettings;
 use crate::shader;
+use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 use wgpu::util::DeviceExt;
 
@@ -126,10 +128,11 @@ impl MotionVectorsPass {
     /// # Arguments
     ///
     /// * `device` - The wgpu device
+    /// * `queue` - The wgpu queue
     /// * `width` - Render target width
     /// * `height` - Render target height
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32) -> Self {
+    pub fn new(device: &Device, queue: &Queue, width: u32, height: u32) -> Self {
         let mut pass = Self {
             enabled: true,
             pipeline: None,
@@ -137,7 +140,7 @@ impl MotionVectorsPass {
             uniform_buffer: None,
             motion_texture: None,
             motion_view: None,
-            object_motion: ObjectMotion::new(device),
+            object_motion: ObjectMotion::new(device, queue),
             width,
             height,
         };
@@ -333,14 +336,56 @@ impl MotionVectorsPass {
     }
 }
 
+fn create_motion_pipeline(
+    device: &Device,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    entry_point: &str,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Object Motion"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            buffers: &[Some(Vertex::desc())],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(entry_point),
+            targets: &[Some(MOTION_VECTORS_FORMAT.into())],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            // The same triangles are in the depth already. Rounding must not hide them.
+            bias: wgpu::DepthBiasState {
+                constant: -4,
+                ..Default::default()
+            },
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 /// Draws how far objects that move by themselves have moved on the screen.
 struct ObjectMotion {
-    pipeline: wgpu::RenderPipeline,
+    solid: wgpu::RenderPipeline,
+    masked: wgpu::RenderPipeline,
     views_layout: BindGroupLayout,
+    /// Textures for materials that have none.
+    untextured: BindGroup,
 }
 
 impl ObjectMotion {
-    fn new(device: &Device) -> Self {
+    fn new(device: &Device, queue: &Queue) -> Self {
         let views_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Object Motion Views"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -354,47 +399,33 @@ impl ObjectMotion {
                 count: None,
             }],
         });
+        let material_layout =
+            create_material_texture_bind_group_layout(device, "Object Motion Material Layout");
+        let textures = DefaultTextures::new(device, queue);
+        let untextured = create_material_texture_bind_group(
+            device,
+            &material_layout,
+            &textures.material_views(),
+            &textures.sampler,
+            "Object Motion Default Material",
+        );
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Object Motion"),
-            bind_group_layouts: &[Some(&views_layout), Some(&create_objects_layout(device))],
+            bind_group_layouts: &[
+                Some(&views_layout),
+                Some(&create_objects_layout(device)),
+                Some(&material_layout),
+            ],
             immediate_size: 0,
         });
         let source = include_str!("../shaders/object_motion.wgsl");
         let module = shader::create_shader_module(device, source, "Object Motion");
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Object Motion"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(MOTION_VECTORS_FORMAT.into())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                // The same triangles are in the depth already. Rounding must not hide them.
-                bias: wgpu::DepthBiasState {
-                    constant: -4,
-                    ..Default::default()
-                },
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = |entry_point| create_motion_pipeline(device, &layout, &module, entry_point);
         Self {
-            pipeline,
+            solid: pipeline("fs_main"),
+            masked: pipeline("fs_masked"),
             views_layout,
+            untextured,
         }
     }
 
@@ -454,7 +485,14 @@ impl ObjectMotion {
             multiview_mask: None,
         });
         pass.set_bind_group(0, &group, &[]);
-        table.draw(&mut pass, &list, 1, None, |_| &self.pipeline);
+        let material = Some((2, &self.untextured));
+        table.draw(&mut pass, &list, 1, material, |object| {
+            if object.kind == SurfaceKind::Masked {
+                &self.masked
+            } else {
+                &self.solid
+            }
+        });
         Ok(())
     }
 }

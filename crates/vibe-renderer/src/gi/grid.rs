@@ -48,13 +48,18 @@ impl ProbeGrid {
         let size = (max - min).max(Vec3::splat(0.1));
         let mut spacing = (size.element_product() / MAX_PROBES as f32).cbrt();
         // One more probe than cells, and one on each side outside of the scene.
-        let count_for = |spacing: f32| (size / spacing).ceil().as_ivec3() + IVec3::splat(3);
+        let count_for = |spacing: f32| {
+            // More cells than this are too many in any case, and would not fit into the number.
+            let cells = (size / spacing).ceil().min(Vec3::splat(MAX_PROBES as f32));
+            cells.as_ivec3() + IVec3::splat(3)
+        };
+        let fits = |count: IVec3| count.as_i64vec3().element_product() <= i64::from(MAX_PROBES);
         spacing = spacing.clamp(MIN_SPACING, MAX_SPACING);
-        while spacing < MAX_SPACING && count_for(spacing).element_product() > MAX_PROBES as i32 {
+        while spacing < MAX_SPACING && !fits(count_for(spacing)) {
             spacing = (spacing * 1.05).min(MAX_SPACING);
         }
         let count = count_for(spacing);
-        if count.element_product() <= MAX_PROBES as i32 {
+        if fits(count) {
             // The same space on both sides.
             let rest = (count - 1).as_vec3() * spacing - size;
             let first_cell = ((min - rest * 0.5) / spacing).round().as_ivec3();
@@ -211,5 +216,18 @@ mod tests {
     fn the_uniform_has_the_layout_of_the_shader() {
         assert_eq!(std::mem::size_of::<ProbeGridUniform>(), 112);
         assert_eq!(std::mem::offset_of!(ProbeGridUniform, rotation), 48);
+    }
+
+    #[test]
+    fn a_huge_scene_has_a_grid_that_follows_the_camera() {
+        for size in [
+            Vec3::new(10_000.0, 330.0, 10_000.0),
+            Vec3::splat(3_300.0),
+            Vec3::splat(1e9),
+        ] {
+            let grid = ProbeGrid::for_scene(-size * 0.5, size * 0.5, Vec3::ZERO);
+            assert!(grid.follows, "{size}: {grid:?}");
+            assert!(grid.count.element_product() <= MAX_PROBES as i32);
+        }
     }
 }

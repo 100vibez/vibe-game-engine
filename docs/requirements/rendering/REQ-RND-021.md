@@ -36,6 +36,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 2 | `taa_softens_edges_and_settles` |
 | 3 | `taa_smooths_objects_that_move_and_leaves_no_trail` |
 | 4 | `taa_smooths_while_the_camera_moves` |
+| 3, for holes | `what_is_seen_through_a_moving_hole_does_not_smear` in `changes.rs` |
 | 5, 6 | By inspection of `pass/temporal_pass.rs` and of the order of the passes |
 
 ## Notes
