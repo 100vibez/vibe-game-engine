@@ -130,7 +130,8 @@ A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-ch
 - [ ] Shadows of the sun. Built before its study, see ADR-0006
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
 - [x] Compressed textures. [Done](../research/study-texture-compression.md), except for the measurement on a GPU with 8 GB (REQ-RND-025)
-- [ ] Casting rays on every platform (a first version is in use, see ADR-0006), then indirect light, reflections and many lights
+- [ ] Casting rays, indirect light and denoising. [Study done](../research/study-rays-and-indirect-light.md) on an Apple M5, limits proposed in REQ-RND-027 and REQ-RND-028
+- [ ] Reflections and many lights, with the same rays
 
 ## During all steps
 
