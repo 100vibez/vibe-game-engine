@@ -4,7 +4,7 @@ Measured on 2026-12-04 for issue #161. Nothing was repaired or tuned. The machin
 
 ## Answers
 
-1. **Deferred or forward?** Deferred is faster in all four scenes that could be measured, by 2.3% to 3.0%: `objects-2500` +2.3%, `objects-10000` +3.0%, `lights-64` +2.4%, `lights-1024` +2.3% (medians of three runs). Sponza could not be measured.
+1. **Deferred or forward?** Deferred is a little faster or equal in the four scenes that could be measured: +1.9% in `objects-2500`, +2.3% in `objects-10000`, +0.5% in `lights-64` and +2.0% in `lights-1024` (medians of nine runs). The runs differ from each other by more than that, so only this is sure: deferred is not slower by 5%. Sponza could not be measured.
 2. **Does deferred stay the default by the rule?** The rule cannot be applied completely. Its second part holds: deferred is not slower in any other scene. Its first part needs Sponza, which does not run on this card (issue #163).
 3. **The three slowest passes in Sponza?** Not measured, because Sponza does not run. In the other scenes the slowest are `ssr`, `shadows` and `hiz_generate`, each about 1 ms; `opaque` joins them in the scenes with lights and with forward lighting.
 4. **Is the picture as right as on the M5?** Yes, in the eight scenes without Sponza: no number is more than 0.5 percentage points away from the M5. The four scenes with Sponza could not be drawn.
@@ -55,6 +55,28 @@ Vulkan, 1920×1080. Median of three runs, with the lowest and the highest in bra
 - The field `gpu` of every report is `NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08`.
 - During the six runs (`gpu-log-vulkan.csv`): clock up to 1980 MHz, 51 to 68 °C, load up to 75%, memory up to 1465 MiB.
 - The load of the GPU stayed below 100%. A guess: the CPU or the wait after each frame limits these scenes, and not the card.
+
+### The measurement was repeated
+
+The same four scenes were measured two more times on the same day (issue #166), about 80 minutes after the machine was started again, with kernel 7.2.15-4. The engine is the same: the commit `d7100d1` in the names of these reports adds only this folder to `68e11d2`. The table above is the first set.
+
+FPS, median of three runs, with the lowest and the highest in brackets:
+
+| Scene | First: deferred | forward | | Second: deferred | forward | | Third: deferred | forward | | All nine runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `objects-2500` | 204 (203–205) | 200 (198–200) | +2.3% | 216 (169–217) | 208 (157–212) | +3.6% | 208 (203–211) | 208 (201–212) | +0.2% | +1.9% |
+| `objects-10000` | 162 (160–165) | 157 (156–158) | +3.0% | 179 (128–180) | 172 (115–172) | +4.3% | 175 (162–178) | 167 (161–168) | +4.7% | +2.3% |
+| `lights-64` | 188 (186–189) | 184 (183–185) | +2.4% | 197 (155–203) | 195 (150–196) | +1.0% | 197 (194–198) | 195 (193–195) | +1.3% | +0.5% |
+| `lights-1024` | 174 (173–174) | 170 (169–170) | +2.3% | 187 (142–190) | 182 (135–184) | +3.1% | 184 (182–188) | 178 (178–178) | +3.4% | +2.0% |
+
+- The later sets are up to 11% faster than the first one. The cause is not known. Between them the machine was started again, with another kernel, after more than three weeks without a restart.
+- The third run of the second set is 22% to 33% slower than its other two runs, in every scene and with both kinds of lighting. Something else used the machine for about 45 s; what it was is not known. It is not left out.
+- Within a set, runs of the same kind differ by up to 10% without that run, and by up to 33% with it. The lead of deferred, 0.2% to 4.7% in a set, is smaller than that.
+- In 33 of the 36 pairs of runs next to each other, deferred is at least as fast as forward. The three others are in the third set: twice in `objects-2500`, once in `lights-64`.
+- No virtual machine was running during the second and third set. For the first set this was not checked.
+- `gpu-log-vulkan-repeat-1.csv` and `-2.csv`: up to 68 °C, load up to 84%, memory up to 1377 MiB.
+
+The reports are in `benchmark-repeat-1/` and `benchmark-repeat-2/`.
 
 ## Passes of Sponza
 
