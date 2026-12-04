@@ -1,0 +1,214 @@
+//! The textures of materials on the GPU.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use glam::Vec3;
+use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
+
+use super::TextureSettings;
+
+/// A texture is known by its file or name, and by what it is used for. One image can hold
+/// roughness and occlusion, for example, and becomes a texture for each.
+type Key = (String, TextureContent);
+
+/// All textures of materials that are loaded.
+pub(super) struct Textures {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    importer: Arc<TextureImporter>,
+    loaded: HashMap<Key, (wgpu::Texture, wgpu::TextureView)>,
+    /// Files that could not be loaded. They are reported once, and not tried again.
+    failed: HashSet<Key>,
+    /// Average colour of each colour texture.
+    average_colors: HashMap<String, Vec3>,
+    /// Memory that the textures need.
+    bytes: usize,
+    /// Time that loading has taken.
+    time: Duration,
+}
+
+impl Textures {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, settings: &TextureSettings) -> Self {
+        Self {
+            device: device.clone(),
+            queue: queue.clone(),
+            importer: Arc::new(settings.importer(device, queue)),
+            loaded: HashMap::new(),
+            failed: HashSet::new(),
+            average_colors: HashMap::new(),
+            bytes: 0,
+            time: Duration::ZERO,
+        }
+    }
+
+    /// What prepares the images. Other threads can use it while textures are added.
+    pub fn importer(&self) -> Arc<TextureImporter> {
+        Arc::clone(&self.importer)
+    }
+
+    /// Returns a loaded texture.
+    pub fn view(&self, name: &str, content: TextureContent) -> Option<&wgpu::TextureView> {
+        let (_, view) = self.loaded.get(&(name.to_string(), content))?;
+        Some(view)
+    }
+
+    /// The average of a colour texture, in linear light.
+    pub fn average_color(&self, name: &str) -> Option<Vec3> {
+        self.average_colors.get(name).copied()
+    }
+
+    /// Memory of the GPU that all textures need, in bytes.
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// Time that loading textures has taken so far.
+    pub fn time(&self) -> Duration {
+        self.time
+    }
+
+    /// Counts time that was spent on loading textures.
+    pub fn add_time(&mut self, time: Duration) {
+        self.time += time;
+    }
+
+    /// Loads an image file. Does nothing if it is loaded, or if that has failed before.
+    pub fn load_file(&mut self, path: &str, content: TextureContent) {
+        let key = (path.to_string(), content);
+        if self.loaded.contains_key(&key) || self.failed.contains(&key) {
+            return;
+        }
+        let start = Instant::now();
+        let imported = std::fs::read(path)
+            .map_err(|err| err.to_string())
+            .and_then(|source| {
+                let result = self.importer.import(path, &source, &[content]);
+                result.map_err(|err| err.to_string())
+            });
+        match imported {
+            Ok(textures) => textures.iter().for_each(|texture| self.add(path, texture)),
+            Err(err) => {
+                log::warn!("Failed to load texture '{path}': {err}");
+                self.failed.insert(key);
+            }
+        }
+        self.time += start.elapsed();
+    }
+
+    /// Sends a texture to the GPU. If it does not fit, it is reported and left out.
+    pub fn add(&mut self, name: &str, texture: &GpuTexture) {
+        let key = (name.to_string(), texture.content);
+        let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let on_gpu = upload(&self.device, &self.queue, name, texture);
+        let error = pollster::block_on(memory.pop());
+        if let Some(message) = does_not_fit(name, texture, error.as_ref()) {
+            log::error!("{message}");
+            self.failed.insert(key);
+            return;
+        }
+        if texture.content == TextureContent::Color {
+            let average = Vec3::from(texture.average_color);
+            self.average_colors.insert(name.to_string(), average);
+        }
+        self.bytes += texture.bytes();
+        let view = on_gpu.create_view(&wgpu::TextureViewDescriptor::default());
+        self.loaded.insert(key, (on_gpu, view));
+    }
+}
+
+/// The message for a texture for which the memory was not enough.
+fn does_not_fit(name: &str, texture: &GpuTexture, error: Option<&wgpu::Error>) -> Option<String> {
+    let error = error?;
+    Some(format!(
+        "Texture '{name}' ({}x{}, {:.1} MB) does not fit into the memory of the GPU, and is \
+         left out: {error}",
+        texture.width,
+        texture.height,
+        texture.bytes() as f64 / 1e6
+    ))
+}
+
+fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
+    use wgpu::TextureFormat as Format;
+    match (content, is_compressed) {
+        (TextureContent::Color, true) => Format::Bc7RgbaUnormSrgb,
+        (TextureContent::Color, false) => Format::Rgba8UnormSrgb,
+        (TextureContent::Normal | TextureContent::MetallicRoughness, true) => Format::Bc5RgUnorm,
+        (TextureContent::Normal | TextureContent::MetallicRoughness, false) => Format::Rg8Unorm,
+        (TextureContent::Occlusion, true) => Format::Bc4RUnorm,
+        (TextureContent::Occlusion, false) => Format::R8Unorm,
+    }
+}
+
+fn upload(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    name: &str,
+    source: &GpuTexture,
+) -> wgpu::Texture {
+    let format = format(source.content, source.is_compressed);
+    let size = wgpu::Extent3d {
+        width: source.width,
+        height: source.height,
+        depth_or_array_layers: 1,
+    };
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(name),
+        size,
+        mip_level_count: source.levels.len() as u32,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for (i, data) in source.levels.iter().enumerate() {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: i as u32,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(source.bytes_per_row(i)),
+                rows_per_image: None,
+            },
+            // The last levels are smaller than a block, but a whole block is copied.
+            size.mip_level_size(i as u32, wgpu::TextureDimension::D2)
+                .physical_size(format),
+        );
+    }
+    texture
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-026, criterion 2
+    #[test]
+    fn a_texture_that_does_not_fit_is_named_with_its_size() {
+        let texture = GpuTexture {
+            content: TextureContent::Color,
+            is_compressed: false,
+            width: 1000,
+            height: 500,
+            levels: vec![vec![0; 2_000_000]],
+            average_color: [1.0; 3],
+        };
+        assert_eq!(does_not_fit("wall.png", &texture, None), None);
+        let error = wgpu::Error::OutOfMemory {
+            source: "full".into(),
+        };
+        let message = does_not_fit("wall.png", &texture, Some(&error)).expect("an error");
+        assert!(
+            message.contains("'wall.png' (1000x500, 2.0 MB)"),
+            "{message}"
+        );
+    }
+}

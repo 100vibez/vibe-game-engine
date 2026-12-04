@@ -31,7 +31,7 @@ fn a_part_without_a_material_uses_the_default_of_gltf() {
 
 // REQ-RND-010, criteria 3 and 5
 #[test]
-fn each_image_is_loaded_once_for_colours_and_once_for_data() {
+fn each_image_is_loaded_once_for_each_use() {
     let texture = |image_index| GltfTexture {
         image_index,
         ..Default::default()
@@ -53,6 +53,6 @@ fn each_image_is_loaded_once_for_colours_and_once_for_data() {
     };
     let images = used_images(&scene, &[&material, &material]);
     assert_eq!(images.keys().copied().collect::<Vec<_>>(), [3]);
-    assert_eq!(images[&3].is_srgb, BTreeSet::from([false, true]));
-    assert_ne!(texture_name("a", 3, true), texture_name("a", 3, false));
+    let uses = BTreeSet::from([TextureContent::Color, TextureContent::Normal]);
+    assert_eq!(images[&3].contents, uses);
 }

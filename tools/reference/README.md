@@ -53,3 +53,14 @@ The scenes with a sky switch on `indirect_light` and draw 450 frames first, so t
 - moving cameras, for flicker and trails
 - pictures with reflections in screen space and with temporal anti-aliasing
 - indirect light alone
+
+## Compressed textures
+
+```bash
+cargo run --release -p vibe-reference -- textures                     # both encoders
+cargo run --release -p vibe-reference -- textures block_compression   # one of them
+```
+
+Compresses every texture of Sponza with the encoders of the engine, and compares them with the originals. Then it draws Sponza from two places with compressed and with uncompressed textures. The results are compared with the limits of REQ-RND-025, and the command fails when one is missed. Blender is not needed.
+
+Set `VIBE_TEXTURES` to a folder with more images, for example materials of [ambientCG](https://ambientcg.com). The end of a name says what an image holds: `_Color.png`, `_NormalGL.png` or `_Roughness.png`. The report is `target/reference/textures.md`.

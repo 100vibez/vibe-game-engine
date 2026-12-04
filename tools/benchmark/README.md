@@ -38,3 +38,14 @@ Run it twice and compare the two reports to see how much the numbers vary on a m
 
 - scenes for many different textures
 - the counters of REQ-RND-013, and a run in CI that checks them
+
+## Textures
+
+Each run reports the memory that the textures of materials need, and the time for reading, preparing and uploading them.
+
+```bash
+cargo run --release -p vibe-benchmark -- sponza --first-start             # compresses all textures again
+cargo run --release -p vibe-benchmark -- sponza --textures=off            # or block_compression, texture-compressor
+```
+
+Compressed textures are kept in `target/benchmark/textures`. `--first-start` deletes that folder first, so the run shows how long a game takes when it is started for the first time.

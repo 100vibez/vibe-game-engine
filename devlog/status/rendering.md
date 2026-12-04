@@ -137,4 +137,4 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
 - Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (#22).
-- Textures are not compressed. Sponza needs about 6.4 GB for them.
+- Loading textures waits in the first frame. Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s.

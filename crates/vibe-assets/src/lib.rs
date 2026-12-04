@@ -90,6 +90,7 @@
 // Module declarations
 pub mod equirect;
 pub mod gltf_loader;
+pub mod gpu_texture;
 pub mod guid;
 mod handle;
 pub mod hdr;

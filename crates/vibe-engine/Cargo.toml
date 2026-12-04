@@ -11,7 +11,7 @@ vibe-renderer = { path = "../vibe-renderer" }
 vibe-input = { path = "../vibe-input" }
 vibe-physics = { path = "../vibe-physics" }
 vibe-audio = { path = "../vibe-audio" }
-vibe-assets = { path = "../vibe-assets" }
+vibe-assets = { path = "../vibe-assets", default-features = false }
 vibe-scene = { path = "../vibe-scene" }
 vibe-ui = { path = "../vibe-ui" }
 bevy_ecs.workspace = true
@@ -25,6 +25,13 @@ uuid.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 image.workspace = true
+block_compression = { workspace = true, features = ["wgpu"], optional = true }
+
+[features]
+default = ["encoder-block-compression", "encoder-texture-compressor"]
+# The encoders for textures, see `TextureSettings`.
+encoder-block-compression = ["dep:block_compression", "vibe-assets/encoder-block-compression"]
+encoder-texture-compressor = ["vibe-assets/encoder-texture-compressor"]
 
 [lints]
 workspace = true

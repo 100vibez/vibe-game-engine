@@ -16,6 +16,9 @@ pub struct Report {
     /// How solid objects are lit: `deferred` or `forward`.
     #[serde(default)]
     pub lighting: String,
+    /// What compresses the textures.
+    #[serde(default)]
+    pub textures: String,
     pub width: u32,
     pub height: u32,
     pub runs: Vec<Run>,
@@ -31,6 +34,12 @@ pub struct Run {
     pub low_fps: f64,
     pub slowest_ms: f64,
     pub load_ms: f64,
+    /// Memory of the GPU that the textures of materials need, in millions of bytes.
+    #[serde(default)]
+    pub texture_mb: f64,
+    /// Time for reading, preparing and uploading those textures. A part of `load_ms`.
+    #[serde(default)]
+    pub texture_ms: f64,
     /// Average time of each pass when it runs on its own.
     pub passes: Vec<Pass>,
 }
@@ -53,18 +62,23 @@ impl Run {
             low_fps: fps(&ms[ms.len() - slow..]),
             slowest_ms: ms[ms.len() - 1],
             load_ms: load.as_secs_f64() * 1000.0,
+            texture_mb: 0.0,
+            texture_ms: 0.0,
             passes,
         }
     }
 
     pub fn print(&self) {
         println!(
-            "\n{}: {:.0} FPS ({:.2} ms), slowest 1%: {:.0} FPS, loading {:.1} s",
+            "\n{}: {:.0} FPS ({:.2} ms), slowest 1%: {:.0} FPS, loading {:.1} s, \
+             textures {:.0} MB in {:.2} s",
             self.scene,
             self.fps,
             1000.0 / self.fps,
             self.low_fps,
-            self.load_ms / 1000.0
+            self.load_ms / 1000.0,
+            self.texture_mb,
+            self.texture_ms / 1000.0
         );
         for pass in self.passes.iter().filter(|pass| pass.ms >= 0.05) {
             println!("  {:<24}{:7.2} ms", pass.name, pass.ms);
@@ -73,7 +87,7 @@ impl Run {
 }
 
 impl Report {
-    pub fn new(width: u32, height: u32, lighting: &str) -> Self {
+    pub fn new(width: u32, height: u32, lighting: &str, textures: &str) -> Self {
         Self {
             commit: output("git", &["describe", "--always", "--dirty"]),
             machine: format!(
@@ -84,6 +98,7 @@ impl Report {
             ),
             gpu: String::new(),
             lighting: lighting.to_string(),
+            textures: textures.to_string(),
             width,
             height,
             runs: Vec::new(),
@@ -94,7 +109,10 @@ impl Report {
         let folder = PathBuf::from("target/benchmark");
         std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
         let backend = self.gpu.split(", ").nth(1).unwrap_or("unknown");
-        let name = format!("{}-{}-{backend}.json", self.commit, self.lighting);
+        let name = format!(
+            "{}-{}-{backend}-{}.json",
+            self.commit, self.lighting, self.textures
+        );
         let path = folder.join(name.to_lowercase());
         let text = serde_json::to_string_pretty(self).map_err(|err| err.to_string())?;
         std::fs::write(&path, text).map_err(|err| err.to_string())?;
@@ -112,14 +130,15 @@ pub fn compare(before: &str, after: &str) -> Result<(), String> {
     let same = before.machine == after.machine
         && before.gpu == after.gpu
         && before.lighting == after.lighting
+        && before.textures == after.textures
         && (before.width, before.height) == (after.width, after.height);
     if !same {
         println!("Warning: the reports are from different machines, GPUs, settings or sizes.");
     }
     for (name, report) in [("before", &before), ("after", &after)] {
         println!(
-            "{name}: {} {} on {} ({})",
-            report.commit, report.lighting, report.gpu, report.machine
+            "{name}: {} {}, textures {}, on {} ({})",
+            report.commit, report.lighting, report.textures, report.gpu, report.machine
         );
     }
     for new in &after.runs {

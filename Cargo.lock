@@ -555,6 +555,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "block_compression"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5ca8c67a97492f3c8263ce18d307053f8aa657e8ecbf191484676bb25ae5f4a"
+dependencies = [
+ "bytemuck",
+ "wgpu",
+]
+
+[[package]]
 name = "built"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2478,6 +2488,15 @@ checksum = "0bb81a721ba76aa095b7f45deb180504f786904e56ca4b8e141f66eb89a78b75"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
+]
+
+[[package]]
+name = "ktx2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d50be8a24c37debdf3170be6ca396d5b5b165f37f94837891adac735ca416b8"
+dependencies = [
+ "bitflags 2.13.2",
 ]
 
 [[package]]
@@ -4645,6 +4664,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "texture-compressor"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd995ac5e81d8ccf08cc8ac9fe0982f7c603b1619d732ab37fbf594a1ec67653"
+dependencies = [
+ "libm",
+ "rayon",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5073,16 +5102,20 @@ version = "0.1.0"
 dependencies = [
  "bevy_ecs",
  "bitflags 2.13.2",
+ "block_compression",
  "bytemuck",
  "glam 0.30.10",
  "gltf",
  "image",
+ "ktx2",
  "log",
  "lz4_flex",
  "memmap2",
+ "rayon",
  "serde",
  "serde_json",
  "tempfile",
+ "texture-compressor",
  "thiserror 2.0.21",
  "toml 0.8.23",
  "urlencoding",
@@ -5158,6 +5191,7 @@ name = "vibe-engine"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "block_compression",
  "bytemuck",
  "glam 0.30.10",
  "image",
@@ -5205,7 +5239,9 @@ dependencies = [
 name = "vibe-reference"
 version = "0.1.0"
 dependencies = [
+ "block_compression",
  "image",
+ "pollster 0.4.0",
  "serde",
  "serde_json",
  "vibe-engine",

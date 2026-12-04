@@ -8,6 +8,7 @@ mod engine;
 mod flip;
 mod report;
 mod scenes;
+mod textures;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -32,6 +33,11 @@ fn run(names: &[String]) -> Result<(), String> {
     let sponza = std::env::var(SPONZA).ok();
     if sponza.is_none() {
         eprintln!("Sponza is left out. Set {SPONZA} to the path of its .gltf file.");
+    }
+    if let [command, encoders @ ..] = names {
+        if command == "textures" {
+            return textures::run(sponza, encoders);
+        }
     }
     let scenes = scenes::all(sponza);
     if names == ["list"] {

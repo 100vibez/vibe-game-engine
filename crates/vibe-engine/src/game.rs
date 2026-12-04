@@ -33,7 +33,7 @@
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
-use crate::render::RenderPipelineConfigResource;
+use crate::render::{RenderPipelineConfigResource, TextureSettings};
 use crate::scene::{SceneDocument, SceneError, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
@@ -146,6 +146,11 @@ impl Game {
     pub fn render_pipeline_config(mut self, config: RenderPipelineConfig) -> Self {
         self.pipeline_config = Some(config);
         self
+    }
+
+    /// Sets how textures are compressed, and where the result is kept.
+    pub fn textures(self, settings: TextureSettings) -> Self {
+        self.resource(settings)
     }
 
     /// Runs the game.

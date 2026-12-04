@@ -2,7 +2,7 @@
 
 use image::Rgba32FImage;
 use vibe_engine::math::{Mat4, Vec3};
-use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::render::{HeadlessRenderer, TextureSettings};
 use vibe_engine::renderer::{
     AmbientLight, DirectionalLight, Material, PointLight, RenderPipelineConfig,
 };
@@ -23,14 +23,18 @@ const POINT_LIGHT_RANGE: f32 = 10_000.0;
 
 /// Draws the part of a scene that is compared, before tone mapping.
 pub fn draw(scene: &Scene) -> Result<Rgba32FImage, String> {
+    let textures = TextureSettings::default();
     match scene.part {
         Part::Light => {
-            let image = render(scene, scene.shadows, SUPERSAMPLING)?;
+            let image = render(scene, scene.shadows, SUPERSAMPLING, &textures)?;
             Ok(average(&image, SUPERSAMPLING))
         }
         // The size of a pixel changes how the effect works, so it is drawn as in
         // a game: one point for each pixel.
-        Part::Occlusion { .. } => Ok(ratio(&render(scene, true, 1)?, &render(scene, false, 1)?)),
+        Part::Occlusion { .. } => Ok(ratio(
+            &render(scene, true, 1, &textures)?,
+            &render(scene, false, 1, &textures)?,
+        )),
     }
 }
 
@@ -44,7 +48,20 @@ fn ratio(with: &Rgba32FImage, without: &Rgba32FImage) -> Rgba32FImage {
     })
 }
 
-fn render(scene: &Scene, occlusion: bool, scale: u32) -> Result<Rgba32FImage, String> {
+/// Draws the light of a scene with one point for each pixel, as in a game.
+pub fn draw_as_game(scene: &Scene, textures: &TextureSettings) -> Result<Rgba32FImage, String> {
+    let mut image = render(scene, scene.shadows, 1, textures)?;
+    // All pixels count when two pictures of the engine are compared.
+    image.pixels_mut().for_each(|pixel| pixel.0[3] = 1.0);
+    Ok(image)
+}
+
+fn render(
+    scene: &Scene,
+    occlusion: bool,
+    scale: u32,
+    textures: &TextureSettings,
+) -> Result<Rgba32FImage, String> {
     let mut config = RenderPipelineConfig::default();
     config.debug.uniform_sky = Some(scene.sky);
     config.features.shadows = scene.shadows;
@@ -52,7 +69,8 @@ fn render(scene: &Scene, occlusion: bool, scale: u32) -> Result<Rgba32FImage, St
     config.features.indirect_light = scene.bounces > 0;
 
     let [width, height] = scene.size.map(|side| side * scale);
-    let mut renderer = HeadlessRenderer::new(document(scene), config, width, height)?;
+    let mut renderer =
+        HeadlessRenderer::with_textures(document(scene), config, textures, width, height)?;
     renderer.world_mut().insert_resource(AmbientLight {
         color: Vec3::ZERO,
         intensity: 0.0,

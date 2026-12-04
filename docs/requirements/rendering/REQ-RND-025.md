@@ -5,7 +5,7 @@
 | ID | REQ-RND-025 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #163; step 6 of the Renderer Design; `devlog/research/study-texture-compression.md` |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-renderer` |
 
@@ -45,7 +45,22 @@ Behaviour:
 
 ## Verification
 
-Criteria 1, 2 and 8 to 10 with `vibe-benchmark`, which reports the memory of the textures. Criteria 3 to 6 with `vibe-reference`. Criteria 7, 11 and 12 with tests. The tests are named here when they exist.
+Measured on an Apple M5 with both encoders of the engine. Tests of pictures are in `crates/vibe-engine/tests/render_features/textures.rs`, and tests of the importer in `crates/vibe-assets/src/gpu_texture/importer/tests.rs`.
+
+| Criterion | How | Result |
+|---|---|---|
+| 1 | `vibe-benchmark sponza` | 1,678 MB, which is 1.56 GiB |
+| 2 | `vibe-benchmark sponza` on that card, issue #170 | **Not measured yet** |
+| 3 to 5 | `vibe-reference textures`, which fails when a limit is missed | Colours 47.9 dB and 40.1 dB, normals 1.6° and 3.5°, roughness 42.6 dB and 38.3 dB. `texture-compressor`: 48.0 and 39.5, 1.5° and 3.2°, 43.5 and 39.1 |
+| 6 | `vibe-reference textures` | 0.78% and 0.92%, FLIP 0.017 and 0.018. `texture-compressor`: 0.75% and 0.89%, FLIP 0.017 and 0.018 |
+| 7 | `every_encoder_draws_what_the_uncompressed_texture_shows` | |
+| 8 | `vibe-benchmark sponza --first-start`, and again without the option | 4.9 s longer. `texture-compressor`: 9.6 s, and 10.3 s in one of three runs, so **not met reliably** with it |
+| 9 | The time of the textures in the same report | 0.43, 0.45 and 0.47 s, and 0.66 s in a run while other work used the machine. **Not met reliably** |
+| 10 | `vibe-benchmark sponza`, and with `--textures=off` | 82 to 86 FPS, and 72 to 78 without compression |
+| 11 | `a_changed_image_or_encoder_is_compressed_again`, `an_image_is_compressed_once` | |
+| 12 | `a_size_that_has_no_whole_blocks_is_drawn_as_it_is`, `sizes_that_are_not_whole_blocks_stay_uncompressed`. A GPU without the BC formats was not available | |
+
+The status becomes `Verified` when criterion 2 is measured, and criteria 8 and 9 on a machine that does nothing else.
 
 ## Notes
 
@@ -57,5 +72,7 @@ Where the limits come from:
 - The limits for single textures are lower, because no format with 1 byte per pixel reaches 42 dB in `roof_tiles_01`, or 2° in four normal maps, with any encoder that was tried. The study has the numbers. The alternative is to keep such textures uncompressed, which costs about 0.2 GiB in Sponza.
 - No published limit was found for normals and roughness. Those limits are what the best format of the study reaches, with little room.
 - The limits for memory, time and picture come from the measurements of the study, with some room. Criterion 2 is an estimate: 1.5 GiB for textures, and up to 1.5 GiB for the rest.
+
+Four normal maps of Sponza stay uncompressed, because compressed they would be more than 2.5° away on average, and the picture would miss criterion 6 (ADR-0008).
 
 Not covered: loading in the background, streaming, HDR textures, phones and the web.

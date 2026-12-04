@@ -1,0 +1,182 @@
+//! Textures for the GPU as KTX2 files, the open format of Khronos for GPU textures.
+//!
+//! Each level is compressed once more with `zstd`, which only matters for the size of
+//! the file.
+
+use ktx2::dfd::{Basic, Block};
+use ktx2::{Format, Header, Index, LevelIndex, Reader, SupercompressionScheme};
+
+use super::{GpuTexture, TextureContent};
+
+/// Effort of `zstd`. Higher ones take longer than compressing the texture itself.
+const EFFORT: i32 = 3;
+
+/// Our entry in the file for the average colour: three numbers with 32 bits.
+const AVERAGE: &str = "vibe.averageColor";
+
+fn format(content: TextureContent, is_compressed: bool) -> Format {
+    use TextureContent::{Color, MetallicRoughness, Normal, Occlusion};
+    match (content, is_compressed) {
+        (Color, true) => Format::BC7_SRGB_BLOCK,
+        (Color, false) => Format::R8G8B8A8_SRGB,
+        (Normal | MetallicRoughness, true) => Format::BC5_UNORM_BLOCK,
+        (Normal | MetallicRoughness, false) => Format::R8G8_UNORM,
+        (Occlusion, true) => Format::BC4_UNORM_BLOCK,
+        (Occlusion, false) => Format::R8_UNORM,
+    }
+}
+
+/// Writes a texture.
+pub fn write(texture: &GpuTexture) -> Result<Vec<u8>, String> {
+    let format = format(texture.content, texture.is_compressed);
+    let (description, type_size) = Basic::from_format(format).map_err(|err| err.to_string())?;
+    let description = Block::Basic(description).to_vec();
+    let entries = entries(texture.average_color);
+    let levels = texture
+        .levels
+        .iter()
+        .map(|level| zstd::bulk::compress(level, EFFORT))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|err| err.to_string())?;
+
+    let description_start = Header::LENGTH + levels.len() * LevelIndex::LENGTH;
+    let entries_start = description_start + 4 + description.len();
+    let header = Header {
+        format: Some(format),
+        type_size,
+        pixel_width: texture.width,
+        pixel_height: texture.height,
+        pixel_depth: 0,
+        layer_count: 0,
+        face_count: 1,
+        level_count: levels.len() as u32,
+        supercompression_scheme: Some(SupercompressionScheme::Zstandard),
+        index: Index {
+            dfd_byte_offset: description_start as u32,
+            dfd_byte_length: 4 + description.len() as u32,
+            kvd_byte_offset: entries_start as u32,
+            kvd_byte_length: entries.len() as u32,
+            sgd_byte_offset: 0,
+            sgd_byte_length: 0,
+        },
+    };
+
+    let mut file = header.as_bytes().to_vec();
+    // The list begins with the largest level, and the data with the smallest one.
+    let mut end = entries_start + entries.len() + levels.iter().map(Vec::len).sum::<usize>();
+    for (level, blocks) in levels.iter().zip(&texture.levels) {
+        end -= level.len();
+        let index = LevelIndex {
+            byte_offset: end as u64,
+            byte_length: level.len() as u64,
+            uncompressed_byte_length: blocks.len() as u64,
+        };
+        file.extend(index.as_bytes());
+    }
+    file.extend((4 + description.len() as u32).to_le_bytes());
+    file.extend(description);
+    file.extend(entries);
+    levels.iter().rev().for_each(|level| file.extend(level));
+    Ok(file)
+}
+
+/// Text and numbers that belong to the file, in the order of their names.
+fn entries(average_color: [f32; 3]) -> Vec<u8> {
+    let average = average_color.map(f32::to_le_bytes).concat();
+    let writer = concat!("vibe-assets ", env!("CARGO_PKG_VERSION"), "\0").as_bytes();
+    let mut bytes = Vec::new();
+    for (name, value) in [("KTXwriter", writer), (AVERAGE, average.as_slice())] {
+        bytes.extend((name.len() as u32 + 1 + value.len() as u32).to_le_bytes());
+        bytes.extend(name.as_bytes());
+        bytes.push(0);
+        bytes.extend(value);
+        bytes.resize(bytes.len().next_multiple_of(4), 0);
+    }
+    bytes
+}
+
+/// Reads a texture that [`write`] has written.
+pub fn read(file: &[u8], content: TextureContent) -> Result<GpuTexture, String> {
+    let reader = Reader::new(file).map_err(|err| err.to_string())?;
+    let header = reader.header();
+    let is_compressed = header.format == Some(format(content, true));
+    if (!is_compressed && header.format != Some(format(content, false)))
+        || header.supercompression_scheme != Some(SupercompressionScheme::Zstandard)
+    {
+        return Err("the file has another format".to_string());
+    }
+    let mut texture = GpuTexture {
+        content,
+        is_compressed,
+        width: header.pixel_width,
+        height: header.pixel_height,
+        levels: Vec::new(),
+        average_color: read_average(&reader).ok_or("the average colour is missing")?,
+    };
+    let count = texture.width.max(texture.height).max(1).ilog2() as usize + 1;
+    if reader.levels().len() != count {
+        return Err("levels are missing".to_string());
+    }
+    for (i, level) in reader.levels().enumerate() {
+        let size = texture.level_bytes(i);
+        let blocks = zstd::bulk::decompress(level.data, size).map_err(|err| err.to_string())?;
+        if blocks.len() != size {
+            return Err(format!("level {i} has the wrong size"));
+        }
+        texture.levels.push(blocks);
+    }
+    Ok(texture)
+}
+
+fn read_average(reader: &Reader<&[u8]>) -> Option<[f32; 3]> {
+    let (_, value) = reader.key_value_data().find(|(key, _)| *key == AVERAGE)?;
+    let numbers: [[u8; 4]; 3] = value.as_chunks().0.try_into().ok()?;
+    Some(numbers.map(f32::from_le_bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texture(content: TextureContent, is_compressed: bool) -> GpuTexture {
+        let mut texture = GpuTexture {
+            content,
+            is_compressed,
+            width: 16,
+            height: 8,
+            levels: Vec::new(),
+            average_color: [0.25, 0.5, 1.0],
+        };
+        for level in 0..5 {
+            let bytes = vec![level as u8 + 1; texture.level_bytes(level)];
+            texture.levels.push(bytes);
+        }
+        texture
+    }
+
+    // REQ-RND-025
+    #[test]
+    fn a_file_gives_back_what_was_written() {
+        for content in [
+            TextureContent::Color,
+            TextureContent::Normal,
+            TextureContent::MetallicRoughness,
+            TextureContent::Occlusion,
+        ] {
+            for is_compressed in [true, false] {
+                let texture = texture(content, is_compressed);
+                let file = write(&texture).expect("it can be written");
+                assert_eq!(read(&file, content), Ok(texture));
+            }
+        }
+    }
+
+    #[test]
+    fn a_damaged_file_is_an_error() {
+        let file = write(&texture(TextureContent::Color, true)).expect("it can be written");
+        for length in [0, 50, 100, file.len() - 1] {
+            assert!(read(&file[..length], TextureContent::Color).is_err());
+        }
+        assert!(read(&file, TextureContent::Normal).is_err());
+    }
+}

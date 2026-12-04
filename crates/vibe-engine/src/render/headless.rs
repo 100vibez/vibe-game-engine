@@ -15,6 +15,7 @@ use vibe_scene::SceneDocument;
 use super::capture::{read_hdr_texture, read_texture};
 use super::extraction::extract_scene_data;
 use super::state::RenderState;
+use super::TextureSettings;
 
 /// Fixed time step, so that offscreen renders are reproducible.
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
@@ -37,10 +38,21 @@ impl HeadlessRenderer {
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
+        Self::with_textures(scene, config, &TextureSettings::default(), width, height)
+    }
+
+    /// The same as [`Self::new`], with settings for the textures of materials.
+    pub fn with_textures(
+        scene: SceneDocument,
+        config: RenderPipelineConfig,
+        textures: &TextureSettings,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new_headless(width, height))
             .map_err(|err| err.to_string())?;
         let target = create_target(&context);
-        let state = RenderState::from_context(context, config)?;
+        let state = RenderState::from_context(context, config, textures)?;
 
         let mut world = World::new();
         crate::game::spawn_scene_document(&mut world, scene).map_err(|err| err.to_string())?;
@@ -61,6 +73,17 @@ impl HeadlessRenderer {
             driver => driver,
         };
         format!("{}, {}, {driver}", info.name, info.backend)
+    }
+
+    /// Returns how much memory of the GPU the textures of materials need, in bytes.
+    pub fn texture_memory(&self) -> usize {
+        self.state.texture_memory()
+    }
+
+    /// Returns how long reading, preparing and uploading the textures of materials has
+    /// taken so far.
+    pub fn texture_time(&self) -> std::time::Duration {
+        self.state.texture_time()
     }
 
     /// Returns the ECS world, for changing the scene between frames.

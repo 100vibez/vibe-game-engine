@@ -4,7 +4,7 @@
 //! render graph executor with vibe-engine's game loop.
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
-use super::RenderPipelineConfigResource;
+use super::{RenderPipelineConfigResource, TextureSettings};
 use bevy_ecs::prelude::*;
 use vibe_core::PendingResize;
 
@@ -34,7 +34,11 @@ pub fn setup_renderer(app: &mut crate::core::App) {
                     .get_resource::<RenderPipelineConfigResource>()
                     .cloned()
                     .unwrap_or_default();
-                match RenderState::new(window_handle.window(), config.0) {
+                let textures = world
+                    .get_resource::<TextureSettings>()
+                    .cloned()
+                    .unwrap_or_default();
+                match RenderState::new(window_handle.window(), config.0, &textures) {
                     Ok(state) => {
                         world.insert_resource(state);
                         render_initialized = true;
