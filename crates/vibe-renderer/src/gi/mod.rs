@@ -20,4 +20,4 @@ mod proxy;
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub use probes::{LightSources, ProbeResources, Probes};
-pub use proxy::{ProxyMesh, TraceObject};
+pub use proxy::{scene_triangles, ProxyMesh, TraceObject};

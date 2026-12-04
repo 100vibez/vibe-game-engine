@@ -9,20 +9,22 @@ use crate::vertex::Vertex;
 
 use super::TraceTriangle;
 
-/// Triangles that a simplified mesh has at most. Light changes slowly over a surface, so
-/// that much less detail is needed than in the picture.
-const MAX_TRIANGLES: usize = 8_000;
+/// Triangles that each level of a simplified mesh has at most. Light changes slowly over a
+/// surface, so that much less detail is needed than in the picture.
+const LEVEL_TRIANGLES: [usize; 3] = [8_000, 600, 48];
+/// Triangles of a whole scene. Where they are not enough, small objects get less detail.
+const SCENE_TRIANGLES: usize = 400_000;
 /// Cells along the longest side of a mesh at first.
 const FIRST_CELLS: f32 = 512.0;
 
-/// A coarse copy of a mesh.
+/// Coarse copies of a mesh, from more to less detail.
 ///
 /// Vertices in the same cell of a grid become one (vertex clustering, Rossignac and
 /// Borrel 1993). Parts of the mesh that share a vertex stay connected, so that walls do
 /// not get gaps.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProxyMesh {
-    triangles: Vec<[Vec3; 3]>,
+    levels: Vec<Vec<[Vec3; 3]>>,
 }
 
 impl ProxyMesh {
@@ -31,29 +33,80 @@ impl ProxyMesh {
     pub fn new(vertices: &[Vertex], indices: &[u32]) -> Self {
         let position = |index: &u32| Vec3::from(vertices[*index as usize].position);
         let triangles = indices.as_chunks::<3>().0;
-        if triangles.len() <= MAX_TRIANGLES {
+        if triangles.len() <= LEVEL_TRIANGLES[LEVEL_TRIANGLES.len() - 1] {
             let corners = triangles.iter().map(|t| t.each_ref().map(position));
             return Self {
-                triangles: corners.collect(),
+                levels: vec![corners.collect()],
             };
         }
         let bounds = Bounds::around(indices.iter().map(position));
         let mut cell = 2.0 * bounds.radius / FIRST_CELLS;
-        loop {
-            let result = cluster(triangles, &position, cell);
-            if result.len() <= MAX_TRIANGLES {
-                return Self { triangles: result };
+        let mut levels = Vec::new();
+        for limit in LEVEL_TRIANGLES {
+            if triangles.len() <= limit {
+                let corners = triangles.iter().map(|t| t.each_ref().map(position));
+                levels.push(corners.collect());
+                continue;
             }
-            // A surface has four times fewer cells when they are twice as large.
-            let too_many = result.len() as f32 / MAX_TRIANGLES as f32;
-            cell *= too_many.sqrt().clamp(1.05, 4.0);
+            loop {
+                let result = cluster(triangles, &position, cell);
+                if result.len() <= limit {
+                    levels.push(result);
+                    break;
+                }
+                // A surface has four times fewer cells when they are twice as large.
+                let too_many = result.len() as f32 / limit as f32;
+                cell *= too_many.sqrt().clamp(1.05, 4.0);
+            }
         }
+        Self { levels }
     }
 
+    /// The triangles with the most detail.
     #[must_use]
     pub fn triangles(&self) -> &[[Vec3; 3]] {
-        &self.triangles
+        self.level(0)
     }
+
+    /// The triangles of a level. Behind the last one, there is no less detail.
+    fn level(&self, level: usize) -> &[[Vec3; 3]] {
+        let last = self.levels.len().saturating_sub(1);
+        self.levels.get(level.min(last)).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The triangles of all objects. Large objects get as much detail as there is room for.
+#[must_use]
+pub fn scene_triangles<'a>(
+    objects: impl Iterator<Item = (&'a TraceObject, Mat4)>,
+) -> Vec<TraceTriangle> {
+    let coarsest = LEVEL_TRIANGLES.len() - 1;
+    let mut objects: Vec<_> = objects
+        .map(|(object, transform)| {
+            let scale = transform.x_axis.length().max(transform.y_axis.length());
+            let size = object.size * scale.max(transform.z_axis.length());
+            (object, transform, size, coarsest)
+        })
+        .collect();
+    objects.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let count = |object: &TraceObject, level| object.mesh.level(level).len();
+
+    let mut total = 0;
+    objects.retain(|(object, ..)| {
+        total += count(object, coarsest);
+        total <= SCENE_TRIANGLES
+    });
+    let mut total: usize = objects.iter().map(|o| count(o.0, coarsest)).sum();
+    for (object, _, _, chosen) in &mut objects {
+        let rest = total - count(object, coarsest);
+        let fits = |level: &usize| rest + count(object, *level) <= SCENE_TRIANGLES;
+        *chosen = (0..coarsest).find(fits).unwrap_or(coarsest);
+        total = rest + count(object, *chosen);
+    }
+    let triangles = objects.iter();
+    triangles
+        .flat_map(|(object, transform, _, level)| object.triangles(*transform, *level))
+        .collect()
 }
 
 /// Moves all vertices in a cell to their average, and drops what becomes flat.
@@ -92,6 +145,8 @@ pub struct TraceObject {
     pub mesh: std::sync::Arc<ProxyMesh>,
     /// Row of the object in the table.
     pub row: u32,
+    /// Radius of the mesh.
+    pub size: f32,
     /// Average colour of the surface.
     pub albedo: Vec3,
     /// Light that the surface sends out.
@@ -99,10 +154,10 @@ pub struct TraceObject {
 }
 
 impl TraceObject {
-    /// The triangles in the world.
-    pub fn triangles(&self, transform: Mat4) -> impl Iterator<Item = TraceTriangle> + '_ {
+    /// The triangles of a level in the world.
+    fn triangles(&self, transform: Mat4, level: usize) -> impl Iterator<Item = TraceTriangle> + '_ {
         let mirrored = transform.determinant() < 0.0;
-        self.mesh.triangles().iter().map(move |corners| {
+        self.mesh.level(level).iter().map(move |corners| {
             let [a, b, c] = corners.map(|corner| transform.transform_point3(corner));
             // Mirroring turns triangles inside out.
             let (b, c) = if mirrored { (c, b) } else { (b, c) };
@@ -161,7 +216,7 @@ mod tests {
         let mesh = ProxyMesh::new(&vertices, &indices);
         let count = mesh.triangles().len();
         assert!(
-            (MAX_TRIANGLES / 8..=MAX_TRIANGLES).contains(&count),
+            (LEVEL_TRIANGLES[0] / 8..=LEVEL_TRIANGLES[0]).contains(&count),
             "{count}"
         );
         // The volume of a closed mesh is the sum over its triangles. A hole or a
@@ -176,5 +231,28 @@ mod tests {
             (volume.abs() - expected).abs() < 0.05 * expected,
             "{volume}"
         );
+    }
+
+    #[test]
+    fn small_objects_lose_detail_first_when_a_scene_is_large() {
+        let (vertices, indices) = ball(160);
+        let mesh = std::sync::Arc::new(ProxyMesh::new(&vertices, &indices));
+        let object = TraceObject {
+            mesh,
+            row: 0,
+            size: 1.0,
+            albedo: Vec3::ONE,
+            emissive: Vec3::ZERO,
+        };
+        let one = scene_triangles([(&object, Mat4::IDENTITY)].into_iter()).len();
+        assert_eq!(one, object.mesh.triangles().len());
+
+        // One large ball between many small ones.
+        let scales = (0..5_000).map(|i| if i == 2_500 { 50.0 } else { 1.0 });
+        let scene = scales.map(|scale| (&object, Mat4::from_scale(Vec3::splat(scale))));
+        let triangles = scene_triangles(scene);
+        assert!(triangles.len() <= SCENE_TRIANGLES);
+        let is_large = |t: &&TraceTriangle| Vec3::from(t.corner).length() > 10.0;
+        assert_eq!(triangles.iter().filter(is_large).count(), one);
     }
 }

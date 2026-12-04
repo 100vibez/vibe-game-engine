@@ -146,6 +146,7 @@ impl RenderState {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
+                size: piece.mesh.radius(),
                 albedo: self.average_albedo(piece.material),
                 emissive: piece.material.emissive * piece.material.emissive_intensity,
             });

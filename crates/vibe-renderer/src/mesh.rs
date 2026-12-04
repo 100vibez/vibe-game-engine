@@ -413,6 +413,13 @@ fn split_into_chunks(vertices: &[Vertex], indices: &mut [u32]) -> Vec<MeshChunk>
 }
 
 impl GpuMesh {
+    /// Distance from the origin of the mesh to its farthest part.
+    #[must_use]
+    pub fn radius(&self) -> f32 {
+        let reach = |chunk: &MeshChunk| chunk.bounds.center.length() + chunk.bounds.radius;
+        self.chunks.iter().map(reach).fold(0.0, f32::max)
+    }
+
     #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
         use std::sync::Arc;

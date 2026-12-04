@@ -13,10 +13,10 @@ fn probe_index(cell: vec3<i32>) -> u32 {
     return u32(wrapped.x + probe_grid.count.x * (wrapped.y + probe_grid.count.y * wrapped.z));
 }
 
-/// Place of a direction in the picture of all probes.
-fn probe_uv(index: u32, direction: vec3<f32>, size: f32, picture: vec2<f32>) -> vec2<f32> {
+/// Place of a direction in the picture of all probes. The direction is unfolded already.
+fn probe_uv(index: u32, unfolded: vec2<f32>, size: f32, picture: vec2<f32>) -> vec2<f32> {
     let tile = vec2<f32>(f32(index % PROBE_COLUMNS), f32(index / PROBE_COLUMNS));
-    let inside = (oct_encode(direction) * 0.5 + 0.5) * (size - 2.0) + 1.0;
+    let inside = (unfolded * 0.5 + 0.5) * (size - 2.0) + 1.0;
     return (tile * size + inside) / picture;
 }
 
@@ -56,11 +56,39 @@ fn light_from_probes(
 
     let light_size = vec2<f32>(textureDimensions(probe_light));
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
+    let first_place = oct_encode(first);
+    let second_place = oct_encode(second);
+    let both = any(first != second);
     var first_sum = vec3<f32>(0.0);
     var second_sum = vec3<f32>(0.0);
     var weights = 0.0;
-    for (var i = 0; i < 8; i = i + 1) {
-        let corner = vec3<i32>(i & 1, (i >> 1u) & 1, (i >> 2u) & 1);
+    // The cube between eight probes consists of six tetrahedra. The place is in one of
+    // them, so that four probes are enough. They are on the way from the first corner to
+    // the last, along the axis with the largest part first.
+    let x_first = between.x >= between.y;
+    let largest = max(between.x, max(between.y, between.z));
+    let smallest = min(between.x, min(between.y, between.z));
+    let middle = between.x + between.y + between.z - largest - smallest;
+    var one = vec3<i32>(0);
+    if between.z > between.x && between.z > between.y {
+        one.z = 1;
+    } else if x_first {
+        one.x = 1;
+    } else {
+        one.y = 1;
+    }
+    var two = vec3<i32>(1);
+    if between.z <= between.x && between.z <= between.y {
+        two.z = 0;
+    } else if x_first {
+        two.y = 0;
+    } else {
+        two.x = 0;
+    }
+    let corners = array<vec3<i32>, 4>(vec3<i32>(0), one, two, vec3<i32>(1));
+    let parts = vec4<f32>(1.0 - largest, largest - middle, middle - smallest, smallest);
+    for (var i = 0; i < 4; i = i + 1) {
+        let corner = corners[i];
         let cell = base + corner;
         let index = probe_index(cell);
         let state = probe_states[index];
@@ -70,8 +98,7 @@ fn light_from_probes(
         let probe = (vec3<f32>(cell) + state.offset) * probe_grid.spacing;
 
         // Close probes count more.
-        let near = mix(1.0 - between, between, vec3<f32>(corner));
-        var weight = max(near.x * near.y * near.z, 0.001);
+        var weight = max(parts[i], 0.001);
 
         // Probes behind the surface count little.
         let front = (dot(normalize(probe - position), normal) + 1.0) * 0.5;
@@ -81,7 +108,7 @@ fn light_from_probes(
         // shadow maps).
         let from_probe = place * probe_grid.spacing - probe;
         let distance = length(from_probe);
-        let uv = probe_uv(index, from_probe / max(distance, 1e-5), PROBE_DEPTH_SIZE, depth_size);
+        let uv = probe_uv(index, oct_encode(from_probe / max(distance, 1e-5)), PROBE_DEPTH_SIZE, depth_size);
         let seen = textureSampleLevel(probe_depth, probe_sampler, uv, 0.0).xy;
         if distance > seen.x {
             let variance = abs(seen.x * seen.x - seen.y);
@@ -95,14 +122,18 @@ fn light_from_probes(
             weight *= weight * weight / 0.04;
         }
         weight = max(weight, 1e-7);
-        let first_uv = probe_uv(index, first, PROBE_LIGHT_SIZE, light_size);
-        let second_uv = probe_uv(index, second, PROBE_LIGHT_SIZE, light_size);
+        let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
         first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, 0.0).rgb;
-        second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, 0.0).rgb;
+        if both {
+            let second_uv = probe_uv(index, second_place, PROBE_LIGHT_SIZE, light_size);
+            second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, 0.0).rgb;
+        }
         weights += weight;
     }
     if weights <= 0.0 {
         return nothing;
     }
-    return ProbeLight(first_sum / weights, second_sum / weights, clamp(border * 2.0, 0.0, 1.0));
+    let first_light = first_sum / weights;
+    let second_light = select(first_light, second_sum / weights, both);
+    return ProbeLight(first_light, second_light, clamp(border * 2.0, 0.0, 1.0));
 }

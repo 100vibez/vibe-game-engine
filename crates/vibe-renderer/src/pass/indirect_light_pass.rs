@@ -5,7 +5,7 @@ use std::thread::JoinHandle;
 
 use wgpu::Device;
 
-use crate::gi::{Bvh, LightSources, ProbeGrid, Probes, Schedule};
+use crate::gi::{scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule};
 use crate::objects::ObjectTable;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -67,10 +67,7 @@ impl State {
             }
         }
         if !self.built || (self.outdated && self.coming.is_none()) {
-            let still = table.trace_objects();
-            let triangles: Vec<_> = still
-                .flat_map(|(object, transform)| object.triangles(transform))
-                .collect();
+            let triangles = scene_triangles(table.trace_objects());
             self.outdated = false;
             if self.built {
                 self.coming = Some(std::thread::spawn(move || Bvh::new(triangles)));
