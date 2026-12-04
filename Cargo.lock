@@ -5100,6 +5100,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vibe-benchmark"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vibe-engine",
+]
+
+[[package]]
 name = "vibe-core"
 version = "0.1.0"
 dependencies = [

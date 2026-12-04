@@ -1,0 +1,14 @@
+[package]
+name = "vibe-benchmark"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Measures how fast the engine draws fixed scenes"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

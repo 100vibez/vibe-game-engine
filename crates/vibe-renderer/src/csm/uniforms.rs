@@ -25,10 +25,10 @@ pub struct CsmCascadeUniform {
     pub atlas_scale: f32,
     /// Blend threshold distance.
     pub blend_threshold: f32,
-    /// Offset along the surface normal in world units.
-    pub normal_offset: f32,
-    /// Padding for 16-byte alignment.
-    pub _padding: f32,
+    /// Largest change of the depth per texel.
+    pub max_slope: f32,
+    /// Depth that a surface is moved towards the light.
+    pub depth_bias: f32,
 }
 
 impl Default for CsmCascadeUniform {
@@ -40,8 +40,8 @@ impl Default for CsmCascadeUniform {
             atlas_offset: [0.0, 0.0],
             atlas_scale: 0.5,
             blend_threshold: 5.0,
-            normal_offset: 0.0,
-            _padding: 0.0,
+            max_slope: 0.0,
+            depth_bias: 0.0,
         }
     }
 }
@@ -55,8 +55,8 @@ impl From<&CascadeData> for CsmCascadeUniform {
             atlas_offset: cascade.atlas_offset,
             atlas_scale: cascade.atlas_scale,
             blend_threshold: 5.0, // Default blend distance
-            normal_offset: 0.0,
-            _padding: 0.0,
+            max_slope: 0.0,
+            depth_bias: 0.0,
         }
     }
 }
@@ -118,8 +118,11 @@ impl CsmUniform {
             if i < splits.config.cascade_count as usize {
                 uniform.cascades[i] = CsmCascadeUniform::from(cascade);
                 uniform.cascades[i].blend_threshold = splits.config.blend_distance;
-                uniform.cascades[i].normal_offset =
-                    cascade.world_texel_size * splits.config.normal_bias;
+                // Depths in the map are parts of its whole range.
+                let depth_per_unit = cascade.view_proj.row(2).truncate().length();
+                uniform.cascades[i].max_slope =
+                    splits.config.max_slope * cascade.world_texel_size * depth_per_unit;
+                uniform.cascades[i].depth_bias = splits.config.depth_bias * depth_per_unit;
             }
         }
 

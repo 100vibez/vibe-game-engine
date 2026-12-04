@@ -1,0 +1,158 @@
+//! What was measured, as a file and as text.
+
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+pub struct Report {
+    pub commit: String,
+    pub machine: String,
+    pub width: u32,
+    pub height: u32,
+    pub runs: Vec<Run>,
+}
+
+/// The result of one scene. Times are in milliseconds.
+#[derive(Serialize, Deserialize)]
+pub struct Run {
+    pub scene: String,
+    /// Frames, divided by the time that all of them took.
+    pub fps: f64,
+    /// The same for the slowest hundredth of the frames.
+    pub low_fps: f64,
+    pub slowest_ms: f64,
+    pub load_ms: f64,
+    /// Average time of each pass when it runs on its own.
+    pub passes: Vec<Pass>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Pass {
+    pub name: String,
+    pub ms: f64,
+}
+
+impl Run {
+    pub fn new(scene: &str, load: Duration, times: &[Duration], passes: Vec<Pass>) -> Self {
+        let mut ms: Vec<f64> = times.iter().map(|t| t.as_secs_f64() * 1000.0).collect();
+        ms.sort_by(f64::total_cmp);
+        let fps = |ms: &[f64]| 1000.0 * ms.len() as f64 / ms.iter().sum::<f64>();
+        let slow = ms.len().div_ceil(100);
+        Self {
+            scene: scene.to_string(),
+            fps: fps(&ms),
+            low_fps: fps(&ms[ms.len() - slow..]),
+            slowest_ms: ms[ms.len() - 1],
+            load_ms: load.as_secs_f64() * 1000.0,
+            passes,
+        }
+    }
+
+    pub fn print(&self) {
+        println!(
+            "\n{}: {:.0} FPS ({:.2} ms), slowest 1%: {:.0} FPS, loading {:.1} s",
+            self.scene,
+            self.fps,
+            1000.0 / self.fps,
+            self.low_fps,
+            self.load_ms / 1000.0
+        );
+        for pass in self.passes.iter().filter(|pass| pass.ms >= 0.05) {
+            println!("  {:<24}{:7.2} ms", pass.name, pass.ms);
+        }
+    }
+}
+
+impl Report {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            commit: output("git", &["describe", "--always", "--dirty"]),
+            machine: output("uname", &["-sm"]) + " " + &processor(),
+            width,
+            height,
+            runs: Vec::new(),
+        }
+    }
+
+    pub fn save(&self) -> Result<PathBuf, String> {
+        let folder = PathBuf::from("target/benchmark");
+        std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
+        let path = folder.join(format!("{}.json", self.commit));
+        let text = serde_json::to_string_pretty(self).map_err(|err| err.to_string())?;
+        std::fs::write(&path, text).map_err(|err| err.to_string())?;
+        Ok(path)
+    }
+}
+
+/// Prints what changed between two reports.
+pub fn compare(before: &str, after: &str) -> Result<(), String> {
+    let read = |path: &str| -> Result<Report, String> {
+        let text = std::fs::read_to_string(path).map_err(|err| format!("{path}: {err}"))?;
+        serde_json::from_str(&text).map_err(|err| format!("{path}: {err}"))
+    };
+    let (before, after) = (read(before)?, read(after)?);
+    let same = before.machine == after.machine
+        && (before.width, before.height) == (after.width, after.height);
+    if !same {
+        println!("Warning: the reports are from different machines or sizes.");
+    }
+    println!("{} -> {}", before.commit, after.commit);
+    for new in &after.runs {
+        let Some(old) = before.runs.iter().find(|old| old.scene == new.scene) else {
+            continue;
+        };
+        println!(
+            "\n{}: {:.0} -> {:.0} FPS, slowest 1%: {:.0} -> {:.0} FPS",
+            new.scene, old.fps, new.fps, old.low_fps, new.low_fps
+        );
+        for pass in &new.passes {
+            let earlier = old.passes.iter().find(|p| p.name == pass.name);
+            let earlier = earlier.map_or(0.0, |p| p.ms);
+            if (pass.ms - earlier).abs() > 0.1 {
+                println!("  {:<24}{earlier:7.2} -> {:.2} ms", pass.name, pass.ms);
+            }
+        }
+        for gone in &old.passes {
+            if !new.passes.iter().any(|p| p.name == gone.name) {
+                println!("  {:<24}{:7.2} ms -> gone", gone.name, gone.ms);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn processor() -> String {
+    let name = output("sysctl", &["-n", "machdep.cpu.brand_string"]);
+    if name.is_empty() {
+        let info = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+        let line = info.lines().find(|line| line.starts_with("model name"));
+        return line.unwrap_or_default().to_string();
+    }
+    name
+}
+
+/// What a program prints, or nothing if it cannot be run.
+fn output(program: &str, arguments: &[&str]) -> String {
+    let result = Command::new(program).args(arguments).output();
+    let bytes = result.map(|output| output.stdout).unwrap_or_default();
+    String::from_utf8_lossy(&bytes).trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-015, criterion 5
+    #[test]
+    fn frames_per_second_come_from_the_whole_time() {
+        let mut times = vec![Duration::from_millis(10); 99];
+        times.push(Duration::from_millis(110));
+        let run = Run::new("test", Duration::ZERO, &times, Vec::new());
+        assert!((run.fps - 100.0 / 1.1).abs() < 1e-6);
+        assert!((run.low_fps - 1.0 / 0.11).abs() < 1e-6);
+        assert!((run.slowest_ms - 110.0).abs() < 1e-6);
+    }
+}

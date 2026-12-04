@@ -10,7 +10,7 @@ use vibe_assets::TextureLoader;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
-    graph::{GraphExecuteError, GraphExecutor, GraphImports},
+    graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
@@ -634,6 +634,18 @@ impl RenderState {
         scene_data: &super::extraction::ExtractedSceneData,
         delta_time: f32,
     ) -> Result<(), GraphExecuteError> {
+        self.run_graph(output_view, scene_data, delta_time, false)
+            .map(|_| ())
+    }
+
+    /// Renders a frame, and measures each pass if that is asked for.
+    pub(crate) fn run_graph(
+        &mut self,
+        output_view: &wgpu::TextureView,
+        scene_data: &super::extraction::ExtractedSceneData,
+        delta_time: f32,
+        measure: bool,
+    ) -> Result<Vec<PassTime>, GraphExecuteError> {
         let prepared = self.prepare_resources(output_view, scene_data, delta_time);
         {
             let mut frame_resources = self
@@ -660,11 +672,13 @@ impl RenderState {
         let buffers = HashMap::new();
         let imports = GraphImports::new(&textures, &buffers);
 
-        self.graph_pipeline.executor.execute_with_imports(
-            &self.context.device,
-            &self.context.queue,
-            &imports,
-        )
+        let (device, queue) = (&self.context.device, &self.context.queue);
+        let executor = &mut self.graph_pipeline.executor;
+        if measure {
+            return executor.measure_with_imports(device, queue, &imports);
+        }
+        executor.execute_with_imports(device, queue, &imports)?;
+        Ok(Vec::new())
     }
 
     // ===== Anti-Aliasing Convenience Methods =====

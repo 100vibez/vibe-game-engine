@@ -4,9 +4,12 @@
 //! as [`Game`](crate::Game), and returns the result as an image. This is what
 //! the automated rendering tests are built on.
 
-use bevy_ecs::prelude::World;
+use bevy_ecs::prelude::{With, World};
+use glam::{Quat, Vec3};
 use image::{Rgba32FImage, RgbaImage};
-use vibe_renderer::{RenderContext, RenderPipelineConfig};
+use vibe_core::Transform;
+use vibe_renderer::graph::PassTime;
+use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_hdr_texture, read_texture};
@@ -67,6 +70,15 @@ impl HeadlessRenderer {
         &mut self.world
     }
 
+    /// Moves all cameras of the scene to a place.
+    pub fn move_camera(&mut self, position: Vec3, rotation: Quat) {
+        let mut cameras = self.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut self.world) {
+            transform.position = position;
+            transform.rotation = rotation;
+        }
+    }
+
     /// Renders the given number of frames and returns the last one.
     ///
     /// Temporal effects such as TAA need several frames to settle.
@@ -86,6 +98,34 @@ impl HeadlessRenderer {
         let context = &self.state.context;
         let texture = &self.state.hdr_target.texture;
         read_hdr_texture(&context.device, &context.queue, texture)
+    }
+
+    /// Renders frames and waits until the GPU has finished them, without reading a
+    /// picture. For measuring how long frames take.
+    pub fn run(&mut self, frames: u32) -> Result<(), String> {
+        self.draw(frames)?;
+        let device = &self.state.context.device;
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    /// Renders one frame, one pass at a time, and returns the time of each pass.
+    ///
+    /// The passes are in the order in which they ran. Waiting for the GPU after
+    /// each makes the sum larger than the time of a normal frame.
+    pub fn measure_passes(&mut self) -> Result<Vec<PassTime>, String> {
+        let view = self
+            .target
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
+        let times = self
+            .state
+            .run_graph(&view, &scene_data, FRAME_SECONDS, true)
+            .map_err(|err| err.to_string())?;
+        self.state.next_frame();
+        Ok(times)
     }
 
     fn draw(&mut self, frames: u32) -> Result<(), String> {

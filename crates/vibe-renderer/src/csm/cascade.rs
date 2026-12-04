@@ -16,6 +16,9 @@ pub const MAX_CASCADES: usize = 4;
 /// - Cascade 3: 100-500m (lowest detail, distant terrain)
 pub const DEFAULT_CASCADE_DISTANCES: [f32; MAX_CASCADES] = [10.0, 30.0, 100.0, 500.0];
 
+/// Distance from the camera at which the logarithmic split begins.
+const MIN_SPLIT_START: f32 = 1.0;
+
 /// Configuration for cascaded shadow maps.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CsmConfig {
@@ -30,10 +33,12 @@ pub struct CsmConfig {
     pub blend_distance: f32,
     /// Shadow map resolution per cascade.
     pub cascade_resolution: u32,
-    /// Depth bias to prevent shadow acne.
+    /// Distance that surfaces are moved towards the light, in world units, so that
+    /// they do not shadow themselves.
     pub depth_bias: f32,
-    /// Offset along the surface normal, in shadow map texels.
-    pub normal_bias: f32,
+    /// Steepest surface, as depth over width, that is still handled exactly. Steeper
+    /// ones can shadow themselves.
+    pub max_slope: f32,
     /// Enable cascade blending for smooth transitions.
     pub blend_enabled: bool,
     /// Width of the soft edge filter in texels (1, 3 or 5).
@@ -45,11 +50,11 @@ impl Default for CsmConfig {
         Self {
             cascade_count: 4,
             shadow_distance: 500.0,
-            split_lambda: 0.5,
+            split_lambda: 0.9,
             blend_distance: 5.0,
             cascade_resolution: 2048,
-            depth_bias: 0.0001,
-            normal_bias: 1.5,
+            depth_bias: 0.01,
+            max_slope: 10.0,
             blend_enabled: true,
             pcf_kernel_size: 3,
         }
@@ -89,7 +94,7 @@ impl CsmConfig {
     /// Creates high-quality CSM settings.
     pub fn high() -> Self {
         Self {
-            cascade_count: 3,
+            cascade_count: 4,
             shadow_distance: 200.0,
             cascade_resolution: 2048,
             ..Default::default()
@@ -196,8 +201,11 @@ impl CascadeSplits {
         for i in 1..=cascade_count as usize {
             let p = i as f32 / cascade_count as f32;
 
-            // Logarithmic split (good for perspective, more detail near camera)
-            let log_split = camera_near * (shadow_distance / camera_near).powf(p);
+            // Logarithmic split (good for perspective, more detail near camera). It
+            // does not begin at the near plane, which is much closer than anything
+            // that is worth a shadow map of its own.
+            let start = camera_near.max(MIN_SPLIT_START).min(shadow_distance);
+            let log_split = start * (shadow_distance / start).powf(p);
 
             // Linear split (even distribution)
             let linear_split = camera_near + (shadow_distance - camera_near) * p;

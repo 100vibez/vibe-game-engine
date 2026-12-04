@@ -354,12 +354,8 @@ impl ShadowPipeline {
                 depth_write_enabled: Some(true),
                 depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: wgpu::StencilState::default(),
-                // Depth bias to reduce shadow acne
-                bias: wgpu::DepthBiasState {
-                    constant: 2,      // Constant depth bias
-                    slope_scale: 2.0, // Slope-scaled bias
-                    clamp: 0.0,
-                },
+                // Surfaces are compared with their own depth instead.
+                bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState {
                 count: 1,
