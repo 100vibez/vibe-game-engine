@@ -91,6 +91,29 @@ fn ssr_reflects_objects_at_every_quality() {
 }
 
 #[test]
+fn reflections_reach_the_edge_of_a_mirror_with_one_ray_for_four_pixels() {
+    // The lower half of the sphere mirrors a dark floor, and the sky is bright.
+    let mut scene = TestScene::new(Vec3::new(0.0, 2.5, 5.0), Vec3::new(0.0, 1.0, 0.0));
+    let floor = scene.doc.spawn_plane().scale(60.0, 1.0, 60.0);
+    floor.material(matte(0.02, 0.02, 0.02)).build();
+    scene.sphere(Vec3::new(0.0, 1.2, 0.0), 2.0, mirror(Vec3::ONE));
+    let shoot = |tier: QualityTier| {
+        let mut config = config(FeatureToggles {
+            ssr: true,
+            taa: true,
+            ..Default::default()
+        });
+        config.quality.ssr = tier;
+        scene.shoot(&format!("ssr_edges_{tier:?}"), &config, 32)
+    };
+    let coarse = require_gpu!(shoot(QualityTier::Medium));
+    let every_pixel = shoot(QualityTier::Ultra).expect("there is a GPU");
+    let pixels = coarse.image.pixels().zip(every_pixel.image.pixels());
+    let wrong = pixels.filter(|(a, b)| a.0[1].abs_diff(b.0[1]) > 24).count();
+    assert!(wrong < 150, "{wrong} pixels differ from one ray for each");
+}
+
+#[test]
 fn ssr_is_tinted_by_metal_colour() {
     let mut scene = mirror_scene(Vec3::new(0.05, 0.05, 1.0));
     scene.cube(

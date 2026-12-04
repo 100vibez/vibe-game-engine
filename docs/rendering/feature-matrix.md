@@ -144,7 +144,7 @@ Light that does not come straight from a light source.
 |---|---|---|---|---|
 | Reflections of the sky |  | U H G O B | ✅&nbsp;Yes | From the same sky as the background |
 | Reflection probes | With correction for the shape of the room; blended | U H G O B | ❌&nbsp;No | Step 10 |
-| Screen-space reflections | Depth pyramid, rays by roughness, denoiser (SSSR) | U H G B | 🟡&nbsp;Partly | Fixed steps, no denoiser. Open |
+| Screen-space reflections | Depth pyramid, rays by roughness, denoiser (SSSR) | U H G B | 🟡&nbsp;Partly | Fixed steps. One ray for four pixels, spread over frames with TAA. No denoiser. Open |
 | Planar reflections | Mirrors and floors | H B | ❌&nbsp;No | Follows from several cameras, step 5 |
 | Ray-traced reflections |  | U H | ❌&nbsp;No | Study on casting rays |
 

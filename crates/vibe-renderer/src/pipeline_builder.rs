@@ -578,7 +578,6 @@ fn build_forward_plus_pipeline(
             QualityTier::Ultra => SsrSettings::ultra(),
         };
         ssr_settings.enabled = true;
-        ssr_settings.jitter_enabled = false;
         let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
         let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
         let mut ssr_builder = RenderPassBuilder::new("ssr")

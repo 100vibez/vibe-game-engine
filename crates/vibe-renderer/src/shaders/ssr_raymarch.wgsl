@@ -17,12 +17,11 @@ struct SsrParams {
     roughness_threshold: f32,
     edge_fade_distance: f32,
     intensity: f32,
-    jitter_x: f32,
-
-    jitter_y: f32,
-    frame_index: u32,
-    resolution_scale: f32,
     _padding: f32,
+
+    // Which pixel of a block is traced, when there is one ray for several.
+    traced_pixel: vec2<u32>,
+    _padding_2: vec2<u32>,
 }
 
 struct CameraParams {
@@ -237,7 +236,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let pixel = vec2<i32>(global_id.xy);
-    let uv = (vec2<f32>(global_id.xy) + 0.5) / vec2<f32>(output_size);
+    let full_size = textureDimensions(gbuffer_depth);
+    let block = full_size / output_size;
+    let traced = min(global_id.xy * block + params.traced_pixel, full_size - vec2<u32>(1u));
+    let uv = (vec2<f32>(traced) + 0.5) / vec2<f32>(full_size);
 
     // Sample GBuffer
     let depth = load_depth_at(uv);

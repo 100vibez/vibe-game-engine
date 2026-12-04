@@ -34,6 +34,8 @@ It is computed for a quarter of the pixels, smoothed, and brought to the full re
 
 Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, the reflection of the sky is replaced with it. Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
 
+At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `taa`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
+
 | Tier | Steps | Resolution | Highest roughness |
 |---|---|---|---|
 | `Low` | 32 | Half | 0.3 |

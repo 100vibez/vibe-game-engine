@@ -30,7 +30,7 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
-use crate::settings::RenderSettings;
+use crate::settings::{AntiAliasingMode, RenderSettings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -74,8 +74,6 @@ pub struct SsrPass {
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
     hiz_sampler: Option<Sampler>,
-    /// Current frame index for temporal jittering.
-    frame_index: u32,
 }
 
 impl SsrPass {
@@ -127,7 +125,6 @@ impl SsrPass {
             scene_copy_texture: Some(scene_copy_texture),
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
-            frame_index: 0,
         }
     }
 
@@ -204,11 +201,6 @@ impl SsrPass {
     pub fn pipeline(&self) -> Option<&SsrPipeline> {
         self.pipeline.as_ref()
     }
-
-    /// Prepares SSR parameters for the current frame.
-    fn create_ssr_params(&self) -> SsrParams {
-        SsrParams::from_settings(&self.settings, self.frame_index)
-    }
 }
 
 impl Node for SsrPass {
@@ -275,7 +267,8 @@ impl Node for SsrPass {
         let roughness_view: &wgpu::TextureView = &roughness_arc;
 
         // Create SSR parameters
-        let ssr_params = self.create_ssr_params();
+        let mixes_frames = resources.settings.anti_aliasing == AntiAliasingMode::TAA;
+        let ssr_params = SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
 
         let projection = resources.camera_projection;
         let camera_params = SsrCameraParams {
@@ -346,13 +339,14 @@ impl Node for SsrPass {
             hdr_view.texture().size(),
         );
 
-        let resolve_params = SsrResolveParams::new(
+        let mut resolve_params = SsrResolveParams::new(
             self.width,
             self.height,
             resources.camera_view,
             projection,
             self.settings.debug_mode,
         );
+        resolve_params.traced_pixel = ssr_params.traced_pixel;
         let resolve_params_bind_group = resolve_pipeline.create_params_bind_group(ctx.device);
         let resolve_ssr_bind_group = resolve_pipeline.create_ssr_bind_group(
             ctx.device,
@@ -459,7 +453,6 @@ impl std::fmt::Debug for SsrPass {
             .field("height", &self.height)
             .field("has_gbuffer_sampler", &self.gbuffer_sampler.is_some())
             .field("has_hiz_sampler", &self.hiz_sampler.is_some())
-            .field("frame_index", &self.frame_index)
             .finish()
     }
 }
@@ -526,18 +519,10 @@ mod tests {
     #[allow(clippy::float_cmp)]
     fn test_ssr_params_from_settings() {
         let settings = SsrSettings::default();
-        let params = SsrParams::from_settings(&settings, 5);
+        let params = SsrParams::from_settings(&settings, 5, false);
 
         assert_eq!(params.max_steps, settings.max_steps);
         // Use approximate comparison for f32
         assert!((params.max_distance - settings.max_distance).abs() < f32::EPSILON);
-        assert_eq!(params.frame_index, 5);
-
-        // Half resolution should result in 0.5 resolution scale
-        if settings.half_resolution {
-            assert!((params.resolution_scale - 0.5).abs() < 0.001);
-        } else {
-            assert!((params.resolution_scale - 1.0).abs() < 0.001);
-        }
     }
 }

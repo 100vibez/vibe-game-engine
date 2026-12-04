@@ -34,6 +34,10 @@ pub struct SsrResolveParams {
     pub debug_mode: u32,
     /// Padding for 16-byte alignment.
     pub _padding: u32,
+    /// Which pixel of a block was traced. See [`super::SsrParams::traced_pixel`].
+    pub traced_pixel: [u32; 2],
+    /// Padding for 16-byte alignment.
+    pub _padding_2: [u32; 2],
 }
 
 impl SsrResolveParams {
@@ -54,6 +58,8 @@ impl SsrResolveParams {
             ssr_enabled: 1,
             debug_mode,
             _padding: 0,
+            traced_pixel: [0, 0],
+            _padding_2: [0, 0],
         }
     }
 }
@@ -455,8 +461,8 @@ mod tests {
 
     #[test]
     fn test_ssr_resolve_params_size() {
-        // Two matrices and two vec4s
-        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 160);
+        // Two matrices and three vec4s
+        assert_eq!(std::mem::size_of::<SsrResolveParams>(), 176);
     }
 
     #[test]
