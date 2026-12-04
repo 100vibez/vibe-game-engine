@@ -8,7 +8,7 @@ use vibe_engine::renderer::{
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
-use crate::scenes::{Scene, Shape};
+use crate::scenes::{Part, Scene, Shape};
 
 /// Pixels of the engine for each pixel of the result, in both directions. The
 /// engine looks at one point in each pixel, and the path tracer at many.
@@ -18,20 +18,42 @@ const SUPERSAMPLING: u32 = 4;
 /// have no effect.
 const POINT_LIGHT_RANGE: f32 = 10_000.0;
 
-/// Draws a scene in linear light, before tone mapping.
+/// Draws the part of a scene that is compared, before tone mapping.
 pub fn draw(scene: &Scene) -> Result<Rgba32FImage, String> {
+    match scene.part {
+        Part::Light => {
+            let image = render(scene, scene.shadows, SUPERSAMPLING)?;
+            Ok(average(&image, SUPERSAMPLING))
+        }
+        // The size of a pixel changes how the effect works, so it is drawn as in
+        // a game: one point for each pixel.
+        Part::Occlusion { .. } => Ok(ratio(&render(scene, true, 1)?, &render(scene, false, 1)?)),
+    }
+}
+
+/// The light that occlusion leaves. All light has to come from the sky.
+fn ratio(with: &Rgba32FImage, without: &Rgba32FImage) -> Rgba32FImage {
+    Rgba32FImage::from_fn(with.width(), with.height(), |x, y| {
+        let light = |image: &Rgba32FImage| image.get_pixel(x, y).0[..3].iter().sum::<f32>();
+        let open = light(without);
+        let visible = if open > 0.0 { light(with) / open } else { 1.0 };
+        image::Rgba([visible, visible, visible, 1.0])
+    })
+}
+
+fn render(scene: &Scene, occlusion: bool, scale: u32) -> Result<Rgba32FImage, String> {
     let mut config = RenderPipelineConfig::default();
     config.debug.uniform_sky = Some(scene.sky);
-    config.features.shadows = scene.occlusion;
-    config.features.ssao = scene.occlusion;
+    config.features.shadows = scene.shadows;
+    config.features.ssao = occlusion;
 
-    let [width, height] = scene.size.map(|side| side * SUPERSAMPLING);
+    let [width, height] = scene.size.map(|side| side * scale);
     let mut renderer = HeadlessRenderer::new(document(scene), config, width, height)?;
     renderer.world_mut().insert_resource(AmbientLight {
         color: Vec3::ZERO,
         intensity: 0.0,
     });
-    Ok(average(&renderer.render_hdr(1)?, SUPERSAMPLING))
+    renderer.render_hdr(1)
 }
 
 /// The pixel in which a place is seen.
@@ -70,7 +92,7 @@ fn document(scene: &Scene) -> SceneDocument {
     });
     let sun = DirectionalLight::new(direction.normalize(), Vec3::ONE)
         .with_intensity(intensity)
-        .with_shadows(scene.occlusion);
+        .with_shadows(scene.shadows);
     let _ = doc.spawn("Sun").component("DirectionalLight", &sun).build();
     for point in &scene.points {
         let light = PointLight::new(Vec3::ONE, POINT_LIGHT_RANGE).with_intensity(point.intensity);
@@ -134,6 +156,15 @@ mod tests {
         assert_eq!(small.dimensions(), (2, 1));
         assert_eq!(small.get_pixel(0, 0).0, [0.0, 2.0, 0.0, 1.0]);
         assert_eq!(small.get_pixel(1, 0).0, [3.0, 2.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn occlusion_is_the_light_that_is_left() {
+        let grey = |light: f32| Rgba32FImage::from_pixel(1, 1, image::Rgba([light; 4]));
+        let left = |with, without| ratio(&grey(with), &grey(without)).get_pixel(0, 0).0[0];
+        assert_eq!(left(0.2, 0.8), 0.25);
+        // Where there is no object, nothing is closed.
+        assert_eq!(left(0.0, 0.0), 1.0);
     }
 
     #[test]

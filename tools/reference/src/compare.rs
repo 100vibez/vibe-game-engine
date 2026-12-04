@@ -3,7 +3,8 @@
 use image::{Rgba32FImage, RgbaImage};
 
 use crate::engine::pixel;
-use crate::scenes::Scene;
+use crate::flip::{self, Exposures, Picture};
+use crate::scenes::{Part, Scene};
 
 /// Keeps dark pixels from dominating the error.
 const DARK: f32 = 0.01;
@@ -74,6 +75,41 @@ pub fn known(scene: &Scene, reference: &Rgba32FImage, engine: &Rgba32FImage) -> 
             }
         })
         .collect()
+}
+
+/// What a person sees of the difference, from 0 to 1. Average over the pixels
+/// that objects cover completely.
+pub fn seen(part: Part, reference: &Rgba32FImage, engine: &Rgba32FImage) -> f32 {
+    let picture = |image: &Rgba32FImage| Picture {
+        width: image.width() as usize,
+        pixels: image.pixels().map(|p| [p.0[0], p.0[1], p.0[2]]).collect(),
+    };
+    let covered: Vec<bool> = reference.pixels().map(|p| p.0[3] > 0.999).collect();
+    let (reference, engine) = (picture(reference), picture(engine));
+    let map = match part {
+        Part::Light => flip::hdr(&reference, &engine, exposures(&reference, &covered)),
+        Part::Occlusion { .. } => flip::ldr(&reference, &engine),
+    };
+    let values = || map.iter().zip(&covered).filter(|(_, c)| **c);
+    values().map(|(value, _)| value).sum::<f32>() / values().count().max(1) as f32
+}
+
+/// Exposures from the brightest place to the median, as FLIP proposes. Places
+/// without light do not count: a picture that is mostly black would be judged
+/// with exposures that nobody uses, and that show only noise.
+fn exposures(reference: &Picture, covered: &[bool]) -> Exposures {
+    let pixels = reference.pixels.iter().zip(covered);
+    let mut light: Vec<f32> = pixels
+        .filter(|(_, covered)| **covered)
+        .map(|(colour, _)| flip::luminance(*colour))
+        .collect();
+    let mean = light.iter().sum::<f32>() / light.len().max(1) as f32;
+    light.retain(|value| *value > 0.01 * mean);
+    light.sort_by(f32::total_cmp);
+    match light.last() {
+        Some(brightest) => Exposures::from_light(*brightest, light[light.len() / 2]),
+        None => Exposures::from_light(1.0, 1.0),
+    }
 }
 
 /// Average light in a block of 9x9 pixels.
@@ -150,6 +186,18 @@ mod tests {
         let result = difference(&reference, &engine);
         assert_eq!((result.brightness, result.mean), (2.0, 1.0));
         assert!((result.squared - 1.0 / 1.01).abs() < 1e-5);
+    }
+
+    // REQ-RND-019, criterion 4
+    #[test]
+    fn a_larger_difference_is_seen_more() {
+        let grey = |light: f32| Rgba32FImage::from_pixel(8, 8, Rgba([light, light, light, 1.0]));
+        for part in [Part::Light, Part::Occlusion { radius: 0.5 }] {
+            let seen = |engine| seen(part, &grey(0.5), &grey(engine));
+            assert_eq!(seen(0.5), 0.0);
+            assert!(seen(0.55) > 0.01, "{part:?}: {}", seen(0.55));
+            assert!(seen(0.8) > seen(0.55) + 0.05, "{part:?}");
+        }
     }
 
     #[test]

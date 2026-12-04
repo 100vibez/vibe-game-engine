@@ -5,12 +5,14 @@
 mod compare;
 mod cycles;
 mod engine;
+mod flip;
+mod report;
 mod scenes;
 
-use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use report::Entry;
 use scenes::Scene;
 
 /// Path of the glTF file of Intel Sponza.
@@ -47,64 +49,31 @@ fn run(names: &[String]) -> Result<(), String> {
     println!("{check}\n");
 
     let folder = PathBuf::from("target/reference");
-    let mut report = format!(
-        "# Comparison with a path-traced reference\n\n```text\n{check}\n```\n\n\
-         | Scene | Brightness | Mean difference | Squared error | Noise of the reference |\n\
-         |---|---|---|---|---|\n"
-    );
-    let mut details = String::new();
+    let mut entries = Vec::new();
     for scene in &scenes {
         if names.is_empty() || names.iter().any(|name| name == scene.name) {
-            let (row, detail) = compare_scene(scene, &folder)?;
-            println!("{row}");
-            let _ = writeln!(report, "{row}");
-            details.push_str(&detail);
+            let entry = compare_scene(scene, &folder)?;
+            println!("{}", entry.row());
+            entries.push(entry);
         }
     }
-    report.push_str(&details);
-    let path = folder.join("report.md");
-    std::fs::write(&path, report).map_err(|err| err.to_string())?;
-    println!("\nReport: {}", path.display());
+    let page = report::write(&folder, &check, &entries)?;
+    println!("\nReport: {}", page.display());
     Ok(())
 }
 
-/// Draws a scene with both renderers. Returns its row in the table, and what is
-/// known about it.
-fn compare_scene(scene: &Scene, folder: &Path) -> Result<(String, String), String> {
+/// Draws a scene with both renderers, and saves the picture of their difference.
+fn compare_scene<'a>(scene: &'a Scene, folder: &Path) -> Result<Entry<'a>, String> {
     let reference = cycles::draw(scene, &folder.join("cache"))?;
     let engine = engine::draw(scene)?;
-    let difference = compare::difference(&reference.image, &engine);
-    let picture = format!("{}.png", scene.name);
     compare::picture(&reference.image, &engine)
-        .save(folder.join(&picture))
+        .save(folder.join(format!("{}.png", scene.name)))
         .map_err(|err| err.to_string())?;
-
-    let row = format!(
-        "| {} | {:.1}% | {:.1}% | {:.4} | {:.2}% |",
-        scene.name,
-        difference.brightness * 100.0,
-        difference.mean * 100.0,
-        difference.squared,
-        reference.noise * 100.0,
-    );
-    let mut detail = format!("\n## {}\n\n{}.\n\n", scene.name, scene.purpose);
-    let results = compare::known(scene, &reference.image, &engine);
-    if !results.is_empty() {
-        detail.push_str("| Place | Known | Path tracer | Engine |\n|---|---|---|---|\n");
-        for (known, result) in scene.known.iter().zip(results) {
-            let _ = writeln!(
-                detail,
-                "| {:?}: {} | {:.3} | {:.3} | {:.3} |",
-                known.place, known.reason, result.expected, result.reference, result.engine
-            );
-        }
-        detail.push('\n');
-    }
-    let _ = writeln!(
-        detail,
-        "From top to bottom: path tracer, engine, difference. Red is too bright, blue is too \
-         dark.\n\n![{0}]({picture})",
-        scene.name
-    );
-    Ok((row, detail))
+    Ok(Entry {
+        scene,
+        difference: compare::difference(&reference.image, &engine),
+        seen: compare::seen(scene.part, &reference.image, &engine),
+        noise: reference.noise,
+        known: compare::known(scene, &reference.image, &engine),
+    })
 }

@@ -1,6 +1,8 @@
 //! The scenes. Each is described once, and drawn by the engine and by the path
 //! tracer from this description.
 
+mod occlusion;
+
 use serde::Serialize;
 use vibe_engine::renderer::{MeshData, PrimitiveType};
 
@@ -24,8 +26,20 @@ pub struct Scene {
     pub samples: u32,
     /// Places with an answer that can be calculated by hand.
     pub known: Vec<Known>,
-    /// Whether the engine draws shadows and ambient occlusion.
-    pub occlusion: bool,
+    /// Whether lights cast shadows.
+    pub shadows: bool,
+    pub part: Part,
+}
+
+/// What is compared.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    /// The light of the picture.
+    Light,
+    /// Ambient occlusion alone: the part of the surroundings that is free within
+    /// a distance, weighted by the cosine. 1 is open, and 0 is closed.
+    Occlusion { radius: f32 },
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -124,7 +138,8 @@ impl Scene {
             bounces: 0,
             samples: 1024,
             known: Vec::new(),
-            occlusion: false,
+            shadows: false,
+            part: Part::Light,
         }
     }
 
@@ -193,7 +208,7 @@ impl Scene {
             material: None,
         });
         scene.samples = 512;
-        scene.occlusion = true;
+        scene.shadows = true;
         scene
     }
 }
@@ -224,6 +239,9 @@ pub fn all(sponza: Option<String>) -> Vec<Scene> {
             0.0,
         ),
         point_light(),
+        occlusion::corner(),
+        occlusion::thin(),
+        occlusion::objects(),
     ];
     if let Some(model) = sponza {
         scenes.extend(sponza_scenes(model));
@@ -241,7 +259,7 @@ fn point_light() -> Scene {
     scene
 }
 
-fn sponza_scenes(model: String) -> [Scene; 2] {
+fn sponza_scenes(model: String) -> [Scene; 3] {
     let sun = Scene::sponza(
         "sponza-sun",
         "Materials, textures and shadows, with light from the sun only",
@@ -250,9 +268,14 @@ fn sponza_scenes(model: String) -> [Scene; 2] {
     let mut full = Scene::sponza(
         "sponza-full",
         "Everything together, with light that bounces",
-        model,
+        model.clone(),
     );
     full.sky = 1.0;
     full.bounces = 8;
-    [sun, full]
+    let occlusion = occlusion::alone(Scene::sponza(
+        "occlusion-sponza",
+        "Ambient occlusion in a real scene",
+        model,
+    ));
+    [sun, full, occlusion]
 }
