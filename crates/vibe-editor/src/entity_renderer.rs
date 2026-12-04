@@ -8,6 +8,8 @@ use glam::Mat4;
 use vibe_scene::SceneDocument;
 use wgpu::util::DeviceExt;
 
+use crate::entity_color::entity_color;
+
 /// Maximum number of entities that can be rendered.
 const MAX_ENTITIES: usize = 256;
 
@@ -326,37 +328,7 @@ impl EntityRenderer {
             let scale = Mat4::from_scale(entity.transform.scale);
             let model_matrix = translation * rotation * scale;
 
-            // Get color from material component or use default
-            let color = if let Some(material_data) = entity.components.get("Material") {
-                if let Some(color_arr) = material_data.get("color") {
-                    if let Some(arr) = color_arr.as_array() {
-                        let r = arr
-                            .first()
-                            .and_then(serde_json::Value::as_f64)
-                            .unwrap_or(0.5) as f32;
-                        let g = arr
-                            .get(1)
-                            .and_then(serde_json::Value::as_f64)
-                            .unwrap_or(0.5) as f32;
-                        let b = arr
-                            .get(2)
-                            .and_then(serde_json::Value::as_f64)
-                            .unwrap_or(0.5) as f32;
-                        let a = arr
-                            .get(3)
-                            .and_then(serde_json::Value::as_f64)
-                            .unwrap_or(1.0) as f32;
-                        [r, g, b, a]
-                    } else {
-                        [0.5, 0.5, 0.5, 1.0]
-                    }
-                } else {
-                    [0.5, 0.5, 0.5, 1.0]
-                }
-            } else {
-                // Default color - gray for entities without material
-                [0.5, 0.5, 0.5, 1.0]
-            };
+            let color = entity_color(entity);
 
             // Brighten selected entities
             let is_selected = selection.contains(&entity.id);

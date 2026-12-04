@@ -575,7 +575,12 @@ fn req_editor_028_focus_needs_a_selection_and_keeps_the_view_direction() {
 fn req_editor_030_a_model_is_added_as_one_step_but_not_during_play() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
-    let model = Path::new("Content/robot.glb");
+    let root = dir.path().join("demo");
+    std::fs::create_dir_all(&root).expect("project directory");
+    ProjectState::create(&root, "Demo").expect("project is created");
+    session.open_project(&root).expect("project opens");
+    let model = root.join("Content").join("robot.glb");
+    let model = model.as_path();
     assert!(
         !session.add_model(model, glam::Vec3::ZERO),
         "no scene is open"

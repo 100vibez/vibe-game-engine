@@ -56,14 +56,13 @@ Drag a model or a scene from the grid and release it over the viewport. Folders,
 
 The entity for a model is named after the file. It is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone. In play mode nothing is added.
 
-The model itself is not loaded. The entity is drawn as a blue cube, and it gets two components:
+The editor does not load the model: in the viewport the entity is a grey cube. The entity gets one component, which names the file by its path from the project folder:
 
 ```json
-"Mesh": { "path": "<full path of the file>" },
-"Material": { "color": [0.2, 0.6, 0.8, 1.0] }
+"Mesh": { "source": { "Asset": "Content/Models/robot.glb" } }
 ```
 
-The runtime does not read these. It expects `source` in a `Mesh` and `base_color` in a `Material`, so a game draws a white cube for this entity. See [Scenes in a game](scene-management.md#scenes-in-a-game).
+It gets no `Material`, so a game draws the model with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](scene-management.md#scenes-in-a-game).
 
 ## Thumbnails
 
@@ -76,7 +75,6 @@ Folders, models, scenes and other files show a square that names their kind.
 - **No file operations.** Files cannot be created, renamed, moved, deleted or imported from the pane.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - **Every `.json` file counts as a scene.** Opening one that is not a scene shows an error in the Console.
-- **The mesh path is the full path of the file**, not a path inside the project. A scene with a dropped model refers to a location on your machine.
 - Only the project's first content folder is shown.
 - Models have no picture.
 - Models cannot be dropped when no scene is open.

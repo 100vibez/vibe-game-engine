@@ -1,7 +1,6 @@
 //! The context menu of the Viewport pane, opened with a right click.
 
-use crate::session::EditorSession;
-use crate::shell::hierarchy::CREATE_CHOICES;
+use crate::session::{EditorSession, NewEntity};
 
 use super::{pick, View};
 
@@ -14,7 +13,7 @@ pub(super) struct MenuState {
 
 /// What the user chose in the menu.
 enum Choice {
-    Create(&'static str),
+    Create(NewEntity),
     Duplicate,
     Copy,
     Paste,
@@ -81,8 +80,8 @@ fn items(ui: &mut egui::Ui, session: &EditorSession, on_entity: bool) -> Option<
     };
     let editing = session.play_state().is_editing();
     ui.menu_button("Create", |ui| {
-        for (label, name) in CREATE_CHOICES {
-            item(ui, editing, label, Choice::Create(name));
+        for kind in NewEntity::ALL {
+            item(ui, editing, kind.label(), Choice::Create(kind));
         }
     });
     if on_entity {
@@ -105,8 +104,8 @@ fn items(ui: &mut egui::Ui, session: &EditorSession, on_entity: bool) -> Option<
 
 fn apply(choice: Choice, session: &mut EditorSession) {
     match choice {
-        Choice::Create(name) => {
-            session.create_entity(name);
+        Choice::Create(kind) => {
+            session.create(kind);
         }
         Choice::Duplicate => {
             session.duplicate_selected();
