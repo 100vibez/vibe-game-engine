@@ -1,0 +1,13 @@
+[package]
+name = "rtprobe"
+version = "0.0.0"
+edition = "2021"
+[workspace]
+[profile.release]
+debug = false
+[dependencies]
+wgpu = "=30.0.2"
+pollster = "0.4"
+gltf = { version = "1.4", default-features = false, features = ["utils", "names"] }
+glam = "0.30"
+bytemuck = "1"
