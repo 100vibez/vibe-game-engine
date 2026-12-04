@@ -12,6 +12,7 @@ mod builder;
 mod document;
 mod entity;
 mod error;
+mod fields;
 mod registry;
 mod spawner;
 
@@ -19,6 +20,7 @@ pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::SceneDocument;
 pub use entity::{ComponentData, EntityData};
 pub use error::SceneError;
+pub use fields::SpawnWarning;
 pub use registry::ComponentRegistry;
 pub use spawner::{EntityIdMap, SceneSpawner};
 

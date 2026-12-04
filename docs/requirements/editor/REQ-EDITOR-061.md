@@ -35,7 +35,7 @@ The choice of the colour is the function `entity_color` in `crates/vibe-editor/s
 
 ## Notes
 
-After REQ-SCENE-012 the editor itself writes no `Material` with `color`. Scenes saved before that, and `assets/scenes/test_scene.json` (REQ-SCENE-015), still have it.
+After REQ-SCENE-012 the editor itself writes no `Material` with `color`. Scenes saved before that still have it. `assets/scenes/test_scene.json` had it until REQ-SCENE-015.
 
 Alternatives considered:
 

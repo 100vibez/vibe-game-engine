@@ -1,7 +1,9 @@
 //! Scene spawning into ECS world.
 
+use crate::fields::{unknown_fields, SpawnWarning};
 use crate::{ComponentData, EntityData, SceneDocument, SceneError};
 use bevy_ecs::prelude::*;
+use serde::Deserialize;
 use std::collections::HashMap;
 use uuid::Uuid;
 use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
@@ -86,21 +88,31 @@ impl SceneSpawner {
     /// Spawns all entities from a scene document into the world.
     ///
     /// Returns an `EntityIdMap` that maps the persistent UUIDs to runtime Entity handles.
-    ///
-    /// # Arguments
-    ///
-    /// * `world` - The ECS world to spawn entities into
-    /// * `scene` - The scene document to spawn
-    ///
-    /// # Returns
-    ///
-    /// A map from persistent entity IDs to runtime Entity handles.
+    /// Each field that a component does not have is written to the log as a warning; use
+    /// [`SceneSpawner::spawn_reporting`] to get these warnings as values.
     pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<EntityIdMap, SceneError> {
+        let (id_map, warnings) = Self::spawn_reporting(world, scene)?;
+        for warning in &warnings {
+            log::warn!("Scene '{}': {warning}", scene.name);
+        }
+        Ok(id_map)
+    }
+
+    /// Spawns all entities from a scene document into the world, as [`SceneSpawner::spawn`]
+    /// does, and returns what was found wrong in the data of the components.
+    ///
+    /// A field that a known component does not have gives a [`SpawnWarning`]. The component
+    /// is still spawned from its other fields. Nothing is written to the log for these.
+    pub fn spawn_reporting(
+        world: &mut World,
+        scene: &SceneDocument,
+    ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
+        let mut warnings = Vec::new();
         let mut id_map = EntityIdMap::new();
 
         // First pass: spawn all entities without hierarchy
         for entity_data in &scene.entities {
-            let entity = Self::spawn_entity_data(world, entity_data);
+            let entity = Self::spawn_entity_data(world, entity_data, &mut warnings);
             id_map.insert(entity_data.id, entity);
         }
 
@@ -127,11 +139,15 @@ impl SceneSpawner {
             }
         }
 
-        Ok(id_map)
+        Ok((id_map, warnings))
     }
 
     /// Spawns a single entity from entity data.
-    fn spawn_entity_data(world: &mut World, entity_data: &EntityData) -> Entity {
+    fn spawn_entity_data(
+        world: &mut World,
+        entity_data: &EntityData,
+        warnings: &mut Vec<SpawnWarning>,
+    ) -> Entity {
         let mut entity_commands = world.spawn((
             EntityId::from_uuid(entity_data.id),
             Name::new(&entity_data.name),
@@ -142,108 +158,39 @@ impl SceneSpawner {
         ));
 
         // Spawn built-in components based on component data
-        Self::spawn_components(&mut entity_commands, &entity_data.components);
+        Self::spawn_components(&mut entity_commands, entity_data, warnings);
 
         entity_commands.id()
     }
 
-    /// Spawns components from component data onto an entity.
-    fn spawn_components(entity: &mut EntityWorldMut, components: &HashMap<String, ComponentData>) {
+    /// Spawns the components of `entity_data` that the spawner knows onto an entity.
+    fn spawn_components(
+        entity: &mut EntityWorldMut,
+        entity_data: &EntityData,
+        warnings: &mut Vec<SpawnWarning>,
+    ) {
         use vibe_renderer::{
             Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
         };
 
-        log::debug!("Spawning {} components", components.len());
-        for (name, data) in components {
-            log::debug!("  Processing component: {name}");
+        for (name, data) in &entity_data.components {
+            let mut found = ComponentSpawn {
+                entity_data,
+                name,
+                data,
+                warnings,
+            };
             match name.as_str() {
-                "Camera" => match data.to_value::<Camera>() {
-                    Ok(camera) => {
-                        log::debug!("    Camera deserialized successfully");
-                        entity.insert(camera);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize Camera component: {e:?}");
-                    }
-                },
-                "Material" => match data.to_value::<Material>() {
-                    Ok(material) => {
-                        log::debug!(
-                            "    Material deserialized successfully: {:?}",
-                            material.base_color
-                        );
-                        entity.insert(material);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize Material component: {e:?}");
-                    }
-                },
-                "Mesh" => match data.to_value::<Mesh>() {
-                    Ok(mesh) => {
-                        log::debug!("    Mesh deserialized successfully: {:?}", mesh.source);
-                        entity.insert(mesh);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize Mesh component: {e:?}");
-                    }
-                },
-                "DirectionalLight" => match data.to_value::<DirectionalLight>() {
-                    Ok(light) => {
-                        log::debug!(
-                            "    DirectionalLight deserialized: dir={:?}, cast_shadows={}",
-                            light.direction,
-                            light.cast_shadows
-                        );
-                        entity.insert(light);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize DirectionalLight component: {e:?}");
-                    }
-                },
-                "AmbientLight" => {
-                    // AmbientLight is a Resource, not a Component
-                    // We store it temporarily and let the caller handle it
-                    log::debug!(
-                        "    AmbientLight is handled as a resource, skipping component insert"
-                    );
-                }
-                "FogSettings" => {
-                    // FogSettings is a Resource, not a Component
-                    // It's handled by the game loader which inserts it as a world resource
-                    log::debug!(
-                        "    FogSettings is handled as a resource, skipping component insert"
-                    );
-                }
-                "PointLight" => match data.to_value::<PointLight>() {
-                    Ok(light) => {
-                        log::debug!("    PointLight deserialized: color={:?}", light.color);
-                        entity.insert(light);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize PointLight component: {e:?}");
-                    }
-                },
-                "SpotLight" => match data.to_value::<SpotLight>() {
-                    Ok(light) => {
-                        log::debug!("    SpotLight deserialized: color={:?}", light.color);
-                        entity.insert(light);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize SpotLight component: {e:?}");
-                    }
-                },
-                "Skybox" => match data.to_value::<Skybox>() {
-                    Ok(skybox) => {
-                        log::debug!("    Skybox deserialized: intensity={}", skybox.intensity);
-                        entity.insert(skybox);
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to deserialize Skybox component: {e:?}");
-                    }
-                },
-                _ => {
-                    log::debug!("Unknown component type: {name}");
-                }
+                "Camera" => found.insert::<Camera>(entity),
+                "Material" => found.insert::<Material>(entity),
+                "Mesh" => found.insert::<Mesh>(entity),
+                "DirectionalLight" => found.insert::<DirectionalLight>(entity),
+                "PointLight" => found.insert::<PointLight>(entity),
+                "SpotLight" => found.insert::<SpotLight>(entity),
+                "Skybox" => found.insert::<Skybox>(entity),
+                // Resources, not components: the game loader reads them from the scene.
+                "AmbientLight" | "FogSettings" => {}
+                _ => log::debug!("Unknown component type: {name}"),
             }
         }
     }
@@ -276,9 +223,45 @@ impl SceneSpawner {
         ));
 
         // Update other components
-        Self::spawn_components(&mut entity_mut, &entity_data.components);
+        let mut warnings = Vec::new();
+        Self::spawn_components(&mut entity_mut, entity_data, &mut warnings);
+        for warning in &warnings {
+            log::warn!("{warning}");
+        }
 
         Ok(())
+    }
+}
+
+/// One component of an entity in a scene, on its way into the world.
+struct ComponentSpawn<'a> {
+    entity_data: &'a EntityData,
+    name: &'a str,
+    data: &'a ComponentData,
+    warnings: &'a mut Vec<SpawnWarning>,
+}
+
+impl ComponentSpawn<'_> {
+    /// Reads the data as a `T` and inserts it. Data of the wrong type is written to the log
+    /// and the component is left out. A field that `T` does not have becomes a warning.
+    fn insert<T: Component + for<'de> Deserialize<'de>>(&mut self, entity: &mut EntityWorldMut) {
+        match self.data.to_value::<T>() {
+            Ok(component) => {
+                entity.insert(component);
+            }
+            Err(e) => {
+                log::warn!("Failed to deserialize {} component: {e:?}", self.name);
+                return;
+            }
+        }
+        for field in unknown_fields::<T>(self.data) {
+            self.warnings.push(SpawnWarning {
+                entity_id: self.entity_data.id,
+                entity: self.entity_data.name.clone(),
+                component: self.name.to_string(),
+                field,
+            });
+        }
     }
 }
 
@@ -340,5 +323,96 @@ mod tests {
 
         let children = world.get::<Children>(parent_entity).unwrap();
         assert_eq!(children.len(), 1);
+    }
+
+    fn entity_with(name: &str, component: &str, data: serde_json::Value) -> SceneDocument {
+        let mut scene = SceneDocument::new("Test");
+        let id = scene.create_entity(name);
+        scene
+            .get_entity_mut(id)
+            .expect("the entity was created")
+            .components
+            .insert(component.to_string(), ComponentData::from(data));
+        scene
+    }
+
+    #[test]
+    fn req_scene_014_a_material_with_color_is_reported_and_spawned() {
+        use vibe_renderer::Material;
+        let scene = entity_with(
+            "Crate",
+            "Material",
+            serde_json::json!({ "color": [1.0, 0.0, 0.0, 1.0] }),
+        );
+        let mut world = World::new();
+
+        let (ids, warnings) =
+            SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+        assert_eq!(warnings.len(), 1);
+        let warning = &warnings[0];
+        assert_eq!(
+            (
+                warning.entity.as_str(),
+                warning.component.as_str(),
+                warning.field.as_str()
+            ),
+            ("Crate", "Material", "color")
+        );
+        assert_eq!(warning.entity_id, scene.entities[0].id);
+        let text = warning.to_string();
+        assert!(text.contains("Crate") && text.contains("Material") && text.contains("color"));
+
+        let entity = ids.get_entity(scene.entities[0].id).expect("spawned");
+        let material = world.get::<Material>(entity).expect("a Material");
+        assert_eq!(material.base_color, Material::default().base_color);
+    }
+
+    #[test]
+    fn req_scene_014_a_mesh_with_path_is_reported_and_spawned() {
+        use vibe_renderer::{Mesh, MeshSource, PrimitiveType};
+        let scene = entity_with("Robot", "Mesh", serde_json::json!({ "path": "a.glb" }));
+        let mut world = World::new();
+
+        let (ids, warnings) =
+            SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].component, "Mesh");
+        assert_eq!(warnings[0].field, "path");
+        let entity = ids.get_entity(scene.entities[0].id).expect("spawned");
+        let mesh = world.get::<Mesh>(entity).expect("a Mesh");
+        assert!(matches!(
+            mesh.source,
+            MeshSource::Primitive(PrimitiveType::Cube)
+        ));
+    }
+
+    #[test]
+    fn req_scene_014_known_fields_give_no_warning() {
+        use crate::SceneBuilderExt;
+        let mut scene = SceneDocument::new("Test");
+        scene.spawn_cube().build();
+        scene.spawn_sphere().build();
+        scene.spawn_plane().build();
+        scene.spawn_camera().build();
+        scene.spawn("Robot").mesh_asset("a.glb").build();
+        let mut world = World::new();
+
+        let (_, warnings) =
+            SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+        assert_eq!(warnings, []);
+    }
+
+    #[test]
+    fn req_scene_014_an_unknown_component_is_not_checked() {
+        let scene = entity_with("Door", "Hinge", serde_json::json!({ "angle": 90 }));
+        let mut world = World::new();
+
+        let (_, warnings) =
+            SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+        assert_eq!(warnings, []);
     }
 }

@@ -52,4 +52,4 @@ Alternatives considered:
 - An extension of its own, such as `.vscene` or `.vibe`. Text editors and other tools would no longer treat the file as JSON, and the example scene and every document would have to change.
 - Renaming the file in criterion 5. Rejected: a save should not move a file that the user opened by name.
 
-`assets/scenes/test_scene.json` does not have the ending; see REQ-SCENE-015.
+`assets/scenes/test_scene.json` did not have the ending. It is `assets/scenes/test.scene.json` since REQ-SCENE-015.
