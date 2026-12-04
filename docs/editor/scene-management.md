@@ -12,7 +12,7 @@ Several scenes can be open at once. Each has a tab under the menu bar, and its o
 
 | Way | Notes |
 |---|---|
-| **File > Open Scene...** or Ctrl+O | A file dialog. It starts in the folder of the active scene's file, else in the project's `Content/Scenes` folder |
+| **File > Open Scene...** or Ctrl+O | A file dialog. It starts in the folder of the active scene's file, else in the project's `Content/Scenes` folder. A scene file with another name, such as `old_level.json`, can be opened too, and Save Scene then writes to that same file |
 | **File > Open Recent Scene** | The ten scene files opened or saved last |
 | Double-click a scene in the Assets pane | |
 | Drag a scene from the Assets pane onto the viewport | |
@@ -24,7 +24,7 @@ The scene opens in a new tab and becomes the active scene. If the file is alread
 | Action | Result |
 |---|---|
 | **File > Save Scene** or Ctrl+S | Writes the active scene to its file. A scene with no file gets the Save As dialog |
-| **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.scene.json` |
+| **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.scene.json`. A name without that ending gets it: `level.json` and `level` are both written as `level.scene.json`, and the Console names the file |
 | **File > Save Project** | Saves every changed scene that already has a file, then `vibe.project.toml` and the asset registry |
 
 Saving sets the scene's name to the file name without `.json` and `.scene`. For example, `level1.scene.json` gives the name "level1".
@@ -100,6 +100,5 @@ Components that are already in a scene file are kept when the editor saves it, a
 ## Known limitations
 
 - Untitled scenes are not autosaved.
-- The file dialogs list `.json` files.
-- Every `.json` file counts as a scene in the Assets pane. Opening one that is not a scene shows an error in the Console.
+- The file dialogs list every `.json` file, not only scenes.
 - There is no "revert to saved" and no "close all".

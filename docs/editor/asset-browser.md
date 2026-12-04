@@ -12,7 +12,7 @@ Files of every type are listed. Names that start with a dot and the asset regist
 |---|---|---|
 | `.gltf`, `.glb` | Model | Meshes |
 | `.png`, `.jpg`, `.jpeg` | Image | Textures |
-| `.json`, `.vibe` | Scene | Scenes |
+| A name that ends in `.scene.json` | Scene | Scenes |
 | Anything else | File | Other |
 
 Folders come first, then files, each sorted by name.
@@ -74,7 +74,6 @@ Folders, models, scenes and other files show a square that names their kind.
 
 - **No file operations.** Files cannot be created, renamed, moved, deleted or imported from the pane.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
-- **Every `.json` file counts as a scene.** Opening one that is not a scene shows an error in the Console.
 - Only the project's first content folder is shown.
 - Models have no picture.
 - Models cannot be dropped when no scene is open.

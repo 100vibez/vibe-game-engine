@@ -29,8 +29,10 @@
 //! let tabs = manager.tab_info();
 //! ```
 
+mod file_name;
 mod manager;
 mod open_scene;
 
+pub use file_name::{is_scene_file, scene_file_path, SCENE_FILE_ENDING};
 pub use manager::{SceneManager, TabInfo};
 pub use open_scene::OpenScene;

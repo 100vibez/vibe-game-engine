@@ -22,7 +22,7 @@ The old interface accepts the same drops: a scene file is opened, and a model be
 1. Model and scene tiles of the Assets pane can be dragged; tiles of folders, images and other files cannot.
 2. A model (`.gltf`, `.glb`) dropped on the viewport adds an entity named after the file, without its extension, where the ray under the pointer meets the plane Y = 0.
 3. Undo removes the added entity.
-4. A scene (`.json`, `.vibe`) dropped on the viewport is opened and becomes the active scene.
+4. A scene (a file whose name ends in `.scene.json`, REQ-EDITOR-060) dropped on the viewport is opened and becomes the active scene.
 5. In play mode a dropped model adds nothing, and the console says why.
 
 ## Verification
