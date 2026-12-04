@@ -1,18 +1,18 @@
 //! The transform gizmo, drawn over the scene with the egui painter.
 //!
 //! Its handles and their hit tests are those of the old interface ([`crate::gizmo`]): three
-//! arrows (Move), three rings (Rotate) or three lines ending in a box (Scale), along the world
-//! axes, on the first of the entities that a drag changes
+//! arrows (Move), three rings (Rotate) or three lines ending in a box (Scale), along the axes
+//! of the world or of the entity ([`GizmoSpace`]), on the first of the entities that a drag changes
 //! ([`EditorSession::gizmo_entities`]). The old gizmo is drawn with wgpu inside the scene;
 //! here only its toolkit-free math is reused, and the handles are projected with the camera.
 
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 
 use crate::gizmo::{pick_axis, GizmoAxis, GizmoDragState, GizmoMode};
 use crate::picking::Ray;
-use crate::session::EditorSession;
+use crate::session::{EditorSession, GizmoSpace};
 
 use super::View;
 
@@ -39,7 +39,14 @@ pub(super) struct GizmoState {
     /// The handle under the pointer.
     hovered: GizmoAxis,
     /// The drag in progress.
-    drag: Option<GizmoDragState>,
+    drag: Option<Drag>,
+}
+
+/// A drag in progress: the old gizmo's drag, worked out in the frame of the handles.
+struct Drag {
+    state: GizmoDragState,
+    /// The rotation of the handles when the drag began.
+    frame: Quat,
 }
 
 /// The gizmo of this frame: the active tool on the first of the entities that a drag changes.
@@ -47,6 +54,8 @@ struct Gizmo {
     mode: GizmoMode,
     entity: Uuid,
     transform: Transform,
+    /// The rotation of the handles: none for the axes of the world, the entity's for its own.
+    frame: Quat,
 }
 
 impl Gizmo {
@@ -58,10 +67,15 @@ impl Gizmo {
         }
         let entity = *session.gizmo_entities().first()?;
         let transform = session.active_document()?.get_entity(entity)?.transform;
+        let frame = match session.gizmo_space {
+            GizmoSpace::World => Quat::IDENTITY,
+            GizmoSpace::Local => transform.rotation.normalize(),
+        };
         Some(Self {
             mode,
             entity,
             transform,
+            frame,
         })
     }
 
@@ -77,7 +91,8 @@ impl Gizmo {
     /// The handle under a point of the pane, and where the ray through it meets the handle.
     fn hit(&self, view: &View, point: egui::Pos2) -> (GizmoAxis, Option<Vec3>) {
         let distance = view.camera_position.distance(self.position());
-        pick_axis(&view.ray(point), self.mode, self.position(), distance)
+        let ray = ray_in_frame(&view.ray(point), self.position(), self.frame);
+        pick_axis(&ray, self.mode, self.position(), distance)
     }
 }
 
@@ -147,13 +162,16 @@ impl GizmoState {
             return;
         }
         self.hovered = axis;
-        self.drag = Some(GizmoDragState {
-            axis,
-            mode: gizmo.mode,
-            start_position: gizmo.transform.position,
-            start_rotation: gizmo.transform.rotation,
-            start_scale: gizmo.transform.scale,
-            start_world_point: point,
+        self.drag = Some(Drag {
+            state: GizmoDragState {
+                axis,
+                mode: gizmo.mode,
+                start_position: gizmo.transform.position,
+                start_rotation: gizmo.transform.rotation,
+                start_scale: gizmo.transform.scale,
+                start_world_point: point,
+            },
+            frame: gizmo.frame,
         });
     }
 
@@ -165,15 +183,18 @@ impl GizmoState {
         let Some(centre) = view.project(gizmo.position()) else {
             return;
         };
-        let active = self.drag.as_ref().map_or(self.hovered, |drag| drag.axis);
+        let active = self
+            .drag
+            .as_ref()
+            .map_or(self.hovered, |drag| drag.state.axis);
         let size = gizmo.size(view);
         for axis in AXES {
             let colour = colour(axis, axis == active);
-            let tip = gizmo.position() + axis.direction() * size;
+            let tip = gizmo.position() + gizmo.frame * axis.direction() * size;
             match gizmo.mode {
                 GizmoMode::Translate => paint_arrow(painter, view, centre, tip, colour),
                 GizmoMode::Rotate => {
-                    paint_ring(painter, view, gizmo.position(), axis, size, colour);
+                    paint_ring(painter, view, &gizmo, axis, size, colour);
                 }
                 GizmoMode::Scale => paint_scale_handle(painter, view, centre, tip, colour),
                 GizmoMode::Select => {}
@@ -187,31 +208,59 @@ fn escape_pressed(ui: &egui::Ui) -> bool {
     ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 
+/// `ray` as seen from handles turned by `frame` around `centre`. In that frame the handles
+/// point along the axes of the world, which is what the old gizmo's math expects.
+fn ray_in_frame(ray: &Ray, centre: Vec3, frame: Quat) -> Ray {
+    let inverse = frame.inverse();
+    Ray {
+        origin: centre + inverse * (ray.origin - centre),
+        direction: inverse * ray.direction,
+    }
+}
+
 /// Gives the entity of the gizmo the transform that puts the grabbed point under the pointer;
 /// the session gives the other dragged entities the same change.
-fn follow(drag: &GizmoDragState, ray: &Ray, view: &View, session: &mut EditorSession) {
-    let camera = view.camera_position;
-    let at = drag.start_position;
+fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession) {
+    let (state, frame) = (&drag.state, drag.frame);
+    let at = state.start_position;
+    let ray = ray_in_frame(ray, at, frame);
+    let camera = at + frame.inverse() * (view.camera_position - at);
     let start = Transform {
-        position: drag.start_position,
-        rotation: drag.start_rotation,
-        scale: drag.start_scale,
+        position: state.start_position,
+        rotation: state.start_rotation,
+        scale: state.start_scale,
     };
-    let transform = match drag.mode {
-        GizmoMode::Translate => drag
-            .calculate_translate_delta(ray, camera, at)
-            .map(|position| Transform { position, ..start }),
-        GizmoMode::Rotate => drag
-            .calculate_rotate_delta(ray, camera, at)
-            .map(|rotation| Transform { rotation, ..start }),
-        GizmoMode::Scale => drag
-            .calculate_scale_delta(ray, camera, at)
+    let transform = match state.mode {
+        GizmoMode::Translate => state
+            .calculate_translate_delta(&ray, camera, at)
+            .map(|position| Transform {
+                position: at + frame * (position - at),
+                ..start
+            }),
+        GizmoMode::Rotate => state
+            .calculate_rotate_delta(&ray, camera, at)
+            .map(|rotation| Transform {
+                rotation: turned(rotation, state.start_rotation, frame),
+                ..start
+            }),
+        GizmoMode::Scale => state
+            .calculate_scale_delta(&ray, camera, at)
             .map(|scale| Transform { scale, ..start }),
         GizmoMode::Select => None,
     };
     if let Some(transform) = transform {
         session.drag_transform(transform);
     }
+}
+
+/// The rotation after a rotate drag. `in_frame` is the answer of the old gizmo's math, a turn
+/// around an axis of the frame before `start`; the turn is taken around the handle's real axis.
+fn turned(in_frame: Quat, start: Quat, frame: Quat) -> Quat {
+    if frame == Quat::IDENTITY {
+        return in_frame;
+    }
+    let turn = in_frame * start.inverse();
+    (frame * turn * frame.inverse() * start).normalize()
 }
 
 /// The colour of a handle: red, green or blue, brighter when it is hovered or dragged.
@@ -251,7 +300,7 @@ fn paint_arrow(
 fn paint_ring(
     painter: &egui::Painter,
     view: &View,
-    centre: Vec3,
+    gizmo: &Gizmo,
     axis: GizmoAxis,
     size: f32,
     colour: egui::Color32,
@@ -262,6 +311,8 @@ fn paint_ring(
         GizmoAxis::Z => (Vec3::X, Vec3::Y),
         GizmoAxis::None => return,
     };
+    let (u, v) = (gizmo.frame * u, gizmo.frame * v);
+    let centre = gizmo.position();
     let radius = size * RING_RADIUS;
     let points: Option<Vec<egui::Pos2>> = (0..=RING_SEGMENTS)
         .map(|i| {

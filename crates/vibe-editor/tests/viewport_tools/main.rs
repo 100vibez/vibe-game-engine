@@ -9,6 +9,7 @@
 mod drop;
 mod group;
 mod keys;
+mod local_axes;
 mod menu;
 
 use egui_kittest::kittest::{NodeT, Queryable};
