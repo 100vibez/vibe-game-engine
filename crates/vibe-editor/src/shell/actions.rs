@@ -29,6 +29,12 @@ pub(super) enum Action {
     Delete,
     SelectAll,
     CreateEmpty,
+    /// Enter play mode.
+    Play,
+    /// Pause while playing, resume while paused.
+    PauseOrResume,
+    /// Leave play mode.
+    Stop,
     /// Show the pane if it is hidden, and hide it if it is shown.
     TogglePane(Pane),
     ResetLayout,
@@ -39,7 +45,9 @@ const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
 
 /// Every shortcut and its action. A shortcut with Shift comes before the same key without
 /// it, because egui lets a shortcut match when more modifiers are held.
-const SHORTCUTS: [(Modifiers, Key, Action); 15] = [
+const SHORTCUTS: [(Modifiers, Key, Action); 20] = [
+    (COMMAND_SHIFT, Key::N, Action::NewProject),
+    (COMMAND_SHIFT, Key::O, Action::OpenProject),
     (COMMAND_SHIFT, Key::S, Action::SaveSceneAs),
     (COMMAND_SHIFT, Key::Z, Action::Redo),
     (Modifiers::COMMAND, Key::N, Action::NewScene),
@@ -52,6 +60,9 @@ const SHORTCUTS: [(Modifiers, Key, Action); 15] = [
     (Modifiers::COMMAND, Key::V, Action::Paste),
     (Modifiers::COMMAND, Key::D, Action::Duplicate),
     (Modifiers::COMMAND, Key::A, Action::SelectAll),
+    (Modifiers::SHIFT, Key::F5, Action::Stop),
+    (Modifiers::NONE, Key::F5, Action::Play),
+    (Modifiers::NONE, Key::F6, Action::PauseOrResume),
     (Modifiers::NONE, Key::Delete, Action::Delete),
     (Modifiers::NONE, Key::Backspace, Action::Delete),
     (
@@ -81,7 +92,9 @@ impl Action {
     fn works_while_typing(self) -> bool {
         matches!(
             self,
-            Action::NewScene
+            Action::NewProject
+                | Action::OpenProject
+                | Action::NewScene
                 | Action::OpenScene
                 | Action::SaveScene
                 | Action::SaveSceneAs
@@ -105,7 +118,8 @@ impl EditorShell {
             }
             Action::SaveProject => session.project.is_some(),
             Action::SaveScene | Action::SaveSceneAs | Action::SelectAll => has_scene,
-            Action::CloseScene | Action::CreateEmpty => has_scene && editing,
+            Action::CloseScene | Action::CreateEmpty | Action::Play => has_scene && editing,
+            Action::PauseOrResume | Action::Stop => !editing,
             Action::Undo => session.can_undo() && editing,
             Action::Redo => session.can_redo() && editing,
             Action::Copy => has_selection,
@@ -164,6 +178,26 @@ impl EditorShell {
             Action::TogglePane(pane) => layout::toggle_pane(&mut self.tree, pane),
             Action::ResetLayout => self.reset_layout(),
             Action::About => self.about(),
+            _ => self.perform_play(action),
+        }
+    }
+
+    /// The play controls, as the buttons of the viewport's toolbar.
+    fn perform_play(&mut self, action: Action) {
+        let session = &mut self.session;
+        match action {
+            Action::Play => {
+                session.play();
+            }
+            Action::PauseOrResume if session.play_state().is_paused() => {
+                session.resume();
+            }
+            Action::PauseOrResume => {
+                session.pause();
+            }
+            Action::Stop => {
+                session.stop();
+            }
             _ => {}
         }
     }

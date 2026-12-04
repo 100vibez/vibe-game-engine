@@ -202,6 +202,23 @@ fn req_editor_041_shortcuts_do_what_their_menu_items_do() {
 }
 
 #[test]
+fn req_editor_041_shift_makes_the_project_shortcuts_of_n_and_o() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, picker) = shell_with_picker(session_with_entities(&dir));
+    let command_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+
+    press(&mut harness, command_shift, Key::N);
+    harness.get_by_label("New Project");
+    assert_eq!(harness.state().session.scenes.len(), 1, "no new scene");
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(harness.query_by_label("New Project").is_none());
+
+    press(&mut harness, command_shift, Key::O);
+    harness.get_by_label("Open Project");
+    assert!(picker.requests().is_empty(), "no file dialog for a scene");
+}
+
+#[test]
 fn req_editor_041_copy_and_paste_arrive_as_clipboard_events() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_picker(session_with_entities(&dir));

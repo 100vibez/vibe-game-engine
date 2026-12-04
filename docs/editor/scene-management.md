@@ -57,7 +57,7 @@ Closing a scene discards its undo history.
 
 ## Play, Pause and Stop
 
-These buttons of the viewport's toolbar do not run the scene. No game systems, physics or scripts are started, and the viewport looks the same.
+These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, do not run the scene. No game systems, physics or scripts are started, and the viewport looks the same.
 
 | Button | What happens |
 |---|---|

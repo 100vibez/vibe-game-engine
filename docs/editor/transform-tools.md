@@ -17,7 +17,7 @@ The buttons are in the toolbar of the viewport. The keys work only while the poi
 
 1. Select an entity. The gizmo appears at its position.
 2. Move the pointer over a handle. The handle becomes brighter.
-3. Hold the left button and drag. Release to finish.
+3. Hold the left button and drag. Release to finish, or press Escape to give up the drag and put the entity back.
 
 Red is the X axis, green is Y and blue is Z.
 
@@ -44,4 +44,3 @@ Each drag is one undo step, recorded when the button is released. A drag that en
 - **One entity at a time.** A multi-selection cannot be transformed together.
 - **Parents are ignored.** The gizmo is placed at the entity's own position values, and a child is not moved when its parent is.
 - **No snapping** to a grid or to angle steps.
-- **A drag cannot be cancelled.** Escape does nothing. Release the button and undo.

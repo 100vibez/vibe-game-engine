@@ -10,6 +10,8 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 
 | Shortcut | Action |
 |---|---|
+| Ctrl+Shift+N | New project |
+| Ctrl+Shift+O | Open a project |
 | Ctrl+N | New scene |
 | Ctrl+O | Open a scene file |
 | Ctrl+S | Save the active scene |
@@ -23,8 +25,11 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 | Ctrl+A | Select every entity of the active scene |
 | Delete or Backspace | Delete the selected entities |
 | `` ` `` (backquote) | Show or hide the Console |
+| F5 | Play |
+| F6 | Pause, or resume |
+| Shift+F5 | Stop |
 
-While you type in a text field, only the first five (the scene shortcuts) work. The other keys go to the text field.
+While you type in a text field, only the project and scene shortcuts (the first seven) work. The other keys go to the text field.
 
 ## With the pointer over the viewport
 
@@ -67,9 +72,8 @@ These keys do nothing when the pointer is over another pane, or while you type i
 | The question about unsaved changes | Escape | Cancel |
 | A name or a value being typed | Enter | Apply it |
 | A name or a value being typed | Escape | Leave it as it was |
+| A gizmo drag | Escape | Give up the drag: the entity goes back to where it was |
 
 ## Known limitations
 
-- There is no key for Play, Pause and Stop. They are buttons of the viewport's toolbar.
-- A gizmo drag cannot be cancelled with Escape. Release the button and undo.
 - With nothing selected, F does nothing.
