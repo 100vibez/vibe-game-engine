@@ -105,6 +105,8 @@ CARGO_PROFILE_DEV_DEBUG=true cargo test -p vibe-editor --config 'profile.dev.pac
 
 This rebuilds what it changes and adds to `target`; `cargo clean` afterwards gives the space back. The profiles are defined in the root `Cargo.toml` only.
 
+Release builds (`--release`) are optimised for speed and keep their symbols, so that times measured with them are the times of the engine and a profiler can name the functions. A wasm build that is to be small uses `--profile wasm-release`.
+
 ---
 
 ## 5. Code Style Guidelines

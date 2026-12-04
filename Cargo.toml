@@ -97,11 +97,17 @@ debug = "line-tables-only"
 opt-level = 2
 debug = false
 
-# Optimised for size, which the wasm builds need.
+# Optimised for speed. The symbols stay in the program, because a profiler needs them.
 [profile.release]
-opt-level = "z"
+opt-level = 3
 lto = true
 codegen-units = 1
+
+# For wasm builds, where the size of the download counts:
+# `cargo build --profile wasm-release --target wasm32-unknown-unknown`.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
 strip = true
 
 # Workspace-wide lint configuration
