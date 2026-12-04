@@ -30,8 +30,8 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
 | Light on rough surfaces keeps its energy | Metals and plastics | `lighting::white_surface_…`, and the scenes `furnace-*` of the comparison below |
 | Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it | `indirect_light::*` |
-| Light from the sky | Built-in gradient only | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…` |
-| Sky background | Built-in gradient with adjustable brightness | `lighting::sky_intensity_changes_the_background` |
+| Light from the sky | From the built-in gradient or an HDR picture | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…`, `lighting::a_picture_…`, `lighting::a_small_sun_…` |
+| Sky background | Built-in gradient or an HDR picture, with adjustable brightness | `lighting::sky_intensity_…`, `lighting::a_picture_…`, `lighting::a_sky_that_cannot_be_loaded_…` |
 | Fog | Linear, exponential, exponential squared, height falloff | `lighting::fog_hides_distant_objects` (height falloff is not tested) |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
@@ -123,7 +123,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Missing**
 
-- Cube map and HDR skies, as a background or for lighting (#40).
 - MSAA, volumetric light, depth of field, motion blur and automatic exposure.
 
 **Performance**

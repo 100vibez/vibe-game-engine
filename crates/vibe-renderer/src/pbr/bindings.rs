@@ -539,39 +539,31 @@ pub fn create_material_texture_bind_group(
     })
 }
 
-/// Creates an IBL bind group for image-based lighting.
+/// Creates the bind group for the light of the sky (group 5).
 pub fn create_ibl_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    brdf_lut: &crate::brdf_lut::BrdfLut,
-    irradiance_map: &crate::irradiance::IrradianceMap,
-    prefilter_map: &crate::prefilter::PrefilterMap,
+    brdf: &crate::brdf_lut::BrdfLut,
+    matt: &TextureView,
+    mirrored: &TextureView,
+    sampler: &Sampler,
 ) -> BindGroup {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let resources = [
+        TextureView(&brdf.view),
+        Sampler(&brdf.sampler),
+        TextureView(matt),
+        Sampler(sampler),
+        TextureView(mirrored),
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("IBL Bind Group"),
+        label: Some("Light of the Sky"),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&brdf_lut.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&brdf_lut.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&irradiance_map.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(&irradiance_map.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&prefilter_map.view),
-            },
-        ],
+        entries: &entries,
     })
 }
 

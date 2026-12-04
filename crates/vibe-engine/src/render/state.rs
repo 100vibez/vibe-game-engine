@@ -3,6 +3,7 @@
 //! This module provides `RenderState`, a slim resource that manages GPU context
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
+use self::sky::SceneSky;
 use bevy_ecs::prelude::*;
 use glam::Vec3;
 use std::collections::HashMap;
@@ -19,7 +20,7 @@ use vibe_renderer::{
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, HdrRenderTarget, IblManager, LightingUniform, Material, PipelineBuilder,
+    ForwardPlusBuilder, HdrRenderTarget, LightingUniform, Material, PipelineBuilder,
     PipelineResources, QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
     MAX_CASCADES,
 };
@@ -31,6 +32,7 @@ use super::model::ModelPart;
 use super::texture_upload::MipmappedImage;
 
 mod scene_objects;
+mod sky;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -70,8 +72,8 @@ pub struct RenderState {
     /// Core GPU context (device, queue, surface config).
     pub context: RenderContext,
 
-    /// IBL manager for image-based lighting.
-    pub ibl_manager: IblManager,
+    /// The sky, and the light that comes from it.
+    sky: SceneSky,
 
     /// Main depth texture.
     pub depth_texture: wgpu::Texture,
@@ -153,10 +155,7 @@ impl RenderState {
         // Create render settings from pipeline configuration.
         let settings = settings_from_pipeline_config(&pipeline_config);
 
-        let ibl_manager = match pipeline_config.debug.uniform_sky {
-            Some(brightness) => IblManager::uniform(&context.device, &context.queue, brightness),
-            None => IblManager::new(&context.device, &context.queue),
-        };
+        let sky = SceneSky::new(&context.device, &context.queue);
 
         let graph_pipeline = build_graph_pipeline(
             &context.device,
@@ -207,7 +206,7 @@ impl RenderState {
 
         Ok(Self {
             context,
-            ibl_manager,
+            sky,
             depth_texture,
             depth_view,
             hdr_target,
@@ -510,17 +509,11 @@ impl RenderState {
             .map(|light| -light.direction.normalize_or_zero());
         pass_resources.set_shadow_light_direction(shadow_light_direction);
 
-        // Create skybox buffer (use procedural sky with intensity from scene or default)
-        let skybox_intensity = match self.pipeline_config.debug.uniform_sky {
-            Some(_) => 0.0,
-            None => scene_data.skybox_intensity.unwrap_or(1.0),
-        };
-        let skybox_buffer = create_skybox_buffer(
-            &self.context.device,
-            &scene_data.camera,
-            skybox_intensity,
-            false, // use_texture = false (procedural sky for now)
-        );
+        let uniform_sky = self.pipeline_config.debug.uniform_sky;
+        let (device, queue) = (&self.context.device, &self.context.queue);
+        self.sky
+            .update(device, queue, scene_data.skybox.as_ref(), uniform_sky);
+        let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
         // Add scene buffers to PassResources
         pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
@@ -537,12 +530,11 @@ impl RenderState {
                 });
         pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
 
-        // Set IBL bind group for PBR rendering
-        pass_resources.set_ibl_bind_group(self.ibl_manager.bind_group_arc());
-        pass_resources.ibl_prefilter_view =
-            Some(Arc::new(self.ibl_manager.prefilter_map().view.clone()));
-        pass_resources.ibl_prefilter_sampler =
-            Some(Arc::new(self.ibl_manager.prefilter_map().sampler.clone()));
+        let sky = &self.sky.maps;
+        pass_resources.set_ibl_bind_group(Arc::clone(sky.light()));
+        pass_resources.sky_view = Some(Arc::clone(sky.sky()));
+        pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
+        pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
         self.update_objects(&scene_data.entities);
         {
@@ -558,7 +550,7 @@ impl RenderState {
             ));
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
-        pass_resources.light_version = light_version(&scene_data.lighting);
+        pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -773,9 +765,10 @@ fn build_graph_pipeline(
     })
 }
 
-/// A number that is another one when a light changes.
-fn light_version(lighting: &LightingUniform) -> u64 {
+/// A number that is another one when a light or the sky changes.
+fn light_version(lighting: &LightingUniform, sky: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
+    sky.hash(&mut hasher);
     bytemuck::bytes_of(lighting).hash(&mut hasher);
     hasher.finish()
 }
@@ -799,6 +792,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
         .clone_from(&source.local_shadow_matrices);
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
+    target.sky_view = source.sky_view.clone();
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
     target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.settings = source.settings.clone();

@@ -642,7 +642,7 @@ fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {
 /// Converts an f32 to IEEE 754 half-precision (f16) stored as u16.
 ///
 /// This is a simplified conversion that handles the common cases.
-fn f32_to_f16(value: f32) -> u16 {
+pub(crate) fn f32_to_f16(value: f32) -> u16 {
     // Use the half crate pattern for conversion
     let bits = value.to_bits();
     let sign = (bits >> 31) & 1;

@@ -292,7 +292,7 @@ fn fresnel_schlick(cos_theta: f32, F0: vec3<f32>) -> vec3<f32> {
 // ============================================================================
 
 // Maximum mip level for the pre-filtered environment map
-// The map has 5 levels (DEFAULT_PREFILTER_MIP_LEVELS), so the last one is 4
+// The map has 5 levels (MIRRORED_LEVELS), so the last one is 4
 const MAX_PREFILTER_MIP: f32 = 4.0;
 
 /// Samples the BRDF Look-Up Table for IBL specular calculations.

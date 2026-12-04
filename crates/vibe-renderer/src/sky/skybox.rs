@@ -1,0 +1,104 @@
+//! The component that describes the sky, and the data for drawing it.
+
+use bevy_ecs::prelude::Component;
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3};
+use serde::{Deserialize, Serialize};
+
+/// The sky of a scene. It is the background, and it lights all objects.
+///
+/// Without a picture, the sky is a blue gradient.
+///
+/// ```
+/// use vibe_renderer::Skybox;
+///
+/// let evening = Skybox::from_picture("assets/skies/evening.hdr")
+///     .with_rotation(90.0)
+///     .with_intensity(0.5);
+/// # assert_eq!(evening.intensity, 0.5);
+/// ```
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Skybox {
+    /// Path of an HDR picture that shows all directions (equirectangular, twice as wide as
+    /// high). Its middle is in the direction of -Z.
+    pub picture: Option<String>,
+    /// Angle in degrees by which the picture is turned to the left, around the vertical axis.
+    pub rotation: f32,
+    /// Factor for the brightness of the sky and of its light.
+    pub intensity: f32,
+}
+
+impl Default for Skybox {
+    fn default() -> Self {
+        Self {
+            picture: None,
+            rotation: 0.0,
+            intensity: 1.0,
+        }
+    }
+}
+
+impl Skybox {
+    /// The built-in sky, a blue gradient.
+    #[must_use]
+    pub fn procedural() -> Self {
+        Self::default()
+    }
+
+    /// A sky from an HDR picture.
+    #[must_use]
+    pub fn from_picture(path: impl Into<String>) -> Self {
+        Self {
+            picture: Some(path.into()),
+            ..Self::default()
+        }
+    }
+
+    /// Sets the factor for the brightness.
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    /// Sets the angle in degrees by which the picture is turned to the left.
+    #[must_use]
+    pub fn with_rotation(mut self, degrees: f32) -> Self {
+        self.rotation = degrees;
+        self
+    }
+}
+
+/// What the shader needs to draw the background.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct SkyboxUniform {
+    inv_view_proj: [[f32; 4]; 4],
+    camera_position: [f32; 4],
+    params: [f32; 4],
+}
+
+impl SkyboxUniform {
+    /// Creates the data for a camera. The background is black if the sky is not visible.
+    #[must_use]
+    pub fn new(view: Mat4, projection: Mat4, camera: Vec3, visible: bool) -> Self {
+        Self {
+            inv_view_proj: (projection * view).inverse().to_cols_array_2d(),
+            camera_position: camera.extend(1.0).to_array(),
+            params: [f32::from(visible), 0.0, 0.0, 0.0],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scenes_from_before_pictures_can_be_read() {
+        let old = r#"{"texture": null, "intensity": 0.5}"#;
+        let sky: Skybox = serde_json::from_str(old).expect("the old fields are read");
+        assert_eq!(sky, Skybox::procedural().with_intensity(0.5));
+    }
+}

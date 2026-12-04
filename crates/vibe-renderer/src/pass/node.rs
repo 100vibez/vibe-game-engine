@@ -134,6 +134,8 @@ pub struct PassResources {
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
     /// Contains BRDF LUT, irradiance map, and prefilter map.
     pub ibl_bind_group: Option<Arc<BindGroup>>,
+    /// Cube map of the sky.
+    pub sky_view: Option<Arc<TextureView>>,
     /// Prefilter cubemap view for SSR resolve.
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
@@ -174,6 +176,7 @@ impl Default for PassResources {
             local_shadow_matrices: Vec::new(),
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
+            sky_view: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,
             settings: RenderSettings::default(),

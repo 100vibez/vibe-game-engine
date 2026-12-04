@@ -358,61 +358,6 @@ impl PbrPipeline {
         bindings::create_ibl_bind_group_layout(device)
     }
 
-    /// Creates an IBL bind group containing the BRDF LUT, irradiance map, and
-    /// pre-filtered environment map.
-    ///
-    /// This bind group can be used with a pipeline that includes the IBL bind
-    /// group layout for full image-based lighting support with both diffuse
-    /// and specular IBL.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `layout` - The IBL bind group layout (from `create_ibl_bind_group_layout`)
-    /// * `brdf_lut` - The BRDF Look-Up Table
-    /// * `irradiance_map` - The pre-convolved irradiance map for diffuse IBL
-    /// * `prefilter_map` - The pre-filtered environment map for specular IBL
-    ///
-    /// # Returns
-    ///
-    /// A bind group for IBL textures.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::{BrdfLut, IrradianceMap, PrefilterMap, PbrPipeline};
-    ///
-    /// // Generate BRDF LUT
-    /// let brdf_lut = BrdfLut::generate(&device, &queue);
-    ///
-    /// // Generate irradiance map for diffuse IBL
-    /// let irradiance_map = IrradianceMap::generate(&device, &queue, &source_cubemap);
-    ///
-    /// // Generate pre-filtered environment map for specular IBL
-    /// let prefilter_map = PrefilterMap::generate(&device, &queue, &source_cubemap);
-    ///
-    /// // Create IBL bind group layout
-    /// let ibl_layout = PbrPipeline::create_ibl_bind_group_layout(&device);
-    ///
-    /// // Create the bind group
-    /// let ibl_bind_group = PbrPipeline::create_ibl_bind_group(
-    ///     &device,
-    ///     &ibl_layout,
-    ///     &brdf_lut,
-    ///     &irradiance_map,
-    ///     &prefilter_map,
-    /// );
-    /// ```
-    pub fn create_ibl_bind_group(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        brdf_lut: &crate::brdf_lut::BrdfLut,
-        irradiance_map: &crate::irradiance::IrradianceMap,
-        prefilter_map: &crate::prefilter::PrefilterMap,
-    ) -> wgpu::BindGroup {
-        bindings::create_ibl_bind_group(device, layout, brdf_lut, irradiance_map, prefilter_map)
-    }
-
     /// Creates a fog bind group for atmospheric fog effects.
     ///
     /// # Arguments

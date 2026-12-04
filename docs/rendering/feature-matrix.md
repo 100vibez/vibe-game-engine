@@ -130,7 +130,7 @@ Light that does not come straight from a light source.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Light from the sky | Prefiltered cube map and a lookup table (split sum) | U H G O B | 🟡&nbsp;Partly | From the built-in gradient only. Walls block it with `indirect_light`. HDR pictures: step 6 |
+| Light from the sky | Prefiltered cube map and a lookup table (split sum) | U H G O B | ✅&nbsp;Yes | From the built-in gradient or an HDR picture. Walls block it with `indirect_light` |
 | Ambient occlusion | GTAO; visibility bitmask | U H G O B | ✅&nbsp;Yes | Visibility bitmask with connected samples, at half resolution. 2 to 6% from a path tracer. See its [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ambient-occlusion.md) |
 | Indirect light in screen space | One bounce of what is visible | U H G | ❌&nbsp;No | Part of the study on ambient occlusion |
 | Baked light maps | Computed on the CPU or GPU, denoised | U H G B | ❌&nbsp;No | Not planned yet |
@@ -142,7 +142,7 @@ Light that does not come straight from a light source.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Reflections of the sky |  | U H G O B | 🟡&nbsp;Partly | Built-in gradient only |
+| Reflections of the sky |  | U H G O B | ✅&nbsp;Yes | From the same sky as the background |
 | Reflection probes | With correction for the shape of the room; blended | U H G O B | ❌&nbsp;No | Step 10 |
 | Screen-space reflections | Depth pyramid, rays by roughness, denoiser (SSSR) | U H G B | 🟡&nbsp;Partly | Fixed steps, no denoiser. Open |
 | Planar reflections | Mirrors and floors | H B | ❌&nbsp;No | Follows from several cameras, step 5 |
@@ -153,7 +153,7 @@ Light that does not come straight from a light source.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Procedural sky |  | H G | ✅&nbsp;Yes | Built-in gradient with adjustable brightness |
-| HDR sky pictures |  | U H G O B | ❌&nbsp;No | The loader exists and the renderer does not use it. Step 6 |
+| HDR sky pictures |  | U H G O B | ✅&nbsp;Yes | `.hdr` files, loaded while the frame waits |
 | Physical atmosphere | Scattering by air and dust, also over distance | U H G O B | ❌&nbsp;No | Step 10. Study |
 | Time of day | Sun from place, date and time | U | ❌&nbsp;No | Not planned yet |
 | Distance and height fog |  | U H G O B | ✅&nbsp;Yes | Height is not tested |

@@ -71,7 +71,7 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Loading in the background, with a budget.
 - [ ] Compressed textures and the texture table.
 - [ ] Shared materials and surface functions.
-- [ ] Skies from HDR images.
+- [x] Skies from HDR images (REQ-RND-022).
 
 ## Step 7: Light
 

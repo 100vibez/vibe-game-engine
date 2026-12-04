@@ -536,7 +536,7 @@ fn build_forward_plus_pipeline(
             Arc::clone(&frame_resources),
             pipeline_resources.clone(),
             skybox_node,
-            move |ctx| SkyboxPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format),
+            move |ctx| SkyboxPass::new(ctx.device, HDR_FORMAT, depth_format),
         ),
     );
 

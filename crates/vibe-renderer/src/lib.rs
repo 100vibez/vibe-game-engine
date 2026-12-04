@@ -38,8 +38,6 @@ mod fxaa;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
-pub mod ibl;
-mod irradiance;
 mod light;
 mod light_uniform;
 pub mod local_shadows;
@@ -49,7 +47,6 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod plugin;
-mod prefilter;
 mod render_world;
 pub mod scene;
 mod ssao;
@@ -64,7 +61,7 @@ pub mod objects;
 pub mod settings;
 pub mod shader;
 pub mod shadow;
-pub mod skybox;
+pub mod sky;
 pub mod systems;
 pub mod texture_utils;
 pub mod vertex;
@@ -88,10 +85,7 @@ pub use settings::{
     VsyncMode,
 };
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
-pub use skybox::{
-    create_cube_map_from_faces, create_cube_map_texture, create_default_cube_map, CubeMapTexture,
-    CubeMapTextureHandle, Skybox, SkyboxPipeline, SkyboxUniform, SKYBOX_SHADER,
-};
+pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
@@ -99,8 +93,6 @@ pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LE
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
-pub use ibl::IblManager;
-pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, PBR_FORWARD_SHADER,
@@ -113,10 +105,6 @@ pub use pipeline_builder::{
 pub use pipeline_config::{
     ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings, QualityTier,
     RenderPipelineConfig, TemporalSettings,
-};
-pub use prefilter::{
-    PrefilterMap, DEFAULT_PREFILTER_MIP_LEVELS, DEFAULT_PREFILTER_SAMPLE_COUNT,
-    DEFAULT_PREFILTER_SIZE,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

@@ -302,18 +302,18 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     entities
 }
 
-/// Gets the skybox intensity if one exists in the scene.
-pub(crate) fn get_skybox_intensity(world: &mut World) -> Option<f32> {
-    use vibe_renderer::skybox::Skybox;
-    let mut query = world.query::<&Skybox>();
-    query.iter(world).next().map(|s| s.intensity)
+/// The sky of the scene, if it has one.
+fn get_skybox(world: &mut World) -> Option<Skybox> {
+    world.query::<&Skybox>().iter(world).next().cloned()
 }
 
 // ============================================================================
 // GPU Buffer Creation
 // ============================================================================
 
-use vibe_renderer::{contact_shadows::ContactShadowUniform, CameraUniformPbr, SkyboxUniform};
+use vibe_renderer::{
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, Skybox, SkyboxUniform,
+};
 use wgpu::{util::DeviceExt, Buffer, Device};
 
 /// Creates a GPU buffer containing the camera uniform data.
@@ -363,25 +363,9 @@ pub(crate) fn create_contact_shadow_buffer(
     })
 }
 
-/// Creates a GPU buffer containing the skybox uniform data.
-///
-/// The buffer contains inverse view-projection matrix, camera position, and
-/// skybox parameters (intensity, use_texture flag).
-pub(crate) fn create_skybox_buffer(
-    device: &Device,
-    camera_data: &CameraData,
-    intensity: f32,
-    use_texture: bool,
-) -> Buffer {
-    let mut uniform = SkyboxUniform::new();
-    uniform.update(
-        camera_data.view,
-        camera_data.projection,
-        camera_data.position,
-        intensity,
-        use_texture,
-    );
-
+/// Creates a GPU buffer with the data for drawing the sky.
+pub(crate) fn create_skybox_buffer(device: &Device, camera: &CameraData, visible: bool) -> Buffer {
+    let uniform = SkyboxUniform::new(camera.view, camera.projection, camera.position, visible);
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Skybox Uniform Buffer"),
         contents: bytemuck::bytes_of(&uniform),
@@ -402,8 +386,8 @@ pub(crate) struct ExtractedSceneData {
     pub lights: CollectedLights,
     /// All renderable entities with transforms and materials.
     pub entities: Vec<RenderableEntity>,
-    /// Skybox intensity if present.
-    pub skybox_intensity: Option<f32>,
+    /// The sky, if the scene describes one.
+    pub skybox: Option<Skybox>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
 }
@@ -417,7 +401,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let lights = collect_lights(world);
     let lighting = build_lighting_uniform(&lights);
     let entities = collect_renderable_entities(world);
-    let skybox_intensity = get_skybox_intensity(world);
+    let skybox = get_skybox(world);
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -428,7 +412,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         lighting,
         lights,
         entities,
-        skybox_intensity,
+        skybox,
         fog,
     }
 }

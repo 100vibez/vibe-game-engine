@@ -3,7 +3,7 @@
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
-use vibe_engine::renderer::skybox::Skybox;
+use vibe_engine::renderer::Skybox;
 use vibe_engine::renderer::{
     AmbientLight, DirectionalLight, PointLight, RenderPipelineConfig, SpotLight,
 };
@@ -191,22 +191,124 @@ fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
     assert!((0.75..1.25).contains(&ratio), "floor {floor} vs sky {sky}");
 }
 
+// REQ-RND-022
 #[test]
-fn sky_intensity_changes_the_background() {
+fn sky_intensity_changes_the_background_and_its_light() {
     let shoot = |name: &str, intensity: f32| {
-        let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 8.0), Vec3::ZERO);
+        let mut scene = TestScene::with_floor(Vec3::new(0.0, 1.0, 8.0), Vec3::ZERO);
+        scene.sun(sun_light().with_intensity(0.001));
         let sky = Skybox::procedural().with_intensity(intensity);
         scene.doc.spawn("Sky").component("Skybox", &sky).build();
         scene.shoot(name, &config(), 1)
     };
     let dim = require_gpu!(shoot("sky_dim", 0.2));
     let bright = require_gpu!(shoot("sky_bright", 1.0));
+    let floor = (dim.luma(Vec3::ZERO), bright.luma(Vec3::ZERO));
     let (dim, bright) = (dim.color_at(WIDTH / 2, 10), bright.color_at(WIDTH / 2, 10));
     assert!(bright.z > bright.x, "sky is not blue: {bright}");
     assert!(
         luma(bright) > luma(dim) + 0.1,
         "intensity has no effect: {dim} vs {bright}"
     );
+    assert!(floor.1 > floor.0 + 0.1, "the floor stays {floor:?}");
+}
+
+/// A dark sky with a coloured quarter around each direction: -Z red, +X green, +Z blue, and
+/// -X yellow.
+fn write_sky(name: &str) -> String {
+    let colors = [
+        [0.0, 0.0, 2.0],
+        [2.0, 2.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0],
+    ];
+    let picture = image::Rgb32FImage::from_fn(256, 128, |x, _| {
+        // The middle of the first quarter is at the left and right edge of the picture.
+        image::Rgb(colors[((x + 32) / 64 % 4) as usize])
+    });
+    let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    picture.save(&path).expect("save the sky");
+    path.to_string_lossy().into_owned()
+}
+
+/// Names the strongest parts of a colour.
+fn name_of(color: Vec3) -> &'static str {
+    let strong = color.max_element() * 0.9;
+    match (color.x > strong, color.y > strong, color.z > strong) {
+        (true, false, false) => "red",
+        (false, true, false) => "green",
+        (false, false, true) => "blue",
+        (true, true, false) => "yellow",
+        _ => "mixed",
+    }
+}
+
+// REQ-RND-022
+#[test]
+fn a_picture_is_the_sky_and_lights_the_scene() {
+    let path = write_sky("sky_colours.hdr");
+    // Looking at a direction: the colour behind, and on a white wall that faces the camera.
+    let look = |target: Vec3, rotation: f32| {
+        let mut scene = TestScene::new(Vec3::ZERO, target);
+        scene.sun(sun_light().with_intensity(0.001));
+        let sky = Skybox::from_picture(path.as_str())
+            .with_rotation(rotation)
+            .with_intensity(0.2);
+        scene.doc.spawn("Sky").component("Skybox", &sky).build();
+        let right = target.cross(Vec3::Y);
+        scene.cube(
+            target * 8.0 + right * 2.0,
+            Vec3::splat(2.0),
+            matte(1.0, 1.0, 1.0),
+        );
+        let name = format!("sky_picture_{target}_{rotation}");
+        let shot = scene.shoot(&name, &config(), 1)?;
+        let wall = shot.color(target * 7.0 + right * 2.0);
+        let behind = shot.color_at(WIDTH / 2 - 20, HEIGHT / 2);
+        Some((name_of(behind), name_of(wall)))
+    };
+    assert_eq!(require_gpu!(look(Vec3::NEG_Z, 0.0)), ("red", "blue"));
+    assert_eq!(look(Vec3::X, 0.0), Some(("green", "yellow")));
+    assert_eq!(look(Vec3::Z, 0.0), Some(("blue", "red")));
+    assert_eq!(look(Vec3::NEG_X, 0.0), Some(("yellow", "green")));
+    // Turned to the left, what was on the right is in front.
+    assert_eq!(look(Vec3::NEG_Z, 90.0), Some(("green", "yellow")));
+}
+
+// REQ-RND-022
+#[test]
+fn a_sky_that_cannot_be_loaded_is_replaced_by_the_built_in_one() {
+    let shoot = |sky: &Skybox| {
+        let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
+        scene.doc.spawn("Sky").component("Skybox", sky).build();
+        scene.shoot("sky_missing", &config(), 1)
+    };
+    let built_in = require_gpu!(shoot(&Skybox::procedural()));
+    let missing = require_gpu!(shoot(&Skybox::from_picture("no/such/sky.hdr")));
+    assert_eq!(built_in.difference(&missing), 0.0);
+}
+
+// REQ-RND-022
+#[test]
+fn a_small_sun_in_a_picture_lights_evenly() {
+    // One pixel that gives as much light as a sky of 1.
+    let mut picture = image::Rgb32FImage::new(256, 128);
+    picture.put_pixel(128, 32, image::Rgb([14_800.0; 3]));
+    let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sky_sun.hdr");
+    picture.save(&path).expect("save the sky");
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 6.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(0.001));
+    let sky = Skybox::from_picture(path.to_string_lossy()).with_intensity(0.1);
+    scene.doc.spawn("Sky").component("Skybox", &sky).build();
+    scene.sphere(Vec3::new(0.0, 1.0, 0.0), 2.0, matte(0.8, 0.8, 0.8));
+    let shot = require_gpu!(scene.shoot("sky_sun", &config(), 1));
+    let places = [-2.0, -1.5, 1.5, 2.0].map(|x| shot.luma(Vec3::new(x, 0.0, 1.0)));
+    let (low, high) = places
+        .iter()
+        .fold((f32::MAX, 0.0_f32), |(l, h), p| (l.min(*p), h.max(*p)));
+    let in_range = low > 0.1 && high < 0.8;
+    assert!(in_range, "the sun gives the wrong light: {places:?}");
+    assert!(high - low < 0.02, "the floor has spots: {places:?}");
 }
 
 #[test]

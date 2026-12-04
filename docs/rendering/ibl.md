@@ -4,15 +4,16 @@ The sky lights every object. Rough surfaces receive a soft, even light, and smoo
 
 ## How it works
 
-When the renderer starts, it computes three textures on the GPU from a built-in sky gradient:
+The GPU draws the sky into cube maps when the game starts, and again when the sky changes:
 
 | Texture | Size | Used for |
 |---|---|---|
-| Irradiance cube map | 32 × 32 per face | Diffuse light from all directions |
-| Prefiltered cube map | 128 × 128 per face, 5 mip levels | Reflections. Higher levels are blurrier, for rougher surfaces |
+| Sky | 256 × 256 per face, or up to 1024 × 1024 for a picture | The background |
+| Light on matt surfaces | 32 × 32 per face | Diffuse light from all directions |
+| Mirrored sky | 256 × 256 per face, 5 levels | Reflections. Higher levels are blurrier, for rougher surfaces |
 | BRDF lookup table | 256 × 256 | How much of the reflection reaches the camera |
 
-This is the split-sum approximation. The irradiance map stores the average incoming light weighted by angle, so a white matte surface is about as bright as the sky that lights it.
+This is the split-sum approximation. The map for matt surfaces stores the average incoming light weighted by angle, so a white matte surface is about as bright as the sky that lights it.
 
 Occlusion maps and SSAO dim this light. Shadow maps do not.
 
@@ -36,20 +37,25 @@ The engine then places a grid of probes in the scene. Each measures with rays ho
 
 ## The sky
 
-Add a `Skybox` to change how bright the sky looks:
+Without a `Skybox`, the sky is a blue gradient. An HDR picture of all directions (equirectangular, `.hdr`) gives a real one, and lights the scene with it:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::skybox::Skybox;
+use vibe_engine::renderer::Skybox;
 
 let mut scene = SceneDocument::new("Sky");
-let sky = Skybox::procedural().with_intensity(0.5);
+let sky = Skybox::from_picture("assets/skies/evening.hdr")
+    .with_rotation(90.0)  // degrees, to the left
+    .with_intensity(0.5);
 scene.spawn("Sky").component("Skybox", &sky).build();
 ```
 
-`intensity` only changes the visible background. The light that objects receive stays the same.
+The middle of the picture is in the direction of -Z. `intensity` is a factor for the background and for its light. `Skybox::procedural()` is the blue gradient, also with an intensity.
+
+The path is relative to the working directory. If the picture cannot be loaded, the log says so and the blue gradient is used.
 
 ## Limits
 
-- The sky is always the built-in gradient. Cube maps and HDR images cannot be used yet, neither as a background nor for lighting.
-- The colours used for lighting differ slightly from those of the visible sky.
+- The frame waits while the picture is loaded.
+- A sun in the picture lights surfaces, but casts no shadow. Add a `DirectionalLight` in the same direction if it should, and use a picture without its sun.
+- Only `.hdr` files are tested. Cube maps in six files cannot be used.
