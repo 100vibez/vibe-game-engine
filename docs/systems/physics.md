@@ -200,6 +200,13 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 - **Bodies with a parent are misplaced.** The world position from Rapier is written into the local `Transform` ([REQ-PHYS-006](../requirements/physics/REQ-PHYS-006.md)).
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 - **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
-- **`GravityScale`, `Damping`, `CollisionGroups`, `Ccd`, `LockedAxes` and `Sensor` have no effect.**
+- **`GravityScale`, `Damping`, `LockedAxes` and `Ccd` have no effect.** No system reads them ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
+- **`CollisionGroups` has no effect.** Every collider touches every other collider ([REQ-PHYS-009](../requirements/physics/REQ-PHYS-009.md)).
+- **The `Sensor` component has no effect.** Use the `sensor` field of `Collider`, which works ([REQ-PHYS-010](../requirements/physics/REQ-PHYS-010.md)).
+- **A body added after its collider does not get the collider, and removing only `RigidBodyType` loses the collider.** Rapier removes the attached collider with the body, the entity stays registered as having one, and no new collider is created ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
+- **A convex hull or triangle mesh that cannot be built becomes a sphere of radius `0.5`**, without a warning ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
+- **The configuration depends on the order of the plugins.** `PhysicsPlugin` and `PhysicsPluginWithConfig` each replace `PhysicsConfig` and `PhysicsWorld`, so the one added last wins ([REQ-PHYS-013](../requirements/physics/REQ-PHYS-013.md)).
+- **The event queues are never cleared.** Nothing updates the `Events` resources that the plugin creates. They are empty today only because no event is sent ([REQ-PHYS-014](../requirements/physics/REQ-PHYS-014.md)).
+- **`PhysicsTimestep::Variable` behaves as `Fixed(1.0 / 60.0)`** ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**
