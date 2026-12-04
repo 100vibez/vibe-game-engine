@@ -129,6 +129,7 @@ A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-ch
 - [ ] Temporal anti-aliasing and motion. Built before its study, see ADR-0006
 - [ ] Shadows of the sun. Built before its study, see ADR-0006
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
+- [ ] Compressed textures. [Study done](../research/study-texture-compression.md), limits proposed in REQ-RND-025
 - [ ] Casting rays on every platform (a first version is in use, see ADR-0006), then indirect light, reflections and many lights
 
 ## During all steps
