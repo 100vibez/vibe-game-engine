@@ -92,6 +92,7 @@ The viewport shows the active scene from an orbit camera.
 | Button | Action |
 |---|---|
 | Select, Move, Rotate, Scale | Choose the [transform tool](transform-tools.md). The active one is highlighted |
+| Local | Makes the handles of the gizmo follow the [rotation of the entity](transform-tools.md#world-and-local-axes). Off at the start |
 | Focus | Brings the selected entities into view. Disabled with nothing selected |
 | Play, Pause, Stop | See [Play, Pause and Stop](scene-management.md#play-pause-and-stop) |
 

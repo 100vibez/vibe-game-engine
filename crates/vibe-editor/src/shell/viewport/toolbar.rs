@@ -1,7 +1,7 @@
 //! The toolbar at the top of the Viewport pane: the transform tools, Focus and the play
 //! controls.
 
-use crate::session::{EditorSession, GizmoMode, PlayState};
+use crate::session::{EditorSession, GizmoMode, GizmoSpace, PlayState};
 
 /// The tools, in the order of the toolbar.
 const TOOLS: [GizmoMode; 4] = [
@@ -15,6 +15,8 @@ const TOOLS: [GizmoMode; 4] = [
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession) {
     ui.horizontal(|ui| {
         tools(ui, session);
+        ui.separator();
+        local_axes(ui, session);
         ui.separator();
         let focus = egui::Button::new("Focus");
         let focus = ui
@@ -39,6 +41,22 @@ fn tools(ui: &mut egui::Ui, session: &mut EditorSession) {
         if response.clicked() {
             session.gizmo_mode = tool;
         }
+    }
+}
+
+/// The button Local: while it is on, the handles follow the rotation of the entity.
+fn local_axes(ui: &mut egui::Ui, session: &mut EditorSession) {
+    let local = session.gizmo_space == GizmoSpace::Local;
+    let response = ui
+        .add(egui::Button::selectable(local, "Local"))
+        .on_hover_text("Handles along the axes of the entity, not of the world")
+        .accessible_name("Local axes");
+    if response.clicked() {
+        session.gizmo_space = if local {
+            GizmoSpace::World
+        } else {
+            GizmoSpace::Local
+        };
     }
 }
 

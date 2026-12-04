@@ -21,7 +21,7 @@ The transform tools are the editor's way to place entities. The old interface ha
 
 1. A toolbar at the top of the Viewport pane has the buttons Select, Move, Rotate and Scale; the active tool's button is drawn as selected and reports it to assistive technology. Move is active when the editor starts.
 2. Clicking a tool's button makes it the active tool.
-3. With Move, Rotate or Scale and a selection, the gizmo has three handles at the position of the first selected entity that has no selected ancestor (REQ-EDITOR-062), along the world axes: arrows for Move, rings for Rotate, lines ending in a square for Scale. REQ-EDITOR-026 drags each kind.
+3. With Move, Rotate or Scale and a selection, the gizmo has three handles at the position of the first selected entity that has no selected ancestor (REQ-EDITOR-062), along the world axes, or along the axes of that entity when the user chose them (REQ-EDITOR-063): arrows for Move, rings for Rotate, lines ending in a square for Scale. REQ-EDITOR-026 drags each kind.
 4. No handles are drawn, and a drag changes no transform, with the Select tool, with no selection, or in play mode (playing or paused).
 5. The picture of the Move gizmo on a selected entity matches a stored snapshot.
 

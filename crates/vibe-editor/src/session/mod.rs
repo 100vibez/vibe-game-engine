@@ -27,7 +27,7 @@ use crate::recent_projects::RecentProjectsManager;
 use crate::scene::SceneManager;
 use crate::viewport::OrbitCamera;
 
-pub use crate::gizmo::GizmoMode;
+pub use crate::gizmo::{GizmoMode, GizmoSpace};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use entities::NewEntity;
 pub use play::{PlayState, SavedPlayState};
@@ -61,6 +61,8 @@ pub struct EditorSession {
     pub camera: OrbitCamera,
     /// The active transform tool.
     pub gizmo_mode: GizmoMode,
+    /// Whether the handles of the gizmo follow the world or the entity.
+    pub gizmo_space: GizmoSpace,
     /// The preferences, saved to [`EditorSession::preferences_path`].
     pub preferences: EditorPreferences,
     /// The loaded project, if any.
@@ -103,6 +105,7 @@ impl EditorSession {
             scenes: SceneManager::new(),
             camera: OrbitCamera::default(),
             gizmo_mode: GizmoMode::Translate,
+            gizmo_space: GizmoSpace::World,
             preferences,
             project: None,
             asset_registry: None,

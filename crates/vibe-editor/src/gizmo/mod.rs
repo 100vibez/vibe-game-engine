@@ -62,6 +62,16 @@ impl GizmoMode {
     }
 }
 
+/// Which axes the handles of the gizmo point along.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GizmoSpace {
+    /// The axes of the world.
+    #[default]
+    World,
+    /// The axes of the entity the gizmo is on, turned by its rotation.
+    Local,
+}
+
 /// The axis being hovered or manipulated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GizmoAxis {
