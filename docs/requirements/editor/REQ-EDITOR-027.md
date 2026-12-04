@@ -30,4 +30,4 @@ In the old interface a drag records a `TransformChangeCommand`, and the history 
 
 ## Notes
 
-The session operations are `begin_transform_drag`, `drag_transform` and `end_transform_drag`; the command is `TransformDragCommand`. The Inspector (issue #69) changes transforms through its own command; the two can share one later.
+The session operations are `begin_transform_drag`, `drag_transform` and `end_transform_drag`; the command is `TransformDragCommand`. A drag of several entities is one step for all of them (REQ-EDITOR-062). The Inspector (issue #69) changes transforms through its own command; the two can share one later.

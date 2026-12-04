@@ -2,8 +2,9 @@
 //!
 //! Its handles and their hit tests are those of the old interface ([`crate::gizmo`]): three
 //! arrows (Move), three rings (Rotate) or three lines ending in a box (Scale), along the world
-//! axes, on the first selected entity. The old gizmo is drawn with wgpu inside the scene; here
-//! only its toolkit-free math is reused, and the handles are projected with the camera.
+//! axes, on the first of the entities that a drag changes
+//! ([`EditorSession::gizmo_entities`]). The old gizmo is drawn with wgpu inside the scene;
+//! here only its toolkit-free math is reused, and the handles are projected with the camera.
 
 use glam::Vec3;
 use uuid::Uuid;
@@ -41,7 +42,7 @@ pub(super) struct GizmoState {
     drag: Option<GizmoDragState>,
 }
 
-/// The gizmo of this frame: the active tool on the first selected entity.
+/// The gizmo of this frame: the active tool on the first of the entities that a drag changes.
 struct Gizmo {
     mode: GizmoMode,
     entity: Uuid,
@@ -55,7 +56,7 @@ impl Gizmo {
         if mode == GizmoMode::Select || !session.play_state().is_editing() {
             return None;
         }
-        let entity = *session.selection().first()?;
+        let entity = *session.gizmo_entities().first()?;
         let transform = session.active_document()?.get_entity(entity)?.transform;
         Some(Self {
             mode,
@@ -87,7 +88,7 @@ impl GizmoState {
     }
 
     /// Follows the pointer: highlights the handle under it, starts a drag on a handle (not
-    /// with Alt, which moves the camera), moves the entity while dragging and ends the drag
+    /// with Alt, which moves the camera), moves the entities while dragging and ends the drag
     /// as one undo step.
     ///
     /// Returns whether the pointer is on a handle or dragging one, so that the click is not
@@ -186,7 +187,8 @@ fn escape_pressed(ui: &egui::Ui) -> bool {
     ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 
-/// Gives the dragged entity the transform that puts the grabbed point under the pointer.
+/// Gives the entity of the gizmo the transform that puts the grabbed point under the pointer;
+/// the session gives the other dragged entities the same change.
 fn follow(drag: &GizmoDragState, ray: &Ray, view: &View, session: &mut EditorSession) {
     let camera = view.camera_position;
     let at = drag.start_position;

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-A drag with the left button that starts on a handle of the gizmo SHALL change the transform of the first selected entity along that handle's world axis: its position with Move, its rotation with Rotate, and its scale with Scale.
+A drag with the left button that starts on a handle of the gizmo SHALL change the transform of the entity the gizmo is on along that handle's world axis: its position with Move, its rotation with Rotate, and its scale with Scale.
 
 ## Rationale
 
@@ -30,4 +30,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named
 
 ## Notes
 
-As in the old interface, one drag multiplies a scale by no less than 0.1 and no more than 10, only the first selected entity changes, and the handles follow the world axes, also for a rotated entity. Handles for planes, free moves, screen-space rotation and uniform scale, and snapping are not part of this requirement; cancelling a drag with Escape is REQ-EDITOR-049 (issue #47 lists them for the old interface). During a drag the entity changes in the scene directly; the drag is recorded when it ends (REQ-EDITOR-027).
+As in the old interface, one drag multiplies a scale by no less than 0.1 and no more than 10, and the handles follow the world axes, also for a rotated entity. The other selected entities get the same change (REQ-EDITOR-062). Handles for planes, free moves, screen-space rotation and uniform scale, and snapping are not part of this requirement; cancelling a drag with Escape is REQ-EDITOR-049 (issue #47 lists them for the old interface). During a drag the entity changes in the scene directly; the drag is recorded when it ends (REQ-EDITOR-027).

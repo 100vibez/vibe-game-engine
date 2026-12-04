@@ -6,8 +6,9 @@ use std::path::{Component, Path};
 use glam::Vec3;
 use uuid::Uuid;
 use vibe_core::Transform;
+use vibe_scene::SceneDocument;
 
-use crate::commands::{AddAssetToSceneCommand, TransformDragCommand};
+use crate::commands::{AddAssetToSceneCommand, DraggedTransform, TransformDragCommand};
 
 use super::{EditorSession, NoticeLevel};
 
@@ -19,85 +20,139 @@ const FOCUS_MARGIN: f32 = 1.5;
 /// The nearest and farthest the camera can be from its focus point, as in its zoom.
 const CAMERA_DISTANCE_RANGE: (f32, f32) = (0.5, 500.0);
 
-/// A gizmo drag in progress: the entity and its transform when the drag began.
+/// A gizmo drag in progress: the dragged entities with the transforms they had when the drag
+/// began. The first is the entity the gizmo is on; the others follow it.
 pub(super) struct TransformDrag {
-    entity: Uuid,
-    before: Transform,
+    before: Vec<(Uuid, Transform)>,
 }
 
 impl EditorSession {
-    /// Starts a gizmo drag of `entity` in the active scene.
+    /// The entities a gizmo drag changes: the selected entities of the active scene that have
+    /// no selected ancestor, in the order of the selection. The gizmo is on the first.
+    ///
+    /// A transform is relative to the parent, so an entity with a selected ancestor follows
+    /// that ancestor without a change of its own.
+    #[must_use]
+    pub fn gizmo_entities(&self) -> Vec<Uuid> {
+        let Some(document) = self.active_document() else {
+            return Vec::new();
+        };
+        let selection = self.selection();
+        selection
+            .iter()
+            .copied()
+            .filter(|&id| document.get_entity(id).is_some())
+            .filter(|&id| !has_ancestor_in(document, id, selection))
+            .collect()
+    }
+
+    /// Starts a gizmo drag of `entity` in the active scene, and with it of the other entities
+    /// of [`EditorSession::gizmo_entities`] when `entity` is one of them.
     ///
     /// Until [`EditorSession::end_transform_drag`], [`EditorSession::drag_transform`] changes
-    /// the entity's transform directly, with no undo step. Refused in play mode and when the
-    /// entity does not exist. A drag that is still open is ended first. Returns `true` when the
-    /// drag started.
+    /// the transforms directly, with no undo step. Refused in play mode and when the entity
+    /// does not exist. A drag that is still open is ended first. Returns `true` when the drag
+    /// started.
     pub fn begin_transform_drag(&mut self, entity: Uuid) -> bool {
         if self.play_state.is_play_mode() {
             return false;
         }
         self.end_transform_drag();
-        let Some(before) = self
-            .active_document()
-            .and_then(|document| document.get_entity(entity))
-            .map(|data| data.transform)
-        else {
+        let group = self.gizmo_entities();
+        let followers = if group.contains(&entity) {
+            group
+        } else {
+            Vec::new()
+        };
+        let Some(document) = self.active_document() else {
             return false;
         };
-        self.transform_drag = Some(TransformDrag { entity, before });
+        let Some(lead) = document.get_entity(entity) else {
+            return false;
+        };
+        let mut before = vec![(entity, lead.transform)];
+        for id in followers.into_iter().filter(|&id| id != entity) {
+            if let Some(data) = document.get_entity(id) {
+                before.push((id, data.transform));
+            }
+        }
+        self.transform_drag = Some(TransformDrag { before });
         true
     }
 
-    /// Gives the dragged entity `transform`. Returns `false` when no drag is open or the
-    /// entity is gone.
+    /// Gives the dragged entity `transform`, and every entity that follows it the same change:
+    /// the same distance moved, the same turn around its own position, the same factor of
+    /// scale. Returns `false` when no drag is open or the entity is gone.
     pub fn drag_transform(&mut self, transform: Transform) -> bool {
-        let Some(entity_id) = self.transform_drag.as_ref().map(|drag| drag.entity) else {
+        let Some(before) = self.transform_drag.as_ref().map(|drag| drag.before.clone()) else {
             return false;
         };
-        let Some(entity) = self
-            .active_document_mut()
-            .and_then(|document| document.get_entity_mut(entity_id))
-        else {
+        let Some(document) = self.active_document_mut() else {
             return false;
         };
-        entity.transform = transform;
+        let Some(&(lead_id, lead_before)) = before.first() else {
+            return false;
+        };
+        let Some(lead) = document.get_entity_mut(lead_id) else {
+            return false;
+        };
+        lead.transform = transform;
+        for (id, start) in &before[1..] {
+            if let Some(entity) = document.get_entity_mut(*id) {
+                entity.transform = with_same_change(start, &lead_before, &transform);
+            }
+        }
         true
     }
 
-    /// Ends the gizmo drag and records it as one undo step, from the transform the entity had
-    /// when the drag began to the one it has now.
+    /// Ends the gizmo drag and records it as one undo step, from the transforms the entities
+    /// had when the drag began to the ones they have now.
     ///
-    /// Returns `true` when a step was recorded: not when no drag was open, the entity is gone or
-    /// its transform did not change.
+    /// Returns `true` when a step was recorded: not when no drag was open, the entities are
+    /// gone or no transform changed.
     pub fn end_transform_drag(&mut self) -> bool {
         let Some(drag) = self.transform_drag.take() else {
             return false;
         };
-        let Some(entity) = self
-            .active_document()
-            .and_then(|document| document.get_entity(drag.entity))
-        else {
+        let Some(document) = self.active_document() else {
             return false;
         };
-        let after = entity.transform;
-        if same_transform(&drag.before, &after) {
-            return false;
+        let mut first_name = None;
+        let mut changes = Vec::new();
+        for (entity_id, before) in drag.before {
+            let Some(entity) = document.get_entity(entity_id) else {
+                continue;
+            };
+            let after = entity.transform;
+            if same_transform(&before, &after) {
+                continue;
+            }
+            first_name.get_or_insert_with(|| entity.name.clone());
+            changes.push(DraggedTransform {
+                entity_id,
+                before,
+                after,
+            });
         }
-        let command = TransformDragCommand::new(drag.entity, &entity.name, drag.before, after);
-        self.execute_command(Box::new(command))
+        let Some(first_name) = first_name else {
+            return false;
+        };
+        self.execute_command(Box::new(TransformDragCommand::new(&first_name, changes)))
     }
 
-    /// Gives up the gizmo drag: the entity gets back the transform it had when the drag
-    /// began, and no undo step is recorded. Returns `false` when no drag was open.
+    /// Gives up the gizmo drag: every dragged entity gets back the transform it had when the
+    /// drag began, and no undo step is recorded. Returns `false` when no drag was open.
     pub fn cancel_transform_drag(&mut self) -> bool {
         let Some(drag) = self.transform_drag.take() else {
             return false;
         };
-        if let Some(entity) = self
-            .active_document_mut()
-            .and_then(|document| document.get_entity_mut(drag.entity))
-        {
-            entity.transform = drag.before;
+        let Some(document) = self.active_document_mut() else {
+            return true;
+        };
+        for (id, before) in drag.before {
+            if let Some(entity) = document.get_entity_mut(id) {
+                entity.transform = before;
+            }
         }
         true
     }
@@ -186,6 +241,52 @@ fn path_in_project(root: &Path, path: &Path) -> Option<String> {
         parts.push(name.to_str()?);
     }
     (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// Whether an ancestor of `id` is one of `ids`.
+fn has_ancestor_in(document: &SceneDocument, id: Uuid, ids: &[Uuid]) -> bool {
+    let mut parent = document.get_entity(id).and_then(|entity| entity.parent);
+    // A chain is no longer than the scene; the limit ends a chain that is a circle.
+    for _ in 0..document.entities.len() {
+        let Some(current) = parent else {
+            return false;
+        };
+        if ids.contains(&current) {
+            return true;
+        }
+        parent = document
+            .get_entity(current)
+            .and_then(|entity| entity.parent);
+    }
+    false
+}
+
+/// `start` with the change that led from `lead_before` to `lead_now`: the same distance
+/// moved, the same turn around its own position and the same factor of scale on each axis.
+/// A part that the lead did not change is kept exactly.
+fn with_same_change(start: &Transform, lead_before: &Transform, lead_now: &Transform) -> Transform {
+    let mut transform = *start;
+    if lead_now.position != lead_before.position {
+        transform.position += lead_now.position - lead_before.position;
+    }
+    if lead_now.rotation != lead_before.rotation {
+        let turn = lead_now.rotation * lead_before.rotation.inverse();
+        transform.rotation = (turn * start.rotation).normalize();
+    }
+    if lead_now.scale != lead_before.scale {
+        transform.scale *= scale_factor(lead_before.scale, lead_now.scale);
+    }
+    transform
+}
+
+/// By how much each axis of a scale grew from `before` to `now`; 1 for an axis that was 0.
+fn scale_factor(before: Vec3, now: Vec3) -> Vec3 {
+    let axis = |before: f32, now: f32| if before == 0.0 { 1.0 } else { now / before };
+    Vec3::new(
+        axis(before.x, now.x),
+        axis(before.y, now.y),
+        axis(before.z, now.z),
+    )
 }
 
 fn same_transform(a: &Transform, b: &Transform) -> bool {

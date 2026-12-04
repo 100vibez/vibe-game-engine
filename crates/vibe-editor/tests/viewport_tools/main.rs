@@ -7,6 +7,7 @@
 //! The drops from the Assets pane (REQ-EDITOR-030) are in [`drop`].
 
 mod drop;
+mod group;
 mod keys;
 mod menu;
 

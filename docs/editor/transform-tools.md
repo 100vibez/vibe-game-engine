@@ -1,6 +1,6 @@
 # Transform Tools
 
-The transform tools change the position, rotation and scale of one entity by dragging a gizmo in the viewport. The same values can be typed or dragged in the [Inspector](user-interface.md#inspector).
+The transform tools change the position, rotation and scale of the selected entities by dragging a gizmo in the viewport. The same values can be typed or dragged in the [Inspector](user-interface.md#inspector).
 
 ## Choosing a tool
 
@@ -17,11 +17,19 @@ The buttons are in the toolbar of the viewport. The keys work only while the poi
 
 1. Select an entity. The gizmo appears at its position.
 2. Move the pointer over a handle. The handle becomes brighter.
-3. Hold the left button and drag. Release to finish, or press Escape to give up the drag and put the entity back.
+3. Hold the left button and drag. Release to finish, or press Escape to give up the drag and put everything back.
 
 Red is the X axis, green is Y and blue is Z.
 
-With several entities selected, the gizmo is placed on the first one and only that entity changes.
+## Several entities
+
+With several entities selected, the gizmo is placed on the first one, and a drag changes all of them:
+
+- Move moves each by the same distance.
+- Rotate turns each by the same angle, around its own position. The entities do not turn around a common point.
+- Scale multiplies the scale of each by the same factor.
+
+A selected entity whose parent, or a parent further up, is also selected does not change, and the gizmo is not placed on it. Its values are relative to its parent, so in a game it follows the parent.
 
 | Tool | Handle | Effect |
 |---|---|---|
@@ -35,12 +43,12 @@ No gizmo is shown with the Select tool, with nothing selected, or in [play mode]
 
 ## Undo
 
-Each drag is one undo step, recorded when the button is released. A drag that ends where it started records nothing.
+Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
 
 ## Known limitations
 
 - **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
 - **World axes only.** The handles always point along the world axes, also for a rotated entity. The Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows.
-- **One entity at a time.** A multi-selection cannot be transformed together.
-- **Parents are ignored.** The gizmo is placed at the entity's own position values, and a child is not moved when its parent is.
+- **No common pivot.** Several entities cannot be rotated or scaled around one point.
+- **Parents are ignored on screen.** The gizmo is placed at the entity's own position values, and a child stays where it is drawn when its parent is moved, although it follows the parent in a game.
 - **No snapping** to a grid or to angle steps.

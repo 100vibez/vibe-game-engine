@@ -31,4 +31,4 @@ A drag that goes wrong could only be finished and then undone, which adds a step
 
 ## Notes
 
-The session operation is `EditorSession::cancel_transform_drag`. The key press is used up by the drag, so it does not reach another part of the interface in the same frame.
+The session operation is `EditorSession::cancel_transform_drag`. A drag of several entities puts all of them back (REQ-EDITOR-062). The key press is used up by the drag, so it does not reach another part of the interface in the same frame.

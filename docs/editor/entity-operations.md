@@ -91,7 +91,7 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 ## Known limitations
 
 - **No component editing beyond values.** Components cannot be added or removed.
-- **One entity at a time.** The Inspector and the gizmos change one entity; several selected entities cannot be changed together.
+- **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](transform-tools.md#several-entities).
 - **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
 - **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
 - The order of entities under one parent cannot be changed.
