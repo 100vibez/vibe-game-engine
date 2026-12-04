@@ -1,7 +1,7 @@
-//! Scene operations: new, open, save, autosave, commands and selection.
+//! Scene operations: new, open, save, close, commands and selection.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
@@ -9,7 +9,7 @@ use vibe_scene::SceneDocument;
 use crate::commands::Command;
 use crate::scene::OpenScene;
 
-use super::{EditorSession, NoticeLevel};
+use super::{autosave, EditorSession, NoticeLevel};
 
 /// An open scene with changes that closing it would lose; see
 /// [`EditorSession::unsaved_scenes`].
@@ -59,6 +59,7 @@ impl EditorSession {
         }
         match self.scenes.open_scene(path) {
             Ok((_, scene)) => {
+                let tab_id = scene.tab_id();
                 let name = scene.display_name().to_string();
                 let path_str = path.to_string_lossy();
                 self.notify(
@@ -66,6 +67,7 @@ impl EditorSession {
                     format!("Opened scene: {name} ({path_str})"),
                 );
                 self.add_recent_file(&path_str);
+                self.look_for_autosave(tab_id);
                 true
             }
             Err(e) => {
@@ -96,6 +98,10 @@ impl EditorSession {
         let Some(scene) = self.scenes.close_scene(index) else {
             return false;
         };
+        // The user saved the scene or chose not to: its autosaved copy has no use.
+        if let Some(path) = scene.path() {
+            autosave::remove_copy(path);
+        }
         let name = scene.display_name().to_string();
         self.notify(NoticeLevel::Info, format!("Closed scene: {name}"));
         true
@@ -200,6 +206,7 @@ impl EditorSession {
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_default();
         self.add_recent_file(&path);
+        autosave::remove_copy(Path::new(&path));
         self.last_autosave = Some(now);
         if let Err(e) = self.save_asset_registry() {
             log::warn!("Failed to save asset registry: {e}");
@@ -238,52 +245,6 @@ impl EditorSession {
             .unwrap_or_else(|| project.root.clone());
         let scenes = content.join("Scenes");
         Some(if scenes.is_dir() { scenes } else { content })
-    }
-
-    /// Saves the active scene when autosave is due.
-    ///
-    /// Autosave is due when it is enabled in the preferences, the scene has unsaved changes
-    /// and a file, and the interval has passed since the last save. Returns `true` when the
-    /// scene was saved.
-    pub fn autosave_if_due(&mut self, now: Instant) -> bool {
-        if !self.preferences.auto_save || !self.play_state.is_editing() {
-            return false;
-        }
-        // The interval starts at the first check, not at a save that never happened.
-        let Some(last_autosave) = self.last_autosave else {
-            self.last_autosave = Some(now);
-            return false;
-        };
-        let due = self
-            .scenes
-            .active_scene()
-            .is_some_and(|s| s.is_dirty() && s.path().is_some());
-        if !due {
-            return false;
-        }
-        let interval = Duration::from_secs(self.preferences.auto_save_interval_secs as u64);
-        if now.duration_since(last_autosave) < interval {
-            return false;
-        }
-        let Some(scene) = self.scenes.active_scene_mut() else {
-            return false;
-        };
-        let result = scene.save();
-        let path = scene
-            .path()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
-        match result {
-            Ok(()) => {
-                self.last_autosave = Some(now);
-                self.notify(NoticeLevel::Info, format!("Autosaved: {path}"));
-                true
-            }
-            Err(e) => {
-                self.notify(NoticeLevel::Error, format!("Autosave failed: {e}"));
-                false
-            }
-        }
     }
 
     /// Executes a command on the active scene and records it for undo.

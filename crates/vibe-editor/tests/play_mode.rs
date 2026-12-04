@@ -7,7 +7,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::project::{ProjectError, ProjectState};
-use vibe_editor::session::{EditorSession, NoticeLevel};
+use vibe_editor::session::{autosave_path, EditorSession, NoticeLevel};
 use vibe_editor::shell::{install_fonts, EditorShell};
 
 fn session(dir: &TempDir) -> EditorSession {
@@ -237,8 +237,13 @@ fn req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode() {
     assert!(!session.autosave_if_due(after(400)), "not in play mode");
     assert!(session.stop());
     assert!(session.autosave_if_due(after(400)));
-    assert!(!session.is_active_scene_dirty());
-    assert_ne!(std::fs::read_to_string(&file).expect("scene file"), saved);
+    assert!(
+        session.is_active_scene_dirty(),
+        "the scene itself is not saved"
+    );
+    assert_eq!(std::fs::read_to_string(&file).expect("scene file"), saved);
+    let copy = std::fs::read_to_string(autosave_path(&file)).expect("the autosaved copy");
+    assert!(copy.contains("Cone"));
 
     session.create_entity("Torus");
     assert!(!session.autosave_if_due(after(699)));

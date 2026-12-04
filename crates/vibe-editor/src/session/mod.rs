@@ -7,6 +7,7 @@
 //! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
+mod autosave;
 mod entities;
 mod play;
 mod project;
@@ -27,6 +28,7 @@ use crate::scene::SceneManager;
 use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::GizmoMode;
+pub use autosave::{autosave_path, RecoverableScene};
 pub use play::{PlayState, SavedPlayState};
 pub use scenes::{SaveOutcome, UnsavedScene};
 
@@ -74,6 +76,8 @@ pub struct EditorSession {
     transform_drag: Option<viewport::TransformDrag>,
     clipboard: Vec<EntityData>,
     last_autosave: Option<Instant>,
+    /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
+    autosave_offers: Vec<u64>,
     notices: Vec<Notice>,
     preferences_path: PathBuf,
 }
@@ -108,6 +112,7 @@ impl EditorSession {
             transform_drag: None,
             clipboard: Vec::new(),
             last_autosave: None,
+            autosave_offers: Vec::new(),
             notices: Vec::new(),
             preferences_path,
         }

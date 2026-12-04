@@ -1,4 +1,4 @@
-# REQ-EDITOR-046: Autosave waits for its interval and does not save in play mode
+# REQ-EDITOR-046: Autosave writes copies of the changed scenes, after its interval and not in play mode
 
 | Field | Value |
 |---|---|
@@ -11,23 +11,29 @@
 
 ## Requirement
 
-When autosave is on, the editor SHALL save the active scene to its file only after the autosave interval has passed since the last save, or since the first check when nothing was saved yet, and SHALL NOT autosave in play mode.
+When autosave is on, the editor SHALL write a copy of every scene that has unsaved changes and a file to a file of its own, each time the autosave interval has passed, and SHALL NOT write to the scene file or autosave in play mode.
 
 ## Rationale
 
-With autosave on and nothing saved yet in the run, the first check counted the interval as passed, so the first change of an opened scene was written to its file at once. The user could no longer close the scene without that change.
+Until issue #129 autosave saved the active scene to its own file. After that the user could no longer close the scene without the changes made so far, and autosave took the place of a decision that is the user's. A copy in a separate file protects against a crash and leaves the scene file to the user.
+
+Until issue #124, with nothing saved yet in the run, the first check counted the interval as passed, so the first change was written at once.
 
 ## Acceptance criteria
 
-1. Autosave saves only when it is on in the preferences, the editor is not in play mode, and the active scene has unsaved changes and a file.
-2. The interval is counted from the last save of a scene, by the user or by autosave. When nothing was saved yet, it is counted from the first check with autosave on.
-3. Before the interval has passed, the scene file is not written.
-4. A successful autosave leaves the scene without unsaved changes and adds a message for the Console.
+1. Autosave writes only when it is on in the preferences and the editor is not in play mode.
+2. A round writes one copy for each open scene that has unsaved changes and a file, active or not. A scene without a file, or without unsaved changes, gets none.
+3. The copy is in the folder of the scene file, named with a dot before the file name and `.autosave` after it: `.level.scene.json.autosave` for `level.scene.json`.
+4. The scene file is not written, and the scene keeps its unsaved changes.
+5. The interval is counted from the last save of a scene by the user or the last autosave round. When there was none, it is counted from the first check with autosave on. Before it has passed, nothing is written.
+6. A round adds a message for the Console for each copy, and an error for each copy that could not be written.
 
 ## Verification
 
-`req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode` and `req_editor_046_the_first_change_is_not_saved_at_once` in `crates/vibe-editor/tests/play_mode.rs`. They call `EditorSession::autosave_if_due` with chosen times.
+`req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode` and `req_editor_046_the_first_change_is_not_saved_at_once` in `crates/vibe-editor/tests/play_mode.rs`; `req_editor_051_the_copy_is_next_to_the_scene_and_hidden` and `req_editor_051_every_changed_scene_with_a_file_gets_a_copy` in `crates/vibe-editor/tests/autosave.rs`. They call `EditorSession::autosave_if_due` with chosen times. The messages of criterion 6 have no test of their own.
 
 ## Notes
 
-Autosave still writes to the scene file itself; whether it should write to a separate file instead is an open decision. Nothing in the editor calls `autosave_if_due` since the old interface was removed (issue #144): the editor does not autosave until that decision is made (issue #129). Autosave is off by default.
+What happens to a copy afterwards is REQ-EDITOR-051; how autosave is turned on is REQ-EDITOR-052. Autosave is off by default.
+
+A scene that was never saved has no folder for a copy and is not autosaved. The name starts with a dot so that the Assets pane, which leaves such names out, does not list the copies.

@@ -44,6 +44,7 @@ See [Scene Management](scene-management.md) for how these behave.
 | Duplicate | Copy followed by paste |
 | Delete | Deletes the selected entities |
 | Select All | Selects every entity in the active scene |
+| Autosave | Turns [autosave](scene-management.md#autosave) on or off. Marked while it is on |
 
 ### Entity
 

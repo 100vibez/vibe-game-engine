@@ -90,6 +90,7 @@ impl EditorShell {
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.shortcuts(&ctx);
+        self.autosave(&ctx);
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
         egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
@@ -126,6 +127,21 @@ impl EditorShell {
     #[must_use]
     pub fn window_title(&self) -> String {
         status::window_title(&self.session)
+    }
+
+    /// Autosaves when it is due, and asks for a frame at the end of the interval, so that an
+    /// editor that receives no input still autosaves.
+    fn autosave(&mut self, ctx: &egui::Context) {
+        if !self.session.is_autosave_on() {
+            return;
+        }
+        self.session.autosave_if_due(std::time::Instant::now());
+        // Never at once: an interval of zero would draw frames without a pause.
+        let wait = self
+            .session
+            .autosave_interval()
+            .max(std::time::Duration::from_secs(1));
+        ctx.request_repaint_after(wait);
     }
 
     /// Puts the panes back in the default layout.

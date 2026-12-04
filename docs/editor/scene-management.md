@@ -55,6 +55,16 @@ Click the close button on the tab, or use **File > Close Scene** or Ctrl+W for t
 
 Closing a scene discards its undo history.
 
+## Autosave
+
+**Edit > Autosave** turns autosave on and off. It is off at first, and the choice is kept.
+
+When it is on, every five minutes the editor writes a copy of each scene that has unsaved changes and a file. The copy goes to a hidden file next to the scene, such as `.level.scene.json.autosave`. The scene file itself is not written, so you can still close a scene without its changes.
+
+A copy is removed when its scene is saved or closed. If the editor did not close in order, the copy is still there: when you open the scene again, the editor asks whether to **Recover** the autosaved changes or **Discard** them. Recovered changes are unsaved until you save the scene.
+
+Nothing is autosaved in play mode. A scene that was never saved has no file and gets no copy. The interval is the setting `auto_save_interval_secs` of the [preferences file](getting-started.md#settings), in seconds.
+
 ## Play, Pause and Stop
 
 These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, do not run the scene. No game systems, physics or scripts are started, and the viewport looks the same.
@@ -87,7 +97,7 @@ Components that are already in a scene file are kept when the editor saves it, a
 
 ## Known limitations
 
-- There is no autosave and no backup copy of a scene file.
+- Untitled scenes are not autosaved.
 - The file dialogs list `.json` files.
 - Every `.json` file counts as a scene in the Assets pane. Opening one that is not a scene shows an error in the Console.
 - There is no "revert to saved" and no "close all".
