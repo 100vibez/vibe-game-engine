@@ -37,6 +37,9 @@ use vibe_engine::advanced::math::EulerRot;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{FeatureToggles, Material, Skybox};
 
+/// What gold reflects (linear). Without any blue, it would mirror a blue sky as green.
+const GOLD: Vec4 = Vec4::new(1.0, 0.77, 0.34, 1.0);
+
 fn main() {
     env_logger::init();
     log::info!("===========================================");
@@ -185,7 +188,7 @@ fn create_material_gallery(scene: &mut SceneDocument) {
 
     // --- Metallic Materials Row ---
     let metals: Vec<(&str, Vec4, f32)> = vec![
-        ("Gold", Vec4::new(1.0, 0.84, 0.0, 1.0), 0.1),
+        ("Gold", GOLD, 0.1),
         ("Silver", Vec4::new(0.95, 0.93, 0.88, 1.0), 0.15),
         ("Copper", Vec4::new(0.95, 0.64, 0.54, 1.0), 0.2),
         ("Iron", Vec4::new(0.56, 0.57, 0.58, 1.0), 0.4),
@@ -275,7 +278,7 @@ fn create_central_sculpture(scene: &mut SceneDocument) {
         .scale(1.5, 1.5, 1.5)
         .mesh_sphere()
         .material(Material {
-            base_color: Vec4::new(1.0, 0.84, 0.0, 1.0),
+            base_color: GOLD,
             metallic: 1.0,
             roughness: 0.1,
             ..Default::default()
@@ -450,7 +453,7 @@ fn create_background_reflections(scene: &mut SceneDocument) {
 
     // --- Colored Metal Reflectors ---
     let colored_metals = [
-        (Vec4::new(1.0, 0.84, 0.0, 1.0), -5.0),  // Gold
+        (GOLD, -5.0),                            // Gold
         (Vec4::new(0.95, 0.64, 0.54, 1.0), 5.0), // Copper
     ];
 
