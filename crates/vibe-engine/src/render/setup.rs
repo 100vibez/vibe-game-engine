@@ -14,6 +14,9 @@ use super::extraction::extract_scene_data;
 use super::overlay::{draw_lines, DebugOverlay};
 use super::state::RenderState;
 
+/// Time of a frame while the window is hidden.
+const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
+
 /// Sets up the render graph-based renderer for the Game builder.
 ///
 /// This replaces `setup_auto_render` with a modular render graph approach.
@@ -110,6 +113,12 @@ fn render_frame(world: &mut World) {
     let output = match render_state.context.get_current_texture() {
         Ok(output) => output,
         Err(vibe_renderer::SurfaceError::Lost | vibe_renderer::SurfaceError::Outdated) => return,
+        Err(vibe_renderer::SurfaceError::Occluded) => {
+            // Nobody sees the window. The display does not slow the game down now, so this
+            // keeps it from using a whole processor core.
+            std::thread::sleep(HIDDEN_FRAME);
+            return;
+        }
         Err(e) => {
             log::error!("Surface error: {:?}", e);
             return;
