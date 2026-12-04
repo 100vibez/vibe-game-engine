@@ -126,7 +126,11 @@ impl EditorSession {
 
     /// Closes every open scene, then makes `project` the open project.
     fn replace_scenes_with(&mut self, project: ProjectState, path: &Path) {
-        let closed = self.scenes.close_all().len();
+        let closed_scenes = self.scenes.close_all();
+        for path in closed_scenes.iter().filter_map(|scene| scene.path()) {
+            super::autosave::remove_copy(path);
+        }
+        let closed = closed_scenes.len();
         if closed > 0 {
             log::info!("Closed {closed} scenes to open another project");
         }

@@ -26,6 +26,8 @@ impl EditorShell {
                 self.item(ui, Action::Delete, "Delete");
                 ui.separator();
                 self.item(ui, Action::SelectAll, "Select All");
+                ui.separator();
+                self.autosave_item(ui);
             });
             ui.menu_button("Entity", |ui| {
                 self.item(ui, Action::CreateEmpty, "Create Empty");
@@ -88,6 +90,17 @@ impl EditorShell {
         }
         ui.separator();
         self.item(ui, Action::ResetLayout, "Reset Layout");
+    }
+
+    /// Edit > Autosave: shown selected while autosave is on.
+    fn autosave_item(&mut self, ui: &mut egui::Ui) {
+        let item = egui::Button::selectable(self.session.is_autosave_on(), "Autosave");
+        let item = ui.add(item).on_hover_text(
+            "Keep a copy of each changed scene next to its file, to recover it after a crash",
+        );
+        if item.clicked() {
+            self.perform(ui.ctx(), Action::ToggleAutosave);
+        }
     }
 
     /// One menu item: disabled when the action cannot be carried out, with its shortcut.

@@ -1,5 +1,5 @@
-//! The dialogs of the shell: the project browser, New Project, and the question asked
-//! before scenes with unsaved changes are closed. File and folder choices go through a
+//! The dialogs of the shell: the project browser, New Project, the question asked before
+//! scenes with unsaved changes are closed, and the one about an autosaved copy. File and folder choices go through a
 //! [`FilePicker`].
 //!
 //! One dialog is drawn at a time. The question about unsaved changes hides the dialog that
@@ -9,12 +9,13 @@ mod confirm;
 mod create_project;
 mod files;
 mod project_browser;
+mod recover;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crate::session::{EditorSession, SaveOutcome};
+use crate::session::{EditorSession, RecoverableScene, SaveOutcome};
 
 use super::EditorShell;
 use confirm::{Answer, Confirm};
@@ -29,6 +30,8 @@ pub(super) struct DialogsState {
     browser: Option<BrowserState>,
     create: Option<CreateForm>,
     confirm: Option<Confirm>,
+    /// The opened scene whose autosaved copy is asked about.
+    recover: Option<RecoverableScene>,
 }
 
 impl Default for DialogsState {
@@ -38,6 +41,7 @@ impl Default for DialogsState {
             browser: None,
             create: None,
             confirm: None,
+            recover: None,
         }
     }
 }
@@ -58,7 +62,10 @@ enum Pending {
 impl DialogsState {
     /// Whether a dialog is shown.
     pub(super) fn is_open(&self) -> bool {
-        self.browser.is_some() || self.create.is_some() || self.confirm.is_some()
+        self.browser.is_some()
+            || self.create.is_some()
+            || self.confirm.is_some()
+            || self.recover.is_some()
     }
 }
 
@@ -127,9 +134,21 @@ impl EditorShell {
 
     /// Draws the open dialog, if any, and carries out what the user chose in it.
     pub(super) fn dialogs_ui(&mut self, ctx: &egui::Context) {
+        if self.dialogs.recover.is_none() {
+            self.dialogs.recover = self.session.recoverable_scene();
+        }
         if let Some(confirm) = &self.dialogs.confirm {
             if let Some(answer) = confirm::show(ctx, confirm) {
                 self.answer(answer);
+            }
+        } else if let Some(scene) = &self.dialogs.recover {
+            if let Some(answer) = recover::show(ctx, scene) {
+                let tab_id = scene.tab_id;
+                self.dialogs.recover = None;
+                match answer {
+                    recover::Answer::Recover => self.session.recover_autosave(tab_id),
+                    recover::Answer::Discard => self.session.discard_autosave(tab_id),
+                };
             }
         } else if let Some(form) = &mut self.dialogs.create {
             if let Some(action) = create_project::show(ctx, form) {
@@ -270,7 +289,11 @@ impl EditorShell {
     /// dialog the action came from, with the reason.
     fn run(&mut self, action: Pending) {
         match action {
-            Pending::Exit => self.exit_requested = true,
+            Pending::Exit => {
+                // Every scene is saved or given up: no copy is needed after this run.
+                self.session.remove_autosaves();
+                self.exit_requested = true;
+            }
             Pending::CloseScene(tab_id) => {
                 self.session.close_scene(tab_id);
             }

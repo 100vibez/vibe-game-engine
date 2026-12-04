@@ -82,11 +82,12 @@ The editor stores its preferences in a JSON file:
 
 The window size, the arrangement of the panes, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
 
-There is no preferences dialog. One setting can only be changed by editing the file while the editor is closed:
+There is no preferences dialog. Two settings can only be changed by editing the file while the editor is closed:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `project.auto_load_last_project` | `false` | Open the last project at startup instead of showing the project browser |
+| `auto_save_interval_secs` | `300` | Seconds between two rounds of [autosave](scene-management.md#autosave) |
 
 A saved arrangement of panes that cannot be used, for example one from another version of the editor, gives the default arrangement. The other preferences are kept.
 
@@ -94,7 +95,6 @@ A saved arrangement of panes that cannot be used, for example one from another v
 
 - The window position and maximised state are not restored.
 - The arrangement of the panes is saved when the window closes, so a crash loses the changes made since the start. Which panes are hidden is not saved.
-- The `auto_save` and `auto_save_interval_secs` settings have no effect: the editor does not autosave.
 
 ## Next steps
 

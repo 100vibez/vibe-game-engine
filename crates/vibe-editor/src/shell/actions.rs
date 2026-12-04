@@ -33,6 +33,8 @@ pub(super) enum Action {
     TogglePane(Pane),
     ResetLayout,
     About,
+    /// Turn autosave on when it is off, and off when it is on.
+    ToggleAutosave,
 }
 
 const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
@@ -111,7 +113,11 @@ impl EditorShell {
             Action::Copy => has_selection,
             Action::Duplicate | Action::Delete => has_selection && editing,
             Action::Paste => has_scene && editing && !session.clipboard().is_empty(),
-            Action::Exit | Action::TogglePane(_) | Action::ResetLayout | Action::About => true,
+            Action::Exit
+            | Action::TogglePane(_)
+            | Action::ResetLayout
+            | Action::About
+            | Action::ToggleAutosave => true,
         }
     }
 
@@ -160,6 +166,10 @@ impl EditorShell {
             }
             Action::CreateEmpty => {
                 self.session.create_entity("Empty");
+            }
+            Action::ToggleAutosave => {
+                let on = !self.session.is_autosave_on();
+                self.session.set_autosave(on);
             }
             Action::TogglePane(pane) => layout::toggle_pane(&mut self.tree, pane),
             Action::ResetLayout => self.reset_layout(),
