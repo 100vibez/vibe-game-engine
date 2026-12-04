@@ -49,6 +49,7 @@ fn difference(a: &image::RgbaImage, b: &image::RgbaImage) -> f32 {
     sum / count
 }
 
+// REQ-RND-021
 #[test]
 fn taa_softens_edges_and_settles() {
     let scene = edge_scene(0.0);
@@ -66,6 +67,7 @@ fn taa_softens_edges_and_settles() {
     );
 }
 
+// REQ-RND-021
 #[test]
 fn taa_is_close_to_many_samples_for_each_pixel() {
     let scene = edge_scene(0.0);
@@ -130,6 +132,7 @@ fn check_in_motion(
     assert!(wider.abs() < 1.0, "the bar is {wider} pixels wider");
 }
 
+// REQ-RND-021
 #[test]
 fn taa_smooths_objects_that_move_and_leaves_no_trail() {
     // About two pixels in each frame.
@@ -140,6 +143,7 @@ fn taa_smooths_objects_that_move_and_leaves_no_trail() {
     });
 }
 
+// REQ-RND-021
 #[test]
 fn taa_smooths_while_the_camera_moves() {
     let (mut start, end) = (edge_scene(0.0), edge_scene(0.0));

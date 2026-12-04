@@ -56,6 +56,7 @@ fn room(wall: &Material, opening: bool) -> TestScene {
 
 const FLOOR: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 
+// REQ-RND-020
 #[test]
 fn the_sky_does_not_light_a_closed_room() {
     let closed = room(&matte(0.7, 0.7, 0.7), false);
@@ -76,6 +77,7 @@ fn the_sky_does_not_light_a_closed_room() {
     assert!((0.05..0.6).contains(&lit), "an opening lets {lit} in");
 }
 
+// REQ-RND-020
 #[test]
 fn an_open_place_gets_the_whole_sky() {
     let mut scene = TestScene::with_floor(Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO);
@@ -90,6 +92,7 @@ fn an_open_place_gets_the_whole_sky() {
     );
 }
 
+// REQ-RND-020
 #[test]
 fn light_bounces_and_takes_the_colour_of_what_it_touches() {
     // The sun shines on a red wall. The white floor next to it has no other light.
@@ -112,6 +115,7 @@ fn light_bounces_and_takes_the_colour_of_what_it_touches() {
     );
 }
 
+// REQ-RND-020
 #[test]
 fn indirect_light_follows_the_lamps() {
     let mut scene = room(&matte(0.7, 0.7, 0.7), false);
