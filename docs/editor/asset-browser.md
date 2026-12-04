@@ -63,7 +63,7 @@ The model itself is not loaded. The entity is drawn as a blue cube, and it gets 
 "Material": { "color": [0.2, 0.6, 0.8, 1.0] }
 ```
 
-The runtime does not read these. It expects `source` in a `Mesh` and `base_color` in a `Material`, so a game shows nothing for this entity. See [Scenes in a game](scene-management.md#scenes-in-a-game).
+The runtime does not read these. It expects `source` in a `Mesh` and `base_color` in a `Material`, so a game draws a white cube for this entity. See [Scenes in a game](scene-management.md#scenes-in-a-game).
 
 ## Thumbnails
 

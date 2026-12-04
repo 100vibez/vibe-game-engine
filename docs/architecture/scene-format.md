@@ -219,7 +219,6 @@ The editor reads and writes the same file, but its component data has a differen
 |---|---|
 | `"Material": { "color": [...] }` | White material, because the field is `base_color` |
 | `"Mesh": { "path": "..." }`, for a model dragged into the scene | A cube, because the field is `source` |
-| `"Sprite": { "texture": "...", ... }`, for a texture dragged into the scene | Skipped: unknown name |
 
 The editor's viewport takes an entity's colour from `Material.color` and does not read `base_color`.
 
