@@ -44,6 +44,8 @@ struct ToneMappingUniform {
 @group(0) @binding(1) var hdr_sampler: sampler;
 @group(0) @binding(2) var<uniform> params: ToneMappingUniform;
 @group(0) @binding(3) var bloom_texture: texture_2d<f32>;
+// Factor for the light from the automatic exposure (x)
+@group(0) @binding(4) var<uniform> automatic: vec4<f32>;
 
 // ============================================================================
 // Vertex Shader
@@ -201,7 +203,7 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let scene = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
-    let hdr = max((scene + bloom * params.bloom_intensity) * params.exposure, vec3(0.0));
+    let hdr = max((scene + bloom * params.bloom_intensity) * params.exposure * automatic.x, vec3(0.0));
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
 
     // sRGB targets encode on write, other targets need it done here.

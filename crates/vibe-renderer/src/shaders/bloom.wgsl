@@ -207,6 +207,9 @@ fn upsample_9tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
     return color;
 }
 
+// Factor for the light from the automatic exposure (x)
+@group(0) @binding(3) var<uniform> exposure: vec4<f32>;
+
 // Downsample fragment shader
 @fragment
 fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -220,7 +223,8 @@ fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
     if is_first {
         // First pass: apply threshold and Karis average
         color = downsample_13tap_karis(in.uv, texel);
-        color = soft_threshold(color, threshold, knee);
+        // What is too bright depends on the exposure. The result is light as before.
+        color = soft_threshold(color * exposure.x, threshold, knee) / exposure.x;
     } else {
         // Subsequent passes: just downsample
         color = downsample_13tap(in.uv, texel);

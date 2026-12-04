@@ -294,7 +294,7 @@ impl Default for ToneMappingUniform {
 /// let pipeline = ToneMappingPipeline::new(&device, surface_format);
 ///
 /// // Create bind group with HDR texture
-/// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &uniform_buffer);
+/// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer, &exposure);
 ///
 /// // Render
 /// {
@@ -386,6 +386,17 @@ impl ToneMappingPipeline {
                     },
                     count: None,
                 },
+                // Factor for the light from the automatic exposure
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
             ],
         });
 
@@ -466,6 +477,7 @@ impl ToneMappingPipeline {
     /// * `hdr_view` - View of the HDR source texture
     /// * `bloom_view` - View of the bloom texture
     /// * `uniform_buffer` - Buffer containing `ToneMappingUniform` data
+    /// * `exposure` - Buffer with a factor for the light
     ///
     /// # Returns
     ///
@@ -474,7 +486,7 @@ impl ToneMappingPipeline {
     /// # Example
     ///
     /// ```ignore
-    /// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer);
+    /// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer, &exposure);
     /// ```
     #[must_use]
     pub fn create_bind_group(
@@ -483,6 +495,7 @@ impl ToneMappingPipeline {
         hdr_view: &TextureView,
         bloom_view: &TextureView,
         uniform_buffer: &Buffer,
+        exposure: &Buffer,
     ) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Tone Mapping Bind Group"),
@@ -504,51 +517,9 @@ impl ToneMappingPipeline {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(bloom_view),
                 },
-            ],
-        })
-    }
-
-    /// Creates a bind group with a custom sampler.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `hdr_view` - View of the HDR source texture
-    /// * `bloom_view` - View of the bloom texture
-    /// * `sampler` - Custom sampler for HDR texture
-    /// * `uniform_buffer` - Buffer containing `ToneMappingUniform` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group for use with this pipeline.
-    #[must_use]
-    pub fn create_bind_group_with_sampler(
-        &self,
-        device: &Device,
-        hdr_view: &TextureView,
-        bloom_view: &TextureView,
-        sampler: &Sampler,
-        uniform_buffer: &Buffer,
-    ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Tone Mapping Bind Group"),
-            layout: &self.bind_group_layout,
-            entries: &[
                 wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(hdr_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: uniform_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(bloom_view),
+                    binding: 4,
+                    resource: exposure.as_entire_binding(),
                 },
             ],
         })

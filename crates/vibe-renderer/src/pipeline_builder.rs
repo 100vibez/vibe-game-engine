@@ -11,10 +11,10 @@ use crate::graph::{
     RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
 use crate::pass::{
-    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, GBufferPass, HizDebugPass,
-    IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext, NodeError,
-    OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass,
-    SsaoPass, SsrPass, TemporalPass, TonemapPass, TransparentPass, HDR_FORMAT,
+    resources, AAPass, BloomPass, DepthDebugPass, DepthPrepass, ExposurePass, GBufferPass,
+    HizDebugPass, IndirectLightPass, LocalShadowPass, MotionVectorsPass, Node, NodeContext,
+    NodeError, OpaquePass, OverdrawDebugPass, PassResources, ShadowDebugPass, ShadowPass,
+    SkyboxPass, SsaoPass, SsrPass, TemporalPass, TonemapPass, TransparentPass, HDR_FORMAT,
     MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::{ConfigError, PipelineTemplate, QualityTier, RenderPipelineConfig};
@@ -640,6 +640,27 @@ fn build_forward_plus_pipeline(
                 pipeline_resources.clone(),
                 node,
                 move |ctx| TemporalPass::new(ctx.device, scaled_width, scaled_height),
+            ),
+        );
+        post_order = order;
+    }
+
+    if config.features.auto_exposure {
+        let order = graph.create_buffer("order_exposure", BufferDesc::uniform(4));
+        let settings = config.output.auto_exposure;
+        graph.add_render_pass(
+            RenderPassBuilder::new("exposure")
+                .read(hdr)
+                .read_buffer(post_order)
+                .write(hdr)
+                .write_buffer(order)
+                .build(),
+            make_node_callback(
+                "exposure",
+                Arc::clone(&frame_resources),
+                pipeline_resources.clone(),
+                Arc::new(Mutex::new(None::<ExposurePass>)),
+                move |ctx| ExposurePass::new(ctx.device, settings),
             ),
         );
         post_order = order;

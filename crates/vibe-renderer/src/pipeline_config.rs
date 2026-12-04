@@ -35,6 +35,9 @@ pub struct FeatureToggles {
     pub indirect_light: bool,
     pub ssr: bool,
     pub bloom: bool,
+    /// Adapts the exposure to the brightness of the picture. See
+    /// [`OutputSettings::auto_exposure`].
+    pub auto_exposure: bool,
     /// Temporal anti-aliasing: mixes each frame with the ones before it.
     pub taa: bool,
     /// Smooths edges in the finished picture. With `taa` as well, the game starts with temporal
@@ -122,8 +125,36 @@ pub struct OutputSettings {
     pub depth_format: wgpu::TextureFormat,
     /// Curve used to convert HDR colours for the display.
     pub tonemapping: Tonemapping,
-    /// Exposure in stops. Each step doubles the brightness.
+    /// Exposure in stops. Each step doubles the brightness. With `auto_exposure`, it is added
+    /// to the one that was found.
     pub exposure: f32,
+    /// Limits and speed of the automatic exposure.
+    pub auto_exposure: AutoExposure,
+}
+
+/// How the exposure follows the brightness of the picture.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AutoExposure {
+    /// Smallest exposure in stops, for bright pictures.
+    pub lowest: f32,
+    /// Largest exposure in stops, for dark pictures. Dark places stay dark if it is small.
+    pub highest: f32,
+    /// How fast the eye gets used to more light. At 1, two thirds of the way take a second,
+    /// and at 2 half as long.
+    pub speed_to_bright: f32,
+    /// How fast the eye gets used to the dark.
+    pub speed_to_dark: f32,
+}
+
+impl Default for AutoExposure {
+    fn default() -> Self {
+        Self {
+            lowest: -8.0,
+            highest: 4.0,
+            speed_to_bright: 3.0,
+            speed_to_dark: 1.0,
+        }
+    }
 }
 
 impl Default for OutputSettings {
@@ -135,6 +166,7 @@ impl Default for OutputSettings {
             depth_format: wgpu::TextureFormat::Depth32Float,
             tonemapping: Tonemapping::ACES,
             exposure: 0.0,
+            auto_exposure: AutoExposure::default(),
         }
     }
 }
@@ -187,7 +219,7 @@ pub struct DebugSettings {
     pub ssr_debug_mode: u32,
     /// Replaces the sky by one that is equally bright in all directions, for
     /// checking the light model. 0 gives no light from the sky. The background
-    /// is black. Read once, when the renderer is created.
+    /// is black.
     pub uniform_sky: Option<f32>,
 }
 

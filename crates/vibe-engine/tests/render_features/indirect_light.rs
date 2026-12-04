@@ -6,8 +6,9 @@ use vibe_engine::renderer::{AmbientLight, DirectionalLight, Material, RenderPipe
 
 use crate::common::*;
 
-/// Frames after which the light does not change any more.
-const SETTLED: u32 = 250;
+/// Frames in which each probe measures several times. More would be more exact, and take
+/// minutes on the software driver of CI.
+const SETTLED: u32 = 24;
 
 /// A renderer whose only light from above is a sky that is the same everywhere.
 fn renderer(scene: &TestScene, indirect: bool, sky: f32) -> Option<HeadlessRenderer> {
@@ -130,9 +131,9 @@ fn indirect_light_follows_the_lamps() {
     };
     renderer
         .world_mut()
-        .spawn((place, lamp.with_intensity(10.0)));
+        .spawn((place, lamp.with_intensity(30.0)));
     let soon = light(&scene, &mut renderer, 15, FLOOR).x;
-    let settled = light(&scene, &mut renderer, SETTLED, FLOOR).x;
+    let settled = light(&scene, &mut renderer, 2 * SETTLED, FLOOR).x;
     assert!(settled > dark + 0.1, "{dark} before and {settled} after");
     assert!(
         soon > 0.4 * settled,

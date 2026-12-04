@@ -38,6 +38,7 @@ use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 use crate::settings::{RenderSettings, Tonemapping};
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
+use super::exposure_pass::create_exposure_buffer;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
 /// Tonemap pass for HDR to SDR conversion.
@@ -70,6 +71,8 @@ pub struct TonemapPass {
     output_format: TextureFormat,
     /// Fallback black texture for when bloom is not available.
     fallback_bloom_texture: Option<wgpu::Texture>,
+    /// Leaves the light as it is, for when there is no automatic exposure.
+    no_exposure: Buffer,
     /// Fallback black texture view.
     fallback_bloom_view: Option<Arc<TextureView>>,
     /// Current width.
@@ -108,6 +111,7 @@ impl TonemapPass {
             bloom_intensity: 1.0,
             output_format,
             fallback_bloom_texture: Some(fallback_bloom_texture),
+            no_exposure: create_exposure_buffer(device),
             fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
             width: 0,
             height: 0,
@@ -324,10 +328,17 @@ impl Node for TonemapPass {
         }
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
+        let automatic = resources.get_buffer(resources::EXPOSURE);
+        let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
+
         // Create bind group
-        let bind_group =
-            self.pipeline
-                .create_bind_group(ctx.device, hdr_view, bloom_view, &self.uniform_buffer);
+        let bind_group = self.pipeline.create_bind_group(
+            ctx.device,
+            hdr_view,
+            bloom_view,
+            &self.uniform_buffer,
+            exposure,
+        );
 
         // Render tonemapping directly to surface
         self.pipeline.render(ctx.encoder, &bind_group, output_view);

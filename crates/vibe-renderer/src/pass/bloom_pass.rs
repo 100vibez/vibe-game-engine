@@ -30,11 +30,12 @@
 
 use std::sync::RwLock;
 
-use wgpu::Device;
+use wgpu::{Buffer, Device};
 
 use crate::bloom::{BloomPipeline, BloomSettings as BloomPipelineSettings};
 use crate::settings::{BloomSettings, RenderSettings};
 
+use super::exposure_pass::create_exposure_buffer;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
 /// Bloom pass for HDR glow extraction and blur.
@@ -58,6 +59,8 @@ pub struct BloomPass {
     /// The underlying bloom pipeline (wrapped in RwLock for thread-safe interior mutability).
     /// This is needed because Node::run takes &self but BloomPipeline::render needs &mut self.
     pipeline: RwLock<BloomPipeline>,
+    /// Leaves the light as it is, for when there is no automatic exposure.
+    no_exposure: Buffer,
     /// Current bloom settings.
     settings: BloomSettings,
     /// Current render target width.
@@ -83,6 +86,7 @@ impl BloomPass {
         Self {
             enabled: settings.enabled,
             pipeline: RwLock::new(pipeline),
+            no_exposure: create_exposure_buffer(device),
             settings: settings.clone(),
             width,
             height,
@@ -156,7 +160,9 @@ impl Node for BloomPass {
 
         // Execute the bloom pipeline using interior mutability
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
-        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, hdr_view);
+        let automatic = resources.get_buffer(resources::EXPOSURE);
+        let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
+        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, hdr_view, exposure);
 
         // Get the bloom result as an Arc and register it with PassResources
         // so that TonemapPass can consume it

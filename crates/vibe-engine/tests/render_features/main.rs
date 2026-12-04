@@ -11,6 +11,7 @@ mod ambient_occlusion;
 mod camera_and_meshes;
 mod common;
 mod debug_views;
+mod exposure;
 mod indirect_light;
 mod lighting;
 mod materials;

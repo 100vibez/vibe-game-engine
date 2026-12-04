@@ -448,6 +448,8 @@ pub mod resources {
     pub const TAA_HISTORY: &str = "taa_history";
     /// Motion vectors.
     pub const MOTION_VECTORS: &str = "motion_vectors";
+    /// Factor for the light, chosen from the brightness of the picture.
+    pub const EXPOSURE: &str = "exposure";
 }
 
 /// A node in the render graph representing a unit of GPU work.

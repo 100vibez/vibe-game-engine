@@ -103,8 +103,8 @@ pub use pipeline_builder::{
     RenderWorldData,
 };
 pub use pipeline_config::{
-    ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings, QualityTier,
-    RenderPipelineConfig, TemporalSettings,
+    AutoExposure, ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings,
+    QualityTier, RenderPipelineConfig, TemporalSettings,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

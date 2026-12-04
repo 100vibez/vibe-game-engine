@@ -45,6 +45,8 @@ fn check_feature_combinations(fxaa: bool, taa: bool) {
             ssao: on(1),
             ssr: on(2),
             bloom: on(3),
+            // With bloom, which reads the exposure.
+            auto_exposure: on(3),
             indirect_light: false,
             taa,
             fxaa,
