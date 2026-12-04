@@ -8,6 +8,7 @@
 
 mod drop;
 mod keys;
+mod menu;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

@@ -12,7 +12,7 @@ use crate::session::EditorSession;
 /// Indentation of one tree level, in points.
 const INDENT: f32 = 16.0;
 /// The names offered by the Create menu, as in the old interface. They differ in name only.
-const CREATE_CHOICES: [(&str, &str); 4] = [
+pub(super) const CREATE_CHOICES: [(&str, &str); 4] = [
     ("Empty Entity", "New Entity"),
     ("Cube", "Cube"),
     ("Plane", "Plane"),
