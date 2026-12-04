@@ -74,7 +74,7 @@ vibe-game-engine/
 │   ├── vibe-input/         # Keyboard, mouse, touch, gamepad
 │   ├── vibe-assets/        # GLTF loading, texture management
 │   ├── vibe-scene/         # Scene serialization and loading
-│   ├── vibe-ui/            # Immediate-mode UI framework
+│   ├── vibe-ui/            # Retained-mode UI framework
 │   ├── vibe-editor/        # Visual scene editor
 │   └── vibe-engine/        # Umbrella crate
 ├── examples/               # Demo applications

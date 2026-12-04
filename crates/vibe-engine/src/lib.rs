@@ -8,26 +8,27 @@
 //!
 //! # Quick Start
 //!
-//! ```rust,ignore
+//! Build a scene and hand it to [`Game`], which opens the window and draws it:
+//!
+//! ```rust,no_run
 //! use vibe_engine::prelude::*;
 //!
 //! fn main() {
-//!     App::new()
-//!         .add_plugin(DefaultPlugins)
-//!         .add_startup_system(setup)
-//!         .run();
-//! }
+//!     let mut scene = SceneDocument::new("My Scene");
 //!
-//! fn setup(mut scene: ResMut<SceneDocument>) {
-//!     scene.spawn_camera()
+//!     scene
+//!         .spawn_camera()
 //!         .position(0.0, 2.0, 4.0)
 //!         .looking_at(Vec3::ZERO)
 //!         .build();
 //!
-//!     scene.spawn_cube()
+//!     scene
+//!         .spawn_cube()
 //!         .position(0.0, 1.0, 0.0)
 //!         .color(Color::RED)
 //!         .build();
+//!
+//!     Game::new().title("My Game").scene_document(scene).run();
 //! }
 //! ```
 //!
@@ -210,4 +211,25 @@ mod rendering_guide {
     mod ibl {}
     #[doc = include_str!("../../../docs/rendering/post-processing.md")]
     mod post_processing {}
+}
+
+/// Compiles the code samples of the other pages of the book that have Rust samples.
+#[cfg(doctest)]
+mod book {
+    #[doc = include_str!("../../../docs/architecture/overview.md")]
+    mod architecture_overview {}
+    #[doc = include_str!("../../../docs/architecture/ecs.md")]
+    mod architecture_ecs {}
+    #[doc = include_str!("../../../docs/architecture/scene-format.md")]
+    mod architecture_scene_format {}
+    #[doc = include_str!("../../../docs/architecture/scene-driven-games.md")]
+    mod architecture_scene_driven_games {}
+    #[doc = include_str!("../../../docs/getting-started/quick-start.md")]
+    mod getting_started_quick_start {}
+    #[doc = include_str!("../../../docs/systems/physics.md")]
+    mod systems_physics {}
+    #[doc = include_str!("../../../docs/systems/ui.md")]
+    mod systems_ui {}
+    #[doc = include_str!("../../../docs/reference/api.md")]
+    mod reference_api {}
 }

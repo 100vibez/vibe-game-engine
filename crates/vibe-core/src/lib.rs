@@ -4,7 +4,7 @@
 //! - ECS (Entity-Component-System) integration via `bevy_ecs`
 //! - Application lifecycle and plugin system
 //! - Game loop and window management
-//! - Time management and fixed timestep updates
+//! - Time management: the time of a frame and the time since the start
 //! - Transform hierarchy system with automatic propagation
 //! - Core components and resources
 //!

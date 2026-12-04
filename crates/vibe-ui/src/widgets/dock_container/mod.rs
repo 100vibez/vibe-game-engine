@@ -25,7 +25,7 @@
 //! };
 //!
 //! let dock = DockContainer::new()
-//!     .with_layout(layout);
+//!     .with_dock_layout(layout);
 //! ```
 
 mod drawing;

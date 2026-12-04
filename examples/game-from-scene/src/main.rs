@@ -33,7 +33,8 @@ fn main() {
     config.features.shadows = true;
 
     // Option 1: Load scene from file (development workflow)
-    // The scene is loaded at runtime, allowing hot-reloading.
+    // The scene file is read once, when the game starts. A change to the file shows at the
+    // next start; nothing reloads it while the game runs.
     Game::new()
         .title("Game From Scene Demo")
         .window_size(1280, 720)

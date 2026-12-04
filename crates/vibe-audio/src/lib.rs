@@ -1,11 +1,8 @@
-//! Audio playback for Vibe.
+//! Audio for Vibe. Nothing is implemented yet: the crate holds the empty [`AudioEngine`]
+//! type and plays no sound.
 //!
-//! This crate provides cross-platform audio capabilities including:
-//! - Sound effect playback
-//! - Music streaming
-//! - Volume and pitch control
-//! - Spatial audio (3D positioned sound)
-//! - Platform-specific backends (rodio for native, Web Audio API for WASM)
+//! Planned: playback of sound effects, streamed music, volume and pitch, and sound placed
+//! in 3D.
 
 // Placeholder module declarations (to be implemented)
 // mod context;
