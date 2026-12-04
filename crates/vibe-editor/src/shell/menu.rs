@@ -12,6 +12,9 @@ use super::{layout, EditorShell, Pane};
 /// How many recent scenes the File menu lists.
 const RECENT_SCENES_SHOWN: usize = 10;
 
+/// The intervals of autosave that the Edit menu offers, in minutes.
+const AUTOSAVE_MINUTES: [u32; 4] = [1, 5, 10, 30];
+
 impl EditorShell {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
@@ -28,6 +31,7 @@ impl EditorShell {
                 self.item(ui, Action::SelectAll, "Select All");
                 ui.separator();
                 self.autosave_item(ui);
+                self.autosave_interval_menu(ui);
             });
             ui.menu_button("Entity", |ui| {
                 self.item(ui, Action::CreateEmpty, "Create Empty");
@@ -101,6 +105,26 @@ impl EditorShell {
         if item.clicked() {
             self.perform(ui.ctx(), Action::ToggleAutosave);
         }
+    }
+
+    /// Edit > Autosave Every: the interval of autosave. The choice that equals the interval
+    /// is shown selected; an interval from the preferences file that is none of them
+    /// selects nothing.
+    fn autosave_interval_menu(&mut self, ui: &mut egui::Ui) {
+        let interval = self.session.autosave_interval();
+        ui.menu_button("Autosave Every", |ui| {
+            for minutes in AUTOSAVE_MINUTES {
+                let label = if minutes == 1 {
+                    "1 minute".to_string()
+                } else {
+                    format!("{minutes} minutes")
+                };
+                let selected = interval.as_secs() == u64::from(minutes) * 60;
+                if ui.add(egui::Button::selectable(selected, label)).clicked() {
+                    self.perform(ui.ctx(), Action::SetAutosaveMinutes(minutes));
+                }
+            }
+        });
     }
 
     /// One menu item: disabled when the action cannot be carried out, with its shortcut.

@@ -270,3 +270,76 @@ fn req_editor_052_the_running_editor_autosaves() {
     assert!(autosave_path(&file).is_file());
     assert!(harness.state().session.is_active_scene_dirty());
 }
+
+/// Opens Edit > Autosave Every and gives the choices that are shown selected.
+fn selected_intervals(harness: &mut Shell) -> Vec<&'static str> {
+    click(harness, "Edit");
+    click(harness, "Autosave Every");
+    let selected = ["1 minute", "5 minutes", "10 minutes", "30 minutes"]
+        .into_iter()
+        .filter(|label| {
+            let item = harness.get_by_label(label);
+            item.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+        })
+        .collect();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    selected
+}
+
+fn choose_interval(harness: &mut Shell, label: &str) {
+    click(harness, "Edit");
+    click(harness, "Autosave Every");
+    click(harness, label);
+}
+
+#[test]
+fn req_editor_065_the_edit_menu_sets_the_autosave_interval() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session(&dir));
+    assert_eq!(selected_intervals(&mut harness), ["5 minutes"], "default");
+
+    choose_interval(&mut harness, "10 minutes");
+    let ten_minutes = Duration::from_secs(600);
+    assert_eq!(harness.state().session.autosave_interval(), ten_minutes);
+    assert_eq!(selected_intervals(&mut harness), ["10 minutes"]);
+    assert!(!harness.state().session.is_autosave_on(), "not turned on");
+    let saved =
+        EditorSession::with_preferences_path(dir.path().join("config").join("preferences.json"));
+    assert_eq!(saved.autosave_interval(), ten_minutes, "saved at once");
+
+    choose_interval(&mut harness, "1 minute");
+    assert_eq!(selected_intervals(&mut harness), ["1 minute"]);
+}
+
+#[test]
+fn req_editor_065_an_interval_that_is_no_choice_selects_nothing_and_stays() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.preferences.auto_save_interval_secs = 90;
+    let (mut harness, _) = shell_with_picker(session);
+
+    assert!(selected_intervals(&mut harness).is_empty());
+    let interval = harness.state().session.autosave_interval();
+    assert_eq!(interval, Duration::from_secs(90));
+}
+
+#[test]
+fn req_editor_065_a_new_interval_counts_from_the_start_of_the_running_one() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = session_with_saved_scene(&dir);
+    session.set_autosave_interval(Duration::from_secs(300));
+    session.set_autosave(true);
+    let start = Instant::now();
+    assert!(!session.autosave_if_due(start), "the interval starts");
+    session.create_entity("Cone");
+    let after_two_minutes = start + Duration::from_secs(120);
+    assert!(!session.autosave_if_due(after_two_minutes), "five minutes");
+
+    session.set_autosave_interval(Duration::from_secs(60));
+
+    assert!(session.autosave_if_due(after_two_minutes));
+    assert!(autosave_path(&file).is_file());
+}

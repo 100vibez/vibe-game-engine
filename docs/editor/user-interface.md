@@ -45,6 +45,7 @@ See [Scene Management](scene-management.md) for how these behave.
 | Delete | Deletes the selected entities |
 | Select All | Selects every entity in the active scene |
 | Autosave | Turns [autosave](scene-management.md#autosave) on or off. Marked while it is on |
+| Autosave Every | A submenu that sets the interval of autosave: 1, 5, 10 or 30 minutes. The interval in force is marked |
 
 ### Entity
 

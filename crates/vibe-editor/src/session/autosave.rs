@@ -81,6 +81,16 @@ impl EditorSession {
         Duration::from_secs(u64::from(self.preferences.auto_save_interval_secs))
     }
 
+    /// Sets how long autosave waits between two rounds and saves the preferences. The
+    /// interval that runs is not started again: it ends earlier or later.
+    pub fn set_autosave_interval(&mut self, interval: Duration) {
+        let secs = u32::try_from(interval.as_secs()).unwrap_or(u32::MAX);
+        self.preferences.auto_save_interval_secs = secs;
+        if let Err(e) = self.save_preferences() {
+            log::warn!("Failed to save preferences: {e}");
+        }
+    }
+
     /// Writes a copy of every scene that has unsaved changes and a file, when autosave is on
     /// and its interval has passed. The scenes stay changed and their files are not written.
     ///
