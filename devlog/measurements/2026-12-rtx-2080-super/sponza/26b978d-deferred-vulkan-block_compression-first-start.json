@@ -1,0 +1,98 @@
+{
+  "commit": "26b978d",
+  "machine": "linux x86_64 model name\t: Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz",
+  "gpu": "NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08",
+  "lighting": "deferred",
+  "textures": "block_compression",
+  "width": 1920,
+  "height": 1080,
+  "runs": [
+    {
+      "scene": "sponza",
+      "fps": 187.72302339933458,
+      "low_fps": 150.87203280601713,
+      "slowest_ms": 6.981433,
+      "load_ms": 21512.245497,
+      "texture_mb": 1677.723438,
+      "texture_ms": 20091.748765999997,
+      "passes": [
+        {
+          "name": "shadows",
+          "ms": 1.96068885
+        },
+        {
+          "name": "local_shadows",
+          "ms": 0.11647080000000001
+        },
+        {
+          "name": "indirect_light",
+          "ms": 0.09406205000000001
+        },
+        {
+          "name": "gbuffer",
+          "ms": 0.9431469499999998
+        },
+        {
+          "name": "motion_vectors",
+          "ms": 0.24415625000000002
+        },
+        {
+          "name": "hiz_generate",
+          "ms": 0.8141792000000001
+        },
+        {
+          "name": "ssao",
+          "ms": 0.6818006
+        },
+        {
+          "name": "skybox",
+          "ms": 0.14461245
+        },
+        {
+          "name": "opaque",
+          "ms": 1.1803278000000001
+        },
+        {
+          "name": "ssr",
+          "ms": 0.93578165
+        },
+        {
+          "name": "transparent",
+          "ms": 0.54016365
+        },
+        {
+          "name": "taa",
+          "ms": 0.5122117500000001
+        },
+        {
+          "name": "exposure",
+          "ms": 0.3372079
+        },
+        {
+          "name": "bloom",
+          "ms": 0.46470965
+        },
+        {
+          "name": "depth_debug",
+          "ms": 0.09251955
+        },
+        {
+          "name": "hiz_debug",
+          "ms": 0.08219259999999999
+        },
+        {
+          "name": "shadow_debug",
+          "ms": 0.09210270000000001
+        },
+        {
+          "name": "overdraw_debug",
+          "ms": 0.07914315
+        },
+        {
+          "name": "tonemap",
+          "ms": 0.20378734999999998
+        }
+      ]
+    }
+  ]
+}
