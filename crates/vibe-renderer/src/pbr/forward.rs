@@ -3,6 +3,7 @@
 //! This module implements physically-based rendering using a traditional forward
 //! rendering approach with per-object uniform buffers.
 
+use crate::pass::LightBuffers;
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
     PrimitiveState, RenderPipeline, Sampler, TextureFormat, VertexState,
@@ -265,33 +266,12 @@ impl PbrPipeline {
         )
     }
 
-    /// Creates a lighting bind group for the given buffer.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `buffer` - Buffer containing `LightingUniform` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 1 during rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let lighting_uniform = LightingUniform::new();
-    /// let lighting_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    ///     label: Some("Lighting Buffer"),
-    ///     contents: bytemuck::cast_slice(&[lighting_uniform]),
-    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    /// });
-    /// let lighting_bind_group = pipeline.create_lighting_bind_group(&device, &lighting_buffer);
-    /// ```
-    pub fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
+    /// Creates the bind group for the light of the scene, for group 1.
+    pub fn create_lighting_bind_group(&self, device: &Device, light: &LightBuffers) -> BindGroup {
         bindings::create_lighting_bind_group(
             device,
             &self.lighting_bind_group_layout,
-            buffer,
+            light,
             "PBR Lighting Bind Group",
         )
     }

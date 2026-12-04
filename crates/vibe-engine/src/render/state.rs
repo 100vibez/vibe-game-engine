@@ -20,9 +20,8 @@ use vibe_renderer::{
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, HdrRenderTarget, LightingUniform, Material, PipelineBuilder,
-    PipelineResources, QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
-    MAX_CASCADES,
+    ForwardPlusBuilder, HdrRenderTarget, Lighting, Material, PipelineBuilder, PipelineResources,
+    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData, MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -397,7 +396,7 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{
-            create_camera_buffer, create_contact_shadow_buffer, create_lighting_buffer,
+            create_camera_buffer, create_contact_shadow_buffer, create_light_buffers,
             create_skybox_buffer, find_shadow_casting_light, CameraData,
         };
         use std::sync::Arc;
@@ -480,16 +479,16 @@ impl RenderState {
         }
 
         let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
-        let mut lighting = scene_data.lighting;
+        let mut lighting = scene_data.lighting.clone();
         if self.settings.shadows.enabled {
             pass_resources.local_shadow_matrices = assign_local_shadows(
-                &mut lighting,
+                &mut lighting.lamps,
                 &scene_data.lights.point,
                 &scene_data.lights.spot,
                 scene_data.camera.position,
             );
         }
-        let lighting_buffer = create_lighting_buffer(&self.context.device, &lighting);
+        let light = create_light_buffers(&self.context.device, &lighting, &camera_for_buffer);
         let contact_shadow_buffer =
             create_contact_shadow_buffer(&self.context.device, &self.settings.shadows);
 
@@ -517,7 +516,9 @@ impl RenderState {
 
         // Add scene buffers to PassResources
         pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
-        pass_resources.add_buffer(resources::LIGHTING, Arc::new(lighting_buffer));
+        pass_resources.add_buffer(resources::LIGHTING, light.lighting);
+        pass_resources.add_buffer(resources::LAMPS, light.lamps);
+        pass_resources.add_buffer(resources::LAMP_LISTS, light.lists);
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
         let fog_buffer =
@@ -766,10 +767,11 @@ fn build_graph_pipeline(
 }
 
 /// A number that is another one when a light or the sky changes.
-fn light_version(lighting: &LightingUniform, sky: u64) -> u64 {
+fn light_version(lighting: &Lighting, sky: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
     sky.hash(&mut hasher);
-    bytemuck::bytes_of(lighting).hash(&mut hasher);
+    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
+    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
     hasher.finish()
 }
 

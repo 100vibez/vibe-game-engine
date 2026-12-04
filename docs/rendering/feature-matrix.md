@@ -59,7 +59,7 @@ How passes work together, and what a game can change.
 |---|---|---|---|---|
 | Forward shading | With a depth pass first | U G O B | ✅&nbsp;Yes | For transparent objects, and for all with `PipelineTemplate::ForwardPlus` |
 | Deferred shading | Surface data in textures, light afterwards | U O B | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) (proposed) |
-| Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Doom Eternal) | G O | ❌&nbsp;No | Every pixel tries every light. Step 7 |
+| Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Doom Eternal) | G O | ✅&nbsp;Yes | 16×9×24 blocks, sorted on the CPU |
 | Render graph | Passes declare what they read and write; memory is shared | U | 🟡&nbsp;Partly | Orders passes. Resources are found by name, and memory is not shared. Step 5 |
 | Custom passes and effects | Fixed points in the frame where a game adds its own | U H B | ❌&nbsp;No | Step 5 |
 | Custom shaders and materials | Shader code or a graph editor | U H G O B | ❌&nbsp;No | Step 6. A graph editor is not planned |
@@ -102,7 +102,7 @@ How surfaces react to light.
 
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
-| Directional, point and spot lights |  | U H G O B | ✅&nbsp;Yes | At most 4, 64 and 32 |
+| Directional, point and spot lights |  | U H G O B | ✅&nbsp;Yes | At most 4 directional lights. Any number of the others, of which few cast shadows |
 | Area lights | Rectangles, discs, tubes | U H G O B | ❌&nbsp;No | Step 7. Study |
 | Light textures and profiles | Projected pictures (cookies), IES files | U H G B | ❌&nbsp;No | Not planned yet |
 | Physical units | Lux, lumen, candela, colour temperature | H | ❌&nbsp;No | Step 7. Study on shading |

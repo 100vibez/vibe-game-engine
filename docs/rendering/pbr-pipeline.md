@@ -17,11 +17,11 @@ To this it adds light from the sky (see [Image-Based Lighting](ibl.md)), ambient
 | Component | Limit | Range | Casts shadows |
 |---|---|---|---|
 | `DirectionalLight` | 4 | Unlimited | The first one with shadows enabled |
-| `PointLight` | 64 | `range` | Yes |
-| `SpotLight` | 32 | `range` | Yes |
+| `PointLight` | None | `range` | Yes |
+| `SpotLight` | None | `range` | Yes |
 | `AmbientLight` | 1 | Everywhere | No |
 
-Lights over the limit are ignored. Every pixel is shaded by every light in the scene, so many lights are expensive.
+Directional lights over the limit are ignored. Point and spot lights are sorted into blocks of the view, and a pixel only looks at those that can reach it. What costs time is therefore how many lights overlap, so keep `range` as small as the light needs.
 
 ```rust,no_run
 use vibe_engine::prelude::*;

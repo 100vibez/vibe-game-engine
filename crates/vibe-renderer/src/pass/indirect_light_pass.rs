@@ -98,9 +98,7 @@ impl Node for IndirectLightPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        let lamps = resources
-            .get_buffer(resources::LIGHTING)
-            .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
+        let light = resources.light_buffers()?;
         let (Some(sky), Some(sky_sampler)) = (
             &resources.ibl_prefilter_view,
             &resources.ibl_prefilter_sampler,
@@ -121,7 +119,7 @@ impl Node for IndirectLightPass {
             }
             let frame = state.schedule.next_frame(&grid);
             let sources = LightSources {
-                lamps: &lamps,
+                light: &light,
                 sky,
                 sky_sampler,
             };

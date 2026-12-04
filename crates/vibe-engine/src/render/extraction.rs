@@ -11,9 +11,8 @@ use bevy_ecs::prelude::*;
 use glam::{Mat4, Quat, Vec3};
 use vibe_core::{Parent, Transform};
 use vibe_renderer::{
-    fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform,
-    LightingUniform, Material, Mesh, MeshSource, PointLight, PointLightUniform, SpotLight,
-    SpotLightUniform,
+    fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
+    Lighting, Material, Mesh, MeshSource, PointLight, SpotLight,
 };
 
 /// Data needed to render an entity.
@@ -134,12 +133,9 @@ pub(crate) fn find_shadow_casting_light(lights: &CollectedLights) -> Option<&Dir
     lights.directional.iter().find(|light| light.cast_shadows)
 }
 
-/// Builds the lighting uniform from collected lights.
-///
-/// Uses vibe-renderer's `LightingUniform` type which is compatible with the
-/// Render graph-based rendering pipeline.
-pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUniform {
-    let mut uniform = LightingUniform::new();
+/// Describes the collected lights for the GPU.
+pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
+    let mut uniform = Lighting::new();
 
     // Set ambient light
     if let Some(ref ambient) = lights.ambient {
@@ -161,16 +157,12 @@ pub(crate) fn build_lighting_uniform(lights: &CollectedLights) -> LightingUnifor
         uniform.add_directional_light(light_uniform);
     }
 
-    // Add point lights
+    // Point lights first, as `assign_local_shadows` expects.
     for (position, light) in &lights.point {
-        let light_uniform = PointLightUniform::from_component(light, *position);
-        uniform.add_point_light(light_uniform);
+        uniform.add_lamp(LampUniform::from_point(light, *position));
     }
-
-    // Add spot lights
     for (position, light) in &lights.spot {
-        let light_uniform = SpotLightUniform::from_component(light, *position);
-        uniform.add_spot_light(light_uniform);
+        uniform.add_lamp(LampUniform::from_spot(light, *position));
     }
 
     // If no lights in scene, add a default directional light
@@ -311,8 +303,10 @@ fn get_skybox(world: &mut World) -> Option<Skybox> {
 // GPU Buffer Creation
 // ============================================================================
 
+use bytemuck::Zeroable;
+use vibe_renderer::pass::LightBuffers;
 use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, Skybox, SkyboxUniform,
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, LightClusters, Skybox, SkyboxUniform,
 };
 use wgpu::{util::DeviceExt, Buffer, Device};
 
@@ -334,16 +328,45 @@ pub(crate) fn create_camera_buffer(device: &Device, camera_data: &CameraData) ->
     })
 }
 
-/// Creates a GPU buffer containing the lighting uniform data.
-///
-/// The buffer contains ambient light and arrays of all light types,
-/// ready to be bound to the PBR shader's lighting bind group.
-pub(crate) fn create_lighting_buffer(device: &Device, lighting: &LightingUniform) -> Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Lighting Uniform Buffer"),
-        contents: bytemuck::bytes_of(lighting),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
+/// Sends the lights to the GPU, sorted for a camera.
+pub(crate) fn create_light_buffers(
+    device: &Device,
+    lighting: &Lighting,
+    camera: &CameraData,
+) -> LightBuffers {
+    let clusters = LightClusters::new(
+        &lighting.lamps,
+        &camera.view,
+        &camera.projection,
+        camera.near,
+    );
+    let mut uniform = lighting.uniform;
+    uniform.clusters = clusters.uniform;
+    let create = |label, contents, usage| {
+        Arc::new(
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage,
+            }),
+        )
+    };
+    // A buffer cannot be empty.
+    let no_lamp = [LampUniform::zeroed()];
+    let lamps = match lighting.lamps.as_slice() {
+        [] => &no_lamp,
+        lamps => lamps,
+    };
+    let storage = wgpu::BufferUsages::STORAGE;
+    LightBuffers {
+        lighting: create(
+            "Lighting",
+            bytemuck::bytes_of(&uniform),
+            wgpu::BufferUsages::UNIFORM,
+        ),
+        lamps: create("Lamps", bytemuck::cast_slice(lamps), storage),
+        lists: create("Lamp Lists", bytemuck::cast_slice(&clusters.lists), storage),
+    }
 }
 
 /// Creates a GPU buffer containing contact shadow parameters.
@@ -381,7 +404,7 @@ pub(crate) struct ExtractedSceneData {
     /// Camera matrices and position.
     pub camera: CameraData,
     /// All lights in the scene (packed into GPU-ready format).
-    pub lighting: LightingUniform,
+    pub lighting: Lighting,
     /// Shadow mapping settings.
     pub lights: CollectedLights,
     /// All renderable entities with transforms and materials.
@@ -399,7 +422,7 @@ pub(crate) struct ExtractedSceneData {
 pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
     let camera = collect_camera_data(world, aspect);
     let lights = collect_lights(world);
-    let lighting = build_lighting_uniform(&lights);
+    let lighting = build_lighting(&lights);
     let entities = collect_renderable_entities(world);
     let skybox = get_skybox(world);
     let fog = world

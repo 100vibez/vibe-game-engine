@@ -10,7 +10,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
 use crate::light::{PointLight, SpotLight};
-use crate::light_uniform::LightingUniform;
+use crate::light_uniform::LampUniform;
 
 /// Most shadow map layers that can be used at once, enough for four point lights.
 pub const MAX_LOCAL_SHADOW_LAYERS: usize = 24;
@@ -55,10 +55,10 @@ impl LocalShadowUniform {
 
 /// Assigns shadow map layers to lights and returns the matrix of each layer.
 ///
-/// The lights must be in the order they were added to `lighting`, which gets
+/// `lamps` has the point lights first and then the spot lights, in the same order. It gets
 /// the number of each light's first layer plus one, or zero for no shadow.
 pub fn assign_local_shadows(
-    lighting: &mut LightingUniform,
+    lamps: &mut [LampUniform],
     point_lights: &[(Vec3, PointLight)],
     spot_lights: &[(Vec3, SpotLight)],
     camera_position: Vec3,
@@ -70,13 +70,11 @@ pub fn assign_local_shadows(
 
     let points = point_lights
         .iter()
-        .take(lighting.num_point as usize)
         .enumerate()
         .filter(|(_, (_, light))| light.cast_shadows)
         .map(|(index, (position, _))| (*position, Caster::Point(index)));
     let spots = spot_lights
         .iter()
-        .take(lighting.num_spot as usize)
         .enumerate()
         .filter(|(_, (_, light))| light.cast_shadows)
         .map(|(index, (position, _))| (*position, Caster::Spot(index)));
@@ -93,11 +91,11 @@ pub fn assign_local_shadows(
         let free = MAX_LOCAL_SHADOW_LAYERS - matrices.len();
         match caster {
             Caster::Point(index) if free >= POINT_LIGHT_LAYERS => {
-                lighting.point_lights[index].color[3] = first_layer;
+                lamps[index].color[3] = first_layer;
                 matrices.extend(point_light_matrices(position, point_lights[index].1.range));
             }
             Caster::Spot(index) if free >= 1 => {
-                lighting.spot_lights[index].params[2] = first_layer;
+                lamps[point_lights.len() + index].color[3] = first_layer;
                 matrices.push(spot_light_matrix(position, &spot_lights[index].1));
             }
             _ => log::debug!("No shadow map layers left for a light at {position}"),
@@ -134,17 +132,11 @@ fn spot_light_matrix(position: Vec3, light: &SpotLight) -> Mat4 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::light_uniform::{PointLightUniform, SpotLightUniform};
 
-    fn lighting(points: &[(Vec3, PointLight)], spots: &[(Vec3, SpotLight)]) -> LightingUniform {
-        let mut lighting = LightingUniform::new();
-        for (position, light) in points {
-            lighting.add_point_light(PointLightUniform::from_component(light, *position));
-        }
-        for (position, light) in spots {
-            lighting.add_spot_light(SpotLightUniform::from_component(light, *position));
-        }
-        lighting
+    fn lamps(points: &[(Vec3, PointLight)], spots: &[(Vec3, SpotLight)]) -> Vec<LampUniform> {
+        let points = points.iter().map(|(p, l)| LampUniform::from_point(l, *p));
+        let spots = spots.iter().map(|(p, l)| LampUniform::from_spot(l, *p));
+        points.chain(spots).collect()
     }
 
     #[test]
@@ -168,13 +160,13 @@ mod tests {
         ];
         let spot = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 5.0, 0.5).with_shadows(true);
         let spots = [(Vec3::X * 2.0, spot)];
-        let mut lighting = lighting(&points, &spots);
-        let matrices = assign_local_shadows(&mut lighting, &points, &spots, Vec3::ZERO);
+        let mut lamps = lamps(&points, &spots);
+        let matrices = assign_local_shadows(&mut lamps, &points, &spots, Vec3::ZERO);
 
         assert_eq!(matrices.len(), 7);
-        assert_eq!(lighting.point_lights[0].color[3], 0.0);
-        assert_eq!(lighting.point_lights[1].color[3], 1.0);
-        assert_eq!(lighting.spot_lights[0].params[2], 7.0);
+        assert_eq!(lamps[0].color[3], 0.0);
+        assert_eq!(lamps[1].color[3], 1.0);
+        assert_eq!(lamps[2].color[3], 7.0);
     }
 
     #[test]
@@ -185,11 +177,11 @@ mod tests {
                 (Vec3::X * (10.0 - i as f32), light)
             })
             .collect();
-        let mut lighting = lighting(&points, &[]);
-        let matrices = assign_local_shadows(&mut lighting, &points, &[], Vec3::ZERO);
+        let mut lamps = lamps(&points, &[]);
+        let matrices = assign_local_shadows(&mut lamps, &points, &[], Vec3::ZERO);
 
         assert_eq!(matrices.len(), MAX_LOCAL_SHADOW_LAYERS);
-        assert_eq!(lighting.point_lights[0].color[3], 0.0);
-        assert_eq!(lighting.point_lights[5].color[3], 1.0);
+        assert_eq!(lamps[0].color[3], 0.0);
+        assert_eq!(lamps[5].color[3], 1.0);
     }
 }

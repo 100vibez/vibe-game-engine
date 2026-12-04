@@ -75,7 +75,8 @@ For what works today and for known problems, see [rendering status](../status/re
 
 ## Step 7: Light
 
-- [ ] Clusters, with a debug view of how full they are.
+- [x] Clusters (REQ-RND-024).
+- [ ] A debug view of how full the clusters are.
 - [ ] Shadow atlas that keeps maps which did not change.
 - [x] Automatic exposure (REQ-RND-023).
 - [ ] Physical units.

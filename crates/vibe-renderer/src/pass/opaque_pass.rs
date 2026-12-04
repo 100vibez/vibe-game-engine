@@ -460,9 +460,7 @@ impl Node for OpaquePass {
             .get_buffer(resources::CAMERA)
             .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
 
-        let lighting_buffer = resources
-            .get_buffer(resources::LIGHTING)
-            .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
+        let light = resources.light_buffers()?;
 
         // Skip if nothing is visible
         let lists = &resources.camera_lists;
@@ -499,8 +497,7 @@ impl Node for OpaquePass {
         // Create bind groups for this frame
         let camera_bind_group =
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let lighting_bind_group =
-            pipeline.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
+        let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
 
         let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
         let contact_shadow_buffer = contact_shadow_buffer

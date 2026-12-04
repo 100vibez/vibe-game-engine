@@ -25,8 +25,8 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
 | glTF models | With the materials and textures of the file, or with the entity's material | `models::*`, `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
-| Point lights | Up to 64 | `lighting::point_light_is_local_and_coloured` |
-| Spot lights | Up to 32 | `lighting::spot_light_*` |
+| Point lights | Any number | `lighting::point_light_is_local_and_coloured`, `lighting::each_of_a_thousand_…` |
+| Spot lights | Any number | `lighting::spot_light_*`, `lighting::each_of_a_thousand_…` |
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
 | Light on rough surfaces keeps its energy | Metals and plastics | `lighting::white_surface_…`, and the scenes `furnace-*` of the comparison below |
 | Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it | `indirect_light::*` |
@@ -79,10 +79,11 @@ The last line is the weakest. Its light is measured by probes that are far apart
 
 | Scene | 2026-12-03, without indirect light | 2026-12-04, with indirect light |
 |---|---|---|
-| Sponza | 57 FPS (17.5 ms) | 91 FPS (11.0 ms) |
-| 2,500 objects | 23 FPS (44.2 ms) | 135 FPS (7.4 ms) |
-| 10,000 objects | 6 FPS (181 ms) | 117 FPS (8.5 ms) |
-| 64 lights | 22 FPS (45.4 ms) | 108 FPS (9.3 ms) |
+| Sponza | 57 FPS (17.5 ms) | 94 FPS (10.7 ms) |
+| 2,500 objects | 23 FPS (44.2 ms) | 137 FPS (7.3 ms) |
+| 10,000 objects | 6 FPS (181 ms) | 118 FPS (8.5 ms) |
+| 64 lights | 22 FPS (45.4 ms) | 120 FPS (8.3 ms) |
+| 1,024 lights | Not possible | 118 FPS (8.5 ms) |
 
 Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A pass that is measured alone takes about 0.2 ms longer than in a normal frame:
 
@@ -108,6 +109,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - Objects that move do not block or reflect indirect light.
 - The motion of transparent objects is not known to TAA.
+- Only four point lights or 24 spot lights cast shadows.
 - Flicker and trails have no measurement against a reference. Only single cases are tested.
 - A scene that is too large for the grid of probes gets one that follows the camera, with a probe every 2.5 m.
 
@@ -127,7 +129,6 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 **Performance**
 
-- Every pixel is shaded by every light (#43).
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
 - Resizing the window rebuilds all passes (#22).

@@ -73,7 +73,7 @@ mod tonemap_pass;
 mod transparent_pass;
 
 // Re-export the Node trait and related types
-pub use node::{resources, Node, NodeContext, NodeError, NodeId, PassResources};
+pub use node::{resources, LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
 
 // Re-export pass implementations
 pub use aa_pass::{AAMode, AAPass};

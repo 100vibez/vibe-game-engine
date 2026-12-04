@@ -39,6 +39,7 @@ pub mod gi;
 pub mod graph;
 mod hdr_target;
 mod light;
+mod light_clusters;
 mod light_uniform;
 pub mod local_shadows;
 pub mod pass;
@@ -73,9 +74,9 @@ pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::{RenderError, SurfaceError};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
-    DirectionalLightUniform, LightingUniform, PointLightUniform, SpotLightUniform,
-    MAX_DIRECTIONAL_LIGHTS, MAX_POINT_LIGHTS, MAX_SPOT_LIGHTS,
+    DirectionalLightUniform, LampUniform, Lighting, LightingUniform, MAX_DIRECTIONAL_LIGHTS,
 };
 pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};

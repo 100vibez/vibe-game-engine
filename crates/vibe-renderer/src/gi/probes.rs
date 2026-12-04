@@ -1,5 +1,6 @@
 //! The probes on the GPU, and the passes that measure them.
 
+use crate::pass::LightBuffers;
 use std::sync::Arc;
 
 use wgpu::util::DeviceExt;
@@ -85,8 +86,7 @@ impl ProbeResources {
 
 /// Where the light of a frame comes from.
 pub struct LightSources<'a> {
-    /// Buffer with the `LightingUniform`.
-    pub lamps: &'a Buffer,
+    pub light: &'a LightBuffers,
     /// Cube map.
     pub sky: &'a TextureView,
     pub sky_sampler: &'a Sampler,
@@ -197,9 +197,10 @@ impl Probes {
             boxes.as_entire_binding(),
             triangles.as_entire_binding(),
             self.rays.as_entire_binding(),
-            sources.lamps.as_entire_binding(),
+            sources.light.lighting.as_entire_binding(),
             wgpu::BindingResource::TextureView(sources.sky),
             wgpu::BindingResource::Sampler(sources.sky_sampler),
+            sources.light.lamps.as_entire_binding(),
         ];
         let sources_group = group(device, &self.sources_layout, resources);
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {

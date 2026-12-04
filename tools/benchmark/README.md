@@ -18,7 +18,7 @@ The report is `target/benchmark/<commit>.json`. It is replaced when the same com
 |---|---|
 | `sponza` | Intel Sponza: a walk along the courtyard, into the arcade, and up |
 | `objects-2500`, `objects-10000` | A field of cubes and spheres, each with its own material. Most are out of view |
-| `lights-64` | 2,500 objects and 64 point lights |
+| `lights-64`, `lights-1024` | 2,500 objects and point lights. The more lights, the less far each reaches |
 
 ## How it measures
 

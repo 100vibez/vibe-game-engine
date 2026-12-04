@@ -68,7 +68,7 @@ use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{resources, LightBuffers, Node, NodeContext, NodeError, PassResources};
 
 /// Embedded transparent shader source (reuses PBR forward shader with blend modifications).
 const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
@@ -434,11 +434,11 @@ impl TransparentPass {
     }
 
     /// Creates a lighting bind group.
-    fn create_lighting_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
+    fn create_lighting_bind_group(&self, device: &Device, light: &LightBuffers) -> BindGroup {
         create_lighting_bind_group(
             device,
             &self.lighting_bind_group_layout,
-            buffer,
+            light,
             "Transparent Lighting Bind Group",
         )
     }
@@ -491,9 +491,7 @@ impl Node for TransparentPass {
             .get_buffer(resources::CAMERA)
             .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
 
-        let lighting_buffer = resources
-            .get_buffer(resources::LIGHTING)
-            .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
+        let light = resources.light_buffers()?;
 
         let list = &resources.camera_lists.transparent;
         if list.is_empty() {
@@ -502,8 +500,7 @@ impl Node for TransparentPass {
 
         // Create bind groups for this frame
         let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let lighting_bind_group =
-            self.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
+        let lighting_bind_group = self.create_lighting_bind_group(ctx.device, &light);
         let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
         let contact_shadow_buffer = contact_shadow_buffer
             .as_deref()

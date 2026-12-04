@@ -191,6 +191,34 @@ fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
     assert!((0.75..1.25).contains(&ratio), "floor {floor} vs sky {sky}");
 }
 
+// REQ-RND-024
+#[test]
+fn each_of_a_thousand_lamps_lights_its_place() {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 20.0, 12.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(0.001));
+    let dark = require_gpu!(scene.shoot("lamps_off", &config(), 1));
+    let places: Vec<Vec3> = (0..1024)
+        .map(|i| Vec3::new((i % 32) as f32 - 15.5, 0.0, (i / 32) as f32 - 15.5) * 0.5)
+        .collect();
+    for (i, place) in places.iter().enumerate() {
+        // Every second one is a spot light that shines down.
+        let above = scene.doc.spawn("Lamp").position_vec(*place + Vec3::Y * 0.3);
+        let _ = if i % 2 == 0 {
+            let lamp = PointLight::new(Vec3::ONE, 0.5).with_intensity(1.0);
+            above.component("PointLight", &lamp).build()
+        } else {
+            let lamp = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 0.5, 0.6).with_intensity(1.0);
+            above.component("SpotLight", &lamp).build()
+        };
+    }
+    let lit = scene.shoot("lamps_1024", &config(), 1);
+    let lit = lit.expect("there is a GPU");
+    for place in places {
+        let gain = lit.luma(place) - dark.luma(place);
+        assert!(gain > 0.05, "the lamp at {place} adds only {gain}");
+    }
+}
+
 // REQ-RND-022
 #[test]
 fn sky_intensity_changes_the_background_and_its_light() {

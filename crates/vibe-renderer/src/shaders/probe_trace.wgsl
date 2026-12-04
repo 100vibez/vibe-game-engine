@@ -30,28 +30,29 @@ struct DirectionalLight {
     color: vec4<f32>,
 }
 
-struct PointLight {
-    position: vec4<f32>,
-    color: vec4<f32>,
-}
-
-struct SpotLight {
+// A point or spot light. NOTE: This struct must match LampUniform in light_uniform.rs exactly!
+struct Lamp {
+    // Place (xyz) and range (w)
     position: vec4<f32>,
     direction: vec4<f32>,
+    // Light (rgb), and the first layer of its shadow maps plus one (w), or 0
     color: vec4<f32>,
-    params: vec4<f32>,
+    // Cosines of the inner and outer angle, and 1 for shadow maps in six directions
+    cone: vec4<f32>,
 }
 
 // NOTE: This struct must match LightingUniform in light_uniform.rs exactly!
 struct LightingUniform {
     ambient_color: vec4<f32>,
     directional_lights: array<DirectionalLight, 4>,
-    point_lights: array<PointLight, 64>,
-    spot_lights: array<SpotLight, 32>,
     num_directional: u32,
-    num_point: u32,
-    num_spot: u32,
+    num_lamps: u32,
+    _padding: vec2<u32>,
+    // First distance, slices for each factor of e, and the distance of the last lamp
+    clusters: vec4<f32>,
 }
+
+const MAX_LAMPS_PER_RAY: u32 = 64u;
 
 @group(0) @binding(0) var<uniform> probe_grid: ProbeGrid;
 @group(0) @binding(1) var<storage, read> probe_states: array<ProbeState>;
@@ -65,6 +66,7 @@ struct LightingUniform {
 @group(1) @binding(3) var<uniform> lighting: LightingUniform;
 @group(1) @binding(4) var sky: texture_cube<f32>;
 @group(1) @binding(5) var sky_sampler: sampler;
+@group(1) @binding(6) var<storage, read> lamps: array<Lamp>;
 
 struct Hit {
     distance: f32,
@@ -174,28 +176,22 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
     var chosen = vec3<f32>(0.0);
     var chosen_place = vec3<f32>(0.0);
     var total = 0.0;
-    let points = min(lighting.num_point, 64u);
-    for (var i = 0u; i < points + min(lighting.num_spot, 32u); i = i + 1u) {
-        var place: vec4<f32>;
-        var color: vec3<f32>;
-        if i < points {
-            place = lighting.point_lights[i].position;
-            color = lighting.point_lights[i].color.rgb;
-        } else {
-            let spot = lighting.spot_lights[i - points];
-            place = spot.position;
-            let direction = normalize(position - place.xyz);
-            let angle = dot(direction, normalize(spot.direction.xyz));
-            let cone = clamp((angle - spot.params.y) / max(spot.params.x - spot.params.y, 1e-4), 0.0, 1.0);
-            color = spot.color.rgb * cone * cone;
-        }
+    // With very many lamps, a part of them has to be enough for one ray.
+    let asked = min(lighting.num_lamps, MAX_LAMPS_PER_RAY);
+    let first = u32(random(seed) * f32(lighting.num_lamps));
+    for (var i = 0u; i < asked; i = i + 1u) {
+        let lamp = lamps[(first + i) % lighting.num_lamps];
+        let place = lamp.position;
+        let angle = dot(normalize(position - place.xyz), lamp.direction.xyz);
+        let cone = clamp((angle - lamp.cone.y) / max(lamp.cone.x - lamp.cone.y, 1e-4), 0.0, 1.0);
+        let color = lamp.color.rgb * cone * cone;
         let to_light = place.xyz - position;
         let distance = length(to_light);
         let facing = max(dot(normal, to_light / max(distance, 1e-4)), 0.0);
         let arrives = color * lamp_falloff(distance, place.w) * facing;
         let weight = sum_of(arrives);
         total += weight;
-        if weight > 0.0 && random(seed + i * 7919u) * total <= weight {
+        if weight > 0.0 && random(seed + (i + 1u) * 7919u) * total <= weight {
             chosen = arrives / weight;
             chosen_place = place.xyz;
         }
@@ -204,7 +200,7 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
         let to_light = chosen_place - position;
         let distance = length(to_light);
         if trace(position, to_light / distance, distance * 0.99, true).distance >= FAR {
-            light += chosen * total;
+            light += chosen * total * f32(lighting.num_lamps) / f32(asked);
         }
     }
     return light;

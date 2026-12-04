@@ -188,6 +188,16 @@ impl Default for PassResources {
     }
 }
 
+/// The light of a scene on the GPU.
+pub struct LightBuffers {
+    /// `LightingUniform`
+    pub lighting: Arc<Buffer>,
+    /// Array of `LampUniform`
+    pub lamps: Arc<Buffer>,
+    /// See `LightClusters::lists`
+    pub lists: Arc<Buffer>,
+}
+
 impl PassResources {
     /// Creates new pass resources with the given dimensions.
     #[must_use]
@@ -350,6 +360,19 @@ impl PassResources {
         })
     }
 
+    /// Returns the buffers with the light of the scene.
+    pub fn light_buffers(&self) -> Result<LightBuffers, NodeError> {
+        let buffer = |name: &str| {
+            self.get_buffer(name)
+                .ok_or_else(|| NodeError::MissingResource(name.into()))
+        };
+        Ok(LightBuffers {
+            lighting: buffer(resources::LIGHTING)?,
+            lamps: buffer(resources::LAMPS)?,
+            lists: buffer(resources::LAMP_LISTS)?,
+        })
+    }
+
     /// Returns the table of objects for drawing from it.
     pub fn object_table(&self) -> Result<RwLockReadGuard<'_, ObjectTable>, NodeError> {
         let table = self
@@ -376,6 +399,10 @@ pub mod resources {
     pub const CAMERA: &str = "camera";
     /// Lighting uniform buffer (ambient, directional, point, spot lights).
     pub const LIGHTING: &str = "lighting";
+    /// Point and spot lights.
+    pub const LAMPS: &str = "lamps";
+    /// The lamps of each block of the view.
+    pub const LAMP_LISTS: &str = "lamp_lists";
     /// Entity instance buffer (transforms and material data).
     pub const ENTITIES: &str = "entities";
     /// Shadow data uniform buffer (light view-proj, bias, resolution).

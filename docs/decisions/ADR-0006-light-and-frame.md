@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-04 |
-| Serves | REQ-RND-012 and REQ-RND-017 to REQ-RND-023 |
+| Serves | REQ-RND-012 and REQ-RND-017 to REQ-RND-024 |
 
 ## Context
 
@@ -84,7 +84,7 @@ The brightness of every sixteenth pixel is counted, the darkest and the brightes
 | 1 | Rough diffuse surfaces (Burley, EON), and occlusion of reflections |
 | 2 | Virtual shadow maps, and edges that soften with the distance |
 | 3 | Caches of light on the screen (Lumen, GI-1.0), and distance fields as the scene for the rays |
-| 4 | A visibility buffer, and clusters of lights. Measured on one Apple GPU only. Such GPUs work in tiles, and a desktop card can behave differently |
+| 4 | A visibility buffer. Measured on one Apple GPU only. Such GPUs work in tiles, and a desktop card can behave differently |
 | 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet, because the comparison tool has no camera paths |
 | 6 | The average of logarithms, and exposure by the light before it meets the colours of surfaces |
 
@@ -93,7 +93,7 @@ Each of them can still be compared, with the numbers of this record as what has 
 ## Consequences
 
 - Old scenes look different. Rough metals are brighter, and scenes with `indirect_light` are darker indoors.
-- Public types are gone: `DrawCall`, `PbrIndirectPipeline`, the old single shadow map (`ShadowMap` and its relatives), `CascadeSplits`, `CsmParams`, `TaaPipeline` with its settings, `PostProcessPipeline`, `IblManager`, `IrradianceMap`, `PrefilterMap`, and `CubeMapTexture` with its functions. `Skybox` has a picture in place of a texture handle that nothing could fill. Nothing outside of the crates of the engine used them.
+- Public types are gone: `DrawCall`, `PbrIndirectPipeline`, the old single shadow map (`ShadowMap` and its relatives), `CascadeSplits`, `CsmParams`, `TaaPipeline` with its settings, `PostProcessPipeline`, `PointLightUniform`, `SpotLightUniform`, `IblManager`, `IrradianceMap`, `PrefilterMap`, and `CubeMapTexture` with its functions. `Skybox` has a picture in place of a texture handle that nothing could fill. Nothing outside of the crates of the engine used them.
 - Objects that move do not take part in the rays: they receive indirect light, and neither block nor reflect it.
 - A scene larger than the grid of probes gets a grid that follows the camera, with a probe every 2.5 m.
-- The cost of lights still grows with their number. Clusters remain the next step.
+- Lamps are sorted into blocks of the view on the CPU (clusters), as the design had decided before this record. 1,024 lamps cost 1.2 ms in the benchmark.

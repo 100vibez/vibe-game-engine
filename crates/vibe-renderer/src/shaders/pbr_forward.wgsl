@@ -7,8 +7,10 @@
 
 const PI: f32 = 3.14159265359;
 const MAX_DIRECTIONAL_LIGHTS: u32 = 4u;
-const MAX_POINT_LIGHTS: u32 = 64u;
-const MAX_SPOT_LIGHTS: u32 = 32u;
+// Blocks of the view that lamps are sorted into (light_clusters.rs)
+const CLUSTER_COLUMNS: u32 = 16u;
+const CLUSTER_ROWS: u32 = 9u;
+const CLUSTER_SLICES: u32 = 24u;
 const MAX_CASCADES: u32 = 4u;
 
 // Minimum roughness to prevent divide-by-zero in specular calculations
@@ -38,28 +40,27 @@ struct DirectionalLight {
     color: vec4<f32>,
 }
 
-struct PointLight {
-    position: vec4<f32>,
-    color: vec4<f32>,
-}
-
-struct SpotLight {
+// A point or spot light. NOTE: This struct must match LampUniform in light_uniform.rs exactly!
+struct Lamp {
+    // Place (xyz) and range (w)
     position: vec4<f32>,
     direction: vec4<f32>,
+    // Light (rgb), and the first layer of its shadow maps plus one (w), or 0
     color: vec4<f32>,
-    params: vec4<f32>,
+    // Cosines of the inner and outer angle, and 1 for shadow maps in six directions
+    cone: vec4<f32>,
 }
 
 // Group 1: Lighting data
+// NOTE: This struct must match LightingUniform in light_uniform.rs exactly!
 struct LightingUniform {
     ambient_color: vec4<f32>,
     directional_lights: array<DirectionalLight, 4>,
-    point_lights: array<PointLight, 64>,
-    spot_lights: array<SpotLight, 32>,
     num_directional: u32,
-    num_point: u32,
-    num_spot: u32,
-    _padding: u32,
+    num_lamps: u32,
+    _padding: vec2<u32>,
+    // First distance, slices for each factor of e, and the distance of the last lamp
+    clusters: vec4<f32>,
 }
 
 // Group 2: Model/Material data
@@ -92,6 +93,9 @@ const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(1) @binding(0) var<uniform> lighting: LightingUniform;
+@group(1) @binding(1) var<storage, read> lamps: array<Lamp>;
+// For each block the first entry and their number, and then the entries: numbers of lamps
+@group(1) @binding(2) var<storage, read> lamp_lists: array<u32>;
 @group(2) @binding(0) var<storage, read> objects: array<ModelUniform>;
 // Rows of the objects that this view sees, by instance.
 @group(2) @binding(1) var<storage, read> visible_rows: array<u32>;
@@ -928,50 +932,26 @@ fn calculate_directional_lights(
     return result;
 }
 
-/// Calculate contribution from point lights
-fn calculate_point_lights(
-    world_pos: vec3<f32>,
-    N: vec3<f32>,
-    V: vec3<f32>,
-    albedo: vec3<f32>,
-    metallic: f32,
-    roughness: f32,
-    F0: vec3<f32>
-) -> vec3<f32> {
-    var result = vec3<f32>(0.0);
-
-    let count = min(lighting.num_point, MAX_POINT_LIGHTS);
-    for (var i = 0u; i < count; i = i + 1u) {
-        let light = lighting.point_lights[i];
-
-        // Calculate light direction and distance
-        let light_vec = light.position.xyz - world_pos;
-        let distance = length(light_vec);
-        let L = normalize(light_vec);
-
-        // Early out if beyond range
-        if distance > light.position.w {
-            continue;
-        }
-
-        // Calculate attenuation
-        let attenuation = point_light_attenuation(distance, light.position.w);
-        var radiance = light.color.xyz * attenuation;
-
-        // color.w is the first shadow map layer plus one, or zero for none
-        if light.color.w > 0.5 && dot(N, L) > 0.0 {
-            let layer = u32(light.color.w) - 1u + point_shadow_face(-light_vec);
-            radiance = radiance * sample_local_shadow(layer, world_pos, N, light_vec);
-        }
-
-        result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+/// The list of lamps near a place: its first entry and their number.
+fn lamps_near(position: vec3<f32>) -> vec2<u32> {
+    let distance = -(camera.view * vec4<f32>(position, 1.0)).z;
+    if lighting.num_lamps == 0u || distance > lighting.clusters.z {
+        return vec2<u32>(0u);
     }
-
-    return result;
+    let clip = camera.view_proj * vec4<f32>(position, 1.0);
+    let screen = clamp(clip.xy / clip.w * 0.5 + 0.5, vec2<f32>(0.0), vec2<f32>(0.9999));
+    let tile = vec2<u32>(screen * vec2<f32>(f32(CLUSTER_COLUMNS), f32(CLUSTER_ROWS)));
+    var slice = 0u;
+    if distance > lighting.clusters.x {
+        let logarithm = log(distance / lighting.clusters.x);
+        slice = min(1u + u32(logarithm * lighting.clusters.y), CLUSTER_SLICES - 1u);
+    }
+    let block = (slice * CLUSTER_ROWS + tile.y) * CLUSTER_COLUMNS + tile.x;
+    return vec2<u32>(lamp_lists[2u * block], lamp_lists[2u * block + 1u]);
 }
 
-/// Calculate contribution from spot lights
-fn calculate_spot_lights(
+/// Light of the point and spot lights
+fn calculate_lamps(
     world_pos: vec3<f32>,
     N: vec3<f32>,
     V: vec3<f32>,
@@ -981,44 +961,29 @@ fn calculate_spot_lights(
     F0: vec3<f32>
 ) -> vec3<f32> {
     var result = vec3<f32>(0.0);
-
-    let count = min(lighting.num_spot, MAX_SPOT_LIGHTS);
-    for (var i = 0u; i < count; i = i + 1u) {
-        let light = lighting.spot_lights[i];
-
-        // Calculate light direction and distance
-        let light_vec = light.position.xyz - world_pos;
+    let list = lamps_near(world_pos);
+    for (var i = 0u; i < list.y; i = i + 1u) {
+        let lamp = lamps[lamp_lists[list.x + i]];
+        let light_vec = lamp.position.xyz - world_pos;
         let distance = length(light_vec);
-        let L = normalize(light_vec);
-
-        // Early out if beyond range
-        if distance > light.position.w {
+        if distance > lamp.position.w {
             continue;
         }
-
-        // Calculate spot falloff
-        let spot_falloff = spot_light_falloff(-L, light.direction.xyz, light.params.x, light.params.y);
-
-        // Skip if outside cone
-        if spot_falloff <= 0.0 {
+        let L = light_vec / max(distance, 1e-5);
+        let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
+        if cone <= 0.0 {
             continue;
         }
-
-        // Calculate distance attenuation
-        let distance_attenuation = point_light_attenuation(distance, light.position.w);
-
-        // Combined radiance
-        var radiance = light.color.xyz * distance_attenuation * spot_falloff;
-
-        // params.z is the shadow map layer plus one, or zero for none
-        if light.params.z > 0.5 && dot(N, L) > 0.0 {
-            let layer = u32(light.params.z) - 1u;
-            radiance = radiance * sample_local_shadow(layer, world_pos, N, light_vec);
+        var radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
+        if lamp.color.w > 0.5 && dot(N, L) > 0.0 {
+            var layer = u32(lamp.color.w) - 1u;
+            if lamp.cone.z > 0.5 {
+                layer += point_shadow_face(-light_vec);
+            }
+            radiance *= sample_local_shadow(layer, world_pos, N, light_vec);
         }
-
-        result = result + calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+        result += calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
-
     return result;
 }
 
@@ -1111,8 +1076,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     // Light from the sun and from lamps
     let sun = sample_csm(surface.position, flat_normal);
     var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
-    light += calculate_point_lights(surface.position, N, V, albedo, metallic, roughness, F0);
-    light += calculate_spot_lights(surface.position, N, V, albedo, metallic, roughness, F0);
+    light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0);
 
     // Occlusion only blocks light from the surroundings.
     let last = vec2<i32>(textureDimensions(screen_occlusion)) - vec2<i32>(1);

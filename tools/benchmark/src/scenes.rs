@@ -27,7 +27,7 @@ pub fn camera_at(path: &Path, part: f32) -> (Vec3, Quat) {
 
 /// All scenes. Sponza needs the path of its glTF file.
 pub fn all(sponza: Option<String>) -> Vec<Scene> {
-    let mut scenes = vec![objects(2_500), objects(10_000), lights()];
+    let mut scenes = vec![objects(2_500), objects(10_000), lights(64), lights(1_024)];
     if let Some(model) = sponza {
         scenes.insert(0, sponza_courtyard(&model));
     }
@@ -102,14 +102,22 @@ fn objects(count: u32) -> Scene {
     scene
 }
 
-/// The same field with as many point lights as the engine allows.
-fn lights() -> Scene {
+/// The same field with point lights. The more there are, the less far each reaches, so that a
+/// place is lit by about as many.
+fn lights(count: u32) -> Scene {
     let mut scene = objects(2_500);
-    scene.name = "lights-64";
-    for i in 0..64 {
-        let (x, z) = ((i % 8) as f32, (i / 8) as f32);
-        let light = PointLight::new(Vec3::new(1.0, 0.8, 0.6), 12.0).with_intensity(20.0);
-        let place = Vec3::new(x * 12.0 - 42.0, 3.0, z * 12.0 - 42.0);
+    scene.name = if count == 64 {
+        "lights-64"
+    } else {
+        "lights-1024"
+    };
+    let side = f64::from(count).sqrt() as u32;
+    let step = 96.0 / side as f32;
+    for i in 0..side * side {
+        let (x, z) = ((i % side) as f32, (i / side) as f32);
+        let light = PointLight::new(Vec3::new(1.0, 0.8, 0.6), step).with_intensity(20.0);
+        let start = (step - 96.0) * 0.5;
+        let place = Vec3::new(x * step + start, 3.0, z * step + start);
         let _ = scene
             .document
             .spawn("Lamp")

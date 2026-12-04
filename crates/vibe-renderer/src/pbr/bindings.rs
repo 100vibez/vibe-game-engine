@@ -4,6 +4,7 @@
 //! used in both forward and indirect PBR rendering pipelines.
 
 use crate::gi::ProbeResources;
+use crate::pass::LightBuffers;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
 /// Creates a camera bind group layout for PBR rendering.
@@ -26,23 +27,30 @@ pub fn create_camera_bind_group_layout(device: &Device, label: &str) -> BindGrou
     })
 }
 
-/// Creates a lighting bind group layout for PBR rendering.
+/// Creates the layout for the light of the scene (group 1).
 ///
-/// Layout: Group 1
-/// - Binding 0: Lighting uniform buffer (ambient, directional, point, spot lights)
+/// - Binding 0: ambient and directional light, and how the lists are ordered
+/// - Binding 1: lamps
+/// - Binding 2: lists of the lamps in each block of the view
 pub fn create_lighting_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
+    let storage = wgpu::BufferBindingType::Storage { read_only: true };
+    let entries = [
+        (0, wgpu::BufferBindingType::Uniform),
+        (1, storage),
+        (2, storage),
+    ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
+        entries: &entries.map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
+                ty,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
-        }],
+        }),
     })
 }
 
@@ -440,20 +448,27 @@ pub fn create_camera_bind_group(
     })
 }
 
-/// Creates a lighting bind group.
+/// Creates the bind group for the light of the scene (group 1).
 pub fn create_lighting_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
-    buffer: &Buffer,
+    light: &LightBuffers,
     label: &str,
 ) -> BindGroup {
+    fn entry(binding: u32, buffer: &Buffer) -> wgpu::BindGroupEntry<'_> {
+        wgpu::BindGroupEntry {
+            binding,
+            resource: buffer.as_entire_binding(),
+        }
+    }
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
+        entries: &[
+            entry(0, &light.lighting),
+            entry(1, &light.lamps),
+            entry(2, &light.lists),
+        ],
     })
 }
 
