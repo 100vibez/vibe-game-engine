@@ -39,6 +39,16 @@ pub(super) struct AssetsState {
     filter: TypeFilter,
 }
 
+impl AssetsState {
+    /// Draws the pictures of the models that were read in the background. See
+    /// [`crate::shell::EditorShell::render_model_thumbnails`].
+    pub(super) fn render_model_thumbnails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if let Some(content) = &mut self.content {
+            content.thumbnails.render_models(device, queue);
+        }
+    }
+}
+
 /// The content folder of the open project, as read, and where the user is in it.
 struct Content {
     tree: Folder,

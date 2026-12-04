@@ -21,7 +21,7 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 1. The tile of a `.png`, `.jpg` or `.jpeg` file shows its picture, fitted to the tile, once it is ready; until then it shows the square of its kind. The picture's accessible name is "Thumbnail of" and the file name.
 2. Pictures are decoded on a background thread, and at most eight are asked for in one frame. They are kept in the project's cache folder (`.vibe/Cache/thumbnails/`) and read from there while the image is unchanged.
-3. The tiles of folders, models, scenes and other files show the square of their kind: Folder, Model, Scene or File.
+3. The tiles of folders, scenes and other files show the square of their kind: Folder, Scene or File. The tile of a model shows the square, Model, until it has a picture (REQ-EDITOR-064).
 4. Refresh reads the pictures again from the files.
 5. The picture of the pane with a thumbnail matches a stored snapshot.
 
@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`, named `req_ed
 
 ## Notes
 
-Models get no picture yet. The old interface rendered them with its own wgpu device; that renderer is still in the crate (`mesh_thumbnails.rs`) but nothing creates it, because the shell has no GPU device of its own. An image that cannot be decoded keeps the square of its kind.
+The pictures of models are REQ-EDITOR-064. An image that cannot be decoded keeps the square of its kind.

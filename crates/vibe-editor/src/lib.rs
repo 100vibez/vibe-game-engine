@@ -16,6 +16,7 @@ mod entity_renderer;
 mod gizmo;
 mod grid;
 mod mesh_thumbnails;
+mod model_loader;
 mod picking;
 pub mod preferences;
 pub mod project;

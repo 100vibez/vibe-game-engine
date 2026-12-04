@@ -39,5 +39,4 @@ To get a scene that a game can draw, the components have to be written in the JS
 ### Other gaps
 
 - Play, Pause and Stop do not run anything. Play takes a copy of the scene and Stop puts it back; in between the scene cannot be changed.
-- Models have no picture in the Assets pane.
 - Deleting or reparenting several entities is one undo step for each entity.

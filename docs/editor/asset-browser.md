@@ -68,12 +68,14 @@ It gets no `Material`, so a game draws the model with the materials of its file.
 
 The tile of an image shows a small picture of it. Pictures are prepared in the background and appear a little after the tile does. They are kept in the project's `.vibe/Cache/thumbnails/` folder.
 
-Folders, models, scenes and other files show a square that names their kind.
+The tile of a model shows a small picture of the model, seen from the front right. The file is read in the background, so the picture of a large model can take some seconds. Model pictures are kept in the same folder.
+
+Folders, scenes and other files show a square that names their kind. So does a model until its picture is ready, and a model or image that cannot be read.
 
 ## Known limitations
 
 - **No file operations.** Files cannot be created, renamed, moved, deleted or imported from the pane.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
-- Models have no picture.
+- The picture of a model shows only the first part of the file's first mesh. A model made of several parts is shown by one of them.
 - Models cannot be dropped when no scene is open.

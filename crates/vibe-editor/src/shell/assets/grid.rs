@@ -144,10 +144,10 @@ fn paint_tile(
         egui::pos2(rect.center().x, rect.top() + TILE_PADDING + ICON_SIZE / 2.0),
         egui::Vec2::splat(ICON_SIZE),
     );
-    let picture = if entry.kind == AssetKind::Image {
-        thumbnails.texture(ui.ctx(), &entry.path).cloned()
-    } else {
-        None
+    let picture = match entry.kind {
+        AssetKind::Image => thumbnails.texture(ui.ctx(), &entry.path).cloned(),
+        AssetKind::Model => thumbnails.model_texture(ui.ctx(), &entry.path).cloned(),
+        _ => None,
     };
     match picture {
         Some(texture) => {
