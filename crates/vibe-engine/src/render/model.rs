@@ -50,13 +50,23 @@ pub(super) fn load_model_parts(
                 .unwrap_or(&file_default)
         })
         .collect();
-    load_textures(device, queue, path, &scene, &sources, textures, colors);
+    // Preparing the meshes takes long, too, so it happens next to the images.
+    let gpu_meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
+        let threads: Vec<_> = meshes
+            .values()
+            .map(|mesh| scope.spawn(|| GpuMesh::from_mesh_data(device, mesh)))
+            .collect();
+        load_textures(device, queue, path, &scene, &sources, textures, colors);
+        let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();
+        threads.into_iter().map(join).collect::<Result<_, _>>()
+    })
+    .map_err(|_| "a mesh could not be prepared".to_string())?;
 
-    Ok(meshes
-        .values()
+    Ok(gpu_meshes
+        .into_iter()
         .zip(sources)
         .map(|(mesh, source)| ModelPart {
-            mesh: GpuMesh::from_mesh_data(device, mesh),
+            mesh,
             kind: surface_kind(source.alpha_mode),
             double_sided: source.double_sided,
             material: to_material(source, |texture, is_srgb| {

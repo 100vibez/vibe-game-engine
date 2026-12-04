@@ -590,8 +590,12 @@ fn contact_shadow_ray_march(
     normal: vec3<f32>,
     light_dir: vec3<f32>,
 ) -> f32 {
+    // Read once, and not in the loop: there, Mesa's software driver (llvmpipe, LLVM 22) reads
+    // from a null pointer and crashes.
+    let settings = contact_shadow;
+
     // Early out if contact shadows are disabled
-    if contact_shadow.enabled == 0u {
+    if settings.enabled == 0u {
         return 1.0;
     }
 
@@ -602,10 +606,10 @@ fn contact_shadow_ray_march(
     var occlusion = 0.0;
 
     // Ray march toward the light
-    for (var i = 1u; i <= contact_shadow.steps; i++) {
+    for (var i = 1u; i <= settings.steps; i++) {
         // Samples are closer together near the surface, where details matter
-        let t = f32(i) / f32(contact_shadow.steps);
-        let ray_pos = origin + light_dir * (t * t * contact_shadow.max_distance);
+        let t = f32(i) / f32(settings.steps);
+        let ray_pos = origin + light_dir * (t * t * settings.max_distance);
 
         // Project ray position to screen space
         let screen = project_to_screen(ray_pos);
@@ -635,16 +639,16 @@ fn contact_shadow_ray_march(
 
         // Check if ray is behind scene geometry but not too far behind
         // (within the thickness threshold)
-        if depth_diff > bias && depth_diff < contact_shadow.thickness + bias {
+        if depth_diff > bias && depth_diff < settings.thickness + bias {
             // We hit something - calculate occlusion with distance-based fade
             // Closer hits (early steps) contribute more to shadow
-            let fade = 1.0 - (f32(i) / f32(contact_shadow.steps));
+            let fade = 1.0 - (f32(i) / f32(settings.steps));
             occlusion = max(occlusion, fade);
         }
     }
 
     // Return shadow factor: 1.0 = fully lit, lower = more shadowed
-    return 1.0 - (occlusion * contact_shadow.intensity);
+    return 1.0 - (occlusion * settings.intensity);
 }
 
 // ============================================================================
