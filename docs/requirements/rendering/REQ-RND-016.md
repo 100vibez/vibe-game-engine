@@ -37,6 +37,6 @@ Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for 
 
 The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9` on 2026-12-03, from <https://cdrdv2.intel.com/v1/dl/getContent/830833>. Its license file contains CC BY 4.0, and above it the sentence "For personal use and educational use. Limited commercial use for marketing and print purposes." The scene is therefore a test scene only, and is not shipped with the engine or a game.
 
-Uncompressed, the textures need about 6.4 GB of GPU memory, and they are loaded while the first frame waits. Both stay so until step 6.
+The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. They are loaded while the first frame waits, which stays so until step 6.
 
 Not covered: the curtains, ivy, trees and candles (stage C of the design), and the HDR sky of the scene (step 6).

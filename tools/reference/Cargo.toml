@@ -8,6 +8,8 @@ description = "Compares pictures of the engine with path-traced ones"
 [dependencies]
 vibe-engine = { path = "../../crates/vibe-engine" }
 image.workspace = true
+block_compression.workspace = true
+pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

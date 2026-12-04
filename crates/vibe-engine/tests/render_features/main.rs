@@ -22,3 +22,4 @@ mod post_processing;
 mod reference;
 mod shadows;
 mod temporal;
+mod textures;

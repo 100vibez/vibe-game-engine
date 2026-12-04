@@ -76,9 +76,15 @@ rapier3d = "0.31"
 pollster = "0.4"
 
 # Compression & hashing
-xxhash-rust = { version = "0.8", features = ["xxh64"] }
+xxhash-rust = { version = "0.8", features = ["xxh64", "xxh3"] }
 zstd = "0.13"
 lz4_flex = "0.11"
+ktx2 = "0.5"
+
+# Compressing textures (ADR-0008)
+block_compression = { version = "=0.11.0", default-features = false, features = ["bc15", "bc7"] }
+texture-compressor = { version = "=0.2.4", features = ["parallel"] }
+rayon = "1.10"
 bitflags = "2.4"
 memmap2 = "0.9"
 

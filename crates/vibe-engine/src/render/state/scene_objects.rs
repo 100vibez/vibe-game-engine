@@ -203,8 +203,8 @@ impl RenderState {
     /// The colour of a surface from far away.
     fn average_albedo(&self, material: &Material) -> Vec3 {
         let texture = material.base_color_texture.as_ref();
-        let average = texture.and_then(|path| self.average_colors.get(path));
-        material.base_color.truncate() * average.copied().unwrap_or(Vec3::ONE)
+        let average = texture.and_then(|path| self.textures.average_color(path));
+        material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
     }
 
     /// Returns the parts of a model, which are loaded on first use. A model
@@ -214,13 +214,8 @@ impl RenderState {
             return Arc::clone(parts);
         }
         let (device, queue) = (&self.context.device, &self.context.queue);
-        let parts: Arc<[ModelPart]> = match load_model_parts(
-            device,
-            queue,
-            path,
-            &mut self.texture_cache,
-            &mut self.average_colors,
-        ) {
+        let loaded = load_model_parts(device, queue, path, &mut self.textures);
+        let parts: Arc<[ModelPart]> = match loaded {
             Ok(parts) => parts.into(),
             Err(err) => {
                 log::error!("Failed to load model '{path}': {err}");

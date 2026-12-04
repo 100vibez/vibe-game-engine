@@ -1006,12 +1006,13 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
         normalize(N)
     );
 
-    // Sample normal map and convert from [0, 1] to [-1, 1]
-    let sampled_normal = textureSample(normal_texture, material_sampler, uv).xyz;
-    var tangent_normal = sampled_normal * 2.0 - 1.0;
+    // Sample normal map and convert from [0, 1] to [-1, 1]. Z is not stored,
+    // because the length is always 1.
+    let mapped = textureSample(normal_texture, material_sampler, uv).xy * 2.0 - 1.0;
+    let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
 
     // Apply normal scale (strength)
-    tangent_normal = vec3<f32>(tangent_normal.xy * normal_scale, tangent_normal.z);
+    let tangent_normal = vec3<f32>(mapped * normal_scale, z);
 
     // Transform from tangent space to world space
     let world_normal = TBN * tangent_normal;
@@ -1132,10 +1133,10 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     surface.metallic = model.metallic_roughness.x;
     surface.roughness = model.metallic_roughness.y;
     if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
-        // As in glTF, green is roughness and blue is metallic.
+        // Red is roughness and green is metalness.
         let sampled = textureSample(metallic_roughness_texture, material_sampler, in.uv);
-        surface.roughness *= sampled.g;
-        surface.metallic *= sampled.b;
+        surface.roughness *= sampled.r;
+        surface.metallic *= sampled.g;
     }
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {

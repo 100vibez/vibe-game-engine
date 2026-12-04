@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use vibe_engine::math::{Mat4, Vec3, Vec4};
-use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::{DirectionalLight, Material, RenderPipelineConfig};
 use vibe_engine::scene::SceneBuilderExt;
 use vibe_engine::scene::SceneDocument;
@@ -84,7 +84,22 @@ impl TestScene {
 
     /// Creates a renderer for the scene, or `None` if there is no GPU.
     pub fn renderer(&self, config: &RenderPipelineConfig) -> Option<HeadlessRenderer> {
-        match HeadlessRenderer::new(self.doc.clone(), config.clone(), WIDTH, HEIGHT) {
+        self.renderer_with(config, TextureCompression::default())
+    }
+
+    /// The same, with a chosen encoder for textures. Compressed textures are not kept
+    /// in files, so that every run tests the encoder.
+    pub fn renderer_with(
+        &self,
+        config: &RenderPipelineConfig,
+        compression: TextureCompression,
+    ) -> Option<HeadlessRenderer> {
+        let textures = TextureSettings {
+            compression,
+            folder: None,
+        };
+        let (doc, config) = (self.doc.clone(), config.clone());
+        match HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT) {
             Ok(renderer) => Some(renderer),
             Err(err)
                 if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() =>

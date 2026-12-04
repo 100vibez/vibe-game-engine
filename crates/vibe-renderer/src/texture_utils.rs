@@ -166,10 +166,12 @@ pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture
 
 /// Creates a default 1x1 metallic-roughness texture.
 ///
-/// By glTF 2.0 convention:
-/// - G channel: roughness (0.5 = medium roughness)
-/// - B channel: metallic (0.0 = dielectric)
-/// - R and A channels: unused
+/// - R channel: roughness (0.5 = medium roughness)
+/// - G channel: metalness (0.0 = dielectric)
+/// - B and A channels: unused
+///
+/// Files have roughness in green and metalness in blue. Both are moved when a texture is
+/// loaded, so that two channels are enough.
 ///
 /// # Arguments
 ///
@@ -199,8 +201,8 @@ pub fn create_default_metallic_roughness_texture(
         view_formats: &[],
     });
 
-    // R: unused (0), G: roughness (0.5 = 128), B: metallic (0.0 = 0), A: unused (255)
-    let mr_color: [u8; 4] = [0, 128, 0, 255];
+    // R: roughness (0.5 = 128), G: metalness (0.0 = 0), B and A: unused
+    let mr_color: [u8; 4] = [128, 0, 0, 255];
 
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {

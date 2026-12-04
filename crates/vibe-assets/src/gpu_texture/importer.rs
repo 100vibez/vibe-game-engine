@@ -1,0 +1,190 @@
+//! Turning source images into textures for the GPU, once for each image.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+
+use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
+
+use super::{ktx2_file, normal_angle, GpuTexture, MipChain, TextureContent, TextureEncoder};
+use crate::texture::{TextureError, TextureLoader};
+
+/// Changes when the same image and encoder give another result than before, for
+/// example because mipmaps are made in another way. Older files are then not used.
+const VERSION: u32 = 1;
+
+/// A normal map whose compressed directions are further away than this on average, in
+/// degrees, stays uncompressed. A few very noisy ones are, and with them compressed the
+/// picture of Intel Sponza misses the limit of REQ-RND-025. See ADR-0008.
+const WORST_NORMALS: f32 = 2.5;
+
+/// Images with fewer pixels are not kept in a file. Compressing them again is faster
+/// than looking for it.
+const SMALLEST_KEPT: usize = 256 * 256;
+
+/// Decodes source images, makes their mipmaps and compresses them.
+///
+/// The result is kept in a folder, so that it happens once for each image. The name of a
+/// file comes from the content of the source, and from the encoder. A changed image gets
+/// a new file, and the folder can be deleted at any time.
+pub struct TextureImporter {
+    encoder: Option<Arc<dyn TextureEncoder>>,
+    folder: Option<PathBuf>,
+    /// Whether it was reported that files cannot be written.
+    reported: AtomicBool,
+}
+
+impl TextureImporter {
+    /// Creates an importer. Without an encoder, textures stay uncompressed. Without a
+    /// folder, they are compressed again each time.
+    #[must_use]
+    pub fn new(encoder: Option<Arc<dyn TextureEncoder>>, folder: Option<PathBuf>) -> Self {
+        Self {
+            encoder,
+            folder,
+            reported: AtomicBool::new(false),
+        }
+    }
+
+    /// Prepares an image, such as the content of a PNG file, for each thing that it is
+    /// used for.
+    ///
+    /// `name` is for messages. Several threads can call this at the same time.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the image cannot be decoded.
+    pub fn import(
+        &self,
+        name: &str,
+        source: &[u8],
+        contents: &[TextureContent],
+    ) -> Result<Vec<GpuTexture>, TextureError> {
+        let files = self.files(source, contents);
+        let kept: Vec<_> = files.iter().zip(contents).map(read_kept).collect();
+        if !kept.is_empty() && kept.iter().all(Option::is_some) {
+            return Ok(kept.into_iter().flatten().collect());
+        }
+
+        let image = TextureLoader::load_from_bytes(source)?;
+        let textures = kept.into_iter().zip(&files).zip(contents);
+        Ok(textures
+            .map(|((kept, file), &content)| {
+                kept.unwrap_or_else(|| {
+                    let chain = MipChain::new(image.size(), image.data(), content);
+                    let (texture, is_final) = self.compress(name, chain);
+                    if let Some(file) = file.as_ref().filter(|_| is_final) {
+                        self.keep(file, &texture);
+                    }
+                    texture
+                })
+            })
+            .collect())
+    }
+
+    /// The file for each content, if files are used.
+    fn files(&self, source: &[u8], contents: &[TextureContent]) -> Vec<Option<PathBuf>> {
+        let (Some(encoder), Some(folder)) = (&self.encoder, &self.folder) else {
+            return vec![None; contents.len()];
+        };
+        let source = xxh3_128(source);
+        let process = xxh3_64(format!("{VERSION} {}", encoder.id()).as_bytes());
+        let name = |content: &TextureContent| {
+            format!("{source:032x}-{}-{process:016x}.ktx2", content.name())
+        };
+        contents
+            .iter()
+            .map(|content| Some(folder.join(name(content))))
+            .collect()
+    }
+
+    /// Returns the texture, and whether an encoder has made or refused it, so that it will
+    /// be the same next time.
+    fn compress(&self, name: &str, chain: MipChain) -> (GpuTexture, bool) {
+        let (width, height) = (chain.levels[0].width, chain.levels[0].height);
+        let whole_blocks = width % 4 == 0 && height % 4 == 0;
+        if self.encoder.is_some() && !whole_blocks {
+            log::info!(
+                "Texture '{name}' is not compressed, because its size of {width}x{height} \
+                 is not a multiple of 4"
+            );
+        }
+        let encoder = self.encoder.as_ref().filter(|_| whole_blocks);
+        let blocks = encoder.and_then(|encoder| {
+            let failed = |err| log::warn!("Texture '{name}' is not compressed: {err}");
+            encoder.encode(&chain).map_err(failed).ok()
+        });
+        let is_final = blocks.is_some();
+        let blocks = blocks.filter(|blocks| is_close_enough(name, &chain, blocks));
+        let texture = GpuTexture {
+            content: chain.content,
+            is_compressed: blocks.is_some(),
+            width,
+            height,
+            average_color: chain.average_color(),
+            levels: blocks
+                .unwrap_or_else(|| chain.levels.into_iter().map(|level| level.pixels).collect()),
+        };
+        (texture, is_final)
+    }
+
+    /// Keeps a texture in a file. It is drawn in any case, so a full disk is no error.
+    fn keep(&self, file: &Path, texture: &GpuTexture) {
+        if (texture.width as usize * texture.height as usize) < SMALLEST_KEPT {
+            return;
+        }
+        let result = ktx2_file::write(texture)
+            .and_then(|bytes| write_at_once(file, &bytes).map_err(|err| err.to_string()));
+        if let Err(err) = result {
+            if !self.reported.swap(true, Ordering::Relaxed) {
+                log::warn!(
+                    "Compressed textures cannot be kept in '{}', so they are made again at \
+                     the next start: {err}",
+                    file.parent().unwrap_or(file).display()
+                );
+            }
+        }
+    }
+}
+
+/// Whether compressed normals are close enough to be used.
+fn is_close_enough(name: &str, chain: &MipChain, blocks: &[Vec<u8>]) -> bool {
+    if chain.content != TextureContent::Normal {
+        return true;
+    }
+    let angle = normal_angle(&chain.levels[0], &blocks[0]);
+    if angle > WORST_NORMALS {
+        log::info!(
+            "Normal map '{name}' is not compressed: it would be {angle:.1} degrees away on \
+             average, and {WORST_NORMALS} are allowed"
+        );
+    }
+    angle <= WORST_NORMALS
+}
+
+/// Reads a kept texture. A file that is missing or damaged is made again.
+fn read_kept((file, &content): (&Option<PathBuf>, &TextureContent)) -> Option<GpuTexture> {
+    let file = file.as_ref()?;
+    let bytes = std::fs::read(file).ok()?;
+    let damaged = |err| log::warn!("'{}' is made again: {err}", file.display());
+    ktx2_file::read(&bytes, content).map_err(damaged).ok()
+}
+
+/// Writes a file so that nobody ever sees a part of it, also when the program is stopped
+/// or when two programs write the same one.
+fn write_at_once(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let unfinished = file.with_extension(format!("{}-{count}.tmp", std::process::id()));
+    std::fs::write(&unfinished, bytes)
+        .and_then(|()| std::fs::rename(&unfinished, file))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&unfinished);
+        })
+}
+
+#[cfg(test)]
+mod tests;

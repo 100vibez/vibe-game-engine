@@ -26,11 +26,21 @@ lz4_flex = { workspace = true }
 bitflags = { workspace = true }
 memmap2 = { workspace = true, optional = true }
 
+# Textures for the GPU
+ktx2 = { workspace = true }
+block_compression = { workspace = true, optional = true }
+texture-compressor = { workspace = true, optional = true }
+rayon = { workspace = true, optional = true }
+
 [dev-dependencies]
 tempfile = "3"
 
 [features]
-default = []
+default = ["encoder-block-compression", "encoder-texture-compressor"]
+# The encoders for textures. Without them, a game draws textures that are compressed
+# already, and leaves others uncompressed.
+encoder-block-compression = ["dep:block_compression", "dep:rayon"]
+encoder-texture-compressor = ["dep:texture-compressor"]
 mmap = ["dep:memmap2"]
 
 [lints]

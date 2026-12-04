@@ -7,18 +7,24 @@ mod camera_controls;
 mod capture;
 mod config;
 mod extraction;
+#[cfg(feature = "encoder-block-compression")]
+mod gpu_encoder;
 mod headless;
 mod mesh_cache;
 mod model;
 mod overlay;
 mod setup;
 mod state;
-mod texture_upload;
+mod texture_settings;
+mod textures;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use capture::RenderCaptureRequest;
 pub use config::RenderPipelineConfigResource;
+#[cfg(feature = "encoder-block-compression")]
+pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;
 pub use overlay::DebugOverlay;
 pub use setup::setup_renderer;
 pub use state::RenderState;
+pub use texture_settings::{TextureCompression, TextureSettings};

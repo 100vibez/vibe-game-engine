@@ -5,11 +5,10 @@
 
 use self::sky::SceneSky;
 use bevy_ecs::prelude::*;
-use glam::Vec3;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
-use vibe_assets::TextureLoader;
+use vibe_assets::gpu_texture::TextureContent;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
@@ -25,11 +24,11 @@ use vibe_renderer::{
     MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
-use wgpu::TextureView;
 
 use super::mesh_cache::MeshCache;
 use super::model::ModelPart;
-use super::texture_upload::MipmappedImage;
+use super::textures::Textures;
+use super::TextureSettings;
 
 mod scene_objects;
 mod sky;
@@ -97,11 +96,8 @@ pub struct RenderState {
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
 
-    /// Average colour of each loaded colour texture, by path.
-    average_colors: HashMap<String, Vec3>,
-
-    /// Cached loaded textures: path -> (texture, view).
-    pub texture_cache: HashMap<String, (wgpu::Texture, wgpu::TextureView)>,
+    /// Textures of materials.
+    textures: Textures,
 
     /// Cached material bind groups.
     pub material_bind_group_cache: HashMap<MaterialKey, Arc<wgpu::BindGroup>>,
@@ -139,16 +135,18 @@ impl RenderState {
     pub fn new(
         window: &winit::window::Window,
         pipeline_config: RenderPipelineConfig,
+        textures: &TextureSettings,
     ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new(window))
             .map_err(|e| format!("Failed to create render context: {}", e))?;
-        Self::from_context(context, pipeline_config)
+        Self::from_context(context, pipeline_config, textures)
     }
 
     /// Creates a new render state from an existing render context.
     pub fn from_context(
         context: RenderContext,
         pipeline_config: RenderPipelineConfig,
+        textures: &TextureSettings,
     ) -> Result<Self, String> {
         let width = context.surface_config.width;
         let height = context.surface_config.height;
@@ -202,6 +200,8 @@ impl RenderState {
         let mut text_renderer = TextRenderer::new(&context.device, &context.queue, surface_format);
         text_renderer.set_screen_size(width, height);
 
+        let textures = Textures::new(&context.device, &context.queue, textures);
+
         log::info!(
             "RenderState initialized with RenderGraph ({}x{})",
             width,
@@ -218,9 +218,8 @@ impl RenderState {
             model_cache: HashMap::new(),
             objects,
             known_entities: Vec::new(),
-            average_colors: HashMap::new(),
             default_textures,
-            texture_cache: HashMap::new(),
+            textures,
             material_bind_group_cache: HashMap::new(),
             material_bind_group_layout,
             text_renderer,
@@ -294,38 +293,15 @@ impl RenderState {
         self.context.surface_config.width as f32 / self.context.surface_config.height as f32
     }
 
-    /// Loads a texture from a file path and caches it.
-    pub fn load_texture(&mut self, path: &str, is_srgb: bool) -> Option<&TextureView> {
-        // Check cache first
-        if self.texture_cache.contains_key(path) {
-            return self.texture_cache.get(path).map(|(_, view)| view);
-        }
+    /// Returns how much memory of the GPU the textures of materials need, in bytes.
+    pub fn texture_memory(&self) -> usize {
+        self.textures.bytes()
+    }
 
-        // Try to load the texture from file
-        let texture_data = match TextureLoader::load_from_file(path) {
-            Ok(tex) => tex,
-            Err(e) => {
-                log::warn!("Failed to load texture '{}': {}", path, e);
-                return None;
-            }
-        };
-
-        let image = MipmappedImage::new(texture_data.size(), texture_data.data(), is_srgb);
-        let average = image.average_color();
-        self.average_colors.insert(path.to_string(), average);
-        let gpu_texture = image.upload(&self.context.device, &self.context.queue, path);
-        let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
-        log::info!(
-            "Loaded texture '{}' ({}x{})",
-            path,
-            texture_data.width(),
-            texture_data.height()
-        );
-
-        // Cache it
-        self.texture_cache
-            .insert(path.to_string(), (gpu_texture, view));
-        self.texture_cache.get(path).map(|(_, view)| view)
+    /// Returns how long reading, preparing and uploading the textures of materials has
+    /// taken so far.
+    pub fn texture_time(&self) -> std::time::Duration {
+        self.textures.time()
     }
 
     /// Updates render settings.
@@ -585,13 +561,15 @@ impl RenderState {
         &mut self,
         material: &Material,
     ) -> Option<Arc<wgpu::BindGroup>> {
-        // Linear data (everything but colours) must not be decoded as sRGB.
         let textures = [
-            (&material.base_color_texture, true),
-            (&material.metallic_roughness_texture, false),
-            (&material.normal_texture, false),
-            (&material.emissive_texture, true),
-            (&material.ao_texture, false),
+            (&material.base_color_texture, TextureContent::Color),
+            (
+                &material.metallic_roughness_texture,
+                TextureContent::MetallicRoughness,
+            ),
+            (&material.normal_texture, TextureContent::Normal),
+            (&material.emissive_texture, TextureContent::Color),
+            (&material.ao_texture, TextureContent::Occlusion),
         ];
         if textures.iter().all(|(path, _)| path.is_none()) {
             return None;
@@ -602,14 +580,13 @@ impl RenderState {
             return Some(Arc::clone(bind_group));
         }
 
-        for (path, is_srgb) in textures {
+        for (path, content) in textures {
             if let Some(path) = path {
-                self.load_texture(path, is_srgb);
+                self.textures.load_file(path, content);
             }
         }
 
         // Textures that are not set or failed to load use the fallback.
-        let cache = &self.texture_cache;
         let mut views = self.default_textures.material_views();
         let slots = [
             &mut views.base_color,
@@ -618,10 +595,11 @@ impl RenderState {
             &mut views.emissive,
             &mut views.occlusion,
         ];
-        for (slot, (path, _)) in slots.into_iter().zip(textures) {
-            if let Some((_, view)) = path.as_ref().and_then(|path| cache.get(path)) {
-                *slot = view;
-            }
+        for (slot, (path, content)) in slots.into_iter().zip(textures) {
+            let view = path
+                .as_ref()
+                .and_then(|path| self.textures.view(path, content));
+            *slot = view.unwrap_or(slot);
         }
 
         let bind_group = Arc::new(create_material_texture_bind_group(

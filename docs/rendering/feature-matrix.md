@@ -211,7 +211,7 @@ After the scene is lit.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Mipmaps and anisotropic filtering |  | G | ✅&nbsp;Yes | Created while loading |
-| Compressed textures | BC, ASTC, Basis Universal | G B | ❌&nbsp;No | Step 6. Sponza needs about 6.4 GB without it |
+| Compressed textures | BC, ASTC, Basis Universal | G B | 🟡&nbsp;Partly | BC7, BC5 and BC4, made once from the source images, with a choice of encoders ([ADR-0008](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0008-compressed-textures.md)). No ASTC, no HDR textures |
 | Loading in the background | With a budget per frame |  | ❌&nbsp;No | The frame waits. Step 6 |
 | Texture streaming | By what is visible | U G | ❌&nbsp;No | Step 6 |
 | Virtual textures |  | U | ❌&nbsp;No | Not planned yet |

@@ -2,12 +2,14 @@
 //!
 //! See the `README.md` of this tool.
 
+mod options;
 mod report;
 mod scenes;
 
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use options::Options;
 use report::{Pass, Report, Run};
 use scenes::Scene;
 use vibe_engine::render::HeadlessRenderer;
@@ -15,8 +17,6 @@ use vibe_engine::renderer::{PipelineTemplate, RenderPipelineConfig};
 
 /// Path of the glTF file of Intel Sponza.
 const SPONZA: &str = "VIBE_SPONZA";
-/// Argument for lighting solid objects while they are drawn.
-const FORWARD: &str = "--forward";
 /// Frames that are drawn before the first one that counts.
 const WARM_UP: u32 = 450;
 /// Frames that count.
@@ -40,24 +40,18 @@ fn run(arguments: &[String]) -> Result<(), String> {
             return report::compare(before, after);
         }
     }
-    let (options, names): (Vec<_>, Vec<_>) =
-        arguments.iter().partition(|text| text.starts_with("--"));
-    if let Some(unknown) = options.iter().find(|option| **option != FORWARD) {
-        return Err(format!("unknown option {unknown}"));
+    let options = Options::read(arguments)?;
+    if options.first_start {
+        options.forget_textures()?;
     }
-    let (template, lighting) = if options.is_empty() {
-        (PipelineTemplate::Deferred, "deferred")
-    } else {
-        (PipelineTemplate::ForwardPlus, "forward")
-    };
     let sponza = std::env::var(SPONZA).ok();
     if sponza.is_none() {
         eprintln!("Sponza is left out. Set {SPONZA} to the path of its .gltf file.");
     }
-    let mut report = Report::new(1920, 1080, lighting);
+    let mut report = Report::new(1920, 1080, options.lighting, options.encoder);
     for scene in scenes::all(sponza) {
-        if names.is_empty() || names.iter().any(|name| *name == scene.name) {
-            let run = measure(scene, template, &mut report)?;
+        if options.scenes.is_empty() || options.scenes.iter().any(|name| name == scene.name) {
+            let run = measure(scene, &options, &mut report)?;
             run.print();
             report.runs.push(run);
         }
@@ -84,11 +78,12 @@ fn config(template: PipelineTemplate) -> RenderPipelineConfig {
     config
 }
 
-fn measure(scene: Scene, template: PipelineTemplate, report: &mut Report) -> Result<Run, String> {
+fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, String> {
     let start = Instant::now();
-    let mut renderer = HeadlessRenderer::new(
+    let mut renderer = HeadlessRenderer::with_textures(
         scene.document,
-        config(template),
+        config(options.template),
+        &options.textures,
         report.width,
         report.height,
     )?;
@@ -132,5 +127,8 @@ fn measure(scene: Scene, template: PipelineTemplate, report: &mut Report) -> Res
             ms: times.iter().sum::<Duration>().as_secs_f64() * 1000.0 / times.len() as f64,
         })
         .collect();
-    Ok(Run::new(scene.name, load, &times, passes))
+    let mut run = Run::new(scene.name, load, &times, passes);
+    run.texture_mb = renderer.texture_memory() as f64 / 1e6;
+    run.texture_ms = renderer.texture_time().as_secs_f64() * 1000.0;
+    Ok(run)
 }

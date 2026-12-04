@@ -102,7 +102,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     // Unset textures are 1x1 fallbacks.
     let color_sample = textureSample(base_color_texture, material_sampler, in.uv);
     let surface_sample = textureSample(metallic_roughness_texture, material_sampler, in.uv);
-    let normal_sample = textureSample(normal_texture, material_sampler, in.uv).xyz;
+    let normal_sample = textureSample(normal_texture, material_sampler, in.uv).xy;
     let emissive_sample = textureSample(emissive_texture, material_sampler, in.uv).rgb;
     let occlusion_sample = textureSample(occlusion_texture, material_sampler, in.uv).r;
 
@@ -118,8 +118,8 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     var metallic = model.metallic_roughness.x;
     var roughness = model.metallic_roughness.y;
     if (flags & HAS_METALLIC_ROUGHNESS_TEXTURE) != 0u {
-        roughness = roughness * surface_sample.g;
-        metallic = metallic * surface_sample.b;
+        roughness = roughness * surface_sample.r;
+        metallic = metallic * surface_sample.g;
     }
 
     let flat_normal = normalize(in.world_normal);
@@ -127,8 +127,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     if (flags & HAS_NORMAL_TEXTURE) != 0u {
         let tangent = normalize(in.world_tangent);
         let bitangent = cross(normal, tangent) * in.bitangent_sign;
+        // Z is not stored, because the length is always 1.
         let mapped = normal_sample * 2.0 - 1.0;
-        let scaled = vec3<f32>(mapped.xy * model.metallic_roughness.w, mapped.z);
+        let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
+        let scaled = vec3<f32>(mapped * model.metallic_roughness.w, z);
         normal = normalize(mat3x3<f32>(tangent, bitangent, normal) * scaled);
     }
     // The back of a double-sided surface has the normals turned around.

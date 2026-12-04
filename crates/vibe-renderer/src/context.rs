@@ -258,7 +258,8 @@ async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderErro
     let device_and_queue = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("Vibe Render Device"),
-            required_features: wgpu::Features::empty(),
+            // Compressed textures are used where the GPU can read them.
+            required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
             required_limits,
             memory_hints: Default::default(),
             trace: Default::default(),

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Done for desktop. The limits wait for the maintainer |
+| State | Done for desktop. Built, see section 7 |
 | Started | 2026-12-04, issue #163 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md) and [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 | Leads to | [ADR-0008](../../docs/decisions/ADR-0008-compressed-textures.md), REQ-RND-025, REQ-RND-026 |
@@ -160,4 +160,53 @@ The files were already in the memory of the system. A first read from the disk t
 
 ## 6. Result
 
-Candidate **C**, with BC7F for colours and AMD Compressonator for the rest. It has the quality of the slow encoders in the picture, takes 6 s once for the whole scene, and both encoders are built from source and need no prebuilt binaries. BC1 would save another 0.7 GiB, but changes the colours.
+Candidate **C**. BC1 would save another 0.7 GiB, but changes the colours.
+
+The encoders of this section were replaced, see below.
+
+## 7. After the study: encoders without C++, and what the engine showed
+
+The maintainer did not want a dependency that needs a C++ compiler. Two encoders in Rust were compared with `ctt` on all textures of the test set, on an Apple M5:
+
+| | `ctt` (BC7F, AMD) | `block_compression` | `texture-compressor`, fast |
+|---|---|---|---|
+| Needs a C++ compiler | yes | no | no |
+| All textures of Sponza, once | 6.1 s | 3.6 s | 6.7 s |
+| Colours, average and worst | 46.9 dB, **19.4 dB** | 47.9 dB, 40.1 dB | 48.0 dB, 39.5 dB |
+| Normals, average and worst | 1.65°, 3.5° | 1.65°, 3.5° | 1.54°, 3.2° |
+| Roughness, average and worst | 42.5 dB, 38.4 dB | 42.5 dB, 38.4 dB | 43.3 dB, 39.2 dB |
+
+- The 19.4 dB of `ctt` are the decals of Sponza: BC7F changes the colour below transparent pixels. The first comparison of this study had left transparency out of that number.
+- `block_compression` compresses colours twice where it is needed: with its fastest setting, and again with more care below 42 dB. That happened for 2 of 25 colour textures of Sponza.
+- Both are built into the engine behind one interface (ADR-0008).
+
+**The picture with compressed mipmaps is further away than section 3 said.** There, the smaller mipmaps came from the decoded picture. In the engine, each level is compressed, and at 1920×1080 most of the screen shows smaller levels.
+
+| Sponza, against uncompressed textures | Camera of `sponza-full` | Camera that was not used for tuning |
+|---|---|---|
+| Everything compressed, `block_compression` | 0.89%, FLIP 0.018 | **1.29%, FLIP 0.020** |
+| Everything compressed, `texture-compressor` | 0.85%, FLIP 0.018 | **1.21%, FLIP 0.020** |
+| Only colours compressed | | 0.55%, FLIP 0.016 |
+| Only normals compressed | | 0.88%, FLIP 0.010 |
+| Only normals, with the best setting | | 0.81%, FLIP 0.009 |
+| Only roughness compressed | | 0.10%, FLIP 0.003 |
+| Normal maps above 2.5° stay uncompressed, `block_compression` | 0.78%, FLIP 0.017 | 0.92%, FLIP 0.018 |
+| The same, `texture-compressor` | 0.75%, FLIP 0.017 | 0.89%, FLIP 0.018 |
+
+- The limit is 1% and 0.02. With everything compressed, the second camera misses it, with any setting of the encoders.
+- Most of the difference comes from normal maps, and a slower encoder does not help: it is a limit of BC5 with very noisy maps.
+- So a normal map that would be more than 2.5° away stays uncompressed: 4 of 23 in Sponza, for 67 MB more. The value was chosen with the textures and the first camera. The second camera only checked it.
+- The room that is left at the second camera is small: 0.92% of 1%.
+
+Measured with the engine, Apple M5, `block_compression`:
+
+| | Uncompressed | Compressed |
+|---|---|---|
+| Textures of Sponza on the GPU | 4,340 MB | 1,678 MB (1.56 GiB) |
+| Time for the textures at a start | 2.3 s | 0.43 to 0.47 s, and once 0.66 s while the machine was busy |
+| The first start | | 5.4 s for the textures, 4.9 s longer than a later start |
+| Frames per second, same session | 72 to 78 | 82 to 86 |
+
+The uncompressed number is smaller than the 6.00 GiB of section 3, because the engine now keeps two channels of normals and of roughness with metalness also without compression.
+
+With `texture-compressor`, the first start takes 9.6 s longer than a later one, and in one of three runs 10.3 s, where 10 s are allowed.

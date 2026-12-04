@@ -1,0 +1,165 @@
+use std::sync::atomic::AtomicUsize;
+
+use super::super::{compressed_bytes, EncodeError};
+use super::*;
+
+/// Counts how often it is used, and writes a number into all blocks.
+#[derive(Default)]
+struct Counting {
+    version: u8,
+    calls: AtomicUsize,
+}
+
+impl TextureEncoder for Counting {
+    fn id(&self) -> String {
+        format!("counting {}", self.version)
+    }
+
+    fn encode(&self, image: &MipChain) -> Result<Vec<Vec<u8>>, EncodeError> {
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        let blocks = |level: &super::super::Level| {
+            vec![self.version; compressed_bytes(image.content, level.width, level.height)]
+        };
+        Ok(image.levels.iter().map(blocks).collect())
+    }
+}
+
+/// An encoder that never works.
+struct Broken;
+
+impl TextureEncoder for Broken {
+    fn id(&self) -> String {
+        "broken".to_string()
+    }
+
+    fn encode(&self, _: &MipChain) -> Result<Vec<Vec<u8>>, EncodeError> {
+        Err(EncodeError("broken".to_string()))
+    }
+}
+
+fn png(width: u32, height: u32, value: u8) -> Vec<u8> {
+    let image = image::RgbaImage::from_pixel(width, height, image::Rgba([value, 50, 100, 255]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("a picture can be encoded");
+    bytes.into_inner()
+}
+
+fn files(folder: &Path) -> usize {
+    std::fs::read_dir(folder).map_or(0, Iterator::count)
+}
+
+// REQ-RND-025, criterion 9
+#[test]
+fn an_image_is_compressed_once() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let source = png(256, 256, 10);
+    let contents = [TextureContent::Color, TextureContent::Occlusion];
+    let import = || {
+        let importer =
+            TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+        importer.import("test", &source, &contents).expect("a png")
+    };
+    let first = import();
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(import(), first);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(files(folder.path()), 2);
+}
+
+// REQ-RND-025, criterion 11
+#[test]
+fn a_changed_image_or_encoder_is_compressed_again() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let import = |value, version| {
+        let encoder = Arc::new(Counting {
+            version,
+            ..Default::default()
+        });
+        let importer =
+            TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+        importer
+            .import("test", &png(256, 256, value), &[TextureContent::Color])
+            .expect("a png");
+        encoder.calls.load(Ordering::Relaxed)
+    };
+    assert_eq!(import(10, 1), 1);
+    assert_eq!(import(20, 1), 1, "another image");
+    assert_eq!(import(10, 2), 1, "another encoder");
+    assert_eq!(import(10, 1), 0, "the first one is still there");
+}
+
+// REQ-RND-025, criterion 6
+#[test]
+fn normals_that_would_be_far_away_stay_uncompressed_and_are_kept() {
+    let folder = tempfile::tempdir().expect("a folder");
+    // Blocks of zeros are directions that lie on the surface.
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+    let source = png(256, 256, 128);
+    let import = || importer.import("test", &source, &[TextureContent::Normal]);
+    let first = import().expect("a png");
+    assert!(!first[0].is_compressed);
+    assert_eq!(first[0].levels[0].len(), 256 * 256 * 2);
+    assert_eq!(import().expect("a png"), first);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_damaged_file_is_made_again() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder), Some(folder.path().to_path_buf()));
+    let source = png(256, 256, 10);
+    let import = || importer.import("test", &source, &[TextureContent::Color]);
+    let first = import().expect("a png");
+    for entry in std::fs::read_dir(folder.path()).expect("the folder exists") {
+        std::fs::write(entry.expect("a file").path(), b"nothing").expect("it can be written");
+    }
+    assert_eq!(import().expect("a png"), first);
+}
+
+// REQ-RND-025, criterion 12
+#[test]
+fn sizes_that_are_not_whole_blocks_stay_uncompressed() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder), Some(folder.path().to_path_buf()));
+    let result = importer.import("test", &png(258, 256, 10), &[TextureContent::Normal]);
+    let texture = result.expect("a png").remove(0);
+    assert!(!texture.is_compressed);
+    assert_eq!(texture.levels[0].len(), 258 * 256 * 2);
+    assert_eq!(files(folder.path()), 0);
+}
+
+#[test]
+fn without_a_working_encoder_the_pixels_are_used() {
+    let broken: Arc<dyn TextureEncoder> = Arc::new(Broken);
+    for encoder in [None, Some(broken)] {
+        let importer = TextureImporter::new(encoder, None);
+        let result = importer.import("test", &png(4, 4, 10), &[TextureContent::Occlusion]);
+        let texture = result.expect("a png").remove(0);
+        assert!(!texture.is_compressed);
+        assert_eq!(texture.levels, [vec![10; 16], vec![10; 4], vec![10; 1]]);
+    }
+}
+
+#[test]
+fn small_images_are_not_kept() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder), Some(folder.path().to_path_buf()));
+    let result = importer.import("test", &png(64, 64, 10), &[TextureContent::Color]);
+    assert!(result.expect("a png")[0].is_compressed);
+    assert_eq!(files(folder.path()), 0);
+}
+
+// REQ-RND-025, criteria 3 to 5 for a small picture. The real textures are measured by
+// `vibe-reference textures`.
+#[cfg(all(
+    feature = "encoder-block-compression",
+    feature = "encoder-texture-compressor"
+))]
+mod quality;

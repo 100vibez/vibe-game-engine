@@ -1,5 +1,6 @@
 //! Materials and textures of GLTF files.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use super::GltfError;
@@ -26,6 +27,19 @@ pub struct GltfTexture {
 }
 
 impl GltfTexture {
+    /// Returns the encoded image, such as the contents of a PNG file. An image in a file
+    /// of its own is read.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read.
+    pub fn encoded(&self) -> Result<Cow<'_, [u8]>, TextureError> {
+        Ok(match &self.path {
+            Some(path) => Cow::Owned(std::fs::read(path)?),
+            None => Cow::Borrowed(&self.data),
+        })
+    }
+
     /// Reads and decodes the image.
     ///
     /// # Errors

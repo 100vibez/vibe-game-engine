@@ -5,7 +5,7 @@
 | ID | REQ-RND-026 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #163 |
 | Crates | `vibe-engine` |
 
@@ -25,7 +25,12 @@ When the memory of the GPU is not enough for a texture of a material, the engine
 
 ## Verification
 
-A test that gives the engine an error in place of a texture, because a real lack of memory cannot be made on every machine. Once by hand on a GPU with 8 GB.
+| Criterion | How |
+|---|---|
+| 1 and 3 | By inspection of `Textures::add` in `crates/vibe-engine/src/render/textures.rs`: the error of the GPU is caught for each texture, the texture is left out, and its material draws the default one. **Not tested:** a lack of memory cannot be made on every machine, and nothing in the tests can stand in for the GPU yet |
+| 2 | `a_texture_that_does_not_fit_is_named_with_its_size` in the same file |
+
+The status becomes `Verified` when a scene that does not fit was drawn once on a real GPU.
 
 ## Notes
 

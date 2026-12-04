@@ -1,17 +1,19 @@
 //! Models that are drawn with the materials of their file.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::time::Instant;
 
 use glam::{Vec3, Vec4};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfMaterial, GltfScene};
+use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::{GpuMesh, Material};
 
 use super::mesh_cache::merge_by_material;
-use super::texture_upload::MipmappedImage;
-
-/// Textures by path, as [`RenderState`](super::RenderState) keeps them.
-type TextureCache = HashMap<String, (wgpu::Texture, wgpu::TextureView)>;
+use super::textures::Textures;
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -25,14 +27,13 @@ pub(super) struct ModelPart {
 
 /// Loads a model with one part for each material that it uses.
 ///
-/// Its textures are added to the cache under names that the materials of the
+/// Its textures are added to the others under names that the materials of the
 /// parts refer to. A texture that cannot be loaded is reported and left out.
 pub(super) fn load_model_parts(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     path: &str,
-    textures: &mut TextureCache,
-    colors: &mut HashMap<String, Vec3>,
+    textures: &mut Textures,
 ) -> Result<Vec<ModelPart>, String> {
     let scene = GltfLoader::load_from_file(path).map_err(|err| err.to_string())?;
     let mut meshes = merge_by_material(&scene);
@@ -56,7 +57,7 @@ pub(super) fn load_model_parts(
             .values()
             .map(|mesh| scope.spawn(|| GpuMesh::from_mesh_data(device, mesh)))
             .collect();
-        load_textures(device, queue, path, &scene, &sources, textures, colors);
+        load_textures(queue, path, &scene, &sources, textures);
         let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();
         threads.into_iter().map(join).collect::<Result<_, _>>()
     })
@@ -69,9 +70,10 @@ pub(super) fn load_model_parts(
             mesh,
             kind: surface_kind(source.alpha_mode),
             double_sided: source.double_sided,
-            material: to_material(source, |texture, is_srgb| {
+            material: to_material(source, |texture, content| {
                 let image = scene.textures.get(texture)?.image_index;
-                Some(texture_name(path, image, is_srgb)).filter(|name| textures.contains_key(name))
+                let name = texture_name(path, image);
+                textures.view(&name, content).map(|_| name)
             }),
         })
         .collect())
@@ -85,29 +87,33 @@ fn surface_kind(mode: GltfAlphaMode) -> SurfaceKind {
     }
 }
 
-/// The name of a model's image in the texture cache. An image that is used for
-/// colours and for other data becomes two textures.
-fn texture_name(path: &str, image: usize, is_srgb: bool) -> String {
-    let kind = if is_srgb { "colour" } else { "data" };
-    format!("{path}#image{image}-{kind}")
+/// The name of a model's image among the textures.
+fn texture_name(path: &str, image: usize) -> String {
+    format!("{path}#image{image}")
 }
 
-/// The textures of a material, and whether they hold colours.
-fn material_textures(material: &GltfMaterial) -> [(Option<usize>, bool); 5] {
+/// The textures of a material, and what they hold.
+fn material_textures(material: &GltfMaterial) -> [(Option<usize>, TextureContent); 5] {
     [
-        (material.base_color_texture_index, true),
-        (material.metallic_roughness_texture_index, false),
-        (material.normal_texture_index, false),
-        (material.emissive_texture_index, true),
-        (material.occlusion_texture_index, false),
+        (material.base_color_texture_index, TextureContent::Color),
+        (
+            material.metallic_roughness_texture_index,
+            TextureContent::MetallicRoughness,
+        ),
+        (material.normal_texture_index, TextureContent::Normal),
+        (material.emissive_texture_index, TextureContent::Color),
+        (material.occlusion_texture_index, TextureContent::Occlusion),
     ]
 }
 
 /// Converts a material of a file. `texture` returns the name of a texture that
 /// could be loaded.
-fn to_material(source: &GltfMaterial, texture: impl Fn(usize, bool) -> Option<String>) -> Material {
+fn to_material(
+    source: &GltfMaterial,
+    texture: impl Fn(usize, TextureContent) -> Option<String>,
+) -> Material {
     let [base_color, metallic_roughness, normal, emissive, occlusion] = material_textures(source)
-        .map(|(index, is_srgb)| index.and_then(|index| texture(index, is_srgb)));
+        .map(|(index, content)| index.and_then(|index| texture(index, content)));
     Material {
         base_color: Vec4::from(source.base_color),
         metallic: source.metallic,
@@ -133,63 +139,65 @@ fn to_material(source: &GltfMaterial, texture: impl Fn(usize, bool) -> Option<St
 struct ImageUse {
     /// A texture that shows the image.
     texture: usize,
-    /// Whether it is used for colours, for other data, or for both.
-    is_srgb: BTreeSet<bool>,
+    /// What the image is used for. It becomes a texture for each.
+    contents: BTreeSet<TextureContent>,
 }
 
-/// Loads the images of the given materials into the cache.
+/// Loads the images of the given materials.
 ///
-/// Decoding is much slower than everything else, so it uses all processor
-/// cores. Only one batch of images is in memory at a time.
+/// Preparing them is much slower than everything else, so it uses all processor
+/// cores. Each image is sent to the GPU as soon as it is ready, and only a few wait for
+/// that, which limits the memory.
 fn load_textures(
-    device: &wgpu::Device,
     queue: &wgpu::Queue,
     path: &str,
     scene: &GltfScene,
     materials: &[&GltfMaterial],
-    textures: &mut TextureCache,
-    colors: &mut HashMap<String, Vec3>,
+    textures: &mut Textures,
 ) {
+    let start = Instant::now();
     let images: Vec<_> = used_images(scene, materials).into_iter().collect();
-    let batch_size = std::thread::available_parallelism().map_or(4, usize::from);
-    for batch in images.chunks(batch_size) {
-        let decoded: Vec<_> = std::thread::scope(|scope| {
-            let threads: Vec<_> = batch
-                .iter()
-                .map(|(_, image)| scope.spawn(|| decode(scene, image)))
-                .collect();
-            threads
-                .into_iter()
-                .map(|thread| {
-                    thread
-                        .join()
-                        .unwrap_or_else(|_| Err("the decoder failed".to_string()))
-                })
-                .collect()
-        });
-        for ((index, _), result) in batch.iter().zip(decoded) {
+    let threads = std::thread::available_parallelism().map_or(4, usize::from);
+    let importer = textures.importer();
+    let next = AtomicUsize::new(0);
+    let (sender, ready) = mpsc::sync_channel(2);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(images.len()) {
+            let (sender, images, importer, next) = (sender.clone(), &images, &importer, &next);
+            scope.spawn(move || {
+                while let Some((index, image)) = images.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let name = texture_name(path, *index);
+                    // A decoder that panics costs one image, and not the program.
+                    let prepare = || prepare(importer, &name, scene, image);
+                    let result = catch_unwind(AssertUnwindSafe(prepare))
+                        .unwrap_or_else(|_| Err("the image could not be prepared".to_string()));
+                    if sender.send((*index, result)).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        for (index, result) in ready {
             match result {
-                Ok(levels) => {
-                    for (is_srgb, image) in levels {
-                        let name = texture_name(path, *index, is_srgb);
-                        colors.insert(name.clone(), image.average_color());
-                        let texture = image.upload(device, queue, &name);
-                        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-                        textures.insert(name, (texture, view));
+                Ok(images) => {
+                    for image in &images {
+                        textures.add(&texture_name(path, index), image);
                     }
                 }
                 Err(err) => log::warn!("Failed to load image {index} of model '{path}': {err}"),
             }
+            // Uploads wait in memory until something is submitted.
+            queue.submit([]);
         }
-        // Uploads wait in memory until something is submitted.
-        queue.submit([]);
-    }
+    });
+    textures.add_time(start.elapsed());
 }
 
 /// Collects the images that materials use, by their index in the file.
 fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize, ImageUse> {
     let mut images = BTreeMap::new();
-    for (index, is_srgb) in materials.iter().flat_map(|m| material_textures(m)) {
+    for (index, content) in materials.iter().flat_map(|m| material_textures(m)) {
         let Some((index, texture)) = index.and_then(|i| Some((i, scene.textures.get(i)?))) else {
             continue;
         };
@@ -197,27 +205,26 @@ fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize
             .entry(texture.image_index)
             .or_insert_with(|| ImageUse {
                 texture: index,
-                is_srgb: BTreeSet::new(),
+                contents: BTreeSet::new(),
             })
-            .is_srgb
-            .insert(is_srgb);
+            .contents
+            .insert(content);
     }
     images
 }
 
-/// Decodes an image and creates its mipmaps, once for each kind of use.
-fn decode(scene: &GltfScene, image: &ImageUse) -> Result<Vec<(bool, MipmappedImage)>, String> {
-    let decoded = scene.textures[image.texture]
-        .decode()
-        .map_err(|err| err.to_string())?;
-    Ok(image
-        .is_srgb
-        .iter()
-        .map(|&is_srgb| {
-            let levels = MipmappedImage::new(decoded.size(), decoded.data(), is_srgb);
-            (is_srgb, levels)
-        })
-        .collect())
+/// Makes the textures of an image, one for each use.
+fn prepare(
+    importer: &TextureImporter,
+    name: &str,
+    scene: &GltfScene,
+    image: &ImageUse,
+) -> Result<Vec<GpuTexture>, String> {
+    let contents: Vec<_> = image.contents.iter().copied().collect();
+    let source = scene.textures[image.texture].encoded();
+    source
+        .and_then(|source| importer.import(name, &source, &contents))
+        .map_err(|err| err.to_string())
 }
 
 #[cfg(test)]
