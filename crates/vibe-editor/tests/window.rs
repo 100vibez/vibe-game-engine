@@ -1,13 +1,23 @@
 //! REQ-EDITOR-005: the editor opens a real window and presents frames.
 //!
 //! The headless tests cannot find a fault in the creation of the window or its surface, so
-//! this test opens the window. A window needs the main thread, so the test has its own
-//! `main` (`harness = false`) and runs on it. Without a display it is reported as ignored.
+//! these tests open the window. A window needs the main thread, so the binary has its own
+//! `main` (`harness = false`). Without a display the tests are reported as ignored.
+
+use std::time::Duration;
 
 use libtest_mimic::{Arguments, Failed, Trial};
 use vibe_editor::window::{run, RunOptions};
 
 const FRAMES: u64 = 3;
+/// The longest the test waits for [`FRAMES`] frames. A window that is hidden, or a display
+/// that is off, presents none.
+const FRAME_TIME_LIMIT: Duration = Duration::from_secs(60);
+/// How long the idle run lasts.
+const IDLE_RUN: Duration = Duration::from_secs(3);
+/// How long before the end of the idle run the last frame must have been presented. The
+/// frames of the start, with the project browser fading in, are over long before.
+const IDLE_AT_END: Duration = Duration::from_secs(1);
 
 fn has_display() -> bool {
     if cfg!(all(unix, not(target_os = "macos"))) {
@@ -25,9 +35,15 @@ fn window_presents_frames() -> Result<(), Failed> {
     let report = run(RunOptions {
         preferences_path: Some(preferences_path.clone()),
         exit_after_frames: Some(FRAMES),
+        exit_after: Some(FRAME_TIME_LIMIT),
     })?;
     if report.frames_presented != FRAMES {
-        return Err(format!("presented {} frames", report.frames_presented).into());
+        return Err(format!(
+            "presented {} of {FRAMES} frames in {} s; is the window hidden or the display off?",
+            report.frames_presented,
+            FRAME_TIME_LIMIT.as_secs()
+        )
+        .into());
     }
     if !preferences_path.exists() {
         return Err("the preferences were not saved on exit".into());
@@ -41,14 +57,83 @@ fn window_presents_frames() -> Result<(), Failed> {
     Ok(())
 }
 
-fn main() {
-    let mut args = Arguments::from_args();
-    // One thread: libtest-mimic then runs the test on the main thread.
-    args.test_threads = Some(1);
-    let test = Trial::test(
+fn idle_window_draws_no_frames() -> Result<(), Failed> {
+    let dir = tempfile::TempDir::new()?;
+    let report = run(RunOptions {
+        preferences_path: Some(dir.path().join("preferences.json")),
+        exit_after_frames: None,
+        exit_after: Some(IDLE_RUN),
+    })?;
+    let Some(idle) = report.idle_at_end else {
+        return Err("presented no frame".into());
+    };
+    if idle < IDLE_AT_END {
+        return Err(format!(
+            "with no input, the last of {} frames was presented {} ms before the end",
+            report.frames_presented,
+            idle.as_millis()
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// The tests by name. Each opens a window, and a process can have only one event loop, so
+/// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
+const TESTS: [(&str, fn() -> Result<(), Failed>); 2] = [
+    (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
-    )
-    .with_ignored_flag(!has_display());
-    libtest_mimic::run(&args, vec![test]).exit();
+    ),
+    (
+        "req_editor_005_idle_window_draws_no_frames",
+        idle_window_draws_no_frames,
+    ),
+];
+/// Names the test that this process runs on its main thread.
+const CHILD_VARIABLE: &str = "VIBE_EDITOR_WINDOW_TEST";
+
+/// Runs the test `name` in a child process and reports what it wrote when it failed.
+fn run_in_child(name: &str) -> Result<(), Failed> {
+    let output = std::process::Command::new(std::env::current_exe()?)
+        .env(CHILD_VARIABLE, name)
+        .output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&output.stderr)
+        .trim()
+        .to_string()
+        .into())
+}
+
+/// The body of a child process: runs the test named by [`CHILD_VARIABLE`].
+fn child_main(name: &str) -> std::process::ExitCode {
+    let Some((_, test)) = TESTS.iter().find(|(test_name, _)| *test_name == name) else {
+        eprintln!("no window test is called {name}");
+        return std::process::ExitCode::FAILURE;
+    };
+    match test() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(failed) => {
+            eprintln!("{}", failed.message().unwrap_or("the test failed"));
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    if let Ok(name) = std::env::var(CHILD_VARIABLE) {
+        return child_main(&name);
+    }
+    let mut args = Arguments::from_args();
+    // One at a time: two windows at once would disturb the idle test.
+    args.test_threads = Some(1);
+    let tests = TESTS
+        .iter()
+        .map(|(name, _)| {
+            Trial::test(*name, move || run_in_child(name)).with_ignored_flag(!has_display())
+        })
+        .collect();
+    libtest_mimic::run(&args, tests).exit_code()
 }

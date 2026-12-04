@@ -1,6 +1,7 @@
 //! The window, its surface and the egui renderer, and the frame that uses them.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
@@ -118,8 +119,10 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
     }
 
-    /// Draws one frame. Returns `true` when it was presented to the window.
-    pub fn frame(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> bool {
+    /// Draws one frame of the shell and presents it. Returns how long egui can wait for the
+    /// next frame when no input arrives, or `None` when the window gave no texture to draw
+    /// into and nothing was presented.
+    pub fn frame(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> Option<Duration> {
         // The surface texture is acquired first: when there is none, nothing else runs, so
         // no egui texture update is left unapplied.
         let frame = match self.surface.get_current_texture() {
@@ -127,11 +130,11 @@ impl Gpu {
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 self.surface.configure(&self.device, &self.config);
-                return false;
+                return None;
             }
             other => {
                 log::warn!("Skipping a frame: {other:?}");
-                return false;
+                return None;
             }
         };
         self.viewport
@@ -158,7 +161,8 @@ impl Gpu {
         for id in output.textures_delta.free.drain() {
             self.egui_renderer.free_texture(&id);
         }
-        true
+        let viewport = output.viewport_output.get(&egui::ViewportId::ROOT);
+        Some(viewport.map_or(Duration::MAX, |viewport| viewport.repaint_delay))
     }
 
     /// Draws the tessellated interface into the surface texture.

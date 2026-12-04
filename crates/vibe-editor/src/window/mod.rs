@@ -8,10 +8,11 @@ mod gpu;
 mod viewport_target;
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
 use crate::session::EditorSession;
@@ -28,13 +29,22 @@ pub struct RunOptions {
     pub preferences_path: Option<PathBuf>,
     /// Close the window after this many presented frames. `None` runs until the user exits.
     pub exit_after_frames: Option<u64>,
+    /// Close the window when the run has lasted this long. `None` sets no limit.
+    pub exit_after: Option<Duration>,
 }
+
+/// How long the editor waits before it tries again after the window gave no texture to
+/// draw into, for example while it is hidden.
+const RETRY_AFTER_NO_FRAME: Duration = Duration::from_millis(100);
 
 /// What a run of the editor window did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunReport {
     /// How many frames were presented to the window.
     pub frames_presented: u64,
+    /// How long before the end of the run the last frame was presented. `None` when no
+    /// frame was presented.
+    pub idle_at_end: Option<Duration>,
 }
 
 /// Why the editor window could not run.
@@ -81,7 +91,10 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         ctx,
         gpu: None,
         frames_presented: 0,
+        last_frame: None,
         exit_after_frames: options.exit_after_frames,
+        deadline: options.exit_after.map(|limit| Instant::now() + limit),
+        next_redraw: Some(Instant::now()),
         error: None,
     };
     let event_loop = EventLoop::new()?;
@@ -90,6 +103,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         Some(error) => Err(error),
         None => Ok(RunReport {
             frames_presented: app.frames_presented,
+            idle_at_end: app.last_frame.map(|at| at.elapsed()),
         }),
     }
 }
@@ -99,7 +113,14 @@ struct App {
     ctx: egui::Context,
     gpu: Option<Gpu>,
     frames_presented: u64,
+    /// When the last frame was presented.
+    last_frame: Option<Instant>,
     exit_after_frames: Option<u64>,
+    /// When the run ends whatever was presented.
+    deadline: Option<Instant>,
+    /// When the next frame is due. `None` waits for input: nothing on the screen changes
+    /// until then, so no frame is drawn.
+    next_redraw: Option<Instant>,
     error: Option<WindowError>,
 }
 
@@ -121,13 +142,26 @@ impl App {
         event_loop.exit();
     }
 
+    /// Draws a frame and decides when the next one is due.
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         let Some(gpu) = self.gpu.as_mut() else {
             return;
         };
-        if gpu.frame(&self.ctx, &mut self.shell) {
-            self.frames_presented += 1;
-        }
+        let now = Instant::now();
+        self.next_redraw = match gpu.frame(&self.ctx, &mut self.shell) {
+            Some(wait) => {
+                self.frames_presented += 1;
+                self.last_frame = Some(now);
+                // A run that counts frames draws them one after the other.
+                let wait = if self.exit_after_frames.is_some() {
+                    Duration::ZERO
+                } else {
+                    wait
+                };
+                now.checked_add(wait)
+            }
+            None => Some(now + RETRY_AFTER_NO_FRAME),
+        };
         gpu.set_title(&self.shell.window_title());
         let frames_done = self
             .exit_after_frames
@@ -169,11 +203,31 @@ impl ApplicationHandler for App {
             // The shell asks about unsaved changes first; the frame exits once it may.
             WindowEvent::CloseRequested => self.shell.request_exit(),
             WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
-            WindowEvent::RedrawRequested => self.redraw(event_loop),
+            WindowEvent::RedrawRequested => return self.redraw(event_loop),
             _ => {}
         }
-        if let Some(gpu) = &self.gpu {
-            gpu.request_redraw();
+        // Any other event may change what is shown.
+        self.next_redraw = Some(Instant::now());
+    }
+
+    /// Asks for the frame that is due, ends a run whose time is over, and otherwise lets the
+    /// event loop sleep until the next frame is due or input arrives.
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let now = Instant::now();
+        if self.deadline.is_some_and(|deadline| now >= deadline) {
+            self.exit(event_loop);
+            return;
         }
+        if self.next_redraw.is_some_and(|due| due <= now) {
+            self.next_redraw = None;
+            if let Some(gpu) = &self.gpu {
+                gpu.request_redraw();
+            }
+        }
+        let wake = match (self.next_redraw, self.deadline) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        event_loop.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }
