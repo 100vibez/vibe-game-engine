@@ -191,16 +191,13 @@ fn importance_sample_ggx(xi: vec2<f32>, roughness: f32) -> vec3<f32> {{
     return vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
 }}
 
-fn geometry_schlick_ggx_ibl(n_dot_v: f32, roughness: f32) -> f32 {{
-    let a = roughness;
-    let k = (a * a) / 2.0;
-    return n_dot_v / (n_dot_v * (1.0 - k) + k);
-}}
-
+// Height-correlated Smith term of GGX (Heitz 2014), as in the light of lamps.
 fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {{
-    let g1_v = geometry_schlick_ggx_ibl(n_dot_v, roughness);
-    let g1_l = geometry_schlick_ggx_ibl(n_dot_l, roughness);
-    return g1_v * g1_l;
+    let a = roughness * roughness;
+    let a2 = a * a;
+    let light = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - a2) + a2);
+    let view = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - a2) + a2);
+    return 2.0 * n_dot_l * n_dot_v / (light + view);
 }}
 
 fn integrate_brdf(n_dot_v: f32, roughness: f32) -> vec2<f32> {{
@@ -633,33 +630,13 @@ fn importance_sample_ggx(xi: glam::Vec2, roughness: f32) -> glam::Vec3 {
     glam::Vec3::new(sin_theta * phi.cos(), sin_theta * phi.sin(), cos_theta)
 }
 
-/// Smith's geometry function for GGX (used in IBL integration).
-///
-/// This uses the k value for IBL (k = a^2 / 2) rather than direct lighting.
-///
-/// # Arguments
-///
-/// * `n_dot_v` - Cosine of angle between normal and view direction
-/// * `n_dot_l` - Cosine of angle between normal and light direction
-/// * `roughness` - Material roughness
-///
-/// # Returns
-///
-/// Geometry attenuation factor.
+/// Height-correlated Smith term of GGX (Heitz 2014): the part of the facets that
+/// neither the light nor the camera is hidden from.
 fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {
-    let g1_v = geometry_schlick_ggx_ibl(n_dot_v, roughness);
-    let g1_l = geometry_schlick_ggx_ibl(n_dot_l, roughness);
-    g1_v * g1_l
-}
-
-/// Schlick-GGX geometry function for IBL.
-///
-/// Uses k = a^2 / 2 for IBL (different from direct lighting which uses k = (a+1)^2 / 8).
-fn geometry_schlick_ggx_ibl(n_dot_v: f32, roughness: f32) -> f32 {
-    let a = roughness;
-    let k = (a * a) / 2.0;
-
-    n_dot_v / (n_dot_v * (1.0 - k) + k)
+    let a2 = roughness.powi(4);
+    let light = n_dot_l * (n_dot_v * n_dot_v * (1.0 - a2) + a2).sqrt();
+    let view = n_dot_v * (n_dot_l * n_dot_l * (1.0 - a2) + a2).sqrt();
+    2.0 * n_dot_l * n_dot_v / (light + view)
 }
 
 /// Converts an f32 to IEEE 754 half-precision (f16) stored as u16.

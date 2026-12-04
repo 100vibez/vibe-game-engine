@@ -13,6 +13,8 @@ const MAX_CASCADES: u32 = 4u;
 
 // Minimum roughness to prevent divide-by-zero in specular calculations
 const MIN_ROUGHNESS: f32 = 0.04;
+// Light that a surface with a refractive index of 1.5 reflects straight back.
+const DIELECTRIC_F0: f32 = 0.04;
 
 // ============================================================================
 // Uniform Structures
@@ -260,37 +262,14 @@ fn distribution_ggx(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
     return num / denom;
 }
 
-/// Schlick-GGX Geometry Function (single direction)
-/// Approximates geometry occlusion for a single direction
-///
-/// NdotV: Dot product of normal and view/light direction
-/// roughness: Material roughness
-fn geometry_schlick_ggx(NdotV: f32, roughness: f32) -> f32 {
-    // Remapping for direct lighting (different from IBL)
-    let r = roughness + 1.0;
-    let k = (r * r) / 8.0;
-
-    let num = NdotV;
-    let denom = NdotV * (1.0 - k) + k;
-
-    return num / max(denom, 0.0001);
-}
-
-/// Smith's Geometry Function
-/// Combines geometry occlusion from both view and light directions
-///
-/// N: Surface normal
-/// V: View direction
-/// L: Light direction
-/// roughness: Material roughness
-fn geometry_smith(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, roughness: f32) -> f32 {
-    let NdotV = max(dot(N, V), 0.0);
-    let NdotL = max(dot(N, L), 0.0);
-
-    let ggx_view = geometry_schlick_ggx(NdotV, roughness);
-    let ggx_light = geometry_schlick_ggx(NdotL, roughness);
-
-    return ggx_view * ggx_light;
+/// Part of the facets that neither the light nor the camera is hidden from, over
+/// 4 NdotL NdotV. Height-correlated Smith term of GGX (Heitz 2014).
+fn visibility_smith(NdotV: f32, NdotL: f32, roughness: f32) -> f32 {
+    let a = roughness * roughness;
+    let a2 = a * a;
+    let light = NdotL * sqrt(NdotV * NdotV * (1.0 - a2) + a2);
+    let view = NdotV * sqrt(NdotL * NdotL * (1.0 - a2) + a2);
+    return 0.5 / max(light + view, 1e-6);
 }
 
 /// Fresnel-Schlick Approximation
@@ -302,19 +281,6 @@ fn fresnel_schlick(cos_theta: f32, F0: vec3<f32>) -> vec3<f32> {
     // Clamp to prevent artifacts at grazing angles
     let clamped_cos = clamp(cos_theta, 0.0, 1.0);
     return F0 + (1.0 - F0) * pow(1.0 - clamped_cos, 5.0);
-}
-
-/// Fresnel-Schlick Approximation with roughness for IBL
-/// Uses a modified Fresnel that accounts for roughness at grazing angles
-///
-/// cos_theta: Cosine of angle between normal and view direction (NdotV)
-/// F0: Base reflectivity at normal incidence
-/// roughness: Material roughness (0 = smooth, 1 = rough)
-fn fresnel_schlick_roughness(cos_theta: f32, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let clamped_cos = clamp(cos_theta, 0.0, 1.0);
-    // At grazing angles, rough surfaces have less Fresnel reflection
-    let one_minus_roughness = vec3<f32>(1.0 - roughness);
-    return F0 + (max(one_minus_roughness, F0) - F0) * pow(1.0 - clamped_cos, 5.0);
 }
 
 // ============================================================================
@@ -348,6 +314,33 @@ fn sample_brdf_lut(NdotV: f32, roughness: f32) -> vec2<f32> {
     return textureSample(brdf_lut, brdf_lut_sampler, uv).rg;
 }
 
+/// How a surface shares out the light, seen from the camera.
+struct SurfaceEnergy {
+    /// Part of evenly bright surroundings that is reflected.
+    reflected: vec3<f32>,
+    /// Factor for the light that is reflected more than once between facets, which
+    /// the GGX model leaves out (Turquin 2019).
+    repeated: vec3<f32>,
+    /// Part of the light that enters a surface that is not a metal.
+    entered: f32,
+}
+
+// Set at the beginning of the fragment shader, and the same for all lights.
+var<private> energy: SurfaceEnergy;
+
+fn surface_energy(NdotV: f32, roughness: f32, F0: vec3<f32>) -> SurfaceEnergy {
+    let table = sample_brdf_lut(NdotV, roughness);
+    // What a white surface reflects, without and with the repeated part.
+    let single = table.x + table.y;
+    let missing = 1.0 / single - 1.0;
+    let dielectric = (DIELECTRIC_F0 * table.x + table.y) * (1.0 + DIELECTRIC_F0 * missing);
+    var result: SurfaceEnergy;
+    result.repeated = 1.0 + F0 * missing;
+    result.reflected = (F0 * table.x + table.y) * result.repeated;
+    result.entered = 1.0 - dielectric;
+    return result;
+}
+
 /// Samples the pre-filtered environment map for specular IBL.
 ///
 /// The pre-filtered map stores increasingly blurred environment reflections
@@ -365,66 +358,6 @@ fn sample_prefiltered(R: vec3<f32>, roughness: f32) -> vec3<f32> {
     let mip = roughness * MAX_PREFILTER_MIP;
     return textureSampleLevel(prefilter_map, ibl_sampler, R, mip).rgb;
 }
-
-/// Computes the specular IBL contribution using the split-sum approximation.
-///
-/// This implements the full specular IBL equation:
-///   specular = prefiltered_env * (F0 * brdf_lut.x + brdf_lut.y)
-///
-/// Where:
-/// - prefiltered_env is sampled from the pre-filtered environment map
-/// - brdf_lut.x is the scale factor for F0
-/// - brdf_lut.y is the bias factor
-///
-/// N: Surface normal
-/// V: View direction (from surface to camera)
-/// F0: Base reflectivity at normal incidence
-/// roughness: Material roughness (0 = smooth, 1 = rough)
-///
-/// Returns: Specular IBL contribution
-// fn compute_specular_ibl(N: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
-//     // Calculate reflection direction
-//     let R = reflect(-V, N);
-//
-//     // Sample pre-filtered environment at reflection direction and roughness-based mip
-//     let prefiltered = sample_prefiltered(R, roughness);
-//
-//     // Sample BRDF LUT for integration factors
-//     let NdotV = max(dot(N, V), 0.0);
-//     let env_brdf = sample_brdf_lut(NdotV, roughness);
-//
-//     // Apply split-sum approximation:
-//     // The BRDF LUT contains pre-integrated scale (x) and bias (y) for the Fresnel term
-//     // Final specular = prefiltered * (F0 * scale + bias)
-//     return prefiltered * (F0 * env_brdf.x + env_brdf.y);
-// }
-
-/// Computes the IBL specular contribution using the split-sum approximation.
-///
-/// This combines the BRDF LUT lookup with the Fresnel term and environment map.
-///
-/// F0: Base reflectivity at normal incidence
-/// NdotV: Cosine of angle between normal and view direction
-/// roughness: Material roughness
-/// brdf_scale_bias: Pre-sampled BRDF LUT values (scale, bias)
-/// prefiltered_color: Sampled prefiltered environment map color
-///
-/// Returns: Specular IBL contribution
-// fn compute_ibl_specular(
-//     F0: vec3<f32>,
-//     NdotV: f32,
-//     roughness: f32,
-//     brdf_scale_bias: vec2<f32>,
-//     prefiltered_color: vec3<f32>
-// ) -> vec3<f32> {
-//     // Use the roughness-aware Fresnel for IBL
-//     let F = fresnel_schlick_roughness(NdotV, F0, roughness);
-//
-//     // Apply the split-sum approximation:
-//     // specular = (F0 * scale + bias) * prefiltered_environment
-//     // However, we use F instead of F0 for better edge appearance
-//     return (F * brdf_scale_bias.x + brdf_scale_bias.y) * prefiltered_color;
-// }
 
 /// Point Light Attenuation
 /// Calculates light falloff based on distance
@@ -913,24 +846,9 @@ fn sample_procedural_sky(direction: vec3<f32>) -> vec3<f32> {
 /// F0: Base reflectivity
 /// roughness: Material roughness
 /// Returns: Specular IBL contribution
-fn sample_environment_specular(N: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, roughness: f32) -> vec3<f32> {
-    // Calculate reflection direction
+fn sample_environment_specular(N: vec3<f32>, V: vec3<f32>, roughness: f32) -> vec3<f32> {
     let R = compute_reflection_direction(V, N);
-
-    // Sample pre-filtered environment at reflection direction
-    // Higher roughness = higher mip level = more blur
-    let prefiltered = sample_prefiltered(R, roughness);
-
-    // Sample BRDF LUT for integration factors
-    let NdotV = max(dot(N, V), 0.0);
-    let env_brdf = sample_brdf_lut(NdotV, roughness);
-
-    // Use roughness-aware Fresnel for better edge appearance
-    let F = fresnel_schlick_roughness(NdotV, F0, roughness);
-
-    // Apply split-sum approximation:
-    // specular = prefiltered * (F * scale + bias)
-    return prefiltered * (F * env_brdf.x + env_brdf.y);
+    return sample_prefiltered(R, roughness) * energy.reflected;
 }
 
 /// Samples environment for diffuse IBL using the pre-convolved irradiance map.
@@ -946,20 +864,14 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
     // Sample pre-convolved irradiance map in normal direction
     let irradiance = sample_irradiance(N);
 
-    // Non-metallic surfaces have diffuse IBL
-    // Metals have no diffuse reflection (kD = 0 when metallic = 1)
-    let kD = (1.0 - metallic);
-
     // The map stores irradiance / PI (a cosine-weighted average), so the PI of
     // the Lambertian BRDF is already included.
-    return kD * albedo * irradiance;
+    return albedo * (1.0 - metallic) * energy.entered * irradiance;
 }
 
 // ============================================================================
 // Irradiance Map Sampling (for diffuse IBL)
 // ============================================================================
-// The following functions are for use with the irradiance map texture.
-// Uncomment when full IBL is enabled.
 
 /// Samples the pre-convolved irradiance map for diffuse IBL.
 ///
@@ -972,68 +884,6 @@ fn sample_environment_diffuse(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) ->
 fn sample_irradiance(N: vec3<f32>) -> vec3<f32> {
     return textureSample(irradiance_map, ibl_sampler, N).rgb;
 }
-
-/// Computes the diffuse IBL contribution using the irradiance map.
-///
-/// This function samples the pre-convolved irradiance map and applies
-/// the diffuse BRDF (Lambertian) with energy conservation.
-///
-/// N: Surface normal
-/// albedo: Surface albedo (base color)
-/// metallic: Metallic factor (metals have no diffuse reflection)
-/// Returns: Diffuse IBL contribution
-// fn compute_diffuse_ibl(N: vec3<f32>, albedo: vec3<f32>, metallic: f32) -> vec3<f32> {
-//     // Sample pre-convolved irradiance from the irradiance map
-//     let irradiance = sample_irradiance(N);
-//
-//     // Diffuse coefficient: non-metallic surfaces have diffuse reflection
-//     // Metals have no diffuse IBL (kD = 0 when metallic = 1)
-//     let kD = (1.0 - metallic);
-//
-//     // Apply Lambertian diffuse BRDF: albedo / PI
-//     // Note: The PI factor is sometimes baked into the irradiance map or
-//     // handled differently depending on convention. Here we apply it
-//     // explicitly for correctness.
-//     return kD * albedo * irradiance / PI;
-// }
-
-/// Computes the full diffuse IBL with Fresnel consideration.
-///
-/// This version accounts for the Fresnel effect at grazing angles,
-/// where more light is reflected specularly and less is available
-/// for diffuse. Use this for more physically accurate results.
-///
-/// N: Surface normal
-/// V: View direction (from surface to camera)
-/// albedo: Surface albedo (base color)
-/// metallic: Metallic factor
-/// F0: Base reflectivity at normal incidence
-/// roughness: Surface roughness
-/// Returns: Diffuse IBL contribution with Fresnel consideration
-// fn compute_diffuse_ibl_fresnel(
-//     N: vec3<f32>,
-//     V: vec3<f32>,
-//     albedo: vec3<f32>,
-//     metallic: f32,
-//     F0: vec3<f32>,
-//     roughness: f32
-// ) -> vec3<f32> {
-//     // Sample pre-convolved irradiance
-//     let irradiance = sample_irradiance(N);
-//
-//     // Calculate Fresnel term at the surface normal direction
-//     // This tells us how much light is reflected vs refracted
-//     let NdotV = max(dot(N, V), 0.0);
-//     let F = fresnel_schlick_roughness(NdotV, F0, roughness);
-//
-//     // kS is specular reflection ratio (Fresnel)
-//     // kD is diffuse ratio (energy conservation: what's not reflected)
-//     let kS = F;
-//     let kD = (vec3<f32>(1.0) - kS) * (1.0 - metallic);
-//
-//     // Lambertian diffuse with irradiance
-//     return kD * albedo * irradiance / PI;
-// }
 
 // ============================================================================
 // Fog Calculation Functions
@@ -1163,7 +1013,7 @@ fn calculate_brdf(
 
     // Key dot products
     let NdotL = max(dot(N, L), 0.0);
-    let NdotV = max(dot(N, V), 0.0);
+    let NdotV = max(dot(N, V), 1e-4);
     let HdotV = max(dot(H, V), 0.0);
 
     // Skip if light is behind surface
@@ -1171,25 +1021,13 @@ fn calculate_brdf(
         return vec3<f32>(0.0);
     }
 
-    // Cook-Torrance BRDF components
+    // Light that the facets reflect once, and what comes back after more times.
     let D = distribution_ggx(N, H, roughness);
-    let G = geometry_smith(N, V, L, roughness);
     let F = fresnel_schlick(HdotV, F0);
+    let specular = D * visibility_smith(NdotV, NdotL, roughness) * F * energy.repeated;
 
-    // Specular component (Cook-Torrance)
-    let numerator = D * G * F;
-    let denominator = 4.0 * NdotV * NdotL + 0.0001;
-    let specular = numerator / denominator;
-
-    // Diffuse component
-    // kS is the specular reflection ratio (from Fresnel)
-    let kS = F;
-    // kD is the diffuse ratio (energy conservation)
-    // Metallic surfaces have no diffuse reflection
-    var kD = (vec3<f32>(1.0) - kS) * (1.0 - metallic);
-
-    // Lambertian diffuse
-    let diffuse = kD * albedo / PI;
+    // What is not reflected enters the surface. Metals swallow it.
+    let diffuse = albedo * (1.0 - metallic) * energy.entered / PI;
 
     // Combine and scale by light
     return (diffuse + specular) * radiance * NdotL;
@@ -1450,8 +1288,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Calculate F0 (base reflectivity)
     // Dielectrics have F0 of ~0.04, metals use albedo as F0
-    let dielectric_F0 = vec3<f32>(0.04);
-    let F0 = mix(dielectric_F0, albedo, metallic);
+    let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
+
+    energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
 
     // Calculate view-space depth for cascade selection
     let view_depth = calculate_view_depth(in.world_position);
@@ -1496,7 +1335,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // IBL (Image-Based Lighting) contribution
     // Specular IBL: environment reflections on metallic surfaces
-    let ibl_specular = sample_environment_specular(N, V, F0, roughness) * occlusion;
+    let ibl_specular = sample_environment_specular(N, V, roughness) * occlusion;
     // Diffuse IBL: ambient lighting from environment
     let ibl_diffuse = sample_environment_diffuse(N, albedo, metallic) * occlusion;
 
