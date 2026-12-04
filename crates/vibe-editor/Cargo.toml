@@ -14,11 +14,6 @@ path = "src/lib.rs"
 name = "vibe-editor"
 path = "src/main.rs"
 
-# The editor on egui (ADR-0002). It replaces `vibe-editor` when the last panel is ported.
-[[bin]]
-name = "vibe-editor-egui"
-path = "src/bin/vibe-editor-egui.rs"
-
 # Opens a real window, so it needs the main thread: it has its own `main`.
 [[test]]
 name = "window"
@@ -63,7 +58,7 @@ rfd = "0.17"
 # Open URLs in browser
 open = "5"
 
-# Interface of the egui editor (ADR-0002)
+# Interface (ADR-0002)
 egui = { version = "0.38", features = ["default_fonts"] }
 egui-wgpu = "0.38"
 egui-winit = "0.38"
@@ -73,9 +68,7 @@ egui_tiles = "0.19"
 vibe-assets = { path = "../vibe-assets" }
 vibe-core = { path = "../vibe-core" }
 vibe-renderer = { path = "../vibe-renderer" }
-vibe-input = { path = "../vibe-input" }
 vibe-scene = { path = "../vibe-scene" }
-vibe-ui = { path = "../vibe-ui" }
 
 [dev-dependencies]
 tempfile = "3"

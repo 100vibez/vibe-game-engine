@@ -29,4 +29,4 @@ Rule 3 of ADR-0002: at least one automated test opens a real window. The upgrade
 
 ## Notes
 
-CI has no display, so the test is ignored there today; running it in CI under a virtual display is part of issue #75. Until then it runs on the developer's machine with `cargo test -p vibe-editor --test window`.
+CI runs the test on a virtual display (`xvfb-run`, issue #75). On a developer's machine it runs with `cargo test -p vibe-editor --test window`.

@@ -10,7 +10,6 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 use tempfile::TempDir;
-use vibe_editor::layout::LayoutPreset;
 use vibe_editor::preferences::EditorPreferences;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell};
@@ -187,23 +186,23 @@ fn req_editor_037_reset_layout_saves_the_default() {
 }
 
 #[test]
-fn req_editor_037_preferences_keep_both_layouts() {
+fn req_editor_037_a_preferences_file_of_the_old_interface_still_loads() {
     let dir = TempDir::new().expect("temp dir");
     let path = dir.path().join("preferences.json");
     let mut preferences = EditorPreferences::default();
-    preferences.set_dock_layout(LayoutPreset::WideViewport.create_layout());
+    preferences.window_width = WINDOW_WIDTH;
     preferences.pane_layout = Some(moved_layout());
-    preferences.save_to(&path).expect("save preferences");
+    let mut file = serde_json::to_value(&preferences).expect("preferences as JSON");
+    // Fields that only the old interface wrote; they are no longer read.
+    file["theme"] = json!("light");
+    file["window_maximized"] = json!(true);
+    file["layout_preset"] = json!("WideViewport");
+    file["dock_layout"] = json!({ "root": { "Leaf": { "panels": ["hierarchy"] } } });
+    std::fs::write(&path, file.to_string()).expect("write preferences");
 
-    // What the old interface does: load the file, change something, save it again.
-    let mut loaded = EditorPreferences::load_from(&path);
-    loaded.window_width = WINDOW_WIDTH;
-    loaded.save_to(&path).expect("save preferences");
-
-    let reloaded = EditorPreferences::load_from(&path);
-    assert_eq!(reloaded.window_width, WINDOW_WIDTH);
-    assert!(reloaded.dock_layout.is_some());
-    assert_eq!(reloaded.pane_layout, Some(moved_layout()));
+    let loaded = EditorPreferences::load_from(&path);
+    assert_eq!(loaded.window_width, WINDOW_WIDTH);
+    assert_eq!(loaded.pane_layout, Some(moved_layout()));
 }
 
 /// Unusable variants of [`moved_layout`], each with what is wrong with it.

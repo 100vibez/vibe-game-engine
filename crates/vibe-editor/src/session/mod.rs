@@ -4,8 +4,8 @@
 //! and undo history, the viewport camera, the play state, the loaded project and the
 //! preferences. Every user action that changes that state is a method here.
 //!
-//! The window layer ([`crate::app`]) calls these methods and then refreshes its widgets. It
-//! reads [`EditorSession::take_notices`] to show messages in the console.
+//! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
+//! It reads [`EditorSession::take_notices`] to show messages in the console.
 
 mod entities;
 mod play;

@@ -17,7 +17,7 @@ This page describes what the code does today.
 | `vibe-ui` | Widgets, layout and text drawing | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
 | `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `HeadlessRenderer` and the prelude | All of the above |
-| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-input`, `vibe-renderer`, `vibe-scene`, `vibe-ui` |
+| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene` |
 
 `vibe-core` is not independent of the platform: it depends on `winit` and on `vibe-input`, and its frame loop feeds window events into the input resources.
 

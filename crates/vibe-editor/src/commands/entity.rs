@@ -2,8 +2,6 @@
 //!
 //! Commands for creating, deleting, and renaming entities.
 
-#![allow(dead_code)]
-
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
 
@@ -18,8 +16,6 @@ pub struct CreateEntityCommand {
     description: String,
     /// The name for the new entity.
     entity_name: String,
-    /// The parent entity ID, if any.
-    parent_id: Option<Uuid>,
     /// The created entity data (stored after execution for undo).
     created_entity: Option<EntityData>,
 }
@@ -30,24 +26,8 @@ impl CreateEntityCommand {
         Self {
             description: format!("Create entity '{name}'"),
             entity_name: name,
-            parent_id: None,
             created_entity: None,
         }
-    }
-
-    /// Creates a new command to create a child entity.
-    pub fn with_parent(name: String, parent_id: Uuid) -> Self {
-        Self {
-            description: format!("Create child entity '{name}'"),
-            entity_name: name,
-            parent_id: Some(parent_id),
-            created_entity: None,
-        }
-    }
-
-    /// Returns the ID of the created entity, if it has been created.
-    pub fn created_entity_id(&self) -> Option<Uuid> {
-        self.created_entity.as_ref().map(|e| e.id)
     }
 }
 
@@ -57,11 +37,7 @@ impl Command for CreateEntityCommand {
     }
 
     fn execute(&mut self, scene: &mut SceneDocument) -> bool {
-        let entity = if let Some(parent_id) = self.parent_id {
-            EntityData::new(&self.entity_name).with_parent(parent_id)
-        } else {
-            EntityData::new(&self.entity_name)
-        };
+        let entity = EntityData::new(&self.entity_name);
 
         let created = entity.clone();
         scene.add_entity(entity);
@@ -259,7 +235,7 @@ mod tests {
         assert!(cmd.execute(&mut scene));
         assert_eq!(scene.entity_count(), 1);
 
-        let entity_id = cmd.created_entity_id().expect("should have entity id");
+        let entity_id = cmd.entity_id().expect("should have entity id");
         let entity = scene.get_entity(entity_id).expect("should find entity");
         assert_eq!(entity.name, "Player");
     }
@@ -282,7 +258,7 @@ mod tests {
         let mut cmd = CreateEntityCommand::new("Player".to_string());
 
         cmd.execute(&mut scene);
-        let _entity_id = cmd.created_entity_id().unwrap();
+        let _entity_id = cmd.entity_id().unwrap();
         cmd.undo(&mut scene);
         assert_eq!(scene.entity_count(), 0);
 
@@ -292,32 +268,13 @@ mod tests {
     }
 
     #[test]
-    fn test_create_entity_with_parent() {
-        let mut scene = SceneDocument::new("Test");
-
-        // Create parent first
-        let mut parent_cmd = CreateEntityCommand::new("Parent".to_string());
-        parent_cmd.execute(&mut scene);
-        let parent_id = parent_cmd.created_entity_id().unwrap();
-
-        // Create child with parent
-        let mut child_cmd = CreateEntityCommand::with_parent("Child".to_string(), parent_id);
-        child_cmd.execute(&mut scene);
-
-        assert_eq!(scene.entity_count(), 2);
-        let child_id = child_cmd.created_entity_id().unwrap();
-        let child = scene.get_entity(child_id).unwrap();
-        assert_eq!(child.parent, Some(parent_id));
-    }
-
-    #[test]
     fn test_delete_entity_command() {
         let mut scene = SceneDocument::new("Test");
 
         // Create an entity first
         let mut create_cmd = CreateEntityCommand::new("Target".to_string());
         create_cmd.execute(&mut scene);
-        let entity_id = create_cmd.created_entity_id().unwrap();
+        let entity_id = create_cmd.entity_id().unwrap();
 
         // Delete it
         let mut delete_cmd = DeleteEntityCommand::new(entity_id, "Target");
@@ -331,7 +288,7 @@ mod tests {
 
         let mut create_cmd = CreateEntityCommand::new("Target".to_string());
         create_cmd.execute(&mut scene);
-        let entity_id = create_cmd.created_entity_id().unwrap();
+        let entity_id = create_cmd.entity_id().unwrap();
 
         let mut delete_cmd = DeleteEntityCommand::new(entity_id, "Target");
         delete_cmd.execute(&mut scene);
@@ -362,7 +319,7 @@ mod tests {
 
         let mut create_cmd = CreateEntityCommand::new("OldName".to_string());
         create_cmd.execute(&mut scene);
-        let entity_id = create_cmd.created_entity_id().unwrap();
+        let entity_id = create_cmd.entity_id().unwrap();
 
         let mut rename_cmd =
             RenameEntityCommand::new(entity_id, "OldName".to_string(), "NewName".to_string());
@@ -378,7 +335,7 @@ mod tests {
 
         let mut create_cmd = CreateEntityCommand::new("OldName".to_string());
         create_cmd.execute(&mut scene);
-        let entity_id = create_cmd.created_entity_id().unwrap();
+        let entity_id = create_cmd.entity_id().unwrap();
 
         let mut rename_cmd =
             RenameEntityCommand::new(entity_id, "OldName".to_string(), "NewName".to_string());

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-When the saved pane layout cannot be used, the egui editor SHALL start with the default layout and SHALL keep the other preferences.
+When the saved pane layout cannot be used, the editor SHALL start with the default layout and SHALL keep the other preferences.
 
 ## Rationale
 

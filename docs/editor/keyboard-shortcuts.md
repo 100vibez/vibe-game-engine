@@ -2,9 +2,9 @@
 
 This page lists every shortcut the editor responds to. The shortcuts are fixed and cannot be changed.
 
-On macOS use Cmd where the tables say Ctrl. Shortcuts are matched by key position, so on a non-QWERTY keyboard they are where the letters are on a QWERTY keyboard.
+On macOS use Cmd where the tables say Ctrl.
 
-No shortcut works while a dialog is open.
+A shortcut does nothing while its menu item is disabled, and no shortcut works while a dialog is open.
 
 ## Anywhere
 
@@ -14,12 +14,17 @@ No shortcut works while a dialog is open.
 | Ctrl+O | Open a scene file |
 | Ctrl+S | Save the active scene |
 | Ctrl+Shift+S | Save the active scene under a new name |
+| Ctrl+W | Close the active scene |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+C | Copy the selected entities |
 | Ctrl+V | Paste |
+| Ctrl+D | Duplicate the selected entities |
+| Ctrl+A | Select every entity of the active scene |
 | Delete or Backspace | Delete the selected entities |
 | `` ` `` (backquote) | Show or hide the Console |
+
+While you type in a text field, only the first five (the scene shortcuts) work. The other keys go to the text field.
 
 ## With the pointer over the viewport
 
@@ -29,64 +34,42 @@ No shortcut works while a dialog is open.
 | W | Move tool |
 | E | Rotate tool |
 | R | Scale tool |
-| F | Move the camera's focus point to the first selected entity, or to the origin |
+| F | Bring the selected entities into view |
 | Home | Reset the camera |
 
-These keys do nothing when the pointer is over another panel.
+These keys do nothing when the pointer is over another pane, or while you type in a text field.
 
 ## Mouse
 
 | Input | Where | Action |
 |---|---|---|
 | Left click | Viewport | Select an entity, or clear the selection |
+| Ctrl + click | Viewport, Hierarchy | Add to or remove from the selection |
 | Left drag on a gizmo handle | Viewport | Move, rotate or scale |
 | Alt + left drag | Viewport | Orbit the camera |
 | Alt + middle drag | Viewport | Pan the camera |
 | Alt + right drag | Viewport | Zoom the camera |
 | Scroll wheel | Viewport | Zoom the camera |
-| Right click | Viewport, Hierarchy | Context menu |
-| Ctrl + click | Hierarchy | Add to or remove from the selection |
 | Shift + click | Hierarchy | Select a range |
-| Double click | Assets | Open a scene file |
+| Double click | Hierarchy | Rename the entity |
+| Drag a row | Hierarchy | Give the entity another parent |
+| Right click | Hierarchy, Assets | Context menu |
+| Double click | Assets | Open a scene file or a folder |
 | Drag | Assets to viewport | Open a scene, or add a model as an entity |
 
 ## In dialogs and text fields
 
 | Where | Key | Action |
 |---|---|---|
-| Open Project | Up, Down, Home, End | Move through the list |
-| Open Project | Enter | Open the selected project |
-| Open Project | Escape | Cancel |
-| Create New Project | Tab | Switch between the name and the location |
-| Create New Project | Enter | Create the project |
-| Create New Project | Escape | Cancel |
-| Asset search box | Enter | Leave the box and keep the search |
-| Asset search box | Escape | Leave the box and clear the search |
-
-## Shortcuts shown in menus that do not work
-
-The menus show a shortcut next to some items. These ones are wrong:
-
-| Menu item | Shortcut shown | What the keys do |
-|---|---|---|
-| File > New Project... | Ctrl+Shift+N | New scene |
-| File > Open Project... | Ctrl+Shift+O | Open a scene file |
-| File > Save Project | Ctrl+Shift+P | Nothing |
-| Edit > Duplicate | Ctrl+D | Nothing |
-| Edit > Select All | Ctrl+A | Nothing |
-
-Use the menu items instead.
-
-## Keys that have no action
-
-| Key | Not available |
-|---|---|
-| N, T | There is no key for creating an entity or loading a test scene |
-| Space, P | Play, Pause and Stop are toolbar buttons only |
-| Tab, Shift+Tab, Enter, Escape | The Inspector has no editable fields to move between |
-| Escape | A gizmo drag cannot be cancelled. Release the button and undo |
+| Project browser | Escape | Cancel |
+| New Project | Enter | Create the project |
+| New Project | Escape | Cancel |
+| The question about unsaved changes | Escape | Cancel |
+| A name or a value being typed | Enter | Apply it |
+| A name or a value being typed | Escape | Leave it as it was |
 
 ## Known limitations
 
-- **Shortcuts are not turned off while you type.** In the asset search box, Backspace removes a character and also deletes the selected entities, and `` ` `` also toggles the Console. Clear the selection before you type there, or use Ctrl+Z afterwards.
-- Ctrl+N asks about unsaved changes in the active scene first, although the new scene opens in its own tab and the active scene stays open.
+- There is no key for Play, Pause and Stop. They are buttons of the viewport's toolbar.
+- A gizmo drag cannot be cancelled with Escape. Release the button and undo.
+- With nothing selected, F does nothing.

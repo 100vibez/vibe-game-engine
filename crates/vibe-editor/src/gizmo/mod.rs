@@ -8,15 +8,11 @@
 //! Gizmos maintain constant screen size regardless of camera distance and provide
 //! visual feedback when axes are hovered.
 
-#![allow(dead_code)]
-
 mod drag_state;
 mod picking;
-mod renderer;
 
 pub use drag_state::GizmoDragState;
 pub(crate) use picking::pick_axis;
-pub use renderer::GizmoRenderer;
 
 use glam::Vec3;
 

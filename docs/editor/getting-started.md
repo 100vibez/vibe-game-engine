@@ -24,20 +24,22 @@ RUST_LOG=debug cargo run -p vibe-editor
 
 ## First launch
 
-The editor opens a window (1280 × 720 the first time) and shows the **Open Project** dialog.
+The editor opens a window (1280 × 720 the first time) with one new, empty scene, and shows the **project browser**.
 
-| Button | Result |
+| Control | Result |
 |---|---|
-| A project in the list | Double-click it, or select it and press Enter, to open it |
+| A project in the list | Click it and press **Open**, or double-click it |
 | **Open Other...** | Choose a folder that contains a `vibe.project.toml` file |
-| **New Project** | Opens the Create New Project dialog |
-| **Cancel** | Closes the dialog. The editor runs without a project |
+| **New Project...** | Shows the New Project dialog |
+| **Cancel** or Escape | Closes the browser. The editor runs without a project |
 
-The list holds projects that were opened before. Projects whose `vibe.project.toml` no longer exists are removed from it at startup.
+The list holds the projects that were opened before, each with its folder and when it was last opened. Projects whose folder no longer exists are removed from it at startup.
+
+When a project cannot be opened, the browser stays open and says why.
 
 ## Creating a project
 
-In the **Create New Project** dialog, type a name and a location and press **Create** or Enter. Tab moves between the two fields. The name must not be empty.
+In the **New Project** dialog, type a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
 
 The editor creates a folder named after the project inside the location:
 
@@ -49,24 +51,24 @@ The editor creates a folder named after the project inside the location:
 └── Config/
 ```
 
-It also creates folders for generated data, such as `.vibe/`. Then it opens a new, empty, untitled scene.
+It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
 
-If the folder already contains a `vibe.project.toml`, nothing is created and the Console shows an error.
+The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
 
 ## A first scene
 
-1. Choose **Edit > Create > Empty Entity**. A grey cube appears at the origin and a row appears in the Hierarchy.
+1. Choose **Entity > Create Empty**. A grey cube appears at the origin and a row appears in the Hierarchy.
 2. Click the cube in the viewport, or its row in the Hierarchy, to select it.
-3. Drag the red, green or blue arrow to move it. With the pointer over the viewport, press E for the rotate tool and R for the scale tool.
-4. Press Ctrl+S (Cmd+S on macOS). The first save opens a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.scene.json`.
+3. Drag the red, green or blue arrow to move it. With the pointer over the viewport, press E for the Rotate tool and R for the Scale tool.
+4. Press Ctrl+S (Cmd+S on macOS). The first save shows a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.scene.json`.
 
 To move the camera, hold Alt and drag in the viewport with the left button (orbit), the middle button (pan) or the right button (zoom). The scroll wheel also zooms.
 
 ## Working without a project
 
-If you cancel the Open Project dialog, scenes can still be created, opened and saved anywhere on disk. The Assets panel shows "No project loaded", and nothing can be dropped into the viewport.
+If you cancel the project browser, scenes can still be created, opened and saved anywhere on disk. The Assets pane says "No project is open".
 
-To open a project later, use **File > Open Project...**.
+To open a project later, use **File > Open Project...**. Opening or creating a project closes the open scenes; the editor [asks first](scene-management.md#unsaved-changes) about scenes with unsaved changes.
 
 ## Settings
 
@@ -78,20 +80,21 @@ The editor stores its preferences in a JSON file:
 | macOS | `~/Library/Application Support/vibe-editor/preferences.json` |
 | Windows | `%APPDATA%\vibe-editor\preferences.json` |
 
-The window size, the panel layout, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
+The window size, the arrangement of the panes, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
 
-There is no preferences dialog. Two settings can only be changed by editing the file while the editor is closed:
+There is no preferences dialog. One setting can only be changed by editing the file while the editor is closed:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `project.auto_load_last_project` | `false` | Open the last project at startup instead of showing the dialog |
-| `auto_save`, `auto_save_interval_secs` | `false`, `300` | See [autosave](scene-management.md#autosave) |
+| `project.auto_load_last_project` | `false` | Open the last project at startup instead of showing the project browser |
+
+A saved arrangement of panes that cannot be used, for example one from another version of the editor, gives the default arrangement. The other preferences are kept.
 
 ## Known limitations
 
-- The `theme`, `viewport_grid_visible` and `viewport_gizmo_size` settings in the preferences file have no effect.
 - The window position and maximised state are not restored.
-- Opening another project does not close the scenes that are open, and does not ask about unsaved changes.
+- The arrangement of the panes is saved when the window closes, so a crash loses the changes made since the start. Which panes are hidden is not saved.
+- The `auto_save` and `auto_save_interval_secs` settings have no effect: the editor does not autosave.
 
 ## Next steps
 

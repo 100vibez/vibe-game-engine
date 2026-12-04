@@ -36,9 +36,9 @@ Only `bevy_ecs` is used from Bevy. The app loop, the renderer and everything els
 | `vibe-scene` | Scene documents, the entity builder, spawning | `vibe-core`, `vibe-renderer` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, asset packs | |
 | `vibe-audio` | Placeholder; no audio is implemented | |
-| `vibe-ui` | Retained-mode UI framework used by the editor | |
+| `vibe-ui` | Retained-mode UI framework; the debug overlay uses its text drawing | |
 | `vibe-engine` | The crate games depend on: `Game`, the prelude, the link between ECS and renderer | all of the above |
-| `vibe-editor` | Scene editor (binary) | `vibe-core`, `vibe-renderer`, `vibe-input`, `vibe-scene`, `vibe-assets`, `vibe-ui` |
+| `vibe-editor` | Scene editor (binary), built on egui | `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-assets` |
 
 See the [architecture overview](../architecture/overview.md) for how they work together.
 

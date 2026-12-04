@@ -22,7 +22,7 @@ Games depend on `vibe-engine`, which re-exports the others.
 | `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
 | `vibe-audio` | A placeholder; no audio is implemented | `vibe_engine::audio` |
-| `vibe-ui` | The UI framework used by the editor | not re-exported |
+| `vibe-ui` | A UI framework; the debug overlay uses its text drawing | not re-exported |
 | `vibe-editor` | The scene editor, a binary | not re-exported |
 
 ## The prelude

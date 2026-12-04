@@ -34,4 +34,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_edi
 
 ## Notes
 
-The rule is the session operation `EditorSession::switch_project`; the old interface keeps `open_project`, which leaves the open scenes open. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists are removed from the list when the editor starts, as in the old interface.
+The rule is the session operation `EditorSession::switch_project`; `open_project`, which leaves the open scenes open, was the operation of the old interface. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists are removed from the list when the editor starts.

@@ -51,11 +51,11 @@ Not implemented.
 
 A native application for arranging the entities of a scene: a viewport, a hierarchy, an inspector, an asset browser, move, rotate and scale tools, undo and redo, and several scenes open in tabs.
 
-It is at an early stage. The viewport does not use the engine's renderer, the Play button runs nothing, and components cannot be edited. See the [Editor Overview](../editor/overview.md).
+It is at an early stage. The viewport does not use the engine's renderer, the Play button runs nothing, and components cannot be added or removed. See the [Editor Overview](../editor/overview.md).
 
 ## UI framework
 
-`vibe-ui` is a retained-mode widget toolkit with flexbox and grid layout, written for the editor: containers, panels, buttons, text boxes, trees, property grids, menus, tabs and split panels. It is not connected to the engine, so a game has no UI yet. See [UI Framework](../systems/ui.md).
+`vibe-ui` is a retained-mode widget toolkit with flexbox and grid layout, written for the editor: containers, panels, buttons, text boxes, trees, property grids, menus, tabs and split panels. The editor now uses egui instead. The toolkit is not connected to the engine, apart from the text of the debug overlay, so a game has no UI yet. See [UI Framework](../systems/ui.md).
 
 ## Platforms
 

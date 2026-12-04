@@ -11,9 +11,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use vibe_ui::widgets::dock_container::DockLayout;
-
-use crate::layout::LayoutPreset;
 
 /// Maximum number of recent files to track.
 const MAX_RECENT_FILES: usize = 10;
@@ -182,19 +179,6 @@ impl Default for RecentFilesManager {
     }
 }
 
-/// Theme preference for the editor UI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum ThemePreference {
-    /// Dark theme (default).
-    #[default]
-    Dark,
-    /// Light theme.
-    Light,
-    /// Follow system theme setting.
-    System,
-}
-
 /// Project-related preferences.
 ///
 /// These preferences control how the editor handles project loading and tracking.
@@ -229,18 +213,6 @@ pub struct EditorPreferences {
     /// Window height in logical pixels.
     pub window_height: u32,
 
-    /// Window X position (if known).
-    pub window_x: Option<i32>,
-
-    /// Window Y position (if known).
-    pub window_y: Option<i32>,
-
-    /// Whether the window was maximized.
-    pub window_maximized: bool,
-
-    /// UI theme preference.
-    pub theme: ThemePreference,
-
     /// Recently opened files manager.
     #[serde(default)]
     pub recent_files: RecentFilesManager,
@@ -249,34 +221,20 @@ pub struct EditorPreferences {
     #[serde(default)]
     pub last_project_path: Option<PathBuf>,
 
-    /// Whether to show the viewport grid.
-    pub viewport_grid_visible: bool,
-
-    /// Size of transform gizmos in the viewport.
-    pub viewport_gizmo_size: f32,
-
     /// Whether to enable auto-save.
     pub auto_save: bool,
 
     /// Auto-save interval in seconds.
     pub auto_save_interval_secs: u32,
 
-    /// Current dock layout (persisted).
-    #[serde(default)]
-    pub dock_layout: Option<DockLayout>,
-
-    /// Current layout preset name (if using a preset).
-    #[serde(default)]
-    pub layout_preset: Option<LayoutPreset>,
-
     /// Project-related preferences.
     #[serde(default)]
     pub project: ProjectPreferences,
 
-    /// The arrangement of the panes of the egui editor, in the form its shell
+    /// The arrangement of the panes of the editor, in the form its shell
     /// ([`crate::shell`]) writes and reads. Kept as plain JSON so that a value the shell
     /// cannot use gives the default arrangement instead of making the whole file unreadable.
-    /// `None` until the egui editor first exits.
+    /// `None` until the editor first exits.
     #[serde(default)]
     pub pane_layout: Option<serde_json::Value>,
 }
@@ -286,46 +244,12 @@ impl Default for EditorPreferences {
         Self {
             window_width: 1280,
             window_height: 720,
-            window_x: None,
-            window_y: None,
-            window_maximized: false,
-            theme: ThemePreference::Dark,
             recent_files: RecentFilesManager::new(),
             last_project_path: None,
-            viewport_grid_visible: true,
-            viewport_gizmo_size: 1.0,
             auto_save: false,
             auto_save_interval_secs: 300, // 5 minutes
-            dock_layout: None,
-            layout_preset: Some(LayoutPreset::Standard),
             project: ProjectPreferences::default(),
             pane_layout: None,
-        }
-    }
-}
-
-impl EditorPreferences {
-    /// Sets the dock layout and clears the preset (custom layout).
-    pub fn set_dock_layout(&mut self, layout: DockLayout) {
-        self.dock_layout = Some(layout);
-        self.layout_preset = None;
-    }
-
-    /// Sets the layout preset and clears the custom layout.
-    pub fn set_layout_preset(&mut self, preset: LayoutPreset) {
-        self.layout_preset = Some(preset);
-        self.dock_layout = None;
-    }
-
-    /// Returns the dock layout to use, either custom or from preset.
-    #[must_use]
-    pub fn get_dock_layout(&self) -> DockLayout {
-        if let Some(layout) = &self.dock_layout {
-            layout.clone()
-        } else {
-            self.layout_preset
-                .unwrap_or(LayoutPreset::Standard)
-                .create_layout()
         }
     }
 }
@@ -517,12 +441,6 @@ impl EditorPreferences {
         &mut self.recent_files
     }
 
-    /// Updates window position from winit position.
-    pub fn update_window_position(&mut self, x: i32, y: i32) {
-        self.window_x = Some(x);
-        self.window_y = Some(y);
-    }
-
     /// Updates window size from winit size.
     pub fn update_window_size(&mut self, width: u32, height: u32) {
         self.window_width = width;
@@ -542,14 +460,8 @@ mod tests {
 
         assert_eq!(prefs.window_width, 1280);
         assert_eq!(prefs.window_height, 720);
-        assert_eq!(prefs.window_x, None);
-        assert_eq!(prefs.window_y, None);
-        assert!(!prefs.window_maximized);
-        assert_eq!(prefs.theme, ThemePreference::Dark);
         assert!(prefs.recent_files.is_empty());
         assert_eq!(prefs.last_project_path, None);
-        assert!(prefs.viewport_grid_visible);
-        assert!((prefs.viewport_gizmo_size - 1.0).abs() < f32::EPSILON);
         assert!(!prefs.auto_save);
         assert_eq!(prefs.auto_save_interval_secs, 300);
     }
@@ -562,11 +474,6 @@ mod tests {
         let mut prefs = EditorPreferences::default();
         prefs.window_width = 1920;
         prefs.window_height = 1080;
-        prefs.window_x = Some(100);
-        prefs.window_y = Some(200);
-        prefs.window_maximized = true;
-        prefs.theme = ThemePreference::Light;
-        prefs.viewport_grid_visible = false;
         prefs.auto_save = true;
         prefs.auto_save_interval_secs = 60;
 
@@ -578,11 +485,6 @@ mod tests {
 
         assert_eq!(loaded.window_width, 1920);
         assert_eq!(loaded.window_height, 1080);
-        assert_eq!(loaded.window_x, Some(100));
-        assert_eq!(loaded.window_y, Some(200));
-        assert!(loaded.window_maximized);
-        assert_eq!(loaded.theme, ThemePreference::Light);
-        assert!(!loaded.viewport_grid_visible);
         assert!(loaded.auto_save);
         assert_eq!(loaded.auto_save_interval_secs, 60);
     }
@@ -731,16 +633,6 @@ mod tests {
     }
 
     #[test]
-    fn test_update_window_position() {
-        let mut prefs = EditorPreferences::default();
-
-        prefs.update_window_position(150, 250);
-
-        assert_eq!(prefs.window_x, Some(150));
-        assert_eq!(prefs.window_y, Some(250));
-    }
-
-    #[test]
     fn test_update_window_size() {
         let mut prefs = EditorPreferences::default();
 
@@ -748,25 +640,6 @@ mod tests {
 
         assert_eq!(prefs.window_width, 1600);
         assert_eq!(prefs.window_height, 900);
-    }
-
-    #[test]
-    fn test_theme_serialization() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("theme_test.json");
-
-        for theme in [
-            ThemePreference::Dark,
-            ThemePreference::Light,
-            ThemePreference::System,
-        ] {
-            let mut prefs = EditorPreferences::default();
-            prefs.theme = theme;
-            prefs.save_to(&path).unwrap();
-
-            let loaded = EditorPreferences::load_from(&path);
-            assert_eq!(loaded.theme, theme);
-        }
     }
 
     #[test]
