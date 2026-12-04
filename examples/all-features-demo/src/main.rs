@@ -60,6 +60,7 @@ fn main() {
         shadows: true,
         contact_shadows: true,
         ssao: true,
+        indirect_light: true,
         ssr: true,
         bloom: true,
         taa: true,
