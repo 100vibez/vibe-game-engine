@@ -80,7 +80,7 @@ The runtime reads the same JSON format, but it does not understand what the edit
 | The editor writes | The runtime expects | Result in a game |
 |---|---|---|
 | No components, for Create > Cube, Sphere and Plane | A `Mesh` component | Nothing is drawn |
-| `"Mesh": {"path": "..."}` for a dropped model | `"Mesh": {"source": ...}` | The component is rejected with a warning |
+| `"Mesh": {"path": "..."}` for a dropped model | `"Mesh": {"source": ...}` | A cube is drawn in place of the model, with no message |
 | `"Material": {"color": [...]}` for a dropped model | `base_color` and the other [material](../rendering/materials.md) fields | The colour is ignored |
 
 Components that are already in a scene file are kept when the editor saves it, and their values can be changed in the Inspector. A scene built in code or by hand can therefore be opened, rearranged and saved.
