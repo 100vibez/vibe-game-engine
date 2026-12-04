@@ -5,7 +5,7 @@
 | ID | REQ-RND-017 |
 | Area | Rendering |
 | Priority | High |
-| Status | Verified |
+| Status | Accepted |
 | Source | Measurements in issue #100 |
 | Crates | `vibe-renderer` |
 
@@ -32,7 +32,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/ambient_occlusion
 
 | Criterion | Test |
 |---|---|
-| 1 | Measured on an Apple M5 on 2026-12-03: 0.96 ms, including about 0.2 ms for measuring the pass on its own. With the new method of 2026-12-04, the same measurement gives 1.4 ms, so the limit is **not kept** there |
+| 1 | Measured on an Apple M5 on 2026-12-03: 0.96 ms, including about 0.2 ms for measuring the pass on its own. With the new method of 2026-12-04, the same measurement gives 1.4 ms, so the limit is **not kept**, and the requirement is not verified any more |
 | 2 | `ssao_darkens_corners_but_not_open_floor` in `render_features/post_processing.rs` |
 | 3 | `occlusion_does_not_spread_over_edges` and `a_surface_keeps_its_occlusion_next_to_an_object_in_front_of_it` |
 | 4 | `occlusion_has_no_visible_pattern` |

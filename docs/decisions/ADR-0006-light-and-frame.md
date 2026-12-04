@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted on 2026-12-04, with the conditions in "What has to follow" |
 | Date | 2026-12-04 |
 | Serves | REQ-RND-012 and REQ-RND-017 to REQ-RND-024 |
 
@@ -12,7 +12,7 @@ The [comparison with a path tracer](https://github.com/100vibez/vibe-game-engine
 
 This record holds six choices. The first five were made to repair that, and the last one shows the new range of light. They are in one record because they depend on each other.
 
-**The rule of ADR-0005 was not followed in full.** It asks for a study with at least two candidates before the code. Only ambient occlusion has one. For the six choices here, the code was written first and then compared with the path tracer and with the state before. The section "What was not compared" says what is missing for each. That is why this record is a proposal: accepting it also accepts this order, for this one time.
+**The rule of ADR-0005 was not followed in full.** It asks for a study with at least two candidates before the code. Only ambient occlusion has one. For the six choices here, the code was written first and then compared with the path tracer and with the state before. The section "What was not compared" says what is missing for each. It is accepted as the state from which the studies continue, and not as the result of studies. [ADR-0007](ADR-0007-rendering-standards.md) says what holds from now on.
 
 ## Decision
 
@@ -37,7 +37,7 @@ In Sponza with the sun alone, the difference fell from 14.0% to 5.9%, and FLIP f
 
 A grid of probes sends rays through a simplified copy of the scene, in compute shaders. Each probe stores the light that arrives and how far it sees (DDGI). Surfaces take their indirect light from the eight probes around them.
 
-- The rays do not use the hardware for ray tracing, because `wgpu` offers it on Vulkan only. Every platform has the same picture.
+- The rays do not use the hardware for ray tracing, so every platform has the same picture. **The first version of this record gave a wrong reason:** that `wgpu` offers ray queries on Vulkan only. Version 30.0.2 offers them on Metal and DirectX 12 as well, as an experiment, and an Apple M5 reports them. They were never tried here. Their speed and quality are open.
 - A probe averages its rounds evenly while nothing changes, and rests after 100. A still scene then costs almost nothing.
 - It is off by default (`features.indirect_light`), because scenes have to be lit for it: a closed room without lamps becomes dark.
 
@@ -88,7 +88,17 @@ The brightness of every sixteenth pixel is counted, the darkest and the brightes
 | 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet, because the comparison tool has no camera paths |
 | 6 | The average of logarithms, and exposure by the light before it meets the colours of surfaces |
 
-Each of them can still be compared, with the numbers of this record as what has to be beaten. All of them lie behind the borders of the [renderer design](../rendering/design.md#parts-that-can-be-replaced).
+Each of them has to be compared when its topic is studied, with the numbers of this record as what has to be beaten. All of them lie behind the borders of the [renderer design](../rendering/design.md#parts-that-can-be-replaced).
+
+## What has to follow
+
+| What | Why |
+|---|---|
+| The study of casting rays, with ray queries of the hardware as a candidate | Choice 3 was made without them, for a wrong reason. Indirect light has the largest difference from the reference (16% in Sponza) |
+| Forward and deferred lighting are measured on a desktop graphics card | Choice 4 rests on one Apple GPU. If deferred loses there, the default is open again |
+| Ambient occlusion in 1.2 ms (REQ-RND-017) | It takes 1.4 ms. The limit stays |
+| 1,024 lamps for 1 ms (REQ-RND-024) | They take 1.1 ms. The limit stays |
+| Flicker and trails are measured against a reference | Choice 5 was judged without it |
 
 ## Consequences
 
