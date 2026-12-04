@@ -92,6 +92,68 @@ fn req_editor_033_save_as_and_open_scene_use_file_dialogs() {
     ));
 }
 
+// REQ-EDITOR-060: the scene files of the editor end in `.scene.json`.
+
+#[test]
+fn req_editor_060_save_as_writes_under_a_name_with_the_ending() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    session.create_entity("Cube");
+    let (mut harness, picker) = shell_with_picker(session);
+
+    for (chosen, written) in [
+        ("first.json", "first.scene.json"),
+        ("second", "second.scene.json"),
+        ("third.scene.json", "third.scene.json"),
+    ] {
+        picker.answer(Some(&dir.path().join(chosen)));
+        click_menu(&mut harness, "File", "Save Scene As...");
+
+        let file = dir.path().join(written);
+        assert!(file.is_file(), "{written} is written");
+        assert!(chosen == written || !dir.path().join(chosen).exists());
+        let active = harness.state().session.scenes.active_scene();
+        let active = active.expect("a scene is active");
+        assert_eq!(active.path(), Some(file.as_path()));
+        assert_eq!(
+            active.display_name(),
+            written.trim_end_matches(".scene.json")
+        );
+        assert!(
+            console_has(&mut harness, written),
+            "the Console names {written}"
+        );
+    }
+    assert!(matches!(
+        &picker.requests()[0],
+        FileRequest::SaveScene { file_name, .. } if file_name == "Untitled Scene.scene.json"
+    ));
+}
+
+#[test]
+fn req_editor_060_a_scene_with_another_name_is_opened_and_saved_in_place() {
+    let dir = TempDir::new().expect("temp dir");
+    let file = dir.path().join("old_level.json");
+    let mut writer = session(&dir);
+    writer.new_scene();
+    writer.create_entity("Cube");
+    writer.save_active_scene_as(&file, Instant::now());
+    let (mut harness, picker) = shell_with_picker(session(&dir));
+
+    picker.answer(Some(&file));
+    click_menu(&mut harness, "File", "Open Scene...");
+    assert_eq!(harness.state().session.scenes.len(), 1);
+    harness.state_mut().session.create_entity("Sphere");
+    click_menu(&mut harness, "File", "Save Scene");
+
+    assert_eq!(picker.requests().len(), 1, "Save Scene asks for no file");
+    assert_eq!(saved_entity_count(&file), 2);
+    assert!(!dir.path().join("old_level.scene.json").exists());
+    let active = harness.state().session.scenes.active_scene();
+    assert_eq!(active.and_then(|scene| scene.path()), Some(file.as_path()));
+}
+
 #[test]
 fn req_editor_033_a_failed_save_is_reported_in_the_console() {
     let dir = TempDir::new().expect("temp dir");

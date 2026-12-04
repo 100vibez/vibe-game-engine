@@ -16,7 +16,7 @@ fn content() -> TempDir {
     }
     for file in [
         "readme.txt",
-        "Scenes/level.json",
+        "Scenes/level.scene.json",
         "Scenes/level.json.vmeta",
         "models/Robot.glb",
         "models/crate.GLTF",
@@ -61,7 +61,7 @@ fn req_editor_016_scan_leaves_out_hidden_and_registry_files() {
     let scenes = tree
         .find(&dir.path().join("Scenes"))
         .expect("Scenes folder");
-    assert_eq!(names(&scenes.contents()), ["level.json"]);
+    assert_eq!(names(&scenes.contents()), ["level.scene.json"]);
     assert!(tree.find(&dir.path().join(".git")).is_none());
     let all = tree.search("", TypeFilter::All);
     assert!(all.iter().all(|entry| !entry.name.starts_with('.')));
@@ -76,7 +76,6 @@ fn req_editor_016_kinds_follow_the_extension() {
     assert_eq!(kind("a.png"), AssetKind::Image);
     assert_eq!(kind("a.jpeg"), AssetKind::Image);
     assert_eq!(kind("a.scene.json"), AssetKind::Scene);
-    assert_eq!(kind("a.vibe"), AssetKind::Scene);
     assert_eq!(kind("a.wav"), AssetKind::Other);
     assert_eq!(kind("Makefile"), AssetKind::Other);
 }
@@ -102,7 +101,7 @@ fn req_editor_017_filters_keep_one_kind_of_file() {
 
     assert_eq!(found(TypeFilter::Meshes), ["crate.GLTF", "Robot.glb"]);
     assert_eq!(found(TypeFilter::Textures), ["sky.png", "wall.jpg"]);
-    assert_eq!(found(TypeFilter::Scenes), ["level.json"]);
+    assert_eq!(found(TypeFilter::Scenes), ["level.scene.json"]);
     assert_eq!(found(TypeFilter::Other), ["readme.txt"]);
     assert_eq!(
         names(&tree.search("sky", TypeFilter::Meshes)),
@@ -120,4 +119,14 @@ fn req_editor_020_file_manager_opens_the_folder_of_a_file() {
         scan::file_manager_folder(&folder, AssetKind::Folder),
         folder
     );
+}
+
+#[test]
+fn req_editor_060_only_names_that_end_in_scene_json_are_scenes() {
+    let kind = |name: &str| AssetKind::of_file(Path::new(name));
+    assert_eq!(kind("level.scene.json"), AssetKind::Scene);
+    assert_eq!(kind("LEVEL.SCENE.JSON"), AssetKind::Scene);
+    assert_eq!(kind("data.json"), AssetKind::Other);
+    assert_eq!(kind("level.vibe"), AssetKind::Other);
+    assert_eq!(kind("scene.json.bak"), AssetKind::Other);
 }

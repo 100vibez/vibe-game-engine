@@ -10,7 +10,7 @@ use vibe_editor::session::EditorSession;
 
 use super::{assert_near, click_button, drag, harness, screen, transform, Shell};
 
-/// A project in `dir` whose content folder holds `robot.glb`, the scene `level.json` and
+/// A project in `dir` whose content folder holds `robot.glb`, the scene `level.scene.json` and
 /// `notes.txt`.
 fn project_session(dir: &TempDir) -> EditorSession {
     let root = dir.path().join("demo");
@@ -19,7 +19,7 @@ fn project_session(dir: &TempDir) -> EditorSession {
     std::fs::create_dir_all(&content).expect("content folder");
     std::fs::write(content.join("robot.glb"), b"").expect("model");
     std::fs::write(content.join("notes.txt"), b"notes").expect("notes");
-    write_scene(dir, &content.join("level.json"));
+    write_scene(dir, &content.join("level.scene.json"));
     let preferences = dir.path().join("config").join("preferences.json");
     let mut session = EditorSession::with_preferences_path(preferences);
     session.open_project(&root).expect("project opens");
@@ -72,7 +72,7 @@ fn req_editor_030_a_dropped_scene_is_opened() {
     let mut harness = harness(project_session(&dir));
 
     let centre = harness.state().viewport.rect.center();
-    let from = tile_centre(&harness, "level.json");
+    let from = tile_centre(&harness, "level.scene.json");
     drag(&mut harness, from, centre);
 
     assert_eq!(harness.state().session.scenes.len(), 2);
@@ -83,7 +83,7 @@ fn req_editor_030_a_dropped_scene_is_opened() {
         .scenes
         .active_scene()
         .and_then(|scene| scene.path().map(Path::to_path_buf));
-    assert!(active.is_some_and(|path| path.ends_with("level.json")));
+    assert!(active.is_some_and(|path| path.ends_with("level.scene.json")));
 }
 
 #[test]

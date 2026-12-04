@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::scene::OpenScene;
+use crate::scene::{scene_file_path, OpenScene, SCENE_FILE_ENDING};
 use crate::session::SaveOutcome;
 
 use crate::shell::EditorShell;
@@ -90,15 +90,21 @@ impl EditorShell {
         let Some(tab_id) = self.session.scenes.active_scene().map(OpenScene::tab_id) else {
             return;
         };
-        let request = self.save_request(tab_id);
-        if let Some(path) = self.pick(&request) {
+        if let Some(path) = self.pick_scene_file(tab_id) {
             self.session.save_active_scene_as(&path, Instant::now());
         }
     }
 
+    /// Asks for the file to save the open scene `tab_id` to. The answer is the path that is
+    /// written: the chosen one, with the ending of a scene file when it does not have it.
+    pub(super) fn pick_scene_file(&mut self, tab_id: u64) -> Option<PathBuf> {
+        let request = self.save_request(tab_id);
+        self.pick(&request).map(|chosen| scene_file_path(&chosen))
+    }
+
     /// The request for the file of the open scene `tab_id`: it starts in the scene's own
     /// folder, or in the project's scene folder, and suggests `<name>.scene.json`.
-    pub(super) fn save_request(&self, tab_id: u64) -> FileRequest {
+    fn save_request(&self, tab_id: u64) -> FileRequest {
         let scene = self
             .session
             .scenes
@@ -111,7 +117,7 @@ impl EditorShell {
         let name = scene.map_or("Untitled Scene", OpenScene::display_name);
         FileRequest::SaveScene {
             start: own_folder.or_else(|| self.session.scene_folder()),
-            file_name: format!("{name}.scene.json"),
+            file_name: format!("{name}{SCENE_FILE_ENDING}"),
         }
     }
 }

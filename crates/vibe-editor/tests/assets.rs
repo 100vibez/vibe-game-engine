@@ -24,7 +24,7 @@ const THUMBNAIL_TIMEOUT: Duration = Duration::from_secs(20);
 /// A project in `dir`; returns its content folder, which holds:
 /// ```text
 /// Content/Models/robot.glb
-/// Content/Scenes/level.json        (a scene with one entity, Cube)
+/// Content/Scenes/level.scene.json        (a scene with one entity, Cube)
 /// Content/Textures/brick.png
 /// Content/Textures/Walls/stone.png
 /// Content/notes.txt
@@ -40,7 +40,7 @@ fn project(dir: &TempDir) -> PathBuf {
     std::fs::write(content.join("notes.txt"), b"notes").expect("notes");
     write_image(&content.join("Textures/brick.png"), [180, 70, 40]);
     write_image(&content.join("Textures/Walls/stone.png"), [120, 120, 130]);
-    write_scene(dir, &content.join("Scenes/level.json"));
+    write_scene(dir, &content.join("Scenes/level.scene.json"));
     content
 }
 
@@ -294,7 +294,7 @@ fn req_editor_017_a_type_filter_keeps_one_kind_of_file() {
     for (filter, expected) in [
         ("Meshes", vec!["robot.glb"]),
         ("Textures", vec!["brick.png", "stone.png"]),
-        ("Scenes", vec!["level.json"]),
+        ("Scenes", vec!["level.scene.json"]),
         ("Other", vec!["notes.txt"]),
     ] {
         toolbar_button(&harness, filter).click();
@@ -359,7 +359,7 @@ fn req_editor_018_a_double_click_on_a_scene_opens_it() {
     assert_eq!(harness.state().session.scenes.len(), 0);
 
     double_click(&mut harness, "Scenes");
-    double_click(&mut harness, "level.json");
+    double_click(&mut harness, "level.scene.json");
 
     assert_eq!(harness.state().session.scenes.len(), 1);
     assert_eq!(scene_names(&harness), ["Cube"]);
@@ -376,6 +376,26 @@ fn req_editor_018_a_double_click_on_another_file_opens_nothing() {
     let session = &harness.state().session;
     assert_eq!(session.scenes.len(), 0);
     assert_eq!(session.selected_asset_path, Some(content.join("notes.txt")));
+}
+
+#[test]
+fn req_editor_060_a_json_file_that_is_no_scene_is_not_listed_or_opened_as_one() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, content) = session(&dir);
+    std::fs::copy(
+        content.join("Scenes/level.scene.json"),
+        content.join("data.json"),
+    )
+    .expect("a copy with a name that is not a scene's");
+    let mut harness = harness_for(session, 0.05);
+
+    double_click(&mut harness, "data.json");
+    assert_eq!(harness.state().session.scenes.len(), 0);
+
+    toolbar_button(&harness, "Scenes").click();
+    harness.run();
+    assert!(has_tile(&harness, "level.scene.json"));
+    assert!(!has_tile(&harness, "data.json"));
 }
 
 // --- REQ-EDITOR-019: thumbnails ---------------------------------------------------------------
@@ -427,7 +447,7 @@ fn req_editor_020_the_menu_of_a_scene_opens_it() {
     tree_row(&harness, "Scenes").click();
     harness.run();
 
-    tile(&harness, "level.json").click_secondary();
+    tile(&harness, "level.scene.json").click_secondary();
     harness.run();
     harness.get_by_label("Copy Path");
     harness.get_by_label("Show in File Manager");
@@ -438,7 +458,7 @@ fn req_editor_020_the_menu_of_a_scene_opens_it() {
     assert_eq!(session.scenes.len(), 1);
     assert_eq!(
         session.selected_asset_path,
-        Some(content.join("Scenes/level.json")),
+        Some(content.join("Scenes/level.scene.json")),
         "a right click selects the file"
     );
 }

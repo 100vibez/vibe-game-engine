@@ -3,6 +3,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::scene::is_scene_file;
+
 /// How deep the scan goes below the content folder. It stops a loop of links.
 const MAX_DEPTH: usize = 32;
 /// The extension of the files in which the asset registry keeps an asset's id.
@@ -17,15 +19,18 @@ pub(super) enum AssetKind {
     Model,
     /// An image: `.png`, `.jpg` or `.jpeg`.
     Image,
-    /// A scene: `.json` or `.vibe`.
+    /// A scene: a file whose name ends in `.scene.json`.
     Scene,
     /// Any other file.
     Other,
 }
 
 impl AssetKind {
-    /// The kind of a file, from its extension; case is ignored.
+    /// The kind of a file, from the ending of its name; case is ignored.
     pub(super) fn of_file(path: &Path) -> Self {
+        if is_scene_file(path) {
+            return Self::Scene;
+        }
         let extension = path
             .extension()
             .and_then(|extension| extension.to_str())
@@ -33,7 +38,6 @@ impl AssetKind {
         match extension.as_deref() {
             Some("gltf" | "glb") => Self::Model,
             Some("png" | "jpg" | "jpeg") => Self::Image,
-            Some("json" | "vibe") => Self::Scene,
             _ => Self::Other,
         }
     }

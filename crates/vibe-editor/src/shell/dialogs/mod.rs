@@ -254,8 +254,7 @@ impl EditorShell {
     fn save_for_question(&mut self, tab_id: u64) -> bool {
         let mut outcome = self.session.save_scene(tab_id, Instant::now());
         if outcome == SaveOutcome::NeedsPath {
-            let request = self.save_request(tab_id);
-            let Some(path) = self.pick(&request) else {
+            let Some(path) = self.pick_scene_file(tab_id) else {
                 return false;
             };
             outcome = self.session.save_scene_as(tab_id, &path, Instant::now());

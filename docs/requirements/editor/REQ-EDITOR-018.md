@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs` and `req_edito
 
 ## Notes
 
-Dragging a file into the Viewport to open a scene or to add a model as an entity is not part of this pane; it is ported with the Viewport by issue #72. Every `.json` file counts as a scene, as in the old interface; opening one that is not a scene reports the error in the Console.
+Dragging a file into the Viewport to open a scene or to add a model as an entity is not part of this pane; it is ported with the Viewport by issue #72. Which files count as a scene is stated by REQ-EDITOR-060: those whose name ends in `.scene.json`.
