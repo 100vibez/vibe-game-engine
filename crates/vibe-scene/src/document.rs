@@ -25,7 +25,11 @@ use uuid::Uuid;
 ///       "name": "Player",
 ///       "transform": { "position": [0, 1, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
 ///       "components": {
-///         "Camera": { "fov": 60, "near": 0.1, "far": 1000 },
+///         "Camera": {
+///           "projection": {
+///             "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
+///           }
+///         },
 ///         "Mesh": { "source": { "Primitive": "Cube" } }
 ///       }
 ///     }

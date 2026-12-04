@@ -1,7 +1,8 @@
 //! Application lifecycle and ECS integration.
 //!
 //! Provides the `App` struct which manages the ECS world, systems schedule,
-//! window creation, and the main game loop with fixed timestep updates.
+//! window creation, and the main game loop. The loop runs the schedule once for each frame
+//! that is drawn; there is no fixed time step (REQ-CORE-002).
 
 use crate::{Time, WindowConfig, WindowHandle};
 use bevy_ecs::{

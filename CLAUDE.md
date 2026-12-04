@@ -129,7 +129,7 @@ vibe-engine (umbrella)
 ├── vibe-audio      # Sound playback
 ├── vibe-assets     # GLTF, textures
 ├── vibe-scene      # Scene serialization
-├── vibe-ui         # Immediate-mode UI
+├── vibe-ui         # Retained-mode UI
 └── vibe-editor     # Visual editor
 ```
 

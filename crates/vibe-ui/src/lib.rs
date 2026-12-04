@@ -13,27 +13,27 @@
 //! - **Retained Mode**: Widgets maintain state between frames
 //! - **Layout Engine**: CSS Flexbox/Grid via `taffy`
 //! - **Text Rendering**: GPU-accelerated via `glyphon`
-//! - **Event System**: Capture/bubble propagation model
+//! - **Event System**: an event goes to the widget under the cursor, or to the focused
+//!   widget for the keyboard. It is not passed on to a parent
 //!
 //! ## Example
 //!
-//! ```ignore
-//! use vibe_ui::prelude::*;
-//!
-//! let mut ui = UiContext::new(device, queue, surface_format);
-//!
-//! // Create a button
-//! let button = ui.add_widget(Button::new("Click Me"));
-//!
-//! // Handle events
-//! if ui.widget::<Button>(button).was_clicked() {
-//!     println!("Button clicked!");
-//! }
-//!
-//! // Render
-//! ui.layout(window_size);
-//! ui.render(&mut render_pass);
 //! ```
+//! use vibe_ui::prelude::*;
+//! use vibe_ui::widget::Size;
+//!
+//! let mut ui = UiContext::new();
+//! let button = ui.add_widget(Button::new("Click Me"));
+//! ui.set_root(button);
+//!
+//! // Each frame: lay out for the size of the window, then fill the list of draw commands.
+//! ui.layout(Size::new(1280.0, 720.0));
+//! ui.draw();
+//! assert!(!ui.draw_list().is_empty());
+//! ```
+//!
+//! The context opens no window and owns no GPU device. The host passes window events to
+//! [`UiContext::handle_event`] and draws the list with the types of [`render`].
 
 pub mod context;
 pub mod draw;

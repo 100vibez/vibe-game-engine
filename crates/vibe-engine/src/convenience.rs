@@ -16,15 +16,18 @@ use vibe_renderer::RenderPlugin;
 ///
 /// # Example
 ///
-/// ```rust,ignore
+/// ```rust,no_run
 /// use vibe_engine::prelude::*;
 ///
 /// fn main() {
-///     App::new()
-///         .add_plugin(DefaultPlugins)
-///         .run();
+///     let mut app = App::new();
+///     app.add_plugin(DefaultPlugins);
+///     app.run();
 /// }
 /// ```
+///
+/// `App::run` takes the app by value and `add_plugin` returns a reference, so the calls
+/// cannot be chained into one expression. [`Game`](crate::Game) adds these plugins itself.
 pub struct DefaultPlugins;
 
 impl Plugin for DefaultPlugins {
@@ -47,17 +50,7 @@ impl Plugin for DefaultPlugins {
 /// app.add_plugin(DefaultPlugins);
 /// ```
 ///
-/// # Example
-///
-/// ```rust,ignore
-/// use vibe_engine::convenience::create_app;
-///
-/// fn main() {
-///     create_app()
-///         .add_system(my_system)
-///         .run();
-/// }
-/// ```
+/// The module is private, so this function cannot be called from outside the crate.
 #[allow(dead_code)]
 pub fn create_app() -> App {
     let mut app = App::new();

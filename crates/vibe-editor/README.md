@@ -1,15 +1,8 @@
 # vibe-editor
 
-Visual scene editor for Vibe Game Engine.
+The scene editor of the Vibe Game Engine: a desktop program for creating and editing scene files.
 
-## Overview
-
-`vibe-editor` is a native desktop application built with `vibe-ui` for creating and editing game scenes. It provides a professional editor experience with:
-
-- **3D Viewport**: Real-time scene preview with orbit camera controls
-- **Hierarchy Panel**: Entity tree view with drag-drop reparenting
-- **Inspector Panel**: Property editor for entity components
-- **Asset Browser**: File-based asset management
+Its interface is drawn with [egui](https://github.com/emilk/egui). It has a viewport, a Hierarchy, an Inspector, an Assets pane and a Console, which can be arranged by dragging.
 
 ## Running
 
@@ -17,48 +10,26 @@ Visual scene editor for Vibe Game Engine.
 cargo run -p vibe-editor
 ```
 
-## Architecture
+## Documentation
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      vibe-editor                             │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
-│  │ Toolbar  │  │Hierarchy │  │ Viewport │  │Inspector │   │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘   │
-├─────────────────────────────────────────────────────────────┤
-│                        vibe-ui                               │
-│            (Widget system, Layout, Rendering)                │
-├─────────────────────────────────────────────────────────────┤
-│    vibe-scene     vibe-renderer      vibe-core              │
-│  (Scene format)   (3D rendering)    (ECS, transforms)       │
-├─────────────────────────────────────────────────────────────┤
-│                    winit + wgpu                              │
-└─────────────────────────────────────────────────────────────┘
-```
+The user guide is in [`docs/editor/`](../../docs/editor/overview.md):
 
-## Controls
+- [Getting started](../../docs/editor/getting-started.md)
+- [User interface](../../docs/editor/user-interface.md)
+- [Keyboard shortcuts](../../docs/editor/keyboard-shortcuts.md)
 
-### Viewport
-- **Left Mouse + Drag**: Orbit camera
-- **Middle Mouse + Drag**: Pan camera
-- **Scroll Wheel**: Zoom camera
-- **F**: Focus on selected entity
-- **W**: Translate gizmo mode
-- **E**: Rotate gizmo mode
-- **R**: Scale gizmo mode
+What the editor has to do is stated by the requirements in [`docs/requirements/editor/`](../../docs/requirements/editor/).
 
-### General
-- **Ctrl+N**: New scene
-- **Ctrl+O**: Open scene
-- **Ctrl+S**: Save scene
-- **Ctrl+Z**: Undo
-- **Ctrl+Y**: Redo
-- **Delete**: Delete selected entity
+## Structure
 
-## Status
-
-**In Development** - Building on vibe-ui framework.
+| Module | Holds |
+|---|---|
+| `session` | The state of the editor and its operations. No window, no GPU |
+| `shell` | The interface, drawn with egui. Tested with `egui_kittest` |
+| `window` | The window and the GPU device that host the shell |
+| `commands` | The changes of a scene that can be undone |
+| `scene` | The open scenes and their files |
+| `gizmo` | The mathematics of the transform gizmos |
 
 ## License
 
