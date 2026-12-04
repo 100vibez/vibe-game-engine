@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-010 |
 | Area | Scene |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46; `create_mesh_entity` in `crates/vibe-editor/src/commands/asset.rs` |
 | Crates | `vibe-editor` |
 
@@ -27,7 +27,7 @@ The scene builder (`mesh_asset` in `crates/vibe-scene/src/builder.rs`) and `docs
 
 ## Verification
 
-To be written: `req_scene_010_a_dropped_model_spawns_as_an_asset_mesh` in `crates/vibe-editor/tests/scene_format.rs`. It drives an `EditorSession` without a window, on a project in a temporary directory, saves the scene, and spawns the file into a `World`. `vibe-editor` already depends on `vibe-scene` and `vibe-renderer`.
+`req_scene_010_a_dropped_model_spawns_as_an_asset_mesh` in `crates/vibe-editor/tests/scene_format.rs`. It drives an `EditorSession` without a window, on a project in a temporary directory, saves the scene, loads the file and spawns it into a `World`.
 
 ## Notes
 

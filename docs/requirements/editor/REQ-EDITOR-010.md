@@ -21,7 +21,7 @@ In the old interface the context menu acts on the current selection and ignores 
 
 1. A right click on a row that is not selected selects that entity only; a right click on a selected row keeps the selection.
 2. The menu of a row has Create, Rename, Duplicate, Copy, Paste and Delete. The menu of the empty space under the rows has Create and Paste only.
-3. Create offers Empty Entity, Cube, Plane and Sphere and adds a root entity with that name.
+3. Create offers Empty Entity, Cube, Plane and Sphere and adds a root entity: "New Entity" for Empty Entity, and otherwise one with the name of the shape. The components of the shapes are stated by REQ-SCENE-013.
 4. Copy puts the selected entities on the editor's clipboard; Paste adds copies of them and selects the copies; Paste is disabled while the clipboard is empty.
 5. Duplicate adds copies of the selected entities and selects them; one undo removes them.
 6. Delete removes the selected entities and clears the selection.
@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` and `req_ed
 
 ## Notes
 
-Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface. The four choices of Create differ in the name only.
+Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface.

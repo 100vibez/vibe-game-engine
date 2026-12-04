@@ -10,12 +10,12 @@ All operations act on the active scene. One must be open: use File > New Scene f
 |---|---|
 | **Entity > Create Empty** | An entity called "Empty" |
 | Right click in the Hierarchy, then **Create > Empty Entity** | An entity called "New Entity" |
-| Right click in the Hierarchy, then **Create > Cube**, **Plane** or **Sphere** | An entity called "Cube", "Plane" or "Sphere" |
+| Right click in the Hierarchy, then **Create > Cube**, **Plane** or **Sphere** | An entity called "Cube", "Plane" or "Sphere", with a `Mesh` of that shape and a `Material` |
 | Drag a `.gltf` or `.glb` file from the Assets pane onto the viewport | See [Asset Browser](asset-browser.md#dropping-assets-into-the-viewport) |
 
-A new entity is placed at the origin with no rotation, scale 1, no parent and no components.
+A new entity is placed at the origin with no rotation, scale 1 and no parent. An empty entity has no components.
 
-The Create choices differ only in the name. Cube, Sphere and Plane do not attach a mesh. In the viewport every entity is a cube.
+A game draws the three shapes as they are named. In the viewport of the editor every entity is a cube, in the colour of its material: white for the cube and the sphere, grey for the plane.
 
 ## Selecting
 

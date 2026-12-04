@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-061 |
 | Area | Editor |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46; `EntityRenderer::prepare` in `crates/vibe-editor/src/entity_renderer.rs` |
 | Crates | `vibe-editor` |
 
@@ -31,7 +31,7 @@ The two programs therefore never agree. A scene that a game draws in colour, suc
 
 ## Verification
 
-To be written: the choice of the colour is moved out of `prepare` into a function that takes an entity and returns the colour, so that it can be tested without a GPU. Unit tests named `req_editor_061_*` beside it in `crates/vibe-editor/src/entity_renderer.rs` cover criteria 1 to 4. Criterion 5 is covered by a test with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs`, or by inspection if the viewport's picture cannot be read in a test.
+The choice of the colour is the function `entity_color` in `crates/vibe-editor/src/entity_color.rs`, which takes an entity and needs no GPU. Unit tests named `req_editor_061_*` beside it cover criteria 2 to 4, and criterion 1 without the brightening. The brightening of a selected entity, and criterion 5, are checked by inspection of `EntityRenderer::prepare` in `crates/vibe-editor/src/entity_renderer.rs`: it calls `entity_color` for every entity in every frame, from the scene document that the Inspector changes.
 
 ## Notes
 

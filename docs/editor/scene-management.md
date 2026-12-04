@@ -85,13 +85,15 @@ After Stop the scene has unsaved changes exactly when it had them before Play, a
 
 ## Scenes in a game
 
-The runtime reads the same JSON format, but it does not understand what the editor writes today:
+The runtime reads the same JSON format, and what the editor adds to a scene is in the shape that the runtime reads:
 
-| The editor writes | The runtime expects | Result in a game |
+| Added in the editor | Components | In a game |
 |---|---|---|
-| No components, for Create > Cube, Sphere and Plane | A `Mesh` component | Nothing is drawn |
-| `"Mesh": {"path": "..."}` for a dropped model | `"Mesh": {"source": ...}` | A cube is drawn in place of the model, with no message |
-| `"Material": {"color": [...]}` for a dropped model | `base_color` and the other [material](../rendering/materials.md) fields | The colour is ignored |
+| Create > Cube, Plane or Sphere | `Mesh` with that shape, and a `Material` | The shape is drawn |
+| Create > Empty Entity | None | Nothing is drawn |
+| A dropped model | `Mesh` with the path of the file from the project folder | The model is drawn with the materials of its file, when the game is started in the project folder |
+
+A scene saved by an earlier version of the editor can have `"Mesh": {"path": ...}` and `"Material": {"color": ...}`. A game does not read these fields: it draws a cube in place of the model, and the material is white. The viewport of the editor shows such a material white as well.
 
 Components that are already in a scene file are kept when the editor saves it, and their values can be changed in the Inspector. A scene built in code or by hand can therefore be opened, rearranged and saved.
 

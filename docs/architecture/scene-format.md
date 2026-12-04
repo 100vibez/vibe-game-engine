@@ -213,16 +213,16 @@ The scene builder writes `RigidBody` and `Collider` entries. The spawner drops t
 
 ## Scenes from the editor
 
-The editor reads and writes the same file, but its component data has a different shape from what the spawner reads:
+The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport takes an entity's colour from `Material.base_color`.
 
-| Editor writes | In a game |
+Scenes saved by the editor before that are in another shape:
+
+| In the file | In a game |
 |---|---|
 | `"Material": { "color": [...] }` | White material, because the field is `base_color` |
 | `"Mesh": { "path": "..." }`, for a model dragged into the scene | A cube, because the field is `source` |
 
-The editor's viewport takes an entity's colour from `Material.color` and does not read `base_color`.
-
-The entity list, names, transforms and parents load the same way in both. `assets/scenes/test_scene.json` is a scene of this kind.
+`assets/scenes/test_scene.json` is a scene of this kind.
 
 ## Reading and writing in code
 

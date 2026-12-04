@@ -464,6 +464,26 @@ fn req_editor_010_copy_paste_and_duplicate() {
 }
 
 #[test]
+fn req_scene_013_create_plane_from_the_menu_adds_a_mesh_and_a_material() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+
+    right_click(&mut harness, "Sphere");
+    click(&mut harness, "Create");
+    click(&mut harness, "Plane");
+
+    let document = harness
+        .state()
+        .session
+        .active_document()
+        .expect("a scene is active");
+    let created = document.entities.last().expect("an entity was created");
+    assert_eq!(created.name, "Plane");
+    assert!(created.components.contains_key("Mesh"));
+    assert!(created.components.contains_key("Material"));
+}
+
+#[test]
 fn req_editor_010_create_from_the_menu_of_a_row_and_of_the_empty_area() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell(&dir);

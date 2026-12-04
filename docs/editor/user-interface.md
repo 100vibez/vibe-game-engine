@@ -84,7 +84,7 @@ The arrangement is saved when the window closes and restored at the next start. 
 The viewport shows the active scene from an orbit camera.
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
-- Each enabled entity is drawn as a cube, one unit wide before scaling. The colour is grey, or the `color` value of the entity's `Material` component if it has one. A selected entity is drawn brighter.
+- Each enabled entity is drawn as a cube, one unit wide before scaling. The colour is the `base_color` of the entity's `Material` component, and grey for an entity without one. A selected entity is drawn brighter.
 - When no scene is open the viewport says "No scene is open".
 
 ### Toolbar

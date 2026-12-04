@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-012 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46 and its comment; `docs/decisions/ADR-0003-model-materials.md`; `create_mesh_entity` in `crates/vibe-editor/src/commands/asset.rs` |
 | Crates | `vibe-editor` |
 
@@ -29,7 +29,7 @@ The placeholder is wrong twice in a game. It is a `Material`, so the materials o
 
 ## Verification
 
-To be written: `req_scene_012_a_dropped_model_has_no_material` and `req_scene_012_a_material_in_the_file_is_kept` in `crates/vibe-editor/tests/scene_format.rs`, with an `EditorSession` without a window and a `World` for the spawned scene.
+`req_scene_012_a_dropped_model_has_no_material` and `req_scene_012_a_material_in_the_file_is_kept` in `crates/vibe-editor/tests/scene_format.rs`, with an `EditorSession` without a window and a `World` for the spawned scene.
 
 ## Notes
 

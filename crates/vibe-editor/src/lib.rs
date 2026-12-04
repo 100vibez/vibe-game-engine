@@ -11,6 +11,7 @@
 //!   viewport pane.
 
 mod commands;
+mod entity_color;
 mod entity_renderer;
 mod gizmo;
 mod grid;

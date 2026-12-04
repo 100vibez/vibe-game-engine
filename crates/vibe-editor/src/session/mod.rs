@@ -29,6 +29,7 @@ use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::GizmoMode;
 pub use autosave::{autosave_path, RecoverableScene};
+pub use entities::NewEntity;
 pub use play::{PlayState, SavedPlayState};
 pub use scenes::{SaveOutcome, UnsavedScene};
 

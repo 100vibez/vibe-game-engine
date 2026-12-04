@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-013 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46; `CREATE_CHOICES` in `crates/vibe-editor/src/shell/hierarchy.rs`; `EditorSession::create_entity` in `crates/vibe-editor/src/session/entities.rs` |
 | Crates | `vibe-editor` |
 
@@ -30,7 +30,7 @@ The scene builder already has one definition of the three shapes, in the form th
 
 ## Verification
 
-To be written: tests named `req_scene_013_*` in `crates/vibe-editor/tests/scene_format.rs`, which drive an `EditorSession` without a window and spawn the saved file into a `World`, and one test with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` that chooses Create > Cube in the menu.
+Tests named `req_scene_013_*` in `crates/vibe-editor/tests/scene_format.rs`, which drive an `EditorSession` without a window and spawn the saved file into a `World`, and `req_scene_013_create_plane_from_the_menu_adds_a_mesh_and_a_material` with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs`, which chooses Create > Plane in the menu.
 
 ## Notes
 

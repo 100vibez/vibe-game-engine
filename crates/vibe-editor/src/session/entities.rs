@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use uuid::Uuid;
-use vibe_scene::{EntityData, SceneDocument};
+use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::commands::{
     CreateEntityCommand, DeleteEntityCommand, PasteEntitiesCommand, RenameEntityCommand,
@@ -12,16 +12,72 @@ use crate::commands::{
 
 use super::EditorSession;
 
+/// What the Create menus can add to a scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewEntity {
+    /// An entity with no components.
+    Empty,
+    /// A cube, as `spawn_cube` of the scene builder makes it.
+    Cube,
+    /// A plane, as `spawn_plane` of the scene builder makes it.
+    Plane,
+    /// A sphere, as `spawn_sphere` of the scene builder makes it.
+    Sphere,
+}
+
+impl NewEntity {
+    /// Every choice, in the order of the Create menus.
+    pub const ALL: [Self; 4] = [Self::Empty, Self::Cube, Self::Plane, Self::Sphere];
+
+    /// The text of the choice in a Create menu.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Empty => "Empty Entity",
+            Self::Cube => "Cube",
+            Self::Plane => "Plane",
+            Self::Sphere => "Sphere",
+        }
+    }
+
+    /// The name and the components of the new entity. The shapes come from the scene builder,
+    /// so that the editor and code that builds a scene write the same data.
+    fn template(self) -> (String, HashMap<String, ComponentData>) {
+        let mut scratch = SceneDocument::new("");
+        let id = match self {
+            Self::Empty => return ("New Entity".to_string(), HashMap::new()),
+            Self::Cube => scratch.spawn_cube().build(),
+            Self::Plane => scratch.spawn_plane().build(),
+            Self::Sphere => scratch.spawn_sphere().build(),
+        };
+        scratch
+            .get_entity(id)
+            .map(|entity| (entity.name.clone(), entity.components.clone()))
+            .unwrap_or_default()
+    }
+}
+
 impl EditorSession {
     /// Creates an empty entity in the active scene. Returns `true` when it was created.
     pub fn create_entity(&mut self, name: &str) -> bool {
+        self.create_with(name, HashMap::new())
+    }
+
+    /// Adds what a Create menu offers to the active scene, as one undo step. Returns `true`
+    /// when the entity was created.
+    pub fn create(&mut self, kind: NewEntity) -> bool {
+        let (name, components) = kind.template();
+        self.create_with(&name, components)
+    }
+
+    fn create_with(&mut self, name: &str, components: HashMap<String, ComponentData>) -> bool {
         if self.active_document().is_none() {
             log::warn!(
                 "Cannot create entity: no active scene. Create a new scene first (File > New)"
             );
             return false;
         }
-        let created = self.execute_command(Box::new(CreateEntityCommand::new(name.to_string())));
+        let command = CreateEntityCommand::new(name.to_string()).with_components(components);
+        let created = self.execute_command(Box::new(command));
         if created {
             log::info!("Created entity '{name}'");
         } else {

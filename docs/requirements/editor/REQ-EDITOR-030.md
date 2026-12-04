@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named
 
 ## Notes
 
-When the ray meets the ground behind the camera or more than 100 units away, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The entity gets the `Mesh` and `Material` components that the old interface gives it, through the same command (`AddAssetToSceneCommand`); the runtime does not read them yet (see the overview of the editor). Images are not accepted, as in the old interface.
+When the ray meets the ground behind the camera or more than 100 units away, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The components of the entity are stated by REQ-SCENE-010 to REQ-SCENE-012: a `Mesh` whose source names the file by a path relative to the project folder, and no `Material`. A model can therefore be added only while a project is open. Images are not accepted, as in the old interface.

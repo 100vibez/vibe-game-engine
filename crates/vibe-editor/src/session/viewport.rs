@@ -1,7 +1,7 @@
 //! Operations of the viewport: dragging a transform gizmo, focusing the camera on the
 //! selection and adding a model at a point of the scene.
 
-use std::path::Path;
+use std::path::{Component, Path};
 
 use glam::Vec3;
 use uuid::Uuid;
@@ -142,8 +142,9 @@ impl EditorSession {
     /// Adds an entity for the model file at `path` to the active scene, at `position`, as one
     /// undo step.
     ///
-    /// Refused in play mode and when no scene is open; a notice says why. Returns `true` when
-    /// the entity was added.
+    /// The scene stores the path relative to the folder of the open project, so `path` has to
+    /// be inside it. Refused in play mode, when no scene or no project is open, and for a file
+    /// outside the project folder; a notice says why. Returns `true` when the entity was added.
     pub fn add_model(&mut self, path: &Path, position: Vec3) -> bool {
         if self.play_state.is_play_mode() {
             self.notify(NoticeLevel::Warn, "Cannot add a model during Play");
@@ -153,7 +154,18 @@ impl EditorSession {
             self.notify(NoticeLevel::Warn, "Cannot add a model: no scene is open");
             return false;
         }
-        let command = AddAssetToSceneCommand::new(path.to_path_buf(), position.to_array());
+        let Some(project) = &self.project else {
+            self.notify(NoticeLevel::Warn, "Cannot add a model: no project is open");
+            return false;
+        };
+        let Some(stored) = path_in_project(&project.root, path) else {
+            self.notify(
+                NoticeLevel::Warn,
+                "Cannot add a model: the file is not inside the project folder",
+            );
+            return false;
+        };
+        let command = AddAssetToSceneCommand::new(stored, position.to_array());
         let added = self.execute_command(Box::new(command));
         if added {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -161,6 +173,19 @@ impl EditorSession {
         }
         added
     }
+}
+
+/// `path` relative to the project folder `root`, with `/` between its parts. `None` when the
+/// file is not inside `root`, or a part of the path is not a plain name.
+fn path_in_project(root: &Path, path: &Path) -> Option<String> {
+    let mut parts = Vec::new();
+    for part in path.strip_prefix(root).ok()?.components() {
+        let Component::Normal(name) = part else {
+            return None;
+        };
+        parts.push(name.to_str()?);
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
 }
 
 fn same_transform(a: &Transform, b: &Transform) -> bool {

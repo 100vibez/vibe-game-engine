@@ -3,17 +3,19 @@
 //! The command that adds a model to a scene.
 
 use uuid::Uuid;
-use vibe_scene::{ComponentData, EntityData, SceneDocument};
+use vibe_scene::{EntityData, SceneBuilderExt, SceneDocument};
 
 use super::Command;
 
 /// Command to add a model to the scene by dropping its file.
 ///
-/// It creates an entity with a `Mesh` component that names the file, at the given position.
+/// It creates an entity with a `Mesh` component whose source names the file, at the given
+/// position. The entity gets no `Material`, so a game draws the model with the materials of
+/// its file.
 pub struct AddAssetToSceneCommand {
     description: String,
-    /// Path to the asset being added.
-    asset_path: std::path::PathBuf,
+    /// Path of the model as the scene stores it: relative to the project folder, with `/`.
+    asset_path: String,
     /// Position in world space where the entity should be placed.
     position: [f32; 3],
     /// Created entity data (stored after execution for undo).
@@ -22,55 +24,37 @@ pub struct AddAssetToSceneCommand {
 
 impl AddAssetToSceneCommand {
     /// Creates a command that adds the model file `asset_path` at `position` in world space.
-    pub fn new(asset_path: std::path::PathBuf, position: [f32; 3]) -> Self {
-        let asset_name = asset_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Asset")
-            .to_string();
-
+    ///
+    /// `asset_path` is written to the scene as it is.
+    pub fn new(asset_path: impl Into<String>, position: [f32; 3]) -> Self {
+        let asset_path = asset_path.into();
         Self {
-            description: format!("Add mesh '{asset_name}'"),
+            description: format!("Add mesh '{}'", entity_name(&asset_path)),
             asset_path,
             position,
             created_entities: Vec::new(),
         }
     }
 
-    /// Creates an entity for a mesh asset.
-    fn create_mesh_entity(&self) -> EntityData {
-        let name = self
-            .asset_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Mesh")
-            .to_string();
-
-        let mut entity = EntityData::new(&name);
-        entity.transform.position =
-            glam::Vec3::new(self.position[0], self.position[1], self.position[2]);
-
-        // Add Mesh component with asset path reference
-        let mesh_data = ComponentData::from_value(&serde_json::json!({
-            "path": self.asset_path.to_string_lossy()
-        }))
-        .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
-
-        entity.components.insert("Mesh".to_string(), mesh_data);
-
-        // Add a Material component so the entity renders with a visible color
-        // (The current entity renderer uses Material for coloring - mesh loading TBD)
-        let material_data = ComponentData::from_value(&serde_json::json!({
-            "color": [0.2, 0.6, 0.8, 1.0]  // Blue tint to indicate mesh placeholder
-        }))
-        .unwrap_or_else(|_| ComponentData::from(serde_json::json!({})));
-
-        entity
-            .components
-            .insert("Material".to_string(), material_data);
-
-        entity
+    /// Creates the entity of the model, in the form that the scene builder writes.
+    fn create_mesh_entity(&self) -> Option<EntityData> {
+        let [x, y, z] = self.position;
+        let mut scratch = SceneDocument::new("");
+        let id = scratch
+            .spawn(entity_name(&self.asset_path))
+            .mesh_asset(self.asset_path.as_str())
+            .position(x, y, z)
+            .build();
+        scratch.get_entity(id).cloned()
     }
+}
+
+/// The name of the entity for a model: the file name without its extension.
+fn entity_name(asset_path: &str) -> &str {
+    std::path::Path::new(asset_path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Mesh")
 }
 
 impl Command for AddAssetToSceneCommand {
@@ -79,7 +63,10 @@ impl Command for AddAssetToSceneCommand {
     }
 
     fn execute(&mut self, scene: &mut SceneDocument) -> bool {
-        let entities = vec![self.create_mesh_entity()];
+        let Some(entity) = self.create_mesh_entity() else {
+            return false;
+        };
+        let entities = vec![entity];
 
         // Add all entities to the scene
         for entity in &entities {
@@ -90,7 +77,7 @@ impl Command for AddAssetToSceneCommand {
         log::info!(
             "Added {} entities from asset '{}'",
             self.created_entities.len(),
-            self.asset_path.display()
+            self.asset_path
         );
         true
     }

@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-011 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #46; `create_mesh_entity` in `crates/vibe-editor/src/commands/asset.rs` |
 | Crates | `vibe-editor` |
 
@@ -29,7 +29,7 @@ The engine passes the text of `MeshSource::Asset` to the file system as it is (`
 
 ## Verification
 
-To be written: tests named `req_scene_011_*` in `crates/vibe-editor/tests/scene_format.rs`. They drive an `EditorSession` without a window on a project in a temporary directory and read the component from the scene document. Criterion 2 is checked on a path built with the separator of the platform that runs the test.
+Tests named `req_scene_011_*` in `crates/vibe-editor/tests/scene_format.rs`. They drive an `EditorSession` without a window on a project in a temporary directory and read the component from the scene document. The path of the model is built with the separator of the platform that runs the test. For criterion 3, two projects at two locations give the same component.
 
 ## Notes
 

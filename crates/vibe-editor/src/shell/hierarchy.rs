@@ -7,18 +7,10 @@ use std::collections::HashSet;
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
-use crate::session::EditorSession;
+use crate::session::{EditorSession, NewEntity};
 
 /// Indentation of one tree level, in points.
 const INDENT: f32 = 16.0;
-/// The names offered by the Create menu, as in the old interface. They differ in name only.
-pub(super) const CREATE_CHOICES: [(&str, &str); 4] = [
-    ("Empty Entity", "New Entity"),
-    ("Cube", "Cube"),
-    ("Plane", "Plane"),
-    ("Sphere", "Sphere"),
-];
-
 /// What the Hierarchy pane remembers between frames.
 #[derive(Default)]
 pub(super) struct HierarchyState {
@@ -56,7 +48,7 @@ enum Action {
     CommitRename,
     CancelRename,
     Reparent(Vec<Uuid>, Option<Uuid>),
-    Create(&'static str),
+    Create(NewEntity),
     Duplicate,
     Copy,
     Paste,
@@ -277,9 +269,9 @@ impl Tree<'_> {
     /// The context menu of a row (`entity` is set) or of the empty area.
     fn context_menu(&mut self, ui: &mut egui::Ui, entity: Option<Uuid>) {
         ui.menu_button("Create", |ui| {
-            for (label, name) in CREATE_CHOICES {
-                if ui.button(label).clicked() {
-                    self.actions.push(Action::Create(name));
+            for kind in NewEntity::ALL {
+                if ui.button(kind.label()).clicked() {
+                    self.actions.push(Action::Create(kind));
                 }
             }
         });
@@ -322,8 +314,8 @@ fn apply(action: Action, session: &mut EditorSession, state: &mut HierarchyState
                 state.collapsed.remove(&parent);
             }
         }
-        Action::Create(name) => {
-            session.create_entity(name);
+        Action::Create(kind) => {
+            session.create(kind);
         }
         Action::Duplicate => {
             session.duplicate_selected();
