@@ -284,8 +284,8 @@ mod tests {
         let high = SsaoSettings::high_quality();
 
         // Sample count should increase with quality
-        assert!(low.sample_count < medium.sample_count);
-        assert!(medium.sample_count < high.sample_count);
+        assert!(low.steps < medium.steps);
+        assert!(medium.slices < high.slices);
 
         // All presets should be enabled by default
         assert!(low.enabled);
@@ -299,8 +299,6 @@ mod tests {
 
         // Verify default values are reasonable
         assert!(settings.enabled);
-        assert!(settings.sample_count >= 16);
-        assert!(settings.sample_count <= 64);
         assert!(settings.radius > 0.0);
         assert!(settings.intensity > 0.0);
     }

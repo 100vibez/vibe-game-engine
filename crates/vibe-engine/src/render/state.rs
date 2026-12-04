@@ -5,19 +5,20 @@
 
 use bevy_ecs::prelude::*;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use vibe_assets::TextureLoader;
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
+    objects::ObjectTable,
     pass::PassResources,
     settings::{AntiAliasingMode, RenderSettings},
     ssr::SsrSettings,
     texture_utils::DefaultTextures,
     ForwardPlusBuilder, HdrRenderTarget, IblManager, Material, PipelineBuilder, PipelineResources,
-    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
+    QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData, MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
 use wgpu::TextureView;
@@ -26,8 +27,7 @@ use super::mesh_cache::MeshCache;
 use super::model::ModelPart;
 use super::texture_upload::MipmappedImage;
 
-mod draw_calls;
-pub(super) use draw_calls::SurfaceKind;
+mod scene_objects;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -83,6 +83,11 @@ pub struct RenderState {
 
     /// Models that are drawn with the materials of their file, by path.
     model_cache: HashMap<String, Arc<[ModelPart]>>,
+
+    /// Everything that can be drawn.
+    objects: Arc<RwLock<ObjectTable>>,
+    /// The entities that the table was made from.
+    known_entities: Vec<scene_objects::KnownEntity>,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -176,6 +181,7 @@ impl RenderState {
         let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
 
         // Create default textures
+        let objects = Arc::new(RwLock::new(ObjectTable::new(&context.device)));
         let default_textures = DefaultTextures::new(&context.device, &context.queue);
 
         // Create material bind group layout for material texture bind groups
@@ -202,6 +208,8 @@ impl RenderState {
             hdr_target,
             mesh_cache: MeshCache::default(),
             model_cache: HashMap::new(),
+            objects,
+            known_entities: Vec::new(),
             default_textures,
             texture_cache: HashMap::new(),
             material_bind_group_cache: HashMap::new(),
@@ -383,9 +391,8 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{
-            calculate_shadow_settings, create_camera_buffer, create_contact_shadow_buffer,
-            create_lighting_buffer, create_shadow_buffer, create_skybox_buffer,
-            find_shadow_casting_light, CameraData,
+            create_camera_buffer, create_contact_shadow_buffer, create_lighting_buffer,
+            create_skybox_buffer, find_shadow_casting_light, CameraData,
         };
         use std::sync::Arc;
         use vibe_renderer::pass::resources;
@@ -477,18 +484,9 @@ impl RenderState {
             );
         }
         let lighting_buffer = create_lighting_buffer(&self.context.device, &lighting);
-        let shadow_buffer = create_shadow_buffer(
-            &self.context.device,
-            &scene_data.lights,
-            self.settings.shadows.enabled,
-        );
         let contact_shadow_buffer =
             create_contact_shadow_buffer(&self.context.device, &self.settings.shadows);
 
-        // Calculate and set light view-projection matrix for shadow pass
-        let (light_view_proj, _shadow_bias, _shadow_resolution) =
-            calculate_shadow_settings(&scene_data.lights);
-        pass_resources.set_light_view_proj(light_view_proj);
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
             scene_data.camera.view,
@@ -520,7 +518,6 @@ impl RenderState {
         // Add scene buffers to PassResources
         pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
         pass_resources.add_buffer(resources::LIGHTING, Arc::new(lighting_buffer));
-        pass_resources.add_buffer(resources::SHADOW_DATA, Arc::new(shadow_buffer));
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
         let fog_buffer =
@@ -540,8 +537,20 @@ impl RenderState {
         pass_resources.ibl_prefilter_sampler =
             Some(Arc::new(self.ibl_manager.prefilter_map().sampler.clone()));
 
-        let draw_calls = self.create_draw_calls(&scene_data.entities);
-        pass_resources.set_draw_calls(draw_calls);
+        self.update_objects(&scene_data.entities);
+        {
+            let mut table = self.objects.write().expect("object table lock poisoned");
+            // The camera, the maps of the sun twice (still and moving objects), and one
+            // for each layer of the other lights.
+            let lists = 1 + 2 * MAX_CASCADES + pass_resources.local_shadow_matrices.len();
+            table.begin_frame(&self.context.device, lists);
+            pass_resources.camera_lists = Arc::new(table.camera_lists(
+                &self.context.queue,
+                &(camera_for_buffer.projection * camera_for_buffer.view),
+                scene_data.camera.position,
+            ));
+        }
+        pass_resources.objects = Some(Arc::clone(&self.objects));
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -761,8 +770,8 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.frame_index = source.frame_index;
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
-    target.draw_calls = source.draw_calls.clone();
-    target.light_view_proj = source.light_view_proj;
+    target.objects.clone_from(&source.objects);
+    target.camera_lists = Arc::clone(&source.camera_lists);
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
     target.camera_projection_unjittered = source.camera_projection_unjittered;

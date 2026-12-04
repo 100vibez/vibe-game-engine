@@ -56,18 +56,3 @@ fn each_image_is_loaded_once_for_colours_and_once_for_data() {
     assert_eq!(images[&3].is_srgb, BTreeSet::from([false, true]));
     assert_ne!(texture_name("a", 3, true), texture_name("a", 3, false));
 }
-
-#[test]
-fn the_centre_of_a_part_is_the_centre_of_its_box() {
-    let vertex = |x: f32| vibe_renderer::vertex::Vertex {
-        position: [x, 1.0, 0.0],
-        normal: [0.0, 0.0, 1.0],
-        uv: [0.0, 0.0],
-        tangent: [1.0, 0.0, 0.0, 1.0],
-    };
-    let mesh = MeshData {
-        vertices: vec![vertex(2.0), vertex(2.5), vertex(6.0)],
-        indices: vec![0, 1, 2],
-    };
-    assert_eq!(center(&mesh), Vec3::new(4.0, 1.0, 0.0));
-}

@@ -7,6 +7,7 @@ use wgpu::{
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat,
 };
 
+use crate::objects::create_objects_layout;
 use crate::settings::{DebugVisualization, RenderSettings};
 use crate::shader;
 use crate::vertex::Vertex;
@@ -19,7 +20,6 @@ pub const OVERDRAW_DEBUG_SHADER: &str = include_str!("../shaders/overdraw_debug.
 struct OverdrawDebugPipeline {
     pipeline: RenderPipeline,
     camera_bind_group_layout: BindGroupLayout,
-    model_bind_group_layout: BindGroupLayout,
 }
 
 impl OverdrawDebugPipeline {
@@ -39,27 +39,11 @@ impl OverdrawDebugPipeline {
                 }],
             });
 
-        let model_bind_group_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("Overdraw Debug Model Bind Group Layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
+        let objects_layout = create_objects_layout(device);
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Overdraw Debug Pipeline Layout"),
-            bind_group_layouts: &[
-                Some(&camera_bind_group_layout),
-                Some(&model_bind_group_layout),
-            ],
+            bind_group_layouts: &[Some(&camera_bind_group_layout), Some(&objects_layout)],
             immediate_size: 0,
         });
 
@@ -123,7 +107,6 @@ impl OverdrawDebugPipeline {
         Self {
             pipeline,
             camera_bind_group_layout,
-            model_bind_group_layout,
         }
     }
 
@@ -131,17 +114,6 @@ impl OverdrawDebugPipeline {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Overdraw Debug Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
-    }
-
-    fn create_model_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Overdraw Debug Model Bind Group"),
-            layout: &self.model_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
@@ -224,21 +196,11 @@ impl Node for OverdrawDebugPass {
             multiview_mask: None,
         });
 
-        if resources.draw_calls.is_empty() {
-            return Ok(());
-        }
-
-        pass.set_pipeline(&self.pipeline.pipeline);
+        let table = resources.object_table()?;
         pass.set_bind_group(0, &camera_bind_group, &[]);
-
-        for draw_call in &resources.draw_calls {
-            let model_bind_group = self
-                .pipeline
-                .create_model_bind_group(ctx.device, &draw_call.model_buffer);
-            pass.set_bind_group(1, &model_bind_group, &[]);
-            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
-            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+        let lists = &resources.camera_lists;
+        for list in [&lists.opaque, &lists.masked, &lists.transparent] {
+            table.draw(&mut pass, list, 1, None, |_| &self.pipeline.pipeline);
         }
 
         Ok(())

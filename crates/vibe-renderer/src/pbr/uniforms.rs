@@ -5,8 +5,6 @@
 use crate::material::{Material, TextureFlags};
 use bytemuck::{Pod, Zeroable};
 
-use crate::shadow::DEFAULT_SHADOW_MAP_SIZE;
-
 /// Camera uniform for PBR rendering.
 ///
 /// Contains all camera matrices and position needed for view-dependent lighting
@@ -125,6 +123,8 @@ pub struct ModelUniformPbr {
     /// Flags: bit 0 = `base_color`, bit 1 = `metallic_roughness`, bit 2 = normal,
     ///        bit 3 = emissive, bit 4 = occlusion
     pub texture_params: [f32; 4],
+    /// Model matrix of the frame before, for the motion on the screen.
+    pub previous_model: [[f32; 4]; 4],
 }
 
 impl ModelUniformPbr {
@@ -140,6 +140,7 @@ impl ModelUniformPbr {
             emissive_color: [0.0, 0.0, 0.0, 0.0],
             // texture_flags, ao_strength, padding, padding
             texture_params: [0.0, 1.0, 0.0, 0.0],
+            previous_model: glam::Mat4::IDENTITY.to_cols_array_2d(),
         }
     }
 
@@ -172,6 +173,7 @@ impl ModelUniformPbr {
             metallic_roughness: [metallic, roughness, emissive_strength, 1.0],
             emissive_color: [emissive_color.x, emissive_color.y, emissive_color.z, 0.0],
             texture_params: [0.0, 1.0, 0.0, 0.0],
+            previous_model: model.to_cols_array_2d(),
         }
     }
 
@@ -216,6 +218,12 @@ impl ModelUniformPbr {
     pub fn set_transform(&mut self, model: glam::Mat4) {
         self.model = model.to_cols_array_2d();
         self.normal_matrix = model.inverse().transpose().to_cols_array_2d();
+    }
+
+    /// Moves the object. Where it was before is kept for the motion on the screen.
+    pub fn move_to(&mut self, model: glam::Mat4) {
+        self.previous_model = self.model;
+        self.set_transform(model);
     }
 
     /// Sets the base color.
@@ -278,74 +286,6 @@ impl ModelUniformPbr {
 }
 
 impl Default for ModelUniformPbr {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Shadow data uniform for PBR rendering.
-///
-/// Contains the light's view-projection matrix and shadow map parameters
-/// needed for shadow sampling in the fragment shader.
-///
-/// # Memory Layout
-/// - Total size: 80 bytes (mat4x4 + vec4)
-/// - Alignment: 16 bytes (mat4x4 alignment)
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub struct ShadowDataUniform {
-    /// Light's view-projection matrix for shadow map lookup.
-    pub light_view_proj: [[f32; 4]; 4],
-    /// Shadow map size (x), shadow bias (y), padding (z, w).
-    pub shadow_params: [f32; 4],
-}
-
-impl ShadowDataUniform {
-    /// Creates a new shadow data uniform with default values.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            light_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
-            shadow_params: [DEFAULT_SHADOW_MAP_SIZE as f32, 0.005, 0.0, 0.0],
-        }
-    }
-
-    /// Creates a shadow data uniform from components.
-    ///
-    /// # Arguments
-    ///
-    /// * `light_view_proj` - The light's view-projection matrix
-    /// * `shadow_map_size` - The size of the shadow map in pixels
-    /// * `shadow_bias` - Depth bias to reduce shadow acne (typical: 0.001-0.01)
-    #[must_use]
-    pub fn from_components(
-        light_view_proj: glam::Mat4,
-        shadow_map_size: u32,
-        shadow_bias: f32,
-    ) -> Self {
-        Self {
-            light_view_proj: light_view_proj.to_cols_array_2d(),
-            shadow_params: [shadow_map_size as f32, shadow_bias, 0.0, 0.0],
-        }
-    }
-
-    /// Updates the light view-projection matrix.
-    pub fn set_light_view_proj(&mut self, light_view_proj: glam::Mat4) {
-        self.light_view_proj = light_view_proj.to_cols_array_2d();
-    }
-
-    /// Updates the shadow map size.
-    pub fn set_shadow_map_size(&mut self, size: u32) {
-        self.shadow_params[0] = size as f32;
-    }
-
-    /// Updates the shadow bias.
-    pub fn set_shadow_bias(&mut self, bias: f32) {
-        self.shadow_params[1] = bias;
-    }
-}
-
-impl Default for ShadowDataUniform {
     fn default() -> Self {
         Self::new()
     }
@@ -482,7 +422,7 @@ mod tests {
     #[test]
     fn test_model_uniform_pbr_size() {
         // 2 mat4x4 (2 * 64 = 128) + 4 vec4 (4 * 16 = 64) = 192 bytes
-        assert_eq!(std::mem::size_of::<ModelUniformPbr>(), 192);
+        assert_eq!(std::mem::size_of::<ModelUniformPbr>(), 256);
     }
 
     #[test]
@@ -507,47 +447,5 @@ mod tests {
         // Set AO strength
         uniform.set_ao_strength(0.5);
         assert_eq!(uniform.texture_params[1], 0.5);
-    }
-
-    #[test]
-    fn test_shadow_data_uniform_default() {
-        let uniform = ShadowDataUniform::default();
-        assert_eq!(
-            uniform.light_view_proj,
-            glam::Mat4::IDENTITY.to_cols_array_2d()
-        );
-        assert_eq!(uniform.shadow_params[0], DEFAULT_SHADOW_MAP_SIZE as f32);
-        assert_eq!(uniform.shadow_params[1], 0.005); // default bias
-    }
-
-    #[test]
-    fn test_shadow_data_uniform_from_components() {
-        let view_proj = glam::Mat4::perspective_rh(1.0, 1.0, 0.1, 100.0);
-        let uniform = ShadowDataUniform::from_components(view_proj, 2048, 0.01);
-
-        assert_eq!(uniform.light_view_proj, view_proj.to_cols_array_2d());
-        assert_eq!(uniform.shadow_params[0], 2048.0);
-        assert_eq!(uniform.shadow_params[1], 0.01);
-    }
-
-    #[test]
-    fn test_shadow_data_uniform_setters() {
-        let mut uniform = ShadowDataUniform::new();
-
-        let new_view_proj = glam::Mat4::orthographic_rh(-10.0, 10.0, -10.0, 10.0, 0.1, 100.0);
-        uniform.set_light_view_proj(new_view_proj);
-        assert_eq!(uniform.light_view_proj, new_view_proj.to_cols_array_2d());
-
-        uniform.set_shadow_map_size(4096);
-        assert_eq!(uniform.shadow_params[0], 4096.0);
-
-        uniform.set_shadow_bias(0.002);
-        assert_eq!(uniform.shadow_params[1], 0.002);
-    }
-
-    #[test]
-    fn test_shadow_data_uniform_size() {
-        // 1 mat4x4 (64 bytes) + 1 vec4 (16 bytes) = 80 bytes
-        assert_eq!(std::mem::size_of::<ShadowDataUniform>(), 80);
     }
 }

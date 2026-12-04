@@ -1,4 +1,4 @@
-@group(0) @binding(0) var csm_atlas: texture_depth_2d;
+@group(0) @binding(0) var sun_shadow_maps: texture_depth_2d_array;
 
 struct VsOut {
     @builtin(position) position: vec4<f32>,
@@ -38,17 +38,16 @@ fn cascade_color(tile_index: u32) -> vec3<f32> {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let uv = clamp(in.uv, vec2<f32>(0.0), vec2<f32>(1.0));
 
-    let dims = vec2<i32>(textureDimensions(csm_atlas));
-    let coord = vec2<i32>(
-        i32(uv.x * f32(dims.x - 1)),
-        i32(uv.y * f32(dims.y - 1)),
-    );
-    let depth = textureLoad(csm_atlas, coord, 0);
-    let value = 1.0 - depth;
-
+    // One quarter of the picture for each map.
     let tile_x = select(0u, 1u, uv.x >= 0.5);
     let tile_y = select(0u, 1u, uv.y >= 0.5);
     let tile_index = tile_x + tile_y * 2u;
+
+    let size = vec2<f32>(textureDimensions(sun_shadow_maps)) - 1.0;
+    let coord = vec2<i32>(fract(uv * 2.0) * size);
+    let depth = textureLoad(sun_shadow_maps, coord, tile_index, 0);
+    // Maps that are not used were never cleared, and are 0 everywhere.
+    let value = select(1.0 - depth, 0.0, depth == 0.0);
 
     var color = cascade_color(tile_index) * value;
 

@@ -18,10 +18,14 @@ struct ModelUniform {
     metallic_roughness: vec4<f32>,
     emissive_color: vec4<f32>,
     texture_params: vec4<f32>,
+    // Model matrix of the frame before.
+    previous_model: mat4x4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
-@group(1) @binding(0) var<uniform> model: ModelUniform;
+@group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
+// Rows of the objects that this view sees, by instance.
+@group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -35,9 +39,10 @@ struct VertexOutput {
 }
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out: VertexOutput;
-    let world_position = model.model * vec4<f32>(in.position, 1.0);
+    let row = visible_rows[instance];
+    let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_position;
     return out;
 }

@@ -46,7 +46,8 @@ use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
 use crate::fog::FogUniform;
 use crate::local_shadows::LocalShadowUniform;
-use crate::pbr::{FrameEffects, PbrPipeline, ShadowDataUniform};
+use crate::objects::DrawObject;
+use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs};
 use crate::settings::RenderSettings;
 use crate::texture_utils::DefaultTextures;
 
@@ -74,8 +75,9 @@ pub struct OpaquePass {
     enabled: bool,
     /// The PBR render pipeline.
     pipeline: Option<PbrPipeline>,
-    /// Variant that writes depth, for objects the prepass leaves out.
-    masked_pipeline: wgpu::RenderPipeline,
+    solid: Variants,
+    /// These write depth, for objects the prepass leaves out.
+    masked: Variants,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// Whether to clear the color target (first pass to render to it).
@@ -94,20 +96,41 @@ pub struct OpaquePass {
     shadow_sampler: Sampler,
     /// Default depth sampler for contact shadows.
     depth_sampler: Sampler,
-    /// Default shadow data buffer.
-    default_shadow_buffer: Buffer,
     /// Default contact shadow buffer.
     default_contact_shadow_buffer: Buffer,
     /// Default CSM buffer.
     default_csm_buffer: Buffer,
     /// Default fog buffer.
     default_fog_buffer: Buffer,
-    /// Fallback shadow maps for point and spot lights, which are never sampled.
-    default_local_shadow_view: TextureView,
+    /// Fallback shadow maps, which are never sampled.
+    default_shadow_maps_view: TextureView,
     /// Fallback buffer for point and spot light shadows.
     default_local_shadow_buffer: Buffer,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
+}
+
+/// A pipeline for surfaces with one visible side, and one for those with two.
+struct Variants {
+    single_sided: wgpu::RenderPipeline,
+    double_sided: wgpu::RenderPipeline,
+}
+
+impl Variants {
+    fn new(device: &Device, pipeline: &PbrPipeline, writes_depth: bool) -> Self {
+        Self {
+            single_sided: pipeline.variant(device, writes_depth, false),
+            double_sided: pipeline.variant(device, writes_depth, true),
+        }
+    }
+
+    fn choose(&self, object: &DrawObject) -> &wgpu::RenderPipeline {
+        if object.double_sided {
+            &self.double_sided
+        } else {
+            &self.single_sided
+        }
+    }
 }
 
 impl OpaquePass {
@@ -127,8 +150,8 @@ impl OpaquePass {
     ) -> Self {
         // Depth prepass already writes depth; keep depth read-only for this pass.
         let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
-        let masked_pipeline =
-            PbrPipeline::new(device, surface_format, Some(depth_format), true).pipeline;
+        let solid = Variants::new(device, &pipeline, false);
+        let masked = Variants::new(device, &pipeline, true);
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
@@ -151,7 +174,7 @@ impl OpaquePass {
         let default_shadow_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let default_local_shadow_view =
+        let default_shadow_maps_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()
@@ -178,13 +201,6 @@ impl OpaquePass {
             mag_filter: wgpu::FilterMode::Nearest,
             min_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
-        });
-
-        // Default shadow data buffer
-        let default_shadow_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Default Shadow Data Buffer"),
-            contents: bytemuck::bytes_of(&ShadowDataUniform::new()),
-            usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Default contact shadow buffer (disabled)
@@ -216,7 +232,8 @@ impl OpaquePass {
         Self {
             enabled: true,
             pipeline: Some(pipeline),
-            masked_pipeline,
+            solid,
+            masked,
             surface_format,
             // Don't clear - skybox pass clears and renders first
             clear_color: false,
@@ -226,11 +243,10 @@ impl OpaquePass {
             default_shadow_view,
             shadow_sampler,
             depth_sampler,
-            default_shadow_buffer,
             default_contact_shadow_buffer,
             default_csm_buffer,
             default_fog_buffer,
-            default_local_shadow_view,
+            default_shadow_maps_view,
             default_local_shadow_buffer,
             default_ibl_bind_group,
         }
@@ -308,8 +324,9 @@ impl Node for OpaquePass {
             .get_buffer(resources::LIGHTING)
             .ok_or_else(|| NodeError::MissingResource("lighting buffer".into()))?;
 
-        // Skip if no draw calls
-        if resources.draw_calls.is_empty() {
+        // Skip if nothing is visible
+        let lists = &resources.camera_lists;
+        if lists.opaque.is_empty() && lists.masked.is_empty() {
             // Still need to clear the HDR target if configured
             if self.clear_color {
                 let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
@@ -345,10 +362,6 @@ impl Node for OpaquePass {
         let lighting_bind_group =
             pipeline.create_lighting_bind_group(ctx.device, lighting_buffer.as_ref());
 
-        let shadow_data_buffer = resources.get_buffer(resources::SHADOW_DATA);
-        let shadow_data_buffer = shadow_data_buffer
-            .as_deref()
-            .unwrap_or(&self.default_shadow_buffer);
         let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
         let contact_shadow_buffer = contact_shadow_buffer
             .as_deref()
@@ -356,7 +369,7 @@ impl Node for OpaquePass {
         let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
-            .unwrap_or(&self.default_shadow_view);
+            .unwrap_or(&self.default_shadow_maps_view);
         let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
         let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
         let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
@@ -364,20 +377,16 @@ impl Node for OpaquePass {
             .as_deref()
             .unwrap_or(&self.default_csm_buffer);
 
-        // Create shadow bind group with best available resources.
-        // Note: Contact shadows need a separate depth texture from a previous pass,
-        // not the current depth target. Use default shadow view as placeholder.
         let shadow_bind_group = pipeline.create_shadow_bind_group(
             ctx.device,
-            shadow_atlas_view,
-            &self.shadow_sampler,
-            shadow_data_buffer,
-            contact_shadow_buffer,
-            contact_depth_view,
-            &self.depth_sampler,
-            shadow_atlas_view,
-            &self.shadow_sampler,
-            csm_uniform_buffer,
+            &ShadowInputs {
+                contact_shadows: contact_shadow_buffer,
+                depth: contact_depth_view,
+                depth_sampler: &self.depth_sampler,
+                maps: shadow_atlas_view,
+                map_sampler: &self.shadow_sampler,
+                cascades: csm_uniform_buffer,
+            },
         );
 
         // Create default material texture bind group
@@ -401,7 +410,7 @@ impl Node for OpaquePass {
             occlusion: occlusion_view,
             local_shadow_maps: local_shadow_maps
                 .as_deref()
-                .unwrap_or(&self.default_local_shadow_view),
+                .unwrap_or(&self.default_shadow_maps_view),
             local_shadows: local_shadows
                 .as_deref()
                 .unwrap_or(&self.default_local_shadow_buffer),
@@ -451,39 +460,16 @@ impl Node for OpaquePass {
         }
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
-        // Render each draw call
-        for draw_call in resources
-            .draw_calls
-            .iter()
-            .filter(|call| !call.is_transparent)
-        {
-            pass.set_pipeline(if draw_call.is_masked {
-                &self.masked_pipeline
-            } else {
-                &pipeline.pipeline
-            });
+        pass.set_bind_group(3, &shadow_bind_group, &[]);
 
-            // Create model bind group for this entity
-            let model_bind_group =
-                pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
-
-            pass.set_bind_group(2, &model_bind_group, &[]);
-            pass.set_bind_group(3, &shadow_bind_group, &[]);
-
-            // Use per-entity material bind group if available, otherwise use default
-            if let Some(ref entity_material_bind_group) = draw_call.material_bind_group {
-                pass.set_bind_group(4, entity_material_bind_group.as_ref(), &[]);
-            } else {
-                pass.set_bind_group(4, &material_bind_group, &[]);
-            }
-
-            // Set vertex and index buffers
-            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
-            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-
-            // Draw
-            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
-        }
+        let table = resources.object_table()?;
+        let material = Some((4, &material_bind_group));
+        table.draw(&mut pass, &lists.opaque, 2, material, |object| {
+            self.solid.choose(object)
+        });
+        table.draw(&mut pass, &lists.masked, 2, material, |object| {
+            self.masked.choose(object)
+        });
 
         Ok(())
     }

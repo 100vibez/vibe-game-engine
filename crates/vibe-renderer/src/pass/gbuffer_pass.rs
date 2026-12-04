@@ -26,6 +26,7 @@ use wgpu::{
 };
 
 use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
+use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::settings::RenderSettings;
 use crate::shader;
@@ -46,9 +47,10 @@ pub const GBUFFER_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 pub const GBUFFER_SHADER: &str = include_str!("../shaders/gbuffer.wgsl");
 
 struct GBufferPipeline {
-    pipeline: RenderPipeline,
+    single_sided: RenderPipeline,
+    /// For surfaces that are visible from both sides.
+    double_sided: RenderPipeline,
     camera_bind_group_layout: BindGroupLayout,
-    model_bind_group_layout: BindGroupLayout,
     material_bind_group_layout: BindGroupLayout,
 }
 
@@ -69,20 +71,7 @@ impl GBufferPipeline {
                 }],
             });
 
-        let model_bind_group_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("GBuffer Model Bind Group Layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
+        let objects_layout = create_objects_layout(device);
 
         // Same layout as the opaque pass, so both use the same bind groups.
         let material_bind_group_layout =
@@ -92,7 +81,7 @@ impl GBufferPipeline {
             label: Some("GBuffer Pipeline Layout"),
             bind_group_layouts: &[
                 Some(&camera_bind_group_layout),
-                Some(&model_bind_group_layout),
+                Some(&objects_layout),
                 Some(&material_bind_group_layout),
             ],
             immediate_size: 0,
@@ -100,64 +89,75 @@ impl GBufferPipeline {
 
         let shader_module = shader::create_shader_module(device, GBUFFER_SHADER, "GBuffer Shader");
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("GBuffer Pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[
-                    // Target 0: Normals (Rgba16Float)
-                    Some(ColorTargetState {
-                        format: NORMALS_FORMAT,
-                        blend: Some(BlendState::REPLACE),
-                        write_mask: ColorWrites::ALL,
-                    }),
-                    // Target 1: Roughness (R8Unorm)
-                    Some(ColorTargetState {
-                        format: ROUGHNESS_FORMAT,
-                        blend: Some(BlendState::REPLACE),
-                        write_mask: ColorWrites::ALL,
-                    }),
-                ],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                polygon_mode: wgpu::PolygonMode::Fill,
-                unclipped_depth: false,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let create = |double_sided: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("GBuffer Pipeline"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader_module,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(Vertex::desc())],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader_module,
+                    entry_point: Some("fs_main"),
+                    targets: &[
+                        // Target 0: Normals (Rgba16Float)
+                        Some(ColorTargetState {
+                            format: NORMALS_FORMAT,
+                            blend: Some(BlendState::REPLACE),
+                            write_mask: ColorWrites::ALL,
+                        }),
+                        // Target 1: Roughness (R8Unorm)
+                        Some(ColorTargetState {
+                            format: ROUGHNESS_FORMAT,
+                            blend: Some(BlendState::REPLACE),
+                            write_mask: ColorWrites::ALL,
+                        }),
+                    ],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    strip_index_format: None,
+                    front_face: wgpu::FrontFace::Ccw,
+                    cull_mode: (!double_sided).then_some(wgpu::Face::Back),
+                    polygon_mode: wgpu::PolygonMode::Fill,
+                    unclipped_depth: false,
+                    conservative: false,
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: depth_format,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: 1,
+                    mask: !0,
+                    alpha_to_coverage_enabled: false,
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
 
         Self {
-            pipeline,
+            single_sided: create(false),
+            double_sided: create(true),
             camera_bind_group_layout,
-            model_bind_group_layout,
             material_bind_group_layout,
+        }
+    }
+
+    /// The pipeline for an object.
+    fn choose(&self, object: &DrawObject) -> &RenderPipeline {
+        if object.double_sided {
+            &self.double_sided
+        } else {
+            &self.single_sided
         }
     }
 
@@ -165,17 +165,6 @@ impl GBufferPipeline {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("GBuffer Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
-    }
-
-    fn create_model_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("GBuffer Model Bind Group"),
-            layout: &self.model_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
@@ -499,29 +488,14 @@ impl GBufferPass {
             multiview_mask: None,
         });
 
-        if resources.draw_calls.is_empty() {
-            return Ok(());
-        }
-
-        pass.set_pipeline(&pipeline.pipeline);
+        let table = resources.object_table()?;
         pass.set_bind_group(0, &camera_bind_group, &[]);
-
-        for draw_call in resources
-            .draw_calls
-            .iter()
-            .filter(|call| !call.is_transparent)
-        {
-            let model_bind_group =
-                pipeline.create_model_bind_group(ctx.device, &draw_call.model_buffer);
-            pass.set_bind_group(1, &model_bind_group, &[]);
-            let material_bind_group = draw_call
-                .material_bind_group
-                .as_deref()
-                .unwrap_or(&default_material_bind_group);
-            pass.set_bind_group(2, material_bind_group, &[]);
-            pass.set_vertex_buffer(0, draw_call.vertex_buffer.slice(..));
-            pass.set_index_buffer(draw_call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..draw_call.index_count, 0, 0..1);
+        let lists = &resources.camera_lists;
+        for list in [&lists.opaque, &lists.masked] {
+            let material = Some((2, &default_material_bind_group));
+            table.draw(&mut pass, list, 1, material, |object| {
+                pipeline.choose(object)
+            });
         }
 
         Ok(())

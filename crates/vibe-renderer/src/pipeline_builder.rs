@@ -277,7 +277,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 shadow_node,
-                move |ctx| ShadowPass::new(ctx.device, &shadow_settings),
+                move |ctx| ShadowPass::new(ctx.device, ctx.queue, &shadow_settings),
             ),
         );
     }
@@ -295,7 +295,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 node,
-                move |ctx| LocalShadowPass::new(ctx.device, resolution),
+                move |ctx| LocalShadowPass::new(ctx.device, ctx.queue, resolution),
             ),
         );
         Some(order)

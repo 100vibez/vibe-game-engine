@@ -15,8 +15,8 @@ const FOV_DEGREES: f32 = 60.0;
 /// A test scene with a known camera, so world points can be found in the image.
 pub struct TestScene {
     pub doc: SceneDocument,
-    eye: Vec3,
-    target: Vec3,
+    pub eye: Vec3,
+    pub target: Vec3,
 }
 
 impl TestScene {

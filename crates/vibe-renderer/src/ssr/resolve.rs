@@ -475,6 +475,5 @@ mod tests {
         assert_eq!(params.max_roughness_mip, last);
         let constant = format!("const MAX_PREFILTER_MIP: f32 = {last:.1};");
         assert!(include_str!("../shaders/pbr_forward.wgsl").contains(&constant));
-        assert!(include_str!("../shaders/pbr_indirect.wgsl").contains(&constant));
     }
 }

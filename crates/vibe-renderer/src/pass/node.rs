@@ -7,10 +7,11 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
+use crate::objects::{CameraLists, ObjectTable};
 use crate::settings::RenderSettings;
 
 /// Unique identifier for a node in the pass system.
@@ -107,12 +108,10 @@ pub struct PassResources {
     pub delta_time: f32,
     /// Surface format.
     pub surface_format: TextureFormat,
-    /// Draw calls for geometry rendering (populated by vibe-engine).
-    /// Contains both opaque and transparent draw calls.
-    pub draw_calls: Vec<DrawCall>,
-    /// Light view-projection matrix for shadow mapping.
-    /// Used by the shadow pass to render from the light's perspective.
-    pub light_view_proj: glam::Mat4,
+    /// Everything that can be drawn.
+    pub objects: Option<Arc<RwLock<ObjectTable>>>,
+    /// What the camera sees of it.
+    pub camera_lists: Arc<CameraLists>,
     /// Camera view matrix for effects that need camera-space transforms.
     pub camera_view: glam::Mat4,
     /// Camera projection matrix for depth conversions.
@@ -160,8 +159,8 @@ impl Default for PassResources {
             frame_index: 0,
             delta_time: 0.0,
             surface_format: TextureFormat::Bgra8UnormSrgb,
-            draw_calls: Vec::new(),
-            light_view_proj: glam::Mat4::IDENTITY,
+            objects: None,
+            camera_lists: Arc::default(),
             camera_view: glam::Mat4::IDENTITY,
             camera_projection: glam::Mat4::IDENTITY,
             camera_projection_unjittered: glam::Mat4::IDENTITY,
@@ -255,21 +254,6 @@ impl PassResources {
         self.target_size.1
     }
 
-    /// Sets the draw calls for opaque geometry rendering.
-    pub fn set_draw_calls(&mut self, calls: Vec<DrawCall>) {
-        self.draw_calls = calls;
-    }
-
-    /// Returns the draw calls for rendering.
-    pub fn draw_calls(&self) -> &[DrawCall] {
-        &self.draw_calls
-    }
-
-    /// Sets the light view-projection matrix for shadow rendering.
-    pub fn set_light_view_proj(&mut self, light_view_proj: glam::Mat4) {
-        self.light_view_proj = light_view_proj;
-    }
-
     /// Sets camera matrices and clip planes for this frame.
     pub fn set_camera_matrices(
         &mut self,
@@ -292,11 +276,6 @@ impl PassResources {
     /// Sets the primary shadow-casting light direction for this frame.
     pub fn set_shadow_light_direction(&mut self, direction: Option<glam::Vec3>) {
         self.shadow_light_direction = direction;
-    }
-
-    /// Returns the light view-projection matrix.
-    pub fn light_view_proj(&self) -> glam::Mat4 {
-        self.light_view_proj
     }
 
     /// Sets the camera position in world space.
@@ -353,148 +332,19 @@ impl PassResources {
         self.prev_view_proj
     }
 
+    /// Returns the table of objects for drawing from it.
+    pub fn object_table(&self) -> Result<RwLockReadGuard<'_, ObjectTable>, NodeError> {
+        let table = self
+            .objects
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("objects".into()))?;
+        Ok(table.read().expect("object table lock poisoned"))
+    }
+
     /// Returns the TAA jitter offset in NDC.
     #[must_use]
     pub fn jitter_offset(&self) -> [f32; 2] {
         self.jitter_offset
-    }
-}
-
-/// A single draw call for rendering geometry.
-///
-/// This struct contains all the data needed to render one piece of geometry,
-/// including mesh buffers, per-entity uniform data, and optional material textures.
-#[derive(Clone)]
-pub struct DrawCall {
-    /// Vertex buffer for the mesh.
-    pub vertex_buffer: Arc<Buffer>,
-    /// Index buffer for the mesh.
-    pub index_buffer: Arc<Buffer>,
-    /// Number of indices to draw.
-    pub index_count: u32,
-    /// Per-entity model uniform buffer (contains transform and material data).
-    pub model_buffer: Arc<Buffer>,
-    /// Optional material bind group (group 4) for custom textures.
-    /// If None, the pass should use a default material bind group.
-    pub material_bind_group: Option<Arc<BindGroup>>,
-    /// World-space position of the object center.
-    /// Used for depth sorting in the transparent pass.
-    pub world_position: glam::Vec3,
-    /// Whether this draw call is transparent (requires sorting).
-    pub is_transparent: bool,
-    /// Whether the material has holes cut by an alpha cutoff.
-    pub is_masked: bool,
-}
-
-impl DrawCall {
-    /// Whether the depth-only prepass draws this object. Transparent objects do
-    /// not hide what is behind them, and that pass cannot cut holes.
-    #[must_use]
-    pub fn writes_prepass_depth(&self) -> bool {
-        !self.is_transparent && !self.is_masked
-    }
-
-    /// Creates a new opaque draw call without a custom material bind group.
-    pub fn new(
-        vertex_buffer: Arc<Buffer>,
-        index_buffer: Arc<Buffer>,
-        index_count: u32,
-        model_buffer: Arc<Buffer>,
-    ) -> Self {
-        Self {
-            vertex_buffer,
-            index_buffer,
-            index_count,
-            model_buffer,
-            material_bind_group: None,
-            world_position: glam::Vec3::ZERO,
-            is_transparent: false,
-            is_masked: false,
-        }
-    }
-
-    /// Creates a new opaque draw call with a custom material bind group.
-    pub fn with_material(
-        vertex_buffer: Arc<Buffer>,
-        index_buffer: Arc<Buffer>,
-        index_count: u32,
-        model_buffer: Arc<Buffer>,
-        material_bind_group: Arc<BindGroup>,
-    ) -> Self {
-        Self {
-            vertex_buffer,
-            index_buffer,
-            index_count,
-            model_buffer,
-            material_bind_group: Some(material_bind_group),
-            world_position: glam::Vec3::ZERO,
-            is_transparent: false,
-            is_masked: false,
-        }
-    }
-
-    /// Creates a new draw call with world position for depth sorting.
-    ///
-    /// # Arguments
-    ///
-    /// * `vertex_buffer` - Vertex buffer for the mesh
-    /// * `index_buffer` - Index buffer for the mesh
-    /// * `index_count` - Number of indices to draw
-    /// * `model_buffer` - Per-entity model uniform buffer
-    /// * `world_position` - World-space position of the object center
-    /// * `is_transparent` - Whether this draw call requires alpha blending
-    #[must_use]
-    pub fn with_position(
-        vertex_buffer: Arc<Buffer>,
-        index_buffer: Arc<Buffer>,
-        index_count: u32,
-        model_buffer: Arc<Buffer>,
-        world_position: glam::Vec3,
-        is_transparent: bool,
-    ) -> Self {
-        Self {
-            vertex_buffer,
-            index_buffer,
-            index_count,
-            model_buffer,
-            material_bind_group: None,
-            world_position,
-            is_transparent,
-            is_masked: false,
-        }
-    }
-
-    /// Creates a new draw call with material bind group and world position.
-    ///
-    /// # Arguments
-    ///
-    /// * `vertex_buffer` - Vertex buffer for the mesh
-    /// * `index_buffer` - Index buffer for the mesh
-    /// * `index_count` - Number of indices to draw
-    /// * `model_buffer` - Per-entity model uniform buffer
-    /// * `material_bind_group` - Custom material textures bind group
-    /// * `world_position` - World-space position of the object center
-    /// * `is_transparent` - Whether this draw call requires alpha blending
-    #[must_use]
-    pub fn with_material_and_position(
-        vertex_buffer: Arc<Buffer>,
-        index_buffer: Arc<Buffer>,
-        index_count: u32,
-        model_buffer: Arc<Buffer>,
-        material_bind_group: Arc<BindGroup>,
-        world_position: glam::Vec3,
-        is_transparent: bool,
-    ) -> Self {
-        Self {
-            vertex_buffer,
-            index_buffer,
-            index_count,
-            model_buffer,
-            material_bind_group: Some(material_bind_group),
-            world_position,
-            is_transparent,
-            is_masked: false,
-        }
     }
 }
 

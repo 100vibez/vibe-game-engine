@@ -7,8 +7,11 @@ use wgpu::{
     RenderPassDescriptor, StoreOp, Texture, TextureViewDescriptor, TextureViewDimension,
 };
 
+use crate::culling::Frustum;
 use crate::local_shadows::LocalShadowUniform;
-use crate::shadow::{ShadowLightUniform, ShadowPipeline, SHADOW_DEPTH_FORMAT};
+use crate::objects::SurfaceKind;
+use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
+use crate::texture_utils::DefaultTextures;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -16,6 +19,7 @@ use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 /// [`PassResources::local_shadow_matrices`].
 pub struct LocalShadowPass {
     pipeline: ShadowPipeline,
+    default_textures: DefaultTextures,
     resolution: u32,
     /// Depth texture array, replaced when more layers are needed.
     maps: Mutex<Texture>,
@@ -24,9 +28,10 @@ pub struct LocalShadowPass {
 impl LocalShadowPass {
     /// Creates the pass with the given size for each shadow map.
     #[must_use]
-    pub fn new(device: &Device, resolution: u32) -> Self {
+    pub fn new(device: &Device, queue: &wgpu::Queue, resolution: u32) -> Self {
         Self {
             pipeline: ShadowPipeline::new(device),
+            default_textures: DefaultTextures::new(device, queue),
             resolution,
             maps: Mutex::new(create_maps(device, resolution, 1)),
         }
@@ -78,17 +83,10 @@ impl Node for LocalShadowPass {
         resources.add_buffer_output(resources::LOCAL_SHADOWS, Arc::new(uniform_buffer));
         resources.add_texture_output(resources::LOCAL_SHADOW_MAPS, Arc::new(all_layers));
 
-        let casters: Vec<_> = resources
-            .draw_calls
-            .iter()
-            .filter(|call| !call.is_transparent)
-            .map(|call| {
-                let bind_group = self
-                    .pipeline
-                    .create_model_bind_group(ctx.device, &call.model_buffer);
-                (call, bind_group)
-            })
-            .collect();
+        let table = resources.object_table()?;
+        let untextured = self
+            .pipeline
+            .create_untextured(ctx.device, &self.default_textures);
 
         for (layer, matrix) in matrices.iter().enumerate() {
             let view = maps.create_view(&TextureViewDescriptor {
@@ -98,16 +96,12 @@ impl Node for LocalShadowPass {
                 array_layer_count: Some(1),
                 ..Default::default()
             });
-            let light_buffer = ctx
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("Local Shadow Light Buffer"),
-                    contents: bytemuck::bytes_of(&ShadowLightUniform::new(*matrix)),
-                    usage: wgpu::BufferUsages::UNIFORM,
-                });
-            let light_bind_group = self
-                .pipeline
-                .create_light_bind_group(ctx.device, &light_buffer);
+            let light = self.pipeline.create_light(ctx.device, *matrix);
+            let frustum = Frustum::from_view_proj(matrix);
+            let list = table.list(ctx.queue, None, |object| {
+                object.kind != SurfaceKind::Transparent
+                    && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
+            });
 
             let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Local Shadow Map Pass"),
@@ -124,14 +118,8 @@ impl Node for LocalShadowPass {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.pipeline.pipeline);
-            pass.set_bind_group(0, &light_bind_group, &[]);
-            for (call, bind_group) in &casters {
-                pass.set_bind_group(1, bind_group, &[]);
-                pass.set_vertex_buffer(0, call.vertex_buffer.slice(..));
-                pass.set_index_buffer(call.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..call.index_count, 0, 0..1);
-            }
+            self.pipeline
+                .draw(&mut pass, &table, &list, &light, &untextured);
         }
         Ok(())
     }

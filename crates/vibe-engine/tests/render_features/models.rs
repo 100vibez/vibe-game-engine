@@ -466,3 +466,32 @@ fn an_opaque_part_is_seen_through_a_blended_one() {
         "red is not seen through green glass: {color}"
     );
 }
+
+// REQ-RND-012
+#[test]
+fn double_sided_materials_are_visible_and_lit_from_both_sides() {
+    let mut double = dull([0.8, 0.8, 0.8]);
+    double["doubleSided"] = json!(true);
+    let path = write_gltf(
+        "sides",
+        json!({"materials": [double, dull([0.8, 0.8, 0.8])]}),
+    );
+    // The light comes from behind the squares, where the camera is, too.
+    let shoot = |name: &str, side: f32| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 6.0 * side), Vec3::ZERO);
+        let light = DirectionalLight::new(Vec3::new(0.0, 0.0, -side), Vec3::ONE);
+        scene.sun(light.with_intensity(3.0));
+        let _ = scene.doc.spawn("Model").mesh_asset(path.as_str()).build();
+        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    };
+    let front = require_gpu!(shoot("sides_front", 1.0));
+    let back = require_gpu!(shoot("sides_back", -1.0));
+    let difference = (front.luma(LEFT) - back.luma(LEFT)).abs();
+    assert!(difference < 0.03, "the sides differ by {difference}");
+    let sky = back.color_at(WIDTH / 2, 5);
+    let hidden = (back.color(RIGHT) - front.color(RIGHT)).length();
+    assert!(
+        hidden > 0.05,
+        "a single-sided back is visible; the sky is {sky}"
+    );
+}

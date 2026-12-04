@@ -61,6 +61,7 @@ pub mod post_process;
 pub mod material;
 pub mod mesh;
 mod mesh_shapes;
+pub mod objects;
 pub mod settings;
 pub mod shader;
 pub mod shadow;
@@ -87,11 +88,7 @@ pub use settings::{
     AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
     VsyncMode,
 };
-pub use shadow::{
-    calculate_light_view_proj, create_shadow_map, create_shadow_sampler, FrustumCorners,
-    PcfQuality, ShadowLightUniform, ShadowMap, ShadowMapArray, ShadowModelUniform,
-    ShadowPassDescriptor, ShadowPipeline, DEFAULT_SHADOW_MAP_SIZE,
-};
+pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use skybox::{
     create_cube_map_from_faces, create_cube_map_texture, create_default_cube_map, CubeMapTexture,
     CubeMapTextureHandle, Skybox, SkyboxPipeline, SkyboxUniform, SKYBOX_SHADER,
@@ -107,8 +104,7 @@ pub use ibl::IblManager;
 pub use irradiance::{IrradianceMap, DEFAULT_IRRADIANCE_MAP_SIZE};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    CameraUniformPbr, IndirectDrawCommand, MaterialTextureViews, ModelUniformPbr,
-    PbrIndirectPipeline, PbrPipeline, ShadowDataUniform, PBR_FORWARD_SHADER, PBR_INDIRECT_SHADER,
+    CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, PBR_FORWARD_SHADER,
 };
 pub use pipeline::{TexturedPipeline, UnlitPipeline};
 pub use pipeline_builder::{
@@ -171,10 +167,7 @@ pub use depth_prepass::{
 };
 
 // Cascaded Shadow Maps exports
-pub use csm::{
-    CascadeData, CascadeSplits, CsmConfig, CsmParams, CsmUniform, DEFAULT_CASCADE_DISTANCES,
-    DEFAULT_CASCADE_RESOLUTION, DEFAULT_CSM_ATLAS_SIZE, MAX_CASCADES,
-};
+pub use csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 
 // SSAO exports
 pub use ssao::{
@@ -206,8 +199,8 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    resources, AAMode, AAPass, BloomPass, DepthPrepass, DrawCall, Node, NodeContext, NodeError,
-    NodeId, OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
+    resources, AAMode, AAPass, BloomPass, DepthPrepass, Node, NodeContext, NodeError, NodeId,
+    OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
     TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 

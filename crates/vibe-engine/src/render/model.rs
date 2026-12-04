@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Vec3, Vec4};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfMaterial, GltfScene};
-use vibe_renderer::{GpuMesh, Material, MeshData};
+use vibe_renderer::objects::SurfaceKind;
+use vibe_renderer::{GpuMesh, Material};
 
 use super::mesh_cache::merge_by_material;
-use super::state::SurfaceKind;
 use super::texture_upload::MipmappedImage;
 
 /// Textures by path, as [`RenderState`](super::RenderState) keeps them.
@@ -19,8 +19,8 @@ pub(super) struct ModelPart {
     pub material: Material,
     /// How the part is drawn. The file says it, and not the material's alpha.
     pub kind: SurfaceKind,
-    /// Centre of the part, relative to the model.
-    pub center: Vec3,
+    /// Whether the file says that both sides are visible.
+    pub double_sided: bool,
 }
 
 /// Loads a model with one part for each material that it uses.
@@ -57,7 +57,7 @@ pub(super) fn load_model_parts(
         .map(|(mesh, source)| ModelPart {
             mesh: GpuMesh::from_mesh_data(device, mesh),
             kind: surface_kind(source.alpha_mode),
-            center: center(mesh),
+            double_sided: source.double_sided,
             material: to_material(source, |texture, is_srgb| {
                 let image = scene.textures.get(texture)?.image_index;
                 Some(texture_name(path, image, is_srgb)).filter(|name| textures.contains_key(name))
@@ -72,14 +72,6 @@ fn surface_kind(mode: GltfAlphaMode) -> SurfaceKind {
         GltfAlphaMode::Mask { .. } => SurfaceKind::Masked,
         GltfAlphaMode::Blend => SurfaceKind::Transparent,
     }
-}
-
-/// The centre of the box around a mesh.
-fn center(mesh: &MeshData) -> Vec3 {
-    let positions = || mesh.vertices.iter().map(|v| Vec3::from(v.position));
-    let min = positions().reduce(Vec3::min).unwrap_or_default();
-    let max = positions().reduce(Vec3::max).unwrap_or_default();
-    (min + max) / 2.0
 }
 
 /// The name of a model's image in the texture cache. An image that is used for

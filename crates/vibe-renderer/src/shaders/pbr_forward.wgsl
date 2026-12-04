@@ -74,6 +74,8 @@ struct ModelUniform {
     // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
     //        bit 3 = emissive, bit 4 = occlusion
     texture_params: vec4<f32>,
+    // Model matrix of the frame before.
+    previous_model: mat4x4<f32>,
 }
 
 // Texture flag constants
@@ -89,37 +91,30 @@ const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(1) @binding(0) var<uniform> lighting: LightingUniform;
-@group(2) @binding(0) var<uniform> model: ModelUniform;
+@group(2) @binding(0) var<storage, read> objects: array<ModelUniform>;
+// Rows of the objects that this view sees, by instance.
+@group(2) @binding(1) var<storage, read> visible_rows: array<u32>;
 
-// Group 3: Shadow data (legacy single shadow map)
-struct ShadowData {
-    light_view_proj: mat4x4<f32>,
-    shadow_map_size: f32,
-    shadow_bias: f32,
-    _padding0: f32,
-    _padding1: f32,
-}
-
-// Cascaded Shadow Maps (CSM) data structures
-// Per-cascade data (matches Rust CsmCascadeUniform, 96 bytes)
+// One shadow map of the sun (matches Rust CsmCascadeUniform, 80 bytes)
 struct CsmCascade {
-    light_view_proj: mat4x4<f32>,  // Light-space view-projection matrix
-    split_depth: f32,              // Far plane of this cascade (view space)
-    texel_size: f32,               // Texel size for PCF (1.0 / resolution)
-    atlas_offset: vec2<f32>,       // UV offset in atlas (0-1)
-    atlas_scale: f32,              // UV scale in atlas
-    blend_threshold: f32,          // Blend distance threshold
-    max_slope: f32,                  // Largest change of the depth per texel
-    depth_bias: f32,                 // Distance towards the light, in depth
+    light_view_proj: mat4x4<f32>,
+    // Distance from the camera that the map reaches.
+    reach: f32,
+    // Size of a texel, as a part of the map.
+    texel_size: f32,
+    // Largest change of the depth per texel.
+    max_slope: f32,
+    // Depth that a surface is moved towards the light.
+    depth_bias: f32,
 }
 
-// Full CSM uniform buffer (matches Rust CsmUniform, 400 bytes)
+// All of them (matches Rust CsmUniform, 336 bytes)
 struct CsmUniform {
-    cascades: array<CsmCascade, 4>,  // Per-cascade data
-    cascade_count: u32,              // Number of active cascades (1-4)
-    shadow_bias: f32,                // Global shadow bias
-    pcf_kernel_size: u32,            // PCF kernel size (1, 3, or 5)
-    blend_enabled: u32,              // Cascade blending (0 = off, 1 = on)
+    cascades: array<CsmCascade, 4>,
+    cascade_count: u32,
+    pcf_kernel_size: u32,
+    blend_enabled: u32,
+    _padding: u32,
 }
 
 // Contact shadow parameters for fine shadow detail
@@ -132,14 +127,10 @@ struct ContactShadowParams {
     _padding: vec3<f32>,    // Padding for vec4 alignment
 }
 
-@group(3) @binding(0) var shadow_texture: texture_depth_2d;
-@group(3) @binding(1) var shadow_sampler: sampler_comparison;
-@group(3) @binding(2) var<uniform> shadow_data: ShadowData;
 @group(3) @binding(3) var<uniform> contact_shadow: ContactShadowParams;
 @group(3) @binding(4) var depth_texture: texture_2d<f32>;
 @group(3) @binding(5) var depth_sampler: sampler;
-// CSM bindings (bindings 6-8)
-@group(3) @binding(6) var csm_atlas: texture_depth_2d;
+@group(3) @binding(6) var sun_shadow_maps: texture_depth_2d_array;
 @group(3) @binding(7) var csm_sampler: sampler_comparison;
 @group(3) @binding(8) var<uniform> csm: CsmUniform;
 
@@ -207,14 +198,16 @@ struct VertexOutput {
     @location(4) world_tangent: vec3<f32>,
     // Bitangent sign (handedness) for TBN matrix
     @location(5) bitangent_sign: f32,
+    @location(6) @interpolate(flat) row: u32,
 }
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out: VertexOutput;
+    let row = visible_rows[instance];
 
     // Transform position to world space
-    let world_pos = model.model * vec4<f32>(in.position, 1.0);
+    let world_pos = objects[row].model * vec4<f32>(in.position, 1.0);
     out.world_position = world_pos.xyz;
 
     // Transform to clip space
@@ -222,10 +215,10 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     // Transform normal to world space using normal matrix
     // Normal matrix is the inverse transpose of the model matrix
-    out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
 
     // Tangents lie in the surface, so they follow the model matrix itself.
-    out.world_tangent = normalize((model.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
 
     // Pass through bitangent sign (handedness) for TBN matrix construction
     out.bitangent_sign = in.tangent.w;
@@ -236,6 +229,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     // Calculate view direction (from surface to camera)
     out.view_direction = normalize(camera.camera_position.xyz - out.world_position);
 
+    out.row = row;
     return out;
 }
 
@@ -331,6 +325,8 @@ struct SurfaceEnergy {
 var<private> energy: SurfaceEnergy;
 // Normal of the surface itself, without its normal map.
 var<private> flat_normal: vec3<f32>;
+// Row of the object that the pixel belongs to.
+var<private> object_row: u32;
 
 fn surface_energy(NdotV: f32, roughness: f32, F0: vec3<f32>) -> SurfaceEnergy {
     let table = sample_brdf_lut(NdotV, roughness);
@@ -419,147 +415,6 @@ fn spot_light_falloff(
 // Shadow Sampling Functions
 // ============================================================================
 
-/// Sample shadow map with Percentage-Closer Filtering (PCF)
-/// Uses a 5x5 kernel for smooth shadow edges
-///
-/// world_pos: World-space position of the fragment
-/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
-fn sample_shadow_pcf(world_pos: vec3<f32>) -> f32 {
-    if shadow_data.shadow_map_size <= 0.0 {
-        return 1.0;
-    }
-
-    // Transform world position to light clip space
-    let light_pos = shadow_data.light_view_proj * vec4<f32>(world_pos, 1.0);
-
-    // Perform perspective divide to get NDC coordinates
-    let proj_coords = light_pos.xyz / light_pos.w;
-
-    // Convert from NDC [-1,1] to texture coordinates [0,1]
-    // Note: For wgpu with orthographic projection, NDC Z is already in [0,1]
-    let uv = vec2<f32>(
-        proj_coords.x * 0.5 + 0.5,
-        proj_coords.y * -0.5 + 0.5
-    );
-
-    // Get current depth (with small bias to reduce shadow acne)
-    let current_depth = proj_coords.z - shadow_data.shadow_bias;
-
-    // Check if fragment is outside the shadow map UV bounds
-    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 {
-        return 1.0; // Outside shadow map, fully lit
-    }
-
-    // For orthographic projection, depth should already be in [0,1] range
-    // But the projection might produce values outside this range
-    let clamped_depth = clamp(current_depth, 0.0, 1.0);
-
-    // PCF sampling with 5x5 kernel
-    var shadow = 0.0;
-    let texel_size = 1.0 / shadow_data.shadow_map_size;
-
-    // Sample in a 5x5 pattern around the fragment
-    for (var x = -2; x <= 2; x++) {
-        for (var y = -2; y <= 2; y++) {
-            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
-            shadow += textureSampleCompare(
-                shadow_texture,
-                shadow_sampler,
-                uv + offset,
-                clamped_depth
-            );
-        }
-    }
-
-    // Average the 25 samples
-    return shadow / 25.0;
-}
-
-/// Simpler 3x3 PCF sampling for better performance
-/// world_pos: World-space position of the fragment
-/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
-fn sample_shadow_pcf_3x3(world_pos: vec3<f32>) -> f32 {
-    // Transform world position to light clip space
-    let light_pos = shadow_data.light_view_proj * vec4<f32>(world_pos, 1.0);
-
-    // Perform perspective divide
-    let proj_coords = light_pos.xyz / light_pos.w;
-
-    // Convert to texture coordinates
-    let uv = vec2<f32>(
-        proj_coords.x * 0.5 + 0.5,
-        proj_coords.y * -0.5 + 0.5
-    );
-
-    let current_depth = proj_coords.z - shadow_data.shadow_bias;
-
-    // UV bounds check only
-    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 {
-        return 1.0;
-    }
-
-    // Clamp depth for comparison
-    let clamped_depth = clamp(current_depth, 0.0, 1.0);
-
-    // 3x3 PCF
-    var shadow = 0.0;
-    let texel_size = 1.0 / shadow_data.shadow_map_size;
-
-    for (var x = -1; x <= 1; x++) {
-        for (var y = -1; y <= 1; y++) {
-            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
-            shadow += textureSampleCompare(
-                shadow_texture,
-                shadow_sampler,
-                uv + offset,
-                clamped_depth
-            );
-        }
-    }
-
-    return shadow / 9.0;
-}
-
-// ============================================================================
-// Cascaded Shadow Map (CSM) Sampling Functions
-// ============================================================================
-
-/// Get the cascade index for a given view-space depth.
-/// Returns the index of the cascade that contains this depth.
-///
-/// view_depth: Positive distance from camera in view space
-fn get_cascade_index(view_depth: f32) -> u32 {
-    // Check each cascade's split depth
-    for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
-        if view_depth < csm.cascades[i].split_depth {
-            return i;
-        }
-    }
-    // Default to last cascade if beyond all splits
-    return csm.cascade_count - 1u;
-}
-
-/// Calculate blend factor between current and next cascade.
-/// Returns 0.0 = use current cascade, 1.0 = use next cascade.
-///
-/// view_depth: Positive distance from camera in view space
-/// cascade_idx: Current cascade index
-fn get_cascade_blend_factor(view_depth: f32, cascade_idx: u32) -> f32 {
-    // No blending if disabled or at last cascade
-    if csm.blend_enabled == 0u || cascade_idx >= csm.cascade_count - 1u {
-        return 0.0;
-    }
-
-    let cascade = csm.cascades[cascade_idx];
-    let blend_start = cascade.split_depth - cascade.blend_threshold;
-
-    if view_depth < blend_start {
-        return 0.0;
-    }
-
-    return clamp((view_depth - blend_start) / cascade.blend_threshold, 0.0, 1.0);
-}
-
 /// How the depth of a flat surface changes in a shadow map, for one texel in each
 /// direction.
 fn shadow_depth_slope(normal: vec3<f32>, cascade_idx: u32) -> vec2<f32> {
@@ -584,15 +439,9 @@ fn shadow_depth_slope(normal: vec3<f32>, cascade_idx: u32) -> vec2<f32> {
 /// Each sample of the filter is compared with the depth that the surface itself has
 /// at its place (receiver plane depth bias, Isidoro 2006). The surface then does not
 /// shadow itself, and no large offset is needed that would make shadows shorter.
-fn sample_csm_cascade(world_pos: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
+fn sample_csm_cascade(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
     let cascade = csm.cascades[cascade_idx];
-    let clip = cascade.light_view_proj * vec4<f32>(world_pos, 1.0);
-    let local = vec2<f32>(clip.x * 0.5 + 0.5, clip.y * -0.5 + 0.5);
-    if any(local < vec2<f32>(0.0)) || any(local > vec2<f32>(1.0)) {
-        return 1.0;
-    }
-    let uv = local * cascade.atlas_scale + cascade.atlas_offset;
-    let texel = cascade.texel_size * cascade.atlas_scale;
+    let uv = vec2<f32>(clip.x * 0.5 + 0.5, clip.y * -0.5 + 0.5);
 
     // The comparison mixes the four texels around a place, whose depths differ, too.
     let slope = shadow_depth_slope(normal, cascade_idx);
@@ -604,38 +453,38 @@ fn sample_csm_cascade(world_pos: vec3<f32>, normal: vec3<f32>, cascade_idx: u32)
         for (var x = -radius; x <= radius; x++) {
             let offset = vec2<f32>(f32(x), f32(y));
             let expected = clamp(depth + dot(slope, offset), 0.0, 1.0);
-            lit += textureSampleCompareLevel(csm_atlas, csm_sampler, uv + offset * texel, expected);
+            let place = uv + offset * cascade.texel_size;
+            lit += textureSampleCompareLevel(sun_shadow_maps, csm_sampler, place, cascade_idx, expected);
         }
     }
     let width = f32(2 * radius + 1);
     return lit / (width * width);
 }
 
-/// Sample CSM with optional cascade blending for smooth transitions.
-/// This is the main CSM sampling function to use.
+/// Part of the light of the sun that arrives at a place.
 ///
-/// world_pos: World-space position of the fragment
-/// view_depth: Positive distance from camera in view space
-/// Returns: Shadow factor (0.0 = fully shadowed, 1.0 = fully lit)
-fn sample_csm(world_pos: vec3<f32>, normal: vec3<f32>, view_depth: f32) -> f32 {
-    // Find the appropriate cascade for this depth
-    let cascade_idx = get_cascade_index(view_depth);
-
-    // Sample the primary cascade
-    let shadow0 = sample_csm_cascade(world_pos, normal, cascade_idx);
-
-    // Check if we need to blend with the next cascade
-    if csm.blend_enabled == 1u && cascade_idx < csm.cascade_count - 1u {
-        let blend = get_cascade_blend_factor(view_depth, cascade_idx);
-
-        if blend > 0.0 {
-            // Sample the next cascade and blend
-            let shadow1 = sample_csm_cascade(world_pos, normal, cascade_idx + 1u);
-            return mix(shadow0, shadow1, blend);
+/// The finest map that contains the place is used. At its border, it is mixed with the
+/// next one, so that there is no visible line. Beyond the last one, all light arrives.
+fn sample_csm(world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
+    var lit = 0.0;
+    var open = 1.0;
+    for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
+        let clip = (csm.cascades[i].light_view_proj * vec4<f32>(world_pos, 1.0)).xyz;
+        // The filter reads a few texels around the place.
+        let end = 1.0 - 2.0 * csm.cascades[i].texel_size * f32(csm.pcf_kernel_size);
+        let edge = max(abs(clip.x), abs(clip.y));
+        if edge >= end || clip.z >= 1.0 {
+            continue;
+        }
+        let begin = select(end, 0.9 * end, csm.blend_enabled != 0u);
+        let part = open * (1.0 - smoothstep(begin, end, edge));
+        lit += part * sample_csm_cascade(clip, normal, i);
+        open -= part;
+        if open <= 0.001 {
+            break;
         }
     }
-
-    return shadow0;
+    return lit + open;
 }
 
 /// Sample one layer of the point and spot light shadow maps.
@@ -1169,7 +1018,7 @@ fn has_texture(flags: u32, flag: u32) -> bool {
 
 /// Get texture flags from the uniform
 fn get_texture_flags() -> u32 {
-    return u32(model.texture_params.x);
+    return u32(objects[object_row].texture_params.x);
 }
 
 // ============================================================================
@@ -1215,7 +1064,13 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
 // ============================================================================
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    object_row = in.row;
+    let model = objects[in.row];
+    // The back of a double-sided surface has the normal turned around.
+    let side = select(-1.0, 1.0, is_front);
+    let surface_normal = normalize(in.world_normal) * side;
+
     // Get texture flags to determine which textures are available
     let texture_flags = get_texture_flags();
 
@@ -1267,10 +1122,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             in.bitangent_sign,
             in.uv,
             normal_scale
-        );
+        ) * side;
     } else {
         // Use interpolated vertex normal
-        N = normalize(in.world_normal);
+        N = surface_normal;
     }
 
     // View direction (from surface to camera)
@@ -1280,22 +1135,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Dielectrics have F0 of ~0.04, metals use albedo as F0
     let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
 
-    flat_normal = normalize(in.world_normal);
+    flat_normal = surface_normal;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
 
-    // Calculate view-space depth for cascade selection
-    let view_depth = calculate_view_depth(in.world_position);
-
-    // Sample shadow map for directional light shadows
-    // Use CSM if cascades are configured, otherwise fall back to legacy shadow map
-    var shadow_factor: f32 = 1.0;
-    if csm.cascade_count > 0u {
-        // Use Cascaded Shadow Maps for better quality over large distances
-        shadow_factor = sample_csm(in.world_position, normalize(in.world_normal), view_depth);
-    } else if shadow_data.shadow_map_size > 0.0 {
-        // Fall back to legacy single shadow map with PCF
-        shadow_factor = sample_shadow_pcf(in.world_position);
-    }
+    // Part of the light of the sun that arrives
+    let shadow_factor = sample_csm(in.world_position, surface_normal);
 
     // Accumulate lighting contributions
     var Lo = vec3<f32>(0.0);

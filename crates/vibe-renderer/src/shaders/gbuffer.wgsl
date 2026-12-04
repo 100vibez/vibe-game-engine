@@ -20,6 +20,8 @@ struct ModelUniform {
     metallic_roughness: vec4<f32>,
     emissive_color: vec4<f32>,
     texture_params: vec4<f32>,
+    // Model matrix of the frame before.
+    previous_model: mat4x4<f32>,
 }
 
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
@@ -27,7 +29,9 @@ const HAS_METALLIC_ROUGHNESS_TEXTURE: u32 = 2u;
 const HAS_NORMAL_TEXTURE: u32 = 4u;
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
-@group(1) @binding(0) var<uniform> model: ModelUniform;
+@group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
+// Rows of the objects that this view sees, by instance.
+@group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
 @group(2) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(2) @binding(2) var normal_texture: texture_2d<f32>;
@@ -46,6 +50,7 @@ struct VertexOutput {
     @location(1) world_tangent: vec3<f32>,
     @location(2) bitangent_sign: f32,
     @location(3) uv: vec2<f32>,
+    @location(4) @interpolate(flat) row: u32,
 }
 
 struct GBufferOutput {
@@ -54,19 +59,22 @@ struct GBufferOutput {
 }
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out: VertexOutput;
-    let world_position = model.model * vec4<f32>(in.position, 1.0);
+    let row = visible_rows[instance];
+    let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_position;
-    out.world_normal = normalize((model.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
-    out.world_tangent = normalize((model.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
     out.bitangent_sign = in.tangent.w;
     out.uv = in.uv;
+    out.row = row;
     return out;
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> GBufferOutput {
+fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    let model = objects[in.row];
     let flags = u32(model.texture_params.x);
 
     // Sampled unconditionally, as derivatives need uniform control flow.
@@ -99,6 +107,9 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         let scaled = vec3<f32>(mapped.xy * model.metallic_roughness.w, mapped.z);
         normal = normalize(mat3x3<f32>(tangent, bitangent, normal) * scaled);
     }
+
+    // The back of a double-sided surface has the normal turned around.
+    normal *= select(-1.0, 1.0, is_front);
 
     var out: GBufferOutput;
     out.normals = vec4<f32>((camera.view * vec4<f32>(normal, 0.0)).xyz, 1.0);

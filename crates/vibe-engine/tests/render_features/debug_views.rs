@@ -56,6 +56,7 @@ fn shadow_map_view_shows_the_casters() {
     let mut scene = TestScene::with_floor(Vec3::new(0.0, 2.0, 6.0), Vec3::ZERO);
     scene.sun(sun_light().with_shadows(true));
     let mut config = RenderPipelineConfig::default();
+    config.features.shadows = true;
     config.debug.mode = Some(DebugVisualization::ShadowAtlas);
     // Two cascades.
     config.quality.shadows = QualityTier::Medium;
