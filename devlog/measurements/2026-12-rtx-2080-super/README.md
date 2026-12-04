@@ -104,7 +104,7 @@ Brightness and mean difference against the path tracer, next to the M5. `referen
 
 In that run nothing was looked at. The screen of the machine was locked, the work was done from another machine, and a picture of the screen showed only the lock.
 
-In a second run, a person watched the window. The demo ran and drew as it should. Its output had the line `ERROR vibe_engine::render::setup] Surface error: Timeout` 25 times in 38 s, at first a few seconds apart and then once per second (issue #165). What the window was doing at that time was not written down.
+In a second run, a person watched the window. The demo ran and drew as it should. Its output had the line `ERROR vibe_engine::render::setup] Surface error: Timeout` 25 times in 38 s, at first a few seconds apart and then once per second (issue #165). The lines appeared while the window was on another workspace than the one that was shown, after it had been moved there. While the window was shown, there was no such line.
 
 The window was not resized or minimised.
 
@@ -124,4 +124,4 @@ The window was not resized or minimised.
 ## Defects
 
 - #163: Intel Sponza does not fit into a GPU with 8 GB, and the engine stops with a panic.
-- #165: a windowed game logs `Surface error: Timeout` about once per second.
+- #165: a windowed game logs `Surface error: Timeout` about once per second while its window is on a workspace that is not shown.
