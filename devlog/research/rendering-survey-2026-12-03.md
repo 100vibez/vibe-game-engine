@@ -1,5 +1,7 @@
 # Rendering Survey, 2026-12-03
 
+> **Correction of 2026-12-04:** this text says that `wgpu` has ray queries on Vulkan only. That came from an outdated comment in `wgpu`. Version 30.0.2 also has them on Metal and DirectX 12, as an experiment, and an Apple M5 reports them.
+
 What do published work and shipped engines say about the parts that define the quality of the renderer, and how do our choices compare? This page is the base for [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), which says how a technique is chosen from now on.
 
 ## Why this page exists

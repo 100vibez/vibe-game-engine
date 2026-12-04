@@ -1,5 +1,7 @@
 # Study: Ambient Occlusion
 
+> **Correction of 2026-12-04:** this text says that `wgpu` has ray queries on Vulkan only. That came from an outdated comment in `wgpu`. Version 30.0.2 also has them on Metal and DirectX 12, as an experiment, and an Apple M5 reports them.
+
 | Field | Value |
 |---|---|
 | State | Done for the closeness to the reference. Motion is not measured yet |

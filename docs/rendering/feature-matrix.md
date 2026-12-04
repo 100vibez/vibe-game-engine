@@ -122,7 +122,7 @@ How surfaces react to light.
 | Virtual shadow maps | Pages that exist where a pixel needs them | U | ❌&nbsp;No | Candidate in the study on the shadows of the sun |
 | Shadows of area lights |  | U H G | ❌&nbsp;No | Step 7, with area lights. Study |
 | Small shadows from normal and occlusion maps | Micro shadows | H | ❌&nbsp;No | Not planned yet |
-| Ray-traced shadows |  | U H | ❌&nbsp;No | Ray queries work on Vulkan only. Study on casting rays |
+| Ray-traced shadows |  | U H | ❌&nbsp;No | `wgpu` has ray queries on Vulkan, Metal and DirectX 12, as an experiment. Study on casting rays |
 
 ## Ambient and indirect light
 

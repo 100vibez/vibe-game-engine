@@ -11,10 +11,12 @@ use std::time::{Duration, Instant};
 use report::{Pass, Report, Run};
 use scenes::Scene;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::RenderPipelineConfig;
+use vibe_engine::renderer::{PipelineTemplate, RenderPipelineConfig};
 
 /// Path of the glTF file of Intel Sponza.
 const SPONZA: &str = "VIBE_SPONZA";
+/// Argument for lighting solid objects while they are drawn.
+const FORWARD: &str = "--forward";
 /// Frames that are drawn before the first one that counts.
 const WARM_UP: u32 = 450;
 /// Frames that count.
@@ -38,14 +40,24 @@ fn run(arguments: &[String]) -> Result<(), String> {
             return report::compare(before, after);
         }
     }
+    let (options, names): (Vec<_>, Vec<_>) =
+        arguments.iter().partition(|text| text.starts_with("--"));
+    if let Some(unknown) = options.iter().find(|option| **option != FORWARD) {
+        return Err(format!("unknown option {unknown}"));
+    }
+    let (template, lighting) = if options.is_empty() {
+        (PipelineTemplate::Deferred, "deferred")
+    } else {
+        (PipelineTemplate::ForwardPlus, "forward")
+    };
     let sponza = std::env::var(SPONZA).ok();
     if sponza.is_none() {
         eprintln!("Sponza is left out. Set {SPONZA} to the path of its .gltf file.");
     }
-    let mut report = Report::new(1920, 1080);
+    let mut report = Report::new(1920, 1080, lighting);
     for scene in scenes::all(sponza) {
-        if arguments.is_empty() || arguments.iter().any(|name| name == scene.name) {
-            let run = measure(scene, report.width, report.height)?;
+        if names.is_empty() || names.iter().any(|name| *name == scene.name) {
+            let run = measure(scene, template, &mut report)?;
             run.print();
             report.runs.push(run);
         }
@@ -56,8 +68,11 @@ fn run(arguments: &[String]) -> Result<(), String> {
 }
 
 /// Everything is on, as in a game with the default quality.
-fn config() -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
+fn config(template: PipelineTemplate) -> RenderPipelineConfig {
+    let mut config = RenderPipelineConfig {
+        template,
+        ..Default::default()
+    };
     config.features.shadows = true;
     config.features.contact_shadows = true;
     config.features.ssao = true;
@@ -69,9 +84,15 @@ fn config() -> RenderPipelineConfig {
     config
 }
 
-fn measure(scene: Scene, width: u32, height: u32) -> Result<Run, String> {
+fn measure(scene: Scene, template: PipelineTemplate, report: &mut Report) -> Result<Run, String> {
     let start = Instant::now();
-    let mut renderer = HeadlessRenderer::new(scene.document, config(), width, height)?;
+    let mut renderer = HeadlessRenderer::new(
+        scene.document,
+        config(template),
+        report.width,
+        report.height,
+    )?;
+    report.gpu = renderer.gpu();
     renderer.run(1)?;
     let load = start.elapsed();
 

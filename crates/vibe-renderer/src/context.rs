@@ -58,9 +58,9 @@ impl RenderContext {
     }
 
     pub async fn new(window: &Window) -> Result<Self, RenderError> {
-        // Create the wgpu instance with default backends
+        // All backends, or those that the variable WGPU_BACKEND names.
         let instance = Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all(),
+            backends: wgpu::Backends::all().with_env(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
 
@@ -131,7 +131,7 @@ impl RenderContext {
     /// returns an error. Callers render into their own texture instead.
     pub async fn new_headless(width: u32, height: u32) -> Result<Self, RenderError> {
         let instance = Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all(),
+            backends: wgpu::Backends::all().with_env(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         let adapter = instance

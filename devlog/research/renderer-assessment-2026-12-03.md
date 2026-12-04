@@ -108,7 +108,7 @@ Checked in `wgpu` 28, and on the machine above where it says so:
 |---|---|
 | Large tables of textures in one binding | Vulkan, Metal and DX12. Present on the test machine. Not on the web |
 | Indirect draws with the count on the GPU | Vulkan and DX12. Not on Metal |
-| Ray queries | Experimental, Vulkan only |
+| Ray queries | Experimental. *Corrected on 2026-12-04: on Vulkan, Metal and DX12, and present on the test machine. This table said "Vulkan only", from an outdated comment in `wgpu`* |
 | Mesh shaders | Experimental. Shaders written in WGSL work on Vulkan only |
 | Compiled pipelines stored on disk | Vulkan only |
 | Second queue for background GPU work | Not available |

@@ -126,7 +126,7 @@ Rules for these borders:
 
 ### What this means for wgpu
 
-`wgpu` is the part that limits new techniques most. In version 30, ray queries work on Vulkan only, mesh shaders written in WGSL too, and the upscalers of GPU vendors need access to the API below it.
+`wgpu` is the part that limits new techniques most. In version 30, ray queries are an experiment (on Vulkan, Metal and DirectX 12, not on the web), mesh shaders written in WGSL work on Vulkan only, and the upscalers of GPU vendors need access to the API below it.
 
 - `wgpu` stays the base. It gives one code for all desktop systems and the web.
 - Only the GPU scene and the frame graph create `wgpu` objects. Features ask the graph for them.
@@ -142,12 +142,12 @@ The borders above say where a technique can be replaced. Which one is used is de
 | Data that stays on the GPU, materials by number | Confirmed |
 | Temporal anti-aliasing on HDR, upscaling, motion of objects | Confirmed, and needed earlier than step 8 |
 | Physical light units, automatic exposure | Confirmed. Automatic exposure is built |
-| Solid objects are lit once for each pixel (deferred) | Built, and proposed in [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
-| Stable cascades for the sun, kept between frames | Built, and proposed in ADR-0006. Comparing them with virtual pages is **open** |
+| Solid objects are lit once for each pixel (deferred) | Built, see [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
+| Stable cascades for the sun, kept between frames | Built, see ADR-0006. Comparing them with virtual pages is **open** |
 | Atlas and clusters for other lights | Confirmed as a base. **Open** as the way to 1,000 lights with shadows |
 | Ambient occlusion | Decided by its [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ambient-occlusion.md). Motion is not measured yet |
 | Reflections in screen space | **Open** in their details |
-| Probes for indirect light | Built, and proposed in ADR-0006. Comparing them with caches of light on the screen is **open** |
+| Probes for indirect light | Built, see ADR-0006. Comparing them with caches of light on the screen is **open** |
 | Shading models | Incomplete: occlusion of specular light is missing. Rough surfaces keep their energy |
 | Area lights, physical atmosphere, refraction, HDR displays | **Open.** They belong to the design, and no source was studied yet |
 
@@ -273,7 +273,7 @@ The render scene, with its tables of meshes, materials and textures, is also wha
 - **Shadows.** The sun has stable cascades. All other shadow maps share one atlas, where a light gets space according to its size on the screen. Maps are drawn only when something in them changes.
 - **Indirect light.** Today, a grid of light probes measures it with rays. The goal is layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
 - **Atmosphere.** The sky is computed from the sun and the air, so that it fits every time of day. It also lights the scene and colours what is far away. A sky picture stays possible.
-- **Ray tracing** is optional. In `wgpu` it is experimental and works on Vulkan only. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
+- **Ray tracing** is optional. In `wgpu` it is experimental. It works on Vulkan, Metal and DirectX 12 if the GPU has it, and not on the web. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
 
 ## Materials
 

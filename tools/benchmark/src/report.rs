@@ -10,6 +10,12 @@ use serde::{Deserialize, Serialize};
 pub struct Report {
     pub commit: String,
     pub machine: String,
+    /// GPU, driver and API.
+    #[serde(default)]
+    pub gpu: String,
+    /// How solid objects are lit: `deferred` or `forward`.
+    #[serde(default)]
+    pub lighting: String,
     pub width: u32,
     pub height: u32,
     pub runs: Vec<Run>,
@@ -67,10 +73,17 @@ impl Run {
 }
 
 impl Report {
-    pub fn new(width: u32, height: u32) -> Self {
+    pub fn new(width: u32, height: u32, lighting: &str) -> Self {
         Self {
             commit: output("git", &["describe", "--always", "--dirty"]),
-            machine: output("uname", &["-sm"]) + " " + &processor(),
+            machine: format!(
+                "{} {} {}",
+                std::env::consts::OS,
+                std::env::consts::ARCH,
+                processor()
+            ),
+            gpu: String::new(),
+            lighting: lighting.to_string(),
             width,
             height,
             runs: Vec::new(),
@@ -80,7 +93,9 @@ impl Report {
     pub fn save(&self) -> Result<PathBuf, String> {
         let folder = PathBuf::from("target/benchmark");
         std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-        let path = folder.join(format!("{}.json", self.commit));
+        let backend = self.gpu.split(", ").nth(1).unwrap_or("unknown");
+        let name = format!("{}-{}-{backend}.json", self.commit, self.lighting);
+        let path = folder.join(name.to_lowercase());
         let text = serde_json::to_string_pretty(self).map_err(|err| err.to_string())?;
         std::fs::write(&path, text).map_err(|err| err.to_string())?;
         Ok(path)
@@ -95,11 +110,18 @@ pub fn compare(before: &str, after: &str) -> Result<(), String> {
     };
     let (before, after) = (read(before)?, read(after)?);
     let same = before.machine == after.machine
+        && before.gpu == after.gpu
+        && before.lighting == after.lighting
         && (before.width, before.height) == (after.width, after.height);
     if !same {
-        println!("Warning: the reports are from different machines or sizes.");
+        println!("Warning: the reports are from different machines, GPUs, settings or sizes.");
     }
-    println!("{} -> {}", before.commit, after.commit);
+    for (name, report) in [("before", &before), ("after", &after)] {
+        println!(
+            "{name}: {} {} on {} ({})",
+            report.commit, report.lighting, report.gpu, report.machine
+        );
+    }
     for new in &after.runs {
         let Some(old) = before.runs.iter().find(|old| old.scene == new.scene) else {
             continue;
@@ -125,6 +147,9 @@ pub fn compare(before: &str, after: &str) -> Result<(), String> {
 }
 
 fn processor() -> String {
+    if let Ok(name) = std::env::var("PROCESSOR_IDENTIFIER") {
+        return name;
+    }
     let name = output("sysctl", &["-n", "machdep.cpu.brand_string"]);
     if name.is_empty() {
         let info = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
