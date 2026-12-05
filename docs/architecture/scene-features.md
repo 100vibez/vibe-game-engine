@@ -61,8 +61,8 @@ Last compared with the code: 2026-12-06.
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
 | An initial scene from a file, from text in the program or from code | ✅&nbsp;Yes | `Game::scene`, `scene_embedded`, `scene_document` | |
-| The initial scene exists before the first system runs | ❌&nbsp;No | Spawned by a system of the first frame | 0 ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)) |
-| A failed load is reported once, as a value | ❌&nbsp;No | Tried again in every frame | 0 ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)) |
+| The initial scene exists before the first system runs | ✅&nbsp;Yes | Loaded before the startup systems ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)) | |
+| A failed load is reported once, as a value | ✅&nbsp;Yes | The resource `InitialSceneError` ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)) | |
 | Several scenes in one world | ❌&nbsp;No | One spawn, one id map | 1 |
 | Removing one scene and keeping the others | 🟡&nbsp;Partly | `SceneSpawner::despawn` removes what one spawn made; entities do not carry their scene | 1 |
 | Changing to another scene | ❌&nbsp;No | | 1 |

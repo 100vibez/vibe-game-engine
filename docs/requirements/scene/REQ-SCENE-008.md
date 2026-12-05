@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-008 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `Game::plugin`, `Game::run` and `load_and_spawn_scene_system` in `crates/vibe-engine/src/game.rs` |
 | Crates | `vibe-engine`, `vibe-core` |
 
@@ -30,7 +30,7 @@ REQ-CORE-003 gives the engine a startup schedule. It does not say that the scene
 
 ## Verification
 
-To be written. Integration tests in `crates/vibe-engine/tests/initial_scene.rs`, named `req_scene_008_*`: a game plugin whose system records, in a resource, what it found on its first run; the test runs one frame and reads the record. `Game::run` opens a window and does not return, so the tests need a way to assemble the same `App` without the window and call `App::update`; that way does not exist yet.
+Tests named `req_scene_008_*` in `crates/vibe-engine/tests/initial_scene.rs`. The plugin of the game adds a startup system and a system of every frame; each records the names of the entities and whether the `SceneDocument`, `EntityIdMap` and `InitialSceneError` resources exist. The test runs one frame and reads the record: for an embedded scene, a document and a file (criteria 1 to 4), with the plugin given before the scene and after it (criterion 6), and for a scene that fails to spawn (criterion 5). `Game::into_app` is the way to assemble the `App` without a window.
 
 ## Notes
 
@@ -39,3 +39,5 @@ Depends on REQ-CORE-003; implemented most simply by loading the scene in the sta
 The requirement is in the Scene area, like REQ-SCENE-002, because it states when the scene is loaded. The alternative is a Core requirement on the order in which `Game` builds plugins.
 
 The same build order has a second effect that is not covered here: the `build` function of a game plugin runs before `DefaultPlugins` is added, so it cannot see a resource that those plugins insert.
+
+The scene is loaded by a system added with `App::add_pre_startup_system`, which runs before the startup systems whatever the order in which they were added.
