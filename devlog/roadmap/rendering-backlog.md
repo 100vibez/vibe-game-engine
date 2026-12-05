@@ -15,7 +15,7 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 - The renderer draws Sponza with deferred lighting, kept shadows of the sun, ambient occlusion, reflections on the screen, TAA, automatic exposure, clustered lamps and compressed textures. Each has a test, and the pictures are compared with a path tracer.
 - Indirect light comes from probes in a grid. It is the weakest part: 16% away from the reference in Sponza.
 - Two rounds of a study on better indirect light gave no candidate that the maintainer accepts. The limits that the first round proposed were withdrawn.
-- What a shipped engine reaches in our scenes is not measured yet. The comparison with Unreal Engine is planned and not started.
+- What a shipped renderer reaches in our scenes is not measured yet.
 - The code had about 6,000 lines that no frame uses (#206 removes most of them), two models of settings, and one function of 730 lines that knows every pass. It has no place where a second technique for the same job could be chosen. See section 5.
 
 ## 2. Decisions that only the maintainer can take
@@ -24,14 +24,13 @@ These block the most. Each has a recommendation.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | What does "can stand next to commercial engines" mean in numbers: which engine, which scenes, which machine, and by when? | Unreal Engine 5 with Lumen, in Sponza, on the RTX 2080 Super. Measure it first (#162), then set limits |
+| 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository |
 | 2 | Does the structure of the code come before new techniques? The design asks for parts that can be replaced, and the code has no such border yet | Yes. Clean up and build the borders first (section 5), then return to indirect light |
-| 3 | Will the engine be published as open source? | It decides whether code of NVIDIA (NRD, SHARC) can ever be used. Its license forbids that its code ends under an open-source license |
+| 3 | ~~Will the engine be published as open source?~~ | Answered: the repository is public under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used, since its license forbids that it ends under an open-source license. Our own denoiser is written from the published descriptions |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
 | 6 | ADR-0004 (text) and ADR-0009 (rays) are still proposed | ADR-0004: accept, it is independent of the rest. ADR-0009: the part about rays can be accepted when #184 is measured |
 | 7 | Old code that is public but unused: `RenderWorld`, `RenderPlugin`, `UnlitPipeline` (used by one example and by the editor) | Remove the first two. Keep `UnlitPipeline` until the editor draws with the engine's renderer |
-| 8 | Pull request #200 lists six more decisions for the comparison with Unreal | They are in that pull request |
 
 ## 3. Open issues and pull requests
 
@@ -48,7 +47,6 @@ These block the most. Each has a recommendation.
 | #165 | Error once per second while the window is not shown on Wayland | Yes. Small defect | Fix |
 | #181 | Compressed textures miss a picture limit on the RTX by 0.01 points | Yes. By ADR-0007 the limit stays | Find out why the card gives other numbers |
 | #184 | Ray queries on the RTX 2080 Super | Yes. The card reports them. The programs were not run there yet | Run them |
-| #162, PR #200 | Comparison with Unreal Engine 5 | Yes. It gives the measure for decision 1. Unreal is installed and its terms are accepted | The maintainer's decisions in #200 |
 | #168 | Research: cloud machines for more graphics cards | Yes, later | Stays in the backlog |
 | #201, PR #202 | Second round of the study on indirect light | Paused by this stock-take. PR #202 withdraws limits that are in `develop` and were rejected | Merge #202. Go on after decisions 1, 2 and 4 |
 | #196, PR #199 | Code limits in CI (another session) | Yes. It will count the files and functions of section 5 | Remove dead code before its baseline is written, or lower the baseline afterwards |
@@ -123,7 +121,6 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | A base level that stays within the limits that WebGPU guarantees, can be forced on desktop, and runs in CI. At most four bind groups; the code asks for eight today | `design.md`, "Platforms and quality" |
 | The picture tests pass in a browser | `design.md`, step 12 |
 | ASTC or ETC2 for phones and the web | ADR-0008 |
-| The same scene is measured in other engines on the same machine | ADR-0007; #162 |
 | Stages B, C and D of the reference scene | `design.md`, "The reference scene" |
 | DirectX 12 is measured. AMD and Intel cards are measured | measurement of 2026-12-04; #168 |
 | Controls in the editor for features and quality | roadmap, "During all steps" |
@@ -185,7 +182,7 @@ Done with #204: the plans, designs and reviews of January are in `devlog/archive
 
 Still open:
 
-- `docs/rendering/overview.md` and `materials.md` do not describe compressed textures. `overview.md` is changed by PR #200, so this waits for it.
+- `docs/rendering/overview.md` and `materials.md` do not describe compressed textures.
 - `docs/rendering/basics.md` says that an entity needs a `Material` to be drawn. A model does not.
 - `crates/vibe-renderer/README.md`, the first lines of `lib.rs`, and `pass/mod.rs` name modules that are gone and call the renderer a forward one. To be corrected together with the removal of the unused code.
 - `examples/multi-light-demo/README.md` promises shadows that the example does not switch on.
@@ -203,7 +200,7 @@ A technique is chosen by a study before it is built (ADR-0005).
 | Ambient occlusion | Done, except in motion |
 | Compressed textures | Done |
 | Casting rays | First round done on the M5. The RTX is missing (#184) |
-| Indirect light and its noise | Open again (#201). Not tried yet: a cache of light in the world, as Lumen and SHARC have; the real ReBLUR in place of our imitation of it; candidates inside the engine with textures |
+| Indirect light and its noise | Open again (#201). Not tried yet: a cache of light in the world, as Wright 2022 and SHARC have; the real ReBLUR in place of our imitation of it; candidates inside the engine with textures |
 | Shadows of the sun | Built before its study |
 | Temporal anti-aliasing and motion | Built before its study. Flicker is not measured against a reference |
 | Shading, light units and exposure | Partly: the energy of rough surfaces is done |
@@ -216,7 +213,7 @@ A technique is chosen by a study before it is built (ADR-0005).
 Not answers. These are what the plan has to settle, in the order in which they depend on each other.
 
 1. **The goal in one sentence, with a date.** A renderer for which game, on which machines, compared with what? Everything else is cut to fit it.
-2. **The measure.** Lumen in our scenes on the RTX machine, with the numbers that catch what the eye sees. Without it, limits are guesses, as the first round of the study showed.
+2. **The measure.** What a shipped renderer reaches in our scenes on the RTX machine, with the numbers that catch what the eye sees. Without it, limits are guesses, as the first round of the study showed.
 3. **The borders in the code.** Which parts can be replaced, what the interface of each is, and how a setting chooses one. This is section 5, and step 5 of the design. Techniques that are built before it will be built twice.
 4. **The tools.** Counters, times, moving cameras in the comparison. They decide whether a limit can be checked at all.
 5. **Then the techniques, one study at a time:** indirect light first, since it is the furthest from the reference.

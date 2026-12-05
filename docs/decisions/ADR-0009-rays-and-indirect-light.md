@@ -19,14 +19,14 @@ The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/res
 1. **The tree of boxes in compute shaders, as today.** It runs everywhere. A ray in a random direction for each pixel of 1920×1080 takes 19 to 21 ms in Sponza on an Apple M5, and the tree takes 0.5 to 1.7 s to build on the CPU.
 2. **Ray queries of the device.** 3.9 ms for the same rays, 0.11 s to build, and objects can move for 0.5 ms in a frame. Experimental in `wgpu` 30: it needs `unsafe`, its interface can change, structures cannot be updated, and one fault of Metal was reproduced (`wgpu` issue 9215). The web does not have it.
 3. **Both, behind one interface.** The code for light is written once. Two back ends have to give the same answers.
-4. **Distance fields,** as the software way of Unreal. Not compared: they need a tool for each mesh, and cannot see thin walls and skinned meshes.
+4. **Distance fields** (Wright et al., SIGGRAPH 2022). Not compared: they need a tool for each mesh, and cannot see thin walls and skinned meshes.
 
 ### How indirect light is gathered
 
 1. **Probes in a grid, as today.** Cheap and calm. 17% to 19% away from the reference in Sponza.
 2. **A path from each pixel, and a denoiser.** 12% with the published denoiser, and it loses 7% to 14% of the light.
 3. **Paths that are reused over time and from neighbours (ReSTIR GI), and a denoiser.** 5% to 8%, also from a quarter of the pixels. It follows a change of light slowly, as measured.
-4. **Probes on the screen,** as Lumen and GI-1.0. Not compared. They are the fastest published answer.
+4. **Probes on the screen,** as Wright et al. (SIGGRAPH 2022) and GI-1.0. Not compared. They are the fastest published answer.
 
 ### How the noise is removed
 
