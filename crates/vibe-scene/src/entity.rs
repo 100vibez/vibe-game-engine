@@ -1,9 +1,15 @@
 //! Entity data structures for scene serialization.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use uuid::Uuid;
 use vibe_core::Transform;
+
+/// The components of a scene entity by component name.
+///
+/// The map is sorted by name, so a scene is written with its components in the same order
+/// every time.
+pub type Components = BTreeMap<String, ComponentData>;
 
 /// Serialized data for a single entity.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -23,8 +29,8 @@ pub struct EntityData {
     pub transform: Transform,
 
     /// Component data, keyed by component type name.
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub components: HashMap<String, ComponentData>,
+    #[serde(default, skip_serializing_if = "Components::is_empty")]
+    pub components: Components,
 
     /// Whether this entity is enabled.
     #[serde(default = "default_enabled")]
@@ -47,7 +53,7 @@ impl EntityData {
             name: name.into(),
             parent: None,
             transform: Transform::default(),
-            components: HashMap::new(),
+            components: Components::new(),
             enabled: true,
             tags: Vec::new(),
         }
@@ -60,7 +66,7 @@ impl EntityData {
             name: name.into(),
             parent: None,
             transform: Transform::default(),
-            components: HashMap::new(),
+            components: Components::new(),
             enabled: true,
             tags: Vec::new(),
         }

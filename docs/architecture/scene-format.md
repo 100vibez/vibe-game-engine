@@ -2,12 +2,13 @@
 
 A scene is a JSON file that `SceneDocument` reads and writes with `serde`. The file name and extension do not matter. The example scene in the repository is `examples/game-from-scene/assets/main.scene.json`.
 
-The format has no version number. Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
+A file names the version of the format in `format_version`; this page describes version 1. A file of a newer version is not read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
 
 ## Example
 
 ```json
 {
+  "format_version": 1,
   "id": "00000000-0000-0000-0000-000000000001",
   "name": "Main Scene",
   "entities": [
@@ -56,11 +57,14 @@ The format has no version number. Fields that the reader does not know are ignor
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
+| `format_version` | Whole number | No | Version of the format. 1 if left out. The engine writes it first |
 | `id` | UUID string | Yes | Identifier of the scene |
 | `name` | String | Yes | Name of the scene |
 | `description` | String | No | Free text |
 | `entities` | Array | No | The entities. Empty if left out |
 | `metadata` | Object | No | Any JSON values. The engine stores them and does not read them |
+
+The engine writes a scene in a fixed order: the fields as in these tables, the entities and the tags as the scene has them, and the components of an entity and the metadata sorted by name. A scene that was not changed is written as the same bytes, so a diff shows only what changed ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)).
 
 ## Entity
 
