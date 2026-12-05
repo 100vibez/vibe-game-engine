@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Study done on an Apple M5. Nothing is built. The limits wait for the maintainer |
+| State | **Not finished.** The maintainer rejected the pictures of the first round on 2026-12-05: the proposed limits passed pictures that are not good enough. Section 9 has the second round. Sections 6 and 8 are not valid until it ends |
 | Started | 2026-12-04, issue #178 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md) and [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 | Leads to | [ADR-0009](../../docs/decisions/ADR-0009-rays-and-indirect-light.md) (proposed), REQ-RND-027 and REQ-RND-028 (proposed) |
@@ -283,3 +283,48 @@ Each step is an issue of its own and ends with the measurements of this study.
 3. Validation of the kept paths, for the lag.
 4. The cheaper denoiser, or the comparison with probes on the screen, as section 7 says.
 5. Reflections reuse steps 1 and 4, and get their own study.
+
+## 9. Second round, 2026-12-05
+
+The maintainer looked at the pictures of the candidates and found the indirect shadows coarse and patchy in all of them, also in ReSTIR GI with SVGF from all pixels. **The bar is what shipped commercial engines show,** not what an untuned program reaches. The limits of section 6 passed these pictures, so they measured the wrong thing: a mean difference does not see patches that are weak but wide, or shadow edges that are soft.
+
+### New measures
+
+- **Patches:** the mean difference after averaging blocks of 16×16 pixels, which removes the fine noise and leaves what the eye sees as stains.
+- **Shadow edges:** the mean difference at the tenth of the pixels where the indirect light of the reference changes fastest.
+- **Flicker of patches:** how much the blocks change from frame to frame.
+
+### What was added
+
+Two candidates that the first round left out, written in a day from the talks and not tuned:
+
+- **Probes on the screen** (Wright 2021 and 2022): one probe for each 16×16 or 8×8 pixels, 64 rays for each, which prefer the directions that were bright in the frame before. The light of a probe as spherical harmonics, shared with the eight neighbours in the same plane. Each pixel reads four probes around a place that jumps from frame to frame, and a filter over time of 16 frames follows. Optional short rays from each pixel for the detail below the distance of the probes. **Left out:** the cache in the world for far light, the cache of surfaces that answers a ray, more probes where the geometry is fine, and the rejection of light that a neighbour saw from another side.
+- **A recurrent blur** (Zhdan 2020, from the slides of the talk, which is now read): a blur before the accumulation, up to 32 frames with equal weights, two blurs whose radius shrinks as the history grows and with the distance of what the rays hit, and a last step that holds the picture still. **Left out:** the rebuilding of lost history from smaller pictures, and the guard against lag.
+
+Further bounces from the grid of probes in place of longer paths were tried too. In the room this did not lower the noise: the noise comes from the first bounce, which has to find the door.
+
+### Results with a still camera, after 64 frames
+
+Difference of the indirect light, patches, shadow edges, flicker of patches. The reference has 4,096 (room) and 8,192 (Sponza) paths for each pixel here, so the first number has a floor of about 3% to 6%.
+
+| | Sponza | Sponza, third camera | Room |
+|---|---|---|---|
+| Probes in a grid | 17.6%, 13.2%, 33.7%, none | 19.6%, 17.7%, 38.1%, none | 9.6%, 4.4%, 13.2%, none |
+| ReSTIR GI and SVGF | 6.2%, 2.4%, 15.3%, 0.32% | 5.7%, 2.7%, 12.5%, 0.44% | 6.8%, 1.7%, 7.7%, 0.35% |
+| The same from a quarter of the pixels | 8.3%, 3.4%, 22.1%, 0.53% | 6.4%, 3.2%, 16.0%, 0.63% | 6.9%, 1.8%, 9.0%, 0.50% |
+| ReSTIR GI and the recurrent blur | 12.3%, 5.0%, 25.0%, 0.27% | 11.9%, 6.5%, 23.9%, 0.40% | 12.1%, 6.3%, 15.3%, 0.42% |
+| Probes on the screen, 16 pixels | 10.8%, 6.4%, 25.3%, 0.99% | 8.4%, 5.7%, 19.0%, 1.19% | 9.2%, 4.1%, 18.5%, 1.64% |
+| The same with short rays | 12.5%, 8.6%, 26.3%, 0.97% | 10.1%, 8.2%, 21.8%, 1.21% | 9.6%, 4.4%, 18.7%, 1.62% |
+| Probes on the screen, 8 pixels, short rays | 10.7%, 7.2%, 22.8%, 0.76% | 8.7%, 6.7%, 18.7%, 0.95% | 8.7%, 3.7%, 13.3%, 1.43% |
+
+### What this shows
+
+1. **The measures now see what the eye saw.** At the edges of indirect shadows, the best candidate is 8% to 15% away where the whole picture says 6%. A quarter of the pixels costs most exactly there (22% in place of 15% in Sponza).
+2. **Neither new candidate is better as written.** The probes on the screen have two to three times the patches and their patches flicker three times as much. The recurrent blur loses 3% to 5% of the light and brightens corners. Both are known to work in shipped games, so this measures our one-day versions and the parts that were left out, and not the techniques.
+3. **What a shipped engine reaches is still not known in these measures.** The answer is to measure one: Lumen against the path tracer of Unreal, in the same views, with the same four numbers. That is part of the comparison with Unreal (issue #162) on the machine with the RTX 2080 Super.
+4. **The pictures have to be judged as a player sees them:** with direct light, textures and the anti-aliasing of the engine. The study program has neither textures nor anti-aliasing, and the first page compared pictures of indirect light alone, at twice the brightness, with a full picture by mistake.
+
+### What is proposed now
+
+- The limits of section 6 are withdrawn. New limits use the four measures, and their values come from what Lumen reaches in the same views, not from our program.
+- The decision between gathering at the pixel and probes on the screen stays open until both can be seen inside the engine, with its materials.
