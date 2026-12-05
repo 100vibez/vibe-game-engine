@@ -1,8 +1,8 @@
 # Rendering: Current State
 
-**Last verified:** 2026-12-04
+**Last verified:** 2026-12-05 (documents and issues; the tests were last run for 2026-12-04)
 
-This page is the source of truth for what the renderer does. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md).
+This page is the source of truth for what the renderer does. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md), and the [backlog](../roadmap/rendering-backlog.md) for everything that is open.
 
 ## Running the tests
 
@@ -35,6 +35,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Fog | Linear, exponential, exponential squared, height falloff | `lighting::fog_hides_distant_objects` (height falloff is not tested) |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…` |
+| Compressed textures | BC7 and BC5 in the memory of the GPU, kept as files after the first start. Two encoders, chosen by a setting | `textures::*` |
 | Alpha cutoff | Its shadows have the same holes | `materials::alpha_cutoff_cuts_holes`, `shadows::holes_of_a_material_let_light_through` |
 | Double-sided surfaces | From the materials of models | `models::double_sided_…` |
 | Transparency | Sorted by object centre | `materials::transparent_material_…` |
@@ -86,6 +87,8 @@ The last line is the weakest. Its light is measured by probes that are far apart
 | 64 lights | 22 FPS (45.4 ms) | 121 FPS (8.3 ms) |
 | 1,024 lights | Not possible | 119 FPS (8.4 ms) |
 
+The same scenes on an NVIDIA GeForce RTX 2080 Super, with the pictures of the comparison above, are in [the measurement of 2026-12-04](../measurements/2026-12-rtx-2080-super/README.md).
+
 After several runs in a row the machine is warm, and the same scenes are up to 7% slower.
 
 Loading Sponza takes 4.8 seconds. It took 6.5 before, without the simplified meshes for the rays.
@@ -108,7 +111,7 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 
 ## Known problems
 
-Numbers refer to findings in the [engine review of 2026-12-02](../research/engine-review-2026-12-02.md), where there is one.
+"Finding 17" and the like are findings in the [engine review of 2026-12-02](../research/engine-review-2026-12-02.md), not issues.
 
 **Wrong result**
 
@@ -125,7 +128,7 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 - `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
 - `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `shadow_resolution` and `shadow_bias` on directional lights.
-- `QualityPreset` and most of `RenderSettings` (#28).
+- `QualityPreset` and most of `RenderSettings` (finding 28).
 - `DebugVisualization` values other than depth, HiZ, shadow cascades, shadow atlas and overdraw.
 
 **Missing**
@@ -136,5 +139,8 @@ Numbers refer to findings in the [engine review of 2026-12-02](../research/engin
 
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
-- Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (#22).
+- 1,024 lamps cost 1.1 ms. REQ-RND-024 allows 1 ms.
+- On an RTX 2080 Super, compressed textures miss the picture limit of REQ-RND-025 in one picture: 1.01% where 1% is allowed (#181).
+- A game logs an error once per second while its window is not shown on Wayland (#165).
+- Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (finding 22).
 - Loading textures waits in the first frame. Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s.

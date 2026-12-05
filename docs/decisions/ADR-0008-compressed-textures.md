@@ -60,7 +60,7 @@ The maintainer decided on 2026-12-04 against a dependency that needs a C++ compi
 
 - Three new dependencies: `block_compression` 0.11.0, `texture-compressor` 0.2.4 and `ktx2` 0.5. None needs a compiler for another language.
 - `block_compression` has to follow when `wgpu` is updated. If it does not, the other encoder becomes the default: the files are the same.
-- The encoder on the GPU was tried on Metal only. If a GPU cannot run it, the processor does the work, with a message.
+- The encoder on the GPU was tried on Metal only when this was written. It ran on Vulkan since (`devlog/measurements/2026-12-rtx-2080-super/README.md`). If a GPU cannot run it, the processor does the work, with a message.
 - The first start with a large scene is slower than today, and all later ones are faster.
 - An image that holds occlusion, roughness and metalness becomes two textures with 1.5 bytes per pixel together.
 - Phones and the web need ASTC or ETC2 later. The table above gets a column for them.

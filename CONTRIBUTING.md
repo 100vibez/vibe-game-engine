@@ -119,6 +119,12 @@ Release builds (`--release`) are optimised for speed and keep their symbols, so 
 | Function length | < 50 lines | 100 lines (requires justification) |
 | Nesting depth | <= 4 levels | Extract helpers or use early returns |
 
+CI checks these limits, and the rule against `.unwrap()` outside tests, with `python3 scripts/code_standards.py`. Code written before the check breaks them, so the violations of each file are recorded in `scripts/code_standards_baseline.json`:
+
+- New code has to keep the limits. A file may not get more violations than its baseline, and a file over 500 lines may not grow.
+- A change that removes violations lowers the baseline: run `python3 scripts/code_standards.py --update` and commit the file.
+- The baseline of a pull request may not allow more anywhere than the baseline of its base branch.
+
 When files grow large, split into submodules:
 
 ```text
@@ -437,11 +443,16 @@ cargo semver-checks check-release
 Coverage is **measured, not gamed**.
 Low coverage is acceptable if justified.
 
-CI (optional):
+The nightly workflow has a job, Coverage, that runs the tests under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
+
+To measure locally (install once with `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`):
 
 ```bash
-cargo llvm-cov --all-features --workspace
+cargo llvm-cov --workspace --all-features --json --summary-only --output-path cov.json
+python3 scripts/coverage_summary.py cov.json
 ```
+
+The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the normal build. A covered line is a line that a test ran; it does not show that a test checks its result. The lines of the unit tests inside `src/` are counted too.
 
 ---
 

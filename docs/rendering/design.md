@@ -1,6 +1,6 @@
 # Renderer Design
 
-> **Status: accepted** on 2026-12-03. This page describes the renderer that Vibe should grow into. It is not what the engine does today: for that, see the [Rendering Overview](overview.md).
+> **Status: accepted** on 2026-12-03. This page describes the renderer that Vibe should grow into. It is not what the engine does today: for that, see the [rendering status](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/status/rendering.md), and the [Rendering Overview](overview.md) for how to use it.
 
 The page is the shared picture behind the rendering work. Requirements say what must be true, decision records say why a choice was made, and issues track the work. Each of them should be a step towards this design. If one does not fit, either it or this page has to change.
 
@@ -408,7 +408,7 @@ Each step becomes one or more requirements, a decision record for each lasting c
 | Rewrite or replace in steps | In steps, with the picture tests as the safety net | Old and new parts live side by side for a while |
 | Platforms | Desktop first, with a base level that fits the web | Two ways to reach textures, both tested |
 | Graphics API | `wgpu`, kept inside two layers | New GPU features arrive later than in the native APIs |
-| Shading | Clustered forward, with room for a visibility buffer | Extremely dense geometry has to wait |
+| Shading | Deferred for solid objects and clustered forward for transparent ones (ADR-0006), with room for a visibility buffer | Extremely dense geometry has to wait |
 | Textures | One large table at the full level | Objects are grouped by material at the base level |
 | Extension | The same borders for the engine and for games | They need care, and change until a released game depends on them |
 | Progress | A reference scene, compared with other engines on the same machine | The scene has to be kept equal in every engine |

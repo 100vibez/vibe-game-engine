@@ -108,6 +108,7 @@ Examples:
 cargo fmt --all
 cargo clippy --all-targets
 cargo test
+python3 scripts/code_standards.py   # file, function, nesting and unwrap limits
 
 # Check current branch
 git branch --show-current
