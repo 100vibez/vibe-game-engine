@@ -13,7 +13,7 @@ use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_scene::{ComponentData, EntityData};
 
-use crate::session::EditorSession;
+use crate::session::{EditorSession, NewComponent};
 
 /// How much a transform field changes per point of drag: position, rotation in degrees, scale.
 const POSITION_SPEED: f64 = 0.05;
@@ -66,6 +66,8 @@ enum Action {
     SetEnabled(Uuid, bool),
     SetTransform(Uuid, Transform, Option<Uuid>),
     SetComponent(Uuid, String, ComponentData, Option<Uuid>),
+    AddComponent(Uuid, NewComponent),
+    RemoveComponent(Uuid, String),
     CommitText(TextTarget, String),
 }
 
@@ -94,6 +96,7 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
         Shown::Several(count) => message(ui, &format!("{count} entities selected")),
         Shown::Asset(path) => asset(ui, &path),
         Shown::Entity(entity) => {
+            let addable = session.addable_components(entity.id);
             egui::ScrollArea::vertical()
                 .auto_shrink(false)
                 .show(ui, |ui| {
@@ -103,7 +106,7 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
                     };
                     // In play mode the session refuses every change, so the fields are
                     // shown disabled.
-                    ui.add_enabled_ui(editing, |ui| fields.entity(ui, &entity));
+                    ui.add_enabled_ui(editing, |ui| fields.entity(ui, &entity, &addable));
                 });
         }
     }
@@ -171,7 +174,7 @@ struct Fields<'a> {
 }
 
 impl Fields<'_> {
-    fn entity(&mut self, ui: &mut egui::Ui, entity: &EntityData) {
+    fn entity(&mut self, ui: &mut egui::Ui, entity: &EntityData, addable: &[NewComponent]) {
         // The name field keeps one id for every entity, so that a name being typed is
         // still applied to its entity when a click selects another one.
         let name_id = ui.make_persistent_id("inspector_name");
@@ -192,6 +195,7 @@ impl Fields<'_> {
                 .show(ui, |ui| self.transform(ui, entity));
             components::show(self, ui, entity);
         });
+        components::add_menu(self, ui, entity.id, addable);
     }
 
     fn transform(&mut self, ui: &mut egui::Ui, entity: &EntityData) {
@@ -355,6 +359,12 @@ fn apply(action: Action, session: &mut EditorSession) {
         }
         Action::SetComponent(entity, component, data, drag) => {
             session.set_component(entity, &component, data, drag);
+        }
+        Action::AddComponent(entity, component) => {
+            session.add_component(entity, component);
+        }
+        Action::RemoveComponent(entity, component) => {
+            session.remove_component(entity, &component);
         }
         Action::CommitText(target, text) => commit_text(session, target, text),
     }

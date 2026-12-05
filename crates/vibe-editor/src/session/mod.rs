@@ -8,6 +8,7 @@
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
 mod autosave;
+mod components;
 mod entities;
 mod play;
 mod project;
@@ -29,6 +30,7 @@ use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::{GizmoMode, GizmoSpace};
 pub use autosave::{autosave_path, RecoverableScene};
+pub use components::NewComponent;
 pub use entities::NewEntity;
 pub use play::{PlayState, SavedPlayState};
 pub use scenes::{SaveOutcome, UnsavedScene};

@@ -1,0 +1,159 @@
+//! REQ-EDITOR-067: components are added and removed in the Inspector.
+
+mod support;
+
+use egui_kittest::kittest::Queryable;
+use serde_json::json;
+use tempfile::TempDir;
+use uuid::Uuid;
+use vibe_editor::session::{EditorSession, NewComponent};
+use vibe_editor::shell::EditorShell;
+use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
+use vibe_scene::{ComponentData, EntityData, SceneSpawner};
+
+use support::*;
+
+/// A session with the selected entity Lamp, which has a component the editor cannot add.
+fn session_with_lamp(dir: &TempDir) -> (EditorSession, Uuid) {
+    let mut session = session(dir);
+    session.new_scene();
+    session.create_entity("Lamp");
+    let document = session.active_document_mut().expect("a scene is active");
+    let id = document.entities[0].id;
+    let health = ComponentData(json!({ "max": 100 }));
+    let entity = document.get_entity_mut(id).expect("Lamp exists");
+    entity.components.insert("Health".to_string(), health);
+    session.set_selection(vec![id]);
+    (session, id)
+}
+
+fn shell_with_lamp(dir: &TempDir) -> (Shell, Uuid) {
+    let (session, id) = session_with_lamp(dir);
+    let mut harness = harness_of(EditorShell::new(session));
+    harness.run();
+    (harness, id)
+}
+
+fn lamp(session: &EditorSession) -> &EntityData {
+    let document = session.active_document().expect("a scene is active");
+    document.entities.first().expect("Lamp exists")
+}
+
+fn component_names(session: &EditorSession) -> Vec<String> {
+    let mut names: Vec<String> = lamp(session).components.keys().cloned().collect();
+    names.sort();
+    names
+}
+
+fn add(harness: &mut Shell, component: &str) {
+    click(harness, "Add Component");
+    click(harness, component);
+}
+
+#[test]
+fn req_editor_067_add_component_adds_the_default_values_of_the_engine() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_lamp(&dir);
+
+    add(&mut harness, "PointLight");
+
+    let session = &harness.state().session;
+    assert_eq!(component_names(session), ["Health", "PointLight"]);
+    let light = &lamp(session).components["PointLight"];
+    let default = serde_json::to_value(PointLight::default()).expect("json");
+    assert_eq!(light.as_json(), &default);
+    assert!(session.is_active_scene_dirty());
+    // The section of the new component is shown, with its Remove button.
+    harness.get_by_label("Remove PointLight");
+}
+
+#[test]
+fn req_editor_067_every_added_component_is_read_by_a_game() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, id) = session_with_lamp(&dir);
+    for component in NewComponent::ALL {
+        assert!(session.add_component(id, component), "{component:?}");
+    }
+    assert!(session.addable_components(id).is_empty());
+    let document = session.active_document().expect("a scene is active");
+
+    let mut world = vibe_core::World::new();
+    let (ids, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
+
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let lamp = ids.get_entity(id).expect("Lamp is in the world");
+    assert!(world.get::<Camera>(lamp).is_some());
+    assert!(world.get::<DirectionalLight>(lamp).is_some());
+    assert!(world.get::<Material>(lamp).is_some());
+    assert!(world.get::<Mesh>(lamp).is_some());
+    assert!(world.get::<PointLight>(lamp).is_some());
+    assert!(world.get::<Skybox>(lamp).is_some());
+    assert!(world.get::<SpotLight>(lamp).is_some());
+}
+
+#[test]
+fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, id) = shell_with_lamp(&dir);
+    add(&mut harness, "Camera");
+
+    click(&mut harness, "Add Component");
+    // The only node named Camera is its section: the menu has no such item any more.
+    assert_eq!(harness.query_all_by_label("Camera").count(), 1);
+    assert_eq!(harness.query_all_by_label("SpotLight").count(), 1);
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+
+    let session = &mut harness.state_mut().session;
+    assert!(!session.add_component(id, NewComponent::Camera), "twice");
+    for component in session.addable_components(id) {
+        assert!(session.add_component(id, component));
+    }
+    harness.run();
+    assert!(is_disabled(&harness, "Add Component"));
+}
+
+#[test]
+fn req_editor_067_remove_takes_any_component_away() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_lamp(&dir);
+    add(&mut harness, "Mesh");
+
+    click(&mut harness, "Remove Health");
+
+    assert_eq!(component_names(&harness.state().session), ["Mesh"]);
+    assert!(harness.query_by_label("Remove Health").is_none());
+}
+
+#[test]
+fn req_editor_067_add_and_remove_are_one_undo_step_each() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_lamp(&dir);
+    add(&mut harness, "Skybox");
+    click(&mut harness, "Remove Health");
+
+    let session = &mut harness.state_mut().session;
+    assert!(session.undo());
+    assert_eq!(component_names(session), ["Health", "Skybox"]);
+    let health = &lamp(session).components["Health"];
+    assert_eq!(health.as_json(), &json!({ "max": 100 }));
+    assert!(session.undo());
+    assert_eq!(component_names(session), ["Health"]);
+    assert!(session.redo());
+    assert_eq!(component_names(session), ["Health", "Skybox"]);
+}
+
+#[test]
+fn req_editor_067_nothing_is_added_or_removed_in_play_mode() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, id) = shell_with_lamp(&dir);
+    assert!(harness.state_mut().session.play());
+    harness.run();
+
+    assert!(is_disabled(&harness, "Add Component"));
+    assert!(is_disabled(&harness, "Remove Health"));
+    let session = &mut harness.state_mut().session;
+    assert!(!session.add_component(id, NewComponent::Camera));
+    assert!(!session.remove_component(id, "Health"));
+    assert_eq!(component_names(session), ["Health"]);
+}

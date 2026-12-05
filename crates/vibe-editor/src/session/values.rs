@@ -68,7 +68,7 @@ impl EditorSession {
     }
 
     /// Applies `change` to the values of an entity as one command, when it changes something.
-    fn set_entity_values(
+    pub(super) fn set_entity_values(
         &mut self,
         entity_id: Uuid,
         drag: Option<Uuid>,

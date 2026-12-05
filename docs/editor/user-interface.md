@@ -173,7 +173,8 @@ The Inspector shows the selected entity, and its values can be changed there:
 |---|---|
 | | Name, Enabled |
 | Transform | Position, Rotation as X, Y and Z angles in degrees, Scale |
-| One section for each component, in alphabetical order | The values stored in that component |
+| One section for each component, in alphabetical order | The values stored in that component, and a **Remove** button that takes the component away |
+| **Add Component** | A menu of the components that the entity does not have. See [Components](entity-operations.md#components) |
 
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
 - A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. Any other value of a component is shown as text and cannot be changed.
@@ -216,6 +217,6 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 - A pane cannot be detached into a window of its own.
 - Which panes are hidden is not saved: at the next start every pane is shown.
 - The Hierarchy cannot change the order of entities under one parent.
-- The Inspector cannot change several entities together, and cannot add or remove components.
+- The Inspector cannot change several entities together.
 - The Console shows no time for a message.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport-is-a-placeholder).
