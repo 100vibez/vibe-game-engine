@@ -1,11 +1,9 @@
 //! The command that changes the values of an entity: its Enabled flag, its transform and its
 //! components.
 
-use std::collections::HashMap;
-
 use uuid::Uuid;
 use vibe_core::Transform;
-use vibe_scene::{ComponentData, EntityData, SceneDocument};
+use vibe_scene::{Components, EntityData, SceneDocument};
 
 use super::Command;
 
@@ -17,7 +15,7 @@ pub struct EntityValues {
     /// The local transform.
     pub transform: Transform,
     /// The components, keyed by name.
-    pub components: HashMap<String, ComponentData>,
+    pub components: Components,
 }
 
 impl EntityValues {
