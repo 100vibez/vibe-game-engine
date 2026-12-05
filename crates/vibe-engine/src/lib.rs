@@ -175,7 +175,7 @@ pub mod advanced {
     pub use uuid::Uuid;
 
     /// Render pipelines for custom rendering.
-    pub use crate::renderer::{TexturedPipeline, UnlitPipeline, Vertex};
+    pub use crate::renderer::{UnlitPipeline, Vertex};
 
     /// Low-level mesh types.
     pub use crate::renderer::{GpuMesh, MeshData};
