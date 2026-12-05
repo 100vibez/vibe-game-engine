@@ -20,7 +20,6 @@
 //! - `graph`: Main `RenderGraph` struct for building graphs
 //! - `compiler`: Graph compilation with topological sorting
 //! - `executor`: Graph execution with resource pooling
-//! - [`aliasing`]: Resource aliasing for memory optimization
 //!
 //! # Example
 //!
@@ -129,10 +128,8 @@
 //! - **Type Safety**: Handles prevent mixing up different resource types
 //! - **Automatic Synchronization**: Dependencies are inferred from resource usage
 //! - **Efficient Execution**: Passes can be reordered and parallelized where possible
-//! - **Memory Optimization**: Resource aliasing reduces VRAM usage
 //! - **Debugging**: Named resources and passes for easy debugging
 
-pub mod aliasing;
 mod compiler;
 mod executor;
 mod graph;
@@ -169,12 +166,6 @@ pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, Re
 pub use executor::{
     GraphExecuteError, GraphExecutor, GraphImports, PassTime, PooledBuffer, PooledTexture,
     ResourcePool,
-};
-
-// Re-export aliasing types
-pub use aliasing::{
-    combine_buffer_usages, combine_texture_usages, AliasingOptimizer, AliasingStats,
-    BufferCompatibility, TextureCompatibility,
 };
 
 #[cfg(test)]

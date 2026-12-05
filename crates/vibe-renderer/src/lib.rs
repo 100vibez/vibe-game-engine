@@ -50,7 +50,6 @@ mod pipeline_builder;
 mod pipeline_config;
 mod plugin;
 mod render_world;
-pub mod scene;
 mod ssao;
 pub mod ssr;
 mod taa;
@@ -100,7 +99,7 @@ pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, PBR_FORWARD_SHADER,
 };
-pub use pipeline::{TexturedPipeline, UnlitPipeline};
+pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
     CompiledPipeline, ForwardPlusBuilder, PipelineBuildError, PipelineBuilder, PipelineResources,
     RenderWorldData,
@@ -146,12 +145,8 @@ pub use fog::{
     create_fog_bind_group, create_fog_bind_group_layout, FogMode, FogSettings, FogUniform,
 };
 
-// GPU Culling exports
-pub use culling::{
-    CullUniforms, CullingConfig, DrawIndexedIndirect, Frustum, FrustumPlane, FrustumPlaneIndex,
-    GpuCullingPipeline, MeshDescriptor, ObjectData, DEFAULT_MAX_MESHES, DEFAULT_MAX_OBJECTS,
-    GPU_CULL_SHADER, WORKGROUP_SIZE,
-};
+// Culling exports
+pub use culling::{Frustum, FrustumPlane, FrustumPlaneIndex};
 
 // Screen-Space Reflections exports
 pub use ssr::{
@@ -169,20 +164,3 @@ pub use pass::{
 
 /// Version information for the renderer crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Placeholder struct to ensure the crate compiles.
-pub struct Renderer;
-
-impl Renderer {
-    /// Creates a new renderer instance.
-    #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl Default for Renderer {
-    fn default() -> Self {
-        Self::new()
-    }
-}

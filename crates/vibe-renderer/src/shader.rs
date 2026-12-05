@@ -3,9 +3,6 @@ use wgpu::{Device, ShaderModule};
 /// Embedded unlit shader source
 pub const UNLIT_SHADER: &str = include_str!("shaders/unlit.wgsl");
 
-/// Embedded textured shader source
-pub const TEXTURED_SHADER: &str = include_str!("shaders/textured.wgsl");
-
 /// Embedded PBR forward lighting shader source
 pub const PBR_FORWARD_SHADER: &str = concat!(
     include_str!("shaders/pbr_forward.wgsl"),
@@ -15,9 +12,6 @@ pub const PBR_FORWARD_SHADER: &str = concat!(
 
 /// Embedded shadow mapping shader source
 pub const SHADOW_SHADER: &str = include_str!("shaders/shadow.wgsl");
-
-/// Embedded skybox shader source
-pub const SKYBOX_SHADER: &str = include_str!("shaders/skybox.wgsl");
 
 /// Creates a shader module from the provided source code.
 ///
