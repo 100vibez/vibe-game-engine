@@ -94,6 +94,8 @@ and the allowed values are fixed.
 | Accepted | Agreed; work may start | Maintainer, when that pull request is merged or later |
 | Implemented | Code merged; verification not yet complete | The implementing pull request |
 | Verified | Every acceptance criterion is covered by the named verification | The pull request that completes verification |
+
+The check of the requirement files (`scripts/requirements_index.py`) fails when a `Verified` requirement names, in backticks, a file or folder under `crates/`, `examples/`, `tools/` or `scripts/` that does not exist. A requirement that is not yet verified may name the test file it plans.
 | Rejected | Decided against; the file stays, with the reason in *Notes* | Maintainer |
 | Superseded | Replaced; *Notes* names the replacement | Author of the replacement |
 

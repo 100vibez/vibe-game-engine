@@ -28,7 +28,7 @@ Selecting what one sees is the most direct way to choose what the other tools ac
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_024_*`. They project points of the scene to the pane with the session's camera and click there.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_024_*`. They project points of the scene to the pane with the session's camera and click there.
 
 ## Notes
 

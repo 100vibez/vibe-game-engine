@@ -26,7 +26,7 @@ This is how the transform tools of the old interface work, and the new viewport 
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_026_*`. They press on a handle found by projecting a point of the scene, drag to another projected point, and read the transform from the session.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_026_*`. They press on a handle found by projecting a point of the scene, drag to another projected point, and read the transform from the session.
 
 ## Notes
 

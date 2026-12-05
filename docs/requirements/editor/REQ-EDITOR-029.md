@@ -26,7 +26,7 @@ The old interface has these buttons on its main toolbar, with a text that shows 
 
 ## Verification
 
-`req_editor_029_play_pause_resume_and_stop` in `crates/vibe-editor/tests/viewport_tools.rs`. What Stop restores is verified by `req_editor_001_stop_restores_scene_selection_and_camera` in `crates/vibe-editor/tests/session/main.rs`.
+`req_editor_029_play_pause_resume_and_stop` in `crates/vibe-editor/tests/viewport_tools/`. What Stop restores is verified by `req_editor_001_stop_restores_scene_selection_and_camera` in `crates/vibe-editor/tests/session/main.rs`.
 
 ## Notes
 
