@@ -27,7 +27,7 @@ In the old interface the asset context menu is never shown: a right click only w
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`, and `req_editor_020_file_manager_opens_the_folder_of_a_file` in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_020_*`. The tests check that Show in File Manager is offered and which folder it opens, but do not start the file manager.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/context_menu.rs`, and `req_editor_020_file_manager_opens_the_folder_of_a_file` in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_020_*`. The tests check that Show in File Manager is offered and which folder it opens, but do not start the file manager.
 
 ## Notes
 

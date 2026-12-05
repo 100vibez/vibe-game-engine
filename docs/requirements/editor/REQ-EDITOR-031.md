@@ -30,7 +30,7 @@ The Assets pane shows the open project's content folder, and nothing in the egui
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_031_*`. The native file dialog is replaced by a picker that answers with prepared paths.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_031_*`. The native file dialog is replaced by a picker that answers with prepared paths.
 
 ## Notes
 

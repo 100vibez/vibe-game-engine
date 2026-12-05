@@ -30,7 +30,7 @@ The scene builder already has one definition of the three shapes, in the form th
 
 ## Verification
 
-Tests named `req_scene_013_*` in `crates/vibe-editor/tests/scene_format.rs`, which drive an `EditorSession` without a window and spawn the saved file into a `World`, and `req_scene_013_create_plane_from_the_menu_adds_a_mesh_and_a_material` with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs`, which chooses Create > Plane in the menu.
+Tests named `req_scene_013_*` in `crates/vibe-editor/tests/scene_format.rs`, which drive an `EditorSession` without a window and spawn the saved file into a `World`, and `req_scene_013_create_plane_from_the_menu_adds_a_mesh_and_a_material` with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs`, which chooses Create > Plane in the menu.
 
 ## Notes
 

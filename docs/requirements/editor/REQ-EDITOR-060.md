@@ -36,7 +36,7 @@ The engine does not care about the name of a scene file (`docs/architecture/scen
 
 ## Verification
 
-Tests named `req_editor_060_*`. Criterion 1: unit tests in `crates/vibe-editor/src/scene/file_name.rs` and `crates/vibe-editor/src/shell/assets/tests.rs`. Criterion 2: `req_editor_060_a_json_file_that_is_no_scene_is_not_listed_or_opened_as_one` with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`; that only a file of the kind Scene is opened by a drop on the viewport is covered by `req_editor_030_only_models_and_scenes_are_dropped`. Criteria 3 to 6: two tests in `crates/vibe-editor/tests/save_dialogs.rs`, with the picker that answers with prepared paths.
+Tests named `req_editor_060_*`. Criterion 1: unit tests in `crates/vibe-editor/src/scene/file_name.rs` and `crates/vibe-editor/src/shell/assets/tests.rs`. Criterion 2: `req_editor_060_a_json_file_that_is_no_scene_is_not_listed_or_opened_as_one` with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`; that only a file of the kind Scene is opened by a drop on the viewport is covered by `req_editor_030_only_models_and_scenes_are_dropped`. Criteria 3 to 6: two tests in `crates/vibe-editor/tests/save_dialogs.rs`, with the picker that answers with prepared paths.
 
 ## Notes
 

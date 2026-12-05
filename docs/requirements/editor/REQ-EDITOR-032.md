@@ -27,7 +27,7 @@ In the old interface the dialog only refuses an empty name. Any other problem, s
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_032_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_032_*`.
 
 ## Notes
 
