@@ -50,7 +50,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$)'
+            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|scripts/code_standards)'
             if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
               dependencies=true
             fi
@@ -110,6 +110,42 @@ jobs:
 
       - name: cargo clippy (deny warnings)
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+  # The limits of CONTRIBUTING.md on the length of files and functions, on nesting and on
+  # unwrap, against the baseline of the code that already breaks them.
+  standards:
+    name: Code limits (ratchet)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev
+
+      - name: Install Rust (stable) + clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
+
+      - name: Check the code limits against the baseline
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            # The baseline of a pull request may not allow more than the one of its base.
+            git fetch --depth=1 origin "$BASE_REF"
+            python3 scripts/code_standards.py --base-ref FETCH_HEAD
+          else
+            python3 scripts/code_standards.py
+          fi
 
   test:
     name: Tests (nextest)

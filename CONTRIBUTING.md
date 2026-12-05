@@ -119,6 +119,12 @@ Release builds (`--release`) are optimised for speed and keep their symbols, so 
 | Function length | < 50 lines | 100 lines (requires justification) |
 | Nesting depth | <= 4 levels | Extract helpers or use early returns |
 
+CI checks these limits, and the rule against `.unwrap()` outside tests, with `python3 scripts/code_standards.py`. Code written before the check breaks them, so the violations of each file are recorded in `scripts/code_standards_baseline.json`:
+
+- New code has to keep the limits. A file may not get more violations than its baseline, and a file over 500 lines may not grow.
+- A change that removes violations lowers the baseline: run `python3 scripts/code_standards.py --update` and commit the file.
+- The baseline of a pull request may not allow more anywhere than the baseline of its base branch.
+
 When files grow large, split into submodules:
 
 ```text
