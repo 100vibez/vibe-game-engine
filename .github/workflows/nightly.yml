@@ -80,16 +80,18 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Install cargo-llvm-cov
+      - name: Install cargo-llvm-cov and cargo-nextest
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov,nextest
 
-      # The rendering tests run on Mesa's software driver, as in the CI test job.
+      # The rendering tests run on Mesa's software driver, as in the CI test job, and
+      # through nextest as there: with all tests of a binary in one process, as
+      # `cargo test` runs them, the rendering tests end with SIGSEGV on that driver.
       - name: cargo llvm-cov
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: cargo llvm-cov --workspace --all-features --json --summary-only --output-path coverage.json
+        run: cargo llvm-cov nextest --workspace --all-features --json --summary-only --output-path coverage.json
 
       - name: Write the coverage of each crate to the summary of the run
         run: python3 scripts/coverage_summary.py coverage.json | tee -a "$GITHUB_STEP_SUMMARY"
