@@ -63,7 +63,7 @@ The known limitations of each area are listed at the end of its page in `docs/ed
 
 - Eleven files of the crate are longer than the limit of 500 lines; the largest are `src/thumbnails.rs` (1169) and `src/mesh_thumbnails.rs` (925).
 - The length of functions is not checked by a tool: the workspace allows the clippy lint `too_many_lines`.
-- Test coverage is not measured.
+- Line coverage of the crate, first measured on 2026-12-05: 91.6 % of 9225 lines. It is reported nightly and has no gate.
 
 ---
 
