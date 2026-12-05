@@ -61,13 +61,14 @@ pub(super) fn sampler(device: &wgpu::Device) -> wgpu::Sampler {
     })
 }
 
-/// Creates the bind group of a white 1x1 texture, for meshes without a texture.
+/// Creates the bind group of a 1x1 texture that fills the texture binding of a mesh without
+/// a texture. No pixel is written to it and none is read: the shader samples the texture
+/// only when the uniform flag `has_texture` is set.
 pub(super) fn default_texture_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     sampler: &wgpu::Sampler,
 ) -> wgpu::BindGroup {
-    // Create default white 1x1 texture
     let default_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Mesh Thumbnail Default Texture"),
         size: wgpu::Extent3d {
