@@ -27,7 +27,7 @@ The Inspector shows the selected asset, so the editor has one selection: an asse
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs` and `req_editor_018_selecting_an_asset_clears_the_entity_selection` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_018_*`. A double click is two clicks within egui's double-click time.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs` and `req_editor_018_selecting_an_asset_clears_the_entity_selection` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_018_*`. A double click is two clicks within egui's double-click time.
 
 ## Notes
 

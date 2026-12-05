@@ -27,7 +27,7 @@ Until issue #66 the editor application held the window, the GPU state, the widge
 
 ## Verification
 
-Integration tests in `crates/vibe-editor/tests/session.rs`, each named `req_editor_001_*`. They drive `vibe_editor::session::EditorSession` directly; `req_editor_001_session_code_names_no_window_or_gpu_api` checks criterion 5 by reading the source files.
+Integration tests in `crates/vibe-editor/tests/session/main.rs`, each named `req_editor_001_*`. They drive `vibe_editor::session::EditorSession` directly; `req_editor_001_session_code_names_no_window_or_gpu_api` checks criterion 5 by reading the source files.
 
 ## Notes
 

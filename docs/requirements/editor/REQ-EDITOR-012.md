@@ -27,4 +27,4 @@ In the old interface the name in the Inspector cannot be edited, and the Enabled
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session.rs`, all named `req_editor_012_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_012_*`.

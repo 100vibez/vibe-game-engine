@@ -27,7 +27,7 @@ The transform tools are the editor's way to place entities. The old interface ha
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_025_*`; `req_editor_025_no_transform_drag_in_play_mode` in `crates/vibe-editor/tests/session.rs` checks that the session refuses a drag in play mode. The snapshot is `tests/snapshots/viewport_move_gizmo.png`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_025_*`; `req_editor_025_no_transform_drag_in_play_mode` in `crates/vibe-editor/tests/session/viewport.rs` checks that the session refuses a drag in play mode. The snapshot is `tests/snapshots/viewport_move_gizmo.png`.
 
 ## Notes
 

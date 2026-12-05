@@ -27,7 +27,7 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`, named `req_editor_019_*`. The snapshot is `tests/snapshots/assets_pane.png`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, named `req_editor_019_*`. The snapshot is `tests/snapshots/assets_pane.png`.
 
 ## Notes
 

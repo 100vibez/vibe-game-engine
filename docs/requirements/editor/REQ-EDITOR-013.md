@@ -26,7 +26,7 @@ In the old interface the transform fields cannot be edited, and the transform co
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session.rs`, all named `req_editor_013_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_013_*`.
 
 ## Notes
 

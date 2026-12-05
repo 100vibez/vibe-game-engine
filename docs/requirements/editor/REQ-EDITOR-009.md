@@ -28,7 +28,7 @@ The old interface cannot make an entity the child of another or change a parent;
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` and a test of the rules in `crates/vibe-editor/tests/session.rs`, all named `req_editor_009_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs` and a test of the rules in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_009_*`.
 
 ## Notes
 

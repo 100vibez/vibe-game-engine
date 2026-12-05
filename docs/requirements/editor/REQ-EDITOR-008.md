@@ -26,7 +26,7 @@ The old interface cannot rename an entity at all: the name is fixed when the ent
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs`, named `req_editor_008_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs`, named `req_editor_008_*`.
 
 ## Notes
 
