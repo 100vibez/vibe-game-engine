@@ -1,0 +1,4 @@
+# The limits of CONTRIBUTING.md, for scripts/code_standards.py only.
+too-many-lines-threshold = 50
+excessive-nesting-threshold = 4
+allow-unwrap-in-tests = true

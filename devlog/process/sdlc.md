@@ -364,6 +364,12 @@ request. They are introduced as a **ratchet**:
 3. A change that removes a violation also removes it from the baseline.
 4. The baseline never grows. A rule is fully enforced when its baseline is empty.
 
+Built on 2026-12-05 (issue #196) for the length of files and functions, nesting and `unwrap`:
+`scripts/code_standards.py` with the baseline `scripts/code_standards_baseline.json`, run by the
+CI job "Code limits (ratchet)". The baseline of that day, over all targets: 68 files over 500
+lines, 121 functions over 50 lines, 200 places nested deeper than 4, 35 `unwrap` calls outside
+tests. The numbers in the paragraph above are an earlier count made by another method.
+
 Coverage follows the same idea: no fixed target at first, only that it does not decrease.
 
 ## 9. Decisions
