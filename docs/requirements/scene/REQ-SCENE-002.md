@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-002 |
 | Area | Scene |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #5, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-engine` |
 
@@ -25,8 +25,10 @@ When the initial scene cannot be loaded or spawned, the engine SHALL report the 
 
 ## Verification
 
-Integration test running several frames with a missing file and with an invalid embedded scene.
+Tests named `req_scene_002_*` in `crates/vibe-engine/tests/initial_scene.rs`, on games put together with `Game::into_app` and run with `App::update`. For criterion 1, the scene file is missing in the first frame and is written before three more frames: no frame has an entity of the scene, so the load was tried once. The log line is written in the same place as the one attempt and is not captured by a test. For criterion 2, a scene with a dangling parent is run for four frames and the entities of the world are counted after each. For criterion 3, the tests read the resource `InitialSceneError`: an input error for the missing file, a JSON error for text that is not a scene, and `SceneError::DanglingParent` with the name of the entity.
 
 ## Notes
 
 Implemented most simply on top of REQ-CORE-003 and REQ-SCENE-001.
+
+The value is the resource `vibe_engine::InitialSceneError`. The resource `InitialScene` is removed from the world when the load is tried. A way for the application to ask for another attempt is not part of this requirement and does not exist.

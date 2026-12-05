@@ -156,7 +156,17 @@ impl Game {
     /// Runs the game.
     ///
     /// This method does not return until the game exits.
-    pub fn run(mut self) {
+    pub fn run(self) {
+        self.into_app().run();
+    }
+
+    /// Puts the game together and gives its [`App`], without opening a window.
+    ///
+    /// [`Game::run`] runs this app. A test, or a program with a loop of its own, calls
+    /// `App::update` on it: the first update loads the initial scene and runs the startup
+    /// systems, and nothing is drawn.
+    #[must_use]
+    pub fn into_app(mut self) -> App {
         // Configure window
         self.app.insert_resource(WindowConfig {
             title: self.title,
@@ -169,84 +179,73 @@ impl Game {
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);
 
-        let config = self
-            .pipeline_config
-            .take()
-            .unwrap_or_else(RenderPipelineConfig::default);
+        let config = self.pipeline_config.take().unwrap_or_default();
         self.app
             .insert_resource(RenderPipelineConfigResource(config));
 
-        // Set up initial scene loading and spawning
+        // The initial scene is loaded before every startup system and every system of a frame
         if let Some(scene_source) = self.initial_scene {
             self.app.insert_resource(InitialScene(scene_source));
-            self.app.add_system(load_and_spawn_scene_system);
+            self.app.add_pre_startup_system(load_initial_scene);
         }
 
         // Set up render graph-based rendering
         setup_renderer(&mut self.app);
 
-        self.app.run();
+        self.app
     }
 }
 
-/// System to load and spawn the initial scene into the ECS world.
-fn load_and_spawn_scene_system(world: &mut World) {
-    // Check if already loaded using a local resource
-    #[derive(Resource, Default)]
-    struct SceneSpawned(bool);
+/// The reason why the initial scene of a game is not in the world.
+///
+/// The engine inserts this resource when the scene given to [`Game::scene`],
+/// [`Game::scene_embedded`] or [`Game::scene_document`] cannot be read or spawned. It tries
+/// once, before the first system of the game runs, and writes the error to the log once. The
+/// game goes on with a world that has no entity of the scene.
+///
+/// # Example
+///
+/// ```
+/// use bevy_ecs::prelude::*;
+/// use vibe_engine::InitialSceneError;
+///
+/// fn stop_without_a_scene(failure: Option<Res<InitialSceneError>>) {
+///     if let Some(failure) = failure {
+///         eprintln!("no scene: {}", failure.error);
+///     }
+/// }
+/// ```
+#[derive(Resource, Debug)]
+pub struct InitialSceneError {
+    /// What went wrong.
+    pub error: SceneError,
+}
 
-    // Initialize resource if not present
-    if world.get_resource::<SceneSpawned>().is_none() {
-        world.insert_resource(SceneSpawned::default());
-    }
-
-    // Check if already spawned
-    if world.get_resource::<SceneSpawned>().is_some_and(|s| s.0) {
-        return;
-    }
-
-    let Some(initial_scene) = world.get_resource::<InitialScene>() else {
+/// Loads and spawns the initial scene. Runs once, see [`App::add_pre_startup_system`].
+fn load_initial_scene(world: &mut World) {
+    let Some(InitialScene(source)) = world.remove_resource::<InitialScene>() else {
         return;
     };
-
-    let scene_doc = match &initial_scene.0 {
-        SceneSource::File(path) => match SceneDocument::load(path) {
-            Ok(doc) => {
-                log::info!("Loaded scene from {path:?}");
-                doc
-            }
-            Err(e) => {
-                log::error!("Failed to load scene {path:?}: {e}");
-                return;
-            }
-        },
-        SceneSource::Embedded(json) => match SceneDocument::from_json(json) {
-            Ok(doc) => {
-                log::info!("Loaded embedded scene: {}", doc.name);
-                doc
-            }
-            Err(e) => {
-                log::error!("Failed to parse embedded scene: {e}");
-                return;
-            }
-        },
-        SceneSource::Document(doc) => {
-            log::info!("Using provided scene: {}", doc.name);
-            doc.clone()
+    let loaded = read_scene(source).and_then(|scene| spawn_scene_document(world, scene));
+    match loaded {
+        Ok(()) => log::info!("Initial scene spawned successfully"),
+        Err(error) => {
+            log::error!("The initial scene is not loaded: {error}");
+            world.insert_resource(InitialSceneError { error });
         }
-    };
-
-    if let Err(e) = spawn_scene_document(world, scene_doc) {
-        log::error!("Failed to spawn scene: {e:?}");
-        return;
     }
+}
 
-    // Mark as spawned
-    if let Some(mut spawned) = world.get_resource_mut::<SceneSpawned>() {
-        spawned.0 = true;
+/// Reads the document of a scene from where the game said it is.
+fn read_scene(source: SceneSource) -> Result<SceneDocument, SceneError> {
+    match source {
+        SceneSource::File(path) => {
+            log::info!("Loading scene from {path:?}");
+            SceneDocument::load(&path)
+        }
+        SceneSource::Embedded(json) => SceneDocument::from_json(json),
+        SceneSource::Document(document) => Ok(document),
     }
-
-    log::info!("Initial scene spawned successfully");
 }
 
 /// Spawns a scene's entities and inserts its global settings as resources.

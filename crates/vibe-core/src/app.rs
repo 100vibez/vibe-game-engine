@@ -54,6 +54,12 @@ pub struct App {
     world: World,
     /// The schedule containing all systems to run
     schedule: Schedule,
+    /// Systems of the engine that run once, before the startup systems
+    pre_startup: Schedule,
+    /// Systems that run once, before the first run of `schedule`
+    startup: Schedule,
+    /// Whether the two startup schedules have run
+    started: bool,
     /// Optional render callback called each frame
     render_callback: Option<RenderCallback>,
 }
@@ -73,6 +79,9 @@ impl App {
         Self {
             world,
             schedule: Schedule::default(),
+            pre_startup: Schedule::default(),
+            startup: Schedule::default(),
+            started: false,
             render_callback: None,
         }
     }
@@ -120,6 +129,43 @@ impl App {
     /// ```
     pub fn add_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
         self.schedule.add_systems(system);
+        self
+    }
+
+    /// Adds a system that runs once, in the first update, before every system added with
+    /// [`App::add_system`].
+    ///
+    /// Use it for work that is done one time, such as finding the player entity. What the
+    /// system puts into the world through commands is there when the systems of the frame run.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use vibe_core::App;
+    /// use bevy_ecs::prelude::*;
+    ///
+    /// fn setup(mut commands: Commands) {
+    ///     commands.spawn_empty();
+    /// }
+    ///
+    /// let mut app = App::new();
+    /// app.add_startup_system(setup);
+    /// app.update();
+    /// app.update();
+    /// assert_eq!(app.world().entities().len(), 1);
+    /// ```
+    pub fn add_startup_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
+        self.startup.add_systems(system);
+        self
+    }
+
+    /// Adds a system that runs once, before every system added with
+    /// [`App::add_startup_system`].
+    ///
+    /// The engine loads the initial scene of a game here, so that a startup system finds the
+    /// entities of the scene. A game normally uses [`App::add_startup_system`].
+    pub fn add_pre_startup_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
+        self.pre_startup.add_systems(system);
         self
     }
 
@@ -208,8 +254,14 @@ impl App {
     /// Runs a single update of the schedule.
     ///
     /// This executes all systems that have been added to the app.
-    /// Typically called internally by the game loop.
+    /// Typically called internally by the game loop. The first call runs the startup
+    /// systems before them; no later call runs a startup system again.
     pub fn update(&mut self) {
+        if !self.started {
+            self.started = true;
+            self.pre_startup.run(&mut self.world);
+            self.startup.run(&mut self.world);
+        }
         self.schedule.run(&mut self.world);
     }
 
@@ -391,69 +443,4 @@ impl ApplicationHandler for AppRunner {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use bevy_ecs::prelude::*;
-
-    #[test]
-    fn test_app_creation() {
-        let app = App::new();
-        assert!(app.world.contains_resource::<Time>());
-    }
-
-    #[test]
-    fn test_add_resource() {
-        #[derive(Resource, PartialEq, Debug)]
-        struct TestResource(i32);
-
-        let mut app = App::new();
-        app.insert_resource(TestResource(42));
-
-        let resource = app.world.get_resource::<TestResource>();
-        assert_eq!(resource, Some(&TestResource(42)));
-    }
-
-    #[test]
-    fn test_add_system() {
-        #[derive(Resource, Default)]
-        struct Counter(i32);
-
-        fn increment_system(mut counter: ResMut<Counter>) {
-            counter.0 += 1;
-        }
-
-        let mut app = App::new();
-        app.insert_resource(Counter::default());
-        app.add_system(increment_system);
-
-        app.update();
-        let counter = app.world.get_resource::<Counter>().unwrap();
-        assert_eq!(counter.0, 1);
-
-        app.update();
-        let counter = app.world.get_resource::<Counter>().unwrap();
-        assert_eq!(counter.0, 2);
-    }
-
-    #[test]
-    fn test_plugin_system() {
-        use crate::Plugin;
-
-        #[derive(Resource, Default)]
-        struct PluginResource(i32);
-
-        struct TestPlugin;
-
-        impl Plugin for TestPlugin {
-            fn build(&self, app: &mut App) {
-                app.insert_resource(PluginResource(100));
-            }
-        }
-
-        let mut app = App::new();
-        app.add_plugin(TestPlugin);
-
-        let resource = app.world.get_resource::<PluginResource>();
-        assert_eq!(resource.map(|r| r.0), Some(100));
-    }
-}
+mod tests;

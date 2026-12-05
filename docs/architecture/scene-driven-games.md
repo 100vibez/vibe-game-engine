@@ -45,7 +45,19 @@ A file path is relative to the working directory, not to the executable.
 
 The format is described in [Scene Format](scene-format.md). A scene can also be built in code with the entity builder, as in [Rendering Overview](../rendering/overview.md).
 
-The scene is loaded by a system during the first frame. A system of the game can run once before the entities exist.
+The scene is loaded once, before any system of the game runs ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)). A startup system of the game, added with `App::add_startup_system`, and every system of the first frame find the entities of the scene, whether the plugin was given to `Game` before the scene or after it.
+
+When the scene cannot be read or spawned, the engine writes the error to the log once, does not try again, and inserts the resource `InitialSceneError` with the error ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). The game goes on with a world that has no entity of the scene:
+
+```rust,ignore
+fn stop_without_a_scene(failure: Option<Res<InitialSceneError>>) {
+    if let Some(failure) = failure {
+        eprintln!("no scene: {}", failure.error);
+    }
+}
+```
+
+`Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 
 After the scene is spawned, two resources are available:
 

@@ -82,7 +82,6 @@ With `Game`, the render callback creates the renderer on the first frame, applie
 What is missing:
 
 - There is no fixed timestep. Systems run once per drawn frame, and the time step is not limited after a long frame ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
-- There is no startup schedule. Work that should happen once is a normal system that checks a flag ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)).
 - The schedule has no stages. Systems have no defined order unless the game orders them itself ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)). See [Entity Component System](ecs.md).
 - `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 

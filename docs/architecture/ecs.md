@@ -45,7 +45,7 @@ A game that defines its own components or resources with `#[derive(Component)]` 
 
 ### Order
 
-All systems are in one schedule, which runs once per frame. There are no stages and no startup schedule ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md), [REQ-CORE-003](../requirements/core/REQ-CORE-003.md)). Systems run one after another on the main thread. The order between two systems is not defined, so do not rely on the order in which they were added.
+The systems added with `add_system` are in one schedule, which runs once per frame. There are no stages ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)). A system added with `add_startup_system` runs once, in the first update, before all of them ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)); the entities it spawns are there when the systems of the first frame run. The engine loads the initial scene of a `Game` before the startup systems. Systems run one after another on the main thread. The order between two systems is not defined, so do not rely on the order in which they were added.
 
 `add_system` takes one system or a group. To fix the order of some systems, add them as a chained group:
 

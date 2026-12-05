@@ -53,7 +53,7 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 
 // Game builder for scene-driven development
 mod game;
-pub use game::{Game, InitialScene, SceneSource};
+pub use game::{Game, InitialScene, InitialSceneError, SceneSource};
 
 // Re-export all engine modules
 pub use vibe_assets as assets;

@@ -5,7 +5,7 @@
 | ID | REQ-CORE-003 |
 | Area | Core runtime |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #5, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-core` |
 
@@ -25,4 +25,10 @@ One-time work such as loading the initial scene is implemented as an ordinary pe
 
 ## Verification
 
-Unit test running the app schedule for several frames with a counting startup system.
+Tests named `req_core_003_*` in `crates/vibe-core/tests/startup.rs`: a startup system over five frames (criterion 1); the order of the pre-startup systems, the startup systems and the systems of a frame, added in the opposite order (criterion 2); an entity that a startup system spawns through commands is found by a system of the first frame; and a startup system that records a failure is run once over three frames (criterion 3).
+
+## Notes
+
+`App::add_startup_system` adds a startup system. `App::add_pre_startup_system` adds a system that runs once before all of them; the engine loads the initial scene of a game there (REQ-SCENE-008). Both run in the first call of `App::update`.
+
+A startup system has no return value. "Reports an error" in criterion 3 means that it stores the failure in the world, as the loader of the initial scene does (REQ-SCENE-002); whatever a startup system does, it runs once.
