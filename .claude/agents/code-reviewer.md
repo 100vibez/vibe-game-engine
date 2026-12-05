@@ -53,7 +53,7 @@ For each code review, you will:
    - Components have correct derive macros (`Component`, `Serialize`, `Deserialize`)
    - `#[serde(default)]` on serializable components
    - Proper separation of runtime-only vs persistent components
-   - ECS patterns following Bevy conventions
+   - ECS patterns following `bevy_ecs` conventions
    - Platform-specific code uses `#[cfg(...)]` correctly
    - No allocations in hot paths (per-frame code)
    - Maximum 100 character line length

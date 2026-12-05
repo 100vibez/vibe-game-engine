@@ -75,7 +75,7 @@ Without a render graph, Vibe cannot:
 
 Without GPU-driven rendering, Vibe:
 - Issues one draw call per object (CPU bottleneck)
-- Cannot handle Nanite-scale geometry
+- Cannot handle very dense geometry
 - Frustum culling is CPU-bound
 - No hierarchical culling possible
 
@@ -96,7 +96,7 @@ Without GPU-driven rendering, Vibe:
 
 | Feature | Required | Vibe Status | Gap |
 |---------|----------|-------------|-----|
-| **Virtualized geometry (Nanite-class)** | Tier A | ❌ Not implemented | Future |
+| **Virtualized geometry ** | Tier A | ❌ Not implemented | Future |
 | Meshlet/cluster-based rendering | Tier A | ❌ Not implemented | Future |
 | Hierarchical GPU culling | Tier A | ❌ Not implemented | High |
 | Streaming geometry | Tier B | ❌ Not implemented | Medium |
@@ -120,7 +120,7 @@ Current Geometry Handling:
 
 **Virtualized Geometry: Future Feature**
 
-Nanite-class virtualized geometry is a major architectural undertaking. However, Vibe could benefit from:
+Virtualized geometry is a major architectural undertaking. However, Vibe could benefit from:
 - Basic LOD system (discrete levels)
 - Mesh instancing for repeated objects
 - Streaming for large worlds
@@ -149,7 +149,7 @@ Without texture streaming:
 
 | Feature | Required | Vibe Status | Gap |
 |---------|----------|-------------|-----|
-| **Hybrid GI (Lumen-class)** | Tier A | ❌ Not implemented | Future |
+| **Hybrid GI (dynamic GI)** | Tier A | ❌ Not implemented | Future |
 | Software ray tracing fallback | Tier B | ❌ Not implemented | High |
 | Light probes / baked GI | Tier C | ⚠️ IBL only | Medium |
 | **Virtual Shadow Maps** | Tier A | ❌ Not implemented | High |
@@ -235,7 +235,7 @@ Without clustered lighting:
 | YCoCg variance clipping | Yes | ✅ Implemented | None |
 | Temporal moments | Yes | ✅ Implemented | None |
 | Adaptive feedback | Yes | ✅ Implemented | None |
-| **Temporal upscaling (TSR-class)** | Yes | ❌ Not implemented | Medium |
+| **Temporal upscaling ** | Yes | ❌ Not implemented | Medium |
 | **DLSS / FSR integration** | Plugin | ❌ Not implemented | Medium |
 | Frame generation | Optional | ❌ Not implemented | Low |
 
@@ -276,7 +276,7 @@ No native upscaling means:
 | Priority | Action | Effort | Impact |
 |----------|--------|--------|--------|
 | 1 | Add per-object motion vectors | Medium | Better TAA on moving objects |
-| 2 | Implement TSR-class upscaling | High | Performance scaling |
+| 2 | Implement temporal upscaling | High | Performance scaling |
 | 3 | FSR 2.0 integration | Medium | AMD upscaling |
 | 4 | DLSS integration (if native) | Medium | NVIDIA upscaling |
 
@@ -601,7 +601,7 @@ Architecture        Forward + Post        Render Graph + GPU-Driven
 Lighting            100 lights max        1000+ (clustered)
 Shadows             Single map/light      CSM + VSM + RT
 Reflections         IBL only              SSR + Probes + RT
-GI                  IBL ambient           Lumen-class hybrid
+GI                  IBL ambient           hybrid dynamic GI
 TAA                 ✅ AAA-grade          ✅ With upscaling
 Post-FX             Basic set             Full cinematic
 Materials           Standard PBR          Extended (SSS, hair, etc.)

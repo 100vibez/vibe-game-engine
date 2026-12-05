@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Date:** 2026-01-08
-**Related:** `asset-pack-architecture-v1.md`, `project-structure.md`
+**Related:** `asset-pack-architecture-v1.md`
 
 ---
 

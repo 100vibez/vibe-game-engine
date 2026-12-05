@@ -206,12 +206,12 @@ impl Default for Theme {
 
 impl Theme {
     /// Creates a dark theme (default for editor).
-    /// Styled to match professional game editors like Unity/Godot/Unreal.
+    /// Styled to match professional game editors.
     #[must_use]
     pub fn dark() -> Self {
         Self {
             // Backgrounds - Dark editor palette
-            background: Color::from_hex("#1e1e1e").unwrap(), // Main background (like VSCode/Unity)
+            background: Color::from_hex("#1e1e1e").unwrap(), // Main background (like VSCode)
             background_secondary: Color::from_hex("#252526").unwrap(), // Panel backgrounds
             background_hover: Color::from_hex("#3c3c3c").unwrap(), // Hover state (more visible)
             background_active: Color::from_hex("#094771").unwrap(), // Selection/active (blue tint)

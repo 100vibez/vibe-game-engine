@@ -31,4 +31,4 @@ Play, Pause and Stop were buttons of the viewport's toolbar only. Starting and s
 
 ## Notes
 
-The keys for starting and stopping are those of the Visual Studio debugger; other editors use other keys (Unity Ctrl+P, Godot F5, F7 and F8). They are shortcuts like those of the menus (REQ-EDITOR-041), but have no menu item.
+The keys for starting and stopping are those of the Visual Studio debugger; other editors use other keys. They are shortcuts like those of the menus (REQ-EDITOR-041), but have no menu item.

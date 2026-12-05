@@ -1,6 +1,6 @@
 # Rendering Architecture Review & Proposal - 2026-01-11
 
-Historical snapshot: PassManager has since been removed in favor of the RenderGraph executor; see `devlog/research/renderer-architecture-review.md` for current architecture notes.
+Historical snapshot: PassManager has since been removed in favor of the RenderGraph executor; see `docs/rendering/design.md` for the current design.
 
 ## 1. Introduction
 

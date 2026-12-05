@@ -2,7 +2,7 @@
 //!
 //! The view is cut into columns, rows and slices. Slices get thicker with the distance. The
 //! idea is that of *Clustered Deferred and Forward Shading* (Olsson, Billeter, Assarsson
-//! 2012), and the thickness of the slices that of Doom (Sousa and Geffroy 2016). The lists
+//! 2012), and the thickness of the slices that of Sousa and Geffroy (2016). The lists
 //! are made on the CPU, where a thousand lamps take less than a millisecond.
 
 use bytemuck::{Pod, Zeroable};

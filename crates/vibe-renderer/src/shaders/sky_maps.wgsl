@@ -1,6 +1,6 @@
 // Draws the sky into the faces of cube maps, and filters it for the light on surfaces.
 //
-// Sources: Karis 2013 (*Real Shading in Unreal Engine 4*) for the filtered map, and Křivánek
+// Sources: Karis 2013 (SIGGRAPH course) for the filtered map, and Křivánek
 // and Colbert 2008 (*GPU-Based Importance Sampling*) for taking each sample from a smaller
 // level of the sky, the less likely it is. Small bright spots such as the sun then leave no
 // dots.

@@ -6,20 +6,20 @@ This document defines the requirements and implementation plan for integrating t
 
 ---
 
-## Research Summary: Industry Patterns
+## Research Summary: Common Patterns
 
 ### Project Management Patterns
 
-| Feature | Unity | Unreal | Godot | Vibe (Proposed) |
-|---------|-------|--------|-------|-----------------|
-| **Launcher** | External Hub app | Integrated browser | Integrated manager | Integrated dialog |
-| **Recent Projects** | Yes, with thumbnails | Yes, with thumbnails | Yes, simple list | Yes |
-| **Templates** | Extensive (2D, 3D, VR, etc.) | Categories (Games, Film, etc.) | Basic | Basic (Empty, 3D Demo) |
-| **Auto-load Last** | Optional checkbox | Optional checkbox | No | Optional |
+| Feature | Vibe (Proposed) |
+|---------|-----------------|
+| **Launcher** | Integrated dialog |
+| **Recent Projects** | Yes |
+| **Templates** | Basic (Empty, 3D Demo) |
+| **Auto-load Last** | Optional |
 
 ### Project Structure Patterns
 
-All major engines follow similar conventions:
+Common conventions:
 - **Root project file** defines metadata and settings
 - **Content folder** contains all assets
 - **Clear separation** between source, config, and generated files
@@ -27,15 +27,15 @@ All major engines follow similar conventions:
 
 ### Scene Management Patterns
 
-| Feature | Unity | Unreal | Godot | Vibe (Proposed) |
-|---------|-------|--------|-------|-----------------|
-| **Multi-scene** | Additive loading | Persistent + Sublevels | Scene tabs | Scene tabs |
-| **Default scene** | Build settings | Project settings | Main scene | `vibe.project.toml` |
-| **Scene switching** | SceneManager API | Open Level / Streaming | Tab click | Tab click |
+| Feature | Vibe (Proposed) |
+|---------|-----------------|
+| **Multi-scene** | Scene tabs |
+| **Default scene** | `vibe.project.toml` |
+| **Scene switching** | Tab click |
 
 ### Editor Layout Patterns
 
-Common across all engines:
+Common layout:
 - **Hierarchy Panel**: Shows scene entity tree (NOT file system)
 - **Content/Asset Browser**: Shows project files with search/filter
 - **Inspector**: Properties of selected object
@@ -476,8 +476,5 @@ Already defined in `devlog/research/vibe-project-spec.md`
 
 ## References
 
-- [Unity Hub Documentation](https://docs.unity3d.com/hub/manual/index.html)
-- [Unreal Project Browser](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-the-project-launcher-in-unreal-engine)
-- [Godot Project Manager](https://docs.godotengine.org/en/stable/tutorials/editor/project_manager.html)
 - [Vibe Project Spec](./vibe-project-spec.md)
 - [Asset Pack Architecture](./asset-pack-architecture-v1.md)

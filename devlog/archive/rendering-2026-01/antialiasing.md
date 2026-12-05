@@ -6,13 +6,13 @@ Here’s a practical, engine-ready way to think about **anti-aliasing (AA)** and
 - **FXAA**: Very cheap post-process, softens edges, doesn’t stabilize shimmer well.
 - **SMAA**: Better edge quality than FXAA, still not true temporal stability.
 - **TAA**: Best general-purpose stability for subpixel detail + specular shimmer, but can ghost/blur without careful heuristics.
-- **TSR / TAAU (temporal upsampling)**: TAA + reconstruction to a higher resolution (or render lower res and upscale). Harder, but modern default in many engines.
+- **TAAU (temporal upsampling)**: TAA + reconstruction to a higher resolution (or render lower res and upscale). Harder, but modern default in many engines.
 - **Vendor AI (DLSS/FSR/XeSS)**: Great results, but integration + dependency + platform constraints (still you can design your pipeline so it can be swapped in).
 
 If you’re building a “serious” engine, you typically want:
 
 - **A solid TAA core** (for stability)
-- Optional **TAAU/TSR** later
+- Optional **TAAU** later
 - Optional **MSAA** for forward paths/VR
 - Optional **SMAA/FXAA fallback** for UI-only or very low-end
 
@@ -206,7 +206,7 @@ A robust ordering (common in modern engines):
 - **Animated textures / emissive flicker**: mark reactive, reduce history.
 - **Specular aliasing**: TAA helps, but best is also **specular AA** (Toksvig / normal filtering / roughness boost based on normal variance).
 - **Camera cuts**: reset history immediately.
-- **Dynamic resolution**: history buffers must match reprojection math; for TAAU/TSR this becomes a full reconstruction problem.
+- **Dynamic resolution**: history buffers must match reprojection math; for TAAU this becomes a full reconstruction problem.
 
 ---
 

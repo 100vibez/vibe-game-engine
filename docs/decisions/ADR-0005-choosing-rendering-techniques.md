@@ -10,7 +10,7 @@
 
 The techniques of the renderer define the quality of every game made with it, and they are expensive to change. So far they were chosen partly from tutorials and partly by the judgement of whoever wrote the code, without a comparison. The renderer design names no sources. Ambient occlusion was made faster before anyone asked whether the algorithm is the right one.
 
-The [survey of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md) shows two things. Published work and shipped engines have good answers for most topics. And the teams behind them do not trust their eyes: Frostbite compares with a path tracer and with a reference mode in the engine, and XeGTAO tunes its constants against a ray tracer.
+The [survey of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md) shows two things. Published work and shipped engines have good answers for most topics. And the teams behind them do not trust their eyes: Lagarde and de Rousiers (2014) compared with a path tracer and with a reference mode in the engine, and XeGTAO tunes its constants against a ray tracer.
 
 ## Options considered
 

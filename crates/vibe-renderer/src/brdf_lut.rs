@@ -54,7 +54,7 @@
 //! # References
 //!
 //! - [Learn OpenGL: Specular IBL](https://learnopengl.com/PBR/IBL/Specular-IBL)
-//! - [Real Shading in Unreal Engine 4](https://blog.selfshadow.com/publications/s2013-shading-course/)
+//! - Karis 2013, SIGGRAPH course on physically based shading
 
 use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 

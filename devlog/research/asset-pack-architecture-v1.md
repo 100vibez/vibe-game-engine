@@ -2,7 +2,7 @@
 
 **Status:** Implementation-Ready
 **Date:** 2026-01-08
-**Relates to:** `vibe_asset_pack_spec_v1.md`, `vibe-pack-index-spec-v1.md`, `project-structure.md`
+**Relates to:** `vibe_asset_pack_spec_v1.md`, `vibe-pack-index-spec-v1.md`
 
 ---
 

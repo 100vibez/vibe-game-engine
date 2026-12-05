@@ -32,13 +32,7 @@ Progress is measured with a real scene: [Intel Sponza](https://www.intel.com/con
 | C | With curtains, ivy, trees and candles | Cut-out leaves, dense geometry, many lights | 7 |
 | D | Larger scenes, such as Amazon Bistro | Size, detail, streaming | 9 |
 
-The same scene is measured in other engines, one after the other:
-
-- Same machine, file, camera path, resolution and light.
-- Frame time on the CPU and the GPU (average and slowest 1%), memory, loading time, and the pictures side by side.
-- Two comparisons: the same work, with matching settings, and the best picture each engine reaches at 60 frames per second.
-
-The aim is to reach their level on the same hardware first, and to go beyond it afterwards. The projects for the other engines and their results are kept in a separate repository.
+The same scene is also measured in other engines on the same machine. The aim is to reach their level first, and to go beyond it afterwards. How they are compared, and the results, are kept outside of this repository.
 
 ### Targets
 

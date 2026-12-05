@@ -16,7 +16,6 @@
 This document synthesizes research from:
 - `render-capability-spec.md` - Tiered web-first architecture
 - `renderer-gap-analysis.md` - Gap analysis vs 2026 AAA baseline
-- `state-of-the-art-renderer.md` - AAA requirements checklist
 - `antialiasing.md` & `taa-research.md` - Temporal rendering (✅ implemented)
 - SIGGRAPH 2025 Advances in Real-Time Rendering course
 
@@ -365,7 +364,7 @@ fn is_occluded(bounds: BoundingBox, hiz: texture_2d<f32>) -> bool {
 **Effort:** 3-4 weeks
 **Dependencies:** Render graph (✅)
 
-#### Technical Specification (from state-of-the-art-renderer.md)
+#### Technical Specification
 
 ```
 Cluster Grid: 16×9×24 (screen tiles × depth slices)
@@ -644,7 +643,7 @@ Based on Activision's AVBOIT (Adaptive Voxel-Based OIT):
 
 ## Phase 7: Future (Post-AAA)
 
-### 7.1 Temporal Upscaling (TSR-class)
+### 7.1 Temporal Upscaling 
 
 **Priority:** Future
 **Effort:** 4-6 weeks
@@ -684,7 +683,7 @@ From render-capability-spec.md:
 
 ### 7.5 Hybrid GI
 
-**Priority:** Future (Lumen-class)
+**Priority:** Future (dynamic GI)
 
 Inspired by idTech8 (SIGGRAPH 2025):
 - Software ray tracing fallback
@@ -717,7 +716,7 @@ Inspired by idTech8 (SIGGRAPH 2025):
 | **4** | 4-6 weeks | Volumetric lighting, Atmosphere |
 | **5** | 4-6 weeks | DOF, Motion blur, Auto-exposure |
 | **6** | 4-6 weeks | Extended materials, OIT, Polish |
-| **7** | 8-12 weeks | TSR, Meshlets, Streaming (future) |
+| **7** | 8-12 weeks | Temporal upscaling, meshlets, Streaming (future) |
 
 **Total Phases 2-6:** 20-30 weeks (5-7 months)
 
@@ -755,13 +754,12 @@ Inspired by idTech8 (SIGGRAPH 2025):
 ### Research Documents
 - `devlog/research/render-capability-spec.md`
 - `devlog/research/renderer-gap-analysis.md`
-- `devlog/research/state-of-the-art-renderer.md`
 - `devlog/research/antialiasing.md`
 - `devlog/research/taa-research.md`
 
 ### External Sources
 - [SIGGRAPH 2025 Advances in Real-Time Rendering](https://advances.realtimerendering.com/s2025/index.html)
-- [Epic MegaLights](https://advances.realtimerendering.com/s2025/) - Stochastic many-light
+- Narkowicz and Costa, SIGGRAPH 2025 course - Stochastic many-light
 - [idTech8 GI](https://advances.realtimerendering.com/s2025/) - Fast dynamic GI
 - [HypeHype Stochastic Lighting](https://advances.realtimerendering.com/s2025/) - Tile-based sampling
 - [WebGPU Status](https://web.dev/blog/webgpu-supported-major-browsers) - Browser support 2025
