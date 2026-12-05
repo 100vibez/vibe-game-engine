@@ -23,7 +23,7 @@ Not in scope today: networking, skeletal animation, a scripting language, ray tr
 | Editor interface (in migration, see [the editor overview](../editor/overview.md)) | `egui`, `egui_tiles` | 0.38, 0.19 |
 | Serialization | `serde`, `serde_json` | 1.0 |
 
-Only `bevy_ecs` is used from Bevy. The app loop, the renderer and everything else are the engine's own.
+Only the crate `bevy_ecs` is used. The app loop, the renderer and everything else are the engine's own.
 
 ## Crates
 

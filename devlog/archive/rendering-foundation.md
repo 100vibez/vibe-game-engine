@@ -45,7 +45,7 @@ The Vibe Engine rendering foundation has been fully implemented, providing a mod
 | BRDF LUT | ✅ Complete | 256×256 GPU-generated lookup table |
 | Irradiance Map | ✅ Complete | 32×32×6 diffuse environment |
 | Prefilter Map | ✅ Complete | 128×128×6, 5 mip levels |
-| Split-Sum Approximation | ✅ Complete | Epic Games UE4 method |
+| Split-Sum Approximation | ✅ Complete | Karis 2013 |
 | GPU Compute Generation | ✅ Complete | Sub-second startup time |
 | Procedural Sky | ✅ Complete | Default environment lighting |
 
@@ -227,7 +227,7 @@ The Vibe Engine rendering foundation has been fully implemented, providing a mod
 ## References
 
 - Cook-Torrance BRDF: [Microfacet Models for Refraction](https://www.cs.cornell.edu/~srm/publications/EGSR07-btdf.pdf)
-- IBL Split-Sum: [Real Shading in Unreal Engine 4](https://blog.selfshadow.com/publications/s2013-shading-course/)
+- IBL Split-Sum: Karis 2013, SIGGRAPH course on physically based shading
 - Bloom: [Call of Duty: Advanced Warfare](http://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare)
 - FXAA: [NVIDIA FXAA White Paper](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf)
 

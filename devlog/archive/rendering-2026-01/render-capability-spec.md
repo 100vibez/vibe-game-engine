@@ -54,7 +54,7 @@ Tier 2 — Native Ultra (OPTIONAL)
    - forward shading using same material tables
 
 6. Post
-   - TAA/TSR-lite (history)
+   - TAA/TAAU-lite (history)
    - tone map
    - UI composite
 

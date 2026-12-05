@@ -330,7 +330,7 @@ Controls:
 
 ### Overview
 
-The TAA system was upgraded from a basic fragment shader to an AAA-grade compute shader implementation, based on production techniques from Unreal Engine, RE Engine, and id Tech.
+The TAA system was upgraded from a basic fragment shader to an AAA-grade compute shader implementation, based on published production techniques.
 
 ### New Features
 
@@ -519,9 +519,7 @@ TaaSettings::anti_ghosting() // Aggressive rejection, minimal ghosting
 
 ### References (AAA Upgrade)
 
-- Unreal Engine TAA - GDC presentations
-- RE Engine TAA - SIGGRAPH courses
-- id Tech TAA - QuakeCon technical talks
+- TAA talks of shipped engines at GDC, SIGGRAPH and QuakeCon
 - Alex Tardif "Temporal Antialiasing Starter Pack"
 - Yang et al. "A Survey of Temporal Antialiasing Techniques"
 
