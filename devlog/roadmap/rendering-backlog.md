@@ -182,7 +182,7 @@ Done with #204: the plans, designs and reviews of January are in `devlog/archive
 
 Still open:
 
-- `docs/rendering/overview.md` and `materials.md` do not describe compressed textures. `overview.md` is changed by PR #200, so this waits for it.
+- `docs/rendering/overview.md` and `materials.md` do not describe compressed textures.
 - `docs/rendering/basics.md` says that an entity needs a `Material` to be drawn. A model does not.
 - `crates/vibe-renderer/README.md`, the first lines of `lib.rs`, and `pass/mod.rs` name modules that are gone and call the renderer a forward one. To be corrected together with the removal of the unused code.
 - `examples/multi-light-demo/README.md` promises shadows that the example does not switch on.
