@@ -146,7 +146,6 @@
     "crates/vibe-renderer/src/pipeline_builder.rs": 1,
     "crates/vibe-renderer/src/sky/maps.rs": 2,
     "crates/vibe-scene/src/document.rs": 3,
-    "crates/vibe-scene/src/spawner.rs": 2,
     "crates/vibe-ui/src/context.rs": 8,
     "crates/vibe-ui/src/render/pipeline.rs": 2,
     "crates/vibe-ui/src/render/text.rs": 3,

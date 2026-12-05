@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-007 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `SceneSpawner::spawn_entity_data` and `SceneSpawner::spawn` in `crates/vibe-scene/src/spawner.rs` |
 | Crates | `vibe-scene`, `vibe-core` |
 
@@ -27,7 +27,7 @@ After a scene is spawned, the `ChildrenIds` of every spawned entity SHALL hold t
 
 ## Verification
 
-To be written. Unit tests on `SceneSpawner::spawn` in `crates/vibe-scene/tests/spawner.rs`, named `req_scene_007_*`, on a document with a root, two children and one grandchild. Criterion 5 is checked by those tests, by the failure tests of REQ-SCENE-001 and by inspection: `spawner.rs` has no `.unwrap()` outside its test module.
+Tests named `req_scene_007_*` in `crates/vibe-scene/tests/spawner.rs`, on a document with a root, two children and one grandchild: the ids and their order (criteria 1 and 2), also when the document lists a child before its parent, and the agreement of `ParentId` and `ChildrenIds` with `Parent` and `Children` for every entity of the world (criteria 3 and 4). Criterion 5 is checked by these tests, by the failure tests of REQ-SCENE-001 and by the code limits check, which counts bare `.unwrap()` outside tests: `crates/vibe-scene/src/spawner.rs` and `crates/vibe-scene/src/validate.rs` have none.
 
 ## Notes
 
