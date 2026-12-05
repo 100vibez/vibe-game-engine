@@ -45,6 +45,7 @@
 - [Materials](rendering/materials.md)
 - [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
+- [Comparison with Unreal Engine](rendering/engine-comparison.md)
 
 ---
 

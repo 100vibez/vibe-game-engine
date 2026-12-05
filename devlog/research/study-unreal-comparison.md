@@ -63,6 +63,8 @@ The second one is 1.8% too bright. The path tracer has to be within 0.5%. The ca
 
 ## Proposal for the comparison
 
+**Replaced** by the [plan for the comparison](../../docs/rendering/engine-comparison.md). The proposal below set Unreal at its best quality against features that we do not have, so it compared different work. It is kept as it was written.
+
 Nothing here is decided. ADR-0007 asks for the settings to be written down before the results are seen. The first tries have been seen, so the maintainer should accept the settings before the real runs.
 
 | | Proposal | Why |

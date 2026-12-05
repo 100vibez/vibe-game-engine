@@ -38,6 +38,8 @@ The same scene is measured in other engines, one after the other:
 - Frame time on the CPU and the GPU (average and slowest 1%), memory, loading time, and the pictures side by side.
 - Two comparisons: the same work, with matching settings, and the best picture each engine reaches at 60 frames per second.
 
+Which features are compared, with which settings, and for which decision, is in the [plan for the comparison](engine-comparison.md).
+
 The aim is to reach their level on the same hardware first, and to go beyond it afterwards. The projects for the other engines and their results are kept in a separate repository.
 
 ### Targets
