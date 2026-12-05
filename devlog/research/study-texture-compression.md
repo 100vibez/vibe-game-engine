@@ -19,21 +19,21 @@ Every texture is stored with 4 bytes per pixel, whatever it holds. The 72 textur
 
 | Source | Read |
 |---|---|
-| Pranckevičius (Unity): [*Texture Compression in 2020*](https://aras-p.info/blog/2020/12/08/Texture-Compression-in-2020/) | The text. The numbers of each encoder are in an interactive chart that was not read |
-| Unity manual: [*Choose a GPU texture format by platform*](https://docs.unity3d.com/Manual/texture-choose-format-by-platform.html) | The page |
+| Pranckevičius: [*Texture Compression in 2020*](https://aras-p.info/blog/2020/12/08/Texture-Compression-in-2020/) | The text. The numbers of each encoder are in an interactive chart that was not read |
+| The manual of a shipped engine on texture formats by platform | The page |
 | Reed: [*Understanding BCn Texture Compression Formats*](https://reedbeta.com/blog/understanding-bcn-texture-compression-formats), 2012 | The page. Without measurements |
 | Castaño: [*Normal Map Compression Revisited*](https://www.ludicon.com/castano/blog/?p=1602), 2026 | The page. Without a comparison of BC5 and BC7 in numbers |
 | [Basis Universal](https://github.com/BinomialLLC/basis_universal) 2.5 | The readme, about half |
 | [`ctt`](https://github.com/cwfitzgerald/ctt) 0.6.1, a Rust library over six encoders | The readme, the interface, the build |
 | `wgpu` 30.0.2 | The code about compressed formats |
 
-**Not found:** the default formats of Unreal Engine. The page of Epic about formats does not name them.
+**Not found:** the default formats of a second shipped engine. Its page about formats does not name them.
 
 ### What they establish
 
 - **BC7 and ASTC 4×4** (1 byte per pixel) are the formats of high quality, with more than 42 dB. BC1 and ASTC 6×6 are medium, with 35 to 40 dB (Pranckevičius).
 - **BC5** (1 byte per pixel, two channels) is the usual format for normal maps on desktop. It stores X and Y with about 10 to 11 bits, and the shader calculates Z (Castaño, Reed).
-- Unity recommends BC1 for colours without transparency, and BC7 for colours with it, on desktop.
+- The manual of a shipped engine recommends BC1 for colours without transparency, and BC7 for colours with it, on desktop.
 - Desktop GPUs read the BC formats. ASTC belongs to phones and Apple. An Apple M5 reports all three families: BC, ETC2 and ASTC (asked with `wgpu`).
 
 ## 2. Candidates

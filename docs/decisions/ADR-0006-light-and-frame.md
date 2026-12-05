@@ -64,13 +64,13 @@ On still edges, the difference from 16 samples for each pixel is about a third o
 
 ### 6. The exposure comes from a histogram
 
-The brightness of every sixteenth pixel is counted, the darkest and the brightest tenth are left out, and the average of the rest becomes a middle grey. Frostbite uses a histogram too, because a simple average changes with every small and very bright spot. The limits of a tenth and the speeds were chosen by us and not compared.
+The brightness of every sixteenth pixel is counted, the darkest and the brightest tenth are left out, and the average of the rest becomes a middle grey. Lagarde and de Rousiers (2014) use a histogram too, because a simple average changes with every small and very bright spot. The limits of a tenth and the speeds were chosen by us and not compared.
 
 ## Sources
 
 | Choice | Read | Named in the code and not read for this work |
 |---|---|---|
-| 1 | Turquin 2019, Fdez-Agüera 2019, and Lagarde and de Rousiers 2014 (Frostbite), all in parts | Heitz 2014 |
+| 1 | Turquin 2019, Fdez-Agüera 2019, and Lagarde and de Rousiers 2014, all in parts | Heitz 2014 |
 | 2 | | Isidoro 2006. The idea is used from general knowledge |
 | 3 | Majercik et al. 2019 and 2021 (DDGI) in parts | Wald 2007, Möller and Trumbore 1997, Rossignac and Borrel 1993, Cigolle et al. 2014 |
 | 4 | Burns and Hunt 2013 (visibility buffer), and the survey | |
@@ -83,7 +83,7 @@ The brightness of every sixteenth pixel is counted, the darkest and the brightes
 |---|---|
 | 1 | Rough diffuse surfaces (Burley, EON), and occlusion of reflections |
 | 2 | Virtual shadow maps, and edges that soften with the distance |
-| 3 | Caches of light on the screen (Lumen, GI-1.0), and distance fields as the scene for the rays |
+| 3 | Caches of light on the screen (Wright et al. 2022, GI-1.0), and distance fields as the scene for the rays |
 | 4 | A visibility buffer. Measured on one Apple GPU only. Such GPUs work in tiles, and a desktop card can behave differently |
 | 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet, because the comparison tool has no camera paths |
 | 6 | The average of logarithms, and exposure by the light before it meets the colours of surfaces |

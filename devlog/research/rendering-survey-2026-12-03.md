@@ -16,7 +16,7 @@ Every source is marked with what was read: **full** (the text of the paper or sl
 
 ## The most important finding: we have no ground truth
 
-Frostbite's notes on the move to physically based rendering begin with the way of checking a technique, before any technique (Lagarde and de Rousiers 2014, chapter 2, **full**):
+The course notes of Lagarde and de Rousiers on the move to physically based rendering begin with the way of checking a technique, before any technique (Lagarde and de Rousiers 2014, chapter 2, **full**):
 
 1. Compare models with the real world or with measured data.
 2. Compare the engine with a path tracer. They wrote an exporter to Mitsuba, and a tool that swipes between both pictures.
@@ -37,10 +37,10 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 | Source | Read | What it establishes |
 |---|---|---|
 | Olsson, Billeter, Assarsson: *Clustered Deferred and Forward Shading*, 2012 | full | Clusters beat screen tiles in the worst case, and are competitive even with few lights. Clustered **forward** was about as fast as tiled deferred in their animation, and allows MSAA and special materials. Light lists for up to a million lights. GTX 480 |
-| Geffroy, Gneiting, Wang: *Rendering the Hellscape of Doom Eternal*, SIGGRAPH 2020 | full (slides) | A shipped 60 FPS console game that is "fully forward rendered" with few shader variants. Plain clusters were not enough: distant small lights fall into one large cluster, so each pixel picks the shorter list of its cluster and its tile ("never worse than clustered"). Triangles are culled and merged in compute, which removes about 70% of them and saves up to 5 ms. This needs all textures and buffers to be reachable by index |
+| Geffroy, Gneiting, Wang, SIGGRAPH 2020 course | full (slides) | A shipped 60 FPS console game that is "fully forward rendered" with few shader variants. Plain clusters were not enough: distant small lights fall into one large cluster, so each pixel picks the shorter list of its cluster and its tile ("never worse than clustered"). Triangles are culled and merged in compute, which removes about 70% of them and saves up to 5 ms. This needs all textures and buffers to be reachable by index |
 | Burns and Hunt: *The Visibility Buffer*, 2013 | full | Storing only triangle and instance numbers saves bandwidth. With one or two samples per pixel there was "little to no net benefit"; it pays with more samples and on chips with little memory bandwidth and large caches. They say of Forward+ that it scales poorly with geometry, because everything is submitted twice. GPUs of 2010 to 2013 |
-| Karis, Stubbe, Wihlidal: *A Deep Dive into Nanite*, SIGGRAPH 2021 | full | A visibility buffer draws the triangles once per view, removes overdraw and the waste at the edges of tiny triangles, and lets all solid geometry be one draw. About 2.5 ms for the whole buffer and 2 ms for materials at about 2496×1404. The small triangles are drawn in compute with 64-bit atomics, three times faster than the hardware. Leaves and grass stay a problem |
-| *Virtual Geometry in Bevy 0.14 and 0.15*, 2024 | page | The same idea in Rust on `wgpu`. 64-bit atomics came with `wgpu` 22. The author advises to "skip software raster until close to the end" |
+| Karis, Stubbe, Wihlidal, SIGGRAPH 2021 course | full | A visibility buffer draws the triangles once per view, removes overdraw and the waste at the edges of tiny triangles, and lets all solid geometry be one draw. About 2.5 ms for the whole buffer and 2 ms for materials at about 2496×1404. The small triangles are drawn in compute with 64-bit atomics, three times faster than the hardware. Leaves and grass stay a problem |
+| JMS55, two blog posts on virtual geometry, 2024 | page | The same idea in Rust on `wgpu`. 64-bit atomics came with `wgpu` 22. The author advises to "skip software raster until close to the end" |
 
 **Our choice** is clustered forward with a depth pass, and a visibility buffer later.
 
@@ -52,8 +52,8 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 
 | Source | Read | What it establishes |
 |---|---|---|
-| Epic: *Virtual Shadow Maps*, documentation of UE 5.9 | page | Maps of 16,384² split into pages of 128², which exist only where a visible pixel needs them. For the sun, rings that each cover twice the radius of the one before. Pages are kept until a light or an object in them moves. Still and moving objects are kept in separate copies, so that a moving one does not redraw the still ones. Any rotation of the light throws all pages away. Without Nanite it is "likely not a good fit" |
-| The same topic in the Nanite notes, 2021 | full | The cost follows the pixels of the screen and not the complexity of the scene, because only needed pages are drawn, at the detail they need |
+| Documentation of virtual shadow maps of a shipped engine, 2026 | page | Maps of 16,384² split into pages of 128², which exist only where a visible pixel needs them. For the sun, rings that each cover twice the radius of the one before. Pages are kept until a light or an object in them moves. Still and moving objects are kept in separate copies, so that a moving one does not redraw the still ones. Any rotation of the light throws all pages away. Without virtualised geometry it is "likely not a good fit" |
+| The same topic in Karis et al. 2021 | full | The cost follows the pixels of the screen and not the complexity of the scene, because only needed pages are drawn, at the detail they need |
 | Stephano: *Sparse Virtual Shadow Maps*, 2023 | page | The same in a small engine, with a description of a way without sparse textures: one fixed texture for all pages, a page table and 32-bit atomics. That way loses the early depth test. No times are given |
 | Pettineo: *A Sampling of Shadow Techniques*, 2013, updated to 2023 | page | Cascades fitted to the visible depth, and the choice of filter. Larger PCF filters cost 0.4 ms on an AMD 7950, filterable maps (EVSM) up to 11.5 ms and leak light |
 | Microsoft: *Cascaded Shadow Maps* | page | Fitting, blending and padding of cascades. Says nothing about keeping maps |
@@ -68,7 +68,7 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 
 | Source | Read | What it establishes |
 |---|---|---|
-| Narkowicz, Costa: *MegaLights*, SIGGRAPH 2025 | full | Work per light does not scale: of 50 lights that reach a pixel, 15 are visible, and one gives 80% of the light. A fixed number of rays per pixel goes to lights that are chosen by chance, and the result is denoised. 941 area lights, all with shadows, in 5.5 ms on a PlayStation 5 at 1080p. The shadows need ray tracing, with screen-space rays as a part of it |
+| Narkowicz, Costa, SIGGRAPH 2025 course | full | Work per light does not scale: of 50 lights that reach a pixel, 15 are visible, and one gives 80% of the light. A fixed number of rays per pixel goes to lights that are chosen by chance, and the result is denoised. 941 area lights, all with shadows, in 5.5 ms on a PlayStation 5 at 1080p. The shadows need ray tracing, with screen-space rays as a part of it |
 | Zhang, Lin, Wyman, Yuksel: *Many-Light Rendering Using ReSTIR-Sampled Shadow Maps*, 2025 | full | The same idea of choosing lights by importance, with ordinary shadow maps for the few chosen ones and rough ones for the rest. With 10 full shadow maps, 11 to 17 ms per frame in three scenes whose lights would need 210 to 611 maps. RTX 4090, everything drawn anew in each frame |
 
 **Our choice** is clusters and one atlas of shadow maps.
@@ -123,8 +123,8 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 
 | Source | Read | What it establishes |
 |---|---|---|
-| Guy, Agopian: *Physically Based Rendering in Filament* | page (parts) | Exact height-correlated visibility term, compensation for lost energy from a table that exists anyway ("negligible" cost), occlusion for specular light, photometric units and a camera with aperture, shutter and sensitivity. Lambert for diffuse light, on purpose |
-| Lagarde, de Rousiers: *Moving Frostbite to PBR*, 2014 | full (parts) | All lights in photometric units. Light is multiplied by the exposure before it is stored, which limits numerical problems |
+| Guy, Agopian: documentation of an open renderer | page (parts) | Exact height-correlated visibility term, compensation for lost energy from a table that exists anyway ("negligible" cost), occlusion for specular light, photometric units and a camera with aperture, shutter and sensitivity. Lambert for diffuse light, on purpose |
+| Lagarde, de Rousiers, SIGGRAPH 2014 course | full (parts) | All lights in photometric units. Light is multiplied by the exposure before it is stored, which limits numerical problems |
 | Turquin: *Practical multiple scattering compensation*, 2019 | full | Microfacet models with one bounce lose energy with growing roughness, so that rough metals look dull and dark. Compares ways to repair it |
 | Fdez-Agüera: *A Multiple-Scattering Microfacet Model for Real-Time Image-Based Lighting*, 2019 | full | The same for light from the sky, with the table that the split-sum method already has, and with very little overhead |
 | Portsmouth, Kutz, Hill: *EON*, 2025 | full (parts) | A rough diffuse model that keeps energy. Source code is included |
@@ -139,7 +139,7 @@ For comparing pictures there is FLIP (Andersson et al. 2020, **full**), which es
 
 | Choice in the design | Result |
 |---|---|
-| Data that stays on the GPU, materials by number | Confirmed (Doom Eternal, Nanite) |
+| Data that stays on the GPU, materials by number | Confirmed (Geffroy et al. 2020, Karis et al. 2021) |
 | Clustered forward first | Supported, but the order is reopened. Compare it with a visibility buffer on our scene before the frame graph |
 | Stable cascades for the sun | Reopened. Compare kept cascades with virtual pages |
 | Atlas and clusters for other lights | Confirmed as a base, not as the way to 1,000 lights with shadows |
@@ -175,9 +175,9 @@ Places where the sources leave a gap, or where our situation is different. They 
 These belong to the topics and could not be read. They are to be read in the study of their topic, before its decision.
 
 - The technical report of GTAO, 2016. The server of the publisher does not answer. The slides of the same work were read afterwards.
-- Wright, Narkowicz, Kelly: *Lumen*, SIGGRAPH 2022. The server was too slow to deliver the file.
+- Wright, Narkowicz, Kelly, SIGGRAPH 2022 course. The server was too slow to deliver the file.
 - Yang et al.: the text of the survey of 2020. Only its abstract was read.
-- Epic's report on virtual shadow maps in Fortnite, Blender's notes on its virtual shadow maps, and the ACM article *Adventures in Avoiding DAIS Buffers*. Their sites refuse automatic access.
+- A report on virtual shadow maps in a shipped game, Blender's notes on its virtual shadow maps, and the ACM article *Adventures in Avoiding DAIS Buffers*. Their sites refuse automatic access.
 - Stachowiak: *Stochastic Screen-Space Reflections*, 2015. The page is gone, and the slides were not looked for.
 - Nothing was searched yet for: texture compression and streaming, tone mapping, volumetric light, hair and skin, vegetation and water.
 
@@ -186,17 +186,14 @@ These belong to the topics and could not be read. They are to be read in the stu
 - Andersson et al. 2020: <https://research.nvidia.com/sites/default/files/node/3260/FLIP_Paper.pdf>, code: <https://github.com/NVlabs/flip>
 - AMD FSR 3.1: <https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/>, SSSR: <https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/>
 - Arm ASR: <https://github.com/arm/accuracy-super-resolution>
-- Bevy: <https://jms55.github.io/posts/2024-06-09-virtual-geometry-bevy-0-14/>, <https://jms55.github.io/posts/2024-11-14-virtual-geometry-bevy-0-15/>
 - Boissé et al. 2022: <https://gpuopen.com/download/GPUOpen2022_GI1_0.pdf>
 - Burns and Hunt 2013: <https://jcgt.org/published/0002/02/04/paper.pdf>
-- Epic, virtual shadow maps: <https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine>
 - Fdez-Agüera 2019: <https://www.jcgt.org/published/0008/01/03/paper.pdf>
-- Filament: <https://google.github.io/filament/Filament.md.html>
-- Geffroy et al. 2020: <https://advances.realtimerendering.com/s2020/RenderingDoomEternal.pdf>
-- Karis et al. 2021: <https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf>
-- Lagarde and de Rousiers 2014: <https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf>
+- Geffroy et al. 2020: SIGGRAPH course; the address names an engine and is not given
+- Karis et al. 2021: SIGGRAPH course; the address names an engine and is not given
+- Lagarde and de Rousiers 2014: SIGGRAPH course; the address names an engine and is not given
 - Microsoft, cascades: <https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps>
-- Narkowicz and Costa 2025: <https://www.advances.realtimerendering.com/s2025/content/MegaLights_Stochastic_Direct_Lighting_2025.pdf>
+- Narkowicz and Costa 2025: SIGGRAPH course; the address names an engine and is not given
 - Olsson et al. 2012: <https://www.cse.chalmers.se/~uffe/clustered_shading_preprint.pdf>
 - OpenPBR: <https://academysoftwarefoundation.github.io/OpenPBR/>
 - Pettineo 2013: <https://therealmjp.github.io/posts/shadow-maps/>
