@@ -31,6 +31,7 @@
 - [Entity Component System](architecture/ecs.md)
 - [Scene Format](architecture/scene-format.md)
 - [Scene-Driven Games](architecture/scene-driven-games.md)
+- [Scene Features](architecture/scene-features.md)
 
 ---
 
