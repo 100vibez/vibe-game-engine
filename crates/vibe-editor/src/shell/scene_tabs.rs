@@ -24,17 +24,21 @@ pub(super) fn show(ui: &mut egui::Ui, session: &EditorSession) -> Option<TabActi
     let mut action = None;
     ui.add_enabled_ui(session.play_state().is_editing(), |ui| {
         egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for tab in session.scenes.tab_info() {
-                    let is_unsaved = unsaved.contains(&tab.tab_id);
-                    if let Some(tab_action) = show_tab(ui, &tab, is_unsaved) {
-                        action = Some(tab_action);
-                    }
-                    ui.separator();
-                }
-            });
+            ui.horizontal(|ui| action = show_tabs(ui, session, &unsaved));
         });
     });
+    action
+}
+
+/// Draws the tabs in a row and returns what the user asked for; `unsaved` holds the tab ids
+/// of the scenes with unsaved changes.
+fn show_tabs(ui: &mut egui::Ui, session: &EditorSession, unsaved: &[u64]) -> Option<TabAction> {
+    let mut action = None;
+    for tab in session.scenes.tab_info() {
+        let is_unsaved = unsaved.contains(&tab.tab_id);
+        action = show_tab(ui, &tab, is_unsaved).or(action);
+        ui.separator();
+    }
     action
 }
 

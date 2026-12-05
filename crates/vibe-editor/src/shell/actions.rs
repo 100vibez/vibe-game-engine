@@ -269,26 +269,36 @@ impl EditorShell {
             return;
         }
         let typing = ctx.text_edit_focused();
-        let mut pressed = Vec::new();
-        ctx.input_mut(|input| {
-            for (modifiers, key, action) in SHORTCUTS {
-                if typing && !action.works_while_typing() {
-                    continue;
-                }
-                if input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)) {
-                    pressed.push(action);
-                }
-            }
-            if !typing {
-                pressed.extend(input.events.iter().filter_map(|event| match event {
-                    egui::Event::Copy => Some(Action::Copy),
-                    egui::Event::Paste(_) => Some(Action::Paste),
-                    _ => None,
-                }));
-            }
-        });
+        let pressed = ctx.input_mut(|input| pressed_actions(input, typing));
         for action in pressed {
             self.perform(ctx, action);
         }
+    }
+}
+
+/// The actions whose shortcut is in `input`, which are taken out of it, and those of its
+/// clipboard events. While the user is `typing`, only the actions that work then.
+fn pressed_actions(input: &mut egui::InputState, typing: bool) -> Vec<Action> {
+    let mut pressed = Vec::new();
+    for (modifiers, key, action) in SHORTCUTS {
+        if typing && !action.works_while_typing() {
+            continue;
+        }
+        if input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)) {
+            pressed.push(action);
+        }
+    }
+    if !typing {
+        pressed.extend(input.events.iter().filter_map(clipboard_action));
+    }
+    pressed
+}
+
+/// The action of a clipboard event of the window.
+fn clipboard_action(event: &egui::Event) -> Option<Action> {
+    match event {
+        egui::Event::Copy => Some(Action::Copy),
+        egui::Event::Paste(_) => Some(Action::Paste),
+        _ => None,
     }
 }

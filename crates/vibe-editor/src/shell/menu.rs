@@ -5,6 +5,7 @@
 //! [`EditorShell::perform`].
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use super::actions::Action;
 use super::layout::LayoutPreset;
@@ -67,15 +68,20 @@ impl EditorShell {
         let enabled = !recent.is_empty() && self.is_enabled(Action::OpenScene);
         ui.add_enabled_ui(enabled, |ui| {
             ui.menu_button("Open Recent Scene", |ui| {
-                for path in recent.iter().take(RECENT_SCENES_SHOWN) {
-                    let name = path.file_name().unwrap_or(path.as_os_str());
-                    let item = ui.button(name.to_string_lossy());
-                    if item.on_hover_text(path.display().to_string()).clicked() {
-                        self.session.open_scene(path);
-                    }
-                }
+                self.recent_scene_items(ui, &recent);
             });
         });
+    }
+
+    /// One item for each of the first scenes of `recent`. A click opens the scene.
+    fn recent_scene_items(&mut self, ui: &mut egui::Ui, recent: &[PathBuf]) {
+        for path in recent.iter().take(RECENT_SCENES_SHOWN) {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            let item = ui.button(name.to_string_lossy());
+            if item.on_hover_text(path.display().to_string()).clicked() {
+                self.session.open_scene(path);
+            }
+        }
     }
 
     /// The Window menu: one item per pane, shown selected while the pane is shown, the
@@ -95,10 +101,11 @@ impl EditorShell {
         }
         ui.separator();
         ui.menu_button("Layout", |ui| {
-            for preset in LayoutPreset::ALL {
-                if ui.button(preset.label()).clicked() {
-                    self.perform(ui.ctx(), Action::SetLayout(preset));
-                }
+            // Every item is drawn: `filter` runs for all of them before the last is taken.
+            let clicked = |preset: &LayoutPreset| ui.button(preset.label()).clicked();
+            let chosen = LayoutPreset::ALL.into_iter().filter(clicked).last();
+            if let Some(preset) = chosen {
+                self.perform(ui.ctx(), Action::SetLayout(preset));
             }
         });
         self.item(ui, Action::ResetLayout, "Reset Layout");
@@ -121,16 +128,11 @@ impl EditorShell {
     fn autosave_interval_menu(&mut self, ui: &mut egui::Ui) {
         let interval = self.session.autosave_interval();
         ui.menu_button("Autosave Every", |ui| {
-            for minutes in AUTOSAVE_MINUTES {
-                let label = if minutes == 1 {
-                    "1 minute".to_string()
-                } else {
-                    format!("{minutes} minutes")
-                };
-                let selected = interval.as_secs() == u64::from(minutes) * 60;
-                if ui.add(egui::Button::selectable(selected, label)).clicked() {
-                    self.perform(ui.ctx(), Action::SetAutosaveMinutes(minutes));
-                }
+            // Every item is drawn: `filter` runs for all of them before the last is taken.
+            let clicked = |minutes: &u32| interval_item(ui, *minutes, interval).clicked();
+            let chosen = AUTOSAVE_MINUTES.into_iter().filter(clicked).last();
+            if let Some(minutes) = chosen {
+                self.perform(ui.ctx(), Action::SetAutosaveMinutes(minutes));
             }
         });
     }
@@ -147,4 +149,15 @@ impl EditorShell {
             self.perform(ui.ctx(), action);
         }
     }
+}
+
+/// The item of an autosave interval of `minutes`, shown selected when it equals `interval`.
+fn interval_item(ui: &mut egui::Ui, minutes: u32, interval: Duration) -> egui::Response {
+    let label = if minutes == 1 {
+        "1 minute".to_string()
+    } else {
+        format!("{minutes} minutes")
+    };
+    let selected = interval.as_secs() == u64::from(minutes) * 60;
+    ui.add(egui::Button::selectable(selected, label))
 }
