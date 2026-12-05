@@ -124,7 +124,7 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 
 **Settings without effect**
 
-- `features.gpu_culling`. Objects outside of the view are skipped on the CPU. The code for doing it on the GPU is not connected to the renderer (finding 17).
+- `features.gpu_culling`. Objects outside of the view are skipped on the CPU. There is no code that does it on the GPU: what there was never ran, and was removed (#204).
 - `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
 - `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `shadow_resolution` and `shadow_bias` on directional lights.

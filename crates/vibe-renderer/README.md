@@ -14,12 +14,13 @@ Most games do not use this crate directly. `vibe-engine` collects cameras, meshe
 | `graph` | Runs passes in order and manages their textures |
 | `pass` | One type per pass, such as `OpaquePass` or `SsaoPass` |
 | `csm`, `local_shadows`, `contact_shadows` | Shadows of the sun, of point and spot lights, and where objects touch |
-| `ibl` | Textures for light from the sky |
-| `ssr`, `fog`, `skybox` | The effects of the same name |
+| `sky`, `brdf_lut` | The sky as a background, and the textures for its light |
+| `gi` | Indirect light from probes, and the rays that measure it |
+| `light_clusters` | The lamps of each block of the view |
+| `culling` | Tests of bounds against the view |
+| `ssao`, `ssr`, `fog`, `bloom`, `fxaa`, `tonemapping` | The effects of the same name |
 | `RenderContext` | GPU device and window surface. `new_headless` works without a window |
 | `shaders/` | WGSL sources, compiled into the binary |
-
-`culling`, `scene` and the indirect PBR pipeline are not connected to the renderer yet.
 
 ## Conventions
 

@@ -2,6 +2,11 @@
 //!
 //! The tests find every file of the workspace whose name ends in `.scene.json` and spawn it.
 //! A scene file with a field that the engine does not read makes them fail.
+//!
+//! They read files of the repository, which Miri does not allow, so they are not built under
+//! Miri.
+
+#![cfg(not(miri))]
 
 use std::path::{Path, PathBuf};
 
