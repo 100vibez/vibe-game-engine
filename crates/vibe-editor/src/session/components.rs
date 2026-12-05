@@ -1,0 +1,117 @@
+//! Adding components to an entity and removing them.
+
+use uuid::Uuid;
+use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
+use vibe_scene::ComponentData;
+
+use super::EditorSession;
+
+/// A component that the Inspector can add: one that a game reads from a scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewComponent {
+    /// The view of a game.
+    Camera,
+    /// A light from one direction, such as the sun.
+    DirectionalLight,
+    /// The colour and surface of a mesh.
+    Material,
+    /// A shape or a model.
+    Mesh,
+    /// A light from one point in all directions.
+    PointLight,
+    /// The sky and its light.
+    Skybox,
+    /// A light from one point in a cone.
+    SpotLight,
+}
+
+impl NewComponent {
+    /// Every choice, in the order of the Add Component menu.
+    pub const ALL: [Self; 7] = [
+        Self::Camera,
+        Self::DirectionalLight,
+        Self::Material,
+        Self::Mesh,
+        Self::PointLight,
+        Self::Skybox,
+        Self::SpotLight,
+    ];
+
+    /// The name of the component in a scene file, which is also its text in the menu.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Camera => "Camera",
+            Self::DirectionalLight => "DirectionalLight",
+            Self::Material => "Material",
+            Self::Mesh => "Mesh",
+            Self::PointLight => "PointLight",
+            Self::Skybox => "Skybox",
+            Self::SpotLight => "SpotLight",
+        }
+    }
+
+    /// The data of a new component: the default values of the engine's type, so that a game
+    /// reads what the editor writes.
+    fn data(self) -> Option<ComponentData> {
+        let data = match self {
+            Self::Camera => ComponentData::from_value(&Camera::default()),
+            Self::DirectionalLight => ComponentData::from_value(&DirectionalLight::default()),
+            Self::Material => ComponentData::from_value(&Material::default()),
+            Self::Mesh => ComponentData::from_value(&Mesh::default()),
+            Self::PointLight => ComponentData::from_value(&PointLight::default()),
+            Self::Skybox => ComponentData::from_value(&Skybox::default()),
+            Self::SpotLight => ComponentData::from_value(&SpotLight::default()),
+        };
+        data.ok()
+    }
+}
+
+impl EditorSession {
+    /// The components that can be added to an entity: those it does not have. Empty when the
+    /// active scene has no such entity.
+    #[must_use]
+    pub fn addable_components(&self, entity_id: Uuid) -> Vec<NewComponent> {
+        let entity = self
+            .active_document()
+            .and_then(|document| document.get_entity(entity_id));
+        let Some(entity) = entity else {
+            return Vec::new();
+        };
+        let missing = |component: &NewComponent| !entity.has_component(component.name());
+        NewComponent::ALL.into_iter().filter(missing).collect()
+    }
+
+    /// Adds a component with its default values to an entity, as one undo step. Returns
+    /// `true` when it was added, and `false` when the entity already has that component.
+    pub fn add_component(&mut self, entity_id: Uuid, component: NewComponent) -> bool {
+        if !self.addable_components(entity_id).contains(&component) {
+            return false;
+        }
+        let Some(data) = component.data() else {
+            return false;
+        };
+        let name = component.name();
+        self.set_entity_values(
+            entity_id,
+            None,
+            |entity_name| format!("Add {name} to '{entity_name}'"),
+            |values| {
+                values.components.insert(name.to_string(), data);
+            },
+        )
+    }
+
+    /// Removes the component `name` from an entity, as one undo step. Any component can be
+    /// removed, also one that the editor cannot add. Returns `true` when it was removed.
+    pub fn remove_component(&mut self, entity_id: Uuid, name: &str) -> bool {
+        self.set_entity_values(
+            entity_id,
+            None,
+            |entity_name| format!("Remove {name} from '{entity_name}'"),
+            |values| {
+                values.components.remove(name);
+            },
+        )
+    }
+}

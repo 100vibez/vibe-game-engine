@@ -4,6 +4,8 @@ use serde_json::{Number, Value};
 use uuid::Uuid;
 use vibe_scene::{ComponentData, EntityData};
 
+use crate::session::NewComponent;
+
 use super::{Action, Fields, TextTarget};
 
 /// How much a number field of a component changes per point of drag.
@@ -27,8 +29,34 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityDa
                     data,
                 };
                 component.show(fields, ui);
+                component.remove_button(fields, ui);
             });
     }
+}
+
+/// The Add Component menu: one item for each component in `addable`. Disabled when the
+/// entity has every component that can be added.
+pub(super) fn add_menu(
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    entity: Uuid,
+    addable: &[NewComponent],
+) {
+    ui.separator();
+    let mut chosen = None;
+    ui.add_enabled_ui(!addable.is_empty(), |ui| {
+        ui.menu_button("Add Component", |ui| chosen = clicked_item(ui, addable));
+    });
+    if let Some(component) = chosen {
+        fields.actions.push(Action::AddComponent(entity, component));
+    }
+}
+
+/// Draws the items of the Add Component menu and returns the one that was clicked.
+fn clicked_item(ui: &mut egui::Ui, addable: &[NewComponent]) -> Option<NewComponent> {
+    let clicked = |component: &&NewComponent| ui.button(component.name()).clicked();
+    // Every item is drawn: `filter` runs for all of them before the last is taken.
+    addable.iter().filter(clicked).last().copied()
 }
 
 /// One component of the entity being shown.
@@ -60,6 +88,18 @@ impl Component<'_> {
                     ui.end_row();
                 }
             });
+    }
+
+    /// The button that removes the component, named after it for a screen reader.
+    fn remove_button(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
+        let button = ui.small_button("Remove");
+        if button
+            .accessible_name(format!("Remove {}", self.name))
+            .clicked()
+        {
+            let action = Action::RemoveComponent(self.entity, self.name.to_string());
+            fields.actions.push(action);
+        }
     }
 
     /// The field of one value. Returns the new value and the drag it belongs to, if changed.

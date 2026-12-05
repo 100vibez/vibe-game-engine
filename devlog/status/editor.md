@@ -26,7 +26,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Viewport, camera, picking, context menu | 003, 004, 024, 028, 053, 061 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Hierarchy | 006 to 010 |
-| Inspector | 011 to 015 |
+| Inspector, with adding and removing components | 011 to 015, 067 |
 | Assets pane, with pictures of images and models | 016 to 020, 030, 064 |
 | Console | 021 to 023 |
 | Projects, scene files, dialogs, scene tabs | 031 to 036, 039, 060 |
@@ -53,7 +53,6 @@ Every requirement names its tests. Six requirements say which part of a criterio
 | The engine renderer in the viewport: meshes, materials, lights; children drawn under their parents; more than 256 entities | #125 | #86 |
 | Remove `vibe-ui` from the workspace | #77 | #101 |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
-| Adding and removing components | none | |
 | Layout presets | none | |
 | File operations in the Assets pane | none | |
 

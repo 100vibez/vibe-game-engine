@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test 
 
 ## Notes
 
-Adding and removing components is not part of this requirement.
+Adding and removing components is REQ-EDITOR-067.

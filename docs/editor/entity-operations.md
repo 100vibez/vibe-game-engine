@@ -44,6 +44,24 @@ Select one entity. The [Inspector](user-interface.md#inspector) changes its Enab
 
 A disabled entity is not drawn in the viewport.
 
+## Components
+
+With one entity selected, **Add Component** at the end of the Inspector lists the components the entity does not have yet:
+
+| Component | In a game |
+|---|---|
+| Camera | The view of the game |
+| DirectionalLight | A light from one direction, such as the sun |
+| PointLight | A light from one point in all directions |
+| SpotLight | A light from one point in a cone |
+| Skybox | The sky and its light |
+| Mesh | A shape; a new one is a cube |
+| Material | The colour and surface of the mesh |
+
+A new component has the default values of the engine, and its section appears in the Inspector. **Remove** in a section takes that component away, also one that the editor cannot add. Each is one undo step.
+
+The viewport draws no lights, cameras or sky, so adding one changes nothing there; a game shows it.
+
 ## Parents and children
 
 The Hierarchy shows children under their parent.
@@ -90,7 +108,8 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 
 ## Known limitations
 
-- **No component editing beyond values.** Components cannot be added or removed.
+- **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text. A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
+- **No physics components.** `RigidBody` and `Collider` cannot be added, because a game does not read them from a scene.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](transform-tools.md#several-entities).
 - **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
 - **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
