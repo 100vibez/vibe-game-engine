@@ -5,9 +5,9 @@
 | ID | REQ-SCENE-005 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `SceneSpawner::spawn_entity_data` in `crates/vibe-scene/src/spawner.rs` |
-| Crates | `vibe-core`, `vibe-scene` |
+| Crates | `vibe-scene` |
 
 ## Requirement
 
@@ -27,10 +27,12 @@ Scene spawning SHALL give each spawned entity the tags of its scene entity in a 
 
 ## Verification
 
-To be written. Unit tests on `SceneSpawner::spawn` and `SceneSpawner::update_entity` in `crates/vibe-scene/tests/spawner.rs`, named `req_scene_005_*`.
+Tests named `req_scene_005_*` in `crates/vibe-scene/tests/spawner.rs`: the tags and their order (criteria 1 and 2), an entity with no tags (criterion 3), a query filtered by one tag over four entities (criterion 4), and `SceneSpawner::update_entity` with other tags and with none (criterion 5).
 
 ## Notes
 
 Whether an entity with no tags gets an empty component or no component is left to the implementation; criterion 3 holds in both cases.
 
 Tag comparison is exact and case-sensitive, as in `EntityData::has_tag`.
+
+The component is `vibe_scene::Tags`. It is in `vibe-scene`, not in `vibe-core`: only the scene spawner writes it. Every spawned entity has it, empty when the scene entity has no tags.

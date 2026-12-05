@@ -1,7 +1,8 @@
 //! Scene spawning into ECS world.
 
 use crate::fields::{unknown_fields, SpawnWarning};
-use crate::{ComponentData, EntityData, SceneDocument, SceneError};
+use crate::validate::{spawned_entities, validate};
+use crate::{ComponentData, EntityData, SceneDocument, SceneError, Tags};
 use bevy_ecs::prelude::*;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -85,7 +86,11 @@ impl EntityIdMap {
 pub struct SceneSpawner;
 
 impl SceneSpawner {
-    /// Spawns all entities from a scene document into the world.
+    /// Spawns the entities of a scene document into the world.
+    ///
+    /// The whole document is checked first: an id that is used twice, a parent that is not
+    /// in the scene or an entity that is its own ancestor is an error, and nothing is
+    /// spawned. An entity that is not enabled is left out, with all its descendants.
     ///
     /// Returns an `EntityIdMap` that maps the persistent UUIDs to runtime Entity handles.
     /// Each field that a component does not have is written to the log as a warning; use
@@ -107,39 +112,56 @@ impl SceneSpawner {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
+        validate(scene)?;
+        let spawned = spawned_entities(scene);
         let mut warnings = Vec::new();
         let mut id_map = EntityIdMap::new();
 
-        // First pass: spawn all entities without hierarchy
-        for entity_data in &scene.entities {
+        // First pass: spawn the entities without hierarchy
+        for entity_data in &spawned {
             let entity = Self::spawn_entity_data(world, entity_data, &mut warnings);
             id_map.insert(entity_data.id, entity);
         }
 
-        // Second pass: set up parent-child relationships
-        for entity_data in &scene.entities {
-            if let Some(parent_uuid) = entity_data.parent {
-                let entity = id_map
-                    .get_entity(entity_data.id)
-                    .ok_or(SceneError::EntityNotFound(entity_data.id))?;
-                let parent_entity = id_map
-                    .get_entity(parent_uuid)
-                    .ok_or(SceneError::EntityNotFound(parent_uuid))?;
-
-                // Add Parent component to child
-                world.entity_mut(entity).insert(Parent(parent_entity));
-
-                // Add/update Children component on parent
-                let mut parent_entity_mut = world.entity_mut(parent_entity);
-                if let Some(mut children) = parent_entity_mut.get_mut::<Children>() {
-                    children.push(entity);
-                } else {
-                    parent_entity_mut.insert(Children(vec![entity]));
-                }
+        // Second pass: set up parent-child relationships, in the order of the document
+        for entity_data in &spawned {
+            if let Some(parent) = entity_data.parent {
+                Self::link(world, &id_map, entity_data.id, parent)?;
             }
         }
 
         Ok((id_map, warnings))
+    }
+
+    /// Makes the spawned entity `child` a child of the spawned entity `parent`, in the
+    /// components with entity handles and in those with ids.
+    fn link(
+        world: &mut World,
+        id_map: &EntityIdMap,
+        child: Uuid,
+        parent: Uuid,
+    ) -> Result<(), SceneError> {
+        let child_entity = id_map
+            .get_entity(child)
+            .ok_or(SceneError::EntityNotFound(child))?;
+        let parent_entity = id_map
+            .get_entity(parent)
+            .ok_or(SceneError::EntityNotFound(parent))?;
+
+        world.entity_mut(child_entity).insert(Parent(parent_entity));
+
+        let mut parent_mut = world.entity_mut(parent_entity);
+        if let Some(mut children) = parent_mut.get_mut::<Children>() {
+            children.push(child_entity);
+        } else {
+            parent_mut.insert(Children(vec![child_entity]));
+        }
+        if let Some(mut ids) = parent_mut.get_mut::<ChildrenIds>() {
+            ids.0.push(child);
+        } else {
+            parent_mut.insert(ChildrenIds(vec![child]));
+        }
+        Ok(())
     }
 
     /// Spawns a single entity from entity data.
@@ -155,6 +177,7 @@ impl SceneSpawner {
             GlobalTransform::default(),
             ParentId::new(entity_data.parent),
             ChildrenIds::default(),
+            Tags::new(&entity_data.tags),
         ));
 
         // Spawn built-in components based on component data
@@ -220,6 +243,7 @@ impl SceneSpawner {
             Name::new(&entity_data.name),
             entity_data.transform,
             ParentId::new(entity_data.parent),
+            Tags::new(&entity_data.tags),
         ));
 
         // Update other components

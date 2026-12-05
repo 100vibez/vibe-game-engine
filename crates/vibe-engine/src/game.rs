@@ -34,7 +34,7 @@ use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::{RenderPipelineConfigResource, TextureSettings};
-use crate::scene::{SceneDocument, SceneError, SceneSpawner};
+use crate::scene::{EntityData, SceneDocument, SceneError, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
 use vibe_renderer::RenderPipelineConfig;
@@ -261,50 +261,103 @@ pub(crate) fn spawn_scene_document(
         id_map.len(),
         scene_doc.name
     );
+    // AmbientLight and FogSettings are resources of the world, not components. They are read
+    // from the entities that were spawned: a disabled entity gives none.
+    let spawned = |entity: &&EntityData| id_map.get_entity(entity.id).is_some();
+    let ambient = scene_setting::<vibe_renderer::AmbientLight>(&scene_doc, "AmbientLight", spawned);
+    let fog = scene_setting::<vibe_renderer::fog::FogSettings>(&scene_doc, "FogSettings", spawned);
+    if let Some(ambient) = ambient {
+        log::info!(
+            "Inserting AmbientLight as resource: color={:?}, intensity={}",
+            ambient.color,
+            ambient.intensity
+        );
+        world.insert_resource(ambient);
+    }
+    if let Some(fog) = fog {
+        log::info!(
+            "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
+            fog.enabled,
+            fog.mode,
+            fog.density
+        );
+        world.insert_resource(fog);
+    }
+
     // Store the ID map for later reference
     world.insert_resource(id_map);
-
-    // Extract AmbientLight from scene entities and insert as resource
-    // AmbientLight is a global resource, not a per-entity component
-    for entity_data in &scene_doc.entities {
-        if let Some(ambient_data) = entity_data.components.get("AmbientLight") {
-            if let Ok(ambient) = ambient_data.to_value::<vibe_renderer::AmbientLight>() {
-                log::info!(
-                    "Inserting AmbientLight as resource: color={:?}, intensity={}",
-                    ambient.color,
-                    ambient.intensity
-                );
-                world.insert_resource(ambient);
-                break; // Only one ambient light
-            }
-        }
-    }
-
-    // Extract FogSettings from scene entities and insert as resource
-    // FogSettings is a global resource, not a per-entity component
-    for entity_data in &scene_doc.entities {
-        if let Some(fog_data) = entity_data.components.get("FogSettings") {
-            if let Ok(fog) = fog_data.to_value::<vibe_renderer::fog::FogSettings>() {
-                log::info!(
-                    "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
-                    fog.enabled,
-                    fog.mode,
-                    fog.density
-                );
-                world.insert_resource(fog);
-                break; // Only one fog settings
-            }
-        }
-    }
-
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
     Ok(())
 }
 
+/// The first component named `name`, on an entity that passes `spawned`, that reads as a `T`.
+fn scene_setting<T: serde::de::DeserializeOwned>(
+    scene: &SceneDocument,
+    name: &str,
+    spawned: impl Fn(&&EntityData) -> bool,
+) -> Option<T> {
+    scene
+        .entities
+        .iter()
+        .filter(spawned)
+        .filter_map(|entity| entity.components.get(name))
+        .find_map(|data| data.to_value::<T>().ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vibe_renderer::fog::FogSettings;
+    use vibe_renderer::AmbientLight;
+    use vibe_scene::ComponentData;
+
+    /// A scene with one entity that carries `AmbientLight` and `FogSettings`.
+    fn scene_with_settings(enabled: bool) -> SceneDocument {
+        let mut scene = SceneDocument::new("Settings");
+        let id = scene.create_entity("Environment");
+        let entity = scene.get_entity_mut(id).expect("the entity was created");
+        entity.enabled = enabled;
+        let ambient = AmbientLight {
+            intensity: 0.25,
+            ..Default::default()
+        };
+        let fog = FogSettings {
+            density: 0.5,
+            ..Default::default()
+        };
+        entity.components.insert(
+            "AmbientLight".to_string(),
+            ComponentData::from_value(&ambient).expect("ambient light is data"),
+        );
+        entity.components.insert(
+            "FogSettings".to_string(),
+            ComponentData::from_value(&fog).expect("fog is data"),
+        );
+        scene
+    }
+
+    #[test]
+    fn req_scene_004_settings_of_a_spawned_entity_become_resources() {
+        let mut world = World::new();
+
+        spawn_scene_document(&mut world, scene_with_settings(true)).expect("the scene spawns");
+
+        let ambient = world.get_resource::<AmbientLight>().expect("ambient light");
+        assert!((ambient.intensity - 0.25).abs() < f32::EPSILON);
+        let fog = world.get_resource::<FogSettings>().expect("fog");
+        assert!((fog.density - 0.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn req_scene_004_settings_of_a_disabled_entity_are_not_inserted() {
+        let mut world = World::new();
+
+        spawn_scene_document(&mut world, scene_with_settings(false)).expect("the scene spawns");
+
+        assert!(world.get_resource::<AmbientLight>().is_none());
+        assert!(world.get_resource::<FogSettings>().is_none());
+    }
 
     #[test]
     fn test_game_builder() {

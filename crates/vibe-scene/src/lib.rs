@@ -15,6 +15,8 @@ mod error;
 mod fields;
 mod registry;
 mod spawner;
+mod tags;
+mod validate;
 
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::SceneDocument;
@@ -23,6 +25,7 @@ pub use error::SceneError;
 pub use fields::SpawnWarning;
 pub use registry::ComponentRegistry;
 pub use spawner::{EntityIdMap, SceneSpawner};
+pub use tags::Tags;
 
 /// Version information for the scene crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-004 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `SceneSpawner::spawn_entity_data` in `crates/vibe-scene/src/spawner.rs` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -29,7 +29,7 @@ Scene spawning SHALL NOT spawn an entity whose `enabled` field is `false`, nor a
 
 ## Verification
 
-To be written. Unit tests on `SceneSpawner::spawn` in `crates/vibe-scene/tests/spawner.rs`, named `req_scene_004_*`, that count the entities of the world and read the `EntityIdMap`. Criterion 5 is a unit test on `spawn_scene_document` in the test module of `crates/vibe-engine/src/game.rs`.
+Tests named `req_scene_004_*` in `crates/vibe-scene/tests/spawner.rs` cover criteria 1 to 4: they count the entities of the world and read the `EntityIdMap`, also for a child that the document lists before its disabled parent, and they follow every `Parent` and `Children` entry of the world back to the map. Criterion 5 is covered by `req_scene_004_settings_of_a_disabled_entity_are_not_inserted` and its counterpart for a spawned entity, in the test module of `crates/vibe-engine/src/game.rs`.
 
 ## Notes
 

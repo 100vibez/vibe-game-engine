@@ -71,14 +71,42 @@ The format has no version number. Fields that the reader does not know are ignor
 | `parent` | UUID string | No | `id` of the parent entity. Leave it out for a root entity |
 | `transform` | Object | No | Local transform. Identity if left out |
 | `components` | Object | No | Component data by component name |
-| `enabled` | Boolean | No | Default `true`. See below |
-| `tags` | Array of strings | No | Labels |
+| `enabled` | Boolean | No | Default `true`. An entity with `false` is not spawned, see below |
+| `tags` | Array of strings | No | Labels. They become the `Tags` component |
 
 Every `id` and `parent` has to be a valid UUID, or the file is rejected.
 
-`enabled` and `tags` are stored in the document but the spawner ignores them. A game spawns and draws an entity that has `"enabled": false`. Only the editor's viewport hides it.
+### What the spawner checks
 
-A `parent` that names no entity in the file makes spawning fail, but only after the entities have been created ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)). Parents that form a loop are not detected ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
+The spawner checks the whole scene before it creates anything ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)). Each of these makes spawning fail with an error that names the entity by id and name, and the world is left as it was:
+
+| Problem | Error |
+|---|---|
+| Two entities have the same `id` | `SceneError::DuplicateEntity` |
+| A `parent` names no entity of the file | `SceneError::DanglingParent` |
+| An entity is its own ancestor | `SceneError::ParentCycle` |
+
+Disabled entities are checked like the others.
+
+### Disabled entities
+
+An entity with `"enabled": false` is not spawned, and neither is any entity below it in the hierarchy, whatever its own `enabled` says ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)). The `EntityIdMap` has no entry for them. `AmbientLight` and `FogSettings` on such an entity are not read.
+
+A game cannot switch such an entity on later; it has to spawn it itself. The editor's viewport hides only the disabled entity, not its children.
+
+### Tags
+
+Every spawned entity has a `Tags` component with the tags of the scene, in their order ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)). A system finds entities by tag with a query:
+
+```rust,ignore
+fn enemies(query: Query<(Entity, &Tags)>) {
+    for (entity, _) in query.iter().filter(|(_, tags)| tags.has("enemy")) {
+        // ...
+    }
+}
+```
+
+A tag is compared exactly: `enemy` and `Enemy` are two tags.
 
 ## Transform
 
@@ -266,6 +294,6 @@ fn main() -> Result<(), SceneError> {
 | `SceneSpawner::spawn_reporting(&mut world, &scene)` | The same, and returns the fields that were not read as `SpawnWarning` values |
 | `SceneSpawner::despawn(&mut world, &ids)` | Remove them again |
 
-The spawner gives each entity `EntityId`, `Name`, `Transform`, `GlobalTransform`, `ParentId` and `ChildrenIds`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`.
+The spawner gives each entity `EntityId`, `Name`, `Transform`, `GlobalTransform`, `ParentId`, `ChildrenIds` and `Tags`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`. `ChildrenIds` holds the ids of the spawned children in the order of the file, as `Children` holds their entities ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)).
 
 Nothing writes a scene from a running world: there is no function that turns ECS entities back into a `SceneDocument`.
