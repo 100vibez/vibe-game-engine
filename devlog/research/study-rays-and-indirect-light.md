@@ -23,15 +23,14 @@ A grid of probes measures the light with rays through a simplified copy of the s
 
 | Source | Read |
 |---|---|
-| Wright, Narkowicz, Kelly: [*Lumen: Real-time Global Illumination in Unreal Engine 5*](https://advances.realtimerendering.com/s2022/index.html), SIGGRAPH 2022 | The slides with their notes, as text. The pictures were not seen |
-| Epic: [*Lumen Technical Details*](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine) and *Lumen Performance Guide* | Both pages |
+| Wright, Narkowicz, Kelly, SIGGRAPH 2022, course [*Advances in Real-Time Rendering*](https://advances.realtimerendering.com/s2022/index.html): probes on the screen with a cache of surfaces | The slides with their notes, as text. The pictures were not seen |
 | Ouyang et al.: [*ReSTIR GI: Path Resampling for Real-Time Path Tracing*](https://research.nvidia.com/publication/2021-06_restir-gi-path-resampling-real-time-path-tracing), 2021 | The paper |
 | Schied et al.: [*Spatiotemporal Variance-Guided Filtering*](https://research.nvidia.com/publication/2017-07_spatiotemporal-variance-guided-filtering-real-time-reconstruction-path-traced) (SVGF), 2017 | The paper |
 | Schied, Peters, Dachsbacher: [*Gradient Estimation for Real-Time Adaptive Temporal Filtering*](https://cg.ivd.kit.edu/atf.php) (A-SVGF), 2018 | The method and the results, in parts |
 | Boissé et al. (AMD): *GI-1.0*, 2022 | Read for the survey of 2026-12-03 |
 | Majercik et al.: *DDGI*, 2019 and 2021 | In parts, for ADR-0006 |
-| JMS55: [*Solari in Bevy 0.17*](https://jms55.github.io/posts/2025-09-20-solari-bevy-0-17/) and [*in Bevy 0.18*](https://jms55.github.io/posts/2025-12-27-solari-bevy-0-18/) | The second in full, the first to about two thirds |
-| Embark: [*Kajiya, GI overview*](https://github.com/EmbarkStudios/kajiya/blob/main/docs/gi-overview.md) | About two thirds |
+| JMS55, two articles of 2025 on a real-time path tracer that uses the ray queries of `wgpu` | The second in full, the first to about two thirds |
+| Stachowiak, 2021 to 2022, notes on the indirect light of an experimental open-source renderer | About two thirds |
 | NVIDIA: [NRD](https://github.com/NVIDIA-RTX/NRD) (ReBLUR, ReLAX, SIGMA) | Half of the readme, and the whole license |
 | AMD: [*FSR Ray Regeneration*](https://gpuopen.com/amd-fsr-rayregeneration/) | The page |
 | Apple: *Go further with Metal 4 games*, WWDC 2025, the part on denoising | The transcript of that part |
@@ -39,35 +38,35 @@ A grid of probes measures the light with rays through a simplified copy of the s
 | `wgpu` 30.0.2: [`ray_tracing.md`](https://github.com/gfx-rs/wgpu/blob/v30.0.2/docs/api-specs/ray_tracing.md), its tracking issue [#6762](https://github.com/gfx-rs/wgpu/issues/6762), issue [#9215](https://github.com/gfx-rs/wgpu/issues/9215), and the code about acceleration structures | All of them |
 | WebGPU: [issue 535](https://github.com/gpuweb/gpuweb/issues/535) about ray tracing | The discussion |
 
-**Not read:** Zhdan, *ReBLUR* (Ray Tracing Gems II, chapter 49), because the publisher asks for a login. The talk on surfels of EA SEED (2021) and the paper on radiance cascades (Sannikov), because the files were too large for the reader. AMD's pages on Brixelizer GI and on its denoiser gave only a summary without numbers. Godot's manual has no times. Nothing of them is used below as a fact.
+**Not read:** Zhdan, *ReBLUR* (Ray Tracing Gems II, chapter 49), because the publisher asks for a login. The talk on surfels of EA SEED (2021) and the paper on radiance cascades (Sannikov), because the files were too large for the reader. AMD's pages on Brixelizer GI and on its denoiser gave only a summary without numbers. Nothing of them is used below as a fact.
 
 ### What they establish
 
 **Casting rays**
 
-- Unreal has two ways and lets a project choose. *Software ray tracing* walks through distance fields, runs on all its platforms, and cannot see skinned meshes or walls thinner than 10 cm. *Hardware ray tracing* uses triangles, and is "the only way" to mirror reflections and to light from skinned meshes (Epic, Technical Details).
+- There are two published ways, and one system offers both and lets a project choose. Rays through distance fields run on every platform, and cannot see skinned meshes or thin walls. Rays through triangles with the hardware are needed for mirror reflections and for light from skinned meshes (Wright 2022).
 - Which one is faster depends on the scene. On a PlayStation 5 at 1080p, the rays of the final gather take 0.94 ms against 10.03 ms in a scene where a hundred meshes overlap at each place, and 1.21 ms against 1.41 ms in a tidy one (Wright 2022).
-- Bevy's Solari uses the ray queries of `wgpu` only, and waits for more: `wgpu` has no ray tracing pipelines and no reordering of rays yet (JMS55).
+- The path tracer of JMS55 uses the ray queries of `wgpu` only, and waits for more: `wgpu` has no ray tracing pipelines and no reordering of rays yet (JMS55).
 - A browser has no ray tracing. The first proposals for WebGPU were opened in November 2026 and none is accepted.
 
 **Gathering indirect light**
 
-- All four engines that were read gather in two levels. Something close to the pixel is exact and noisy, and a cache in the world answers what the rays hit: Lumen (probes on the screen, and a cache of surfaces), GI-1.0 (probes on the screen, and a hash table), Kajiya (ReSTIR at each pixel, and a grid of voxels), Solari (ReSTIR at each pixel, and a hash table).
-- Probes in the world alone, which is what we have, look flat: "the irradiance was calculated at the probe, not the pixel, which causes leaking and over-occlusion" (Wright 2022, about Epic's own earlier attempt), and GI-1.0 says the same.
-- Lumen rejected rays from every pixel with a denoiser on the screen, as too expensive and weak where surfaces appear. It traces from one probe for every 16×16 pixels and filters in the space of the probes. The rays come to 1/16 of a ray for each pixel at 60 frames per second, and to 1/4 at 30.
-- ReSTIR GI reuses the paths of earlier frames and of neighbours. With one path for each pixel, the squared error falls by 9.3 to 166 times against plain path tracing. It adds 8 to 18 ms at 1080p on an RTX 3090. Its authors write that this "may still be too high", since games usually leave less than 2 ms for indirect light, and propose smaller buffers for that case. Kajiya and Solari use it at half or full size with fewer neighbours.
+- All four systems that were read gather in two levels. Something close to the pixel is exact and noisy, and a cache in the world answers what the rays hit: Wright 2022 (probes on the screen, and a cache of surfaces), GI-1.0 (probes on the screen, and a hash table), Stachowiak (ReSTIR at each pixel, and a grid of voxels), JMS55 (ReSTIR at each pixel, and a hash table).
+- Probes in the world alone, which is what we have, look flat: "the irradiance was calculated at the probe, not the pixel, which causes leaking and over-occlusion" (Wright 2022, about the authors' own earlier attempt), and GI-1.0 says the same.
+- Wright 2022 rejected rays from every pixel with a denoiser on the screen, as too expensive and weak where surfaces appear. Their system traces from one probe for every 16×16 pixels and filters in the space of the probes. The rays come to 1/16 of a ray for each pixel at 60 frames per second, and to 1/4 at 30.
+- ReSTIR GI reuses the paths of earlier frames and of neighbours. With one path for each pixel, the squared error falls by 9.3 to 166 times against plain path tracing. It adds 8 to 18 ms at 1080p on an RTX 3090. Its authors write that this "may still be too high", since games usually leave less than 2 ms for indirect light, and propose smaller buffers for that case. Stachowiak and JMS55 use it at half or full size with fewer neighbours.
 
-**What it costs in shipped engines, at 1080p**
+**What it costs in published systems, at 1080p**
 
-| Engine | Machine | Indirect light | With reflections |
+| Source | Machine | Indirect light | With reflections |
 |---|---|---|---|
-| Lumen, 60 frames per second | PlayStation 5 | 2.0 to 4.1 ms | 2.8 to 6.4 ms |
-| Lumen, 30 frames per second | PlayStation 5 | 4.0 to 6.7 ms | 4.6 to 11.3 ms |
-| Kajiya | Radeon RX 6800 XT | 2.9 ms | 5.1 ms |
+| Wright 2022, 60 frames per second | PlayStation 5 | 2.0 to 4.1 ms | 2.8 to 6.4 ms |
+| Wright 2022, 30 frames per second | PlayStation 5 | 4.0 to 6.7 ms | 4.6 to 11.3 ms |
+| Stachowiak | Radeon RX 6800 XT | 2.9 ms | 5.1 ms |
 | GI-1.0 | Radeon RX 6900 XT | 1.9 to 3.1 ms | |
-| Solari, 1600×900 | RTX 3080 | 0.6 to 4.4 ms with its cache, and 6.1 ms for its denoiser | |
+| JMS55, 1600×900 | RTX 3080 | 0.6 to 4.4 ms with its cache, and 6.1 ms for its denoiser | |
 
-Epic's own budget is 4 ms at 60 and 8 ms at 30 frames per second, for indirect light, reflections, transparent surfaces and fog together.
+The budget that the authors of Wright 2022 give themselves is 4 ms at 60 and 8 ms at 30 frames per second, for indirect light, reflections, transparent surfaces and fog together.
 
 **Denoising**
 
@@ -104,7 +103,7 @@ Not asked from a device yet: DirectX 12 and Vulkan, and the memory that a struct
 | S | The tree of boxes of the engine, walked in a compute shader, on all triangles | Everywhere, also at the base level |
 | S′ | The same on the simplified copy of the scene, as today | Everywhere |
 
-Not compared: distance fields, as Lumen's software way uses them. They need a tool that turns each mesh into one, they cannot see thin walls and skinned meshes, and they pay off where many meshes overlap. They stay a candidate for such scenes.
+Not compared: distance fields (Wright 2022). They need a tool that turns each mesh into one, they cannot see thin walls and skinned meshes, and they pay off where many meshes overlap. They stay a candidate for such scenes.
 
 **How indirect light is gathered**
 
@@ -115,7 +114,7 @@ Not compared: distance fields, as Lumen's software way uses them. They need a to
 | 2 | One path from each pixel, reused over time and from neighbours (ReSTIR GI) |
 | 1h, 2h | The same from a quarter of the pixels (half size), enlarged along the edges of the surfaces |
 
-Not compared: probes on the screen, as Lumen and GI-1.0 place them. They are the answer of the two fastest engines above, and a program for them is as large as the three others together. Section 7 says when they have to be compared.
+Not compared: probes on the screen, as Wright 2022 and GI-1.0 place them. They are the answer of the two fastest systems above, and a program for them is as large as the three others together. Section 7 says when they have to be compared.
 
 **How the noise is removed**
 
@@ -252,7 +251,7 @@ ADR-0007 asks for limits before the code. They become [REQ-RND-027](../../docs/r
 
 | Limit | Value | Where it comes from | The study program |
 |---|---|---|---|
-| Time of indirect light at 1920×1080 on an Apple M5 | at most 4 ms | Epic's budget for 60 frames per second. Lumen, Kajiya and GI-1.0 take 1.9 to 4.1 ms on their machines. Sponza takes 10.7 to 12.2 ms today, so 4 ms keep it at 60 | **10.7 to 12.1 ms.** Missed |
+| Time of indirect light at 1920×1080 on an Apple M5 | at most 4 ms | The budget of Wright 2022 for 60 frames per second. Wright 2022, Stachowiak and GI-1.0 take 1.9 to 4.1 ms on their machines. Sponza takes 10.7 to 12.2 ms today, so 4 ms keep it at 60 | **10.7 to 12.1 ms.** Missed |
 | The same on an RTX 2080 Super | at most 4 ms, to be confirmed | Not measured. Issue #184 measures the rays there | not known |
 | Indirect light with a still camera, after 64 frames | at most 8%, in each of the three views | The published techniques reach it without tuning. It is less than half of the probes in Sponza | 7.9%, 5.9%, 4.4% |
 | FLIP of the whole picture, still | at most 0.10 | as above | 0.094, 0.076, 0.080 |
@@ -266,7 +265,7 @@ Four of the nine are missed by the program as it is. That is the work, and not a
 
 ## 7. What is not known
 
-- **Probes on the screen were not compared.** Lumen and GI-1.0 use them, and they are the two fastest engines of section 1. They have to be compared before more work goes into the denoiser, if the limit of 4 ms or the limit for motion is still missed when the first version in the engine has been made as cheap as the sources say it can be (smaller textures, fewer passes).
+- **Probes on the screen were not compared.** Wright 2022 and GI-1.0 use them, and they are the two fastest systems of section 1. They have to be compared before more work goes into the denoiser, if the limit of 4 ms or the limit for motion is still missed when the first version in the engine has been made as cheap as the sources say it can be (smaller textures, fewer passes).
 - **One machine.** Everything is from an Apple M5. DirectX 12 and Vulkan, and the memory of the structures, are open (issue #184).
 - **A simple light.** Each surface has one colour, there are no reflections, no small bright lamps and no glowing surfaces. Small lights are what every source calls hard.
 - **No skinned meshes.** `wgpu` cannot update a structure, so they are rebuilt in each frame. What that costs was not measured.
@@ -321,10 +320,10 @@ Difference of the indirect light, patches, shadow edges, flicker of patches. The
 
 1. **The measures now see what the eye saw.** At the edges of indirect shadows, the best candidate is 8% to 15% away where the whole picture says 6%. A quarter of the pixels costs most exactly there (22% in place of 15% in Sponza).
 2. **Neither new candidate is better as written.** The probes on the screen have two to three times the patches and their patches flicker three times as much. The recurrent blur loses 3% to 5% of the light and brightens corners. Both are known to work in shipped games, so this measures our one-day versions and the parts that were left out, and not the techniques.
-3. **What a shipped engine reaches is still not known in these measures.** The answer is to measure one: Lumen against the path tracer of Unreal, in the same views, with the same four numbers. That is part of the comparison with Unreal (issue #162) on the machine with the RTX 2080 Super.
+3. **What a shipped renderer reaches is still not known in these measures.** The answer is to measure one in the same views, with the same four numbers. Such measurements are not kept in this repository.
 4. **The pictures have to be judged as a player sees them:** with direct light, textures and the anti-aliasing of the engine. The study program has neither textures nor anti-aliasing, and the first page compared pictures of indirect light alone, at twice the brightness, with a full picture by mistake.
 
 ### What is proposed now
 
-- The limits of section 6 are withdrawn. New limits use the four measures, and their values come from what Lumen reaches in the same views, not from our program.
+- The limits of section 6 are withdrawn. New limits use the four measures, and their values come from what a shipped renderer reaches in the same views, not from our program.
 - The decision between gathering at the pixel and probes on the screen stays open until both can be seen inside the engine, with its materials.
