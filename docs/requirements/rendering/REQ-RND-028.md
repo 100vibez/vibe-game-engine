@@ -66,7 +66,7 @@ Bold values miss their limit. Each criterion gets a test or a measurement with t
 
 ## Notes
 
-The limits are proposed by the study and wait for the maintainer (ADR-0007).
+**Withdrawn for revision on 2026-12-05.** The maintainer found pictures that pass criteria 1 to 4 not good enough. New criteria measure patches and shadow edges, and take their values from a shipped engine. See section 9 of the study.
 
 Reflections, small bright lamps and glowing surfaces were not part of the study. Skinned meshes are not part of the rays (REQ-RND-027).
 

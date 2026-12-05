@@ -39,6 +39,8 @@ The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/res
 
 Proposed: option 3 for the rays, option 3 for the gathering with option 1 kept, and option 4 for the noise.
 
+**Open again since 2026-12-05** for the gathering and the noise: the maintainer rejected the pictures, and a second round of the study runs (its section 9). The part about rays is not affected.
+
 - **One interface for rays.** Ray queries are the default where the device reports them and a check at the start finds a known triangle. The tree of boxes is the default everywhere else, and the fallback when the check fails. A setting can force either. The experimental feature of `wgpu` stays inside one module.
 - **Indirect light is a setting with three values:** off, probes, rays. `Probes` is what the engine has today and what the base level uses. With `Rays`, a quarter of the pixels cast one path each, the paths are reused as in ReSTIR GI, and the probes give the light of further bounces.
 - **The denoiser is a part that can be replaced.** The first one is SVGF. Each later one has to be better in the measurements of the study, on the views that are not used for tuning as well.
