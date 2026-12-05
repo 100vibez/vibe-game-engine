@@ -60,6 +60,46 @@ jobs:
       - name: cargo udeps
         run: cargo +nightly udeps --all-targets
 
+  # Reports which lines the tests run. It is a report and fails only when the tests fail:
+  # CONTRIBUTING.md treats coverage as information, not as a gate.
+  coverage:
+    name: Coverage (cargo-llvm-cov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev mesa-vulkan-drivers
+
+      - name: Install Rust (stable) + llvm-tools
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+
+      # The rendering tests run on Mesa's software driver, as in the CI test job.
+      - name: cargo llvm-cov
+        env:
+          VIBE_REQUIRE_GPU: "1"
+        run: cargo llvm-cov --workspace --all-features --json --summary-only --output-path coverage.json
+
+      - name: Write the coverage of each crate to the summary of the run
+        run: python3 scripts/coverage_summary.py coverage.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.json
+
   # Optional skeleton (enable when you add fuzz targets)
   # fuzz:
   #   name: Fuzz (short run)

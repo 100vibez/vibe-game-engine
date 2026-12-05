@@ -437,11 +437,16 @@ cargo semver-checks check-release
 Coverage is **measured, not gamed**.
 Low coverage is acceptable if justified.
 
-CI (optional):
+The nightly workflow has a job, Coverage, that runs the tests under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
+
+To measure locally (install once with `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`):
 
 ```bash
-cargo llvm-cov --all-features --workspace
+cargo llvm-cov --workspace --all-features --json --summary-only --output-path cov.json
+python3 scripts/coverage_summary.py cov.json
 ```
+
+The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the normal build. A covered line is a line that a test ran; it does not show that a test checks its result. The lines of the unit tests inside `src/` are counted too.
 
 ---
 
