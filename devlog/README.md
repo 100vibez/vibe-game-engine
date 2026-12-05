@@ -14,9 +14,9 @@ Development coordination documents for the Vibe Game Engine project.
 | Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
 | Editor | Interface complete on egui and tested; the viewport does not use the engine renderer yet | [status/editor.md](status/editor.md) |
 | UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
-| Code Health | 🔄 Refactoring | [code-health.md](code-health.md) |
+| Code Health | Out of date (January 2026). The limits are being put into CI with #196 | [code-health.md](code-health.md) |
 
-**Latest (2026-12-03):** Every rendering feature has an automated test, and most of the broken ones are fixed. See [status/rendering.md](status/rendering.md).
+**Latest (2026-12-05):** The documents about rendering were sorted (#204). What is open is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md).
 
 ---
 
@@ -33,7 +33,8 @@ devlog/
 │   └── ui.md           # UI framework widgets
 │
 ├── roadmap/            # Future plans (what WILL BE)
-│   ├── render-engine.md # Rendering phases
+│   ├── render-engine.md # Rendering: the steps and their state
+│   ├── rendering-backlog.md # Rendering: everything that is open
 │   ├── editor.md       # Editor features planned
 │   └── engine.md       # Engine features planned
 │
@@ -41,15 +42,21 @@ devlog/
 │   ├── foundation.md   # Core engine setup
 │   ├── physics.md      # Rapier integration
 │   ├── pbr.md          # PBR implementation
+│   ├── rendering-2026-01/ # Plans, designs and reviews of rendering from January 2026
 │   └── ...             # Other completed work
 │
 ├── testing/            # Manual test procedures
 │   ├── manual-project-assets.md  # Project/asset integration tests
-│   └── quick-checklist.md        # Quick verification checklist
+│   ├── quick-checklist.md        # Quick verification checklist
+│   └── render-parity-checklist.md # How to check a change to rendering
+│
+├── measurements/       # Numbers from named machines
+│
+├── process/            # How the work is organised
 │
 └── research/           # Ideas & analysis
-    ├── antialiasing.md
-    ├── taa-research.md
+    ├── rendering-survey-2026-12-03.md
+    ├── study-*.md      # One study for each technique (ADR-0005)
     └── ...
 ```
 

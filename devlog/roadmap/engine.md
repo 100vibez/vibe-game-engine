@@ -4,44 +4,9 @@ Future development phases for the Vibe Game Engine.
 
 ---
 
-## Rendering - COMPLETED ✅
+## Rendering
 
-### Phase R.1-R.3: PBR, Lighting, Shadows ✅
-Completed December 2025. See [pbr.md](../archive/pbr.md).
-
-### Phase R.4: Environment & IBL ✅
-Completed January 2026. See [ibl-gpu-migration.md](../archive/ibl-gpu-migration.md).
-
-| Task | Status |
-|------|--------|
-| Skybox rendering | ✅ Complete |
-| HDR environment loading | ✅ Complete |
-| Irradiance convolution (GPU) | ✅ Complete |
-| Pre-filtered environment maps (GPU) | ✅ Complete |
-| BRDF LUT generation (GPU) | ✅ Complete |
-
-### Phase R.5: Post-Processing ✅
-Completed January 2026. See [post-processing.md](../archive/post-processing.md).
-
-| Task | Status |
-|------|--------|
-| HDR framebuffer (RGBA16Float) | ✅ Complete |
-| Bloom effect | ✅ Complete |
-| Tone mapping (ACES, Reinhard, etc.) | ✅ Complete |
-| FXAA anti-aliasing | ✅ Complete |
-| SSAO | ✅ Complete |
-
-### Future Rendering
-
-See [render-engine.md](render-engine.md) for the comprehensive rendering roadmap including:
-- TAA (Temporal Anti-Aliasing)
-- SSR (Screen-Space Reflections)
-- Volumetric Lighting
-- Clustered Lighting (1000+ lights)
-- Global Illumination
-- Advanced Materials (Clearcoat, SSS)
-- GPU-Driven Rendering
-- Ray Tracing
+See [render-engine.md](render-engine.md) for the steps and their state, and [rendering-backlog.md](rendering-backlog.md) for what is open. The phases R.1 to R.5 that were listed here are history: see `devlog/archive/`.
 
 ---
 

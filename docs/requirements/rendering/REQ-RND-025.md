@@ -50,7 +50,7 @@ Measured on an Apple M5 with both encoders of the engine. Tests of pictures are 
 | Criterion | How | Result |
 |---|---|---|
 | 1 | `vibe-benchmark sponza` | 1,678 MB, which is 1.56 GiB |
-| 2 | `vibe-benchmark sponza` on that card, issue #170 | **Not measured yet** |
+| 2 | `vibe-benchmark sponza` on that card, issue #170 | At most 3,437 MiB on the card, of which the desktop held 701 MiB before the start, so about 2.7 GiB for the engine. See `devlog/measurements/2026-12-rtx-2080-super/README.md` |
 | 3 to 5 | `vibe-reference textures`, which fails when a limit is missed | Colours 47.9 dB and 40.1 dB, normals 1.6° and 3.5°, roughness 42.6 dB and 38.3 dB. `texture-compressor`: 48.0 and 39.5, 1.5° and 3.2°, 43.5 and 39.1 |
 | 6 | `vibe-reference textures` | 0.78% and 0.92%, FLIP 0.017 and 0.018. `texture-compressor`: 0.75% and 0.89%, FLIP 0.017 and 0.018 |
 | 7 | `every_encoder_draws_what_the_uncompressed_texture_shows` | |

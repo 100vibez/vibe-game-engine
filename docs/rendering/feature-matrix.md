@@ -58,7 +58,7 @@ How passes work together, and what a game can change.
 | Feature | Techniques | Found in | Vibe | State and plan |
 |---|---|---|---|---|
 | Forward shading | With a depth pass first | U G O B | ✅&nbsp;Yes | For transparent objects, and for all with `PipelineTemplate::ForwardPlus` |
-| Deferred shading | Surface data in textures, light afterwards | U O B | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) (proposed) |
+| Deferred shading | Surface data in textures, light afterwards | U O B | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) |
 | Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Doom Eternal) | G O | ✅&nbsp;Yes | 16×9×24 blocks, sorted on the CPU |
 | Render graph | Passes declare what they read and write; memory is shared | U | 🟡&nbsp;Partly | Orders passes. Resources are found by name, and memory is not shared. Step 5 |
 | Custom passes and effects | Fixed points in the frame where a game adds its own | U H B | ❌&nbsp;No | Step 5 |

@@ -1,19 +1,18 @@
 # Render Engine Roadmap (Consolidated)
 
 Single source of truth for render-engine work across `crates/vibe-engine` and
-`crates/vibe-renderer`. Supersedes:
-`devlog/roadmap/rendering.md`,
-`devlog/roadmap/renderer-overhaul-plan.md`,
-`devlog/roadmap/renderer-phase2-plan.md`,
-`devlog/roadmap/pass-implementation-plan.md`.
+`crates/vibe-renderer`. The four plans that it replaced are in
+`devlog/archive/rendering-2026-01/`.
 
 The steps are those of the [Renderer Design](../../docs/rendering/design.md#order-of-the-work), which
 says why they are in this order, what each one needs and when it is done. This page tracks their
 state. The steps replace the phases that were here before 2026-12-03.
 
 For what works today and for known problems, see [rendering status](../status/rendering.md).
+Everything that is open, with its issue where there is one, is in the [backlog](rendering-backlog.md).
+The tracker on GitHub is #86.
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 ---
 
@@ -32,9 +31,9 @@ For what works today and for known problems, see [rendering status](../status/re
 ## Step 1: Measure
 
 - [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`. Scenes for many materials, the counters and the run in CI are missing.
-- [ ] Counters per frame, checked in CI (REQ-RND-013).
-- [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing.
-- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference`. Moving cameras are missing.
+- [ ] Counters per frame, checked in CI (REQ-RND-013, #89).
+- [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing (#90).
+- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference`. Moving cameras are missing (#116).
 
 ## Step 2: Reference scene
 
@@ -42,7 +41,7 @@ For what works today and for known problems, see [rendering status](../status/re
 - [x] Transparency mode from model files (REQ-RND-011).
 - [x] Double-sided surfaces from model files (REQ-RND-012).
 - [x] Shadows with holes for materials with an alpha cutoff.
-- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016).
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, #92). It is drawn and measured; a script that fetches it is missing.
 - [x] Cheaper ambient occlusion (REQ-RND-017).
 - [x] Shadow maps that are kept (REQ-RND-018), for the sun.
 
@@ -69,7 +68,8 @@ For what works today and for known problems, see [rendering status](../status/re
 ## Step 6: Assets and materials
 
 - [ ] Loading in the background, with a budget.
-- [ ] Compressed textures and the texture table.
+- [x] Compressed textures (REQ-RND-025, REQ-RND-026).
+- [ ] The texture table.
 - [ ] Shared materials and surface functions.
 - [x] Skies from HDR images (REQ-RND-022).
 
@@ -80,6 +80,7 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Shadow atlas that keeps maps which did not change.
 - [x] Automatic exposure (REQ-RND-023).
 - [ ] Physical units.
+- [ ] Area lights. No source was studied yet.
 
 ## Step 8: Motion
 
@@ -101,12 +102,14 @@ For what works today and for known problems, see [rendering status](../status/re
 - [ ] Objects that move as part of the rays.
 - [ ] Reflection probes.
 - [ ] Fog with light and shadows in it.
+- [ ] A physical atmosphere, and refraction. No source was studied yet.
 
 ## Step 11: World content
 
 - [ ] Depth of field and motion blur.
 - [ ] Decals, particles, terrain, vegetation, water.
 - [ ] Bloom and glare refinements.
+- [ ] Output for HDR displays. No source was studied yet.
 
 ## Step 12: Web
 
@@ -125,12 +128,12 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
 A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
 
 - [ ] Shading, light units and exposure. The energy of rough surfaces is done, see `docs/decisions/ADR-0006-light-and-frame.md`
-- [ ] Geometry and shading architecture. Before step 5. Deferred is in use and measured, a visibility buffer is not compared
+- [ ] Geometry and shading architecture. Before step 5. Deferred is in use and measured on an Apple M5 and an RTX 2080 Super, a visibility buffer is not compared
 - [ ] Temporal anti-aliasing and motion. Built before its study, see ADR-0006
 - [ ] Shadows of the sun. Built before its study, see ADR-0006
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
-- [x] Compressed textures. [Done](../research/study-texture-compression.md), except for the measurement on a GPU with 8 GB (REQ-RND-025)
-- [ ] Casting rays, indirect light and denoising. [Study done](../research/study-rays-and-indirect-light.md) on an Apple M5, limits proposed in REQ-RND-027 and REQ-RND-028
+- [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. One picture limit is missed there (#181)
+- [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5. The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn and a second round is open (#201). The rays on an RTX 2080 Super are #184
 - [ ] Reflections and many lights, with the same rays
 
 ## During all steps

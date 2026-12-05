@@ -1,0 +1,222 @@
+# Rendering Backlog
+
+Everything about rendering that is open, in one place, as of 2026-12-05 (issue #204).
+
+This page is a list, not a plan. It exists so that nothing is forgotten while the design and the plan are made. Nothing here is in an agreed order, and an entry is not a commitment. When the plan exists, each entry becomes an issue, a requirement or a line that is struck out, and this page is removed.
+
+| For | See |
+|---|---|
+| What the renderer does today | [status/rendering.md](../status/rendering.md) |
+| The design it should grow into | [docs/rendering/design.md](../../docs/rendering/design.md) |
+| The steps of the design and their state | [render-engine.md](render-engine.md) |
+
+## 1. Where we stand
+
+- The renderer draws Sponza with deferred lighting, kept shadows of the sun, ambient occlusion, reflections on the screen, TAA, automatic exposure, clustered lamps and compressed textures. Each has a test, and the pictures are compared with a path tracer.
+- Indirect light comes from probes in a grid. It is the weakest part: 16% away from the reference in Sponza.
+- Two rounds of a study on better indirect light gave no candidate that the maintainer accepts. The limits that the first round proposed were withdrawn.
+- What a shipped engine reaches in our scenes is not measured yet. The comparison with Unreal Engine is planned and not started.
+- The code has about 6,000 lines that no frame uses, two models of settings, and one function of 730 lines that knows every pass. It has no place where a second technique for the same job could be chosen. See section 5.
+
+## 2. Decisions that only the maintainer can take
+
+These block the most. Each has a recommendation.
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | What does "can stand next to commercial engines" mean in numbers: which engine, which scenes, which machine, and by when? | Unreal Engine 5 with Lumen, in Sponza, on the RTX 2080 Super. Measure it first (#162), then set limits |
+| 2 | Does the structure of the code come before new techniques? The design asks for parts that can be replaced, and the code has no such border yet | Yes. Clean up and build the borders first (section 5), then return to indirect light |
+| 3 | Will the engine be published as open source? | It decides whether code of NVIDIA (NRD, SHARC) can ever be used. Its license forbids that its code ends under an open-source license |
+| 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
+| 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
+| 6 | ADR-0004 (text) and ADR-0009 (rays) are still proposed | ADR-0004: accept, it is independent of the rest. ADR-0009: the part about rays can be accepted when #184 is measured |
+| 7 | Old code that is public but unused: `RenderWorld`, `RenderPlugin`, `UnlitPipeline` (used by one example and by the editor) | Remove the first two. Keep `UnlitPipeline` until the editor draws with the engine's renderer |
+| 8 | Pull request #200 lists six more decisions for the comparison with Unreal | They are in that pull request |
+
+## 3. Open issues and pull requests
+
+| # | What | Still makes sense? | Next |
+|---|---|---|---|
+| #86 | Tracker of the new renderer | Yes, but its list is out of date: it shows #85, #115 and #105 as open or missing | Rewrite it from the plan |
+| #89 | Counters for every frame (REQ-RND-013) | Yes. Without them nobody sees when a change adds work | Do it with the clean-up of the frame graph, which touches the same code |
+| #90 | Time of every pass (REQ-RND-014) | Yes. On Apple GPUs the times of passes overlap, so the whole frame has to be timed by the clock there | After #89 |
+| #91 | Benchmarks | Mostly done in `tools/benchmark`. The label "blocked" is wrong | Narrow it to what is left: scenes with many materials, counters, a run in CI |
+| #92 | Fetch, view and measure Sponza (REQ-RND-016) | Mostly done. It says "blocked by #83", which is closed | Narrow it to the script that fetches the scene |
+| #100 | Make the reference scene clearly faster | It asked for more than 48 FPS. Sponza now runs at 94 FPS on the M5 | Close, if the maintainer agrees. What is left is the study of the sun's shadows |
+| #116 | Comparison with a path tracer (REQ-RND-019) | Yes. Missing: moving cameras, pictures with reflections and TAA, indirect light alone | Needed before any limit on flicker can be checked inside the engine |
+| #101 | Text as a part of the engine | Yes, and independent of everything else here | Waits for ADR-0004 |
+| #165 | Error once per second while the window is not shown on Wayland | Yes. Small defect | Fix |
+| #181 | Compressed textures miss a picture limit on the RTX by 0.01 points | Yes. By ADR-0007 the limit stays | Find out why the card gives other numbers |
+| #184 | Ray queries on the RTX 2080 Super | Yes. The card reports them. The programs were not run there yet | Run them |
+| #162, PR #200 | Comparison with Unreal Engine 5 | Yes. It gives the measure for decision 1. Unreal is installed and its terms are accepted | The maintainer's decisions in #200 |
+| #168 | Research: cloud machines for more graphics cards | Yes, later | Stays in the backlog |
+| #201, PR #202 | Second round of the study on indirect light | Paused by this stock-take. PR #202 withdraws limits that are in `develop` and were rejected | Merge #202. Go on after decisions 1, 2 and 4 |
+| #196, PR #199 | Code limits in CI (another session) | Yes. It will count the files and functions of section 5 | Remove dead code before its baseline is written, or lower the baseline afterwards |
+
+## 4. Requirements
+
+### Written, with a state that is behind
+
+| Requirement | State in the file | In fact |
+|---|---|---|
+| REQ-RND-013, 014 | Proposed | Not built (#89, #90) |
+| REQ-RND-015 | Proposed | Built in `tools/benchmark`, except scenes with many materials, counters and CI |
+| REQ-RND-016 | Proposed | Sponza is drawn and measured. The script that fetches it is missing |
+| REQ-RND-017 | Accepted | Built. 1.4 ms where 1.2 ms is allowed. The limit stays |
+| REQ-RND-019 | Accepted | Built, except moving cameras |
+| REQ-RND-020 to 023 | Proposed | Built and tested with #156, before they were accepted |
+| REQ-RND-024 | Proposed | Built. 1.1 ms where 1 ms is allowed. The limit stays |
+| REQ-RND-027 | Proposed | Nothing built. Waits for #184 |
+| REQ-RND-028 | Proposed | Limits withdrawn in PR #202 |
+
+### Promised in the design or in a decision, without a requirement
+
+Each line needs a requirement with limits before its code begins (ADR-0007). They are grouped by the step of the design. The source is the place that makes the promise.
+
+**Structure**
+
+| Candidate | Source |
+|---|---|
+| Each part that can be replaced has a border. The engine's own version uses the same border, every version passes the same picture tests, and the choice is a setting with a default | `design.md`, "Parts that can be replaced"; ADR-0008 |
+| A game adds a feature without changing the engine | `design.md`, "Features" |
+| Frame graph: typed resources, an error when it is built that names the pass, passes that nobody reads are left out | `design.md`, "Frame graph" |
+| Several views in one frame: split screen, mirrors, the viewport of the editor | `design.md`, "Views" |
+| A resize creates textures only, no passes and no pipelines | `design.md`, "Frame graph"; status, "Performance" |
+| Every public setting has an effect or is removed | status, "Settings without effect" |
+| Forward and deferred give the same picture, and both can be chosen | ADR-0006 |
+| Shaders: each piece of maths exists once, variants come from a key, pipelines are kept | `design.md`, "Shaders" |
+| Shaders and settings reload while the game runs, and an error keeps the old one | `design.md`, "Shaders" |
+| A lost surface or device is recovered. A feature that fails is switched off and reported once | `design.md`, "Robustness"; #165 is one case |
+
+**Scale and speed**
+
+| Candidate | Source |
+|---|---|
+| A still scene creates no GPU objects and uploads only the data of the view | `design.md`, "Render scene" |
+| Targets at 2560×1440 and 60 FPS on a mid-range card: 100,000 objects, 10,000 visible within 2 ms of CPU, 1,000 lights. The design says that they "are adjusted after the first measurements", and they were not | `design.md`, "Targets" |
+| Culling and draw commands on the GPU, objects hidden behind others are skipped, levels of detail | `design.md`, "Visibility" |
+| Loading in the background with a budget of time and memory, and placeholders until an asset is there | `design.md`, "Assets" |
+| No pause longer than a frame when something new appears; pipelines are compiled in the background | `design.md`, "Targets" |
+| Reversed depth, and positions relative to the camera | `design.md`, "Large worlds and stable images" |
+
+**Light and picture**
+
+| Candidate | Source |
+|---|---|
+| Indirect light at the level of shipped engines (REQ-RND-028 after its revision) | #201 |
+| Flicker and trails are measured against a reference, with limits | ADR-0006, "What has to follow" |
+| Shadow maps of point and spot lights are kept. More than four point lights and 24 spot lights cast shadows | `design.md`, "Light"; status |
+| Objects that move block and reflect indirect light | status, "Wrong result" |
+| The motion of transparent objects is known to TAA | status; REQ-RND-021, Notes |
+| Temporal upscaling | `design.md`; ADR-0006 |
+| Skinned meshes, with their pose of the frame before | `design.md` |
+| Physical light units | `design.md`, "Light" |
+| Reflection probes; fog with light and shadows in it | `design.md`, step 10 |
+| Occlusion of reflected light; a rough diffuse model | ADR-0006, "What was not compared" |
+| Area lights, a physical atmosphere, refraction, output for HDR displays. No source was studied for any of them | `design.md`, "How a technique is chosen" |
+| Depth of field, motion blur, decals, particles, terrain, vegetation, water | `design.md`, step 11 |
+
+**Platforms and tools**
+
+| Candidate | Source |
+|---|---|
+| A base level that stays within the limits that WebGPU guarantees, can be forced on desktop, and runs in CI. At most four bind groups; the code asks for eight today | `design.md`, "Platforms and quality" |
+| The picture tests pass in a browser | `design.md`, step 12 |
+| ASTC or ETC2 for phones and the web | ADR-0008 |
+| The same scene is measured in other engines on the same machine | ADR-0007; #162 |
+| Stages B, C and D of the reference scene | `design.md`, "The reference scene" |
+| DirectX 12 is measured. AMD and Intel cards are measured | measurement of 2026-12-04; #168 |
+| Controls in the editor for features and quality | roadmap, "During all steps" |
+| A debug view of how full the clusters of lights are | roadmap, step 7 |
+| Lights of glTF files are imported | ADR-0001 |
+
+## 5. Code
+
+From a review on 2026-12-05 that read the code and ran nothing. Lines are approximate.
+
+### Unused, safe to remove
+
+No frame and no example uses these. Together about 6,000 lines.
+
+| What | Lines |
+|---|---|
+| `scene/` (`GpuScene` and its buffers) | 2,480 |
+| `culling/gpu_cull.rs`, its shader, and the setting `features.gpu_culling` | 1,100 |
+| The second way to run the graph, with `ResourceRegistry`, `RenderPassContext` and `ComputePassContext` | 900 |
+| `graph/aliasing.rs` | 700 |
+| The presets in `settings.rs`, and the fields of `RenderSettings` that nothing reads | 530 |
+| `TexturedPipeline` and its shader, the empty `Renderer`, `BrdfLut::generate_cpu`, two constants | 270 |
+| Nine values of `DebugVisualization`, `Node::on_resize`, `Node::outputs`, `PipelineTemplate::Hybrid`, `quality.post_process`, `output.hdr`, `output.target_format` | |
+
+The crate begins with `#![allow(dead_code)]`, which is why the compiler never reported any of this. Removing that line shows what else is unused.
+
+### The same thing twice
+
+- Two models of settings: `RenderPipelineConfig` and `RenderSettings`. The second is built from the first in every frame. With them: two `BloomSettings`, two enums for tone mapping, two for anti-aliasing, three for quality.
+- 140 lines for the sky's bind group, once in the pass for solid objects and once in the pass for transparent ones.
+- 16 shaders each have their own vertex stage for a triangle that covers the screen.
+- Functions copied between shaders: `oct_decode` four times, `oct_encode`, `luminance`, `linearize_depth` twice each.
+- Constants for the same texture format under five names.
+
+### What stands in the way of parts that can be replaced
+
+1. One function of 730 lines, `build_forward_plus_pipeline`, knows every pass. The order of the passes is the order of its statements. A second technique for ambient occlusion would be added by editing it.
+2. Features are switches (`ssao: bool`), not choices. There is no place to say which technique does a job.
+3. `PassResources` is one bag with 29 fields that every pass reads. A new technique needs a new field in three places.
+4. Contact shadows, clusters, cascades, fog, probes and the sky are all inside one shader of 1,150 lines.
+5. Every feature is off unless a game switches it on, while lighting is deferred by default. What the default frame is should be said in one place.
+6. The four debug passes are part of every frame graph.
+
+### Limits of the code
+
+30 files of the renderer have more than 500 lines, 91 functions more than 50 lines, and 13 are nested deeper than four levels. Nothing checks this yet (#196). `devlog/code-health.md` is from January and describes files that are gone.
+
+### Small things
+
+- Two `unwrap()` while the BRDF table is read back from the GPU (`brdf_lut.rs`).
+- `VIBE_DEBUG_MODE` is read in two places.
+- `on_settings_changed` is called for every pass in every frame, not when a setting changes.
+- A pass that fails writes a warning in every frame.
+- Anti-aliasing with FXAA cannot be configured, and `SMAA` silently means FXAA.
+
+## 6. Documents
+
+Done with #204: the plans, designs and reviews of January are in `devlog/archive/rendering-2026-01/`, and stale statements in the status page, the roadmap, three requirements and three decision records are corrected.
+
+Still open:
+
+- `docs/rendering/overview.md` and `materials.md` do not describe compressed textures. `overview.md` is changed by PR #200, so this waits for it.
+- `docs/rendering/basics.md` says that an entity needs a `Material` to be drawn. A model does not.
+- `crates/vibe-renderer/README.md`, the first lines of `lib.rs`, and `pass/mod.rs` name modules that are gone and call the renderer a forward one. To be corrected together with the removal of the unused code.
+- `examples/multi-light-demo/README.md` promises shadows that the example does not switch on.
+- Three pages claim to say what the renderer does today: the status page, `docs/rendering/overview.md` and the column "Vibe" of the feature matrix. The status page is the source; the others should point to it.
+- The design has a column "Today" for its targets that was never filled from the measurements.
+- The known problems on the status page have no issues.
+- `devlog/code-health.md` is to be replaced by what #196 produces.
+
+## 7. Studies
+
+A technique is chosen by a study before it is built (ADR-0005).
+
+| Topic | State |
+|---|---|
+| Ambient occlusion | Done, except in motion |
+| Compressed textures | Done |
+| Casting rays | First round done on the M5. The RTX is missing (#184) |
+| Indirect light and its noise | Open again (#201). Not tried yet: a cache of light in the world, as Lumen and SHARC have; the real ReBLUR in place of our imitation of it; candidates inside the engine with textures |
+| Shadows of the sun | Built before its study |
+| Temporal anti-aliasing and motion | Built before its study. Flicker is not measured against a reference |
+| Shading, light units and exposure | Partly: the energy of rough surfaces is done |
+| Geometry and shading architecture | Deferred is measured on two machines. A visibility buffer is not compared |
+| Reflections and many lights with rays | Not started |
+| Area lights, atmosphere, refraction, HDR displays | Not started, no sources read |
+
+## 8. Questions for the design and the plan
+
+Not answers. These are what the plan has to settle, in the order in which they depend on each other.
+
+1. **The goal in one sentence, with a date.** A renderer for which game, on which machines, compared with what? Everything else is cut to fit it.
+2. **The measure.** Lumen in our scenes on the RTX machine, with the numbers that catch what the eye sees. Without it, limits are guesses, as the first round of the study showed.
+3. **The borders in the code.** Which parts can be replaced, what the interface of each is, and how a setting chooses one. This is section 5, and step 5 of the design. Techniques that are built before it will be built twice.
+4. **The tools.** Counters, times, moving cameras in the comparison. They decide whether a limit can be checked at all.
+5. **Then the techniques, one study at a time:** indirect light first, since it is the furthest from the reference.

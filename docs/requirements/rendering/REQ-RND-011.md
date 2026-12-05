@@ -41,4 +41,4 @@ The tests are in `crates/vibe-engine/tests/render_features/models.rs`.
 
 Depends on REQ-RND-009, and on REQ-RND-010 for alpha in textures.
 
-The rules for a `Material` component do not change. The known limits of transparency and cutoff stay: transparent parts are sorted by their centres, and parts with holes cast solid shadows.
+The rules for a `Material` component do not change. The known limits of transparency and cutoff stay: transparent parts are sorted by their centres. Since #156 the shadows of parts with holes have the same holes.

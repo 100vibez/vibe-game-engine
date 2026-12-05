@@ -29,6 +29,6 @@ Before this was implemented, textures were uploaded with a single mip level. In 
 | Criterion | Test |
 |---|---|
 | 1 | `detailed_textures_do_not_shimmer_in_the_distance` in `crates/vibe-engine/tests/render_features/materials.rs` |
-| 2 | The same test, and `colours_are_averaged_in_linear_light` in `crates/vibe-engine/src/render/texture_upload.rs` |
-| 3 | `data_is_averaged_as_it_is` in `crates/vibe-engine/src/render/texture_upload.rs` |
-| 4 | `odd_sized_textures_are_drawn` in `materials.rs`, and `odd_and_thin_textures_keep_at_least_one_pixel` in `texture_upload.rs` |
+| 2 | The same test, and `colours_are_averaged_in_linear_light` in `crates/vibe-assets/src/gpu_texture/mipmaps.rs` |
+| 3 | `data_is_averaged_as_it_is` in `mipmaps.rs` |
+| 4 | `odd_sized_textures_are_drawn` in `materials.rs`, and `odd_and_thin_textures_keep_at_least_one_pixel` in `mipmaps.rs` |
