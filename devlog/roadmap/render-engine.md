@@ -59,6 +59,8 @@ The tracker on GitHub is #86.
 
 ## Step 5: Frame graph
 
+The first half is proposed in `docs/decisions/ADR-0010-borders-in-the-renderer.md`, with its own steps (#217). By the maintainer's decision of 2026-12-05 it comes before new techniques.
+
 - [ ] Typed resources. Missing inputs are reported when the graph is built.
 - [ ] Views.
 - [ ] Features that a game can add.
