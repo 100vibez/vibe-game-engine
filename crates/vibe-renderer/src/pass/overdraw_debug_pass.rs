@@ -7,7 +7,7 @@ use wgpu::{
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat,
 };
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::objects::create_objects_layout;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;

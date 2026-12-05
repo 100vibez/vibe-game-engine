@@ -15,7 +15,7 @@ use wgpu::{
     TextureViewDimension,
 };
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};

@@ -30,7 +30,7 @@ use std::sync::RwLock;
 
 use wgpu::{Buffer, Device};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::bloom::{BloomPipeline, BloomSettings as BloomPipelineSettings};
 
 use super::exposure_pass::create_exposure_buffer;

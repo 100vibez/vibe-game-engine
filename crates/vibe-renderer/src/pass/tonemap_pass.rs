@@ -33,7 +33,7 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 

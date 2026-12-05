@@ -298,6 +298,16 @@ pub enum ConfigError {
 }
 
 impl RenderPipelineConfig {
+    /// Returns the settings of reflections on the screen that follow from this configuration.
+    #[must_use]
+    pub fn ssr_settings(&self) -> SsrSettings {
+        let mut settings = self.quality.ssr.ssr_settings();
+        settings.enabled = self.features.ssr;
+        settings.debug_mode = self.debug.ssr_debug_mode;
+        settings.jitter_enabled = self.features.taa;
+        settings
+    }
+
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {

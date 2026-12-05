@@ -5,7 +5,7 @@
 
 use wgpu::{Device, TextureFormat};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::blit::BlitPipeline;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::pipeline_config::AntiAliasingMode;

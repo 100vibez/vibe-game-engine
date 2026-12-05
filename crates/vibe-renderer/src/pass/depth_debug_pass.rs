@@ -5,7 +5,7 @@ use wgpu::{
     RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat, TextureView,
 };
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 

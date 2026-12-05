@@ -30,7 +30,7 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
@@ -382,13 +382,8 @@ impl Node for SsrPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        let config = &settings.config;
-        let mut ssr_settings = config.quality.ssr.ssr_settings();
-        ssr_settings.enabled = config.features.ssr;
-        ssr_settings.debug_mode = config.debug.ssr_debug_mode;
-        ssr_settings.jitter_enabled = config.features.taa;
-        self.enabled = ssr_settings.enabled;
-        self.settings = ssr_settings;
+        self.settings = settings.config.ssr_settings();
+        self.enabled = self.settings.enabled;
     }
 
     fn on_resize(&mut self, width: u32, height: u32, device: &Device) {

@@ -11,10 +11,9 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
-use crate::csm::CsmConfig;
+use super::frame_settings::FrameSettings;
 use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
-use crate::pipeline_config::{AntiAliasingMode, RenderPipelineConfig};
 
 /// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -187,19 +186,6 @@ impl Default for PassResources {
             taa_frame_index: 0,
         }
     }
-}
-
-/// What the passes of one frame are drawn with.
-#[derive(Debug, Clone, Default)]
-pub struct FrameSettings {
-    /// The configuration of the renderer.
-    pub config: RenderPipelineConfig,
-    /// How edges are smoothed in this frame. A game can switch between the ways that the
-    /// configuration has built.
-    pub anti_aliasing: AntiAliasingMode,
-    /// The shadow cascades of the sun in this frame: those of the configuration, no farther
-    /// than the light asks for.
-    pub cascades: CsmConfig,
 }
 
 /// The light of a scene on the GPU.

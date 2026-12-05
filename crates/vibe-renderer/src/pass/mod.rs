@@ -48,6 +48,7 @@
 //! - **Reusability**: Standard passes work out of the box
 //! - **Extensibility**: Users can implement custom passes via the Node trait
 
+mod frame_settings;
 mod node;
 
 // Pass implementations
@@ -73,9 +74,8 @@ mod tonemap_pass;
 mod transparent_pass;
 
 // Re-export the Node trait and related types
-pub use node::{
-    resources, FrameSettings, LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources,
-};
+pub use frame_settings::FrameSettings;
+pub use node::{resources, LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
 
 // Re-export pass implementations
 pub use aa_pass::{AAMode, AAPass};

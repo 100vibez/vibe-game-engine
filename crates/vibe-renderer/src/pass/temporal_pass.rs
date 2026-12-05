@@ -6,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 use wgpu::{BindGroupLayout, ComputePipeline, Device, Sampler, Texture, TextureView};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
 use crate::shader;
 

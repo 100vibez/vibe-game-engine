@@ -30,7 +30,7 @@ use std::sync::Arc;
 
 use wgpu::{Device, Queue, TextureView};
 
-use super::node::FrameSettings;
+use super::frame_settings::FrameSettings;
 use crate::ssao::{SsaoCameraUniform, SsaoPipeline, SsaoSettings};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
