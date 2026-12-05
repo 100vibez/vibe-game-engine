@@ -9,6 +9,7 @@ cargo run --release -p vibe-benchmark                    # all scenes
 cargo run --release -p vibe-benchmark -- sponza          # some scenes
 cargo run --release -p vibe-benchmark -- --forward        # forward instead of deferred lighting
 cargo run --release -p vibe-benchmark -- compare A B     # what changed between two reports
+scripts/same_pictures.sh                                 # do the pictures stay the same? See below
 ```
 
 It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version: set `VIBE_SPONZA` to the path of the `.gltf` file.
@@ -33,6 +34,36 @@ The report is `target/benchmark/<commit>-<lighting>-<api>.json`. It names the ma
 - After that, the passes of 20 more frames are measured one by one. Waiting after each of them makes their sum larger than the time of a frame.
 
 Run it twice and compare the two reports to see how much the numbers vary on a machine. On an Apple M5, runs right after each other become up to 7% slower, because the machine gets warm. Close other programs that use the GPU.
+
+## The same pictures
+
+A change that restructures the renderer has to leave every picture as it was (REQ-RND-031).
+
+```bash
+scripts/same_pictures.sh                    # the working copy against origin/develop
+scripts/same_pictures.sh <commit>           # against another commit
+scripts/same_pictures.sh <commit> --shader  # for a change of a shader
+```
+
+The script builds the commit in `target/same`, draws a fixed set of pictures with both, and fails when one differs. It then names the picture and writes the difference, forty times brighter, to `target/same/after/difference`.
+
+| Limit | Meaning |
+|---|---|
+| none | Every byte is equal. For a change that touches no shader |
+| `--shader` | No channel differs by more than 1 of 255, and the mean difference is at most 0.01% |
+
+The set, at 640×360, after 40 frames in which the camera moves:
+
+- A small scene with every feature on, with deferred and with forward lighting, and with the defaults of the engine.
+- The same with each feature off in turn, with FXAA, at half the render scale, with each curve of tone mapping and with each debug view.
+- Each scene of the benchmark with every feature on.
+
+Two runs of the same code give equal pictures on one machine. Pictures of two machines or two drivers are not compared. The two steps can also be run alone:
+
+```bash
+cargo run --release -p vibe-benchmark -- pictures <folder>         # draws the set
+cargo run --release -p vibe-benchmark -- same <before> <after>      # compares two folders
+```
 
 ## Not there yet
 

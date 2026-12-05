@@ -25,6 +25,20 @@ pub fn camera_at(path: &Path, part: f32) -> (Vec3, Quat) {
     (eye, Quat::from_mat4(&view.inverse()))
 }
 
+/// A short, straight piece of a path, between two of its parts.
+pub fn camera_at_points(path: &Path, from: f32, to: f32) -> Path {
+    [from, to]
+        .iter()
+        .map(|part| {
+            let place = part * (path.len() - 1) as f32;
+            let index = (place as usize).min(path.len() - 2);
+            let between = place - index as f32;
+            let (start, end) = (path[index], path[index + 1]);
+            (start.0.lerp(end.0, between), start.1.lerp(end.1, between))
+        })
+        .collect()
+}
+
 /// All scenes. Sponza needs the path of its glTF file.
 pub fn all(sponza: Option<String>) -> Vec<Scene> {
     let mut scenes = vec![objects(2_500), objects(10_000), lights(64), lights(1_024)];
@@ -34,7 +48,7 @@ pub fn all(sponza: Option<String>) -> Vec<Scene> {
     scenes
 }
 
-fn new(name: &'static str, fov: f32, path: Path) -> Scene {
+pub fn new(name: &'static str, fov: f32, path: Path) -> Scene {
     let mut document = SceneDocument::new(name);
     let _ = document.spawn("Camera").camera_perspective(fov).build();
     let sun = DirectionalLight::new(Vec3::new(-0.25, -1.0, -0.2).normalize(), Vec3::ONE)
