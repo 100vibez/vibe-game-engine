@@ -12,7 +12,7 @@ Development coordination documents for the Vibe Game Engine project.
 |------|--------|---------|
 | Rendering | Main features work and are tested; known gaps are listed | [status/rendering.md](status/rendering.md) |
 | Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
-| Editor | ✅ Complete | [status/editor.md](status/editor.md) |
+| Editor | Interface complete on egui and tested; the viewport does not use the engine renderer yet | [status/editor.md](status/editor.md) |
 | UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
 | Code Health | 🔄 Refactoring | [code-health.md](code-health.md) |
 

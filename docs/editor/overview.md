@@ -2,7 +2,7 @@
 
 The Vibe Editor is a native desktop application for arranging the entities of a scene and saving them as a JSON scene file. It is the `vibe-editor` crate, built on `winit`, `wgpu` and [egui](https://github.com/emilk/egui), as decided in [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md).
 
-This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, but it cannot yet show what a scene looks like in a game, run a scene, or create the components that the runtime draws.
+This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and a game draws the shapes and models that it adds. It cannot yet show what a scene looks like in a game, run a scene, or add components such as lights and cameras.
 
 The behaviour of the editor is stated by the [editor requirements](../requirements/catalog.md); each one names the test that checks it.
 
@@ -15,8 +15,8 @@ The behaviour of the editor is stated by the [editor requirements](../requiremen
 | Shortcuts | File, edit, tool and camera shortcuts | [Keyboard Shortcuts](keyboard-shortcuts.md) |
 | Scenes | Several scenes open in tabs; new, open, save, save as, close | [Scene Management](scene-management.md) |
 | Entities | Create, select, rename, reparent, copy, paste, delete; change values; undo and redo | [Entity Operations](entity-operations.md) |
-| Transforms | Move, rotate and scale one entity along the X, Y or Z axis | [Transform Tools](transform-tools.md) |
-| Assets | Browse the project's content folder, search it, open scenes, drop models into the viewport | [Asset Browser](asset-browser.md) |
+| Transforms | Move, rotate and scale the selected entities along the X, Y or Z axis of the world or of the entity | [Transform Tools](transform-tools.md) |
+| Assets | Browse the project's content folder with pictures of images and models, search it, open scenes, drop models into the viewport | [Asset Browser](asset-browser.md) |
 
 ## Known limitations
 
@@ -28,13 +28,12 @@ Each page has its own list. The most important ones are here.
 - A child entity is drawn at its own position, as if it had no parent.
 - Only the first 256 entities of a scene are drawn. There is no warning when a scene has more.
 
-### Scenes made in the editor show nothing in a game
+### What a scene made in the editor lacks
 
-- The Create choices Cube, Sphere and Plane create an empty entity with that name. No mesh is attached.
-- A model dropped into the viewport gets `Mesh` and `Material` components in a form that the runtime does not read.
-- Components cannot be added or removed. The values of components that exist can be changed.
+- The shapes Cube, Plane and Sphere and a dropped model are saved in the form that a game reads, and a game draws them. See [Scenes in a game](scene-management.md#scenes-in-a-game).
+- Components cannot be added or removed, so lights, cameras and physics bodies cannot be made in the editor. The values of components that exist can be changed.
 
-To get a scene that a game can draw, the components have to be written in the JSON file by hand or by code. The editor keeps components that are already in a file.
+Such components have to be written in the JSON file by hand or by code. The editor keeps components that are already in a file.
 
 ### Other gaps
 
