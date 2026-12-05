@@ -321,7 +321,7 @@ A getting-started that compiles and is tested in CI; a platform support matrix; 
 
 ### 7.2 Weaknesses and gaps
 
-| Area | State of the art (Bevy, Unreal, Godot, Filament, Frostbite) | Vibe |
+| Area | State of the art | Vibe |
 |---|---|---|
 | Frame structure | Fixed-timestep simulation, ordered schedules/stages, startup phase, events | One schedule, variable delta, no ordering contract |
 | Main/render separation | Render world with extract → prepare → queue; retained GPU assets | Per-frame clone of all components and rebuild of all GPU state |
