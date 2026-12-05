@@ -367,7 +367,7 @@ request. They are introduced as a **ratchet**:
 Built on 2026-12-05 (issue #196) for the length of files and functions, nesting and `unwrap`:
 `scripts/code_standards.py` with the baseline `scripts/code_standards_baseline.json`, run by the
 CI job "Code limits (ratchet)". The baseline of that day, over all targets: 68 files over 500
-lines, 121 functions over 50 lines, 199 places nested deeper than 4, 35 `unwrap` calls outside
+lines, 121 functions over 50 lines, 200 places nested deeper than 4, 35 `unwrap` calls outside
 tests. The numbers in the paragraph above are an earlier count made by another method.
 
 Coverage follows the same idea: no fixed target at first, only that it does not decrease.
