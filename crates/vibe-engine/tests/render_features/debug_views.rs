@@ -59,7 +59,7 @@ fn shadow_map_view_shows_the_casters() {
     config.features.shadows = true;
     config.debug.mode = Some(DebugVisualization::ShadowAtlas);
     // Two cascades.
-    config.quality.shadows = QualityTier::Medium;
+    config.shadows = vibe_engine::renderer::ShadowSettings::of(QualityTier::Medium);
     let shot = require_gpu!(scene.shoot("shadow_atlas", &config, 1));
     // The first cascade is the top left quarter, and the fourth is unused.
     let first = shot.color_at(WIDTH / 4, HEIGHT / 4);

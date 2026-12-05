@@ -20,7 +20,7 @@
 //!
 //! let mut config = RenderPipelineConfig::default();
 //! config.features.ssr = true;
-//! config.quality.ssr = vibe_engine::renderer::QualityTier::High;
+//! config.ssr = vibe_engine::renderer::QualityTier::High.ssr_settings();
 //! ```
 
 use std::f32::consts::PI;
@@ -276,7 +276,7 @@ fn ssr_pipeline_config() -> RenderPipelineConfig {
         ..FeatureToggles::default()
     };
     // Use high quality (full resolution) SSR to debug stretching issue
-    config.quality.ssr = vibe_engine::renderer::QualityTier::High;
+    config.ssr = vibe_engine::renderer::QualityTier::High.ssr_settings();
     config
 }
 

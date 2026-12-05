@@ -98,6 +98,13 @@ impl HeadlessRenderer {
         self.target = create_target(&self.state.context);
     }
 
+    /// Changes the configuration of the renderer, as a game does while it runs.
+    pub fn set_config(&mut self, config: RenderPipelineConfig) {
+        if self.state.update_pipeline_config(config) {
+            self.state.rebuild_pipeline();
+        }
+    }
+
     /// Moves all cameras of the scene to a place.
     pub fn move_camera(&mut self, position: Vec3, rotation: Quat) {
         let mut cameras = self.world.query_filtered::<&mut Transform, With<Camera>>();

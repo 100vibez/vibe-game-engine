@@ -4,12 +4,13 @@ Two settings have to be on: the renderer's `shadows` feature, and `with_shadows(
 
 ```rust,no_run
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::QualityTier;
+use vibe_engine::renderer::{QualityTier, ShadowSettings};
 
 let mut config = RenderPipelineConfig::default();
 config.features.shadows = true;
 config.features.contact_shadows = true;
-config.quality.shadows = QualityTier::Ultra;
+config.shadows = ShadowSettings::of(QualityTier::Ultra);
+config.shadows.cascades.shadow_distance = 120.0;
 
 let sun = DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3), Vec3::ONE)
     .with_shadows(true)

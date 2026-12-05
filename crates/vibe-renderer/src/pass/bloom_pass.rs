@@ -15,7 +15,7 @@
 //! ```ignore
 //! use vibe_renderer::pass::BloomPass;
 //!
-//! let bloom_pass = BloomPass::new(&device, 1920, 1080);
+//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &config.bloom);
 //! ```
 //!
 //! # Inputs
@@ -31,7 +31,7 @@ use std::sync::RwLock;
 use wgpu::{Buffer, Device};
 
 use super::frame_settings::FrameSettings;
-use crate::bloom::{BloomPipeline, BloomSettings as BloomPipelineSettings};
+use crate::bloom::{BloomPipeline, BloomSettings};
 
 use super::exposure_pass::create_exposure_buffer;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -65,24 +65,11 @@ pub struct BloomPass {
     height: u32,
 }
 
-/// How much of the glow is added to the picture. Low, so that it does not cover the scene.
-pub const BLOOM_INTENSITY: f32 = 0.04;
-
-/// Only light above white glows, and there is no soft start below it.
-fn pipeline_settings() -> BloomPipelineSettings {
-    BloomPipelineSettings {
-        threshold: 1.0,
-        intensity: BLOOM_INTENSITY,
-        knee: 0.0,
-        mip_levels: 5,
-    }
-}
-
 impl BloomPass {
     /// Creates a new bloom pass.
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32) -> Self {
-        let pipeline = BloomPipeline::new(device, width, height, &pipeline_settings());
+    pub fn new(device: &Device, width: u32, height: u32, settings: &BloomSettings) -> Self {
+        let pipeline = BloomPipeline::new(device, width, height, settings);
 
         Self {
             enabled: true,
@@ -184,14 +171,5 @@ mod tests {
     fn test_bloom_pass_inputs_outputs() {
         assert_eq!(resources::HDR_COLOR, "hdr_color");
         assert_eq!(resources::BLOOM_TEXTURE, "bloom_texture");
-    }
-
-    #[test]
-    fn bloom_is_weak_and_starts_at_white() {
-        let settings = pipeline_settings();
-        assert!((settings.intensity - BLOOM_INTENSITY).abs() < f32::EPSILON);
-        assert!((settings.threshold - 1.0).abs() < f32::EPSILON);
-        assert!(settings.knee.abs() < f32::EPSILON);
-        assert_eq!(settings.mip_levels, 5);
     }
 }

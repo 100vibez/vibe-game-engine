@@ -70,7 +70,7 @@ pub const DEFAULT_BLOOM_MIP_LEVELS: u32 = 5;
 ///     mip_levels: 6,       // More blur iterations
 /// };
 /// ```
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BloomSettings {
     /// Brightness threshold for bloom extraction.
     ///
@@ -80,12 +80,9 @@ pub struct BloomSettings {
     /// Default: 1.0
     pub threshold: f32,
 
-    /// Bloom intensity multiplier.
+    /// How much of the glow is added to the picture, when it is tone mapped.
     ///
-    /// Controls how strong the bloom effect appears in the final image.
-    /// Higher values create a more prominent glow.
-    ///
-    /// Default: 1.0
+    /// Default: 0.04, so that the glow does not cover the scene.
     pub intensity: f32,
 
     /// Soft threshold knee.
@@ -108,9 +105,11 @@ pub struct BloomSettings {
 impl Default for BloomSettings {
     fn default() -> Self {
         Self {
+            // Only light above white glows, with no soft start below it, and the glow is
+            // weak, so that it does not cover the scene.
             threshold: 1.0,
-            intensity: 1.0,
-            knee: 0.1,
+            intensity: 0.04,
+            knee: 0.0,
             mip_levels: DEFAULT_BLOOM_MIP_LEVELS,
         }
     }
@@ -718,8 +717,8 @@ mod tests {
     fn test_bloom_settings_default() {
         let settings = BloomSettings::default();
         assert_eq!(settings.threshold, 1.0);
-        assert_eq!(settings.intensity, 1.0);
-        assert_eq!(settings.knee, 0.1);
+        assert_eq!(settings.intensity, 0.04);
+        assert_eq!(settings.knee, 0.0);
         assert_eq!(settings.mip_levels, DEFAULT_BLOOM_MIP_LEVELS);
     }
 
