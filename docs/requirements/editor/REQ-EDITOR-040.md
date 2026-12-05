@@ -35,4 +35,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_edi
 
 ## Notes
 
-The Window menu is REQ-EDITOR-042. The layout presets of the old interface (Standard, Wide Viewport, Debug) are not ported. The shortcut texts in the snapshot are those of Linux and Windows.
+The Window menu is REQ-EDITOR-042. The layout presets (Standard, Wide Viewport, Debug) are REQ-EDITOR-066. The shortcut texts in the snapshot are those of Linux and Windows.

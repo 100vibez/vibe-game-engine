@@ -60,7 +60,18 @@ See [Entity Operations](entity-operations.md).
 | Item | Action |
 |---|---|
 | Hierarchy, Viewport, Inspector, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
+| Layout | A submenu with three arrangements, see below. A choice shows every pane |
 | Reset Layout | Shows every pane in the default arrangement |
+
+The arrangements of **Window > Layout**:
+
+| Arrangement | Panes |
+|---|---|
+| Standard | The default arrangement |
+| Wide Viewport | The Viewport over the whole width; under it Hierarchy, the tabs Assets and Console, and Inspector |
+| Debug | Hierarchy and Assets as tabs on the left, Inspector on the right; between them the Viewport above the Console, each half of the height |
+
+The panes can be moved after a choice, and the arrangement is kept for the next start.
 
 ### Help
 

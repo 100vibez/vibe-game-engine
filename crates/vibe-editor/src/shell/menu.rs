@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use super::actions::Action;
+use super::layout::LayoutPreset;
 use super::{layout, EditorShell, Pane};
 
 /// How many recent scenes the File menu lists.
@@ -77,8 +78,8 @@ impl EditorShell {
         });
     }
 
-    /// The Window menu: one item per pane, shown selected while the pane is shown, and Reset
-    /// Layout.
+    /// The Window menu: one item per pane, shown selected while the pane is shown, the
+    /// layout presets and Reset Layout.
     fn window_menu(&mut self, ui: &mut egui::Ui) {
         for pane in Pane::ALL {
             let action = Action::TogglePane(pane);
@@ -93,6 +94,13 @@ impl EditorShell {
             }
         }
         ui.separator();
+        ui.menu_button("Layout", |ui| {
+            for preset in LayoutPreset::ALL {
+                if ui.button(preset.label()).clicked() {
+                    self.perform(ui.ctx(), Action::SetLayout(preset));
+                }
+            }
+        });
         self.item(ui, Action::ResetLayout, "Reset Layout");
     }
 
