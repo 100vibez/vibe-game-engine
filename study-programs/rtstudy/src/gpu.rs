@@ -53,6 +53,8 @@ pub enum Gather {
     Pixel,
     Restir,
     Probes,
+    /// Probes on the screen, with this many pixels between them.
+    Screen(u32),
     Nothing,
 }
 
@@ -61,6 +63,8 @@ pub enum Denoise {
     None,
     Temporal,
     Svgf(f32),
+    /// The recurrent blur.
+    Recurrent,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,11 +73,14 @@ pub struct Cfg {
     pub gather: Gather,
     pub denoise: Denoise,
     pub half: bool,
+    /// Neighbours that ReSTIR GI asks.
+    pub spatial: u32,
 }
 
-const NAMES: [&str; 13] = [
+const NAMES: [&str; 22] = [
     "gbuf", "gbuf_full", "trace", "ref_acc", "temporal", "atrous", "restir_time", "restir_space", "probe_trace", "probe_light",
-    "probe_depth", "probe_shade", "compose",
+    "probe_depth", "probe_shade", "compose", "rtemporal", "rblur", "rstab", "sp_place", "sp_trace", "sp_filter", "sp_sh", "sp_gather",
+    "sp_temporal",
 ];
 pub const PRAYS: u32 = 128;
 
@@ -92,6 +99,7 @@ pub struct Gpu {
     pub full: [u32; 2],
     _blas: Vec<wgpu::Blas>,
     pub info: String,
+    pub out: String,
     enc: Option<wgpu::CommandEncoder>,
     slot: u32,
     pending: Vec<String>,
@@ -201,13 +209,15 @@ impl Gpu {
         let r = [st(px * 3), st(px * 3)];
         let (noisy, fa, fb, accb, gf, fin) = (st(px), st(px), st(px), st(px), st(px * 2), st(px));
         let (psh, pdep, prays) = (st(4096 * 9), st(4096 * 256), st(4096 * PRAYS as u64 * 2));
+        let sprobes = (full[0].div_ceil(8) * full[1].div_ceil(8)) as u64;
+        let (sph, spr, spf, spsh, spsg) = (st(sprobes * 2), st(sprobes * 128), st(sprobes * 64), st(sprobes * 9), st(sprobes * 9));
         let sm = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(include_str!("s.wgsl").into()) });
         let rd = |ty| wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
         let rw = rd(wgpu::BufferBindingType::Storage { read_only: false });
         let ro = rd(wgpu::BufferBindingType::Storage { read_only: true });
         let uni = wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(256) };
         let mut tys = vec![wgpu::BindingType::AccelerationStructure { vertex_return: false }, uni, ro, ro];
-        tys.extend([rw; 15]);
+        tys.extend([rw; 20]);
         let le: Vec<_> = tys
             .iter()
             .enumerate()
@@ -236,6 +246,11 @@ impl Gpu {
                 gf.as_entire_binding(),
                 fin.as_entire_binding(),
                 prays.as_entire_binding(),
+                sph.as_entire_binding(),
+                spr.as_entire_binding(),
+                spf.as_entire_binding(),
+                spsh.as_entire_binding(),
+                spsg.as_entire_binding(),
             ];
             let be: Vec<_> = res.into_iter().enumerate().map(|(i, resource)| wgpu::BindGroupEntry { binding: i as u32, resource }).collect();
             dev.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &bl, entries: &be })
@@ -258,7 +273,7 @@ impl Gpu {
         let qs = dev.create_query_set(&wgpu::QuerySetDescriptor { label: None, ty: wgpu::QueryType::Timestamp, count: 32 });
         let qr = mk(512 * 256, B::QUERY_RESOLVE | B::COPY_SRC);
         let u = U { fsize: full, size: full, sky: [1.0; 4], spp: 1, bounces: 4, radius: 30.0, spatial: 2, jmode: 1, ..Default::default() };
-        Self { dev, q, ub, bgs, pipes, qs, qr, fin, times: HashMap::new(), u, parity: 0, full, _blas: blas, info, enc: None, slot: 0, pending: vec![], timed: None }
+        Self { dev, q, ub, bgs, pipes, qs, qr, fin, times: HashMap::new(), u, parity: 0, full, _blas: blas, info, out: String::new(), enc: None, slot: 0, pending: vec![], timed: None }
     }
 
     /// Sends the passes that wait. While times are taken, a frame is one submission and nothing waits for it.
@@ -351,6 +366,7 @@ impl Gpu {
         self.u.frame = frame;
         self.u.size = if cfg.half { [self.full[0] / 2, self.full[1] / 2] } else { self.full };
         self.u.radius = if cfg.half { 15.0 } else { 30.0 };
+        self.u.spatial = cfg.spatial;
         let t = Self::tiles(self.u.size);
         self.run("gbuf", t);
         self.run("gbuf_full", Self::tiles(self.full));
@@ -366,12 +382,42 @@ impl Gpu {
                 self.u.src = 1;
                 return;
             }
+            Gather::Screen(px) => {
+                assert!(!cfg.half);
+                self.u.spatial = px;
+                let n = self.full[0].div_ceil(px) * self.full[1].div_ceil(px);
+                self.run("sp_place", [n.div_ceil(64), 1, 1]);
+                self.run("sp_trace", [n, 1, 1]);
+                self.run("sp_sh", [n.div_ceil(64), 1, 1]);
+                self.run("sp_filter", [n.div_ceil(64), 1, 1]);
+                self.run("sp_gather", t);
+                self.u.alpha = 1.0 / 16.0;
+                self.u.flag = (cfg.denoise != Denoise::None) as u32;
+                self.run("sp_temporal", t);
+                self.u.flag = 0;
+                self.u.src = 2;
+                return;
+            }
         }
         self.u.src = 0;
         let alpha = match cfg.denoise {
             Denoise::None => return,
             Denoise::Temporal => 1.0 / 32.0,
             Denoise::Svgf(a) => a,
+            Denoise::Recurrent => {
+                self.u.alpha = 1.0 / 32.0;
+                self.u.step = 0;
+                self.run("rblur", t);
+                self.run("rtemporal", t);
+                self.u.step = 1;
+                self.run("rblur", t);
+                self.u.step = 2;
+                self.run("rblur", t);
+                self.run("rstab", t);
+                self.u.step = 0;
+                self.u.src = 2;
+                return;
+            }
         };
         self.u.alpha = alpha;
         self.run("temporal", t);
@@ -410,19 +456,22 @@ impl Gpu {
         let t = Self::tiles(self.full);
         self.run("gbuf_full", t);
         self.u.spp = 16;
+        let keep = self.u.bounces;
+        self.u.bounces = 4;
         for r in 0..rounds {
             self.u.frame = seed + r;
             self.u.flag = (r == 0) as u32;
             self.run("ref_acc", t);
         }
         self.u.spp = 1;
+        self.u.bounces = keep;
         self.u.flag = 0;
         self.u.src = 3;
         self.u.round = rounds;
     }
 
     /// Fills the probes for a scene and a sun, until they do not change.
-    pub fn probes(&mut self, s: &Scene, sun: Vec4, rounds: u32) -> String {
+    pub fn probes(&mut self, s: &Scene, sun: Vec4, rounds: u32, bounces: u32) -> String {
         let size = s.max - s.min;
         let mut sp = (size.element_product() / 4096.0).cbrt().clamp(0.5, 2.5);
         let count = |sp: f32| (size / sp).ceil().as_uvec3() + 1;
@@ -435,12 +484,16 @@ impl Gpu {
         self.u.gridn = [n.x, n.y, n.z, n.element_product()];
         self.u.sun = sun.to_array();
         let all = n.element_product();
+        let keep = self.u.bounces;
+        self.u.bounces = bounces;
         for r in 0..rounds {
             self.u.round = r;
             self.run("probe_trace", [(all * PRAYS).div_ceil(64), 1, 1]);
             self.run("probe_light", [all.div_ceil(64), 1, 1]);
             self.run("probe_depth", [all * 4, 1, 1]);
         }
+        self.flush();
+        self.u.bounces = keep;
         self.u.round = 0;
         format!("{} probes ({} x {} x {}), {:.2} m apart", all, n.x, n.y, n.z, sp)
     }
