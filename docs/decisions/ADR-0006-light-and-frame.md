@@ -100,6 +100,8 @@ Each of them has to be compared when its topic is studied, with the numbers of t
 | 1,024 lamps for 1 ms (REQ-RND-024) | They take 1.1 ms. The limit stays |
 | Flicker and trails are measured against a reference | Choice 5 was judged without it |
 
+State on 2026-12-05: the first row has its study, which is open again (issue #201). The second row is measured on an RTX 2080 Super, where deferred is not slower (`devlog/measurements/2026-12-rtx-2080-super/README.md`). The other three rows are open. See `devlog/roadmap/rendering-backlog.md`.
+
 ## Consequences
 
 - Old scenes look different. Rough metals are brighter, and scenes with `indirect_light` are darker indoors.
