@@ -89,11 +89,7 @@ pub mod prelude {
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderPipelineConfigResource};
-    pub use crate::renderer::settings::{
-        AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
-        VsyncMode,
-    };
-    pub use crate::renderer::RenderPipelineConfig;
+    pub use crate::renderer::{AntiAliasingMode, RenderPipelineConfig, Tonemapping};
 
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
@@ -186,8 +182,8 @@ pub mod advanced {
     /// Detailed render settings for fine-grained control.
     pub mod render_settings {
         pub use crate::renderer::csm::CsmConfig;
-        pub use crate::renderer::settings::*;
         pub use crate::renderer::ssr::SsrSettings;
+        pub use crate::renderer::{DebugSettings, DebugVisualization};
     }
 }
 

@@ -7,8 +7,9 @@ use wgpu::{
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat,
 };
 
+use super::frame_settings::FrameSettings;
 use crate::objects::create_objects_layout;
-use crate::settings::{DebugVisualization, RenderSettings};
+use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 use crate::vertex::Vertex;
 
@@ -138,8 +139,11 @@ impl OverdrawDebugPass {
         }
     }
 
-    fn refresh_from_settings(&mut self, settings: &RenderSettings) {
-        self.enabled = matches!(settings.debug_mode, Some(DebugVisualization::Overdraw));
+    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
+        self.enabled = matches!(
+            settings.config.debug.mode,
+            Some(DebugVisualization::Overdraw)
+        );
     }
 }
 
@@ -150,7 +154,7 @@ impl Node for OverdrawDebugPass {
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         if !matches!(
-            resources.settings.debug_mode,
+            resources.settings.config.debug.mode,
             Some(DebugVisualization::Overdraw)
         ) {
             return Ok(());
@@ -206,7 +210,7 @@ impl Node for OverdrawDebugPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
     }
 

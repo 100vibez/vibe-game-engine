@@ -35,7 +35,7 @@
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
-use crate::settings::QualityLevel;
+use crate::pipeline_config::QualityTier;
 
 /// Configuration settings for contact shadows.
 ///
@@ -89,30 +89,30 @@ impl ContactShadowSettings {
     /// | High   | 12    | 0.7m         |
     /// | Ultra  | 16    | 1.0m         |
     #[must_use]
-    pub fn from_quality(quality: QualityLevel) -> Self {
+    pub fn from_quality(quality: QualityTier) -> Self {
         match quality {
-            QualityLevel::Low => Self {
+            QualityTier::Low => Self {
                 enabled: true,
                 max_distance: 0.3,
                 thickness: 0.1,
                 steps: 4,
                 intensity: 0.4,
             },
-            QualityLevel::Medium => Self {
+            QualityTier::Medium => Self {
                 enabled: true,
                 max_distance: 0.5,
                 thickness: 0.1,
                 steps: 8,
                 intensity: 0.5,
             },
-            QualityLevel::High => Self {
+            QualityTier::High => Self {
                 enabled: true,
                 max_distance: 0.7,
                 thickness: 0.1,
                 steps: 12,
                 intensity: 0.6,
             },
-            QualityLevel::Ultra => Self {
+            QualityTier::Ultra => Self {
                 enabled: true,
                 max_distance: 1.0,
                 thickness: 0.15,
@@ -274,15 +274,15 @@ mod tests {
 
     #[test]
     fn test_contact_shadow_settings_from_quality() {
-        let low = ContactShadowSettings::from_quality(QualityLevel::Low);
+        let low = ContactShadowSettings::from_quality(QualityTier::Low);
         assert_eq!(low.steps, 4);
         assert!((low.max_distance - 0.3).abs() < f32::EPSILON);
 
-        let high = ContactShadowSettings::from_quality(QualityLevel::High);
+        let high = ContactShadowSettings::from_quality(QualityTier::High);
         assert_eq!(high.steps, 12);
         assert!((high.max_distance - 0.7).abs() < f32::EPSILON);
 
-        let ultra = ContactShadowSettings::from_quality(QualityLevel::Ultra);
+        let ultra = ContactShadowSettings::from_quality(QualityTier::Ultra);
         assert_eq!(ultra.steps, 16);
         assert!((ultra.max_distance - 1.0).abs() < f32::EPSILON);
     }

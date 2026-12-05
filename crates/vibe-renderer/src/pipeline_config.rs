@@ -7,8 +7,51 @@
 use thiserror::Error;
 
 use crate::csm::CsmConfig;
-use crate::settings::{DebugVisualization, Tonemapping};
 use crate::ssao::SsaoSettings;
+use crate::ssr::SsrSettings;
+
+/// The curve that turns the light of the picture into colours for the display.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Tonemapping {
+    /// No curve: light above 1 is cut off.
+    #[default]
+    None,
+    /// Reinhard.
+    Reinhard,
+    /// ACES, as films use it.
+    ACES,
+    /// Filmic, with a shoulder and a toe.
+    Filmic,
+    /// `AgX`, which keeps bright colours from turning to another hue.
+    AgX,
+}
+
+/// How edges are smoothed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum AntiAliasingMode {
+    /// Not at all.
+    Off,
+    /// In the finished picture.
+    #[default]
+    FXAA,
+    /// By mixing each frame with the ones before it.
+    TAA,
+}
+
+/// A picture that shows a part of the renderer's work in place of the scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DebugVisualization {
+    /// The distance of each pixel.
+    Depth,
+    /// One level of the depth pyramid.
+    HiZ,
+    /// Which shadow cascade covers each pixel.
+    ShadowCascades,
+    /// The shadow maps of the sun.
+    ShadowAtlas,
+    /// How often each pixel is drawn.
+    Overdraw,
+}
 
 /// How solid objects are lit. Transparent ones are always lit when they are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -76,6 +119,17 @@ impl QualityTier {
             Self::Low => 512,
             Self::Medium | Self::High => 1024,
             Self::Ultra => 2048,
+        }
+    }
+
+    /// Returns the settings of reflections on the screen for this tier.
+    #[must_use]
+    pub fn ssr_settings(self) -> SsrSettings {
+        match self {
+            Self::Low => SsrSettings::low(),
+            Self::Medium => SsrSettings::medium(),
+            Self::High => SsrSettings::high(),
+            Self::Ultra => SsrSettings::ultra(),
         }
     }
 
@@ -244,6 +298,16 @@ pub enum ConfigError {
 }
 
 impl RenderPipelineConfig {
+    /// Returns the settings of reflections on the screen that follow from this configuration.
+    #[must_use]
+    pub fn ssr_settings(&self) -> SsrSettings {
+        let mut settings = self.quality.ssr.ssr_settings();
+        settings.enabled = self.features.ssr;
+        settings.debug_mode = self.debug.ssr_debug_mode;
+        settings.jitter_enabled = self.features.taa;
+        settings
+    }
+
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {

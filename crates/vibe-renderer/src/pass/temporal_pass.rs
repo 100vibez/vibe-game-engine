@@ -6,7 +6,8 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 use wgpu::{BindGroupLayout, ComputePipeline, Device, Sampler, Texture, TextureView};
 
-use crate::settings::{AntiAliasingMode, RenderSettings};
+use super::frame_settings::FrameSettings;
+use crate::pipeline_config::AntiAliasingMode;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -238,7 +239,7 @@ impl Node for TemporalPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.enabled = settings.anti_aliasing == AntiAliasingMode::TAA;
     }
 

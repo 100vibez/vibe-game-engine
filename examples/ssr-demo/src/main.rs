@@ -12,18 +12,15 @@
 //! - IBL (Image-Based Lighting) fallback for ray misses
 //! - Half-resolution rendering for performance
 //!
-//! # RenderSettings API
+//! # Configuration
 //!
-//! SSR is configured through `RenderSettings`:
+//! Reflections follow their quality in the configuration:
 //! ```ignore
 //! use vibe_engine::prelude::*;
 //!
-//! let mut settings = RenderSettings::default();
-//! settings.effects.ssr = SsrSettings::high();
-//! // Or customize:
-//! settings.effects.ssr.enabled = true;
-//! settings.effects.ssr.max_steps = 64;
-//! settings.effects.ssr.roughness_threshold = 0.5;
+//! let mut config = RenderPipelineConfig::default();
+//! config.features.ssr = true;
+//! config.quality.ssr = vibe_engine::renderer::QualityTier::High;
 //! ```
 
 use std::f32::consts::PI;

@@ -11,9 +11,9 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
+use super::frame_settings::FrameSettings;
 use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
-use crate::settings::RenderSettings;
 
 /// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -140,8 +140,8 @@ pub struct PassResources {
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
     pub ibl_prefilter_sampler: Option<Arc<Sampler>>,
-    /// Current render settings snapshot for pass decisions.
-    pub settings: RenderSettings,
+    /// The configuration, and what follows from it for this frame.
+    pub settings: FrameSettings,
     /// Previous frame's view-projection matrix (unjittered) for motion vectors.
     pub prev_view_proj: glam::Mat4,
     /// Previous frame's view matrix for temporal effects.
@@ -179,7 +179,7 @@ impl Default for PassResources {
             sky_view: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,
-            settings: RenderSettings::default(),
+            settings: FrameSettings::default(),
             prev_view_proj: glam::Mat4::IDENTITY,
             prev_view: glam::Mat4::IDENTITY,
             jitter_offset: [0.0, 0.0],
@@ -566,7 +566,7 @@ pub trait Node: Send + Sync + Any {
     ///
     /// * `settings` - The new render settings
     #[allow(unused_variables)]
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         // Default: no-op
     }
 

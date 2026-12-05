@@ -14,10 +14,8 @@
 //!
 //! ```ignore
 //! use vibe_renderer::pass::BloomPass;
-//! use vibe_renderer::settings::BloomSettings;
 //!
-//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &settings);
-//! manager.add_pass(bloom_pass);
+//! let bloom_pass = BloomPass::new(&device, 1920, 1080);
 //! ```
 //!
 //! # Inputs
@@ -32,8 +30,8 @@ use std::sync::RwLock;
 
 use wgpu::{Buffer, Device};
 
+use super::frame_settings::FrameSettings;
 use crate::bloom::{BloomPipeline, BloomSettings as BloomPipelineSettings};
-use crate::settings::{BloomSettings, RenderSettings};
 
 use super::exposure_pass::create_exposure_buffer;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -61,45 +59,37 @@ pub struct BloomPass {
     pipeline: RwLock<BloomPipeline>,
     /// Leaves the light as it is, for when there is no automatic exposure.
     no_exposure: Buffer,
-    /// Current bloom settings.
-    settings: BloomSettings,
     /// Current render target width.
     width: u32,
     /// Current render target height.
     height: u32,
 }
 
+/// How much of the glow is added to the picture. Low, so that it does not cover the scene.
+pub const BLOOM_INTENSITY: f32 = 0.04;
+
+/// Only light above white glows, and there is no soft start below it.
+fn pipeline_settings() -> BloomPipelineSettings {
+    BloomPipelineSettings {
+        threshold: 1.0,
+        intensity: BLOOM_INTENSITY,
+        knee: 0.0,
+        mip_levels: 5,
+    }
+}
+
 impl BloomPass {
     /// Creates a new bloom pass.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The wgpu device
-    /// * `width` - Initial render target width
-    /// * `height` - Initial render target height
-    /// * `settings` - Bloom effect settings
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32, settings: &BloomSettings) -> Self {
-        let pipeline_settings = Self::convert_settings(settings);
-        let pipeline = BloomPipeline::new(device, width, height, &pipeline_settings);
+    pub fn new(device: &Device, width: u32, height: u32) -> Self {
+        let pipeline = BloomPipeline::new(device, width, height, &pipeline_settings());
 
         Self {
-            enabled: settings.enabled,
+            enabled: true,
             pipeline: RwLock::new(pipeline),
             no_exposure: create_exposure_buffer(device),
-            settings: settings.clone(),
             width,
             height,
-        }
-    }
-
-    /// Converts render settings bloom config to pipeline settings.
-    fn convert_settings(settings: &BloomSettings) -> BloomPipelineSettings {
-        BloomPipelineSettings {
-            threshold: settings.threshold,
-            intensity: settings.intensity,
-            knee: settings.soft_knee,
-            mip_levels: u32::from(settings.blur_passes),
         }
     }
 
@@ -112,33 +102,6 @@ impl BloomPass {
     #[must_use]
     pub fn is_bloom_enabled(&self) -> bool {
         self.enabled
-    }
-
-    /// Updates the bloom settings.
-    ///
-    /// # Arguments
-    ///
-    /// * `settings` - New bloom settings
-    pub fn update_settings(&mut self, settings: &BloomSettings) {
-        self.enabled = settings.enabled;
-        self.settings = settings.clone();
-        let pipeline_settings = Self::convert_settings(settings);
-        self.pipeline
-            .write()
-            .expect("bloom pipeline lock poisoned")
-            .update_settings(&pipeline_settings);
-    }
-
-    /// Returns the current bloom intensity.
-    #[must_use]
-    pub fn intensity(&self) -> f32 {
-        self.settings.intensity
-    }
-
-    /// Returns the current bloom threshold.
-    #[must_use]
-    pub fn threshold(&self) -> f32 {
-        self.settings.threshold
     }
 }
 
@@ -175,8 +138,8 @@ impl Node for BloomPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
-        self.update_settings(&settings.post_processing.bloom);
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
+        self.enabled = settings.config.features.bloom;
     }
 
     fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
@@ -209,9 +172,6 @@ impl std::fmt::Debug for BloomPass {
             .field("enabled", &self.enabled)
             .field("width", &self.width)
             .field("height", &self.height)
-            .field("intensity", &self.settings.intensity)
-            .field("threshold", &self.settings.threshold)
-            .field("blur_passes", &self.settings.blur_passes)
             .finish_non_exhaustive()
     }
 }
@@ -222,34 +182,16 @@ mod tests {
 
     #[test]
     fn test_bloom_pass_inputs_outputs() {
-        // Verify inputs and outputs are correctly declared
-        // Actual creation requires a GPU device
-        assert_eq!(
-            resources::HDR_COLOR,
-            "hdr_color",
-            "Input should be HDR color"
-        );
-        assert_eq!(
-            resources::BLOOM_TEXTURE,
-            "bloom_texture",
-            "Output should be bloom texture"
-        );
+        assert_eq!(resources::HDR_COLOR, "hdr_color");
+        assert_eq!(resources::BLOOM_TEXTURE, "bloom_texture");
     }
 
     #[test]
-    fn test_bloom_settings_conversion() {
-        let settings = BloomSettings {
-            enabled: true,
-            intensity: 0.8,
-            threshold: 1.2,
-            soft_knee: 0.3,
-            blur_passes: 6,
-        };
-
-        let pipeline_settings = BloomPass::convert_settings(&settings);
-        assert!((pipeline_settings.intensity - 0.8).abs() < 0.001);
-        assert!((pipeline_settings.threshold - 1.2).abs() < 0.001);
-        assert!((pipeline_settings.knee - 0.3).abs() < 0.001);
-        assert_eq!(pipeline_settings.mip_levels, 6);
+    fn bloom_is_weak_and_starts_at_white() {
+        let settings = pipeline_settings();
+        assert!((settings.intensity - BLOOM_INTENSITY).abs() < f32::EPSILON);
+        assert!((settings.threshold - 1.0).abs() < f32::EPSILON);
+        assert!(settings.knee.abs() < f32::EPSILON);
+        assert_eq!(settings.mip_levels, 5);
     }
 }

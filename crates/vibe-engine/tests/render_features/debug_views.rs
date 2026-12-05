@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::settings::DebugVisualization;
+use vibe_engine::renderer::DebugVisualization;
 use vibe_engine::renderer::{QualityTier, RenderPipelineConfig};
 
 fn view(scene: &TestScene, mode: DebugVisualization) -> Option<Shot> {

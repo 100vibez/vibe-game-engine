@@ -15,9 +15,9 @@ use wgpu::{
     TextureViewDimension,
 };
 
+use super::frame_settings::FrameSettings;
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
-use crate::settings::{RenderSettings, ShadowSettings};
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
@@ -62,21 +62,21 @@ pub struct ShadowPass {
 impl ShadowPass {
     /// Creates the pass with its shadow maps.
     #[must_use]
-    pub fn new(device: &Device, queue: &wgpu::Queue, settings: &ShadowSettings) -> Self {
+    pub fn new(device: &Device, queue: &wgpu::Queue, cascades: CsmConfig) -> Self {
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Sun Shadow Uniform"),
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         Self {
-            enabled: settings.enabled,
+            enabled: true,
             pipeline: ShadowPipeline::new(device),
             default_textures: DefaultTextures::new(device, queue),
             uniform: Arc::new(uniform),
             state: Mutex::new(State {
-                config: settings.csm,
+                config: cascades,
                 to_light: Vec3::ZERO,
-                maps: Maps::new(device, settings.csm.cascade_resolution),
+                maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
             }),
         }
@@ -238,7 +238,7 @@ impl Node for ShadowPass {
             state.kept = Default::default();
             return Ok(());
         }
-        let config = resources.settings.shadows.csm;
+        let config = resources.settings.cascades;
         if config.cascade_resolution != state.config.cascade_resolution {
             state.maps = Maps::new(ctx.device, config.cascade_resolution);
             state.kept = Default::default();
@@ -271,8 +271,8 @@ impl Node for ShadowPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
-        self.enabled = settings.shadows.enabled;
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
+        self.enabled = settings.config.features.shadows;
     }
 
     fn outputs(&self) -> Vec<&'static str> {
