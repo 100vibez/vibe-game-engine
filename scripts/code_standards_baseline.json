@@ -155,7 +155,7 @@
     "crates/vibe-editor/src/shell/hierarchy.rs": 1,
     "crates/vibe-editor/src/shell/inspector.rs": 1,
     "crates/vibe-editor/src/shell/inspector/components.rs": 1,
-    "crates/vibe-editor/src/shell/menu.rs": 4,
+    "crates/vibe-editor/src/shell/menu.rs": 5,
     "crates/vibe-editor/src/shell/scene_tabs.rs": 1,
     "crates/vibe-editor/src/shell/viewport/gizmo.rs": 1,
     "crates/vibe-editor/src/thumbnails.rs": 4,
