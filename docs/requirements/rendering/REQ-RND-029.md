@@ -1,0 +1,47 @@
+# REQ-RND-029: Each job of the frame has a slot, filled by a setting with a default
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-029 |
+| Area | Rendering |
+| Priority | High |
+| Status | Accepted |
+| Source | `docs/rendering/design.md`, "Parts that can be replaced"; ADR-0008; ADR-0010; issue #217 |
+| Crates | `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+For each job of the frame that ADR-0010 names as a slot, the technique that does it SHALL be chosen by one setting, which has a default, and every version of a slot SHALL be reached through the same interface.
+
+## Rationale
+
+Studies give more than one good answer for the same job: two encoders for textures, several ways to gather indirect light. Today a feature is a switch (`FeatureToggles` in `pipeline_config.rs`), every pass is named in one function of 730 lines (`build_forward_plus_pipeline`), and passes hand textures to each other through maps with names as keys. A second technique for a job can only be added by editing that function and the shader of every surface.
+
+## Acceptance criteria
+
+1. The configuration of the renderer has one field for each slot of ADR-0010. Its type lists the engine's versions, and "none" where the frame can do without the job.
+2. The default of every field is set in one function. A frame with the default configuration is drawn by a test.
+3. No function outside the module of a version names that version, except the one place that turns a setting into a feature.
+4. Each version of a slot is drawn by the same picture tests as the others of that slot, with the limits that fit it.
+5. A version that is not chosen adds no pass, no texture and no pipeline to the frame. A test counts them.
+6. Changing a setting while the game runs changes the picture in the next frame, and features that are still chosen keep what they measured over earlier frames.
+7. A feature that needs something that no earlier feature made is reported when the frame is put together, with the name of the feature and of what is missing. Nothing is drawn wrongly in silence.
+8. Every public setting of the renderer has an effect that a test shows. There is one model of settings.
+9. The shader of a surface contains the code of the chosen versions only.
+
+## Verification
+
+| Criterion | How |
+|---|---|
+| 1, 3, 8 | Review, and a test for each setting |
+| 2, 4, 6 | Picture tests in `crates/vibe-engine/tests/render_features/` |
+| 5, 7 | Unit tests on the frame that is put together, without a GPU |
+| 9 | A unit test on the text of the shader |
+
+No test exists yet.
+
+## Notes
+
+The interface is decided in ADR-0010. Which technique fills a slot is decided by the study of its topic (ADR-0005).
+
+Replaces the settings without effect that `devlog/status/rendering.md` lists.
