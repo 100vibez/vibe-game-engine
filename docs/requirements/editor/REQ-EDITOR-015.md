@@ -25,4 +25,4 @@ The old Inspector is not rebuilt while the same entity stays selected (`app/pane
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs`, named `req_editor_015_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/`, named `req_editor_015_*`.

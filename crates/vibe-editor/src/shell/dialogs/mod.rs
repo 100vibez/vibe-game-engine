@@ -195,10 +195,9 @@ impl EditorShell {
             }
             CreateAction::Browse => {
                 let start = Some(form.location_path()).filter(|path| path.is_dir());
-                if let Some(path) = self.pick(&FileRequest::ProjectLocation { start }) {
-                    if let Some(form) = &mut self.dialogs.create {
-                        form.location = path.display().to_string();
-                    }
+                let picked = self.pick(&FileRequest::ProjectLocation { start });
+                if let (Some(path), Some(form)) = (picked, &mut self.dialogs.create) {
+                    form.location = path.display().to_string();
                 }
             }
             CreateAction::Cancel => self.dialogs.create = None,
@@ -239,12 +238,13 @@ impl EditorShell {
                 let Some(tab_id) = confirm.scenes.front().map(|scene| scene.tab_id) else {
                     return;
                 };
-                if self.save_for_question(tab_id) {
-                    if let Some(confirm) = &mut self.dialogs.confirm {
-                        confirm.scenes.pop_front();
-                    }
-                    self.next_question();
+                if !self.save_for_question(tab_id) {
+                    return;
                 }
+                if let Some(confirm) = &mut self.dialogs.confirm {
+                    confirm.scenes.pop_front();
+                }
+                self.next_question();
             }
         }
     }
@@ -304,13 +304,12 @@ impl EditorShell {
                 }
             },
             Pending::CreateProject { location, name } => {
-                match self.session.create_project(&location, &name) {
-                    Ok(_) => self.close_project_dialogs(),
-                    Err(e) => {
-                        if let Some(form) = &mut self.dialogs.create {
-                            form.error = Some(e.to_string());
-                        }
-                    }
+                let Err(e) = self.session.create_project(&location, &name) else {
+                    self.close_project_dialogs();
+                    return;
+                };
+                if let Some(form) = &mut self.dialogs.create {
+                    form.error = Some(e.to_string());
                 }
             }
         }

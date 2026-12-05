@@ -269,11 +269,10 @@ impl Tree<'_> {
     /// The context menu of a row (`entity` is set) or of the empty area.
     fn context_menu(&mut self, ui: &mut egui::Ui, entity: Option<Uuid>) {
         ui.menu_button("Create", |ui| {
-            for kind in NewEntity::ALL {
-                if ui.button(kind.label()).clicked() {
-                    self.actions.push(Action::Create(kind));
-                }
-            }
+            // Every item is drawn: `filter` runs for all of them before the last is taken.
+            let clicked = |kind: &NewEntity| ui.button(kind.label()).clicked();
+            let chosen = NewEntity::ALL.into_iter().filter(clicked).last();
+            self.actions.extend(chosen.map(Action::Create));
         });
         if let Some(id) = entity {
             ui.separator();

@@ -29,7 +29,7 @@ The Inspector is where the user reads the values of an entity. The old interface
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs`, named `req_editor_011_*`. The snapshot is `tests/snapshots/inspector_entity.png`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/`, named `req_editor_011_*`. The snapshot is `tests/snapshots/inspector_entity.png`.
 
 ## Notes
 

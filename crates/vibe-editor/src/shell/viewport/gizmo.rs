@@ -137,17 +137,28 @@ impl GizmoState {
             self.drag = None;
             session.cancel_transform_drag();
         }
-        if let Some(drag) = &self.drag {
-            if response.dragged_by(egui::PointerButton::Primary) {
-                if let Some(point) = response.interact_pointer_pos() {
-                    follow(drag, &view.ray(point), view, session);
-                }
-            } else {
-                self.drag = None;
-                session.end_transform_drag();
-            }
-        }
+        self.follow_or_end(response, view, session);
         self.drag.is_some() || self.hovered != GizmoAxis::None
+    }
+
+    /// Lets a drag in progress follow the pointer, and ends it when the button is up.
+    fn follow_or_end(
+        &mut self,
+        response: &egui::Response,
+        view: &View,
+        session: &mut EditorSession,
+    ) {
+        let Some(drag) = &self.drag else {
+            return;
+        };
+        if !response.dragged_by(egui::PointerButton::Primary) {
+            self.drag = None;
+            session.end_transform_drag();
+            return;
+        }
+        if let Some(point) = response.interact_pointer_pos() {
+            follow(drag, &view.ray(point), view, session);
+        }
     }
 
     /// Starts a drag when the button went down on a handle.

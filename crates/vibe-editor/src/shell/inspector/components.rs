@@ -76,18 +76,23 @@ impl Component<'_> {
             .num_columns(2)
             .show(ui, |ui| {
                 for (key, value) in values {
-                    ui.label(key);
-                    if let Some((new_value, drag)) = self.value(fields, ui, key, value) {
-                        let mut data = self.data.clone();
-                        data.set(key, new_value);
-                        let name = self.name.to_string();
-                        fields
-                            .actions
-                            .push(Action::SetComponent(self.entity, name, data, drag));
-                    }
+                    self.row(fields, ui, key, value);
                     ui.end_row();
                 }
             });
+    }
+
+    /// The name of one value and its field. A change becomes an action.
+    fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
+        ui.label(key);
+        let Some((new_value, drag)) = self.value(fields, ui, key, value) else {
+            return;
+        };
+        let mut data = self.data.clone();
+        data.set(key, new_value);
+        let name = self.name.to_string();
+        let action = Action::SetComponent(self.entity, name, data, drag);
+        fields.actions.push(action);
     }
 
     /// The button that removes the component, named after it for a screen reader.

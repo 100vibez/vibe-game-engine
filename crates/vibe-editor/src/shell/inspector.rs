@@ -263,9 +263,7 @@ impl Fields<'_> {
         ui.horizontal(|ui| {
             for (value, axis) in values.iter_mut().zip(AXES) {
                 let label = format!("{name} {axis}");
-                if let Some(changed) = self.number(ui, value, speed, &label) {
-                    change = Some(changed);
-                }
+                change = self.number(ui, value, speed, &label).or(change);
             }
         });
         change
