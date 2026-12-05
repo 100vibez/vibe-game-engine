@@ -73,34 +73,33 @@ impl CommandHistory {
     ///
     /// `true` if the command was executed successfully.
     pub fn execute(&mut self, mut command: Box<dyn Command>, scene: &mut SceneDocument) -> bool {
-        if command.execute(scene) {
-            // Check if we can merge with the last command
-            if self.merge_enabled {
-                if let Some(last) = self.undo_stack.last_mut() {
-                    if last.can_merge(command.as_ref()) {
-                        last.merge(command);
-                        // Clear redo stack since we modified history
-                        self.redo_stack.clear();
-                        return true;
-                    }
-                }
-            }
-
-            // Add to undo stack
-            self.undo_stack.push(command);
-
-            // Enforce limit
-            if self.undo_stack.len() > self.limit {
-                self.undo_stack.remove(0);
-            }
-
-            // Clear redo stack
-            self.redo_stack.clear();
-
-            true
-        } else {
-            false
+        if !command.execute(scene) {
+            return false;
         }
+
+        // Check if we can merge with the last command
+        if self.merge_enabled {
+            let last = self.undo_stack.last_mut();
+            if let Some(last) = last.filter(|last| last.can_merge(command.as_ref())) {
+                last.merge(command);
+                // Clear redo stack since we modified history
+                self.redo_stack.clear();
+                return true;
+            }
+        }
+
+        // Add to undo stack
+        self.undo_stack.push(command);
+
+        // Enforce limit
+        if self.undo_stack.len() > self.limit {
+            self.undo_stack.remove(0);
+        }
+
+        // Clear redo stack
+        self.redo_stack.clear();
+
+        true
     }
 
     /// Undoes the last command.

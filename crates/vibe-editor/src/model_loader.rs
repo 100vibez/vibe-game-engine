@@ -5,7 +5,7 @@
 //! taken, so that models do not pile up in memory while the GPU draws their pictures.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, sync_channel, Receiver, Sender};
+use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::thread;
 
 use vibe_assets::gltf_loader::{GltfLoader, GltfScene};
@@ -24,14 +24,7 @@ impl ModelLoader {
     pub(crate) fn new() -> Self {
         let (requests, to_read) = channel::<PathBuf>();
         let (done, loaded) = sync_channel::<LoadedModel>(0);
-        thread::spawn(move || {
-            for path in to_read {
-                let scene = read(&path);
-                if done.send((path, scene)).is_err() {
-                    break;
-                }
-            }
-        });
+        thread::spawn(move || read_models(to_read, &done));
         Self { requests, loaded }
     }
 
@@ -45,6 +38,16 @@ impl ModelLoader {
     /// The next model that was read, if one is waiting.
     pub(crate) fn try_take(&self) -> Option<LoadedModel> {
         self.loaded.try_recv().ok()
+    }
+}
+
+/// The work of the thread: reads each requested model, until either queue is closed.
+fn read_models(to_read: Receiver<PathBuf>, done: &SyncSender<LoadedModel>) {
+    for path in to_read {
+        let scene = read(&path);
+        if done.send((path, scene)).is_err() {
+            break;
+        }
     }
 }
 
