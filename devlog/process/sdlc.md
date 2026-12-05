@@ -291,9 +291,9 @@ As of 2026-12-03:
 
 | Mechanism | State |
 |---|---|
-| CI on pull requests | Runs: format, lint, tests, doctests, API docs, security, requirements and book, pull request metadata. |
+| CI on pull requests | Runs: format, lint, code limits, tests, doctests, API docs, security, requirements and book, pull request metadata. |
 | Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
-| Required status checks | **On.** Eight checks: format, lint, tests, doctests, API docs, security, requirements and book, pull request metadata. |
+| Required status checks | **On.** Nine checks: format, lint, code limits, tests, doctests, API docs, security, requirements and book, pull request metadata. |
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |
@@ -381,3 +381,4 @@ Coverage follows the same idea: no fixed target at first, only that it does not 
 | 2026-12-03 | Independent review is an automated AI review reporting as a check and as comments; the maintainer resolves the comments and merges. |
 | 2026-12-03 | Squash is the only merge method for pull requests into `develop`. |
 | 2026-12-03 | The `CONTRIBUTING.md` limits are enforced by a ratchet against a baseline, not removed. |
+| 2026-12-05 | The job "Code limits (ratchet)" is a required status check of `develop`, after it passed on `develop` (section 8). |
