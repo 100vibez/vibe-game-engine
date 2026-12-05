@@ -27,7 +27,7 @@ The old interface accepts the same drops: a scene file is opened, and a model be
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session.rs` drives the operation of the session.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools.rs`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session/viewport.rs` drives the operation of the session.
 
 ## Notes
 

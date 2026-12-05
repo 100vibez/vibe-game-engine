@@ -27,7 +27,7 @@ The Hierarchy is the only place where the user sees which entities a scene has a
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs`, named `req_editor_006_*`. The snapshot is `tests/snapshots/hierarchy_tree.png`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs`, named `req_editor_006_*`. The snapshot is `tests/snapshots/hierarchy_tree.png`.
 
 ## Notes
 

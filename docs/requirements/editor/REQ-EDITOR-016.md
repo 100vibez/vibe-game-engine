@@ -28,7 +28,7 @@ The Assets pane is where the user finds the files of a project. The old interfac
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets.rs`, and tests of the scan without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_016_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the scan without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_016_*`.
 
 ## Notes
 

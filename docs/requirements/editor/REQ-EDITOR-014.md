@@ -28,7 +28,7 @@ In the old interface component values are shown but cannot be changed; a checkbo
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session.rs`, all named `req_editor_014_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector.rs` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_014_*`.
 
 ## Notes
 

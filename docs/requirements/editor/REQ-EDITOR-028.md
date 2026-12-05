@@ -25,7 +25,7 @@ In the old interface F and the context menu's Focus move the camera's focus poin
 
 ## Verification
 
-`req_editor_028_focus_brings_the_selection_into_view` in `crates/vibe-editor/tests/viewport_tools.rs` clicks Focus and projects the corners of the cubes; `req_editor_028_*` in `crates/vibe-editor/tests/session.rs` checks the operation of the session.
+`req_editor_028_focus_brings_the_selection_into_view` in `crates/vibe-editor/tests/viewport_tools.rs` clicks Focus and projects the corners of the cubes; `req_editor_028_*` in `crates/vibe-editor/tests/session/viewport.rs` checks the operation of the session.
 
 ## Notes
 

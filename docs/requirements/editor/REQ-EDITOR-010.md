@@ -28,7 +28,7 @@ In the old interface the context menu acts on the current selection and ignores 
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session.rs`, all named `req_editor_010_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_010_*`.
 
 ## Notes
 

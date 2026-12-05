@@ -27,4 +27,4 @@ Every other operation acts on the selection. The bindings are those documented f
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy.rs`, named `req_editor_007_*`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs`, named `req_editor_007_*`.
