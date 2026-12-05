@@ -5,7 +5,7 @@
 | ID | REQ-RND-029 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `docs/rendering/design.md`, "Parts that can be replaced"; ADR-0008; ADR-0010; issue #217 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 

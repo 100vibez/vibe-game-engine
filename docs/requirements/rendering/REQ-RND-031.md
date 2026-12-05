@@ -5,7 +5,7 @@
 | ID | REQ-RND-031 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | ADR-0010, "Steps"; issue #217 |
 | Crates | `vibe-renderer`, `vibe-engine`, `tools` |
 

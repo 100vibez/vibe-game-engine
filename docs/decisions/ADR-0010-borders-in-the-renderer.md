@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-05: option 2, the limits of REQ-RND-031, and the start of steps 0 to 2 |
 | Date | 2026-12-05 |
 | Serves | REQ-RND-029, REQ-RND-030, REQ-RND-031 |
 

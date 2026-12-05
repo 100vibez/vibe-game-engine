@@ -5,7 +5,7 @@
 | ID | REQ-RND-030 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `docs/rendering/design.md`, "Features" and step 5 of "Order of the work"; ADR-0010; issue #217 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
