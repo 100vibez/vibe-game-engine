@@ -103,12 +103,6 @@ fn features_scene() -> Scene {
     ];
     let mut scene = scenes::new("features", 60.0, path);
     let doc = &mut scene.document;
-    let grey = |tone: f32, roughness: f32, metallic: f32| Material {
-        base_color: Vec4::new(tone, tone, tone, 1.0),
-        roughness,
-        metallic,
-        ..Default::default()
-    };
     let floor = doc.spawn_plane().scale(20.0, 1.0, 20.0);
     let _ = floor.material(grey(0.5, 0.25, 0.0)).build();
     let wall = doc.spawn_cube().scale(8.0, 4.0, 0.3);
@@ -121,6 +115,22 @@ fn features_scene() -> Scene {
         .position(0.0, 4.0, -1.0)
         .material(grey(0.8, 0.9, 0.0))
         .build();
+    objects(doc);
+    lamps(doc);
+    scene
+}
+
+fn grey(tone: f32, roughness: f32, metallic: f32) -> Material {
+    Material {
+        base_color: Vec4::new(tone, tone, tone, 1.0),
+        roughness,
+        metallic,
+        ..Default::default()
+    }
+}
+
+/// A metal sphere, a blue one, a cube, a small sphere that glows and a pane of green glass.
+fn objects(doc: &mut SceneDocument) {
     let _ = doc
         .spawn_sphere()
         .position(-2.0, 0.5, 0.0)
@@ -157,8 +167,6 @@ fn features_scene() -> Scene {
         .position(-0.8, 0.75, 2.0)
         .material(glass)
         .build();
-    lamps(doc);
-    scene
 }
 
 /// A point light and a spot light, both with shadows.
