@@ -44,6 +44,77 @@ impl Pane {
     }
 }
 
+/// An arrangement of the panes that the Window menu offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutPreset {
+    /// The default layout.
+    Standard,
+    /// The Viewport over the whole width, the other panes in a row under it.
+    WideViewport,
+    /// The Console in an area of its own under the Viewport, as high as the Viewport.
+    Debug,
+}
+
+impl LayoutPreset {
+    /// Every preset, in the order of the Window menu.
+    pub const ALL: [Self; 3] = [Self::Standard, Self::WideViewport, Self::Debug];
+
+    /// The text of the preset in the Window menu.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Standard => "Standard",
+            Self::WideViewport => "Wide Viewport",
+            Self::Debug => "Debug",
+        }
+    }
+
+    /// The panes in this arrangement, all shown.
+    pub(super) fn tree(self) -> Tree<Pane> {
+        match self {
+            Self::Standard => default_tree(),
+            Self::WideViewport => wide_viewport_tree(),
+            Self::Debug => debug_tree(),
+        }
+    }
+}
+
+/// The Viewport on top, and under it Hierarchy, a tab group of Assets and Console, and
+/// Inspector.
+fn wide_viewport_tree() -> Tree<Pane> {
+    let mut tiles = Tiles::default();
+    let [hierarchy, viewport, inspector, assets, console] = Pane::ALL.map(|p| tiles.insert_pane(p));
+
+    let files = tiles.insert_tab_tile(vec![assets, console]);
+    let bottom = tiles.insert_horizontal_tile(vec![hierarchy, files, inspector]);
+    set_shares(
+        &mut tiles,
+        bottom,
+        &[(hierarchy, 0.25), (files, 0.5), (inspector, 0.25)],
+    );
+    let root = tiles.insert_vertical_tile(vec![viewport, bottom]);
+    set_shares(&mut tiles, root, &[(viewport, 0.65), (bottom, 0.35)]);
+    Tree::new(tree_id(), root, tiles)
+}
+
+/// A tab group of Hierarchy and Assets on the left, Inspector on the right, and between
+/// them the Viewport above the Console, each half of the height.
+fn debug_tree() -> Tree<Pane> {
+    let mut tiles = Tiles::default();
+    let [hierarchy, viewport, inspector, assets, console] = Pane::ALL.map(|p| tiles.insert_pane(p));
+
+    let left = tiles.insert_tab_tile(vec![hierarchy, assets]);
+    let centre = tiles.insert_vertical_tile(vec![viewport, console]);
+    set_shares(&mut tiles, centre, &[(viewport, 0.5), (console, 0.5)]);
+    let root = tiles.insert_horizontal_tile(vec![left, centre, inspector]);
+    set_shares(
+        &mut tiles,
+        root,
+        &[(left, 0.2), (centre, 0.6), (inspector, 0.2)],
+    );
+    Tree::new(tree_id(), root, tiles)
+}
+
 /// The default layout: Hierarchy on the left, Inspector on the right, and between them the
 /// Viewport above a tab group of Assets and Console.
 pub(super) fn default_tree() -> Tree<Pane> {

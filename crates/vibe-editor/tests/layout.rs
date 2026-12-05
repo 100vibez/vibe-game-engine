@@ -285,3 +285,99 @@ fn req_editor_038_damaged_preferences_file_gives_the_default() {
     harness.get_by_label(ASSETS_WITHOUT_PROJECT);
     assert_eq!(stored_layout(&mut harness), default_layout());
 }
+
+// REQ-EDITOR-066: the Window menu offers arrangements of the panes.
+
+fn choose_layout(harness: &mut Harness<'static, EditorShell>, preset: &str) {
+    for label in ["Window", "Layout", preset] {
+        harness.get_by_label(label).click();
+        harness.run();
+    }
+}
+
+/// The rectangle of the tab of a pane.
+fn tab(harness: &Harness<'static, EditorShell>, pane: &str) -> egui::Rect {
+    harness.get_by_label(pane).rect()
+}
+
+#[test]
+fn req_editor_066_wide_viewport_puts_the_other_panes_under_the_viewport() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(&dir.path().join("preferences.json"));
+    let top = |pane: &str| tab(&harness, pane).top();
+    assert_eq!(top("Hierarchy"), top("Viewport"));
+
+    choose_layout(&mut harness, "Wide Viewport");
+
+    let viewport = tab(&harness, "Viewport");
+    assert!(
+        viewport.left() < 20.0,
+        "the Viewport starts at the left edge"
+    );
+    for pane in ["Hierarchy", "Inspector", "Assets", "Console"] {
+        assert!(
+            tab(&harness, pane).top() > viewport.bottom() + 300.0,
+            "{pane}"
+        );
+    }
+    assert!(tab(&harness, "Hierarchy").left() < tab(&harness, "Assets").left());
+    assert!(tab(&harness, "Console").left() < tab(&harness, "Inspector").left());
+}
+
+#[test]
+fn req_editor_066_debug_gives_the_console_an_area_of_its_own() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(&dir.path().join("preferences.json"));
+    assert!(
+        harness.query_by_label_contains(CONSOLE_LINE).is_none(),
+        "behind Assets"
+    );
+
+    choose_layout(&mut harness, "Debug");
+
+    harness.get_by_label_contains(CONSOLE_LINE);
+    let (viewport, console) = (tab(&harness, "Viewport"), tab(&harness, "Console"));
+    assert_eq!(console.left(), viewport.left());
+    let height = console.top() - viewport.top();
+    assert!((height - 330.0).abs() < 30.0, "half of the area: {height}");
+    let (hierarchy, assets) = (tab(&harness, "Hierarchy"), tab(&harness, "Assets"));
+    assert_eq!(hierarchy.top(), assets.top(), "tabs of one group");
+    assert!(assets.right() < viewport.left());
+}
+
+#[test]
+fn req_editor_066_standard_is_the_default_layout_and_shows_hidden_panes() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(&dir.path().join("preferences.json"));
+    choose_layout(&mut harness, "Debug");
+    harness.get_by_label("Window").click();
+    harness.run();
+    harness.get_by_label("Show Inspector").click();
+    harness.run();
+    assert!(harness.query_by_label("Inspector").is_none());
+
+    choose_layout(&mut harness, "Standard");
+
+    assert!(harness.query_by_label("Inspector").is_some());
+    assert_eq!(stored_layout(&mut harness), default_layout());
+}
+
+#[test]
+fn req_editor_066_a_chosen_layout_is_restored_at_the_next_start() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    let mut first = harness(&path);
+    choose_layout(&mut first, "Wide Viewport");
+    let chosen = stored_layout(&mut first);
+    assert_ne!(chosen, default_layout());
+    first
+        .state_mut()
+        .session
+        .save_preferences()
+        .expect("preferences are saved");
+    drop(first);
+
+    let mut second = harness(&path);
+    assert_eq!(stored_layout(&mut second), chosen);
+    assert!(tab(&second, "Hierarchy").top() > tab(&second, "Viewport").bottom());
+}

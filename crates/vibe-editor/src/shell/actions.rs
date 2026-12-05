@@ -9,6 +9,7 @@ use egui::{Key, KeyboardShortcut, Modifiers};
 
 use crate::session::{Notice, NoticeLevel};
 
+use super::layout::LayoutPreset;
 use super::{layout, EditorShell, Pane};
 
 /// Something the user can ask for from a menu or with a shortcut.
@@ -40,6 +41,8 @@ pub(super) enum Action {
     /// Show the pane if it is hidden, and hide it if it is shown.
     TogglePane(Pane),
     ResetLayout,
+    /// Arrange the panes as the preset says.
+    SetLayout(LayoutPreset),
     About,
     /// Turn autosave on when it is off, and off when it is on.
     ToggleAutosave,
@@ -134,6 +137,7 @@ impl EditorShell {
             Action::Exit
             | Action::TogglePane(_)
             | Action::ResetLayout
+            | Action::SetLayout(_)
             | Action::About
             | Action::ToggleAutosave
             | Action::SetAutosaveMinutes(_) => true,
@@ -196,6 +200,7 @@ impl EditorShell {
             }
             Action::TogglePane(pane) => layout::toggle_pane(&mut self.tree, pane),
             Action::ResetLayout => self.reset_layout(),
+            Action::SetLayout(preset) => self.tree = preset.tree(),
             Action::About => self.about(),
             _ => self.perform_play(action),
         }
