@@ -1,0 +1,115 @@
+# Scene Features
+
+All features and techniques of a scene system that we know of, from a single small scene to a very large world, and how far Vibe is with each.
+
+The list was made for the [study of scenes and large worlds](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-scenes-and-large-worlds.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and in which order, is decided in [ADR-0011](../decisions/ADR-0011-scenes-and-worlds.md).
+
+Last compared with the code: 2026-12-06.
+
+## How to read it
+
+| Sign | Meaning |
+|---|---|
+| ✅&nbsp;Yes | Works in a game |
+| 🟡&nbsp;Partly | Works with a limit that matters |
+| ❌&nbsp;No | Missing, or the data is there and has no effect |
+
+**Step** is the step of ADR-0011 in which the feature is planned. "Later" means that the decision names it and does not plan it. A requirement is named where one is written.
+
+## The scene file
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| A text form that people can read and review | ✅&nbsp;Yes | JSON, indented | |
+| The same file for the editor, for code and for a game | ✅&nbsp;Yes | One data model, `SceneDocument` | |
+| A version of the format in the file | ❌&nbsp;No | | 0 |
+| A file of an older version is brought up to date when read | ❌&nbsp;No | | 0 |
+| Saving without a change writes the same bytes | ❌&nbsp;No | Components are in a hash map, so their order changes | 0 |
+| A field that a type does not have is reported | ✅&nbsp;Yes | A warning that names entity, component and field ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)) | |
+| A component that is not known is reported | ❌&nbsp;No | Left out, with a line at debug level | 0 ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) |
+| A scene with a broken hierarchy is refused whole | ❌&nbsp;No | Some entities are spawned before the error | 0 ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)) |
+| A schema of the file for other tools | ❌&nbsp;No | | Later |
+| Comments in the file | ❌&nbsp;No | JSON has none | Not planned |
+
+## Entities and components
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| A stable id for each entity, apart from the handle in the world | ✅&nbsp;Yes | A UUID, and `EntityIdMap` | |
+| Parents and children | ✅&nbsp;Yes | | |
+| The hierarchy by id on the spawned entities | 🟡&nbsp;Partly | `ParentId` is set, `ChildrenIds` is empty | 0 ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)) |
+| Disabled entities | ❌&nbsp;No | The field is stored and not read | 0 ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)) |
+| Tags that systems can query | ❌&nbsp;No | The field is stored and not read | 0 ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)) |
+| Built-in components from a scene | 🟡&nbsp;Partly | Seven rendering types. Physics types are not spawned | 0 ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) |
+| Component types of the game from a scene | ❌&nbsp;No | The registry exists and the spawner does not use it | 0 ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) |
+| A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 |
+| Settings of the whole scene (ambient light, fog) | 🟡&nbsp;Partly | Written as components of any entity, read as resources | |
+
+## Putting scenes together
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| A scene placed inside a scene (prefab, instance) | ❌&nbsp;No | | 1 |
+| Changes of one instance, stored as differences | ❌&nbsp;No | | 1 |
+| Instances inside instances | ❌&nbsp;No | | 1 |
+| Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 |
+| Stable ids for the entities of an instance | ❌&nbsp;No | | 1 |
+| A scene that contains itself is refused | ❌&nbsp;No | | 1 |
+
+## Scenes in a running game
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| An initial scene from a file, from text in the program or from code | ✅&nbsp;Yes | `Game::scene`, `scene_embedded`, `scene_document` | |
+| The initial scene exists before the first system runs | ❌&nbsp;No | Spawned by a system of the first frame | 0 ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)) |
+| A failed load is reported once, as a value | ❌&nbsp;No | Tried again in every frame | 0 ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)) |
+| Several scenes in one world | ❌&nbsp;No | One spawn, one id map | 1 |
+| Removing one scene and keeping the others | 🟡&nbsp;Partly | `SceneSpawner::despawn` removes what one spawn made; entities do not carry their scene | 1 |
+| Changing to another scene | ❌&nbsp;No | | 1 |
+| Loading without stopping the frame | ❌&nbsp;No | Read and spawned whole on the main thread | 3 |
+
+## Runtime data
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| A binary form that is built from the text form | ❌&nbsp;No | | 2 |
+| Scenes inside asset packs | ❌&nbsp;No | The pack has a type id for scenes and nothing writes one | 2 |
+| Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them, for other assets | 2 |
+| A build that makes again only what changed | ❌&nbsp;No | | 2 |
+| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 |
+| Component data in the layout of the ECS storage, loaded without work for each entity | ❌&nbsp;No | | Later |
+
+## Very large worlds
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 |
+| Cells of a grid, computed by the build | ❌&nbsp;No | | 3 |
+| A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 |
+| A header of the world that is read alone | ❌&nbsp;No | | 3 |
+| Streaming sources: load near them, remove far from them | ❌&nbsp;No | | 3 |
+| Content that is always loaded | ❌&nbsp;No | | 3 |
+| Named layers that the game turns on and off | ❌&nbsp;No | | 3 |
+| Loading on worker threads | ❌&nbsp;No | | 3 |
+| A budget in each frame for making loaded content active | ❌&nbsp;No | | 3 |
+| A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 |
+| Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 |
+| Stand-ins for far cells (merged and simplified meshes, impostors) | ❌&nbsp;No | | Later, with the renderer |
+| Compact buffers of instances for scattered content | ❌&nbsp;No | | Later |
+| Placement by rules and a seed at run time | ❌&nbsp;No | | Later |
+| Positions that stay exact far from the origin | ❌&nbsp;No | `f32` everywhere | Its own decision |
+| Rendering relative to the camera | ❌&nbsp;No | | Its own decision |
+| Saved games over a world that is loaded in parts | ❌&nbsp;No | | Later |
+
+## Working on one world together
+
+| Feature | Vibe | Today | Step |
+|---|---|---|---|
+| A change shows in a diff as what changed, and nothing else | ❌&nbsp;No | The order of components changes between saves | 0 |
+| A world split into files that different people edit | ❌&nbsp;No | One file for a scene, and no scene in a scene | 1 |
+| One file for each entity | ❌&nbsp;No | | Later, if a team needs it |
+| A tool that merges two versions of a scene by its meaning | ❌&nbsp;No | | Later |
+
+## Keeping it up to date
+
+A pull request that adds, changes or removes a feature of the scene system changes its row here. A study that finds a feature or a technique that is missing from the list adds a row.
