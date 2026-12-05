@@ -15,7 +15,7 @@ impl MeshThumbnailRenderer {
     /// * `queue` - The wgpu queue
     /// * `mesh_data` - The mesh to render
     /// * `base_color` - The base color for the material (RGBA, 0-1)
-    /// * `texture_bind_group` - Optional texture bind group (uses default white if None)
+    /// * `texture_bind_group` - Optional texture bind group (with `None` the base colour is used and no texture is sampled)
     ///
     /// # Returns
     ///
@@ -53,7 +53,7 @@ impl MeshThumbnailRenderer {
         let uniform_bind_group =
             self.uniform_bind_group(device, view_proj, base_color, has_texture);
 
-        // Use provided texture or default
+        // The binding has to be filled; without a texture the shader does not read it.
         let tex_bind_group = texture_bind_group.unwrap_or(&self.default_texture_bind_group);
 
         // Render to texture

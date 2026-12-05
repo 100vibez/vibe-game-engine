@@ -26,7 +26,7 @@ pub struct MeshThumbnailRenderer {
     uniform_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group layout for texture/sampler.
     texture_bind_group_layout: wgpu::BindGroupLayout,
-    /// Default white texture bind group (for untextured meshes).
+    /// Bind group that fills the texture binding of a mesh without a texture; never sampled.
     default_texture_bind_group: wgpu::BindGroup,
     /// Texture sampler.
     sampler: wgpu::Sampler,
