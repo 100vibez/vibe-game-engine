@@ -12,17 +12,15 @@
 //! - Shadow distance configuration
 //! - Shadow quality at varying distances
 //!
-//! # RenderSettings API
+//! # Configuration
 //!
-//! CSM is configured through `RenderSettings`:
+//! The cascades follow the quality of shadows in the configuration:
 //! ```ignore
 //! use vibe_engine::prelude::*;
 //!
-//! let mut settings = RenderSettings::default();
-//! settings.shadows.csm = CsmConfig::high();
-//! // Or customize:
-//! settings.shadows.csm.cascade_count = 4;
-//! settings.shadows.csm.shadow_distance = 200.0;
+//! let mut config = RenderPipelineConfig::default();
+//! config.features.shadows = true;
+//! config.quality.shadows = vibe_engine::renderer::QualityTier::High;
 //! ```
 
 use std::f32::consts::PI;

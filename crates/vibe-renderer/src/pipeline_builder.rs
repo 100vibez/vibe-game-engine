@@ -18,10 +18,9 @@ use crate::pass::{
     SkyboxPass, SsaoPass, SsrPass, TemporalPass, TonemapPass, TransparentPass, HDR_FORMAT,
     MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
 };
-use crate::pipeline_config::{ConfigError, PipelineTemplate, QualityTier, RenderPipelineConfig};
-use crate::settings::{AntiAliasingMode, DebugVisualization};
-use crate::settings::{BloomSettings, ShadowSettings};
-use crate::ssr::SsrSettings;
+use crate::pipeline_config::{
+    AntiAliasingMode, ConfigError, DebugVisualization, PipelineTemplate, RenderPipelineConfig,
+};
 use std::sync::{Arc, Mutex, OnceLock};
 use wgpu::TextureUsages;
 
@@ -267,11 +266,7 @@ fn build_forward_plus_pipeline(
     let order_bloom = graph.create_buffer("order_bloom", BufferDesc::uniform(4));
 
     if config.features.shadows {
-        let shadow_settings = ShadowSettings {
-            enabled: true,
-            csm: config.quality.shadows.csm_config(),
-            ..Default::default()
-        };
+        let cascades = config.quality.shadows.csm_config();
         let shadow_node = Arc::new(Mutex::new(None::<ShadowPass>));
         let shadow_builder = RenderPassBuilder::new("shadows").write_buffer(
             order_shadow.expect("shadow order buffer should exist when shadows are enabled"),
@@ -284,7 +279,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 shadow_node,
-                move |ctx| ShadowPass::new(ctx.device, ctx.queue, &shadow_settings),
+                move |ctx| ShadowPass::new(ctx.device, ctx.queue, cascades),
             ),
         );
     }
@@ -577,12 +572,7 @@ fn build_forward_plus_pipeline(
 
     let mut post_order = order_transparent;
     if config.features.ssr {
-        let mut ssr_settings = match config.quality.ssr {
-            QualityTier::Low => SsrSettings::low(),
-            QualityTier::Medium => SsrSettings::medium(),
-            QualityTier::High => SsrSettings::high(),
-            QualityTier::Ultra => SsrSettings::ultra(),
-        };
+        let mut ssr_settings = config.quality.ssr.ssr_settings();
         ssr_settings.enabled = true;
         let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
         let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
@@ -676,7 +666,6 @@ fn build_forward_plus_pipeline(
     }
 
     let bloom_dependency = if config.features.bloom {
-        let bloom_settings = BloomSettings::default();
         let bloom_node = Arc::new(Mutex::new(None::<BloomPass>));
         let bloom_tag = graph.create_texture("bloom_dependency", TextureDesc::hdr_target(1, 1));
         let bloom_pass = RenderPassBuilder::new("bloom")
@@ -692,7 +681,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 bloom_node,
-                move |ctx| BloomPass::new(ctx.device, scaled_width, scaled_height, &bloom_settings),
+                move |ctx| BloomPass::new(ctx.device, scaled_width, scaled_height),
             ),
         );
         Some(bloom_tag)

@@ -5,9 +5,10 @@
 
 use wgpu::{Device, TextureFormat};
 
+use super::node::FrameSettings;
 use crate::blit::BlitPipeline;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
-use crate::settings::{AntiAliasingMode, RenderSettings};
+use crate::pipeline_config::AntiAliasingMode;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -24,10 +25,8 @@ pub enum AAMode {
 impl From<AntiAliasingMode> for AAMode {
     fn from(mode: AntiAliasingMode) -> Self {
         match mode {
-            AntiAliasingMode::Off | AntiAliasingMode::MSAA { .. } | AntiAliasingMode::TAA => {
-                AAMode::Off
-            }
-            AntiAliasingMode::FXAA | AntiAliasingMode::SMAA => AAMode::FXAA,
+            AntiAliasingMode::Off | AntiAliasingMode::TAA => AAMode::Off,
+            AntiAliasingMode::FXAA => AAMode::FXAA,
         }
     }
 }
@@ -182,7 +181,7 @@ impl Node for AAPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.set_mode(settings.anti_aliasing);
     }
 
@@ -236,11 +235,6 @@ mod tests {
         assert_eq!(AAMode::from(AntiAliasingMode::Off), AAMode::Off);
         assert_eq!(AAMode::from(AntiAliasingMode::FXAA), AAMode::FXAA);
         assert_eq!(AAMode::from(AntiAliasingMode::TAA), AAMode::Off);
-        assert_eq!(AAMode::from(AntiAliasingMode::SMAA), AAMode::FXAA);
-        assert_eq!(
-            AAMode::from(AntiAliasingMode::MSAA { samples: 4 }),
-            AAMode::Off
-        );
     }
 
     #[test]

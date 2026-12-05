@@ -9,7 +9,8 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
-use crate::settings::{DebugVisualization, RenderSettings};
+use super::node::FrameSettings;
+use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -284,9 +285,9 @@ impl ShadowDebugPass {
         }
     }
 
-    fn refresh_from_settings(&mut self, settings: &RenderSettings) {
+    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
         self.enabled = matches!(
-            settings.debug_mode,
+            settings.config.debug.mode,
             Some(DebugVisualization::ShadowCascades | DebugVisualization::ShadowAtlas)
         );
     }
@@ -298,7 +299,7 @@ impl Node for ShadowDebugPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        let debug_mode = resources.settings.debug_mode;
+        let debug_mode = resources.settings.config.debug.mode;
         if !matches!(
             debug_mode,
             Some(DebugVisualization::ShadowCascades | DebugVisualization::ShadowAtlas)
@@ -385,7 +386,7 @@ impl Node for ShadowDebugPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
     }
 

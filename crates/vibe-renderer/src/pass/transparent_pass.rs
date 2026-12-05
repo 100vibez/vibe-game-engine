@@ -63,7 +63,6 @@ use crate::pbr::{
     create_material_texture_bind_group_layout, create_shadow_bind_group,
     create_shadow_bind_group_layout, FrameEffects, ShadowInputs,
 };
-use crate::settings::RenderSettings;
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
@@ -594,10 +593,6 @@ impl Node for TransparentPass {
         table.draw(&mut pass, list, 2, material, |_| &self.pipeline);
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, _settings: &RenderSettings) {
-        // Could update quality settings here
     }
 
     fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {

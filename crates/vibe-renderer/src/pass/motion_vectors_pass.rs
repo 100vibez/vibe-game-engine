@@ -27,7 +27,6 @@ use wgpu::{
 use crate::culling::Frustum;
 use crate::objects::{create_objects_layout, SurfaceKind};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
-use crate::settings::RenderSettings;
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
@@ -558,10 +557,6 @@ impl Node for MotionVectorsPass {
         }
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, _settings: &RenderSettings) {
-        // Motion vectors settings could be added to RenderSettings if needed
     }
 
     fn on_resize(&mut self, width: u32, height: u32, device: &Device) {

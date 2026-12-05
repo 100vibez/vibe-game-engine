@@ -141,7 +141,7 @@ No frame and no example uses these. Together about 6,000 lines. Pull request #20
 | `culling/gpu_cull.rs` and its shader. #206. The setting `features.gpu_culling` stays for now | 1,100 |
 | The second way to run the graph, with `ResourceRegistry`, `RenderPassContext` and `ComputePassContext` | 900 |
 | `graph/aliasing.rs`. #206 | 700 |
-| The presets in `settings.rs`, and the fields of `RenderSettings` that nothing reads | 530 |
+| The presets in `settings.rs`, and the fields of `RenderSettings` that nothing reads. Removed with the whole type (#228) | 530 |
 | `TexturedPipeline` and its shader, the empty `Renderer`, two constants. #206. `BrdfLut::generate_cpu` stays for now | 270 |
 | Nine values of `DebugVisualization`, `Node::on_resize`, `Node::outputs`, `PipelineTemplate::Hybrid`, `quality.post_process`, `output.hdr`, `output.target_format` | |
 
@@ -149,7 +149,7 @@ The crate begins with `#![allow(dead_code)]`, which is why the compiler never re
 
 ### The same thing twice
 
-- Two models of settings: `RenderPipelineConfig` and `RenderSettings`. The second is built from the first in every frame. With them: two `BloomSettings`, two enums for tone mapping, two for anti-aliasing, three for quality.
+- ~~Two models of settings~~: `RenderSettings` is removed (#228). It was built from `RenderPipelineConfig` in every frame. With them: two `BloomSettings`, two enums for tone mapping, two for anti-aliasing, three for quality.
 - 140 lines for the sky's bind group, once in the pass for solid objects and once in the pass for transparent ones.
 - 16 shaders each have their own vertex stage for a triangle that covers the screen.
 - Functions copied between shaders: `oct_decode` four times, `oct_encode`, `luminance`, `linearize_depth` twice each.

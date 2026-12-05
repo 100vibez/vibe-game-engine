@@ -16,10 +16,8 @@
 //!
 //! ```ignore
 //! use vibe_renderer::pass::TonemapPass;
-//! use vibe_renderer::settings::Tonemapping;
 //!
 //! let tonemap_pass = TonemapPass::new(&device, &queue, surface_format);
-//! manager.add_pass(tonemap_pass);
 //! ```
 //!
 //! # Inputs
@@ -35,7 +33,8 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
-use crate::settings::{RenderSettings, Tonemapping};
+use super::node::FrameSettings;
+use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
 use super::exposure_pass::create_exposure_buffer;
@@ -347,18 +346,11 @@ impl Node for TonemapPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
-        let pp = &settings.post_processing;
-        self.enabled = pp.enabled;
-        self.set_mode(pp.tonemapping);
-        self.set_bloom_intensity(pp.bloom.intensity);
-
-        // Apply color grading exposure if enabled
-        if pp.color_grading.enabled {
-            self.set_exposure(2.0_f32.powf(pp.color_grading.exposure));
-        } else {
-            self.set_exposure(1.0);
-        }
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
+        let output = &settings.config.output;
+        self.set_mode(output.tonemapping);
+        self.set_bloom_intensity(super::bloom_pass::BLOOM_INTENSITY);
+        self.set_exposure(2.0_f32.powf(output.exposure));
     }
 
     fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {

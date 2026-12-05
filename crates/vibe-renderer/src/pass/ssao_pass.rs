@@ -30,7 +30,7 @@ use std::sync::Arc;
 
 use wgpu::{Device, Queue, TextureView};
 
-use crate::settings::RenderSettings;
+use super::node::FrameSettings;
 use crate::ssao::{SsaoCameraUniform, SsaoPipeline, SsaoSettings};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -208,15 +208,9 @@ impl Node for SsaoPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
-        // Update enabled state from AO settings
-        self.enabled = settings.post_processing.ambient_occlusion.enabled;
-
-        // Map AOSettings to SsaoSettings
-        let ao_settings = &settings.post_processing.ambient_occlusion;
-        self.settings.enabled = ao_settings.enabled;
-        self.settings.radius = ao_settings.radius;
-        self.settings.intensity = ao_settings.intensity;
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
+        self.enabled = settings.config.features.ssao;
+        self.settings.enabled = self.enabled;
     }
 
     fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {

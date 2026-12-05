@@ -128,7 +128,6 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
 - `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `shadow_resolution` and `shadow_bias` on directional lights.
-- `QualityPreset` and most of `RenderSettings` (finding 28).
 - `DebugVisualization` values other than depth, HiZ, shadow cascades, shadow atlas and overdraw.
 
 **Missing**

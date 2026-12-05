@@ -9,7 +9,8 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
-use crate::settings::{DebugVisualization, RenderSettings};
+use super::node::FrameSettings;
+use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -158,8 +159,8 @@ impl HizDebugPass {
         }
     }
 
-    fn refresh_from_settings(&mut self, settings: &RenderSettings) {
-        self.enabled = matches!(settings.debug_mode, Some(DebugVisualization::HiZ));
+    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
+        self.enabled = matches!(settings.config.debug.mode, Some(DebugVisualization::HiZ));
     }
 }
 
@@ -169,7 +170,10 @@ impl Node for HizDebugPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !matches!(resources.settings.debug_mode, Some(DebugVisualization::HiZ)) {
+        if !matches!(
+            resources.settings.config.debug.mode,
+            Some(DebugVisualization::HiZ)
+        ) {
             return Ok(());
         }
 
@@ -189,7 +193,7 @@ impl Node for HizDebugPass {
 
         let pipeline = &self.pipeline;
 
-        pipeline.write_params(ctx.queue, resources.settings.debug_hiz_mip);
+        pipeline.write_params(ctx.queue, resources.settings.config.debug.hiz_mip);
         let bind_group = pipeline.create_bind_group(ctx.device, hiz_view);
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
@@ -216,7 +220,7 @@ impl Node for HizDebugPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
     }
 

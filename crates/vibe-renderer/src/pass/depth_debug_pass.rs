@@ -5,7 +5,8 @@ use wgpu::{
     RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat, TextureView,
 };
 
-use crate::settings::{DebugVisualization, RenderSettings};
+use super::node::FrameSettings;
+use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
@@ -110,8 +111,8 @@ impl DepthDebugPass {
         }
     }
 
-    fn refresh_from_settings(&mut self, settings: &RenderSettings) {
-        self.enabled = matches!(settings.debug_mode, Some(DebugVisualization::Depth));
+    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
+        self.enabled = matches!(settings.config.debug.mode, Some(DebugVisualization::Depth));
     }
 }
 
@@ -122,7 +123,7 @@ impl Node for DepthDebugPass {
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         if !matches!(
-            resources.settings.debug_mode,
+            resources.settings.config.debug.mode,
             Some(DebugVisualization::Depth)
         ) {
             return Ok(());
@@ -164,7 +165,7 @@ impl Node for DepthDebugPass {
         Ok(())
     }
 
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
     }
 

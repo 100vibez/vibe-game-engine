@@ -59,7 +59,6 @@ pub mod material;
 pub mod mesh;
 mod mesh_shapes;
 pub mod objects;
-pub mod settings;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
@@ -82,10 +81,6 @@ pub use light_uniform::{
 pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use plugin::RenderPlugin;
-pub use settings::{
-    AntiAliasingMode, QualityLevel, QualityPreset, RenderSettings, ShadowSettings, Tonemapping,
-    VsyncMode,
-};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
@@ -105,8 +100,9 @@ pub use pipeline_builder::{
     RenderWorldData,
 };
 pub use pipeline_config::{
-    AutoExposure, ConfigError, FeatureToggles, OutputSettings, PipelineTemplate, QualitySettings,
-    QualityTier, RenderPipelineConfig, TemporalSettings,
+    AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, FeatureToggles,
+    OutputSettings, PipelineTemplate, QualitySettings, QualityTier, RenderPipelineConfig,
+    TemporalSettings, Tonemapping,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

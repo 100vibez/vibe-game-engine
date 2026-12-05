@@ -15,13 +15,11 @@ use vibe_renderer::{
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
     objects::ObjectTable,
-    pass::PassResources,
-    settings::{AntiAliasingMode, RenderSettings},
-    ssr::SsrSettings,
+    pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
-    ForwardPlusBuilder, HdrRenderTarget, KeptPasses, Lighting, Material, PipelineBuilder,
-    PipelineResources, QualityTier, RenderContext, RenderPipelineConfig, RenderWorldData,
-    MAX_CASCADES,
+    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, HdrRenderTarget, KeptPasses,
+    Lighting, Material, PipelineBuilder, PipelineResources, RenderContext, RenderPipelineConfig,
+    RenderWorldData, MAX_CASCADES,
 };
 use vibe_ui::render::text::TextRenderer;
 
@@ -108,8 +106,8 @@ pub struct RenderState {
     /// Text renderer for debug overlay.
     pub text_renderer: TextRenderer,
 
-    /// Current render settings.
-    pub settings: RenderSettings,
+    /// The configuration that the passes draw with, and what follows from it.
+    settings: FrameSettings,
     /// Pipeline configuration used to build the render graph.
     pub pipeline_config: RenderPipelineConfig,
     /// Render graph pipeline state (executor + handles).
@@ -152,8 +150,7 @@ impl RenderState {
         let height = context.surface_config.height;
         let surface_format = context.surface_format();
 
-        // Create render settings from pipeline configuration.
-        let settings = settings_from_pipeline_config(&pipeline_config);
+        let settings = frame_settings(&pipeline_config);
 
         let sky = SceneSky::new(&context.device, &context.queue);
 
@@ -304,11 +301,6 @@ impl RenderState {
         self.textures.time()
     }
 
-    /// Updates render settings.
-    pub fn update_settings(&mut self, settings: RenderSettings) {
-        self.settings = settings;
-    }
-
     /// Updates the pipeline configuration and returns whether a rebuild is needed.
     pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
         if self.pipeline_config == config {
@@ -323,14 +315,14 @@ impl RenderState {
 
         self.pipeline_config = config;
         if !needs_rebuild {
-            self.settings = settings_from_pipeline_config(&self.pipeline_config);
+            self.settings = frame_settings(&self.pipeline_config);
         }
         needs_rebuild
     }
 
     /// Rebuilds the render graph from the current pipeline configuration.
     pub fn rebuild_pipeline(&mut self) {
-        let settings = settings_from_pipeline_config(&self.pipeline_config);
+        let settings = frame_settings(&self.pipeline_config);
         let (surface_width, surface_height) = self.dimensions();
         let (width, height) = scaled_dimensions(
             surface_width,
@@ -404,7 +396,7 @@ impl RenderState {
         };
         pass_resources.settings = self.settings.clone();
         if let Some(light) = find_shadow_casting_light(&scene_data.lights) {
-            let csm = &mut pass_resources.settings.shadows.csm;
+            let csm = &mut pass_resources.settings.cascades;
             csm.shadow_distance = csm.shadow_distance.min(light.shadow_distance);
         }
 
@@ -424,7 +416,7 @@ impl RenderState {
         );
 
         // Warn only when the mismatch starts, not on every frame it lasts.
-        let shadow_mismatch = !self.settings.shadows.enabled
+        let shadow_mismatch = !self.settings.config.features.shadows
             && scene_data
                 .lights
                 .directional
@@ -464,7 +456,7 @@ impl RenderState {
 
         let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
         let mut lighting = scene_data.lighting.clone();
-        if self.settings.shadows.enabled {
+        if self.settings.config.features.shadows {
             pass_resources.local_shadow_matrices = assign_local_shadows(
                 &mut lighting.lamps,
                 &scene_data.lights.point,
@@ -474,7 +466,7 @@ impl RenderState {
         }
         let light = create_light_buffers(&self.context.device, &lighting, &camera_for_buffer);
         let contact_shadow_buffer =
-            create_contact_shadow_buffer(&self.context.device, &self.settings.shadows);
+            create_contact_shadow_buffer(&self.context.device, &self.settings.config.features);
 
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
@@ -729,7 +721,7 @@ impl RenderState {
 
     /// Returns the current anti-aliasing mode.
     pub fn anti_aliasing(&self) -> AntiAliasingMode {
-        self.settings.anti_aliasing.clone()
+        self.settings.anti_aliasing
     }
 }
 
@@ -844,56 +836,37 @@ fn create_depth_texture(
     (texture, view)
 }
 
-fn settings_from_pipeline_config(config: &RenderPipelineConfig) -> RenderSettings {
-    let mut settings = RenderSettings::default();
-
-    settings.shadows.enabled = config.features.shadows;
-    settings.shadows.contact_shadows.enabled = config.features.contact_shadows;
-    settings.shadows.csm = config.quality.shadows.csm_config();
-    settings.post_processing.ambient_occlusion.enabled = config.features.ssao;
-    settings.post_processing.bloom.enabled = config.features.bloom;
-    settings.post_processing.tonemapping = config.output.tonemapping;
-    settings.post_processing.color_grading.enabled = true;
-    settings.post_processing.color_grading.exposure = config.output.exposure;
-    settings.debug_mode = config.debug.mode;
-    settings.debug_hiz_mip = config.debug.hiz_mip;
-
-    if config.features.taa {
-        settings.anti_aliasing = AntiAliasingMode::TAA;
-    } else if config.features.fxaa {
-        settings.anti_aliasing = AntiAliasingMode::FXAA;
-    } else {
-        settings.anti_aliasing = AntiAliasingMode::Off;
-    }
-
-    let mut ssr_settings = match config.quality.ssr {
-        QualityTier::Low => SsrSettings::low(),
-        QualityTier::Medium => SsrSettings::medium(),
-        QualityTier::High => SsrSettings::high(),
-        QualityTier::Ultra => SsrSettings::ultra(),
-    };
-    ssr_settings.enabled = config.features.ssr;
-    ssr_settings.debug_mode = config.debug.ssr_debug_mode;
-    ssr_settings.jitter_enabled = config.features.taa;
-    settings.effects.ssr = ssr_settings;
-
+/// What the passes draw with: the configuration, the debug view that the environment asks
+/// for, the way to smooth edges that the game starts with, and the shadow cascades.
+fn frame_settings(config: &RenderPipelineConfig) -> FrameSettings {
+    let mut config = config.clone();
     if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
-        settings.debug_mode = match mode.to_ascii_lowercase().as_str() {
-            "shadow_cascades" => Some(vibe_renderer::settings::DebugVisualization::ShadowCascades),
-            "shadow_atlas" => Some(vibe_renderer::settings::DebugVisualization::ShadowAtlas),
-            "hiz" => Some(vibe_renderer::settings::DebugVisualization::HiZ),
-            "depth" => Some(vibe_renderer::settings::DebugVisualization::Depth),
-            "overdraw" => Some(vibe_renderer::settings::DebugVisualization::Overdraw),
-            _ => settings.debug_mode,
+        config.debug.mode = match mode.to_ascii_lowercase().as_str() {
+            "shadow_cascades" => Some(DebugVisualization::ShadowCascades),
+            "shadow_atlas" => Some(DebugVisualization::ShadowAtlas),
+            "hiz" => Some(DebugVisualization::HiZ),
+            "depth" => Some(DebugVisualization::Depth),
+            "overdraw" => Some(DebugVisualization::Overdraw),
+            _ => config.debug.mode,
         };
     }
     if let Ok(mip) = std::env::var("VIBE_DEBUG_HIZ_MIP") {
         if let Ok(mip) = mip.parse::<u32>() {
-            settings.debug_hiz_mip = mip;
+            config.debug.hiz_mip = mip;
         }
     }
-
-    settings
+    let anti_aliasing = if config.features.taa {
+        AntiAliasingMode::TAA
+    } else if config.features.fxaa {
+        AntiAliasingMode::FXAA
+    } else {
+        AntiAliasingMode::Off
+    };
+    FrameSettings {
+        anti_aliasing,
+        cascades: config.quality.shadows.csm_config(),
+        config,
+    }
 }
 
 #[cfg(test)]
@@ -901,32 +874,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn settings_from_pipeline_config_applies_feature_flags() {
+    fn frame_settings_start_with_fxaa_when_only_it_is_configured() {
         let mut config = RenderPipelineConfig::default();
-        config.features.shadows = false;
-        config.features.ssao = false;
-        config.features.ssr = false;
-        config.features.bloom = false;
-        config.features.taa = false;
         config.features.fxaa = true;
 
-        let settings = settings_from_pipeline_config(&config);
+        let settings = frame_settings(&config);
 
-        assert!(!settings.shadows.enabled);
-        assert!(!settings.post_processing.ambient_occlusion.enabled);
-        assert!(!settings.effects.ssr.enabled);
-        assert!(!settings.post_processing.bloom.enabled);
         assert_eq!(settings.anti_aliasing, AntiAliasingMode::FXAA);
+        assert_eq!(settings.config.features, config.features);
     }
 
     #[test]
-    fn settings_from_pipeline_config_prefers_taa_over_fxaa() {
+    fn frame_settings_prefer_taa_over_fxaa() {
         let mut config = RenderPipelineConfig::default();
         config.features.taa = true;
         config.features.fxaa = true;
 
-        let settings = settings_from_pipeline_config(&config);
+        assert_eq!(frame_settings(&config).anti_aliasing, AntiAliasingMode::TAA);
+    }
 
-        assert_eq!(settings.anti_aliasing, AntiAliasingMode::TAA);
+    #[test]
+    fn frame_settings_take_the_cascades_of_the_shadow_quality() {
+        let config = RenderPipelineConfig::default();
+
+        let settings = frame_settings(&config);
+
+        assert_eq!(settings.cascades, config.quality.shadows.csm_config());
     }
 }

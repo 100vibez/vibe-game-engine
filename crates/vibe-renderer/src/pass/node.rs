@@ -11,9 +11,10 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
+use crate::csm::CsmConfig;
 use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
-use crate::settings::RenderSettings;
+use crate::pipeline_config::{AntiAliasingMode, RenderPipelineConfig};
 
 /// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -140,8 +141,8 @@ pub struct PassResources {
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
     pub ibl_prefilter_sampler: Option<Arc<Sampler>>,
-    /// Current render settings snapshot for pass decisions.
-    pub settings: RenderSettings,
+    /// The configuration, and what follows from it for this frame.
+    pub settings: FrameSettings,
     /// Previous frame's view-projection matrix (unjittered) for motion vectors.
     pub prev_view_proj: glam::Mat4,
     /// Previous frame's view matrix for temporal effects.
@@ -179,13 +180,26 @@ impl Default for PassResources {
             sky_view: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,
-            settings: RenderSettings::default(),
+            settings: FrameSettings::default(),
             prev_view_proj: glam::Mat4::IDENTITY,
             prev_view: glam::Mat4::IDENTITY,
             jitter_offset: [0.0, 0.0],
             taa_frame_index: 0,
         }
     }
+}
+
+/// What the passes of one frame are drawn with.
+#[derive(Debug, Clone, Default)]
+pub struct FrameSettings {
+    /// The configuration of the renderer.
+    pub config: RenderPipelineConfig,
+    /// How edges are smoothed in this frame. A game can switch between the ways that the
+    /// configuration has built.
+    pub anti_aliasing: AntiAliasingMode,
+    /// The shadow cascades of the sun in this frame: those of the configuration, no farther
+    /// than the light asks for.
+    pub cascades: CsmConfig,
 }
 
 /// The light of a scene on the GPU.
@@ -566,7 +580,7 @@ pub trait Node: Send + Sync + Any {
     ///
     /// * `settings` - The new render settings
     #[allow(unused_variables)]
-    fn on_settings_changed(&mut self, settings: &RenderSettings) {
+    fn on_settings_changed(&mut self, settings: &FrameSettings) {
         // Default: no-op
     }
 

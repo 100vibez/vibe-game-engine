@@ -38,7 +38,6 @@ use wgpu::{
 
 use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
 use crate::objects::{create_objects_layout, DrawObject};
-use crate::settings::RenderSettings;
 use crate::shader;
 use crate::vertex::Vertex;
 
@@ -407,11 +406,6 @@ impl Node for DepthPrepass {
         }
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, _settings: &RenderSettings) {
-        // Depth prepass settings could be added to RenderSettings if needed
-        // For example, `HiZ` quality or whether to enable the prepass
     }
 
     fn on_resize(&mut self, width: u32, height: u32, device: &Device) {

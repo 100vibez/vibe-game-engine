@@ -9,7 +9,7 @@ use std::path::Path;
 use image::RgbaImage;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::settings::DebugVisualization;
+use vibe_engine::renderer::DebugVisualization;
 use vibe_engine::renderer::{
     Material, PipelineTemplate, PointLight, RenderPipelineConfig, SpotLight, Tonemapping,
 };

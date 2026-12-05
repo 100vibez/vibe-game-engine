@@ -49,7 +49,6 @@ use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
 use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
-use crate::settings::RenderSettings;
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 
@@ -626,13 +625,6 @@ impl Node for OpaquePass {
         });
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, _settings: &RenderSettings) {
-        // Could update quality settings here:
-        // - Shadow quality affects shadow sampling
-        // - IBL quality affects environment reflections
-        // - Fog settings affect atmospheric effects
     }
 
     fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {
