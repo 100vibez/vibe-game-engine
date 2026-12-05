@@ -7,6 +7,7 @@ description = "Measures how fast the engine draws fixed scenes"
 
 [dependencies]
 vibe-engine = { path = "../../crates/vibe-engine" }
+image.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

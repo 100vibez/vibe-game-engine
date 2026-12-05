@@ -3,7 +3,9 @@
 //! See the `README.md` of this tool.
 
 mod options;
+mod pictures;
 mod report;
+mod same;
 mod scenes;
 
 use std::process::ExitCode;
@@ -39,6 +41,18 @@ fn run(arguments: &[String]) -> Result<(), String> {
         if command == "compare" {
             return report::compare(before, after);
         }
+    }
+    match arguments {
+        [command, folder] if command == "pictures" => {
+            return pictures::write(folder, std::env::var(SPONZA).ok());
+        }
+        [command, before, after] if command == "same" => {
+            return same::compare(before, after, same::Limit::Equal);
+        }
+        [command, before, after, limit] if command == "same" && limit == "--shader" => {
+            return same::compare(before, after, same::Limit::Shader);
+        }
+        _ => {}
     }
     let options = Options::read(arguments)?;
     if options.first_start {
