@@ -36,6 +36,14 @@ SECTIONS = ["Requirement", "Rationale", "Acceptance criteria", "Verification"]
 SUMMARY_HEADING = "# Requirements"
 TITLE_RE = re.compile(r"^# (REQ-[A-Z]+-\d{3}): (.+)$")
 ROW_RE = re.compile(r"^\| *([^|]+?) *\| *(.+?) *\|$")
+# A file or folder of the code, named in backticks, with an optional `:line` or `::item`.
+CODE_PATH_RE = re.compile(r"`((?:crates|examples|tools|scripts)/[^`\s*:]+)[^`\s]*`")
+
+
+def missing_paths(text: str) -> list[str]:
+    """The files and folders of the code that `text` names and that do not exist."""
+    paths = sorted(set(CODE_PATH_RE.findall(text)))
+    return [path for path in paths if not (REPO / path).exists()]
 
 
 def parse(path: Path) -> tuple[dict[str, str], list[str]]:
@@ -68,6 +76,12 @@ def parse(path: Path) -> tuple[dict[str, str], list[str]]:
         errors.append(f"Priority must be one of {', '.join(PRIORITIES)}")
     if "Status" in fields and fields["Status"] not in STATUSES:
         errors.append(f"Status must be one of {', '.join(STATUSES)}")
+
+    # A verified requirement names tests and code that exist. One that is not yet verified
+    # may name the test file it plans.
+    if fields.get("Status") == "Verified":
+        for missing in missing_paths("\n".join(lines)):
+            errors.append(f"names '{missing}', which does not exist")
 
     headings = {line[3:].strip() for line in lines if line.startswith("## ")}
     for section in SECTIONS:

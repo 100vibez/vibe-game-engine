@@ -26,7 +26,7 @@ In the old interface a drag records a `TransformChangeCommand`, and the history 
 
 ## Verification
 
-`req_editor_027_each_drag_is_one_undo_step` in `crates/vibe-editor/tests/viewport_tools.rs` drags the gizmo; `req_editor_027_*` in `crates/vibe-editor/tests/session/viewport.rs` drive the operations of the session that the viewport uses.
+`req_editor_027_each_drag_is_one_undo_step` in `crates/vibe-editor/tests/viewport_tools/` drags the gizmo; `req_editor_027_*` in `crates/vibe-editor/tests/session/viewport.rs` drive the operations of the session that the viewport uses.
 
 ## Notes
 

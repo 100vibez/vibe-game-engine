@@ -97,6 +97,8 @@ and the allowed values are fixed.
 | Rejected | Decided against; the file stays, with the reason in *Notes* | Maintainer |
 | Superseded | Replaced; *Notes* names the replacement | Author of the replacement |
 
+The check of the requirement files (`scripts/requirements_index.py`) fails when a `Verified` requirement names, in backticks, a file or folder under `crates/`, `examples/`, `tools/` or `scripts/` that does not exist. A requirement that is not yet verified may name the test file it plans.
+
 ## Adding or changing a requirement
 
 1. Copy `TEMPLATE.md` into the area's folder under the next free identifier.
