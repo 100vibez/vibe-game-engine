@@ -304,241 +304,42 @@ pub fn format_relative_time(time: SystemTime) -> String {
 
     let mins = secs / 60;
     if mins < 60 {
-        return if mins == 1 {
-            "1 minute ago".to_string()
-        } else {
-            format!("{mins} minutes ago")
-        };
+        return count_ago(mins, "1 minute ago", "minutes");
     }
 
     let hours = mins / 60;
     if hours < 24 {
-        return if hours == 1 {
-            "1 hour ago".to_string()
-        } else {
-            format!("{hours} hours ago")
-        };
+        return count_ago(hours, "1 hour ago", "hours");
     }
 
     let days = hours / 24;
     if days < 7 {
-        return if days == 1 {
-            "Yesterday".to_string()
-        } else {
-            format!("{days} days ago")
-        };
+        return count_ago(days, "Yesterday", "days");
     }
 
     let weeks = days / 7;
     if weeks < 4 {
-        return if weeks == 1 {
-            "1 week ago".to_string()
-        } else {
-            format!("{weeks} weeks ago")
-        };
+        return count_ago(weeks, "1 week ago", "weeks");
     }
 
     let months = days / 30;
     if months < 12 {
-        return if months == 1 {
-            "1 month ago".to_string()
-        } else {
-            format!("{months} months ago")
-        };
+        return count_ago(months, "1 month ago", "months");
     }
 
     let years = days / 365;
-    if years == 1 {
-        "1 year ago".to_string()
+    count_ago(years, "1 year ago", "years")
+}
+
+/// The text for `count` units of time ago: `one` for a single unit, otherwise the count
+/// with the plural name of the unit.
+fn count_ago(count: u64, one: &str, units: &str) -> String {
+    if count == 1 {
+        one.to_string()
     } else {
-        format!("{years} years ago")
+        format!("{count} {units} ago")
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-    use tempfile::tempdir;
-
-    #[test]
-    fn test_recent_project_new() {
-        let project = RecentProject::new(
-            "Test Project".to_string(),
-            PathBuf::from("/path/to/project"),
-        );
-
-        assert_eq!(project.name, "Test Project");
-        assert_eq!(project.path, PathBuf::from("/path/to/project"));
-        // last_opened should be approximately now
-        let elapsed = project
-            .last_opened
-            .elapsed()
-            .expect("time should not go backwards");
-        assert!(elapsed.as_secs() < 1);
-    }
-
-    #[test]
-    fn test_recent_projects_manager_new() {
-        let manager = RecentProjectsManager::new(5);
-        assert!(manager.is_empty());
-        assert_eq!(manager.len(), 0);
-        assert_eq!(manager.max_projects(), 5);
-    }
-
-    #[test]
-    fn test_add_project() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-
-        assert_eq!(manager.len(), 2);
-        // Most recent should be first
-        assert_eq!(manager.projects()[0].name, "Project B");
-        assert_eq!(manager.projects()[1].name, "Project A");
-    }
-
-    #[test]
-    fn test_add_duplicate_project_moves_to_front() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-        manager.add_project("Updated A".to_string(), PathBuf::from("/path/to/a"));
-
-        assert_eq!(manager.len(), 2);
-        // Re-added project should be first with updated name
-        assert_eq!(manager.projects()[0].name, "Updated A");
-        assert_eq!(manager.projects()[1].name, "Project B");
-    }
-
-    #[test]
-    fn test_max_projects_limit() {
-        let mut manager = RecentProjectsManager::new(3);
-
-        manager.add_project("Project 1".to_string(), PathBuf::from("/path/to/1"));
-        manager.add_project("Project 2".to_string(), PathBuf::from("/path/to/2"));
-        manager.add_project("Project 3".to_string(), PathBuf::from("/path/to/3"));
-        manager.add_project("Project 4".to_string(), PathBuf::from("/path/to/4"));
-
-        assert_eq!(manager.len(), 3);
-        // Oldest should be removed
-        assert_eq!(manager.projects()[0].name, "Project 4");
-        assert_eq!(manager.projects()[2].name, "Project 2");
-    }
-
-    #[test]
-    fn test_remove_project() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-
-        manager.remove_project(Path::new("/path/to/b"));
-
-        assert_eq!(manager.len(), 1);
-        assert_eq!(manager.projects()[0].name, "Project A");
-    }
-
-    #[test]
-    fn test_most_recent() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        assert!(manager.most_recent().is_none());
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        assert_eq!(
-            manager.most_recent().map(|p| &p.name),
-            Some(&"Project A".to_string())
-        );
-
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-        assert_eq!(
-            manager.most_recent().map(|p| &p.name),
-            Some(&"Project B".to_string())
-        );
-    }
-
-    #[test]
-    fn test_save_and_load() {
-        let dir = tempdir().expect("failed to create temp dir");
-        let path = dir.path().join("recent_projects.json");
-
-        let mut manager = RecentProjectsManager::new(10);
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-
-        // Save
-        manager.save(&path).expect("failed to save");
-
-        // Load
-        let loaded = RecentProjectsManager::load(&path).expect("failed to load");
-
-        assert_eq!(loaded.len(), 2);
-        assert_eq!(loaded.projects()[0].name, "Project B");
-        assert_eq!(loaded.projects()[1].name, "Project A");
-    }
-
-    #[test]
-    fn test_load_nonexistent_file_returns_error() {
-        let result = RecentProjectsManager::load(Path::new("/nonexistent/path/projects.json"));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_load_invalid_json_returns_error() {
-        let dir = tempdir().expect("failed to create temp dir");
-        let path = dir.path().join("invalid.json");
-
-        fs::write(&path, "not valid json").expect("failed to write test file");
-
-        let result = RecentProjectsManager::load(&path);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_set_max_projects_truncates() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project 1".to_string(), PathBuf::from("/path/to/1"));
-        manager.add_project("Project 2".to_string(), PathBuf::from("/path/to/2"));
-        manager.add_project("Project 3".to_string(), PathBuf::from("/path/to/3"));
-
-        assert_eq!(manager.len(), 3);
-
-        manager.set_max_projects(2);
-
-        assert_eq!(manager.len(), 2);
-        assert_eq!(manager.max_projects(), 2);
-    }
-
-    #[test]
-    fn test_clear() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        assert!(!manager.is_empty());
-
-        manager.clear();
-        assert!(manager.is_empty());
-    }
-
-    #[test]
-    fn test_iter() {
-        let mut manager = RecentProjectsManager::new(10);
-
-        manager.add_project("Project A".to_string(), PathBuf::from("/path/to/a"));
-        manager.add_project("Project B".to_string(), PathBuf::from("/path/to/b"));
-
-        let names: Vec<&str> = manager.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, vec!["Project B", "Project A"]);
-    }
-
-    #[test]
-    fn test_default() {
-        let manager = RecentProjectsManager::default();
-        assert!(manager.is_empty());
-        assert_eq!(manager.max_projects(), DEFAULT_MAX_PROJECTS);
-    }
-}
+mod tests;
