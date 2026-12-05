@@ -185,7 +185,7 @@ const AGX_OUTSET = mat3x3<f32>(
 const AGX_DARKEST: f32 = -12.47393;
 const AGX_BRIGHTEST: f32 = 4.026069;
 
-/// AgX by Troy Sobotka, with the matrices of Filament and the curve of Benjamin Wrensch.
+/// AgX by Troy Sobotka, with the matrices of an open implementation and the curve of Benjamin Wrensch.
 fn agx(color: vec3<f32>) -> vec3<f32> {
     let inset = AGX_INSET * (SRGB_TO_REC2020 * color);
     let stops = log2(max(inset, vec3<f32>(1e-10)));

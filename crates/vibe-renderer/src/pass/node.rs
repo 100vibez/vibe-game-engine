@@ -1,8 +1,7 @@
 //! Node trait and related types for the render pass system.
 //!
 //! The [`Node`] trait defines the interface that all render passes must implement.
-//! It is inspired by the industry-standard render graph patterns used in engines
-//! like Bevy, Unreal, Unity, and Frostbite.
+//! It is inspired by the render graph patterns of shipped engines.
 
 use std::any::Any;
 use std::cell::RefCell;

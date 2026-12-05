@@ -3,7 +3,7 @@
 //! A map is kept from frame to frame. It is drawn again when the camera has moved away
 //! from its centre, when the light turns, or when something in it changes. Objects that
 //! move are drawn in every frame, on top of a copy of the map with those that do not.
-//! Unity's HDRP does the same and calls it mixed cached shadow maps.
+//! Shipped engines do the same and call it mixed cached shadow maps.
 
 use std::sync::{Arc, Mutex};
 

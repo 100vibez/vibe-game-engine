@@ -21,7 +21,7 @@ use super::layout::{self, MenuBarMetrics};
 /// ## Styling
 ///
 /// The menu bar and dropdown menus are styled to match professional dark-themed
-/// applications like `VSCode`, Blender, and Unreal Engine. Key styling features:
+/// applications like `VSCode` and Blender. Key styling features:
 ///
 /// - Dark background matching the toolbar
 /// - Visible hover states with lighter backgrounds

@@ -2,7 +2,7 @@
 //
 // The brightness of many pixels is counted in a histogram. The darkest and the brightest
 // ones do not count, so that a small lamp or a black corner does not change the rest of the
-// picture. Frostbite does the same (Lagarde and de Rousiers 2014, section 5.1).
+// picture. Lagarde and de Rousiers do the same (2014, section 5.1).
 
 struct Params {
     // Pixels of the picture
