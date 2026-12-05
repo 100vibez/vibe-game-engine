@@ -16,7 +16,7 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 - Indirect light comes from probes in a grid. It is the weakest part: 16% away from the reference in Sponza.
 - Two rounds of a study on better indirect light gave no candidate that the maintainer accepts. The limits that the first round proposed were withdrawn.
 - What a shipped engine reaches in our scenes is not measured yet. The comparison with Unreal Engine is planned and not started.
-- The code has about 6,000 lines that no frame uses, two models of settings, and one function of 730 lines that knows every pass. It has no place where a second technique for the same job could be chosen. See section 5.
+- The code had about 6,000 lines that no frame uses (#206 removes most of them), two models of settings, and one function of 730 lines that knows every pass. It has no place where a second technique for the same job could be chosen. See section 5.
 
 ## 2. Decisions that only the maintainer can take
 
@@ -136,16 +136,16 @@ From a review on 2026-12-05 that read the code and ran nothing. Lines are approx
 
 ### Unused, safe to remove
 
-No frame and no example uses these. Together about 6,000 lines.
+No frame and no example uses these. Together about 6,000 lines. Pull request #206 removes the rows marked with it, about 4,600 lines.
 
 | What | Lines |
 |---|---|
-| `scene/` (`GpuScene` and its buffers) | 2,480 |
-| `culling/gpu_cull.rs`, its shader, and the setting `features.gpu_culling` | 1,100 |
+| `scene/` (`GpuScene` and its buffers). #206 | 2,480 |
+| `culling/gpu_cull.rs` and its shader. #206. The setting `features.gpu_culling` stays for now | 1,100 |
 | The second way to run the graph, with `ResourceRegistry`, `RenderPassContext` and `ComputePassContext` | 900 |
-| `graph/aliasing.rs` | 700 |
+| `graph/aliasing.rs`. #206 | 700 |
 | The presets in `settings.rs`, and the fields of `RenderSettings` that nothing reads | 530 |
-| `TexturedPipeline` and its shader, the empty `Renderer`, `BrdfLut::generate_cpu`, two constants | 270 |
+| `TexturedPipeline` and its shader, the empty `Renderer`, two constants. #206. `BrdfLut::generate_cpu` stays for now | 270 |
 | Nine values of `DebugVisualization`, `Node::on_resize`, `Node::outputs`, `PipelineTemplate::Hybrid`, `quality.post_process`, `output.hdr`, `output.target_format` | |
 
 The crate begins with `#![allow(dead_code)]`, which is why the compiler never reported any of this. Removing that line shows what else is unused.
