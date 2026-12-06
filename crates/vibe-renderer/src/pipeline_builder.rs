@@ -186,14 +186,7 @@ fn build_forward_plus_pipeline(
     let hiz_enabled = config.features.ssr
         || contact_shadows
         || config.features.ssao
-        || matches!(config.debug.mode, Some(DebugVisualization::HiZ))
-        || matches!(
-            std::env::var("VIBE_DEBUG_MODE")
-                .unwrap_or_default()
-                .to_ascii_lowercase()
-                .as_str(),
-            "hiz"
-        );
+        || matches!(config.debug.mode, Some(DebugVisualization::HiZ));
     let hiz_pyramid = if hiz_enabled {
         let hiz_desc = TextureDesc::new_2d(scaled_width, scaled_height, HIZ_FORMAT)
             .with_label("hiz_pyramid")
@@ -266,7 +259,7 @@ fn build_forward_plus_pipeline(
     let order_bloom = graph.create_buffer("order_bloom", BufferDesc::uniform(4));
 
     if config.features.shadows {
-        let cascades = config.quality.shadows.csm_config();
+        let cascades = config.shadows.cascades;
         let shadow_node = Arc::new(Mutex::new(None::<ShadowPass>));
         let shadow_builder = RenderPassBuilder::new("shadows").write_buffer(
             order_shadow.expect("shadow order buffer should exist when shadows are enabled"),
@@ -286,7 +279,7 @@ fn build_forward_plus_pipeline(
 
     let order_local_shadows = if config.features.shadows {
         let order = graph.create_buffer("order_local_shadows", BufferDesc::uniform(4));
-        let resolution = config.quality.shadows.local_shadow_resolution();
+        let resolution = config.shadows.lamp_resolution;
         let node = Arc::new(Mutex::new(None::<LocalShadowPass>));
         graph.add_render_pass(
             RenderPassBuilder::new("local_shadows")
@@ -502,7 +495,7 @@ fn build_forward_plus_pipeline(
 
     // Ambient occlusion dims indirect light, so it runs before the opaque pass.
     if let Some(ssao_order) = order_ssao {
-        let ssao_settings = config.quality.ssao.ssao_settings();
+        let ssao_settings = config.ssao.clone();
         let ssao_node = Arc::new(Mutex::new(None::<SsaoPass>));
         let mut ssao_builder = RenderPassBuilder::new("ssao")
             .read(depth)
@@ -572,8 +565,7 @@ fn build_forward_plus_pipeline(
 
     let mut post_order = order_transparent;
     if config.features.ssr {
-        let mut ssr_settings = config.quality.ssr.ssr_settings();
-        ssr_settings.enabled = true;
+        let ssr_settings = config.ssr_settings();
         let ssr_node = Arc::new(Mutex::new(None::<SsrPass>));
         let ssr_order = order_ssr.expect("SSR order buffer should exist when enabled");
         let mut ssr_builder = RenderPassBuilder::new("ssr")
@@ -674,6 +666,7 @@ fn build_forward_plus_pipeline(
             .write_buffer(order_bloom)
             .write(bloom_tag)
             .build();
+        let bloom_settings = config.bloom.clone();
         graph.add_render_pass(
             bloom_pass,
             make_node_callback(
@@ -681,7 +674,7 @@ fn build_forward_plus_pipeline(
                 Arc::clone(&frame_resources),
                 pipeline_resources.clone(),
                 bloom_node,
-                move |ctx| BloomPass::new(ctx.device, scaled_width, scaled_height),
+                move |ctx| BloomPass::new(ctx.device, scaled_width, scaled_height, &bloom_settings),
             ),
         );
         Some(bloom_tag)
@@ -798,6 +791,7 @@ fn build_forward_plus_pipeline(
     // Anti-aliasing reads the tone mapped image, so it has to come last.
     if let Some(ldr_handle) = ldr_output {
         let aa_node = Arc::new(Mutex::new(None::<AAPass>));
+        let fxaa_settings = config.fxaa;
         graph.add_render_pass(
             RenderPassBuilder::new("aa")
                 .read(ldr_handle)
@@ -815,6 +809,7 @@ fn build_forward_plus_pipeline(
                         scaled_height,
                         surface_format,
                         aa_mode,
+                        fxaa_settings,
                     )
                 },
             ),

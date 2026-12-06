@@ -349,7 +349,7 @@ impl Node for TonemapPass {
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
         let output = &settings.config.output;
         self.set_mode(output.tonemapping);
-        self.set_bloom_intensity(super::bloom_pass::BLOOM_INTENSITY);
+        self.set_bloom_intensity(settings.config.bloom.intensity);
         self.set_exposure(2.0_f32.powf(output.exposure));
     }
 

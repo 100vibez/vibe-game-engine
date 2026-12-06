@@ -466,7 +466,7 @@ impl RenderState {
         }
         let light = create_light_buffers(&self.context.device, &lighting, &camera_for_buffer);
         let contact_shadow_buffer =
-            create_contact_shadow_buffer(&self.context.device, &self.settings.config.features);
+            create_contact_shadow_buffer(&self.context.device, &self.settings.config);
 
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
@@ -743,7 +743,7 @@ fn build_graph_pipeline(
     };
 
     let pipeline = builder
-        .build(device, queue, config, &world)
+        .build(device, queue, &frame_settings(config).config, &world)
         .map_err(|err| err.to_string())?;
 
     Ok(GraphPipelineState {
@@ -864,7 +864,7 @@ fn frame_settings(config: &RenderPipelineConfig) -> FrameSettings {
     };
     FrameSettings {
         anti_aliasing,
-        cascades: config.quality.shadows.csm_config(),
+        cascades: config.shadows.cascades,
         config,
     }
 }
@@ -899,6 +899,6 @@ mod tests {
 
         let settings = frame_settings(&config);
 
-        assert_eq!(settings.cascades, config.quality.shadows.csm_config());
+        assert_eq!(settings.cascades, config.shadows.cascades);
     }
 }

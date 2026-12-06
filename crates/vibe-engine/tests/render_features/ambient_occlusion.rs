@@ -89,7 +89,7 @@ fn occlusion_has_no_visible_pattern() {
     let scene = corner();
     let mut config = config(true);
     for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
-        config.quality.ssao = tier;
+        config.ssao = tier.ssao_settings();
         let shot = require_gpu!(scene.shoot(&format!("ao_pattern_{tier:?}"), &config, 1));
         // Every row of the picture is at one distance from the corner.
         for z in [-0.95, -0.9, -0.8, -0.6] {
@@ -150,7 +150,7 @@ fn visible(scene: &mut TestScene, points: &[Vec3]) -> Option<Vec<f32>> {
     scene.sun(sun_light().with_intensity(0.0));
     let draw = |ssao| {
         let mut config = config(ssao);
-        config.quality.ssao = QualityTier::High;
+        config.ssao = QualityTier::High.ssao_settings();
         config.debug.uniform_sky = Some(1.0);
         let mut renderer = scene.renderer(&config)?;
         renderer.world_mut().insert_resource(AmbientLight {

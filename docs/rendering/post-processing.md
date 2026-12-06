@@ -11,7 +11,7 @@ config.features.ssao = true;
 config.features.ssr = true;
 config.features.bloom = true;
 config.features.taa = true;
-config.quality.ssr = QualityTier::High;
+config.ssr = QualityTier::High.ssr_settings();
 config.output.tonemapping = Tonemapping::ACES;
 config.output.exposure = 0.5;
 ```

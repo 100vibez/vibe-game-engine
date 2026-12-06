@@ -72,7 +72,7 @@ fn shadow_quality_tiers_differ() {
     let scene = floating_cube(Vec3::ZERO, Vec3::new(0.0, 4.0, 12.0));
     let shoot = |name: &str, tier| {
         let mut config = config(true);
-        config.quality.shadows = tier;
+        config.shadows = vibe_engine::renderer::ShadowSettings::of(tier);
         scene.shoot(name, &config, 1)
     };
     let low = require_gpu!(shoot("shadow_low", QualityTier::Low));
@@ -185,7 +185,7 @@ fn contact_shadows_add_detail_the_shadow_map_misses() {
         scene.cube(position, Vec3::splat(0.05), matte(0.5, 0.5, 0.5));
     }
     let mut low = config(true);
-    low.quality.shadows = QualityTier::Low;
+    low.shadows = vibe_engine::renderer::ShadowSettings::of(QualityTier::Low);
     let plain = require_gpu!(scene.shoot("contact_off", &low, 1));
     low.features.contact_shadows = true;
     let contact = require_gpu!(scene.shoot("contact_on", &low, 1));

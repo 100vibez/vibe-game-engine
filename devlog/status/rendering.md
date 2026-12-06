@@ -125,7 +125,8 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 **Settings without effect**
 
 - `features.gpu_culling`. Objects outside of the view are skipped on the CPU. There is no code that does it on the GPU: what there was never ran, and was removed (#204).
-- `quality.post_process`, `output.hdr`, `output.target_format` and `temporal`.
+- `output.hdr`, `output.target_format` and `temporal`.
+- Temporal anti-aliasing and indirect light have no settings. The grid of light clusters, the number of shadow maps of lamps, and the rays and probes of indirect light are fixed in the code.
 - `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `shadow_resolution` and `shadow_bias` on directional lights.
 - `DebugVisualization` values other than depth, HiZ, shadow cascades, shadow atlas and overdraw.

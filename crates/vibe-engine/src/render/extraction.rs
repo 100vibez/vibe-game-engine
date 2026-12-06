@@ -11,9 +11,8 @@ use bevy_ecs::prelude::*;
 use glam::{Mat4, Quat, Vec3};
 use vibe_core::{Parent, Transform};
 use vibe_renderer::{
-    fog::FogSettings, AmbientLight, Camera, ContactShadowSettings, DirectionalLight,
-    DirectionalLightUniform, FeatureToggles, LampUniform, Lighting, Material, Mesh, MeshSource,
-    PointLight, SpotLight,
+    fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
+    Lighting, Material, Mesh, MeshSource, PointLight, SpotLight,
 };
 
 /// Data needed to render an entity.
@@ -310,7 +309,8 @@ fn get_skybox(world: &mut World) -> Option<Skybox> {
 use bytemuck::Zeroable;
 use vibe_renderer::pass::LightBuffers;
 use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, LightClusters, Skybox, SkyboxUniform,
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, LightClusters, RenderPipelineConfig,
+    Skybox, SkyboxUniform,
 };
 use wgpu::{util::DeviceExt, Buffer, Device};
 
@@ -374,14 +374,12 @@ pub(crate) fn create_light_buffers(
 }
 
 /// Creates a GPU buffer containing contact shadow parameters.
-pub(crate) fn create_contact_shadow_buffer(device: &Device, features: &FeatureToggles) -> Buffer {
-    let mut contact = ContactShadowUniform::from(&ContactShadowSettings {
-        enabled: features.contact_shadows,
-        ..Default::default()
-    });
-    if !features.shadows {
-        contact.enabled = 0;
-    }
+pub(crate) fn create_contact_shadow_buffer(
+    device: &Device,
+    config: &RenderPipelineConfig,
+) -> Buffer {
+    let mut contact = ContactShadowUniform::from(&config.shadows.contact);
+    contact.enabled = u32::from(config.features.shadows && config.features.contact_shadows);
 
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Contact Shadow Uniform Buffer"),
