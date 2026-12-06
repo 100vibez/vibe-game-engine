@@ -5,12 +5,9 @@ use std::fmt;
 use serde::de::{self, Deserialize, Deserializer, Visitor};
 use uuid::Uuid;
 
-use crate::ComponentData;
-
-/// A field in the data of a component that the component type does not have.
+/// Something in the data of a scene entity that the spawner could not use.
 ///
-/// The component is spawned from the fields it has, and this field is dropped. It usually is
-/// a typing error, or a name from an older shape of the format.
+/// The entity is spawned with everything else it has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpawnWarning {
     /// The id of the entity.
@@ -19,25 +16,56 @@ pub struct SpawnWarning {
     pub entity: String,
     /// The name of the component, as in the scene.
     pub component: String,
-    /// The name of the field that was not read.
-    pub field: String,
+    /// What is wrong with it.
+    pub problem: SpawnProblem,
+}
+
+/// What the spawner found wrong with a component of a scene entity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SpawnProblem {
+    /// The component type has no field of this name. The component is spawned from the
+    /// fields it has. It usually is a typing error, or a name from an older shape of the
+    /// format.
+    UnknownField(String),
+    /// No component type is registered under the name. The component is left out.
+    UnknownComponent,
+    /// The component type cannot read the data. The component is left out. The text says
+    /// why.
+    InvalidData(String),
 }
 
 impl fmt::Display for SpawnWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "entity '{}': the component {} has no field '{}'; it is not read",
-            self.entity, self.component, self.field
-        )
+        let Self {
+            entity, component, ..
+        } = self;
+        match &self.problem {
+            SpawnProblem::UnknownField(field) => write!(
+                f,
+                "entity '{entity}': the component {component} has no field '{field}'; it is \
+                 not read"
+            ),
+            SpawnProblem::UnknownComponent => write!(
+                f,
+                "entity '{entity}': no component type is registered as {component}; it is \
+                 left out"
+            ),
+            SpawnProblem::InvalidData(reason) => write!(
+                f,
+                "entity '{entity}': the data of the component {component} cannot be read \
+                 ({reason}); it is left out"
+            ),
+        }
     }
 }
 
 /// The names in `data` that are not fields of `T`, in the order of the data.
 ///
 /// Empty when `data` is not an object, or when `T` is not a struct with named fields.
-pub(crate) fn unknown_fields<T: for<'de> Deserialize<'de>>(data: &ComponentData) -> Vec<String> {
-    let (Some(given), Some(known)) = (data.as_json().as_object(), field_names::<T>()) else {
+pub(crate) fn unknown_fields<T: for<'de> Deserialize<'de>>(
+    data: &serde_json::Value,
+) -> Vec<String> {
+    let (Some(given), Some(known)) = (data.as_object(), field_names::<T>()) else {
         return Vec::new();
     };
     given
@@ -103,14 +131,14 @@ mod tests {
 
     #[test]
     fn req_scene_014_a_field_that_is_not_read_is_unknown() {
-        let material = ComponentData::from(json!({ "base_color": [1, 0, 0, 1], "color": [1] }));
+        let material = json!({ "base_color": [1, 0, 0, 1], "color": [1] });
         assert_eq!(unknown_fields::<Material>(&material), ["color"]);
     }
 
     #[test]
     fn req_scene_014_a_type_without_named_fields_is_not_checked() {
         assert_eq!(field_names::<MeshSource>(), None);
-        let data = ComponentData::from(json!({ "Asset": "a.glb" }));
+        let data = json!({ "Asset": "a.glb" });
         assert!(unknown_fields::<MeshSource>(&data).is_empty());
     }
 }

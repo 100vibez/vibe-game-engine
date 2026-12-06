@@ -26,7 +26,7 @@ Last compared with the code: 2026-12-06.
 | A file of an older version is brought up to date when read | ❌&nbsp;No | | 0 |
 | Saving without a change writes the same bytes | ❌&nbsp;No | Components are in a hash map, so their order changes | 0 |
 | A field that a type does not have is reported | ✅&nbsp;Yes | A warning that names entity, component and field ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)) | |
-| A component that is not known is reported | ❌&nbsp;No | Left out, with a line at debug level | 0 ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) |
+| A component that is not known is reported | ✅&nbsp;Yes | A warning that names entity and component ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
 | A scene with a broken hierarchy is refused whole | ✅&nbsp;Yes | A missing parent, a cycle of parents or an id used twice is an error that names the entity; nothing is spawned ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)) | |
 | A schema of the file for other tools | ❌&nbsp;No | | Later |
 | Comments in the file | ❌&nbsp;No | JSON has none | Not planned |
@@ -40,8 +40,8 @@ Last compared with the code: 2026-12-06.
 | The hierarchy by id on the spawned entities | ✅&nbsp;Yes | `ParentId` and `ChildrenIds` ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)) | |
 | Disabled entities | 🟡&nbsp;Partly | Not spawned, with their descendants ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)). A game cannot switch one on while it runs | |
 | Tags that systems can query | ✅&nbsp;Yes | The `Tags` component ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)) | |
-| Built-in components from a scene | 🟡&nbsp;Partly | Seven rendering types. Physics types are not spawned | 0 ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) |
-| Component types of the game from a scene | ❌&nbsp;No | The registry exists and the spawner does not use it | 0 ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) |
+| Built-in components from a scene | ✅&nbsp;Yes | Seven rendering types, and the rigid body and the collider of physics ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) | |
+| Component types of the game from a scene | ✅&nbsp;Yes | `Game::register_component`; the spawner resolves every name through the registry ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
 | A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 |
 | Settings of the whole scene (ambient light, fog) | 🟡&nbsp;Partly | Written as components of any entity, read as resources | |
 

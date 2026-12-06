@@ -120,9 +120,25 @@ Each field can be left out.
 
 ## Components
 
-The spawner knows the component names in this section and no others. Any other name is skipped with a message at debug log level. There is a `ComponentRegistry` type for registering more components, but the spawner does not use it.
+The spawner finds the type of a component by its name in a `ComponentRegistry` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). It has no list of names of its own.
 
-If the data of a known component cannot be read, the engine logs a warning and spawns the entity without that component.
+| Registry | Names |
+|---|---|
+| `ComponentRegistry::with_builtins()`, of `vibe-scene` | The rendering components of this section |
+| `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components `RigidBody` and `Collider` |
+| A game | Its own types, with `Game::register_component::<Health>("Health")` |
+
+The spawner uses the registry that is a resource of the world, and the built-in one when the world has none. A program that spawns scenes without `Game` and wants the physics components inserts `vibe_engine::component_registry()` as a resource.
+
+Each of these gives one warning that names the entity and the component, and the rest of the entity is spawned:
+
+| Problem | The component |
+|---|---|
+| No type is registered under the name | Is left out |
+| The type cannot read the data | Is left out |
+| The data has a field that the type does not have | Is spawned from its other fields, see [Fields that are not read](#fields-that-are-not-read) |
+
+`SceneSpawner::spawn` writes the warnings to the log. `SceneSpawner::spawn_reporting` returns them as `SpawnWarning` values.
 
 ### Camera
 
@@ -237,17 +253,40 @@ All fields are required. If one is missing, the entry is ignored without a messa
 
 ### Physics
 
-The scene builder writes `RigidBody` and `Collider` entries. The spawner drops them, so a scene cannot create physics bodies ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+With the registry of the engine, a scene gives an entity the components of `vibe-physics` ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)):
+
+```json
+"RigidBody": "Dynamic",
+"Collider": {
+  "shape": { "Box": { "half_extents": [0.5, 0.5, 0.5] } },
+  "friction": 0.9
+}
+```
+
+| Component | Data |
+|---|---|
+| `RigidBody` | `"Dynamic"`, `"Static"`, `"KinematicPositionBased"` or `"KinematicVelocityBased"` |
+| `Collider` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`. A field that is left out takes the default of `vibe_physics::Collider` |
+
+| Shape | Data |
+|---|---|
+| `Box` | `half_extents`: three numbers |
+| `Sphere` | `radius` |
+| `Capsule`, `Cylinder`, `Cone` | `half_height`, `radius`, along the Y axis |
+
+The scene builder writes the same shape with `rigid_body`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder`.
+
+The entity has the components; whether the body moves depends on the physics systems, which a game adds itself today ([Physics](../systems/physics.md), [REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
 
 ## Fields that are not read
 
-When a `Camera`, `Mesh`, `Material`, `DirectionalLight`, `PointLight`, `SpotLight` or `Skybox` has a field that its type does not have, the component is created from its other fields, and the spawner writes a warning to the log that names the entity, the component and the field:
+When a registered component has a field that its type does not have, the component is created from its other fields, and the spawner writes a warning to the log that names the entity, the component and the field:
 
 ```text
 Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
 ```
 
-This is usually a typing error, or a name from an older shape of the format. `AmbientLight`, `FogSettings` and components that the spawner does not know are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)).
+This is usually a typing error, or a name from an older shape of the format. The fields of `AmbientLight` and `FogSettings`, and of a component whose name is not registered, are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)).
 
 ## Scenes from the editor
 

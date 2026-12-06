@@ -1,0 +1,333 @@
+//! Tests of the components that a scene of a game can have: the physics components
+//! (REQ-SCENE-003) and a type that the game registers (REQ-SCENE-006).
+
+use bevy_ecs::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use vibe_engine::core::{Transform, World};
+use vibe_engine::physics::{Collider, ColliderShape, RigidBodyType};
+use vibe_engine::scene::{
+    ColliderShape as SceneColliderShape, ComponentData, EntityIdMap,
+    RigidBodyType as SceneRigidBodyType, SceneBuilderExt, SceneDocument, SceneSpawner,
+    SpawnProblem,
+};
+use vibe_engine::{component_registry, Game};
+
+/// A world that spawns scenes with the registry of the engine.
+fn world() -> World {
+    let mut world = World::new();
+    world.insert_resource(component_registry());
+    world
+}
+
+fn through_json(scene: &SceneDocument) -> SceneDocument {
+    let text = scene.to_json().expect("the scene is written");
+    SceneDocument::from_json(&text).expect("the scene is read")
+}
+
+// --- REQ-SCENE-003 ---
+
+/// A dynamic body with a box collider and a static body with a sphere collider.
+const TWO_BODIES: &str = r#"{
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Physics",
+    "entities": [
+        {
+            "id": "00000000-0000-0000-0000-000000000002",
+            "name": "Crate",
+            "components": {
+                "RigidBody": "Dynamic",
+                "Collider": {
+                    "shape": { "Box": { "half_extents": [0.5, 1.0, 1.5] } },
+                    "friction": 0.9
+                }
+            }
+        },
+        {
+            "id": "00000000-0000-0000-0000-000000000003",
+            "name": "Floor",
+            "components": {
+                "RigidBody": "Static",
+                "Collider": { "shape": { "Sphere": { "radius": 2.0 } }, "sensor": true }
+            }
+        }
+    ]
+}"#;
+
+#[test]
+fn req_scene_003_a_body_and_a_collider_of_a_scene_file_are_spawned() {
+    let scene = SceneDocument::from_json(TWO_BODIES).expect("the scene is read");
+    let mut world = world();
+
+    let (ids, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+    assert_eq!(warnings, []);
+    let entity = |index: usize| ids.get_entity(scene.entities[index].id).expect("spawned");
+    assert_eq!(
+        world.get::<RigidBodyType>(entity(0)),
+        Some(&RigidBodyType::Dynamic)
+    );
+    assert_eq!(
+        world.get::<RigidBodyType>(entity(1)),
+        Some(&RigidBodyType::Static)
+    );
+    let collider = world.get::<Collider>(entity(0)).expect("a collider");
+    let ColliderShape::Box { half_extents } = collider.shape else {
+        panic!("expected a box, got {:?}", collider.shape);
+    };
+    assert_eq!(half_extents.to_array(), [0.5, 1.0, 1.5]);
+    // What the file says, and the defaults of the physics crate for the rest.
+    let default = Collider::default();
+    assert_eq!(collider.friction, 0.9);
+    assert_eq!(
+        (collider.sensor, collider.restitution, collider.density),
+        (default.sensor, default.restitution, default.density)
+    );
+    let floor = world.get::<Collider>(entity(1)).expect("a collider");
+    assert!(floor.sensor);
+    assert!(matches!(floor.shape, ColliderShape::Sphere { radius } if radius == 2.0));
+}
+
+#[test]
+fn req_scene_003_every_body_type_of_the_builder_spawns_as_that_type() {
+    let cases = [
+        (SceneRigidBodyType::Dynamic, RigidBodyType::Dynamic),
+        (SceneRigidBodyType::Static, RigidBodyType::Static),
+        (
+            SceneRigidBodyType::KinematicPositionBased,
+            RigidBodyType::KinematicPositionBased,
+        ),
+        (
+            SceneRigidBodyType::KinematicVelocityBased,
+            RigidBodyType::KinematicVelocityBased,
+        ),
+    ];
+    let mut scene = SceneDocument::new("Bodies");
+    let built: Vec<_> = cases
+        .iter()
+        .map(|(body, _)| scene.spawn("Body").rigid_body(*body).build())
+        .collect();
+    let mut world = world();
+
+    let (ids, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &through_json(&scene)).expect("the scene spawns");
+
+    assert_eq!(warnings, []);
+    for (id, (_, expected)) in built.iter().zip(cases) {
+        let entity = ids.get_entity(*id).expect("spawned");
+        assert_eq!(world.get::<RigidBodyType>(entity), Some(&expected));
+    }
+}
+
+#[test]
+fn req_scene_003_every_collider_of_the_builder_spawns_without_loss() {
+    let mut scene = SceneDocument::new("Colliders");
+    let cube = scene.spawn("Box").collider_box(0.5, 1.0, 1.5).build();
+    let sphere = scene.spawn("Sphere").collider_sphere(0.25).build();
+    let capsule = scene.spawn("Capsule").collider_capsule(0.4, 0.9).build();
+    let cylinder = scene.spawn("Cylinder").collider_cylinder(0.3, 0.7).build();
+    let mut world = world();
+
+    let (ids, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &through_json(&scene)).expect("the scene spawns");
+
+    assert_eq!(warnings, []);
+    let shape = |id| {
+        let entity = ids.get_entity(id).expect("spawned");
+        world
+            .get::<Collider>(entity)
+            .expect("a collider")
+            .shape
+            .clone()
+    };
+    assert!(matches!(
+        shape(cube),
+        ColliderShape::Box { half_extents } if half_extents.to_array() == [0.5, 1.0, 1.5]
+    ));
+    assert!(matches!(shape(sphere), ColliderShape::Sphere { radius } if radius == 0.25));
+    assert!(matches!(
+        shape(capsule),
+        ColliderShape::Capsule { half_height, radius } if half_height == 0.9 && radius == 0.4
+    ));
+    assert!(matches!(
+        shape(cylinder),
+        ColliderShape::Cylinder { half_height, radius } if half_height == 0.7 && radius == 0.3
+    ));
+}
+
+#[test]
+fn req_scene_003_the_shape_of_the_builder_is_the_shape_of_the_physics_crate() {
+    let shapes = [
+        (
+            SceneColliderShape::Box {
+                half_x: 1.0,
+                half_y: 2.0,
+                half_z: 3.0,
+            },
+            ColliderShape::cuboid(1.0, 2.0, 3.0),
+        ),
+        (
+            SceneColliderShape::Sphere { radius: 0.5 },
+            ColliderShape::sphere(0.5),
+        ),
+        (
+            SceneColliderShape::Capsule {
+                radius: 0.5,
+                half_height: 1.0,
+            },
+            ColliderShape::capsule(1.0, 0.5),
+        ),
+        (
+            SceneColliderShape::Cylinder {
+                radius: 0.5,
+                half_height: 1.0,
+            },
+            ColliderShape::cylinder(1.0, 0.5),
+        ),
+    ];
+
+    for (scene_shape, physics_shape) in shapes {
+        let written = serde_json::to_value(&scene_shape).expect("the shape is written");
+        let expected = serde_json::to_value(&physics_shape).expect("the shape is written");
+        assert_eq!(written, expected);
+    }
+}
+
+#[test]
+fn req_scene_003_a_name_that_the_spawner_does_not_know_is_a_warning() {
+    let mut scene = SceneDocument::new("Test");
+    let id = scene
+        .spawn("Door")
+        .rigid_body(SceneRigidBodyType::Static)
+        .build();
+    scene
+        .get_entity_mut(id)
+        .expect("the entity was built")
+        .components
+        .insert(
+            "Hinge".to_string(),
+            ComponentData::from(json!({ "angle": 90 })),
+        );
+    let mut world = world();
+
+    let (_, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(
+        (warnings[0].entity.as_str(), warnings[0].component.as_str()),
+        ("Door", "Hinge")
+    );
+    assert_eq!(warnings[0].problem, SpawnProblem::UnknownComponent);
+}
+
+#[test]
+fn req_scene_003_without_the_registry_of_the_engine_the_physics_names_are_unknown() {
+    let mut scene = SceneDocument::new("Test");
+    scene
+        .spawn("Crate")
+        .rigid_body(SceneRigidBodyType::Dynamic)
+        .collider_sphere(0.5)
+        .build();
+    // A world without the registry: the scene crate alone has no physics type.
+    let mut world = World::new();
+
+    let (_, warnings) =
+        SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+
+    let mut unknown: Vec<&str> = warnings.iter().map(|w| w.component.as_str()).collect();
+    unknown.sort_unstable();
+    assert_eq!(unknown, ["Collider", "RigidBody"]);
+    assert!(warnings
+        .iter()
+        .all(|w| w.problem == SpawnProblem::UnknownComponent));
+}
+
+#[test]
+fn req_scene_003_a_body_of_the_initial_scene_of_a_game_has_the_physics_components() {
+    let mut scene = SceneDocument::new("Fall");
+    let id = scene
+        .spawn("Ball")
+        .position(0.0, 10.0, 0.0)
+        .rigid_body(SceneRigidBodyType::Dynamic)
+        .collider_sphere(0.5)
+        .build();
+    let mut app = Game::new().scene_document(through_json(&scene)).into_app();
+
+    app.update();
+
+    let ids = app
+        .world()
+        .get_resource::<EntityIdMap>()
+        .expect("the id map");
+    let ball = ids.get_entity(id).expect("spawned");
+    assert_eq!(
+        app.world().get::<RigidBodyType>(ball),
+        Some(&RigidBodyType::Dynamic)
+    );
+    assert!(app.world().get::<Collider>(ball).is_some());
+    assert_eq!(
+        app.world().get::<Transform>(ball).map(|t| t.position.y),
+        Some(10.0)
+    );
+}
+
+// --- REQ-SCENE-006 ---
+
+#[derive(Component, Debug, PartialEq, Serialize, Deserialize)]
+struct Health {
+    current: u32,
+    max: u32,
+}
+
+const HERO: &str = r#"{
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Level",
+    "entities": [
+        {
+            "id": "00000000-0000-0000-0000-000000000002",
+            "name": "Hero",
+            "components": { "Health": { "current": 80, "max": 100 } }
+        }
+    ]
+}"#;
+
+fn health_of_the_hero(game: Game) -> Option<Health> {
+    let mut app = game.into_app();
+    app.update();
+    let mut query = app.world_mut().query::<&Health>();
+    query.iter(app.world()).next().map(|health| Health {
+        current: health.current,
+        max: health.max,
+    })
+}
+
+#[test]
+fn req_scene_006_a_type_that_the_game_registers_is_on_the_entity_of_the_initial_scene() {
+    let game = Game::new()
+        .register_component::<Health>("Health")
+        .scene_embedded(HERO);
+
+    assert_eq!(
+        health_of_the_hero(game),
+        Some(Health {
+            current: 80,
+            max: 100
+        })
+    );
+}
+
+#[test]
+fn req_scene_006_the_order_of_registering_and_naming_the_scene_does_not_matter() {
+    let game = Game::new()
+        .scene_embedded(HERO)
+        .register_component::<Health>("Health");
+
+    assert!(health_of_the_hero(game).is_some());
+}
+
+#[test]
+fn req_scene_006_a_type_that_is_not_registered_is_not_on_the_entity() {
+    assert_eq!(health_of_the_hero(Game::new().scene_embedded(HERO)), None);
+}

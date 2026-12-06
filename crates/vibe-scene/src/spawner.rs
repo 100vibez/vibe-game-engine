@@ -1,10 +1,10 @@
 //! Scene spawning into ECS world.
 
-use crate::fields::{unknown_fields, SpawnWarning};
 use crate::validate::{spawned_entities, validate};
-use crate::{ComponentData, EntityData, SceneDocument, SceneError, Tags};
+use crate::{
+    ComponentRegistry, EntityData, SceneDocument, SceneError, SpawnProblem, SpawnWarning, Tags,
+};
 use bevy_ecs::prelude::*;
-use serde::Deserialize;
 use std::collections::HashMap;
 use uuid::Uuid;
 use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
@@ -83,6 +83,12 @@ impl EntityIdMap {
 }
 
 /// Handles spawning scenes into an ECS world.
+///
+/// The components of an entity are resolved by name through a [`ComponentRegistry`]: the
+/// spawner has no list of component names of its own. [`SceneSpawner::spawn`],
+/// [`SceneSpawner::spawn_reporting`] and [`SceneSpawner::update_entity`] use the registry
+/// that is a resource of the world, and the built-in one
+/// ([`ComponentRegistry::with_builtins`]) when the world has none.
 pub struct SceneSpawner;
 
 impl SceneSpawner {
@@ -93,7 +99,7 @@ impl SceneSpawner {
     /// spawned. An entity that is not enabled is left out, with all its descendants.
     ///
     /// Returns an `EntityIdMap` that maps the persistent UUIDs to runtime Entity handles.
-    /// Each field that a component does not have is written to the log as a warning; use
+    /// What the spawner could not use is written to the log as a warning; use
     /// [`SceneSpawner::spawn_reporting`] to get these warnings as values.
     pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<EntityIdMap, SceneError> {
         let (id_map, warnings) = Self::spawn_reporting(world, scene)?;
@@ -104,13 +110,26 @@ impl SceneSpawner {
     }
 
     /// Spawns all entities from a scene document into the world, as [`SceneSpawner::spawn`]
-    /// does, and returns what was found wrong in the data of the components.
+    /// does, and returns what the spawner could not use.
     ///
-    /// A field that a known component does not have gives a [`SpawnWarning`]. The component
-    /// is still spawned from its other fields. Nothing is written to the log for these.
+    /// Each of these gives one [`SpawnWarning`], and the rest of the entity is spawned: a
+    /// component name that is not registered, data that the component type cannot read,
+    /// and a field that the component type does not have. Nothing is written to the log.
     pub fn spawn_reporting(
         world: &mut World,
         scene: &SceneDocument,
+    ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
+        with_registry(world, |world, registry| {
+            Self::spawn_with(world, scene, registry)
+        })
+    }
+
+    /// Spawns all entities from a scene document, as [`SceneSpawner::spawn_reporting`]
+    /// does, with the components of the given registry.
+    pub fn spawn_with(
+        world: &mut World,
+        scene: &SceneDocument,
+        registry: &ComponentRegistry,
     ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
         validate(scene)?;
         let spawned = spawned_entities(scene);
@@ -119,8 +138,17 @@ impl SceneSpawner {
 
         // First pass: spawn the entities without hierarchy
         for entity_data in &spawned {
-            let entity = Self::spawn_entity_data(world, entity_data, &mut warnings);
-            id_map.insert(entity_data.id, entity);
+            let mut entity = world.spawn((
+                EntityId::from_uuid(entity_data.id),
+                Name::new(&entity_data.name),
+                entity_data.transform,
+                GlobalTransform::default(),
+                ParentId::new(entity_data.parent),
+                ChildrenIds::default(),
+                Tags::new(&entity_data.tags),
+            ));
+            spawn_components(&mut entity, entity_data, registry, &mut warnings);
+            id_map.insert(entity_data.id, entity.id());
         }
 
         // Second pass: set up parent-child relationships, in the order of the document
@@ -164,60 +192,6 @@ impl SceneSpawner {
         Ok(())
     }
 
-    /// Spawns a single entity from entity data.
-    fn spawn_entity_data(
-        world: &mut World,
-        entity_data: &EntityData,
-        warnings: &mut Vec<SpawnWarning>,
-    ) -> Entity {
-        let mut entity_commands = world.spawn((
-            EntityId::from_uuid(entity_data.id),
-            Name::new(&entity_data.name),
-            entity_data.transform,
-            GlobalTransform::default(),
-            ParentId::new(entity_data.parent),
-            ChildrenIds::default(),
-            Tags::new(&entity_data.tags),
-        ));
-
-        // Spawn built-in components based on component data
-        Self::spawn_components(&mut entity_commands, entity_data, warnings);
-
-        entity_commands.id()
-    }
-
-    /// Spawns the components of `entity_data` that the spawner knows onto an entity.
-    fn spawn_components(
-        entity: &mut EntityWorldMut,
-        entity_data: &EntityData,
-        warnings: &mut Vec<SpawnWarning>,
-    ) {
-        use vibe_renderer::{
-            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
-        };
-
-        for (name, data) in &entity_data.components {
-            let mut found = ComponentSpawn {
-                entity_data,
-                name,
-                data,
-                warnings,
-            };
-            match name.as_str() {
-                "Camera" => found.insert::<Camera>(entity),
-                "Material" => found.insert::<Material>(entity),
-                "Mesh" => found.insert::<Mesh>(entity),
-                "DirectionalLight" => found.insert::<DirectionalLight>(entity),
-                "PointLight" => found.insert::<PointLight>(entity),
-                "SpotLight" => found.insert::<SpotLight>(entity),
-                "Skybox" => found.insert::<Skybox>(entity),
-                // Resources, not components: the game loader reads them from the scene.
-                "AmbientLight" | "FogSettings" => {}
-                _ => log::debug!("Unknown component type: {name}"),
-            }
-        }
-    }
-
     /// Despawns all entities that were spawned from a scene.
     pub fn despawn(world: &mut World, id_map: &EntityIdMap) {
         for entity in id_map.id_to_entity.values() {
@@ -230,61 +204,71 @@ impl SceneSpawner {
     /// Updates an existing entity from entity data.
     ///
     /// This is useful for editor operations where you want to update
-    /// an entity without despawning and respawning it.
+    /// an entity without despawning and respawning it. The components are resolved through
+    /// the registry, as in [`SceneSpawner::spawn`], and what could not be used is written to
+    /// the log as a warning.
     pub fn update_entity(
         world: &mut World,
         entity: Entity,
         entity_data: &EntityData,
     ) -> Result<(), SceneError> {
-        let mut entity_mut = world.entity_mut(entity);
-
-        // Update basic components
-        entity_mut.insert((
-            Name::new(&entity_data.name),
-            entity_data.transform,
-            ParentId::new(entity_data.parent),
-            Tags::new(&entity_data.tags),
-        ));
-
-        // Update other components
-        let mut warnings = Vec::new();
-        Self::spawn_components(&mut entity_mut, entity_data, &mut warnings);
+        let warnings = with_registry(world, |world, registry| {
+            let mut entity_mut = world.entity_mut(entity);
+            entity_mut.insert((
+                Name::new(&entity_data.name),
+                entity_data.transform,
+                ParentId::new(entity_data.parent),
+                Tags::new(&entity_data.tags),
+            ));
+            let mut warnings = Vec::new();
+            spawn_components(&mut entity_mut, entity_data, registry, &mut warnings);
+            warnings
+        });
         for warning in &warnings {
             log::warn!("{warning}");
         }
-
         Ok(())
     }
 }
 
-/// One component of an entity in a scene, on its way into the world.
-struct ComponentSpawn<'a> {
-    entity_data: &'a EntityData,
-    name: &'a str,
-    data: &'a ComponentData,
-    warnings: &'a mut Vec<SpawnWarning>,
+/// Runs `work` with the registry of the world, or with the built-in one when the world has
+/// none.
+fn with_registry<R>(
+    world: &mut World,
+    work: impl FnOnce(&mut World, &ComponentRegistry) -> R,
+) -> R {
+    if world.contains_resource::<ComponentRegistry>() {
+        world.resource_scope(|world, registry: Mut<ComponentRegistry>| work(world, &registry))
+    } else {
+        work(world, &ComponentRegistry::with_builtins())
+    }
 }
 
-impl ComponentSpawn<'_> {
-    /// Reads the data as a `T` and inserts it. Data of the wrong type is written to the log
-    /// and the component is left out. A field that `T` does not have becomes a warning.
-    fn insert<T: Component + for<'de> Deserialize<'de>>(&mut self, entity: &mut EntityWorldMut) {
-        match self.data.to_value::<T>() {
-            Ok(component) => {
-                entity.insert(component);
-            }
-            Err(e) => {
-                log::warn!("Failed to deserialize {} component: {e:?}", self.name);
-                return;
-            }
+/// Puts the components of a scene entity onto an entity of the world, by their names in the
+/// registry, and adds a warning for each thing that could not be used.
+fn spawn_components(
+    entity: &mut EntityWorldMut,
+    entity_data: &EntityData,
+    registry: &ComponentRegistry,
+    warnings: &mut Vec<SpawnWarning>,
+) {
+    let warning = |component: &str, problem| SpawnWarning {
+        entity_id: entity_data.id,
+        entity: entity_data.name.clone(),
+        component: component.to_string(),
+        problem,
+    };
+    for (name, data) in &entity_data.components {
+        if registry.is_setting(name) {
+            continue;
         }
-        for field in unknown_fields::<T>(self.data) {
-            self.warnings.push(SpawnWarning {
-                entity_id: self.entity_data.id,
-                entity: self.entity_data.name.clone(),
-                component: self.name.to_string(),
-                field,
-            });
+        match registry.spawn_reporting(name, entity, data.as_json()) {
+            Ok(fields) => warnings.extend(
+                fields
+                    .into_iter()
+                    .map(|field| warning(name, SpawnProblem::UnknownField(field))),
+            ),
+            Err(problem) => warnings.push(warning(name, problem)),
         }
     }
 }
@@ -292,6 +276,7 @@ impl ComponentSpawn<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ComponentData;
 
     #[test]
     fn test_entity_id_map() {
@@ -376,12 +361,12 @@ mod tests {
         assert_eq!(warnings.len(), 1);
         let warning = &warnings[0];
         assert_eq!(
-            (
-                warning.entity.as_str(),
-                warning.component.as_str(),
-                warning.field.as_str()
-            ),
-            ("Crate", "Material", "color")
+            (warning.entity.as_str(), warning.component.as_str()),
+            ("Crate", "Material")
+        );
+        assert_eq!(
+            warning.problem,
+            SpawnProblem::UnknownField("color".to_string())
         );
         assert_eq!(warning.entity_id, scene.entities[0].id);
         let text = warning.to_string();
@@ -403,7 +388,10 @@ mod tests {
 
         assert_eq!(warnings.len(), 1);
         assert_eq!(warnings[0].component, "Mesh");
-        assert_eq!(warnings[0].field, "path");
+        assert_eq!(
+            warnings[0].problem,
+            SpawnProblem::UnknownField("path".to_string())
+        );
         let entity = ids.get_entity(scene.entities[0].id).expect("spawned");
         let mesh = world.get::<Mesh>(entity).expect("a Mesh");
         assert!(matches!(
@@ -437,6 +425,8 @@ mod tests {
         let (_, warnings) =
             SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
 
-        assert_eq!(warnings, []);
+        // The name is reported (REQ-SCENE-006); its fields are not looked at.
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].problem, SpawnProblem::UnknownComponent);
     }
 }
