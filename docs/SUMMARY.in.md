@@ -32,6 +32,7 @@
 - [Scene Format](architecture/scene-format.md)
 - [Scene-Driven Games](architecture/scene-driven-games.md)
 - [Scene Features](architecture/scene-features.md)
+- [ECS Features](architecture/ecs-features.md)
 
 ---
 
