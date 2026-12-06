@@ -20,6 +20,7 @@ mod models;
 mod pipeline;
 mod post_processing;
 mod reference;
+mod settings;
 mod shadows;
 mod temporal;
 mod textures;

@@ -28,6 +28,7 @@ Studies give more than one good answer for the same job: two encoders for textur
 7. A feature that needs something that no earlier feature made is reported when the frame is put together, with the name of the feature and of what is missing. Nothing is drawn wrongly in silence.
 8. Every public setting of the renderer has an effect that a test shows. There is one model of settings.
 9. The shader of a surface contains the code of the chosen versions only.
+10. Every value that the code of a feature reads as a setting can be reached from the configuration, and a change of it takes effect while the game runs. Sizes that shape buffers and shaders of a technique are settings of that technique, and follow with its slot.
 
 ## Verification
 
@@ -37,8 +38,9 @@ Studies give more than one good answer for the same job: two encoders for textur
 | 2, 4, 6 | Picture tests in `crates/vibe-engine/tests/render_features/` |
 | 5, 7 | Unit tests on the frame that is put together, without a GPU |
 | 9 | A unit test on the text of the shader |
+| 8 and 10, for shadows, contact shadows, ambient occlusion, reflections, bloom and FXAA | `every_setting_of_*_changes_the_picture` and `a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start` in `crates/vibe-engine/tests/render_features/settings.rs` |
 
-No test exists yet.
+Tests exist for criteria 8 and 10 only, and for the features named there.
 
 ## Notes
 

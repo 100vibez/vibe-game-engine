@@ -78,7 +78,7 @@ fn ssr_reflects_objects_at_every_quality() {
             ssr: true,
             ..Default::default()
         });
-        on.quality.ssr = tier;
+        on.ssr = tier.ssr_settings();
         let with = require_gpu!(scene.shoot(&format!("ssr_{tier:?}"), &on, 1));
         let color = with.color(REFLECTION);
         let cube = with.color(Vec3::new(0.0, 1.5, -1.0));
@@ -103,7 +103,7 @@ fn reflections_reach_the_edge_of_a_mirror_with_one_ray_for_four_pixels() {
             taa: true,
             ..Default::default()
         });
-        config.quality.ssr = tier;
+        config.ssr = tier.ssr_settings();
         scene.shoot(&format!("ssr_edges_{tier:?}"), &config, 32)
     };
     let coarse = require_gpu!(shoot(QualityTier::Medium));

@@ -101,7 +101,7 @@ pub use pipeline_builder::{
 };
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, FeatureToggles,
-    OutputSettings, PipelineTemplate, QualitySettings, QualityTier, RenderPipelineConfig,
+    OutputSettings, PipelineTemplate, QualityTier, RenderPipelineConfig, ShadowSettings,
     TemporalSettings, Tonemapping,
 };
 pub use texture_utils::{

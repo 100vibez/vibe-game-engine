@@ -67,15 +67,34 @@ Every effect is off by default. Turn on what the game needs in `config.features`
 
 `gpu_culling` exists but has no effect yet.
 
-Some effects have a quality tier (`Low`, `Medium`, `High` or `Ultra`) in `config.quality`:
+Each feature has its settings in the configuration. A change takes effect while the game runs.
 
-| Field | Default | Changes |
+| Field | Settings of | Examples |
 |---|---|---|
-| `shadows` | `High` | Shadow map size, number of cascades, distance and softness |
-| `ssao` | `Medium` | Number of samples and radius |
-| `ssr` | `Medium` | Number of steps, resolution, and how rough a reflective surface can be |
+| `shadows.cascades` | The shadow maps of the sun | `cascade_count`, `shadow_distance`, `cascade_resolution`, `depth_bias`, `pcf_kernel_size` |
+| `shadows.lamp_resolution` | The shadow maps of point and spot lights | |
+| `shadows.contact` | Contact shadows | `max_distance`, `thickness`, `steps`, `intensity` |
+| `ssao` | Ambient occlusion | `radius`, `thickness`, `intensity`, `slices`, `steps`, `half_resolution` |
+| `ssr` | Reflections on the screen | `max_distance`, `max_steps`, `roughness_threshold`, `half_resolution`, `intensity` |
+| `bloom` | Bloom | `threshold`, `intensity`, `knee`, `mip_levels` |
+| `fxaa` | Fast anti-aliasing | `quality`, `edge_threshold`, `subpixel_quality` |
 
-`quality.post_process` exists but has no effect yet.
+A quality tier (`Low`, `Medium`, `High` or `Ultra`) gives a ready set of values:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::{QualityTier, ShadowSettings};
+
+let mut config = RenderPipelineConfig::default();
+config.shadows = ShadowSettings::of(QualityTier::Ultra);    // default: High
+config.ssao = QualityTier::High.ssao_settings();            // default: Medium
+config.ssr = QualityTier::High.ssr_settings();              // default: Medium
+config.bloom.intensity = 0.1;                               // one value on top
+```
+
+Whether a feature is on is decided by `config.features` alone. The fields `enabled` inside these settings, and `jitter_enabled` and `debug_mode` of `ssr`, are set by the renderer.
+
+Temporal anti-aliasing and indirect light have no settings yet.
 
 `config.output` controls the final image:
 

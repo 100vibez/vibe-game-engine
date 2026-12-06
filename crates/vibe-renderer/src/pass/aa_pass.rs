@@ -61,6 +61,7 @@ impl AAPass {
     /// * `height` - Render target height
     /// * `surface_format` - The surface/swapchain texture format
     /// * `mode` - Initial anti-aliasing mode
+    /// * `fxaa_settings` - Settings of FXAA
     #[must_use]
     pub fn new(
         device: &Device,
@@ -68,9 +69,9 @@ impl AAPass {
         height: u32,
         surface_format: TextureFormat,
         mode: AntiAliasingMode,
+        fxaa_settings: FxaaSettings,
     ) -> Self {
         let aa_mode = AAMode::from(mode);
-        let fxaa_settings = FxaaSettings::default();
 
         let fxaa_pipeline = FxaaPipeline::new(device, surface_format, fxaa_settings);
         let mut blit_pipeline = BlitPipeline::new(device, surface_format);

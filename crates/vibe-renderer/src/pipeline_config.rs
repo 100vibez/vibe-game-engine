@@ -6,7 +6,10 @@
 
 use thiserror::Error;
 
+use crate::bloom::BloomSettings;
+use crate::contact_shadows::ContactShadowSettings;
 use crate::csm::CsmConfig;
+use crate::fxaa::FxaaSettings;
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
@@ -150,23 +153,33 @@ impl Default for QualityTier {
     }
 }
 
-/// Per-feature quality settings.
-#[derive(Debug, Clone, PartialEq)]
-pub struct QualitySettings {
-    pub shadows: QualityTier,
-    pub ssao: QualityTier,
-    pub ssr: QualityTier,
-    pub post_process: QualityTier,
+/// The settings of all shadows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShadowSettings {
+    /// The cascades of the sun.
+    pub cascades: CsmConfig,
+    /// Size of each shadow map of a point or spot light.
+    pub lamp_resolution: u32,
+    /// Short shadows on the screen, where objects touch. `enabled` is set by
+    /// `features.contact_shadows`.
+    pub contact: ContactShadowSettings,
 }
 
-impl Default for QualitySettings {
-    fn default() -> Self {
+impl ShadowSettings {
+    /// The settings of a quality tier.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
         Self {
-            shadows: QualityTier::High,
-            ssao: QualityTier::Medium,
-            ssr: QualityTier::Medium,
-            post_process: QualityTier::High,
+            cascades: tier.csm_config(),
+            lamp_resolution: tier.local_shadow_resolution(),
+            contact: ContactShadowSettings::default(),
         }
+    }
+}
+
+impl Default for ShadowSettings {
+    fn default() -> Self {
+        Self::of(QualityTier::High)
     }
 }
 
@@ -245,8 +258,21 @@ impl Default for TemporalSettings {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderPipelineConfig {
     pub template: PipelineTemplate,
+    /// Which features are on. A feature that is off costs nothing, whatever its settings say.
     pub features: FeatureToggles,
-    pub quality: QualitySettings,
+    /// Settings of the shadows. A quality tier gives a ready set: `ShadowSettings::of`.
+    pub shadows: ShadowSettings,
+    /// Settings of ambient occlusion. `QualityTier::ssao_settings` gives a ready set.
+    /// `enabled` is set by `features.ssao`.
+    pub ssao: SsaoSettings,
+    /// Settings of reflections on the screen. `QualityTier::ssr_settings` gives a ready set.
+    /// `enabled` is set by `features.ssr`, `jitter_enabled` by `features.taa` and
+    /// `debug_mode` by `debug.ssr_debug_mode`.
+    pub ssr: SsrSettings,
+    /// Settings of bloom.
+    pub bloom: BloomSettings,
+    /// Settings of the fast smoothing of edges (FXAA).
+    pub fxaa: FxaaSettings,
     pub output: OutputSettings,
     pub temporal: TemporalSettings,
     pub debug: DebugSettings,
@@ -257,7 +283,11 @@ impl Default for RenderPipelineConfig {
         Self {
             template: PipelineTemplate::default(),
             features: FeatureToggles::default(),
-            quality: QualitySettings::default(),
+            shadows: ShadowSettings::default(),
+            ssao: QualityTier::Medium.ssao_settings(),
+            ssr: QualityTier::Medium.ssr_settings(),
+            bloom: BloomSettings::default(),
+            fxaa: FxaaSettings::default(),
             output: OutputSettings::default(),
             temporal: TemporalSettings::default(),
             debug: DebugSettings::default(),
@@ -301,7 +331,7 @@ impl RenderPipelineConfig {
     /// Returns the settings of reflections on the screen that follow from this configuration.
     #[must_use]
     pub fn ssr_settings(&self) -> SsrSettings {
-        let mut settings = self.quality.ssr.ssr_settings();
+        let mut settings = self.ssr;
         settings.enabled = self.features.ssr;
         settings.debug_mode = self.debug.ssr_debug_mode;
         settings.jitter_enabled = self.features.taa;

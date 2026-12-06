@@ -20,7 +20,7 @@
 //!
 //! let mut config = RenderPipelineConfig::default();
 //! config.features.shadows = true;
-//! config.quality.shadows = vibe_engine::renderer::QualityTier::High;
+//! config.shadows = vibe_engine::renderer::ShadowSettings::of(vibe_engine::renderer::QualityTier::High);
 //! ```
 
 use std::f32::consts::PI;
