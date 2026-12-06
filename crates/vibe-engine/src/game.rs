@@ -34,7 +34,7 @@ use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::{RenderPipelineConfigResource, TextureSettings};
-use crate::scene::{EntityData, SceneDocument, SceneError, SceneSpawner};
+use crate::scene::{ComponentRegistry, EntityData, SceneDocument, SceneError, SceneSpawner};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
 use vibe_renderer::RenderPipelineConfig;
@@ -66,6 +66,7 @@ pub struct Game {
     height: u32,
     initial_scene: Option<SceneSource>,
     pipeline_config: Option<RenderPipelineConfig>,
+    components: ComponentRegistry,
 }
 
 impl Default for Game {
@@ -85,6 +86,7 @@ impl Game {
             height: 720,
             initial_scene: None,
             pipeline_config: None,
+            components: crate::component_registry(),
         }
     }
 
@@ -136,6 +138,34 @@ impl Game {
         self
     }
 
+    /// Registers a component type of the game under a name, so that a scene can have it.
+    ///
+    /// An entity of a scene with `"Health": { "current": 80, "max": 100 }` is then spawned
+    /// with the component. The built-in components and the physics components are
+    /// registered already, see [`component_registry`](crate::component_registry).
+    ///
+    /// ```
+    /// use bevy_ecs::prelude::*;
+    /// use serde::{Deserialize, Serialize};
+    /// use vibe_engine::Game;
+    ///
+    /// #[derive(Component, Serialize, Deserialize)]
+    /// struct Health {
+    ///     current: u32,
+    ///     max: u32,
+    /// }
+    ///
+    /// let game = Game::new().register_component::<Health>("Health");
+    /// ```
+    #[must_use]
+    pub fn register_component<T>(mut self, name: &str) -> Self
+    where
+        T: Component + serde::Serialize + serde::de::DeserializeOwned,
+    {
+        self.components.register::<T>(name);
+        self
+    }
+
     /// Adds a custom resource to the game.
     pub fn resource<R: Resource>(mut self, resource: R) -> Self {
         self.app.insert_resource(resource);
@@ -182,6 +212,9 @@ impl Game {
         let config = self.pipeline_config.take().unwrap_or_default();
         self.app
             .insert_resource(RenderPipelineConfigResource(config));
+
+        // The components that a scene of this game can have
+        self.app.insert_resource(self.components);
 
         // The initial scene is loaded before every startup system and every system of a frame
         if let Some(scene_source) = self.initial_scene {

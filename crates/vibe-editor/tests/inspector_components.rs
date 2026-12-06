@@ -80,7 +80,10 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     let mut world = vibe_core::World::new();
     let (ids, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
 
-    assert!(warnings.is_empty(), "{warnings:?}");
+    // "Health" is a component of a game, which is not registered here (REQ-SCENE-006). No
+    // component that the editor adds gives a warning.
+    let reported: Vec<&str> = warnings.iter().map(|w| w.component.as_str()).collect();
+    assert_eq!(reported, ["Health"], "{warnings:?}");
     let lamp = ids.get_entity(id).expect("Lamp is in the world");
     assert!(world.get::<Camera>(lamp).is_some());
     assert!(world.get::<DirectionalLight>(lamp).is_some());

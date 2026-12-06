@@ -1,0 +1,22 @@
+//! The component types that a scene of a game can have.
+
+use vibe_physics::{Collider, RigidBodyType};
+use vibe_scene::ComponentRegistry;
+
+/// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
+/// of the scene crate and the physics components.
+///
+/// | Name in a scene | Type |
+/// |---|---|
+/// | `RigidBody` | [`RigidBodyType`] |
+/// | `Collider` | [`Collider`]; a field that is left out takes its default |
+///
+/// A program that spawns scenes without `Game` inserts this registry into its world as a
+/// resource, or the spawner knows only the built-in components.
+#[must_use]
+pub fn component_registry() -> ComponentRegistry {
+    let mut registry = ComponentRegistry::with_builtins();
+    registry.register::<RigidBodyType>("RigidBody");
+    registry.register_with_defaults::<Collider>("Collider");
+    registry
+}

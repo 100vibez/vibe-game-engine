@@ -21,7 +21,10 @@
 use bevy_ecs::prelude::*;
 use serde::{de::DeserializeOwned, Serialize};
 use std::any::TypeId;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+use crate::fields::unknown_fields;
+use crate::SpawnProblem;
 
 /// Type-erased function that spawns a component onto an entity.
 pub type ComponentSpawner =
@@ -39,6 +42,8 @@ struct ComponentInfo {
     serializer: Option<ComponentSerializer>,
     /// The Rust type ID for this component.
     type_id: TypeId,
+    /// Finds the names in the data that are not fields of the type, when the type is known.
+    unknown_fields: Option<fn(&serde_json::Value) -> Vec<String>>,
 }
 
 /// Registry for serializable components.
@@ -51,6 +56,8 @@ pub struct ComponentRegistry {
     components: HashMap<String, ComponentInfo>,
     /// Reverse lookup from `TypeId` to name.
     type_names: HashMap<TypeId, String>,
+    /// Names that are settings of the whole scene, not components.
+    settings: HashSet<String>,
 }
 
 impl ComponentRegistry {
@@ -68,17 +75,27 @@ impl ComponentRegistry {
         registry
     }
 
-    /// Registers all built-in Vibe components.
+    /// Registers all built-in Vibe components: the rendering components that a scene can
+    /// have, and the names of the settings of a scene.
+    ///
+    /// The physics components are registered by `vibe-engine`, so that this crate does not
+    /// depend on the physics crate.
     pub fn register_builtins(&mut self) {
-        use vibe_renderer::{Camera, Material, Mesh};
+        use vibe_renderer::{
+            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
+        };
 
-        // Rendering components
         self.register::<Camera>("Camera");
+        self.register::<DirectionalLight>("DirectionalLight");
         self.register::<Material>("Material");
         self.register::<Mesh>("Mesh");
+        self.register::<PointLight>("PointLight");
+        self.register::<Skybox>("Skybox");
+        self.register::<SpotLight>("SpotLight");
 
-        // Note: Physics components are registered separately if vibe-physics is available
-        // This avoids a hard dependency on vibe-physics from vibe-scene
+        // Resources of the world, which the loader of a game reads from the scene.
+        self.register_setting("AmbientLight");
+        self.register_setting("FogSettings");
     }
 
     /// Registers a component type for serialization.
@@ -127,10 +144,44 @@ impl ComponentRegistry {
             spawner,
             serializer: Some(serializer),
             type_id,
+            unknown_fields: Some(unknown_fields::<T>),
         };
 
         self.components.insert(name_string.clone(), info);
         self.type_names.insert(type_id, name_string);
+    }
+
+    /// Registers a component type whose data in a scene may leave fields out: a field that
+    /// is not written takes its value from `T::default()`.
+    ///
+    /// Use it for a type whose `Deserialize` asks for every field. The data has to be an
+    /// object.
+    pub fn register_with_defaults<T>(&mut self, name: &str)
+    where
+        T: Component + Default + Serialize + DeserializeOwned + 'static,
+    {
+        self.register::<T>(name);
+        let spawner: ComponentSpawner = Box::new(|entity, value| {
+            let component: T =
+                serde_json::from_value(with_defaults::<T>(value)?).map_err(|e| e.to_string())?;
+            entity.insert(component);
+            Ok(())
+        });
+        if let Some(info) = self.components.get_mut(name) {
+            info.spawner = spawner;
+        }
+    }
+
+    /// Registers a name that a scene entity may carry and that is not a component: data of
+    /// the whole scene, which the loader reads. The spawner leaves it out without a warning.
+    pub fn register_setting(&mut self, name: &str) {
+        self.settings.insert(name.to_string());
+    }
+
+    /// Whether the name is a setting of the scene, see [`Self::register_setting`].
+    #[must_use]
+    pub fn is_setting(&self, name: &str) -> bool {
+        self.settings.contains(name)
     }
 
     /// Registers a component with only a spawner (no serializer).
@@ -152,6 +203,7 @@ impl ComponentRegistry {
             spawner: Box::new(spawner_fn),
             serializer: None,
             type_id,
+            unknown_fields: None,
         };
 
         self.components.insert(name_string.clone(), info);
@@ -180,6 +232,27 @@ impl ComponentRegistry {
             .get(name)
             .ok_or_else(|| format!("Unknown component type: {name}"))?;
         (info.spawner)(entity, value)
+    }
+
+    /// Spawns a component onto an entity by name, as [`Self::spawn`] does, and says what it
+    /// did not use.
+    ///
+    /// `Ok` has the fields of the data that the component type does not have; the component
+    /// is on the entity. `Err` says why the component was left out.
+    pub fn spawn_reporting(
+        &self,
+        name: &str,
+        entity: &mut EntityWorldMut,
+        value: &serde_json::Value,
+    ) -> Result<Vec<String>, SpawnProblem> {
+        let info = self
+            .components
+            .get(name)
+            .ok_or(SpawnProblem::UnknownComponent)?;
+        (info.spawner)(entity, value).map_err(SpawnProblem::InvalidData)?;
+        Ok(info
+            .unknown_fields
+            .map_or_else(Vec::new, |find| find(value)))
     }
 
     /// Checks if a component type is registered.
@@ -218,6 +291,25 @@ impl ComponentRegistry {
     pub fn is_empty(&self) -> bool {
         self.components.is_empty()
     }
+}
+
+/// The data of a component, with the fields that it leaves out taken from `T::default()`.
+fn with_defaults<T: Default + Serialize>(
+    value: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let given = value
+        .as_object()
+        .ok_or_else(|| "the data is not an object".to_string())?;
+    let mut all = serde_json::to_value(T::default()).map_err(|e| e.to_string())?;
+    let fields = all
+        .as_object_mut()
+        .ok_or_else(|| "the component type is not written as an object".to_string())?;
+    fields.extend(
+        given
+            .iter()
+            .map(|(name, field)| (name.clone(), field.clone())),
+    );
+    Ok(all)
 }
 
 impl std::fmt::Debug for ComponentRegistry {
