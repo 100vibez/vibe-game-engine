@@ -55,6 +55,9 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 mod game;
 pub use game::{Game, InitialScene, InitialSceneError, SceneSource};
 
+mod scene_components;
+pub use scene_components::component_registry;
+
 // Re-export all engine modules
 pub use vibe_assets as assets;
 pub use vibe_audio as audio;

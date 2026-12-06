@@ -22,7 +22,7 @@ pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
 pub use entity::{ComponentData, Components, EntityData};
 pub use error::SceneError;
-pub use fields::SpawnWarning;
+pub use fields::{SpawnProblem, SpawnWarning};
 pub use registry::ComponentRegistry;
 pub use spawner::{EntityIdMap, SceneSpawner};
 pub use tags::Tags;

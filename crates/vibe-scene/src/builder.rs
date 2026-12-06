@@ -26,43 +26,16 @@
 use crate::{ComponentData, EntityData, SceneDocument};
 use glam::{Mat3, Quat, Vec3, Vec4};
 use serde::Serialize;
+use serde_json::json;
 use uuid::Uuid;
 use vibe_renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
 // Note: Color type is defined in vibe-engine::math
 // The builder accepts impl Into<[f32; 4]> to work with any color type
 
-/// Rigid body type for physics.
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "PascalCase")]
-pub enum RigidBodyType {
-    /// Dynamic body affected by forces and collisions.
-    Dynamic,
-    /// Static body that doesn't move.
-    Static,
-    /// Kinematic body controlled by user, not physics.
-    KinematicPositionBased,
-    /// Kinematic body with velocity control.
-    KinematicVelocityBased,
-}
+mod physics;
 
-/// Collider shape for physics.
-#[derive(Clone, Debug, Serialize)]
-#[serde(tag = "type")]
-pub enum ColliderShape {
-    /// Box collider with half-extents.
-    Box {
-        half_x: f32,
-        half_y: f32,
-        half_z: f32,
-    },
-    /// Sphere collider.
-    Sphere { radius: f32 },
-    /// Capsule collider along Y axis.
-    Capsule { radius: f32, half_height: f32 },
-    /// Cylinder collider along Y axis.
-    Cylinder { radius: f32, half_height: f32 },
-}
+pub use physics::{ColliderShape, RigidBodyType};
 
 /// Builder for creating entities with a fluent API.
 ///
@@ -315,54 +288,48 @@ impl<'a> EntityBuilder<'a> {
         self.rigid_body(body_type)
     }
 
+    /// Adds a collider of the given shape. The other values of the collider (friction,
+    /// density and so on) are left out of the scene and take the defaults of the physics
+    /// crate.
+    #[must_use]
+    pub fn collider(mut self, shape: &ColliderShape) -> Self {
+        let data = ComponentData::from(json!({ "shape": shape.to_scene() }));
+        self.entity.components.insert("Collider".to_string(), data);
+        self
+    }
+
     /// Adds a box collider.
     #[must_use]
-    pub fn collider_box(mut self, half_x: f32, half_y: f32, half_z: f32) -> Self {
-        let shape = ColliderShape::Box {
+    pub fn collider_box(self, half_x: f32, half_y: f32, half_z: f32) -> Self {
+        self.collider(&ColliderShape::Box {
             half_x,
             half_y,
             half_z,
-        };
-        if let Ok(data) = ComponentData::from_value(&shape) {
-            self.entity.components.insert("Collider".to_string(), data);
-        }
-        self
+        })
     }
 
     /// Adds a sphere collider.
     #[must_use]
-    pub fn collider_sphere(mut self, radius: f32) -> Self {
-        let shape = ColliderShape::Sphere { radius };
-        if let Ok(data) = ComponentData::from_value(&shape) {
-            self.entity.components.insert("Collider".to_string(), data);
-        }
-        self
+    pub fn collider_sphere(self, radius: f32) -> Self {
+        self.collider(&ColliderShape::Sphere { radius })
     }
 
     /// Adds a capsule collider.
     #[must_use]
-    pub fn collider_capsule(mut self, radius: f32, half_height: f32) -> Self {
-        let shape = ColliderShape::Capsule {
+    pub fn collider_capsule(self, radius: f32, half_height: f32) -> Self {
+        self.collider(&ColliderShape::Capsule {
             radius,
             half_height,
-        };
-        if let Ok(data) = ComponentData::from_value(&shape) {
-            self.entity.components.insert("Collider".to_string(), data);
-        }
-        self
+        })
     }
 
     /// Adds a cylinder collider.
     #[must_use]
-    pub fn collider_cylinder(mut self, radius: f32, half_height: f32) -> Self {
-        let shape = ColliderShape::Cylinder {
+    pub fn collider_cylinder(self, radius: f32, half_height: f32) -> Self {
+        self.collider(&ColliderShape::Cylinder {
             radius,
             half_height,
-        };
-        if let Ok(data) = ComponentData::from_value(&shape) {
-            self.entity.components.insert("Collider".to_string(), data);
-        }
-        self
+        })
     }
 
     // ===== Hierarchy Methods =====

@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-006 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `SceneSpawner::spawn_components` in `crates/vibe-scene/src/spawner.rs`; `crates/vibe-scene/src/registry.rs` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -33,7 +33,7 @@ Scene spawning SHALL resolve every component name of a scene entity through a `C
 
 ## Verification
 
-To be written. Unit tests on `SceneSpawner` in `crates/vibe-scene/tests/spawner.rs`, named `req_scene_006_*`, with a test component type and a log capture for the warnings. Criterion 2 is an integration test in `crates/vibe-engine/tests/initial_scene.rs`. Criterion 4 is checked by a test that spawns with an empty registry, and by inspection of `spawner.rs`.
+Tests named `req_scene_006_*`. In `crates/vibe-scene/tests/spawner_registry.rs`, on `SceneSpawner` with a test component `Health`: the values of the document (criterion 1), the seven built-in names with no registration, and the list of the names that the built-in registration has (criterion 3), an empty registry, with which `Mesh` and `Material` are unknown (criterion 4), one warning for a name that is not registered and one for data that the type cannot read, with the rest of the entity spawned (criteria 5 and 6), and `SceneSpawner::update_entity` (criterion 7). The warnings are read as values from the spawner, not from the log. In `crates/vibe-engine/tests/scene_components.rs`: the initial scene of a `Game` with a type registered by `Game::register_component`, before and after the scene is named (criterion 2). Criterion 4 is also checked by inspection: `crates/vibe-scene/src/spawner.rs` names no component type.
 
 ## Notes
 
@@ -44,3 +44,9 @@ REQ-SCENE-003 asks for the same mechanism for the physics components (its criter
 `AmbientLight` and `FogSettings` are resources, read by `spawn_scene_document` in `crates/vibe-engine/src/game.rs`. How they are read belongs to the renderer requirements (issue #86). Here they only must not be reported as unknown names.
 
 How a game reaches the registry (a method of `Game`, a resource, a plugin) is left to the implementation.
+
+A game reaches the registry through `Game::register_component`. The registry is a resource of the world, `ComponentRegistry`; `SceneSpawner::spawn`, `spawn_reporting` and `update_entity` use it, and the built-in registry when the world has none. `SceneSpawner::spawn_with` takes a registry as an argument.
+
+`AmbientLight` and `FogSettings` are registered as settings of the scene (`ComponentRegistry::register_setting`), so they are not reported as unknown names.
+
+`SpawnWarning` has a `problem` of the type `SpawnProblem`: an unknown field (REQ-SCENE-014), an unknown component, or data that cannot be read.

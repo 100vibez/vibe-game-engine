@@ -69,8 +69,7 @@ After the scene is spawned, two resources are available:
 Limits:
 
 - The scene is read once. There is no reloading while the game runs, and `Game` has no function to switch to another scene.
-- If the file is missing or invalid, the engine logs the error and tries again every frame ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). A scene whose `parent` names an unknown entity is spawned again every frame ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)).
-- A scene cannot carry game data. The spawner knows a fixed list of renderer components and skips every other name, including the physics components that the builder writes ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+- A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
 - There are no prefabs, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
 
 ## Game logic

@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-003 |
 | Area | Scene |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #3, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-scene`, `vibe-physics` |
 
@@ -26,4 +26,14 @@ The spawner matches component names in a hard-coded list of renderer types and d
 
 ## Verification
 
-Integration test loading a scene with a dynamic body and a static collider and asserting the spawned components.
+Tests named `req_scene_003_*` in `crates/vibe-engine/tests/scene_components.rs`, with the registry of the engine. A scene file with a dynamic body with a box collider and a static body with a sphere collider spawns the `vibe-physics` components, with the values of the file and the defaults of the physics crate for the fields that the file leaves out (criterion 1); the same holds for the initial scene of a `Game`. A scene made with every body type and every collider helper of the builder is written as JSON, read and spawned, and every value is compared; the shape that the builder writes is compared with the one that the physics crate writes (criterion 2). An entity with a name that is not registered gives one warning with the entity and the component (criterion 3). In a world without the registry of the engine, the two physics names are unknown: `vibe-scene` has no physics type and no dependency on `vibe-physics` (criterion 4).
+
+## Notes
+
+The one schema is that of `vibe_physics::RigidBodyType` and `vibe_physics::Collider`. `vibe_engine::component_registry` registers them as `RigidBody` and `Collider`. The scene builder keeps its own two enums, because `vibe-scene` does not depend on the physics crate (the editor uses `vibe-scene` and has no physics); the test of criterion 2 keeps them equal to the physics types.
+
+**The builder wrote another shape before**: a collider as `{ "type": "Box", "half_x": ... }`. A scene file that was written with it is not read as a collider; it gives a warning. No scene file of the repository has a physics component.
+
+A collider of a scene may leave out every field but `shape`.
+
+The entity carries the components. That the body is simulated is REQ-PHYS-001: the physics plugin adds no system yet.
