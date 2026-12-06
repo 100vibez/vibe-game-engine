@@ -35,6 +35,8 @@ Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned
 
 `InitialSceneError` goes away with this, or stays as a view of the state of the first request; the pull request says which.
 
+The step between two frames is a phase of the frame, which ADR-0012 asks to be designed (work 1 of its order). Until then it is a system of the engine that runs before the systems of the game.
+
 A load is read and spawned whole in one frame. Loading without stopping the frame is step 3 of ADR-0011, and the states of criterion 5 leave room for it.
 
 A scene that stays through a change of scene (a player, a user interface) is not part of this requirement. A game keeps such entities by making them in code, or removes scenes one by one and not with a change.

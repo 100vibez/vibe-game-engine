@@ -19,7 +19,7 @@ Only `parent` can name another entity today. A door that opens with a switch, a 
 
 ## Acceptance criteria
 
-1. A type of `vibe-scene` for a field of a component is written in a scene as the id of an entity and holds an `Entity` after the spawn.
+1. A type of `vibe-scene` for a field of a component is written in a scene as the id of an entity and holds the entity of the running world after the spawn: the entity type of the engine (ADR-0012).
 2. The entity that is named can be written before or after the one that names it.
 3. Inside a source, the id is the id in the source. In each instance it becomes the entity of that instance.
 4. An id that no entity of the scene has gives one warning that names the entity and the component. The component is left out and the rest is spawned.

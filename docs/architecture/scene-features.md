@@ -49,7 +49,7 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A scene placed inside a scene (prefab, instance) | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| A scene placed inside a scene, as an instance | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
 | Changes of one instance, stored as differences | ❌&nbsp;No | | 1 ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
 | Instances inside instances | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
 | Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md), [REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |

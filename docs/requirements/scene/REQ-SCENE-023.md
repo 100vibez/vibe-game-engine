@@ -38,4 +38,6 @@ Tests named `req_scene_023_*` in `vibe-scene`: two scenes in one world, removal 
 
 Putting the same scene into a world more than once is REQ-SCENE-024.
 
+By ADR-0012 these functions take the world type of the engine and give its entity type, so this work starts after the second part of the border of that record.
+
 Decision 6 of ADR-0011.
