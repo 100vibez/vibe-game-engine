@@ -2,10 +2,30 @@
 
 use crate::{EntityData, SceneError};
 use bevy_ecs::prelude::Resource;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 use uuid::Uuid;
+
+/// The version of the scene format that this engine writes, and the newest that it reads.
+pub const SCENE_FORMAT_VERSION: u32 = 1;
+
+/// The version of a file that does not name one: files written before the field existed.
+fn first_format_version() -> u32 {
+    1
+}
+
+/// Reads the format version, and refuses one that this engine does not know.
+fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let version = u32::deserialize(deserializer)?;
+    if (1..=SCENE_FORMAT_VERSION).contains(&version) {
+        return Ok(version);
+    }
+    Err(serde::de::Error::custom(format!(
+        "the scene is written in format version {version}; this engine reads versions 1 to \
+         {SCENE_FORMAT_VERSION}"
+    )))
+}
 
 /// A scene document that can be saved to and loaded from JSON files.
 ///
@@ -17,6 +37,7 @@ use uuid::Uuid;
 ///
 /// ```json
 /// {
+///   "format_version": 1,
 ///   "id": "550e8400-e29b-41d4-a716-446655440000",
 ///   "name": "Level 1",
 ///   "entities": [
@@ -38,6 +59,16 @@ use uuid::Uuid;
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize, Resource)]
 pub struct SceneDocument {
+    /// The version of the scene format that the document is written in.
+    ///
+    /// A document made in code has [`SCENE_FORMAT_VERSION`]. A file without the field is of
+    /// version 1. A file of a newer version than this engine knows is not read.
+    #[serde(
+        default = "first_format_version",
+        deserialize_with = "supported_format_version"
+    )]
+    pub format_version: u32,
+
     /// Unique identifier for this scene.
     pub id: Uuid,
 
@@ -53,30 +84,32 @@ pub struct SceneDocument {
     pub entities: Vec<EntityData>,
 
     /// Scene-level metadata.
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub metadata: HashMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub metadata: BTreeMap<String, serde_json::Value>,
 }
 
 impl SceneDocument {
     /// Creates a new empty scene with the given name.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
+            format_version: SCENE_FORMAT_VERSION,
             id: Uuid::new_v4(),
             name: name.into(),
             description: None,
             entities: Vec::new(),
-            metadata: HashMap::new(),
+            metadata: BTreeMap::new(),
         }
     }
 
     /// Creates a scene with a specific ID.
     pub fn with_id(id: Uuid, name: impl Into<String>) -> Self {
         Self {
+            format_version: SCENE_FORMAT_VERSION,
             id,
             name: name.into(),
             description: None,
             entities: Vec::new(),
-            metadata: HashMap::new(),
+            metadata: BTreeMap::new(),
         }
     }
 

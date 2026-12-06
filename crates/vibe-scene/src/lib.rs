@@ -19,8 +19,8 @@ mod tags;
 mod validate;
 
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
-pub use document::SceneDocument;
-pub use entity::{ComponentData, EntityData};
+pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
+pub use entity::{ComponentData, Components, EntityData};
 pub use error::SceneError;
 pub use fields::{SpawnProblem, SpawnWarning};
 pub use registry::ComponentRegistry;

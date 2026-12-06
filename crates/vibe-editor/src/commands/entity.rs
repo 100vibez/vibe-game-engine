@@ -2,10 +2,8 @@
 //!
 //! Commands for creating, deleting, and renaming entities.
 
-use std::collections::HashMap;
-
 use uuid::Uuid;
-use vibe_scene::{ComponentData, EntityData, SceneDocument};
+use vibe_scene::{Components, EntityData, SceneDocument};
 
 use super::Command;
 
@@ -19,7 +17,7 @@ pub struct CreateEntityCommand {
     /// The name for the new entity.
     entity_name: String,
     /// The components that the new entity starts with.
-    components: HashMap<String, ComponentData>,
+    components: Components,
     /// The created entity data (stored after execution for undo).
     created_entity: Option<EntityData>,
 }
@@ -30,14 +28,14 @@ impl CreateEntityCommand {
         Self {
             description: format!("Create entity '{name}'"),
             entity_name: name,
-            components: HashMap::new(),
+            components: Components::new(),
             created_entity: None,
         }
     }
 
     /// Gives the new entity these components.
     #[must_use]
-    pub fn with_components(mut self, components: HashMap<String, ComponentData>) -> Self {
+    pub fn with_components(mut self, components: Components) -> Self {
         self.components = components;
         self
     }

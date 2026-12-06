@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use uuid::Uuid;
-use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
+use vibe_scene::{Components, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::commands::{
     CreateEntityCommand, DeleteEntityCommand, PasteEntitiesCommand, RenameEntityCommand,
@@ -41,10 +41,10 @@ impl NewEntity {
 
     /// The name and the components of the new entity. The shapes come from the scene builder,
     /// so that the editor and code that builds a scene write the same data.
-    fn template(self) -> (String, HashMap<String, ComponentData>) {
+    fn template(self) -> (String, Components) {
         let mut scratch = SceneDocument::new("");
         let id = match self {
-            Self::Empty => return ("New Entity".to_string(), HashMap::new()),
+            Self::Empty => return ("New Entity".to_string(), Components::new()),
             Self::Cube => scratch.spawn_cube().build(),
             Self::Plane => scratch.spawn_plane().build(),
             Self::Sphere => scratch.spawn_sphere().build(),
@@ -59,7 +59,7 @@ impl NewEntity {
 impl EditorSession {
     /// Creates an empty entity in the active scene. Returns `true` when it was created.
     pub fn create_entity(&mut self, name: &str) -> bool {
-        self.create_with(name, HashMap::new())
+        self.create_with(name, Components::new())
     }
 
     /// Adds what a Create menu offers to the active scene, as one undo step. Returns `true`
@@ -69,7 +69,7 @@ impl EditorSession {
         self.create_with(&name, components)
     }
 
-    fn create_with(&mut self, name: &str, components: HashMap<String, ComponentData>) -> bool {
+    fn create_with(&mut self, name: &str, components: Components) -> bool {
         if self.active_document().is_none() {
             log::warn!(
                 "Cannot create entity: no active scene. Create a new scene first (File > New)"

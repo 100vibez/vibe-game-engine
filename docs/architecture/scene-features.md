@@ -22,9 +22,9 @@ Last compared with the code: 2026-12-06.
 |---|---|---|---|
 | A text form that people can read and review | ✅&nbsp;Yes | JSON, indented | |
 | The same file for the editor, for code and for a game | ✅&nbsp;Yes | One data model, `SceneDocument` | |
-| A version of the format in the file | ❌&nbsp;No | | 0 |
-| A file of an older version is brought up to date when read | ❌&nbsp;No | | 0 |
-| Saving without a change writes the same bytes | ❌&nbsp;No | Components are in a hash map, so their order changes | 0 |
+| A version of the format in the file | ✅&nbsp;Yes | The field `format_version`; a newer file is refused ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)) | |
+| A file of an older version is brought up to date when read | ❌&nbsp;No | There is one version | With the first change of the format |
+| Saving without a change writes the same bytes | ✅&nbsp;Yes | Components and metadata are sorted by name ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
 | A field that a type does not have is reported | ✅&nbsp;Yes | A warning that names entity, component and field ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)) | |
 | A component that is not known is reported | ✅&nbsp;Yes | A warning that names entity and component ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
 | A scene with a broken hierarchy is refused whole | ✅&nbsp;Yes | A missing parent, a cycle of parents or an id used twice is an error that names the entity; nothing is spawned ([REQ-SCENE-001](../requirements/scene/REQ-SCENE-001.md)) | |
@@ -105,7 +105,7 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A change shows in a diff as what changed, and nothing else | ❌&nbsp;No | The order of components changes between saves | 0 |
+| A change shows in a diff as what changed, and nothing else | ✅&nbsp;Yes | The file has a fixed order ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
 | A world split into files that different people edit | ❌&nbsp;No | One file for a scene, and no scene in a scene | 1 |
 | One file for each entity | ❌&nbsp;No | | Later, if a team needs it |
 | A tool that merges two versions of a scene by its meaning | ❌&nbsp;No | | Later |
