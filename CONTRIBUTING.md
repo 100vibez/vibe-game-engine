@@ -125,6 +125,8 @@ CI checks these limits, and the rule against `.unwrap()` outside tests, with `py
 - A change that removes violations lowers the baseline: run `python3 scripts/code_standards.py --update` and commit the file.
 - The baseline of a pull request may not allow more anywhere than the baseline of its base branch.
 
+The same check holds the border of [ADR-0012](docs/decisions/ADR-0012-ecs-border.md): the ECS library is named only in `crates/vibe-core/src/ecs.rs` and in the manifest of `vibe-core`. Every other crate takes its ECS names from `vibe_core::ecs`, and declares its types with `component!`, `resource!` and `event!`. A line of another file that names the library counts as a violation of the rule `ecs_library`.
+
 When files grow large, split into submodules:
 
 ```text

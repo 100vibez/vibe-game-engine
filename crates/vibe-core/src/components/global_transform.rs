@@ -1,13 +1,13 @@
-use bevy_ecs::component::Component;
 use glam::{Mat4, Quat, Vec3, Vec4Swizzles};
 
 use super::transform::Transform;
 
 /// Computed world-space transform (updated by transform propagation system)
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct GlobalTransform {
     matrix: Mat4,
 }
+crate::component!(GlobalTransform);
 
 impl Default for GlobalTransform {
     fn default() -> Self {

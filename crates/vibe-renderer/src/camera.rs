@@ -1,4 +1,3 @@
-use bevy_ecs::prelude::*;
 use glam::Mat4;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -137,12 +136,13 @@ impl Default for Projection {
 }
 
 /// Camera component
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Camera {
     pub projection: Projection,
     pub is_active: bool,
 }
+vibe_core::component!(Camera);
 
 impl Camera {
     #[must_use]

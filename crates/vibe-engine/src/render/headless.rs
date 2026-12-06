@@ -4,9 +4,9 @@
 //! as [`Game`](crate::Game), and returns the result as an image. This is what
 //! the automated rendering tests are built on.
 
-use bevy_ecs::prelude::{With, World};
 use glam::{Quat, Vec3};
 use image::{Rgba32FImage, RgbaImage};
+use vibe_core::ecs::{With, World};
 use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};

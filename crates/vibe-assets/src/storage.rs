@@ -2,18 +2,17 @@
 
 use crate::handle::{AssetId, Handle};
 use crate::load_state::LoadState;
-use bevy_ecs::system::Resource;
 use std::collections::HashMap;
 
 /// A resource for storing and managing assets of type T.
 ///
 /// `Assets<T>` provides a central storage location for assets, tracking both
 /// the asset data itself and the loading state of each asset.
-#[derive(Resource)]
 pub struct Assets<T> {
     assets: HashMap<AssetId, T>,
     load_states: HashMap<AssetId, LoadState>,
 }
+vibe_core::resource!(<T> Assets<T>);
 
 impl<T> Assets<T> {
     /// Creates a new empty asset storage.

@@ -1,7 +1,7 @@
 //! Physics world resource wrapping Rapier.
 
-use bevy_ecs::prelude::*;
 use std::collections::HashMap;
+use vibe_core::ecs::Entity;
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
@@ -19,7 +19,6 @@ use crate::convert::convert2d::*;
 use crate::convert::convert3d::{vec3_to_na, vec3_to_point};
 
 /// The physics world resource containing all Rapier state.
-#[derive(Resource)]
 pub struct PhysicsWorld {
     // Rapier simulation components
     pub(crate) bodies: RigidBodySet,
@@ -41,6 +40,7 @@ pub struct PhysicsWorld {
     pub(crate) body_to_entity: HashMap<RigidBodyHandle, Entity>,
     pub(crate) collider_to_entity: HashMap<ColliderHandle, Entity>,
 }
+vibe_core::resource!(PhysicsWorld);
 
 impl Default for PhysicsWorld {
     fn default() -> Self {

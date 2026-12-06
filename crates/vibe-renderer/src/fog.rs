@@ -34,7 +34,6 @@
 //! };
 //! ```
 
-use bevy_ecs::prelude::Resource;
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
@@ -88,7 +87,7 @@ pub enum FogMode {
 ///     ..Default::default()
 /// };
 /// ```
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Resource)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct FogSettings {
     /// Whether fog is enabled. When false, no fog calculations are performed.
     pub enabled: bool,
@@ -109,6 +108,7 @@ pub struct FogSettings {
     /// Base height for height fog. Fog is thickest at this Y coordinate.
     pub base_height: f32,
 }
+vibe_core::resource!(FogSettings);
 
 impl Default for FogSettings {
     fn default() -> Self {

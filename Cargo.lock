@@ -3517,7 +3517,6 @@ dependencies = [
 name = "physics-demo"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "bytemuck",
  "env_logger",
  "glam 0.30.10",
@@ -5100,7 +5099,6 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vibe-assets"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "bitflags 2.13.2",
  "block_compression",
  "bytemuck",
@@ -5120,6 +5118,7 @@ dependencies = [
  "toml 0.8.23",
  "urlencoding",
  "uuid",
+ "vibe-core",
  "xxhash-rust",
  "zstd",
 ]
@@ -5191,7 +5190,6 @@ dependencies = [
 name = "vibe-engine"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "block_compression",
  "bytemuck",
  "glam 0.30.10",
@@ -5226,7 +5224,6 @@ dependencies = [
 name = "vibe-physics"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "glam 0.30.10",
  "log",
  "rapier2d",
@@ -5252,7 +5249,6 @@ dependencies = [
 name = "vibe-renderer"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "bytemuck",
  "glam 0.30.10",
  "log",
@@ -5268,7 +5264,6 @@ dependencies = [
 name = "vibe-scene"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "glam 0.30.10",
  "log",
  "serde",

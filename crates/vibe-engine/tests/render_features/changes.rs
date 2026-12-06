@@ -2,8 +2,8 @@
 
 use crate::common::*;
 use crate::post_processing::edge_scene;
-use bevy_ecs::prelude::{Entity, With};
 use vibe_engine::core::Transform;
+use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{DirectionalLight, Material, Mesh, RenderPipelineConfig};

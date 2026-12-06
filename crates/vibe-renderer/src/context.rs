@@ -1,6 +1,5 @@
 //! GPU context and surface management.
 
-use bevy_ecs::prelude::Resource;
 use std::sync::Arc;
 use wgpu::{
     Adapter, Device, Instance, Queue, Surface, SurfaceConfiguration, SurfaceTexture, TextureFormat,
@@ -13,7 +12,6 @@ use crate::error::{RenderError, SurfaceError};
 ///
 /// This struct holds the wgpu instance, adapter, device, queue, surface, and surface configuration.
 /// It provides methods for initialization, window resize handling, and accessing the surface for rendering.
-#[derive(Resource)]
 pub struct RenderContext {
     /// The wgpu instance.
     pub instance: Instance,
@@ -28,6 +26,7 @@ pub struct RenderContext {
     /// The surface configuration. Offscreen contexts use it for size and format.
     pub surface_config: SurfaceConfiguration,
 }
+vibe_core::resource!(RenderContext);
 
 impl RenderContext {
     /// Creates a new render context for the given window.

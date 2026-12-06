@@ -35,8 +35,8 @@ use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::{RenderPipelineConfigResource, TextureSettings};
 use crate::scene::{ComponentRegistry, EntityData, SceneDocument, SceneError, SceneSpawner};
-use bevy_ecs::prelude::*;
 use std::path::PathBuf;
+use vibe_core::ecs::{Component, Resource, World};
 use vibe_renderer::RenderPipelineConfig;
 
 /// Source of scene data.
@@ -51,8 +51,8 @@ pub enum SceneSource {
 }
 
 /// Resource to hold the initial scene to load.
-#[derive(Resource)]
 pub struct InitialScene(pub SceneSource);
+vibe_core::resource!(InitialScene);
 
 /// High-level game builder for scene-driven games.
 ///
@@ -145,15 +145,16 @@ impl Game {
     /// registered already, see [`component_registry`](crate::component_registry).
     ///
     /// ```
-    /// use bevy_ecs::prelude::*;
     /// use serde::{Deserialize, Serialize};
+    /// use vibe_engine::ecs::component;
     /// use vibe_engine::Game;
     ///
-    /// #[derive(Component, Serialize, Deserialize)]
+    /// #[derive(Serialize, Deserialize)]
     /// struct Health {
     ///     current: u32,
     ///     max: u32,
     /// }
+    /// component!(Health);
     ///
     /// let game = Game::new().register_component::<Health>("Health");
     /// ```
@@ -239,7 +240,7 @@ impl Game {
 /// # Example
 ///
 /// ```
-/// use bevy_ecs::prelude::*;
+/// use vibe_engine::ecs::*;
 /// use vibe_engine::InitialSceneError;
 ///
 /// fn stop_without_a_scene(failure: Option<Res<InitialSceneError>>) {
@@ -248,11 +249,12 @@ impl Game {
 ///     }
 /// }
 /// ```
-#[derive(Resource, Debug)]
+#[derive(Debug)]
 pub struct InitialSceneError {
     /// What went wrong.
     pub error: SceneError,
 }
+vibe_core::resource!(InitialSceneError);
 
 /// Loads and spawns the initial scene. Runs once, see [`App::add_pre_startup_system`].
 fn load_initial_scene(world: &mut World) {

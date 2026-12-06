@@ -1,19 +1,20 @@
 //! Tests of `SceneSpawner` with a `ComponentRegistry` (REQ-SCENE-006).
 
-use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use vibe_core::ecs::*;
 use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
 use vibe_scene::{
     ComponentData, ComponentRegistry, EntityIdMap, SceneBuilderExt, SceneDocument, SceneSpawner,
     SpawnProblem, SpawnWarning,
 };
 
-#[derive(Component, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Health {
     current: u32,
     max: u32,
 }
+vibe_core::component!(Health);
 
 /// A scene with one entity "Hero" that has the given components.
 fn hero(components: &[(&str, serde_json::Value)]) -> SceneDocument {
@@ -236,11 +237,12 @@ fn req_scene_006_update_entity_uses_the_same_registry() {
 
 #[test]
 fn req_scene_006_a_field_left_out_takes_the_default_of_the_type() {
-    #[derive(Component, Debug, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Armor {
         points: u32,
         kind: String,
     }
+    vibe_core::component!(Armor);
     impl Default for Armor {
         fn default() -> Self {
             Self {

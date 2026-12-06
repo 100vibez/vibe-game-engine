@@ -1,9 +1,9 @@
 //! Physics events.
 
-use bevy_ecs::prelude::*;
+use vibe_core::ecs::Entity;
 
 /// Event fired when two colliders start touching.
-#[derive(Event, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct CollisionStarted {
     /// First entity in the collision.
     pub entity_a: Entity,
@@ -14,6 +14,7 @@ pub struct CollisionStarted {
     /// Whether `entity_b`'s collider is a sensor.
     pub sensor_b: bool,
 }
+vibe_core::event!(CollisionStarted);
 
 impl CollisionStarted {
     /// Creates a new collision started event.
@@ -47,13 +48,14 @@ impl CollisionStarted {
 }
 
 /// Event fired when two colliders stop touching.
-#[derive(Event, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct CollisionStopped {
     /// First entity in the collision.
     pub entity_a: Entity,
     /// Second entity in the collision.
     pub entity_b: Entity,
 }
+vibe_core::event!(CollisionStopped);
 
 impl CollisionStopped {
     /// Creates a new collision stopped event.
@@ -76,7 +78,7 @@ impl CollisionStopped {
 }
 
 /// Event containing contact force information.
-#[derive(Event, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct ContactForceEvent {
     /// First entity in the contact.
     pub entity_a: Entity,
@@ -85,6 +87,7 @@ pub struct ContactForceEvent {
     /// Total force magnitude at the contact.
     pub total_force_magnitude: f32,
 }
+vibe_core::event!(ContactForceEvent);
 
 impl ContactForceEvent {
     /// Creates a new contact force event.

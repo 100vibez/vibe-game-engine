@@ -6,9 +6,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use bevy_ecs::component::Tick;
-use bevy_ecs::prelude::*;
 use glam::{Mat4, Quat, Vec3};
+use vibe_core::ecs::Tick;
+use vibe_core::ecs::{DetectChanges, Entity, Ref, With, World};
 use vibe_core::{Parent, Transform};
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
@@ -38,11 +38,12 @@ struct ExtractedEntity {
 }
 
 /// What was read from the world in the frame before.
-#[derive(Resource, Default)]
+#[derive(Default)]
 struct ExtractionCache {
     entities: HashMap<Entity, ExtractedEntity>,
     frame: u64,
 }
+vibe_core::resource!(ExtractionCache);
 
 /// Returns an entity's world transform, with all parent transforms applied.
 fn world_transform(world: &World, entity: Entity) -> Mat4 {

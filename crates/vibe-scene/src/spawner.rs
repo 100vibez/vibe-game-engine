@@ -4,19 +4,20 @@ use crate::validate::{spawned_entities, validate};
 use crate::{
     ComponentRegistry, EntityData, SceneDocument, SceneError, SpawnProblem, SpawnWarning, Tags,
 };
-use bevy_ecs::prelude::*;
 use std::collections::HashMap;
 use uuid::Uuid;
+use vibe_core::ecs::{Entity, EntityWorldMut, Mut, World};
 use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
 
 /// Maps persistent entity IDs to runtime ECS entities.
-#[derive(Resource, Default, Debug)]
+#[derive(Default, Debug)]
 pub struct EntityIdMap {
     /// Maps persistent UUIDs to runtime Entity handles.
     id_to_entity: HashMap<Uuid, Entity>,
     /// Maps runtime Entity handles to persistent UUIDs.
     entity_to_id: HashMap<Entity, Uuid>,
 }
+vibe_core::resource!(EntityIdMap);
 
 impl EntityIdMap {
     /// Creates a new empty entity ID map.
