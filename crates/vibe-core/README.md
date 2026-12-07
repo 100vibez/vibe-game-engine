@@ -102,7 +102,7 @@ fn setup(mut commands: Commands) {
     let parent = commands.spawn((
         Name::new("Parent"),
         Transform::default(),
-    )).id();
+    ));
 
     // Create child
     commands.spawn((

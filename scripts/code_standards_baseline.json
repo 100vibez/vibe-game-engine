@@ -11,7 +11,7 @@
     "crates/vibe-assets/src/project/descriptor.rs": 580,
     "crates/vibe-assets/src/registry.rs": 1043,
     "crates/vibe-assets/src/store.rs": 510,
-    "crates/vibe-assets/src/vmeta.rs": 732,
+    "crates/vibe-assets/src/vmeta.rs": 728,
     "crates/vibe-editor/src/entity_renderer.rs": 519,
     "crates/vibe-editor/src/grid.rs": 501,
     "crates/vibe-engine/src/render/state.rs": 903,
@@ -57,7 +57,7 @@
     "examples/all-features-demo/src/main.rs": 772,
     "examples/emissive-demo/src/main.rs": 552,
     "examples/multi-light-demo/src/main.rs": 578,
-    "examples/physics-demo/src/main.rs": 636,
+    "examples/physics-demo/src/main.rs": 634,
     "examples/scene-test/src/main.rs": 636
   },
   "function_lines": {

@@ -21,17 +21,18 @@
 use serde::{de::DeserializeOwned, Serialize};
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
-use vibe_core::ecs::{Component, EntityRef, EntityWorldMut};
+use vibe_core::ecs::{Component, Entity, World};
 
 use crate::fields::unknown_fields;
 use crate::SpawnProblem;
 
-/// Type-erased function that spawns a component onto an entity.
+/// Type-erased function that spawns a component onto an entity of a world.
 pub type ComponentSpawner =
-    Box<dyn Fn(&mut EntityWorldMut, &serde_json::Value) -> Result<(), String> + Send + Sync>;
+    Box<dyn Fn(&mut World, Entity, &serde_json::Value) -> Result<(), String> + Send + Sync>;
 
-/// Type-erased function that serializes a component from an entity.
-pub type ComponentSerializer = Box<dyn Fn(&EntityRef) -> Option<serde_json::Value> + Send + Sync>;
+/// Type-erased function that serializes a component of an entity of a world.
+pub type ComponentSerializer =
+    Box<dyn Fn(&World, Entity) -> Option<serde_json::Value> + Send + Sync>;
 
 /// Information about a registered component type.
 struct ComponentInfo {
@@ -126,7 +127,7 @@ impl ComponentRegistry {
         let name_string = name.to_string();
 
         // Create spawner
-        let spawner: ComponentSpawner = Box::new(move |entity, value| {
+        let spawner: ComponentSpawner = Box::new(move |world, entity, value| {
             let component: T = serde_json::from_value(value.clone()).map_err(|e| {
                 format!(
                     "Failed to deserialize {}: {}",
@@ -134,13 +135,16 @@ impl ComponentRegistry {
                     e
                 )
             })?;
-            entity.insert(component);
+            world.insert(entity, component);
             Ok(())
         });
 
         // Create serializer
-        let serializer: ComponentSerializer =
-            Box::new(|entity| entity.get::<T>().and_then(|c| serde_json::to_value(c).ok()));
+        let serializer: ComponentSerializer = Box::new(|world, entity| {
+            world
+                .get::<T>(entity)
+                .and_then(|c| serde_json::to_value(c).ok())
+        });
 
         let info = ComponentInfo {
             spawner,
@@ -163,10 +167,10 @@ impl ComponentRegistry {
         T: Component + Default + Serialize + DeserializeOwned + 'static,
     {
         self.register::<T>(name);
-        let spawner: ComponentSpawner = Box::new(|entity, value| {
+        let spawner: ComponentSpawner = Box::new(|world, entity, value| {
             let component: T =
                 serde_json::from_value(with_defaults::<T>(value)?).map_err(|e| e.to_string())?;
-            entity.insert(component);
+            world.insert(entity, component);
             Ok(())
         });
         if let Some(info) = self.components.get_mut(name) {
@@ -193,10 +197,7 @@ impl ComponentRegistry {
     pub fn register_spawner<T, F>(&mut self, name: &str, spawner_fn: F)
     where
         T: 'static,
-        F: Fn(&mut EntityWorldMut, &serde_json::Value) -> Result<(), String>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(&mut World, Entity, &serde_json::Value) -> Result<(), String> + Send + Sync + 'static,
     {
         let type_id = TypeId::of::<T>();
         let name_string = name.to_string();
@@ -217,6 +218,7 @@ impl ComponentRegistry {
     /// # Arguments
     ///
     /// * `name` - The registered name of the component type
+    /// * `world` - The world of the entity
     /// * `entity` - The entity to spawn the component onto
     /// * `value` - The JSON value to deserialize
     ///
@@ -226,14 +228,15 @@ impl ComponentRegistry {
     pub fn spawn(
         &self,
         name: &str,
-        entity: &mut EntityWorldMut,
+        world: &mut World,
+        entity: Entity,
         value: &serde_json::Value,
     ) -> Result<(), String> {
         let info = self
             .components
             .get(name)
             .ok_or_else(|| format!("Unknown component type: {name}"))?;
-        (info.spawner)(entity, value)
+        (info.spawner)(world, entity, value)
     }
 
     /// Spawns a component onto an entity by name, as [`Self::spawn`] does, and says what it
@@ -244,14 +247,15 @@ impl ComponentRegistry {
     pub fn spawn_reporting(
         &self,
         name: &str,
-        entity: &mut EntityWorldMut,
+        world: &mut World,
+        entity: Entity,
         value: &serde_json::Value,
     ) -> Result<Vec<String>, SpawnProblem> {
         let info = self
             .components
             .get(name)
             .ok_or(SpawnProblem::UnknownComponent)?;
-        (info.spawner)(entity, value).map_err(SpawnProblem::InvalidData)?;
+        (info.spawner)(world, entity, value).map_err(SpawnProblem::InvalidData)?;
         Ok(info
             .unknown_fields
             .map_or_else(Vec::new, |find| find(value)))
@@ -350,17 +354,14 @@ mod tests {
         registry.register::<TestComponent>("TestComponent");
 
         let mut world = World::new();
-        let entity = world.spawn_empty().id();
+        let entity = world.spawn_empty();
 
         let value = serde_json::json!({"value": 42});
 
         // Spawn the component
-        {
-            let mut entity_mut = world.entity_mut(entity);
-            registry
-                .spawn("TestComponent", &mut entity_mut, &value)
-                .unwrap();
-        }
+        registry
+            .spawn("TestComponent", &mut world, entity, &value)
+            .unwrap();
 
         // Verify it was added
         let component = world.get::<TestComponent>(entity).unwrap();
@@ -371,12 +372,11 @@ mod tests {
     fn test_spawn_unknown_component() {
         let registry = ComponentRegistry::new();
         let mut world = World::new();
-        let entity = world.spawn_empty().id();
+        let entity = world.spawn_empty();
 
         let value = serde_json::json!({"value": 42});
 
-        let mut entity_mut = world.entity_mut(entity);
-        let result = registry.spawn("Unknown", &mut entity_mut, &value);
+        let result = registry.spawn("Unknown", &mut world, entity, &value);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Unknown component type"));
     }

@@ -37,8 +37,8 @@ fn light_direction_follows_the_entity_rotation() {
 fn light_direction_follows_all_ancestors() {
     let mut world = World::new();
     let quarter = turned(Quat::from_rotation_z(FRAC_PI_2));
-    let grandparent = world.spawn(quarter).id();
-    let parent = world.spawn((quarter, Parent(grandparent))).id();
+    let grandparent = world.spawn(quarter);
+    let parent = world.spawn((quarter, Parent(grandparent)));
     world.spawn((Transform::default(), SpotLight::default(), Parent(parent)));
     let lights = collect_lights(&mut world);
     // Two quarter turns make the light that points down point up.

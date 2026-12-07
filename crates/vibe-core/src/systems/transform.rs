@@ -23,7 +23,7 @@ pub fn propagate_transforms(
     // Process all root entities (entities without a parent)
     for (entity, transform, children) in root_query.iter() {
         // For root entities, GlobalTransform = Transform
-        if let Ok(mut global_transform) = global_transforms.get_mut(entity) {
+        if let Some(mut global_transform) = global_transforms.get_mut(entity) {
             *global_transform = GlobalTransform::from_matrix(transform.to_matrix());
         }
 
@@ -58,12 +58,12 @@ fn propagate_recursive(
 ) {
     for &child_entity in children.iter() {
         // Get the child's local transform and children (if any)
-        if let Ok((child_transform, child_children)) = child_query.get(child_entity) {
+        if let Some((child_transform, child_children)) = child_query.get(child_entity) {
             // Compute child's GlobalTransform = parent_global * child_transform
             let child_global_matrix = parent_global * child_transform.to_matrix();
 
             // Update the child's GlobalTransform
-            if let Ok(mut child_global_transform) = global_transforms.get_mut(child_entity) {
+            if let Some(mut child_global_transform) = global_transforms.get_mut(child_entity) {
                 *child_global_transform = GlobalTransform::from_matrix(child_global_matrix);
             }
 
@@ -92,19 +92,17 @@ mod tests {
 
         // Create a root entity with just a Transform
         let position = Vec3::new(1.0, 2.0, 3.0);
-        let entity = world
-            .spawn((
-                Transform::from_position(position),
-                GlobalTransform::default(),
-            ))
-            .id();
+        let entity = world.spawn((
+            Transform::from_position(position),
+            GlobalTransform::default(),
+        ));
 
         // Create the schedule with our system
         let mut schedule = Schedule::default();
         schedule.add_systems(propagate_transforms);
 
         // Run the system
-        schedule.run(&mut world);
+        world.run_schedule(&mut schedule);
 
         // Check that GlobalTransform was updated
         let global_transform = world.get::<GlobalTransform>(entity).unwrap();
@@ -116,36 +114,28 @@ mod tests {
         let mut world = World::new();
 
         // Create a parent at (10, 0, 0)
-        let parent = world
-            .spawn((
-                Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Children::empty(),
-            ))
-            .id();
+        let parent = world.spawn((
+            Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Children::empty(),
+        ));
 
         // Create a child at (5, 0, 0) relative to parent
-        let child = world
-            .spawn((
-                Transform::from_position(Vec3::new(5.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Parent::new(parent),
-            ))
-            .id();
+        let child = world.spawn((
+            Transform::from_position(Vec3::new(5.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Parent::new(parent),
+        ));
 
         // Add child to parent's children list
-        world
-            .entity_mut(parent)
-            .get_mut::<Children>()
-            .unwrap()
-            .push(child);
+        world.get_mut::<Children>(parent).unwrap().push(child);
 
         // Create the schedule with our system
         let mut schedule = Schedule::default();
         schedule.add_systems(propagate_transforms);
 
         // Run the system
-        schedule.run(&mut world);
+        world.run_schedule(&mut schedule);
 
         // Check parent's GlobalTransform
         let parent_global = world.get::<GlobalTransform>(parent).unwrap();
@@ -161,51 +151,37 @@ mod tests {
         let mut world = World::new();
 
         // Create root at (10, 0, 0)
-        let root = world
-            .spawn((
-                Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Children::empty(),
-            ))
-            .id();
+        let root = world.spawn((
+            Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Children::empty(),
+        ));
 
         // Create child at (5, 0, 0) relative to root
-        let child = world
-            .spawn((
-                Transform::from_position(Vec3::new(5.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Parent::new(root),
-                Children::empty(),
-            ))
-            .id();
+        let child = world.spawn((
+            Transform::from_position(Vec3::new(5.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Parent::new(root),
+            Children::empty(),
+        ));
 
         // Create grandchild at (3, 0, 0) relative to child
-        let grandchild = world
-            .spawn((
-                Transform::from_position(Vec3::new(3.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Parent::new(child),
-            ))
-            .id();
+        let grandchild = world.spawn((
+            Transform::from_position(Vec3::new(3.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Parent::new(child),
+        ));
 
         // Set up hierarchy
-        world
-            .entity_mut(root)
-            .get_mut::<Children>()
-            .unwrap()
-            .push(child);
-        world
-            .entity_mut(child)
-            .get_mut::<Children>()
-            .unwrap()
-            .push(grandchild);
+        world.get_mut::<Children>(root).unwrap().push(child);
+        world.get_mut::<Children>(child).unwrap().push(grandchild);
 
         // Create the schedule with our system
         let mut schedule = Schedule::default();
         schedule.add_systems(propagate_transforms);
 
         // Run the system
-        schedule.run(&mut world);
+        world.run_schedule(&mut schedule);
 
         // Check positions
         let root_global = world.get::<GlobalTransform>(root).unwrap();
@@ -224,36 +200,28 @@ mod tests {
 
         // Create parent with 90-degree rotation around Y axis
         let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-        let parent = world
-            .spawn((
-                Transform::from_rotation(rotation),
-                GlobalTransform::default(),
-                Children::empty(),
-            ))
-            .id();
+        let parent = world.spawn((
+            Transform::from_rotation(rotation),
+            GlobalTransform::default(),
+            Children::empty(),
+        ));
 
         // Create child at (1, 0, 0) relative to parent
         // After rotation, this should be at approximately (0, 0, -1) in world space
-        let child = world
-            .spawn((
-                Transform::from_position(Vec3::new(1.0, 0.0, 0.0)),
-                GlobalTransform::default(),
-                Parent::new(parent),
-            ))
-            .id();
+        let child = world.spawn((
+            Transform::from_position(Vec3::new(1.0, 0.0, 0.0)),
+            GlobalTransform::default(),
+            Parent::new(parent),
+        ));
 
-        world
-            .entity_mut(parent)
-            .get_mut::<Children>()
-            .unwrap()
-            .push(child);
+        world.get_mut::<Children>(parent).unwrap().push(child);
 
         // Create the schedule with our system
         let mut schedule = Schedule::default();
         schedule.add_systems(propagate_transforms);
 
         // Run the system
-        schedule.run(&mut world);
+        world.run_schedule(&mut schedule);
 
         // Check child's position (should be rotated)
         let child_global = world.get::<GlobalTransform>(child).unwrap();

@@ -5,7 +5,7 @@
 | ID | REQ-CORE-009 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #250; decision 9 of `docs/decisions/ADR-0012-ecs-border.md`, and the second part (2b) of its order |
 | Crates | `vibe-core`, and every crate with a system |
 
@@ -30,7 +30,7 @@ Three system parameters of `vibe_core::ecs` have an entity in their methods: a q
 
 ## Verification
 
-Tests named `req_core_009_*` in `vibe-core` cover criteria 2 to 5, each with a system that runs in a schedule. Criterion 1 holds when the workspace compiles. Criterion 7 is the test suite. Criterion 8 is measured with the program of REQ-CORE-007.
+Tests named `req_core_009_*` in `crates/vibe-core/tests/ecs_types.rs` cover criteria 2 to 5, each with a system that runs in a schedule. Criterion 1 holds when the workspace compiles. Criterion 7 is the test suite. Criterion 8 is measured with the program of REQ-CORE-007.
 
 ## Notes
 
@@ -38,6 +38,6 @@ ADR-0012 puts "the engine's system parameters" in the third part of the border, 
 
 The lists of criteria 2 and 3 are what the workspace calls today, plus the only row and the empty question for a query, which games ask for often.
 
-`RemovedComponents` keeps its name. A shorter name is a choice for the maintainer in the pull request that implements this.
+`RemovedComponents` keeps its name.
 
 A trial outside the repository built the three as wrappers and ran them in systems.

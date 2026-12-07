@@ -19,7 +19,7 @@ fn spawn_parent(world: &mut World) -> Entity {
         rotation: Quat::from_rotation_y(FRAC_PI_2),
         scale: Vec3::splat(2.0),
     };
-    world.spawn(transform).id()
+    world.spawn(transform)
 }
 
 fn assert_close(actual: Vec3, expected: Vec3) {

@@ -20,7 +20,7 @@ Seven crates listed the library `bevy_ecs` and imported from it, the prelude of 
 ## Acceptance criteria
 
 1. `vibe_core::ecs`, also reachable as `vibe_engine::ecs`, has every ECS name that the workspace uses.
-2. No source file and no manifest under `crates/` and `examples/` names the library, except `crates/vibe-core/src/ecs.rs` and `crates/vibe-core/Cargo.toml`, and except the exception of the Notes.
+2. No source file and no manifest under `crates/` and `examples/` names the library, except the module `crates/vibe-core/src/ecs/` and `crates/vibe-core/Cargo.toml`, and except the exception of the Notes.
 3. A check that CI runs fails when a new line outside those files names the library.
 4. A type is made a component with `component!`, a resource with `resource!` and an event with `event!`. The type can have type parameters.
 5. A game that depends only on `vibe-engine` declares a component and a resource, adds a system that reads and writes them, and runs. Its manifest does not list the library.

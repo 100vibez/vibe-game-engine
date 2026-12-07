@@ -4,7 +4,7 @@
 //! window creation, and the main game loop. The loop runs the schedule once for each frame
 //! that is drawn; there is no fixed time step (REQ-CORE-002).
 
-use crate::ecs::{IntoSystemConfigs, Resource, Schedule, World};
+use crate::ecs::{IntoSystem, Resource, Schedule, World};
 use crate::{Time, WindowConfig, WindowHandle};
 use std::sync::Arc;
 use std::time::Instant;
@@ -124,8 +124,8 @@ impl App {
     /// let mut app = App::new();
     /// app.add_system(my_system);
     /// ```
-    pub fn add_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
-        self.schedule.add_systems(system);
+    pub fn add_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
+        self.schedule.add_systems(system.into_library_systems());
         self
     }
 
@@ -149,10 +149,10 @@ impl App {
     /// app.add_startup_system(setup);
     /// app.update();
     /// app.update();
-    /// assert_eq!(app.world().entities().len(), 1);
+    /// assert_eq!(app.world().entity_count(), 1);
     /// ```
-    pub fn add_startup_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
-        self.startup.add_systems(system);
+    pub fn add_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
+        self.startup.add_systems(system.into_library_systems());
         self
     }
 
@@ -161,8 +161,8 @@ impl App {
     ///
     /// The engine loads the initial scene of a game here, so that a startup system finds the
     /// entities of the scene. A game normally uses [`App::add_startup_system`].
-    pub fn add_pre_startup_system<M>(&mut self, system: impl IntoSystemConfigs<M>) -> &mut Self {
-        self.pre_startup.add_systems(system);
+    pub fn add_pre_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
+        self.pre_startup.add_systems(system.into_library_systems());
         self
     }
 
@@ -256,10 +256,10 @@ impl App {
     pub fn update(&mut self) {
         if !self.started {
             self.started = true;
-            self.pre_startup.run(&mut self.world);
-            self.startup.run(&mut self.world);
+            self.world.run_schedule(&mut self.pre_startup);
+            self.world.run_schedule(&mut self.startup);
         }
-        self.schedule.run(&mut self.world);
+        self.world.run_schedule(&mut self.schedule);
     }
 
     /// Gets a reference to the world.
