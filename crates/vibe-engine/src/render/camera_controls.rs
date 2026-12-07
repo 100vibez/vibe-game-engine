@@ -1,5 +1,6 @@
 //! Simple WASD camera controls for demo usage.
 
+use vibe_core::ecs::{world_system, IntoSystemConfigs};
 use vibe_core::Plugin;
 use vibe_core::Time;
 use vibe_input::{KeyCode, Keyboard};
@@ -59,7 +60,10 @@ impl Plugin for FlyCameraPlugin {
         if !app.world().contains_resource::<FlyCameraSettings>() {
             app.insert_resource(FlyCameraSettings::default());
         }
-        app.add_system(fly_camera_system);
+        // The camera is moved before the renderer reads it.
+        app.add_system(
+            world_system(fly_camera_system).before(vibe_renderer::systems::camera_update_system),
+        );
     }
 
     fn name(&self) -> &'static str {

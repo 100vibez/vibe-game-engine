@@ -60,13 +60,61 @@ A type with parameters names them first: `resource!(<T> Cache<T>);`.
 
 ### Order
 
-The systems added with `add_system` are in one schedule, which runs once per frame. There are no stages ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)). A system added with `add_startup_system` runs once, in the first update, before all of them ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)); the entities it spawns are there when the systems of the first frame run. The engine loads the initial scene of a `Game` before the startup systems. Systems run one after another on the main thread. The order between two systems is not defined, so do not rely on the order in which they were added.
+A frame is six phases, which run in this order ([REQ-CORE-010](../requirements/core/REQ-CORE-010.md)):
 
-`add_system` takes one system or a group. To fix the order of some systems, add them as a chained group:
+| Phase | What runs in it |
+|---|---|
+| `Phase::Input` | The clock and the input state. No system yet: the window loop still writes them ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)) |
+| `Phase::FixedStep` | Work at a fixed rate. It runs once in a frame until the fixed step is built ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
+| `Phase::Update` | The logic of the game |
+| `Phase::Derive` | Values computed from others. `propagate_transforms` is here |
+| `Phase::Collect` | The copy of what the renderer needs. No system yet |
+| `Phase::Draw` | The picture. The renderer of a `Game` draws here |
 
-```rust,ignore
+`add_system` adds a system to `Update`. `add_system_in(Phase::Derive, system)` names the phase. Every system of a phase has finished, and what it asked for through commands is in the world, before the next phase starts. A game cannot add a phase.
+
+A system added with `add_startup_system` runs once, in the first update, before the first frame ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)); the entities it spawns are there when the systems of the first frame run. The engine loads the initial scene of a `Game` before the startup systems.
+
+Inside a phase, the order between two systems is not defined unless one of them states it ([REQ-CORE-011](../requirements/core/REQ-CORE-011.md)). The order in which they were added does not count. Systems run one after another on the main thread.
+
+```rust
+use vibe_engine::prelude::*;
+
+fn read_input() {}
+fn move_player() {}
+fn follow_camera() {}
+fn play_steps() {}
+
+let mut app = App::new();
+// A row: each runs after the one before it.
 app.add_system((read_input, move_player, follow_camera).chain());
+// One system after another, wherever the other was added.
+app.add_system(play_steps.after(move_player));
+app.update();
 ```
+
+A part of the engine, or a game, can name a group of its systems, so that other code states an order to the group and not to the functions inside it:
+
+```rust
+use vibe_engine::prelude::*;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+struct Movement;
+system_group!(Movement);
+
+fn walk() {}
+fn fall() {}
+fn check_hits() {}
+
+let mut app = App::new();
+app.add_system((walk, fall).in_set(Movement));
+app.add_system(check_hits.after(Movement));
+app.update();
+```
+
+Orders that form a loop stop the app at the first update, with an error that names the systems. A system that is a function of the whole world states an order through `vibe_engine::ecs::world_system(function)`.
+
+`App::systems` lists the phases with the names of their systems in the order in which they run. `App::check_order(true)`, called before the first frame, makes the app look for systems of one phase that change the same data with no order between them; `App::unordered_systems` gives what it found. A test of the engine keeps that list empty for the systems of the engine.
 
 `App` has no method to register events.
 

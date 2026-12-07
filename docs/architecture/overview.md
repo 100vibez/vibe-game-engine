@@ -31,7 +31,7 @@ The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws ever
 
 `Game` is the short way. It opens a window, adds the default plugins, loads a scene and draws it. See [Scene-Driven Games](scene-driven-games.md).
 
-`App` is the layer below. It owns the world and the schedule and runs the frame loop, but it draws nothing by itself:
+`App` is the layer below. It owns the world and the systems and runs the frame loop, but it draws nothing by itself:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -49,9 +49,9 @@ fn hello(time: Res<Time>) {
 }
 ```
 
-`add_plugin`, `insert_resource`, `add_system` and `set_render_callback` return `&mut App`, and `run` takes the `App` by value. Keep the `App` in a variable and call `run` in a separate statement, as above.
+`add_plugin`, `insert_resource`, `add_system` and `add_system_in` return `&mut App`, and `run` takes the `App` by value. Keep the `App` in a variable and call `run` in a separate statement, as above.
 
-To draw, an `App` needs a render callback. `vibe_engine::setup_renderer(&mut app)` installs the one that `Game` uses.
+To draw, an `App` needs a system in the phase `Draw`. `vibe_engine::setup_renderer(&mut app)` adds the one that `Game` uses.
 
 ## Plugins
 
@@ -59,8 +59,8 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 
 | Plugin | What it adds |
 |---|---|
-| `CorePlugin` | The `propagate_transforms` system |
-| `RenderPlugin` | One system that has no effect yet. Drawing is done by the render callback, not by this plugin |
+| `CorePlugin` | The `propagate_transforms` system, in the phase `Derive` |
+| `RenderPlugin` | One system that has no effect yet. Drawing is done by the system that `setup_renderer` adds, not by this plugin |
 | `PhysicsPlugin` | The physics resources. It adds no systems, so nothing moves ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)) |
 | `DefaultPlugins` | The three plugins above |
 | `FlyCameraPlugin` | Keyboard movement for the first camera |
@@ -72,22 +72,23 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 Each time the window asks to be redrawn, the engine does this:
 
 1. Updates `Time` with the time since the previous frame.
-2. Runs the schedule once. All systems are in this one schedule.
-3. Calls the render callback, if one is set.
-4. Clears the per-frame input state, such as `just_pressed`.
-5. Asks for the next redraw.
+2. Calls `App::update`, which runs the six phases of the frame in order: `Input`, `FixedStep`, `Update`, `Derive`, `Collect`, `Draw` ([REQ-CORE-010](../requirements/core/REQ-CORE-010.md)). The picture is drawn by a system of `Draw`.
+3. Clears the per-frame input state, such as `just_pressed`.
+4. Asks for the next redraw.
 
-With `Game`, the render callback creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. See [Rendering Overview](../rendering/overview.md).
+Steps 1 and 3 move into systems of the phase `Input` with [REQ-CORE-013](../requirements/core/REQ-CORE-013.md).
+
+With `Game`, the system of `Draw` creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. See [Rendering Overview](../rendering/overview.md).
 
 What is missing:
 
-- There is no fixed timestep. Systems run once per drawn frame, and the time step is not limited after a long frame ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
-- The schedule has no stages. Systems have no defined order unless the game orders them itself ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)). See [Entity Component System](ecs.md).
+- There is no fixed timestep. The phase `FixedStep` runs once per drawn frame, like the others, and the time step is not limited after a long frame ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+- Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
 - `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 
 ## Threads
 
-Everything runs on the main thread: window events, systems and drawing. The schedule runs systems one after another, because the multi-threaded executor of `bevy_ecs` is not enabled. Assets are loaded on the same thread, when they are first drawn.
+Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of `bevy_ecs` is not enabled. Assets are loaded on the same thread, when they are first drawn.
 
 ## Platforms
 

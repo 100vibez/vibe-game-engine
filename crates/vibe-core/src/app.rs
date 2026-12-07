@@ -1,10 +1,11 @@
 //! Application lifecycle and ECS integration.
 //!
 //! Provides the `App` struct which manages the ECS world, systems schedule,
-//! window creation, and the main game loop. The loop runs the schedule once for each frame
+//! window creation, and the main game loop. The loop runs the phases of the frame once for each frame
 //! that is drawn; there is no fixed time step (REQ-CORE-002).
 
-use crate::ecs::{IntoSystem, Resource, Schedule, World};
+use crate::ecs::{IntoSystem, Resource, Systems, World};
+use crate::frame::{Frame, Phase};
 use crate::{Time, WindowConfig, WindowHandle};
 use std::sync::Arc;
 use std::time::Instant;
@@ -15,9 +16,6 @@ use winit::{
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     window::{Window, WindowId},
 };
-
-/// Type for render callbacks.
-pub type RenderCallback = Box<dyn FnMut(&mut World) + Send>;
 
 /// Resource to signal a pending window resize.
 /// The render system should check for this and resize accordingly.
@@ -49,16 +47,16 @@ crate::resource!(PendingResize);
 pub struct App {
     /// The ECS world containing all entities and components
     world: World,
-    /// The schedule containing all systems to run
-    schedule: Schedule,
+    /// The systems of each phase of the frame
+    frame: Frame,
     /// Systems of the engine that run once, before the startup systems
-    pre_startup: Schedule,
-    /// Systems that run once, before the first run of `schedule`
-    startup: Schedule,
-    /// Whether the two startup schedules have run
+    pre_startup: Systems,
+    /// Systems that run once, before the first frame
+    startup: Systems,
+    /// Whether the two kinds of startup systems have run
     started: bool,
-    /// Optional render callback called each frame
-    render_callback: Option<RenderCallback>,
+    /// Whether to look for systems that change the same data with no order between them
+    order_check: bool,
 }
 
 impl App {
@@ -75,41 +73,18 @@ impl App {
 
         Self {
             world,
-            schedule: Schedule::default(),
-            pre_startup: Schedule::default(),
-            startup: Schedule::default(),
+            frame: Frame::default(),
+            pre_startup: Systems::default(),
+            startup: Systems::default(),
             started: false,
-            render_callback: None,
+            order_check: false,
         }
     }
 
-    /// Sets a render callback that will be called each frame after systems run.
+    /// Adds a system to the phase [`Phase::Update`], where the logic of a game runs.
     ///
-    /// The callback receives mutable access to the World and can perform
-    /// custom rendering operations.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// use vibe_core::App;
-    ///
-    /// let mut app = App::new();
-    /// app.set_render_callback(|world| {
-    ///     // Custom rendering code here
-    /// });
-    /// ```
-    pub fn set_render_callback<F>(&mut self, callback: F) -> &mut Self
-    where
-        F: FnMut(&mut World) + Send + 'static,
-    {
-        self.render_callback = Some(Box::new(callback));
-        self
-    }
-
-    /// Adds a system to the application's schedule.
-    ///
-    /// Systems are functions that operate on queries of components and resources.
-    /// They will be run each frame during the game loop.
+    /// A system is a function whose parameters say what it reads and changes, or a function
+    /// of the whole world. It runs once in each frame.
     ///
     /// # Example
     ///
@@ -125,7 +100,33 @@ impl App {
     /// app.add_system(my_system);
     /// ```
     pub fn add_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
-        self.schedule.add_systems(system.into_library_systems());
+        self.add_system_in(Phase::Update, system)
+    }
+
+    /// Adds a system to a phase of the frame.
+    ///
+    /// Inside a phase, a system can state its order to another: `second.after(first)`,
+    /// `first.before(second)`, or `(first, second).chain()` for a row. With no stated
+    /// order between two systems, either can run first.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use vibe_core::ecs::*;
+    /// use vibe_core::{App, Phase};
+    ///
+    /// fn fill_bounds() {}
+    /// fn find_visible() {}
+    ///
+    /// let mut app = App::new();
+    /// app.add_system_in(Phase::Derive, find_visible.after(fill_bounds));
+    /// app.add_system_in(Phase::Derive, fill_bounds);
+    /// app.update();
+    /// ```
+    pub fn add_system_in<M>(&mut self, phase: Phase, system: impl IntoSystem<M>) -> &mut Self {
+        self.frame
+            .systems_mut(phase)
+            .add(system.into_library_systems());
         self
     }
 
@@ -152,7 +153,7 @@ impl App {
     /// assert_eq!(app.world().entity_count(), 1);
     /// ```
     pub fn add_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
-        self.startup.add_systems(system.into_library_systems());
+        self.startup.add(system.into_library_systems());
         self
     }
 
@@ -162,7 +163,7 @@ impl App {
     /// The engine loads the initial scene of a game here, so that a startup system finds the
     /// entities of the scene. A game normally uses [`App::add_startup_system`].
     pub fn add_pre_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
-        self.pre_startup.add_systems(system.into_library_systems());
+        self.pre_startup.add(system.into_library_systems());
         self
     }
 
@@ -248,18 +249,51 @@ impl App {
             .expect("Failed to run event loop");
     }
 
-    /// Runs a single update of the schedule.
+    /// Runs one frame: every phase once, in the order of [`Phase::ALL`].
     ///
-    /// This executes all systems that have been added to the app.
-    /// Typically called internally by the game loop. The first call runs the startup
-    /// systems before them; no later call runs a startup system again.
+    /// The game loop calls this for each frame of the window. The first call runs the
+    /// startup systems before the frame; no later call runs a startup system again.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the stated orders of the systems of a phase form a loop. The message
+    /// names the systems.
     pub fn update(&mut self) {
         if !self.started {
             self.started = true;
-            self.world.run_schedule(&mut self.pre_startup);
-            self.world.run_schedule(&mut self.startup);
+            run_once(&mut self.pre_startup, &mut self.world, "before startup");
+            run_once(&mut self.startup, &mut self.world, "startup");
         }
-        self.world.run_schedule(&mut self.schedule);
+        self.frame.run(&mut self.world, self.order_check);
+    }
+
+    /// The phases of the frame, each with the names of its systems in the order in which
+    /// they run.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`App::update`] does, when the orders of a phase form a loop.
+    pub fn systems(&mut self) -> Vec<(Phase, Vec<String>)> {
+        self.frame.prepare(&mut self.world, self.order_check);
+        self.frame.names()
+    }
+
+    /// Turns on or off the search for systems of one phase that change the same data with
+    /// no order between them. It is off unless a tool or a test turns it on, before the
+    /// first frame.
+    pub fn check_order(&mut self, on: bool) -> &mut Self {
+        self.order_check = on;
+        self
+    }
+
+    /// The systems that [`App::check_order`] found, as text for each phase that has some.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`App::update`] does, when the orders of a phase form a loop.
+    pub fn unordered_systems(&mut self) -> Vec<(Phase, String)> {
+        self.frame.prepare(&mut self.world, self.order_check);
+        self.frame.unordered()
     }
 
     /// Gets a reference to the world.
@@ -277,6 +311,14 @@ impl Default for App {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Runs systems that run one time.
+fn run_once(systems: &mut Systems, world: &mut World, kind: &str) {
+    if let Err(problem) = systems.prepare(world, false) {
+        panic!("the {kind} systems cannot be put in order: {problem}");
+    }
+    systems.run(world);
 }
 
 /// Internal struct that implements winit's `ApplicationHandler`.
@@ -403,13 +445,8 @@ impl ApplicationHandler for AppRunner {
                     time.update(delta);
                 }
 
-                // Run the schedule
+                // Run the frame; its last phase draws the picture
                 self.app.update();
-
-                // Call render callback if set
-                if let Some(ref mut render_callback) = self.app.render_callback {
-                    render_callback(&mut self.app.world);
-                }
 
                 // Clear input frame state at end of frame
                 if let Some(mut keyboard) = self.app.world.get_resource_mut::<Keyboard>() {

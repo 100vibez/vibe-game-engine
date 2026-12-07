@@ -1,0 +1,87 @@
+//! The phases of a frame (REQ-CORE-010).
+
+use crate::ecs::{Systems, World};
+
+/// A part of a frame. The phases run in the order in which they are written here, and every
+/// system of a phase has finished before the next phase starts.
+///
+/// A system is added to a phase with [`App::add_system_in`](crate::App::add_system_in).
+/// A game cannot add a phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Phase {
+    /// The clock, what the window reported, and the state of keys, mouse and touch.
+    Input,
+    /// Work at a fixed rate, such as physics.
+    FixedStep,
+    /// The logic of the game. A system that names no phase is here.
+    Update,
+    /// Values that are computed from others: world transforms, bounds, what is visible.
+    Derive,
+    /// The copy of what the renderer needs.
+    Collect,
+    /// The picture.
+    Draw,
+}
+
+impl Phase {
+    /// Every phase, in the order of the frame.
+    pub const ALL: [Phase; 6] = [
+        Phase::Input,
+        Phase::FixedStep,
+        Phase::Update,
+        Phase::Derive,
+        Phase::Collect,
+        Phase::Draw,
+    ];
+}
+
+/// The systems of every phase.
+#[derive(Default)]
+pub(crate) struct Frame {
+    phases: [Systems; 6],
+}
+
+impl Frame {
+    pub(crate) fn systems_mut(&mut self, phase: Phase) -> &mut Systems {
+        &mut self.phases[phase as usize]
+    }
+
+    /// Works out the order of the systems of every phase.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the orders of a phase cannot all be kept, with the names of the systems.
+    pub(crate) fn prepare(&mut self, world: &mut World, find_unordered: bool) {
+        for phase in Phase::ALL {
+            if let Err(problem) = self.systems_mut(phase).prepare(world, find_unordered) {
+                panic!("the systems of the phase {phase:?} cannot be put in order: {problem}");
+            }
+        }
+    }
+
+    /// Runs every phase once, in order.
+    pub(crate) fn run(&mut self, world: &mut World, find_unordered: bool) {
+        for phase in Phase::ALL {
+            // A system of an earlier phase may have changed what this phase needs.
+            self.prepare(world, find_unordered);
+            self.systems_mut(phase).run(world);
+        }
+    }
+
+    pub(crate) fn names(&self) -> Vec<(Phase, Vec<String>)> {
+        Phase::ALL
+            .into_iter()
+            .map(|phase| (phase, self.phases[phase as usize].names()))
+            .collect()
+    }
+
+    pub(crate) fn unordered(&self) -> Vec<(Phase, String)> {
+        Phase::ALL
+            .into_iter()
+            .filter_map(|phase| {
+                let pairs = self.phases[phase as usize].unordered()?;
+                Some((phase, pairs.to_string()))
+            })
+            .collect()
+    }
+}

@@ -83,19 +83,18 @@ fn main() {
         .add_system(gravity_control_system)
         .add_system(update_title_system)
         // Physics systems in order
-        .add_system(sync_new_bodies)
-        .add_system(sync_new_colliders)
-        .add_system(physics_step)
-        .add_system(sync_transforms_to_ecs);
+        .add_system((sync_new_bodies, sync_new_colliders).chain())
+        .add_system(physics_step.after(sync_new_colliders))
+        .add_system(sync_transforms_to_ecs.after(physics_step));
 
     // Create initial scene
     setup_scene(&mut app);
 
-    // Set up render callback
+    // Draw in the last phase of the frame
     let mut render_initialized = false;
     let mut last_size = (0u32, 0u32);
 
-    app.set_render_callback(move |world| {
+    app.add_system_in(Phase::Draw, move |world: &mut World| {
         if !render_initialized {
             if let Some(window_handle) = world.get_resource::<WindowHandle>() {
                 match initialize_renderer(window_handle.window()) {

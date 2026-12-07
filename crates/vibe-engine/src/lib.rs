@@ -63,7 +63,7 @@ pub use vibe_assets as assets;
 pub use vibe_audio as audio;
 pub use vibe_core as core;
 pub use vibe_core::ecs;
-pub use vibe_core::{component, event, resource};
+pub use vibe_core::{component, event, resource, system_group};
 pub use vibe_input as input;
 pub use vibe_physics as physics;
 pub use vibe_renderer as renderer;
@@ -82,7 +82,7 @@ pub mod prelude {
 
     // ===== CORE =====
     pub use crate::core::{
-        App, Children, CorePlugin, GlobalTransform, Name, Parent, Plugin, Time, Transform,
+        App, Children, CorePlugin, GlobalTransform, Name, Parent, Phase, Plugin, Time, Transform,
         WindowConfig,
     };
 
@@ -132,8 +132,8 @@ pub mod prelude {
     // ===== ECS =====
     // The names that most games need. The whole list is `vibe_engine::ecs`.
     pub use vibe_core::ecs::{
-        component, event, resource, Commands, Component, Entity, IntoSystemConfigs, Query, Res,
-        ResMut, Resource, With, Without, World,
+        component, event, resource, system_group, Commands, Component, Entity, IntoSystemConfigs,
+        Query, Res, ResMut, Resource, With, Without, World,
     };
 }
 
