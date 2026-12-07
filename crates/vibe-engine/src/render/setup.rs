@@ -6,7 +6,7 @@
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
 use super::{RenderPipelineConfigResource, TextureSettings};
 use vibe_core::ecs::World;
-use vibe_core::PendingResize;
+use vibe_core::{PendingResize, Phase};
 
 use crate::core::WindowHandle;
 
@@ -26,7 +26,7 @@ pub fn setup_renderer(app: &mut crate::core::App) {
         app.insert_resource(request);
     }
 
-    app.set_render_callback(move |world| {
+    app.add_system_in(Phase::Draw, move |world: &mut World| {
         // Initialize renderer on first frame
         if !render_initialized {
             if let Some(window_handle) = world.get_resource::<WindowHandle>() {

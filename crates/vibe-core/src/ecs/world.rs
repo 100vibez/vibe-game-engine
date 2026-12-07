@@ -38,6 +38,10 @@ impl World {
         unsafe { &mut *std::ptr::from_mut(world).cast::<Self>() }
     }
 
+    pub(crate) fn library_mut(&mut self) -> &mut LibraryWorld {
+        &mut self.0
+    }
+
     /// Makes an entity with the given components: one, or a tuple of several.
     pub fn spawn<B: Bundle>(&mut self, components: B) -> Entity {
         Entity::wrap(self.0.spawn(components).id())

@@ -58,7 +58,7 @@ fn main() {
 
 The order matters. `sync_new_bodies` must run before `sync_new_colliders`, or a collider is created without its body and stays at the origin. `.chain()` fixes the order.
 
-This sample simulates the bodies but does not draw them. The `physics-demo` example adds the same systems and draws the bodies with its own render callback.
+This sample simulates the bodies but does not draw them. The `physics-demo` example adds the same systems and draws the bodies with its own system in the phase `Draw`.
 
 | System | What it does |
 |---|---|

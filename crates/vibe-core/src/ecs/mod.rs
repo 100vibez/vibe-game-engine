@@ -17,23 +17,27 @@ pub use bevy_ecs::world::{Mut, Ref};
 
 mod entity;
 mod params;
+mod schedule;
 mod system;
 mod world;
 
 pub use entity::Entity;
 pub use params::{Commands, Query, RemovedComponents};
-pub use system::IntoSystem;
+pub(crate) use schedule::Systems;
+pub use system::{world_system, IntoSystem};
 #[doc(hidden)]
 pub use system::{OfWorld, WithParameters};
 pub use world::{World, WorldQuery};
 
-pub use crate::{component, event, resource};
+pub use crate::{component, event, resource, system_group};
 
 /// The library, for the macros of this module only.
 #[doc(hidden)]
 pub mod __library {
     pub use bevy_ecs::component::{Component, StorageType};
     pub use bevy_ecs::event::Event;
+    pub use bevy_ecs::label::DynEq;
+    pub use bevy_ecs::schedule::SystemSet;
     pub use bevy_ecs::system::Resource;
 }
 
@@ -104,6 +108,49 @@ macro_rules! event {
         impl $crate::ecs::__library::Component for $type {
             const STORAGE_TYPE: $crate::ecs::__library::StorageType =
                 $crate::ecs::__library::StorageType::SparseSet;
+        }
+    };
+}
+
+/// Declares that a type names a group of systems.
+///
+/// A part of the engine, or a game, puts its systems in a group, and other code states an
+/// order to the group without naming the functions inside it. The type can be compared,
+/// hashed, cloned and printed.
+///
+/// ```
+/// use vibe_core::ecs::*;
+/// use vibe_core::App;
+///
+/// #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+/// struct Movement;
+/// system_group!(Movement);
+///
+/// fn walk() {}
+/// fn fall() {}
+/// fn check_hits() {}
+///
+/// let mut app = App::new();
+/// app.add_system((walk, fall).in_set(Movement));
+/// app.add_system(check_hits.after(Movement));
+/// app.update();
+/// ```
+#[macro_export]
+macro_rules! system_group {
+    ($type:ty) => {
+        impl $crate::ecs::__library::SystemSet for $type {
+            fn dyn_clone(&self) -> ::std::boxed::Box<dyn $crate::ecs::__library::SystemSet> {
+                ::std::boxed::Box::new(::core::clone::Clone::clone(self))
+            }
+
+            fn as_dyn_eq(&self) -> &dyn $crate::ecs::__library::DynEq {
+                self
+            }
+
+            fn dyn_hash(&self, mut state: &mut dyn ::core::hash::Hasher) {
+                ::core::hash::Hash::hash(&::core::any::TypeId::of::<Self>(), &mut state);
+                ::core::hash::Hash::hash(self, &mut state);
+            }
         }
     };
 }

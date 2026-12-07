@@ -22,7 +22,7 @@ pub struct CorePlugin;
 impl Plugin for CorePlugin {
     fn build(&self, app: &mut App) {
         // Add the transform propagation system
-        app.add_system(propagate_transforms);
+        app.add_system_in(crate::Phase::Derive, propagate_transforms);
     }
 
     fn name(&self) -> &'static str {

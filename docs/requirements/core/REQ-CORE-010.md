@@ -5,7 +5,7 @@
 | ID | REQ-CORE-010 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #252; decision 3 of `docs/decisions/ADR-0012-ecs-border.md`, and the first line of its order; section 2.4 of `devlog/research/study-ecs.md` |
 | Crates | `vibe-core`, `vibe-engine` |
 
@@ -42,9 +42,13 @@ The engine SHALL run each frame as a fixed list of named phases, in a fixed orde
 
 ## Verification
 
-Tests named `req_core_010_*` in `vibe-core`: one system in each phase writes its name to a list, and the list is in the order of criterion 1 after one update (criteria 1, 3, 4, 7); a system spawns with commands and a system of the next phase reads the entity (criterion 5); the list of criterion 8 is compared with what was added. Criterion 6 holds when the workspace compiles without the callback, and the picture tests of the renderer pass. Criterion 10 is a test in `vibe-engine` that reads the list of criterion 8.
+Tests named `req_core_010_*` in `crates/vibe-core/tests/frame.rs`: one system in each phase writes its name to a list, and the list is in the order of criterion 1 after one update (criteria 1, 3, 4, 7); a system spawns with commands and a system of the next phase reads the entity (criterion 5); the list of criterion 8 is compared with what was added. Criterion 6 holds when the workspace compiles without the callback, and the picture tests of the renderer pass. Criterion 10 is a test in `crates/vibe-engine/tests/frame.rs` that reads the list of criterion 8.
 
 ## Notes
+
+**Implemented, not yet verified.** Two things are open. The second half of criterion 7 waits for [REQ-CORE-013](REQ-CORE-013.md): the window loop still writes the clock and the input state around `App::update`. And `FixedStep` runs once in each frame until [REQ-CORE-002](REQ-CORE-002.md) gives it its own rate. The other criteria have their tests.
+
+A system is added to a phase with `App::add_system_in(phase, system)`. `App::systems` is the list of criterion 8.
 
 **The names are a choice for the maintainer** (decision 13 of ADR-0012). They are plain words for what happens in the phase. Other words that fit: `Start` for 1, `Step` for 2, `Compute` or `AfterUpdate` for 4, `Copy` for 5, `Render` for 6.
 
