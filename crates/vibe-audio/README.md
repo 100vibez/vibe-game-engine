@@ -29,7 +29,6 @@ pub enum AudioFormat {
 ### Audio Player Component
 
 ```rust
-#[derive(Component)]
 pub struct AudioPlayer {
     pub source: Handle<AudioSource>,
     pub volume: f32,
@@ -37,6 +36,7 @@ pub struct AudioPlayer {
     pub looping: bool,
     pub state: PlaybackState,
 }
+component!(AudioPlayer);
 
 pub enum PlaybackState {
     Stopped,
@@ -48,10 +48,10 @@ pub enum PlaybackState {
 ### Audio Context Resource
 
 ```rust
-#[derive(Resource)]
 pub struct AudioContext {
     // Platform-specific audio backend
 }
+resource!(AudioContext);
 
 impl AudioContext {
     pub fn play(&mut self, source: &AudioSource) -> AudioHandle;
@@ -155,12 +155,12 @@ fn play_jump_sound(
 ### 1. Preload Common Sounds
 
 ```rust
-#[derive(Resource)]
 struct GameSounds {
     jump: Handle<AudioSource>,
     coin: Handle<AudioSource>,
     explosion: Handle<AudioSource>,
 }
+resource!(GameSounds);
 ```
 
 ### 2. Pool One-Shot Sounds

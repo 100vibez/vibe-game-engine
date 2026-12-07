@@ -1,11 +1,12 @@
 //! Tests of the startup schedule of `App` (REQ-CORE-003).
 
-use bevy_ecs::prelude::*;
+use vibe_core::ecs::*;
 use vibe_core::App;
 
 /// What ran, in the order in which it ran.
-#[derive(Resource, Default)]
+#[derive(Default)]
 struct Log(Vec<&'static str>);
+vibe_core::resource!(Log);
 
 fn pre_startup(mut log: ResMut<Log>) {
     log.0.push("pre-startup");
@@ -53,11 +54,12 @@ fn req_core_003_startup_systems_run_before_the_systems_of_the_first_frame() {
 
 #[test]
 fn req_core_003_what_a_startup_system_spawns_is_there_in_the_first_frame() {
-    #[derive(Component)]
     struct Player;
+    vibe_core::component!(Player);
 
-    #[derive(Resource, Default)]
+    #[derive(Default)]
     struct Found(Vec<usize>);
+    vibe_core::resource!(Found);
 
     fn spawn_player(mut commands: Commands) {
         commands.spawn(Player);
@@ -82,11 +84,12 @@ fn req_core_003_what_a_startup_system_spawns_is_there_in_the_first_frame() {
 #[test]
 fn req_core_003_a_startup_system_that_fails_is_not_run_again() {
     /// The result of the one attempt, and how many attempts were made.
-    #[derive(Resource, Default)]
+    #[derive(Default)]
     struct Attempts {
         count: u32,
         failure: Option<&'static str>,
     }
+    vibe_core::resource!(Attempts);
 
     fn failing(mut attempts: ResMut<Attempts>) {
         attempts.count += 1;

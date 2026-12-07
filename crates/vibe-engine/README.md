@@ -112,10 +112,10 @@ Available features:
 ```rust
 use vibe_engine::prelude::*;
 
-#[derive(Component)]
 struct Rotator {
     speed: f32,
 }
+component!(Rotator);
 
 fn main() {
     App::new()

@@ -4,12 +4,8 @@
 //! window creation, and the main game loop. The loop runs the schedule once for each frame
 //! that is drawn; there is no fixed time step (REQ-CORE-002).
 
+use crate::ecs::{IntoSystemConfigs, Resource, Schedule, World};
 use crate::{Time, WindowConfig, WindowHandle};
-use bevy_ecs::{
-    schedule::{IntoSystemConfigs, Schedule},
-    system::Resource,
-    world::World,
-};
 use std::sync::Arc;
 use std::time::Instant;
 use vibe_input::{Keyboard, Mouse, Touches};
@@ -25,8 +21,9 @@ pub type RenderCallback = Box<dyn FnMut(&mut World) + Send>;
 
 /// Resource to signal a pending window resize.
 /// The render system should check for this and resize accordingly.
-#[derive(Resource, Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct PendingResize(pub u32, pub u32);
+crate::resource!(PendingResize);
 
 /// The main application container for the Vibe engine.
 ///
@@ -118,7 +115,7 @@ impl App {
     ///
     /// ```no_run
     /// use vibe_core::App;
-    /// use bevy_ecs::prelude::*;
+    /// use vibe_core::ecs::*;
     ///
     /// fn my_system() {
     ///     // System logic here
@@ -142,7 +139,7 @@ impl App {
     ///
     /// ```
     /// use vibe_core::App;
-    /// use bevy_ecs::prelude::*;
+    /// use vibe_core::ecs::*;
     ///
     /// fn setup(mut commands: Commands) {
     ///     commands.spawn_empty();

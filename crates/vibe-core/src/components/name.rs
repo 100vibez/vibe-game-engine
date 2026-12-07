@@ -1,9 +1,9 @@
-use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 /// Debug name for an entity
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Name(pub String);
+crate::component!(Name);
 
 impl Name {
     /// Create a new name from any type that can be converted to a String

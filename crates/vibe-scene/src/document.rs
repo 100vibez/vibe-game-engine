@@ -1,7 +1,6 @@
 //! Scene document format for serialization.
 
 use crate::{EntityData, SceneError};
-use bevy_ecs::prelude::Resource;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -57,7 +56,7 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 ///   ]
 /// }
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize, Resource)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SceneDocument {
     /// The version of the scene format that the document is written in.
     ///
@@ -87,6 +86,7 @@ pub struct SceneDocument {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub metadata: BTreeMap<String, serde_json::Value>,
 }
+vibe_core::resource!(SceneDocument);
 
 impl SceneDocument {
     /// Creates a new empty scene with the given name.

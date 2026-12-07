@@ -3,14 +3,13 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use bevy_ecs::prelude::Resource;
 use vibe_assets::gpu_texture::{TextureEncoder, TextureImporter};
 
 /// How textures of materials are compressed, and where the result is kept.
 ///
 /// The settings are read when the renderer starts. See
 /// [`Game::textures`](crate::Game::textures).
-#[derive(Clone, Resource)]
+#[derive(Clone)]
 pub struct TextureSettings {
     /// What compresses the textures.
     pub compression: TextureCompression,
@@ -20,6 +19,7 @@ pub struct TextureSettings {
     /// The default is `.vibe/Cache/textures` in the folder in which the game runs.
     pub folder: Option<PathBuf>,
 }
+vibe_core::resource!(TextureSettings);
 
 impl Default for TextureSettings {
     fn default() -> Self {

@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-use bevy_ecs::entity::Entity;
 use glam::{Mat4, Vec3};
+use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};

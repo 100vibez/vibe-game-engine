@@ -42,19 +42,19 @@ Last compared with the code: 2026-12-06.
 | Tags that systems can query | ✅&nbsp;Yes | The `Tags` component ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)) | |
 | Built-in components from a scene | ✅&nbsp;Yes | Seven rendering types, and the rigid body and the collider of physics ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) | |
 | Component types of the game from a scene | ✅&nbsp;Yes | `Game::register_component`; the spawner resolves every name through the registry ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
-| A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 |
+| A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)) |
 | Settings of the whole scene (ambient light, fog) | 🟡&nbsp;Partly | Written as components of any entity, read as resources | |
 
 ## Putting scenes together
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A scene placed inside a scene (prefab, instance) | ❌&nbsp;No | | 1 |
-| Changes of one instance, stored as differences | ❌&nbsp;No | | 1 |
-| Instances inside instances | ❌&nbsp;No | | 1 |
-| Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 |
-| Stable ids for the entities of an instance | ❌&nbsp;No | | 1 |
-| A scene that contains itself is refused | ❌&nbsp;No | | 1 |
+| A scene placed inside a scene, as an instance | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| Changes of one instance, stored as differences | ❌&nbsp;No | | 1 ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
+| Instances inside instances | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md), [REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
+| Stable ids for the entities of an instance | ❌&nbsp;No | | 1 ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)) |
+| A scene that contains itself is refused | ❌&nbsp;No | | 1 ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) |
 
 ## Scenes in a running game
 
@@ -63,9 +63,10 @@ Last compared with the code: 2026-12-06.
 | An initial scene from a file, from text in the program or from code | ✅&nbsp;Yes | `Game::scene`, `scene_embedded`, `scene_document` | |
 | The initial scene exists before the first system runs | ✅&nbsp;Yes | Loaded before the startup systems ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)) | |
 | A failed load is reported once, as a value | ✅&nbsp;Yes | The resource `InitialSceneError` ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)) | |
-| Several scenes in one world | ❌&nbsp;No | One spawn, one id map | 1 |
-| Removing one scene and keeping the others | 🟡&nbsp;Partly | `SceneSpawner::despawn` removes what one spawn made; entities do not carry their scene | 1 |
-| Changing to another scene | ❌&nbsp;No | | 1 |
+| Several scenes in one world | ❌&nbsp;No | One spawn, one id map | 1 ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) |
+| Removing one scene and keeping the others | 🟡&nbsp;Partly | `SceneSpawner::despawn` removes what one spawn made; entities do not carry their scene | 1 ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) |
+| A scene spawned from code any number of times | ❌&nbsp;No | The second spawn has the same ids | 1 ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)) |
+| Changing to another scene | ❌&nbsp;No | | 1 ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)) |
 | Loading without stopping the frame | ❌&nbsp;No | Read and spawned whole on the main thread | 3 |
 
 ## Runtime data
@@ -106,7 +107,7 @@ Last compared with the code: 2026-12-06.
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
 | A change shows in a diff as what changed, and nothing else | ✅&nbsp;Yes | The file has a fixed order ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
-| A world split into files that different people edit | ❌&nbsp;No | One file for a scene, and no scene in a scene | 1 |
+| A world split into files that different people edit | ❌&nbsp;No | One file for a scene, and no scene in a scene | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
 | One file for each entity | ❌&nbsp;No | | Later, if a team needs it |
 | A tool that merges two versions of a scene by its meaning | ❌&nbsp;No | | Later |
 

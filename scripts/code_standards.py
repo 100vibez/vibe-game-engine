@@ -12,6 +12,10 @@ limits were checked breaks them, so the violations of each file are recorded in
   longer over 500 lines;
 - with `--base-ref`, the baseline is larger anywhere than the baseline of that git ref.
 
+It also holds the border of ADR-0012: the ECS library is named in one module of `vibe-core`
+and in the manifest of that crate. The lines of any other file that name it are counted as
+the rule `ecs_library`, with the same baseline.
+
 Usage:
     python3 scripts/code_standards.py                  check
     python3 scripts/code_standards.py --update         write the baseline from the code
@@ -34,6 +38,9 @@ BASELINE = "scripts/code_standards_baseline.json"
 CLIPPY_CONFIG = "scripts/code_standards"
 MAX_FILE_LINES = 500
 FILE_LINES = "file_lines"
+ECS_LIBRARY = "ecs_library"
+ECS_LIBRARY_NAME = "bevy_ecs"
+ECS_LIBRARY_HOMES = ("crates/vibe-core/src/ecs.rs", "crates/vibe-core/Cargo.toml")
 LINTS = {
     "clippy::too_many_lines": "function_lines",
     "clippy::excessive_nesting": "nesting",
@@ -92,10 +99,25 @@ def long_files():
     return lengths
 
 
+def library_names():
+    """The lines of each file, outside its home, that name the ECS library."""
+    _, output = run(["git", "ls-files", "crates", "examples"])
+    counts = {}
+    for file in output.splitlines():
+        if not file.endswith((".rs", ".toml")) or file in ECS_LIBRARY_HOMES:
+            continue
+        text = (ROOT / file).read_text(encoding="utf-8", errors="replace")
+        lines = sum(ECS_LIBRARY_NAME in line for line in text.splitlines())
+        if lines:
+            counts[file] = lines
+    return counts
+
+
 def measure():
     """Every violation in the code as it is now, in the form of the baseline."""
     current = lint_violations()
     current[FILE_LINES] = long_files()
+    current[ECS_LIBRARY] = library_names()
     return {rule: dict(sorted(files.items())) for rule, files in sorted(current.items())}
 
 
@@ -117,6 +139,9 @@ def growth(baseline, base):
     """Where `baseline` allows more than `base`, the baseline of the base branch."""
     problems = []
     for rule, files in baseline.items():
+        if rule not in base:
+            # The base branch does not know the rule, so it has nothing to compare with.
+            continue
         for file, value in files.items():
             before = base.get(rule, {}).get(file, 0)
             if value > before:
@@ -150,6 +175,7 @@ def main():
         print(problem)
     totals = [f"{len(current[FILE_LINES])} files over {MAX_FILE_LINES} lines"]
     totals += [f"{rule} {sum(current[rule].values())}" for rule in LINTS.values()]
+    totals += [f"{ECS_LIBRARY} {sum(current[ECS_LIBRARY].values())}"]
     print("code_standards: " + ", ".join(totals))
     if problems:
         sys.exit(f"code_standards: {len(problems)} problem(s); see CONTRIBUTING.md")

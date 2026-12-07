@@ -1,4 +1,3 @@
-use bevy_ecs::prelude::*;
 use glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -24,7 +23,7 @@ use wgpu::TextureView;
 /// // Glowing material
 /// let glow = Material::emissive(Vec4::ONE, Vec3::new(0.0, 1.0, 0.5), 2.0);
 /// ```
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Material {
     /// Base color (RGBA). This is the albedo color for non-metallic surfaces
@@ -90,6 +89,7 @@ pub struct Material {
     #[deprecated(since = "0.2.0", note = "Use base_color instead")]
     pub color: Vec4,
 }
+vibe_core::component!(Material);
 
 impl Material {
     /// Creates a new material with the specified base color.
