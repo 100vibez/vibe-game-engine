@@ -2,7 +2,6 @@
 //!
 //! Allows binding multiple input sources (keys, mouse buttons, touch) to named actions.
 
-use bevy_ecs::prelude::Resource;
 use std::collections::HashMap;
 
 use crate::{KeyCode, Keyboard, Mouse, MouseButton, Touches};
@@ -84,10 +83,11 @@ impl ActionBindings {
 ///     // Jump!
 /// }
 /// ```
-#[derive(Resource, Default)]
+#[derive(Default)]
 pub struct InputActions {
     actions: HashMap<String, ActionBindings>,
 }
+vibe_core::resource!(InputActions);
 
 impl InputActions {
     /// Create a new empty input action map.

@@ -64,7 +64,7 @@ A frame is six phases, which run in this order ([REQ-CORE-010](../requirements/c
 
 | Phase | What runs in it |
 |---|---|
-| `Phase::Input` | The clock and the input state. The window loop still writes them ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)); the one system here drops old events |
+| `Phase::Input` | The clock, the dropping of old events, and the input state from what the window reported ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)) |
 | `Phase::FixedStep` | Work at a fixed rate. It runs zero or more times in a frame; see below |
 | `Phase::Update` | The logic of the game |
 | `Phase::Derive` | Values computed from others. `propagate_transforms` is here |
@@ -122,7 +122,13 @@ The phase `FixedStep` does not follow the rate of the display ([REQ-CORE-002](..
 
 After a frame that is longer than `FixedTime::max_steps` steps, 8 by default, the rest of its time is dropped, so that one long pause is not followed by a burst of work. `FixedTime::interpolation` says how far the frame is between the last step and the next one, from 0 to 1, for a system that draws a thing between its last two fixed states.
 
-A test sets the length of a frame with `Time::update` before `App::update`. Without it the time of a frame is zero and the fixed step does not run.
+### The clock and the window
+
+The first system of a frame writes `Time` from the resource `Clock` ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). The clock reads the machine's, and the first frame has no length. A test sets the length of the frames with `Clock::set_frame` or `Clock::with_frames_of`; the clock of the machine is then not read, and two runs are the same. A frame that took longer than `Clock::max_frame`, 250 ms by default, counts as that long.
+
+The window loop writes nothing to the world except the event `WindowReport`: a key, the pointer, a button, the wheel, a touch, a new size, the focus. The systems of `InputPlugin` in `vibe-input` read the reports and write `Keyboard`, `Mouse` and `Touches`. A test sends reports by hand and gets the same input state as a game with a window.
+
+A system of the phase `Input` that reads the time or the reports states `.after(StartOfFrame)`. `StartOfFrame` is the group of the clock and of the system that drops old events.
 
 ### Events
 

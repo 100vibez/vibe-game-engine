@@ -1,33 +1,7 @@
 //! Mouse input handling.
 
-use bevy_ecs::prelude::*;
 use std::collections::HashMap;
-
-/// Represents mouse buttons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MouseButton {
-    /// Left mouse button.
-    Left,
-    /// Right mouse button.
-    Right,
-    /// Middle mouse button (wheel click).
-    Middle,
-    /// Other mouse button with a numeric identifier.
-    Other(u16),
-}
-
-impl From<winit::event::MouseButton> for MouseButton {
-    fn from(button: winit::event::MouseButton) -> Self {
-        match button {
-            winit::event::MouseButton::Left => MouseButton::Left,
-            winit::event::MouseButton::Right => MouseButton::Right,
-            winit::event::MouseButton::Middle => MouseButton::Middle,
-            winit::event::MouseButton::Back => MouseButton::Other(3),
-            winit::event::MouseButton::Forward => MouseButton::Other(4),
-            winit::event::MouseButton::Other(id) => MouseButton::Other(id),
-        }
-    }
-}
+use vibe_core::MouseButton;
 
 /// Tracks the state of a mouse button.
 #[derive(Debug, Clone, Copy, Default)]
@@ -43,7 +17,7 @@ pub struct ButtonState {
 /// Mouse input resource.
 ///
 /// Tracks mouse position, movement, scroll, and button states.
-#[derive(Debug, Clone, Resource)]
+#[derive(Debug, Clone)]
 pub struct Mouse {
     /// Current cursor position in pixels (x, y).
     position: (f32, f32),
@@ -54,6 +28,7 @@ pub struct Mouse {
     /// State of each mouse button.
     buttons: HashMap<MouseButton, ButtonState>,
 }
+vibe_core::resource!(Mouse);
 
 impl Default for Mouse {
     fn default() -> Self {
@@ -275,34 +250,6 @@ mod tests {
         mouse.process_button(MouseButton::Left, false);
         assert!(!mouse.pressed(MouseButton::Left));
         assert!(mouse.pressed(MouseButton::Right));
-    }
-
-    #[test]
-    fn test_mouse_button_conversion() {
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Left),
-            MouseButton::Left
-        );
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Right),
-            MouseButton::Right
-        );
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Middle),
-            MouseButton::Middle
-        );
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Back),
-            MouseButton::Other(3)
-        );
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Forward),
-            MouseButton::Other(4)
-        );
-        assert_eq!(
-            MouseButton::from(winit::event::MouseButton::Other(10)),
-            MouseButton::Other(10)
-        );
     }
 
     #[test]

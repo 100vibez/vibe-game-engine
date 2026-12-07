@@ -35,7 +35,7 @@ Criteria 2 and 3 are the rule `ecs_library` of `scripts/code_standards.py`, whic
 
 ## Notes
 
-**Exception: `vibe-input`.** `vibe-core` depends on `vibe-input`, because the window loop of `App` writes the keyboard, mouse and touch resources. So `vibe-input` cannot take its names from `vibe-core`, and it still lists the library, in its manifest and in four files. The baseline of the check records these five lines, and they can only become fewer. The exception ends when input is written by systems in the schedule, which is the work on the frame in ADR-0012.
+**The exception for `vibe-input` has ended.** `vibe-core` depended on `vibe-input`, because the window loop of `App` wrote the keyboard, mouse and touch resources, so `vibe-input` listed the library in its manifest and in four files. With [REQ-CORE-013](REQ-CORE-013.md) the input is written by systems, `vibe-input` depends on `vibe-core` and takes its names from it, and the baseline of the check has no line for the rule.
 
 The types behind the names are still those of the library. The engine's own entity, world and system parameter types are the second and third parts of the border.
 

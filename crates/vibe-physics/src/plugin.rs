@@ -83,7 +83,7 @@ mod tests {
     fn req_core_012_the_events_of_physics_are_added_and_dropped() {
         use std::time::Duration;
         use vibe_core::ecs::Events;
-        use vibe_core::Time;
+        use vibe_core::Clock;
 
         for with_config in [false, true] {
             let mut app = App::new();
@@ -106,7 +106,7 @@ mod tests {
 
             for _ in 0..3 {
                 let step = Duration::from_secs(1) / 60;
-                app.world_mut().resource_mut::<Time>().update(step);
+                app.world_mut().resource_mut::<Clock>().set_frame(step);
                 app.update();
             }
 

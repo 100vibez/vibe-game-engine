@@ -5150,7 +5150,6 @@ dependencies = [
  "log",
  "serde",
  "uuid",
- "vibe-input",
  "winit",
 ]
 
@@ -5215,9 +5214,8 @@ dependencies = [
 name = "vibe-input"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "serde",
- "winit",
+ "vibe-core",
 ]
 
 [[package]]

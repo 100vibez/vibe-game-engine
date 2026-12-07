@@ -11,13 +11,17 @@
 pub mod action;
 pub mod keyboard;
 pub mod mouse;
+mod systems;
 pub mod touch;
 
 // Re-export commonly used types
 pub use action::{ActionBindings, InputActions, InputBinding};
-pub use keyboard::{KeyCode, KeyState, Keyboard};
-pub use mouse::{ButtonState, Mouse, MouseButton};
-pub use touch::{Touch, TouchPhase, Touches};
+pub use keyboard::{KeyState, Keyboard};
+pub use mouse::{ButtonState, Mouse};
+pub use systems::InputPlugin;
+pub use touch::{Touch, Touches};
+// The types of keys, buttons and touches are those of the window reports.
+pub use vibe_core::{KeyCode, MouseButton, TouchPhase};
 
 /// Version information for the input crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

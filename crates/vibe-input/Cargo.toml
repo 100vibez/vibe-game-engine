@@ -6,9 +6,8 @@ license = "MIT"
 description = "Input handling for Vibe game engine"
 
 [dependencies]
-bevy_ecs.workspace = true
-winit.workspace = true
 serde.workspace = true
+vibe-core = { path = "../vibe-core" }
 
 [lints]
 workspace = true

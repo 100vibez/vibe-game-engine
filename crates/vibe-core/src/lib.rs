@@ -30,6 +30,7 @@
 
 // Module declarations
 mod app;
+mod clock;
 mod core_plugin;
 pub mod ecs;
 mod events;
@@ -40,21 +41,25 @@ pub mod systems;
 mod time;
 mod window;
 mod window_handle;
+mod window_loop;
+mod window_report;
 
 pub mod components;
 
 // Re-export public API
 pub use app::{App, PendingResize};
+pub use clock::Clock;
 pub use components::{
     Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
 };
 pub use core_plugin::CorePlugin;
 pub use fixed_time::FixedTime;
-pub use frame::Phase;
+pub use frame::{Phase, StartOfFrame};
 pub use plugin::Plugin;
 pub use time::Time;
 pub use window::WindowConfig;
 pub use window_handle::WindowHandle;
+pub use window_report::{KeyCode, MouseButton, TouchPhase, WindowReport};
 
 pub use crate::ecs::World;
 

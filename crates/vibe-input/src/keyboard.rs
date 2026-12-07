@@ -2,87 +2,8 @@
 //!
 //! This module provides keyboard input state tracking and management.
 
-use bevy_ecs::system::Resource;
 use std::collections::HashMap;
-
-/// Represents keyboard key codes for common keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum KeyCode {
-    // Letters A-Z
-    A,
-    B,
-    C,
-    D,
-    E,
-    F,
-    G,
-    H,
-    I,
-    J,
-    K,
-    L,
-    M,
-    N,
-    O,
-    P,
-    Q,
-    R,
-    S,
-    T,
-    U,
-    V,
-    W,
-    X,
-    Y,
-    Z,
-
-    // Numbers 0-9
-    Digit0,
-    Digit1,
-    Digit2,
-    Digit3,
-    Digit4,
-    Digit5,
-    Digit6,
-    Digit7,
-    Digit8,
-    Digit9,
-
-    // Arrow keys
-    ArrowUp,
-    ArrowDown,
-    ArrowLeft,
-    ArrowRight,
-
-    // Special keys
-    Space,
-    Enter,
-    Escape,
-    Tab,
-    Backspace,
-
-    // Modifier keys
-    ShiftLeft,
-    ShiftRight,
-    ControlLeft,
-    ControlRight,
-    AltLeft,
-    AltRight,
-
-    // Function keys F1-F12
-    F1,
-    F2,
-    F3,
-    F4,
-    F5,
-    F6,
-    F7,
-    F8,
-    F9,
-    F10,
-    F11,
-    F12,
-}
+use vibe_core::KeyCode;
 
 /// Tracks the state of a single key.
 #[derive(Debug, Clone, Copy, Default)]
@@ -97,13 +18,14 @@ pub struct KeyState {
 
 /// Keyboard input resource for tracking key states.
 ///
-/// This resource should be added to the Bevy ECS world and updated
-/// each frame with keyboard events from the windowing system.
-#[derive(Debug, Default, Resource)]
+/// [`InputPlugin`](crate::InputPlugin) adds it, with the system that writes it in each frame
+/// from what the window reported.
+#[derive(Debug, Default)]
 pub struct Keyboard {
     /// Map of key codes to their current state.
     key_states: HashMap<KeyCode, KeyState>,
 }
+vibe_core::resource!(Keyboard);
 
 impl Keyboard {
     /// Creates a new keyboard input tracker.
@@ -166,93 +88,6 @@ impl Keyboard {
         for state in self.key_states.values_mut() {
             state.just_pressed = false;
             state.just_released = false;
-        }
-    }
-}
-
-/// Conversion from winit's `KeyCode` to our `KeyCode`.
-impl From<winit::keyboard::KeyCode> for KeyCode {
-    #[allow(clippy::match_same_arms)]
-    fn from(key: winit::keyboard::KeyCode) -> Self {
-        match key {
-            // Letters
-            winit::keyboard::KeyCode::KeyA => KeyCode::A,
-            winit::keyboard::KeyCode::KeyB => KeyCode::B,
-            winit::keyboard::KeyCode::KeyC => KeyCode::C,
-            winit::keyboard::KeyCode::KeyD => KeyCode::D,
-            winit::keyboard::KeyCode::KeyE => KeyCode::E,
-            winit::keyboard::KeyCode::KeyF => KeyCode::F,
-            winit::keyboard::KeyCode::KeyG => KeyCode::G,
-            winit::keyboard::KeyCode::KeyH => KeyCode::H,
-            winit::keyboard::KeyCode::KeyI => KeyCode::I,
-            winit::keyboard::KeyCode::KeyJ => KeyCode::J,
-            winit::keyboard::KeyCode::KeyK => KeyCode::K,
-            winit::keyboard::KeyCode::KeyL => KeyCode::L,
-            winit::keyboard::KeyCode::KeyM => KeyCode::M,
-            winit::keyboard::KeyCode::KeyN => KeyCode::N,
-            winit::keyboard::KeyCode::KeyO => KeyCode::O,
-            winit::keyboard::KeyCode::KeyP => KeyCode::P,
-            winit::keyboard::KeyCode::KeyQ => KeyCode::Q,
-            winit::keyboard::KeyCode::KeyR => KeyCode::R,
-            winit::keyboard::KeyCode::KeyS => KeyCode::S,
-            winit::keyboard::KeyCode::KeyT => KeyCode::T,
-            winit::keyboard::KeyCode::KeyU => KeyCode::U,
-            winit::keyboard::KeyCode::KeyV => KeyCode::V,
-            winit::keyboard::KeyCode::KeyW => KeyCode::W,
-            winit::keyboard::KeyCode::KeyX => KeyCode::X,
-            winit::keyboard::KeyCode::KeyY => KeyCode::Y,
-            winit::keyboard::KeyCode::KeyZ => KeyCode::Z,
-
-            // Numbers
-            winit::keyboard::KeyCode::Digit0 => KeyCode::Digit0,
-            winit::keyboard::KeyCode::Digit1 => KeyCode::Digit1,
-            winit::keyboard::KeyCode::Digit2 => KeyCode::Digit2,
-            winit::keyboard::KeyCode::Digit3 => KeyCode::Digit3,
-            winit::keyboard::KeyCode::Digit4 => KeyCode::Digit4,
-            winit::keyboard::KeyCode::Digit5 => KeyCode::Digit5,
-            winit::keyboard::KeyCode::Digit6 => KeyCode::Digit6,
-            winit::keyboard::KeyCode::Digit7 => KeyCode::Digit7,
-            winit::keyboard::KeyCode::Digit8 => KeyCode::Digit8,
-            winit::keyboard::KeyCode::Digit9 => KeyCode::Digit9,
-
-            // Arrow keys
-            winit::keyboard::KeyCode::ArrowUp => KeyCode::ArrowUp,
-            winit::keyboard::KeyCode::ArrowDown => KeyCode::ArrowDown,
-            winit::keyboard::KeyCode::ArrowLeft => KeyCode::ArrowLeft,
-            winit::keyboard::KeyCode::ArrowRight => KeyCode::ArrowRight,
-
-            // Special keys
-            winit::keyboard::KeyCode::Space => KeyCode::Space,
-            winit::keyboard::KeyCode::Enter => KeyCode::Enter,
-            winit::keyboard::KeyCode::Escape => KeyCode::Escape,
-            winit::keyboard::KeyCode::Tab => KeyCode::Tab,
-            winit::keyboard::KeyCode::Backspace => KeyCode::Backspace,
-
-            // Modifier keys
-            winit::keyboard::KeyCode::ShiftLeft => KeyCode::ShiftLeft,
-            winit::keyboard::KeyCode::ShiftRight => KeyCode::ShiftRight,
-            winit::keyboard::KeyCode::ControlLeft => KeyCode::ControlLeft,
-            winit::keyboard::KeyCode::ControlRight => KeyCode::ControlRight,
-            winit::keyboard::KeyCode::AltLeft => KeyCode::AltLeft,
-            winit::keyboard::KeyCode::AltRight => KeyCode::AltRight,
-
-            // Function keys
-            winit::keyboard::KeyCode::F1 => KeyCode::F1,
-            winit::keyboard::KeyCode::F2 => KeyCode::F2,
-            winit::keyboard::KeyCode::F3 => KeyCode::F3,
-            winit::keyboard::KeyCode::F4 => KeyCode::F4,
-            winit::keyboard::KeyCode::F5 => KeyCode::F5,
-            winit::keyboard::KeyCode::F6 => KeyCode::F6,
-            winit::keyboard::KeyCode::F7 => KeyCode::F7,
-            winit::keyboard::KeyCode::F8 => KeyCode::F8,
-            winit::keyboard::KeyCode::F9 => KeyCode::F9,
-            winit::keyboard::KeyCode::F10 => KeyCode::F10,
-            winit::keyboard::KeyCode::F11 => KeyCode::F11,
-            winit::keyboard::KeyCode::F12 => KeyCode::F12,
-
-            // For any unmapped keys, default to Escape
-            // In a real implementation, you might want to handle this differently
-            _ => KeyCode::Escape,
         }
     }
 }
@@ -364,64 +199,5 @@ mod tests {
         keyboard.process_key_event(KeyCode::A, true);
         // Should not register as "just pressed" again
         assert!(keyboard.pressed(KeyCode::A));
-    }
-
-    #[test]
-    fn test_winit_conversion() {
-        // Test letter conversion
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::KeyA), KeyCode::A);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::KeyZ), KeyCode::Z);
-
-        // Test number conversion
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Digit0),
-            KeyCode::Digit0
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Digit9),
-            KeyCode::Digit9
-        );
-
-        // Test arrow keys
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ArrowUp),
-            KeyCode::ArrowUp
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ArrowDown),
-            KeyCode::ArrowDown
-        );
-
-        // Test special keys
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Space),
-            KeyCode::Space
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Enter),
-            KeyCode::Enter
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Escape),
-            KeyCode::Escape
-        );
-
-        // Test modifiers
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ShiftLeft),
-            KeyCode::ShiftLeft
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ControlLeft),
-            KeyCode::ControlLeft
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::AltLeft),
-            KeyCode::AltLeft
-        );
-
-        // Test function keys
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::F1), KeyCode::F1);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::F12), KeyCode::F12);
     }
 }

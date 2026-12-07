@@ -22,6 +22,8 @@ Input handling for the Vibe game engine.
 | `Touches` | Active touch points |
 | `InputActions` | Named action bindings |
 
+`InputPlugin` adds these resources, and the systems of the phase `Input` that write the first three in each frame from what the window reported (`vibe_core::WindowReport`). A `Game` and the default plugins of the engine add the plugin. A test sends reports by hand and reads the same state as a game with a window.
+
 ## Usage
 
 ### Keyboard Input

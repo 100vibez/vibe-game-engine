@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 use vibe_core::ecs::{EventReader, EventWriter, Events, IntoSystemConfigs, ResMut};
-use vibe_core::{event, resource, App, FixedTime, Phase, Time};
+use vibe_core::{event, resource, App, Clock, FixedTime, Phase};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Hit(u32);
@@ -45,7 +45,7 @@ fn app() -> App {
 
 /// Runs one frame of the given length.
 fn frame(app: &mut App, length: Duration) {
-    app.world_mut().resource_mut::<Time>().update(length);
+    app.world_mut().resource_mut::<Clock>().set_frame(length);
     app.update();
 }
 

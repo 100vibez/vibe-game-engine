@@ -5,8 +5,8 @@
 | ID | REQ-CORE-013 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #252; decision 3 of `docs/decisions/ADR-0012-ecs-border.md`; the exception in the Notes of [REQ-CORE-006](REQ-CORE-006.md) |
+| Status | Implemented |
+| Source | Issues #252 and #271; decision 3 of `docs/decisions/ADR-0012-ecs-border.md`; the exception in the Notes of [REQ-CORE-006](REQ-CORE-006.md) |
 | Crates | `vibe-core`, `vibe-input`, `vibe-engine` |
 
 ## Requirement
@@ -39,6 +39,14 @@ Tests named `req_core_013_*`: in `vibe-core` for the clock (criteria 2, 8, 9); i
 The list of criterion 1 is the one place where something outside the schedule writes to the world. It cannot be a system: the operating system calls the window loop when it wants to.
 
 What the window reported needs types for keys and buttons. Today they are in `vibe-input`. For criterion 5 the proposal is that the entries of the list are plain types of `vibe-core`, and that `vibe-input` builds its own state from them. This is a choice for the pull request that implements it.
+
+**Implemented, not yet verified.** The tests of criteria 2 to 5 and 7 to 9 pass, and a game was run with a window and drew the same picture as before. One thing is open: nobody has pressed keys and moved the mouse in a game with a window since the change, which is the check by hand of criteria 1, 6 and 10.
+
+**As built.** The list of criterion 1 is the event `WindowReport` of `vibe-core`, with the plain types `KeyCode`, `MouseButton` and `TouchPhase`, which moved there from `vibe-input`; `vibe-input` still gives them under the same names. The clock is the resource `Clock`: `Clock::set_frame` and `Clock::with_frames_of` are criterion 8, `Clock::set_max_frame` is criterion 9. The systems of the engine that start a frame are in the group `StartOfFrame`. The input resources and their systems are `InputPlugin` of `vibe-input`, which the default plugins of the engine add. An `App` that is made without them has no input resources; before, `App::new` inserted them.
+
+The loop still inserts the resource `WindowHandle` once, when the window opens and before the first frame. That is the window itself and not a report of it.
+
+Two things that a game sees changed besides criterion 9. The first frame has no length: before, it had the time since the window was made. And an `App` without a window reads the clock of the machine in `App::update`, where its time stood still before.
 
 The limit of criterion 9 is also what stops a long pause, such as a moved window, from running a burst of fixed steps (REQ-CORE-002, criterion 2). The value is a choice for the maintainer.
 

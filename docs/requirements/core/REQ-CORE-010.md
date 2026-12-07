@@ -5,7 +5,7 @@
 | ID | REQ-CORE-010 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #252; decision 3 of `docs/decisions/ADR-0012-ecs-border.md`, and the first line of its order; section 2.4 of `devlog/research/study-ecs.md` |
 | Crates | `vibe-core`, `vibe-engine` |
 
@@ -46,7 +46,7 @@ Tests named `req_core_010_*` in `crates/vibe-core/tests/frame.rs`: one system in
 
 ## Notes
 
-**Implemented, not yet verified.** One thing is open. The second half of criterion 7 waits for [REQ-CORE-013](REQ-CORE-013.md): the window loop still writes the clock and the input state around `App::update`. The other criteria have their tests.
+The second half of criterion 7 came with [REQ-CORE-013](REQ-CORE-013.md): the window loop writes nothing around `App::update` but what the window reported, and the clock and the input state are written by systems of `Input`.
 
 A system is added to a phase with `App::add_system_in(phase, system)`. `App::systems` is the list of criterion 8.
 

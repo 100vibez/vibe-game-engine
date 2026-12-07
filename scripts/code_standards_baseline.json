@@ -1,11 +1,5 @@
 {
-  "ecs_library": {
-    "crates/vibe-input/Cargo.toml": 1,
-    "crates/vibe-input/src/action.rs": 1,
-    "crates/vibe-input/src/keyboard.rs": 1,
-    "crates/vibe-input/src/mouse.rs": 1,
-    "crates/vibe-input/src/touch.rs": 1
-  },
+  "ecs_library": {},
   "file_lines": {
     "crates/vibe-assets/src/packer.rs": 712,
     "crates/vibe-assets/src/project/descriptor.rs": 580,
@@ -57,18 +51,16 @@
     "examples/all-features-demo/src/main.rs": 772,
     "examples/emissive-demo/src/main.rs": 552,
     "examples/multi-light-demo/src/main.rs": 578,
-    "examples/physics-demo/src/main.rs": 634,
+    "examples/physics-demo/src/main.rs": 633,
     "examples/scene-test/src/main.rs": 636
   },
   "function_lines": {
     "crates/vibe-assets/src/gltf_loader/mod.rs": 1,
-    "crates/vibe-core/src/app.rs": 1,
     "crates/vibe-editor/src/entity_renderer.rs": 2,
     "crates/vibe-editor/src/grid.rs": 3,
     "crates/vibe-engine/src/render/setup.rs": 1,
     "crates/vibe-engine/src/render/state.rs": 2,
     "crates/vibe-engine/tests/render_features/models.rs": 1,
-    "crates/vibe-input/src/keyboard.rs": 1,
     "crates/vibe-physics/src/systems.rs": 4,
     "crates/vibe-renderer/src/blit.rs": 1,
     "crates/vibe-renderer/src/bloom.rs": 2,
@@ -131,7 +123,6 @@
     "crates/vibe-assets/src/gltf_loader/tests.rs": 1,
     "crates/vibe-assets/src/gpu_texture/importer.rs": 1,
     "crates/vibe-assets/src/registry.rs": 3,
-    "crates/vibe-core/src/app.rs": 3,
     "crates/vibe-editor/src/grid.rs": 4,
     "crates/vibe-engine/src/render/model.rs": 2,
     "crates/vibe-engine/src/render/setup.rs": 3,

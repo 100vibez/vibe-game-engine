@@ -2,21 +2,14 @@
 //!
 //! Provides the `App` struct which manages the ECS world, systems schedule,
 //! window creation, and the main game loop. The loop runs the phases of the frame once for each frame
-//! that is drawn; there is no fixed time step (REQ-CORE-002).
+//! that is drawn.
 
-use crate::ecs::{IntoSystem, Resource, Systems, World};
+use crate::clock::{advance_time, Clock};
+use crate::ecs::{world_system, IntoSystem, IntoSystemConfigs, Resource, Systems, World};
 use crate::events::{drop_read_events, EventLists};
-use crate::frame::{Frame, Phase};
-use crate::{Time, WindowConfig, WindowHandle};
-use std::sync::Arc;
-use std::time::Instant;
-use vibe_input::{Keyboard, Mouse, Touches};
-use winit::{
-    application::ApplicationHandler,
-    event::{ElementState, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
-    window::{Window, WindowId},
-};
+use crate::frame::{Frame, Phase, StartOfFrame};
+use crate::window_loop::note_resize;
+use crate::{Time, WindowConfig, WindowReport};
 
 /// Resource to signal a pending window resize.
 /// The render system should check for this and resize accordingly.
@@ -61,18 +54,18 @@ pub struct App {
 }
 
 impl App {
-    /// Creates a new application with an empty world and schedule.
+    /// Creates a new application with an empty world and the systems that start a frame.
     ///
-    /// The `Time`, `Keyboard`, `Mouse`, and `Touches` resources are automatically inserted.
+    /// The resources [`Time`], [`Clock`](crate::Clock) and [`FixedTime`](crate::FixedTime)
+    /// are there. The input state comes with the plugin of `vibe-input`, which a `Game` and
+    /// the default plugins of the engine add.
     #[must_use]
     pub fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(Time::default());
+        world.insert_resource(Clock::default());
         world.insert_resource(crate::FixedTime::default());
         world.insert_resource(EventLists::default());
-        world.insert_resource(Keyboard::new());
-        world.insert_resource(Mouse::default());
-        world.insert_resource(Touches::default());
 
         let mut app = Self {
             world,
@@ -82,7 +75,14 @@ impl App {
             started: false,
             order_check: false,
         };
-        app.add_system_in(Phase::Input, drop_read_events);
+        app.add_event::<WindowReport>();
+        app.add_system_in(
+            Phase::Input,
+            (advance_time, world_system(drop_read_events))
+                .chain()
+                .in_set(StartOfFrame),
+        );
+        app.add_system_in(Phase::Input, note_resize.after(StartOfFrame));
         app
     }
 
@@ -239,19 +239,7 @@ impl App {
             self.world.insert_resource(WindowConfig::default());
         }
 
-        let event_loop = EventLoop::new().expect("Failed to create event loop");
-        event_loop.set_control_flow(ControlFlow::Poll);
-
-        let mut app_runner = AppRunner {
-            app: self,
-            window: None,
-            last_update: Instant::now(),
-            window_initialized: false,
-        };
-
-        event_loop
-            .run_app(&mut app_runner)
-            .expect("Failed to run event loop");
+        crate::window_loop::run(self);
     }
 
     /// Runs one frame: every phase once, in the order of [`Phase::ALL`].
@@ -324,161 +312,6 @@ fn run_once(systems: &mut Systems, world: &mut World, kind: &str) {
         panic!("the {kind} systems cannot run: {problem}");
     }
     systems.run(world);
-}
-
-/// Internal struct that implements winit's `ApplicationHandler`.
-struct AppRunner {
-    app: App,
-    window: Option<Arc<Window>>,
-    last_update: Instant,
-    window_initialized: bool,
-}
-
-impl ApplicationHandler for AppRunner {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_none() {
-            // Get window config from resources
-            let config = self
-                .app
-                .world
-                .get_resource::<WindowConfig>()
-                .cloned()
-                .unwrap_or_default();
-
-            // Create window attributes
-            let window_attributes = Window::default_attributes()
-                .with_title(config.title.clone())
-                .with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height))
-                .with_resizable(config.resizable);
-
-            // Create the window
-            let window = event_loop
-                .create_window(window_attributes)
-                .expect("Failed to create window");
-
-            let window = Arc::new(window);
-            self.window = Some(Arc::clone(&window));
-            self.last_update = Instant::now();
-
-            // Store window handle as resource
-            self.app
-                .world
-                .insert_resource(WindowHandle::new_from_arc(Arc::clone(&window)));
-            self.window_initialized = true;
-
-            let width = config.width;
-            let height = config.height;
-            log::info!("Window created: {width}x{height}");
-        }
-    }
-
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
-        match event {
-            WindowEvent::CloseRequested => {
-                log::info!("Close requested, exiting application");
-                event_loop.exit();
-            }
-            WindowEvent::Resized(size) => {
-                let width = size.width;
-                let height = size.height;
-                log::debug!("Window resized to {width}x{height}");
-                // Store new size as a resource so the render system can pick it up
-                self.app
-                    .world
-                    .insert_resource(PendingResize(size.width, size.height));
-            }
-            WindowEvent::KeyboardInput { event, .. } => {
-                // Process keyboard input
-                if let winit::keyboard::PhysicalKey::Code(key_code) = event.physical_key {
-                    let pressed = event.state == ElementState::Pressed;
-                    let key = vibe_input::KeyCode::from(key_code);
-                    if let Some(mut keyboard) = self.app.world.get_resource_mut::<Keyboard>() {
-                        keyboard.process_key_event(key, pressed);
-                    }
-                }
-            }
-            WindowEvent::CursorMoved { position, .. } => {
-                // Process mouse movement
-                if let Some(mut mouse) = self.app.world.get_resource_mut::<Mouse>() {
-                    mouse.process_motion(position.x as f32, position.y as f32);
-                }
-            }
-            WindowEvent::MouseInput { state, button, .. } => {
-                // Process mouse buttons
-                let pressed = state == ElementState::Pressed;
-                let btn = vibe_input::MouseButton::from(button);
-                if let Some(mut mouse) = self.app.world.get_resource_mut::<Mouse>() {
-                    mouse.process_button(btn, pressed);
-                }
-            }
-            WindowEvent::MouseWheel { delta, .. } => {
-                // Process mouse wheel
-                if let Some(mut mouse) = self.app.world.get_resource_mut::<Mouse>() {
-                    match delta {
-                        winit::event::MouseScrollDelta::LineDelta(x, y) => {
-                            mouse.process_scroll(x, y);
-                        }
-                        winit::event::MouseScrollDelta::PixelDelta(pos) => {
-                            mouse.process_scroll(pos.x as f32, pos.y as f32);
-                        }
-                    }
-                }
-            }
-            WindowEvent::Touch(touch) => {
-                // Process touch input
-                let phase = vibe_input::TouchPhase::from(touch.phase);
-                if let Some(mut touches) = self.app.world.get_resource_mut::<Touches>() {
-                    touches.process_touch(
-                        touch.id,
-                        (touch.location.x as f32, touch.location.y as f32),
-                        phase,
-                    );
-                }
-            }
-            WindowEvent::RedrawRequested => {
-                // Update time
-                let now = Instant::now();
-                let delta = now.duration_since(self.last_update);
-                self.last_update = now;
-
-                if let Some(mut time) = self.app.world.get_resource_mut::<Time>() {
-                    time.update(delta);
-                }
-
-                // Run the frame; its last phase draws the picture
-                self.app.update();
-
-                // Clear input frame state at end of frame
-                if let Some(mut keyboard) = self.app.world.get_resource_mut::<Keyboard>() {
-                    keyboard.clear_just_states();
-                }
-                if let Some(mut mouse) = self.app.world.get_resource_mut::<Mouse>() {
-                    mouse.clear_frame_state();
-                }
-                if let Some(mut touches) = self.app.world.get_resource_mut::<Touches>() {
-                    touches.clear_frame_state();
-                }
-
-                // Request next frame
-                if let Some(window) = &self.window {
-                    window.request_redraw();
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        // Request a redraw to keep the loop running
-        if let Some(window) = &self.window {
-            window.request_redraw();
-        }
-    }
 }
 
 #[cfg(test)]

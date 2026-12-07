@@ -32,6 +32,7 @@ Core foundation crate for the Vibe game engine.
 | Resource | Description |
 |----------|-------------|
 | `Time` | Frame timing information |
+| `Clock` | Where the length of a frame comes from. A test sets it |
 
 ### Systems
 
