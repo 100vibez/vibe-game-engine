@@ -1,5 +1,4 @@
 // Allow dead code during renderer development - some fields are reserved for upcoming features
-#![allow(dead_code)]
 
 //! WebGPU-based 3D rendering for Vibe.
 //!

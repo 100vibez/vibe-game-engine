@@ -39,7 +39,7 @@
 use wgpu::{
     util::DeviceExt, BindGroup, Buffer, Device, LoadOp, Operations, Queue,
     RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler,
-    StoreOp, Texture, TextureFormat, TextureView,
+    StoreOp, TextureFormat, TextureView,
 };
 
 use crate::contact_shadows::ContactShadowUniform;
@@ -90,8 +90,6 @@ pub struct OpaquePass {
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
-    /// Default shadow depth texture (1x1 white).
-    default_shadow_texture: Texture,
     /// Default shadow texture view.
     default_shadow_view: TextureView,
     /// Shadow comparison sampler.
@@ -377,7 +375,6 @@ impl OpaquePass {
             clear_color: false,
             clear_color_value: wgpu::Color::BLACK,
             default_textures,
-            default_shadow_texture,
             default_shadow_view,
             shadow_sampler,
             depth_sampler,

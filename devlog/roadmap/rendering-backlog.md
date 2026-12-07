@@ -138,14 +138,14 @@ No frame and no example uses these. Together about 6,000 lines. Pull request #20
 | What | Lines |
 |---|---|
 | `scene/` (`GpuScene` and its buffers). #206 | 2,480 |
-| `culling/gpu_cull.rs` and its shader. #206. The setting `features.gpu_culling` stays for now | 1,100 |
-| The second way to run the graph, with `ResourceRegistry`, `RenderPassContext` and `ComputePassContext` | 900 |
+| `culling/gpu_cull.rs` and its shader. #206. The setting `features.gpu_culling` is removed too (#228) | 1,100 |
+| The second way to run the graph, with `ResourceRegistry`, `RenderPassContext` and `ComputePassContext`. Removed (#228), with the sampler types that only it used | 900 |
 | `graph/aliasing.rs`. #206 | 700 |
 | The presets in `settings.rs`, and the fields of `RenderSettings` that nothing reads. Removed with the whole type (#228) | 530 |
 | `TexturedPipeline` and its shader, the empty `Renderer`, two constants. #206. `BrdfLut::generate_cpu` stays for now | 270 |
-| Nine values of `DebugVisualization`, `Node::on_resize`, `Node::outputs`, `PipelineTemplate::Hybrid`, `quality.post_process`, `output.hdr`, `output.target_format` | |
+| Nine values of `DebugVisualization`, `Node::on_resize`, `Node::outputs`, `PipelineTemplate::Hybrid`, `quality.post_process`, `output.hdr`, `output.target_format`. Removed (#228), and `temporal` with them | |
 
-The crate begins with `#![allow(dead_code)]`, which is why the compiler never reported any of this. Removing that line shows what else is unused.
+The crate began with `#![allow(dead_code)]`, which is why the compiler never reported any of this. The line is removed (#228). The compiler then reported nine more items: four functions for bind groups, and five fields that were stored and never read. They are removed. What it cannot report stays: public items that no frame uses, such as `BrdfLut::generate_cpu`, and unit tests that assert nothing about the engine.
 
 ### The same thing twice
 

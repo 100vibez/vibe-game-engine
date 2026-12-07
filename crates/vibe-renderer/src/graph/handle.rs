@@ -208,24 +208,6 @@ pub type TextureHandle = ResourceHandle<TextureMarker>;
 /// ```
 pub type BufferHandle = ResourceHandle<BufferMarker>;
 
-/// Handle to a sampler resource in the render graph.
-///
-/// This is a type-safe handle that can only reference sampler resources.
-/// Samplers are immutable after creation and describe how textures are sampled.
-///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::graph::SamplerHandle;
-///
-/// let handle = SamplerHandle::new(0, 1);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SamplerMarker;
-
-/// Handle to a sampler resource in the render graph.
-pub type SamplerHandle = ResourceHandle<SamplerMarker>;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,13 +265,6 @@ mod tests {
         let handle: BufferHandle = BufferHandle::new(10, 5);
         assert_eq!(handle.index(), 10);
         assert_eq!(handle.generation(), 5);
-    }
-
-    #[test]
-    fn test_sampler_handle() {
-        let handle: SamplerHandle = SamplerHandle::new(2, 1);
-        assert_eq!(handle.index(), 2);
-        assert_eq!(handle.generation(), 1);
     }
 
     #[test]

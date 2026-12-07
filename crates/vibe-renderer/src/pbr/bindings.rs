@@ -360,73 +360,6 @@ pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLa
     })
 }
 
-/// Creates a GPU scene storage buffer bind group layout for indirect rendering.
-///
-/// Layout: Group 7
-/// - Binding 0: Object data (transforms) - storage buffer, read-only
-/// - Binding 1: Object metadata - storage buffer, read-only
-/// - Binding 2: Material data - storage buffer, read-only
-/// - Binding 3: Visible indices from GPU culling - storage buffer, read-only
-pub fn create_scene_storage_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("PBR Indirect Scene Bind Group Layout"),
-        entries: &[
-            // Binding 0: Object data (transforms)
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            // Binding 1: Object metadata
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            // Binding 2: Materials
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            // Binding 3: Visible indices (from GPU culling)
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    })
-}
-
-/// Creates an empty bind group layout (for reserved/unused slots).
-pub fn create_empty_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[],
-    })
-}
-
 // ============================================================================
 // Bind Group Creation Functions
 // ============================================================================
@@ -643,52 +576,6 @@ pub fn create_fog_bind_group(
             wgpu::BindGroupEntry {
                 binding: 8,
                 resource: wgpu::BindingResource::Sampler(effects.probe_sampler),
-            },
-        ],
-    })
-}
-
-/// Creates an empty bind group (for reserved/unused slots).
-pub fn create_empty_bind_group(
-    device: &Device,
-    layout: &BindGroupLayout,
-    label: &str,
-) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[],
-    })
-}
-
-/// Creates a scene storage bind group for GPU-driven indirect rendering.
-pub fn create_scene_storage_bind_group(
-    device: &Device,
-    layout: &BindGroupLayout,
-    object_data_buffer: &Buffer,
-    object_metadata_buffer: &Buffer,
-    material_buffer: &Buffer,
-    visible_indices_buffer: &Buffer,
-) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("PBR Indirect Scene Bind Group"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: object_data_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: object_metadata_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: material_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: visible_indices_buffer.as_entire_binding(),
             },
         ],
     })

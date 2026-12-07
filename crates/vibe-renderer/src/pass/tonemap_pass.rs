@@ -68,8 +68,6 @@ pub struct TonemapPass {
     bloom_intensity: f32,
     /// Output texture format.
     output_format: TextureFormat,
-    /// Fallback black texture for when bloom is not available.
-    fallback_bloom_texture: Option<wgpu::Texture>,
     /// Leaves the light as it is, for when there is no automatic exposure.
     no_exposure: Buffer,
     /// Fallback black texture view.
@@ -96,8 +94,7 @@ impl TonemapPass {
         let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
 
         // Create fallback black texture for when bloom is not available
-        let (fallback_bloom_texture, fallback_bloom_view) =
-            Self::create_fallback_bloom_texture(device, queue);
+        let fallback_bloom_view = Self::create_fallback_bloom_texture(device, queue);
 
         Self {
             enabled: true,
@@ -109,7 +106,6 @@ impl TonemapPass {
             gamma: 2.2,
             bloom_intensity: 1.0,
             output_format,
-            fallback_bloom_texture: Some(fallback_bloom_texture),
             no_exposure: create_exposure_buffer(device),
             fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
             width: 0,
@@ -144,10 +140,7 @@ impl TonemapPass {
     ///
     /// The texture is properly initialized to black (all zeros) to avoid
     /// undefined behavior when sampling uninitialized GPU memory.
-    fn create_fallback_bloom_texture(
-        device: &Device,
-        queue: &Queue,
-    ) -> (wgpu::Texture, TextureView) {
+    fn create_fallback_bloom_texture(device: &Device, queue: &Queue) -> TextureView {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Fallback Bloom Texture"),
             size: wgpu::Extent3d {
@@ -186,8 +179,7 @@ impl TonemapPass {
             },
         );
 
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        (texture, view)
+        texture.create_view(&wgpu::TextureViewDescriptor::default())
     }
 
     /// Converts settings enum to pipeline mode.
