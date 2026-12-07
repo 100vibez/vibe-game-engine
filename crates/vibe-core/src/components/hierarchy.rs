@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn test_parent_get() {
-        let entity = Entity::from_raw(42);
+        let entity = crate::ecs::World::new().spawn_empty();
         let parent = Parent(entity);
         assert_eq!(parent.get(), entity);
     }
@@ -159,8 +159,9 @@ mod tests {
 
     #[test]
     fn test_children_iter() {
-        let e1 = Entity::from_raw(1);
-        let e2 = Entity::from_raw(2);
+        let mut world = crate::ecs::World::new();
+        let e1 = world.spawn_empty();
+        let e2 = world.spawn_empty();
         let children = Children(vec![e1, e2]);
 
         let collected: Vec<_> = children.iter().copied().collect();

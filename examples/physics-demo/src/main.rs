@@ -472,32 +472,30 @@ fn spawn_cube(world: &mut World, position: Vec3) -> Entity {
         1.0,
     ];
 
-    world
-        .spawn((
-            Name::new("Cube"),
-            Transform {
-                position,
-                rotation: Quat::from_euler(
-                    glam::EulerRot::XYZ,
-                    rng.random_range(0.0..std::f32::consts::TAU),
-                    rng.random_range(0.0..std::f32::consts::TAU),
-                    rng.random_range(0.0..std::f32::consts::TAU),
-                ),
-                scale: Vec3::ONE,
-            },
-            GlobalTransform::default(),
-            RigidBodyType::Dynamic,
-            Collider::cuboid(half_size, half_size, half_size)
-                .with_restitution(0.3)
-                .with_friction(0.5),
-            Velocity::default(),
-            PhysicsRenderable {
-                color,
-                half_extents: Vec3::splat(half_size),
-                mesh_type: MeshType::Cube,
-            },
-        ))
-        .id()
+    world.spawn((
+        Name::new("Cube"),
+        Transform {
+            position,
+            rotation: Quat::from_euler(
+                glam::EulerRot::XYZ,
+                rng.random_range(0.0..std::f32::consts::TAU),
+                rng.random_range(0.0..std::f32::consts::TAU),
+                rng.random_range(0.0..std::f32::consts::TAU),
+            ),
+            scale: Vec3::ONE,
+        },
+        GlobalTransform::default(),
+        RigidBodyType::Dynamic,
+        Collider::cuboid(half_size, half_size, half_size)
+            .with_restitution(0.3)
+            .with_friction(0.5),
+        Velocity::default(),
+        PhysicsRenderable {
+            color,
+            half_extents: Vec3::splat(half_size),
+            mesh_type: MeshType::Cube,
+        },
+    ))
 }
 
 /// System to spawn entities on key press
@@ -592,7 +590,7 @@ fn spawn_system(
         for (i, entity) in entities.into_iter().enumerate() {
             if i > 0 {
                 // Skip ground (first entity)
-                commands.entity(entity).despawn();
+                commands.despawn(entity);
             }
         }
         spawn_count.0 = 0;

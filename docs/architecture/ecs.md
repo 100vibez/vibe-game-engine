@@ -1,6 +1,6 @@
 # Entity Component System
 
-Entities, components, resources, queries and systems of a game are in `vibe_engine::ecs`. That module is the only place of the engine that names the library under it, `bevy_ecs` 0.15 ([ADR-0012](../decisions/ADR-0012-ecs-border.md), [REQ-CORE-006](../requirements/core/REQ-CORE-006.md)). The types behind the names are still those of the library, so its documentation applies to them; the engine's own entity, world, query and commands are planned ([REQ-CORE-007](../requirements/core/REQ-CORE-007.md), [REQ-CORE-008](../requirements/core/REQ-CORE-008.md), [REQ-CORE-009](../requirements/core/REQ-CORE-009.md)).
+Entities, components, resources, queries and systems of a game are in `vibe_engine::ecs`. That module is the only place of the engine that names the library under it, `bevy_ecs` 0.15 ([ADR-0012](../decisions/ADR-0012-ecs-border.md), [REQ-CORE-006](../requirements/core/REQ-CORE-006.md)). `Entity`, `World`, `Query`, `Commands` and `RemovedComponents` are types of the engine, each with a closed list of what it can do ([REQ-CORE-007](../requirements/core/REQ-CORE-007.md), [REQ-CORE-008](../requirements/core/REQ-CORE-008.md), [REQ-CORE-009](../requirements/core/REQ-CORE-009.md)); their documentation is in the API reference of `vibe_core::ecs`. The other names, such as `Res`, `ResMut`, `Mut` and the event types, are still types of the library, so its documentation applies to them.
 
 `vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `IntoSystemConfigs`, `Query`, `Res`, `ResMut`, `Resource`, `With`, `Without` and `World`, and the macros `component!`, `resource!` and `event!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
 
@@ -138,17 +138,13 @@ A child has a `Parent` component, and its parent has a `Children` component that
 use vibe_engine::prelude::*;
 
 let mut world = World::new();
-let car = world
-    .spawn((Transform::from_xyz(10.0, 0.0, 0.0), GlobalTransform::default()))
-    .id();
-let wheel = world
-    .spawn((
-        Transform::from_xyz(1.0, 0.0, 0.0),
-        GlobalTransform::default(),
-        Parent::new(car),
-    ))
-    .id();
-world.entity_mut(car).insert(Children(vec![wheel]));
+let car = world.spawn((Transform::from_xyz(10.0, 0.0, 0.0), GlobalTransform::default()));
+let wheel = world.spawn((
+    Transform::from_xyz(1.0, 0.0, 0.0),
+    GlobalTransform::default(),
+    Parent::new(car),
+));
+world.insert(car, Children(vec![wheel]));
 ```
 
 `SceneSpawner` writes both sides for entities that come from a scene.

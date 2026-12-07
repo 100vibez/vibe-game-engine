@@ -1,0 +1,211 @@
+//! The world of the engine: a closed list of what code can do with it (REQ-CORE-008).
+
+use super::{Entity, Mut, Schedule};
+use bevy_ecs::bundle::Bundle;
+use bevy_ecs::component::Component;
+use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
+use bevy_ecs::system::Resource;
+use bevy_ecs::world::{FromWorld, World as LibraryWorld};
+
+/// Everything that exists in a running game: entities, their components, and resources.
+///
+/// ```
+/// use vibe_core::ecs::*;
+///
+/// struct Health(u32);
+/// component!(Health);
+///
+/// let mut world = World::new();
+/// let hero = world.spawn(Health(10));
+/// assert_eq!(world.get::<Health>(hero).map(|health| health.0), Some(10));
+/// assert!(world.despawn(hero));
+/// assert!(world.get::<Health>(hero).is_none());
+/// ```
+#[derive(Default)]
+#[repr(transparent)]
+pub struct World(LibraryWorld);
+
+impl World {
+    /// Makes an empty world.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn wrap_mut(world: &mut LibraryWorld) -> &mut Self {
+        // SAFETY: `World` is `repr(transparent)` over the library's world, so the two have
+        // the same layout, and the borrow is handed on unchanged.
+        unsafe { &mut *std::ptr::from_mut(world).cast::<Self>() }
+    }
+
+    /// Makes an entity with the given components: one, or a tuple of several.
+    pub fn spawn<B: Bundle>(&mut self, components: B) -> Entity {
+        Entity::wrap(self.0.spawn(components).id())
+    }
+
+    /// Makes an entity with no components.
+    pub fn spawn_empty(&mut self) -> Entity {
+        Entity::wrap(self.0.spawn_empty().id())
+    }
+
+    /// Removes an entity with its components. Says whether it existed.
+    pub fn despawn(&mut self, entity: Entity) -> bool {
+        self.0.despawn(entity.library())
+    }
+
+    /// Says whether the entity exists.
+    #[must_use]
+    pub fn contains(&self, entity: Entity) -> bool {
+        self.0.get_entity(entity.library()).is_ok()
+    }
+
+    /// The number of entities.
+    #[must_use]
+    pub fn entity_count(&self) -> usize {
+        self.0.entities().len() as usize
+    }
+
+    /// Reads a component of an entity. `None` when either does not exist.
+    #[must_use]
+    pub fn get<T: Component>(&self, entity: Entity) -> Option<&T> {
+        self.0.get::<T>(entity.library())
+    }
+
+    /// Gives a component of an entity to change. `None` when either does not exist.
+    pub fn get_mut<T: Component>(&mut self, entity: Entity) -> Option<Mut<'_, T>> {
+        self.0.get_mut::<T>(entity.library())
+    }
+
+    /// Adds components to an entity; one that it has already is replaced.
+    /// Says whether the entity existed.
+    pub fn insert<B: Bundle>(&mut self, entity: Entity, components: B) -> bool {
+        let Ok(mut found) = self.0.get_entity_mut(entity.library()) else {
+            return false;
+        };
+        found.insert(components);
+        true
+    }
+
+    /// Removes components from an entity. Says whether the entity existed.
+    pub fn remove<B: Bundle>(&mut self, entity: Entity) -> bool {
+        let Ok(mut found) = self.0.get_entity_mut(entity.library()) else {
+            return false;
+        };
+        found.remove::<B>();
+        true
+    }
+
+    /// Puts a resource, in place of the one of the same type if there is one.
+    pub fn insert_resource<R: Resource>(&mut self, resource: R) {
+        self.0.insert_resource(resource);
+    }
+
+    /// Puts the default value of a resource when there is none of its type.
+    pub fn init_resource<R: Resource + FromWorld>(&mut self) {
+        self.0.init_resource::<R>();
+    }
+
+    /// Reads a resource.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no resource of this type. See [`World::get_resource`].
+    #[must_use]
+    pub fn resource<R: Resource>(&self) -> &R {
+        self.0.resource::<R>()
+    }
+
+    /// Gives a resource to change.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no resource of this type. See [`World::get_resource_mut`].
+    pub fn resource_mut<R: Resource>(&mut self) -> Mut<'_, R> {
+        self.0.resource_mut::<R>()
+    }
+
+    /// Reads a resource. `None` when there is none of this type.
+    #[must_use]
+    pub fn get_resource<R: Resource>(&self) -> Option<&R> {
+        self.0.get_resource::<R>()
+    }
+
+    /// Gives a resource to change. `None` when there is none of this type.
+    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<Mut<'_, R>> {
+        self.0.get_resource_mut::<R>()
+    }
+
+    /// Says whether there is a resource of this type.
+    #[must_use]
+    pub fn contains_resource<R: Resource>(&self) -> bool {
+        self.0.contains_resource::<R>()
+    }
+
+    /// Takes a resource out and gives it back to the caller.
+    pub fn remove_resource<R: Resource>(&mut self) -> Option<R> {
+        self.0.remove_resource::<R>()
+    }
+
+    /// Takes a resource out, calls `work` with the world and the resource, and puts the
+    /// resource back. This is how code changes a resource and the world together.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there is no resource of this type.
+    pub fn resource_scope<R: Resource, U>(
+        &mut self,
+        work: impl FnOnce(&mut World, Mut<'_, R>) -> U,
+    ) -> U {
+        self.0
+            .resource_scope(|world, resource| work(World::wrap_mut(world), resource))
+    }
+
+    /// Makes a query over the entities that have what `D` asks for.
+    pub fn query<D: QueryData>(&mut self) -> WorldQuery<D> {
+        WorldQuery(self.0.query::<D>())
+    }
+
+    /// Makes a query with a filter, such as `With<Player>`.
+    pub fn query_filtered<D: QueryData, F: QueryFilter>(&mut self) -> WorldQuery<D, F> {
+        WorldQuery(self.0.query_filtered::<D, F>())
+    }
+
+    /// Starts a new moment for "what changed": a change after this call is newer than
+    /// every change before it. Systems do this on their own; code that reads changes with
+    /// the world in its hands, outside a system, calls it after it has read.
+    pub fn increment_change_tick(&mut self) {
+        self.0.increment_change_tick();
+    }
+
+    /// Runs the systems of a schedule on this world.
+    pub fn run_schedule(&mut self, schedule: &mut Schedule) {
+        schedule.run(&mut self.0);
+    }
+}
+
+/// A query that code with the world in its hands runs. [`World::query`] makes it.
+///
+/// A system does not use this: it takes a [`Query`](super::Query) as a parameter.
+pub struct WorldQuery<D: QueryData, F: QueryFilter = ()>(bevy_ecs::query::QueryState<D, F>);
+
+impl<D: QueryData, F: QueryFilter> WorldQuery<D, F> {
+    /// Goes over the rows that match, to read them.
+    pub fn iter<'w, 's>(&'s mut self, world: &'w World) -> QueryIter<'w, 's, D::ReadOnly, F> {
+        self.0.iter(&world.0)
+    }
+
+    /// Goes over the rows that match, to change them.
+    pub fn iter_mut<'w, 's>(&'s mut self, world: &'w mut World) -> QueryIter<'w, 's, D, F> {
+        self.0.iter_mut(&mut world.0)
+    }
+
+    /// Reads the row of one entity. `None` when the entity does not match.
+    pub fn get<'w>(&mut self, world: &'w World, entity: Entity) -> Option<ROQueryItem<'w, D>> {
+        self.0.get(&world.0, entity.library()).ok()
+    }
+
+    /// Gives the row of one entity to change. `None` when the entity does not match.
+    pub fn get_mut<'w>(&mut self, world: &'w mut World, entity: Entity) -> Option<D::Item<'w>> {
+        self.0.get_mut(&mut world.0, entity.library()).ok()
+    }
+}

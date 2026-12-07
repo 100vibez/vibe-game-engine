@@ -40,7 +40,7 @@ MAX_FILE_LINES = 500
 FILE_LINES = "file_lines"
 ECS_LIBRARY = "ecs_library"
 ECS_LIBRARY_NAME = "bevy_ecs"
-ECS_LIBRARY_HOMES = ("crates/vibe-core/src/ecs.rs", "crates/vibe-core/Cargo.toml")
+ECS_LIBRARY_HOMES = ("crates/vibe-core/src/ecs/", "crates/vibe-core/Cargo.toml")
 LINTS = {
     "clippy::too_many_lines": "function_lines",
     "clippy::excessive_nesting": "nesting",
@@ -104,7 +104,7 @@ def library_names():
     _, output = run(["git", "ls-files", "crates", "examples"])
     counts = {}
     for file in output.splitlines():
-        if not file.endswith((".rs", ".toml")) or file in ECS_LIBRARY_HOMES:
+        if not file.endswith((".rs", ".toml")) or file.startswith(ECS_LIBRARY_HOMES):
             continue
         text = (ROOT / file).read_text(encoding="utf-8", errors="replace")
         lines = sum(ECS_LIBRARY_NAME in line for line in text.splitlines())
