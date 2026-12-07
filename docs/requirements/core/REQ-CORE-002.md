@@ -31,3 +31,5 @@ Unit tests driving `Time` with synthetic frame deltas and counting fixed-schedul
 ## Notes
 
 REQ-PHYS-003 depends on this.
+
+[REQ-CORE-010](REQ-CORE-010.md) gives the fixed step its place in the frame, the phase `FixedStep`. [REQ-CORE-013](REQ-CORE-013.md) gives the clock that a test drives, and the upper limit of a frame.
