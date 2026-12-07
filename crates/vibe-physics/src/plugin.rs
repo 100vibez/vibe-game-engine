@@ -1,6 +1,6 @@
 //! Physics plugin for Vibe engine.
 
-use bevy_ecs::prelude::*;
+use vibe_core::ecs::Events;
 use vibe_core::plugin::Plugin;
 use vibe_core::App;
 

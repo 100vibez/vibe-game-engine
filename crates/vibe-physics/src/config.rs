@@ -1,6 +1,5 @@
 //! Physics configuration resource.
 
-use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
@@ -24,7 +23,7 @@ impl Default for PhysicsTimestep {
 }
 
 /// Global physics configuration.
-#[derive(Resource, Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhysicsConfig {
     /// Gravity vector.
     #[cfg(all(feature = "2d", not(feature = "3d")))]
@@ -41,6 +40,7 @@ pub struct PhysicsConfig {
     /// Whether physics simulation is paused.
     pub paused: bool,
 }
+vibe_core::resource!(PhysicsConfig);
 
 impl Default for PhysicsConfig {
     fn default() -> Self {

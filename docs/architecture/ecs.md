@@ -1,8 +1,10 @@
 # Entity Component System
 
-Vibe uses `bevy_ecs` 0.15 directly. Entities, components, resources, queries and systems are the `bevy_ecs` ones, and its documentation applies. This page covers what Vibe adds: the `App` that holds the world, the built-in components and resources, and the entity hierarchy.
+Entities, components, resources, queries and systems of a game are in `vibe_engine::ecs`. That module is the only place of the engine that names the library under it, `bevy_ecs` 0.15 ([ADR-0012](../decisions/ADR-0012-ecs-border.md), [REQ-CORE-006](../requirements/core/REQ-CORE-006.md)). The types behind the names are still those of the library, so its documentation applies to them; the engine's own types are planned.
 
-`vibe_engine::prelude` exports only part of `bevy_ecs`: `Commands`, `Component`, `Entity`, `IntoSystemConfigs`, `Query`, `Res`, `ResMut`, `Resource`, `With`, `Without` and `World`. Everything else, such as `Changed` or `Local`, is in `vibe_engine::advanced::ecs`.
+`vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `IntoSystemConfigs`, `Query`, `Res`, `ResMut`, `Resource`, `With`, `Without` and `World`, and the macros `component!`, `resource!` and `event!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
+
+This page also covers what Vibe adds: the `App` that holds the world, the built-in components and resources, and the entity hierarchy.
 
 ## Systems
 
@@ -41,7 +43,20 @@ fn main() {
 }
 ```
 
-A game that defines its own components or resources with `#[derive(Component)]` or `#[derive(Resource)]` also has to list `bevy_ecs` in its own `Cargo.toml`, with the same version as the engine. The derive macros refer to that crate by name.
+A game declares its own components and resources with the macros of the engine. It does not list the library in its own `Cargo.toml`, and the derives of the library are not used:
+
+```rust
+use vibe_engine::prelude::*;
+
+struct Health(u32);
+component!(Health);
+
+#[derive(Default)]
+struct Score(u32);
+resource!(Score);
+```
+
+A type with parameters names them first: `resource!(<T> Cache<T>);`.
 
 ### Order
 

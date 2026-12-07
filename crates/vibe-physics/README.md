@@ -11,13 +11,13 @@ This crate is currently a placeholder. Physics implementation is planned for Pha
 ### Rigid Bodies
 
 ```rust
-#[derive(Component)]
 pub struct RigidBody {
     pub body_type: RigidBodyType,
     pub mass: f32,
     pub drag: f32,
     pub angular_drag: f32,
 }
+component!(RigidBody);
 
 pub enum RigidBodyType {
     Dynamic,    // Affected by forces
@@ -29,11 +29,11 @@ pub enum RigidBodyType {
 ### Colliders
 
 ```rust
-#[derive(Component)]
 pub struct Collider {
     pub shape: ColliderShape,
     pub is_trigger: bool,
 }
+component!(Collider);
 
 pub enum ColliderShape {
     Box { half_extents: Vec3 },
@@ -46,11 +46,11 @@ pub enum ColliderShape {
 ### Velocity
 
 ```rust
-#[derive(Component)]
 pub struct Velocity {
     pub linear: Vec3,
     pub angular: Vec3,
 }
+component!(Velocity);
 ```
 
 ### Collision Events

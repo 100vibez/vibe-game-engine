@@ -1,7 +1,7 @@
 //! Core engine functionality for Vibe.
 //!
 //! This crate provides the foundation of the Vibe game engine, including:
-//! - ECS (Entity-Component-System) integration via `bevy_ecs`
+//! - The entity component system of the engine, in [`ecs`]
 //! - Application lifecycle and plugin system
 //! - Game loop and window management
 //! - Time management: the time of a frame and the time since the start
@@ -31,6 +31,7 @@
 // Module declarations
 mod app;
 mod core_plugin;
+pub mod ecs;
 pub mod plugin;
 pub mod systems;
 mod time;
@@ -50,8 +51,7 @@ pub use time::Time;
 pub use window::WindowConfig;
 pub use window_handle::WindowHandle;
 
-// Re-export bevy_ecs types needed for custom systems
-pub use bevy_ecs::world::World;
+pub use crate::ecs::World;
 
 // uuid is used internally, exposed through vibe_engine::advanced
 

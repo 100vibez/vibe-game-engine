@@ -5,7 +5,7 @@
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
 use super::{RenderPipelineConfigResource, TextureSettings};
-use bevy_ecs::prelude::*;
+use vibe_core::ecs::World;
 use vibe_core::PendingResize;
 
 use crate::core::WindowHandle;

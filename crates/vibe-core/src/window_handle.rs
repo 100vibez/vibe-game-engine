@@ -1,6 +1,5 @@
 //! Window handle resource for accessing the window from systems.
 
-use bevy_ecs::prelude::Resource;
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -8,10 +7,11 @@ use winit::window::Window;
 ///
 /// This is inserted after the window is created and can be used
 /// by systems that need window access (e.g., for rendering).
-#[derive(Resource, Clone)]
+#[derive(Clone)]
 pub struct WindowHandle {
     window: Arc<Window>,
 }
+crate::resource!(WindowHandle);
 
 impl WindowHandle {
     /// Creates a new `WindowHandle` from a Window.

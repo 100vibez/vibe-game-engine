@@ -46,12 +46,12 @@ pub trait Plugin: 'static {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy_ecs::prelude::*;
 
     #[test]
     fn test_plugin_build() {
-        #[derive(Resource, Default, PartialEq, Debug)]
+        #[derive(Default, PartialEq, Debug)]
         struct TestResource(i32);
+        crate::resource!(TestResource);
 
         struct TestPlugin;
 

@@ -1,7 +1,7 @@
 //! Automatic exposure.
 
 use crate::common::*;
-use bevy_ecs::prelude::With;
+use vibe_engine::ecs::With;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{DirectionalLight, RenderPipelineConfig};
 use vibe_engine::scene::SceneBuilderExt;

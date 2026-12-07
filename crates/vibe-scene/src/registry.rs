@@ -18,10 +18,10 @@
 //! // The registry can now deserialize and spawn Health components
 //! ```
 
-use bevy_ecs::prelude::*;
 use serde::{de::DeserializeOwned, Serialize};
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
+use vibe_core::ecs::{Component, EntityRef, EntityWorldMut};
 
 use crate::fields::unknown_fields;
 use crate::SpawnProblem;
@@ -50,7 +50,7 @@ struct ComponentInfo {
 ///
 /// Allows registering component types that can be serialized to/from scene files
 /// and spawned onto ECS entities.
-#[derive(Resource, Default)]
+#[derive(Default)]
 pub struct ComponentRegistry {
     /// Spawners keyed by component name.
     components: HashMap<String, ComponentInfo>,
@@ -59,6 +59,7 @@ pub struct ComponentRegistry {
     /// Names that are settings of the whole scene, not components.
     settings: HashSet<String>,
 }
+vibe_core::resource!(ComponentRegistry);
 
 impl ComponentRegistry {
     /// Creates a new empty component registry.
@@ -111,8 +112,9 @@ impl ComponentRegistry {
     /// # Example
     ///
     /// ```rust,ignore
-    /// #[derive(Component, Serialize, Deserialize)]
+    /// #[derive(Serialize, Deserialize)]
     /// struct Health { current: u32, max: u32 }
+    /// vibe_core::component!(Health);
     ///
     /// registry.register::<Health>("Health");
     /// ```
@@ -324,11 +326,13 @@ impl std::fmt::Debug for ComponentRegistry {
 mod tests {
     use super::*;
     use serde::{Deserialize, Serialize};
+    use vibe_core::ecs::World;
 
-    #[derive(Component, Clone, Debug, Serialize, Deserialize, PartialEq)]
+    #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
     struct TestComponent {
         value: i32,
     }
+    vibe_core::component!(TestComponent);
 
     #[test]
     fn test_register_component() {

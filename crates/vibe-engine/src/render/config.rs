@@ -1,11 +1,11 @@
 //! Render pipeline configuration resource.
 
-use bevy_ecs::prelude::Resource;
 use vibe_renderer::RenderPipelineConfig;
 
 /// ECS resource wrapper for render pipeline configuration.
-#[derive(Resource, Clone)]
+#[derive(Clone)]
 pub struct RenderPipelineConfigResource(pub RenderPipelineConfig);
+vibe_core::resource!(RenderPipelineConfigResource);
 
 impl Default for RenderPipelineConfigResource {
     fn default() -> Self {
