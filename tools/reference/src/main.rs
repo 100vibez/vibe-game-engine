@@ -6,6 +6,7 @@ mod compare;
 mod cycles;
 mod engine;
 mod flip;
+mod picture;
 mod report;
 mod scenes;
 mod textures;
@@ -45,6 +46,18 @@ fn run(names: &[String]) -> Result<(), String> {
             println!("{:<18} {}", scene.name, scene.purpose);
         }
         return Ok(());
+    }
+    if let [command, name, file] = names {
+        if command == "picture" {
+            let scene = scenes.iter().find(|s| s.name == *name);
+            let scene = scene
+                .ok_or_else(|| format!("there is no scene '{name}'. Use 'list' to see all"))?;
+            println!(
+                "{}",
+                picture::run(scene, Path::new(file), Path::new("target/reference"))?
+            );
+            return Ok(());
+        }
     }
     if let Some(name) = names.iter().find(|n| !scenes.iter().any(|s| s.name == **n)) {
         return Err(format!("there is no scene '{name}'. Use 'list' to see all"));
