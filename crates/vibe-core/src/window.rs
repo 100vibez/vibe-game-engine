@@ -2,8 +2,6 @@
 //!
 //! Provides the `WindowConfig` resource for configuring application windows.
 
-use bevy_ecs::system::Resource;
-
 /// Configuration for the application window.
 ///
 /// This resource can be inserted into the app before running to customize
@@ -23,7 +21,7 @@ use bevy_ecs::system::Resource;
 ///     vsync: true,
 /// });
 /// ```
-#[derive(Resource, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct WindowConfig {
     /// The window title displayed in the title bar.
     pub title: String,
@@ -36,6 +34,7 @@ pub struct WindowConfig {
     /// Whether to enable vertical sync (limits frame rate to display refresh rate).
     pub vsync: bool,
 }
+crate::resource!(WindowConfig);
 
 impl Default for WindowConfig {
     fn default() -> Self {

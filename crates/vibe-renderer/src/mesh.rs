@@ -1,7 +1,6 @@
 use crate::gi::ProxyMesh;
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
-use bevy_ecs::prelude::*;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -489,7 +488,7 @@ impl Default for MeshSource {
 }
 
 /// Mesh component that references mesh data
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(Default)]
 pub struct Mesh {
@@ -499,6 +498,7 @@ pub struct Mesh {
     #[serde(skip)]
     pub gpu_mesh_id: Option<usize>,
 }
+vibe_core::component!(Mesh);
 
 impl Mesh {
     /// Create a mesh from a primitive type

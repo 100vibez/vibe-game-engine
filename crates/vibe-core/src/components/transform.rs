@@ -1,15 +1,15 @@
-use bevy_ecs::component::Component;
 use glam::{Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// Local transform relative to parent (or world if no parent)
-#[derive(Component, Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Transform {
     pub position: Vec3,
     pub rotation: Quat,
     pub scale: Vec3,
 }
+crate::component!(Transform);
 
 impl Default for Transform {
     fn default() -> Self {

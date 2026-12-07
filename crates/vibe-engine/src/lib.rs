@@ -62,6 +62,8 @@ pub use scene_components::component_registry;
 pub use vibe_assets as assets;
 pub use vibe_audio as audio;
 pub use vibe_core as core;
+pub use vibe_core::ecs;
+pub use vibe_core::{component, event, resource};
 pub use vibe_input as input;
 pub use vibe_physics as physics;
 pub use vibe_renderer as renderer;
@@ -127,11 +129,11 @@ pub mod prelude {
     // ===== GAME BUILDER =====
     pub use crate::{Game, SceneSource};
 
-    // ===== ECS (Limited subset) =====
-    // Only essential ECS types - no full bevy_ecs::prelude::*
-    pub use bevy_ecs::prelude::{
-        Commands, Component, Entity, IntoSystemConfigs, Query, Res, ResMut, Resource, With,
-        Without, World,
+    // ===== ECS =====
+    // The names that most games need. The whole list is `vibe_engine::ecs`.
+    pub use vibe_core::ecs::{
+        component, event, resource, Commands, Component, Entity, IntoSystemConfigs, Query, Res,
+        ResMut, Resource, With, Without, World,
     };
 }
 
@@ -143,7 +145,6 @@ pub mod prelude {
 /// # Example
 ///
 /// ```rust,ignore
-/// use vibe_engine::advanced::ecs::*;
 /// use vibe_engine::advanced::RenderContext;
 /// ```
 pub mod advanced {
@@ -154,11 +155,6 @@ pub mod advanced {
 
     /// Direct access to the physics world.
     pub use crate::physics::PhysicsWorld;
-
-    /// Full ECS access for complex systems.
-    pub mod ecs {
-        pub use bevy_ecs::prelude::*;
-    }
 
     /// Full math library access.
     pub mod math {

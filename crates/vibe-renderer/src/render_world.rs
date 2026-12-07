@@ -17,7 +17,6 @@
 //! ```
 
 use crate::{GpuMesh, MeshData, PrimitiveType, RenderContext, UnlitPipeline};
-use bevy_ecs::prelude::*;
 
 /// Opaque handle to a GPU mesh.
 ///
@@ -74,7 +73,6 @@ struct PrimitiveCache {
 /// This resource wraps the underlying `RenderContext` and provides
 /// a simpler API for loading meshes and textures without exposing
 /// wgpu types to users.
-#[derive(Resource)]
 pub struct RenderWorld {
     /// Internal render context (wgpu state).
     pub(crate) context: RenderContext,
@@ -87,6 +85,7 @@ pub struct RenderWorld {
     /// Render pipeline (optional, created on demand).
     pipeline: Option<UnlitPipeline>,
 }
+vibe_core::resource!(RenderWorld);
 
 impl RenderWorld {
     /// Creates a new `RenderWorld` from a `RenderContext`.
@@ -234,13 +233,14 @@ impl std::fmt::Debug for RenderWorld {
 ///
 /// Entities with this component (along with `Mesh` and `Material`)
 /// will be automatically rendered by the render system.
-#[derive(Component, Clone, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Renderable {
     /// Handle to the GPU mesh (set by the render system).
     pub mesh_handle: Option<MeshHandle>,
     /// Whether this entity should be rendered.
     pub visible: bool,
 }
+vibe_core::component!(Renderable);
 
 impl Renderable {
     /// Creates a new visible renderable.

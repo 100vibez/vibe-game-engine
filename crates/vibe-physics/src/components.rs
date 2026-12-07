@@ -1,6 +1,5 @@
 //! Physics components for entities.
 
-use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
@@ -13,7 +12,7 @@ use glam::Vec3;
 // =============================================================================
 
 /// Rigid body type determining how an entity participates in physics.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RigidBodyType {
     /// Affected by forces and collisions.
     #[default]
@@ -75,7 +74,7 @@ mod dim2 {
     }
 
     /// 2D collider component.
-    #[derive(Component, Debug, Clone, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Serialize, Deserialize)]
     pub struct Collider {
         /// The collision shape.
         pub shape: ColliderShape,
@@ -151,7 +150,7 @@ mod dim2 {
     }
 
     /// 2D velocity component.
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct Velocity {
         /// Linear velocity in units per second.
         pub linear: Vec2,
@@ -175,7 +174,7 @@ mod dim2 {
     }
 
     /// 2D external force component (persistent).
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct ExternalForce {
         /// Force vector.
         pub force: Vec2,
@@ -191,7 +190,7 @@ mod dim2 {
     }
 
     /// 2D external impulse component (one-shot, cleared after application).
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct ExternalImpulse {
         /// Impulse vector.
         pub impulse: Vec2,
@@ -218,7 +217,7 @@ mod dim2 {
     }
 
     /// 2D axis locking.
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct LockedAxes {
         /// Lock X translation.
         pub translation_x: bool,
@@ -254,7 +253,7 @@ mod dim2 {
 
 #[cfg(feature = "3d")]
 mod dim3 {
-    use super::{Component, Deserialize, Serialize, Vec3};
+    use super::{Deserialize, Serialize, Vec3};
 
     /// 3D collider shapes.
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -313,7 +312,7 @@ mod dim3 {
     }
 
     /// 3D collider component.
-    #[derive(Component, Debug, Clone, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Serialize, Deserialize)]
     pub struct Collider {
         /// The collision shape.
         pub shape: ColliderShape,
@@ -403,7 +402,7 @@ mod dim3 {
     }
 
     /// 3D velocity component.
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct Velocity {
         /// Linear velocity in units per second.
         pub linear: Vec3,
@@ -429,7 +428,7 @@ mod dim3 {
     }
 
     /// 3D external force component (persistent).
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct ExternalForce {
         /// Force vector.
         pub force: Vec3,
@@ -446,7 +445,7 @@ mod dim3 {
     }
 
     /// 3D external impulse component (one-shot, cleared after application).
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     pub struct ExternalImpulse {
         /// Impulse vector.
         pub impulse: Vec3,
@@ -475,7 +474,7 @@ mod dim3 {
     }
 
     /// 3D axis locking.
-    #[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
     #[allow(clippy::struct_excessive_bools)]
     pub struct LockedAxes {
         /// Lock X translation.
@@ -524,7 +523,7 @@ mod dim3 {
 // =============================================================================
 
 /// Gravity scale for per-entity gravity modification.
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GravityScale(pub f32);
 
 impl Default for GravityScale {
@@ -534,7 +533,7 @@ impl Default for GravityScale {
 }
 
 /// Velocity damping (simulates air resistance).
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Damping {
     /// Linear velocity damping.
     pub linear: f32,
@@ -560,7 +559,7 @@ impl Damping {
 }
 
 /// Collision groups for filtering collisions.
-#[derive(Component, Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollisionGroups {
     /// Bit mask of groups this entity belongs to.
     pub memberships: u32,
@@ -589,7 +588,7 @@ impl CollisionGroups {
 }
 
 /// Continuous collision detection mode.
-#[derive(Component, Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub enum Ccd {
     /// CCD disabled (default).
     #[default]
@@ -599,7 +598,7 @@ pub enum Ccd {
 }
 
 /// Marker for sensor colliders (triggers).
-#[derive(Component, Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Sensor;
 
 // Re-export dimension-specific types
@@ -608,3 +607,4 @@ pub struct Sensor;
 pub use dim2::*;
 #[cfg(feature = "3d")]
 pub use dim3::*;
+mod stored;

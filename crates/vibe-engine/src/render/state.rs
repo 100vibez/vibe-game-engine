@@ -4,7 +4,6 @@
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
 use self::sky::SceneSky;
-use bevy_ecs::prelude::*;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
@@ -64,7 +63,6 @@ impl From<&Material> for MaterialKey {
 ///
 /// This is a slim wrapper around GPU resources that delegates actual rendering
 /// to vibe-renderer's render graph. It replaces the monolithic AutoRenderState.
-#[derive(Resource)]
 pub struct RenderState {
     /// Core GPU context (device, queue, surface config).
     pub context: RenderContext,
@@ -127,6 +125,7 @@ pub struct RenderState {
     /// Whether the last frame had shadow-casting lights while shadows were disabled.
     shadow_mismatch: bool,
 }
+vibe_core::resource!(RenderState);
 
 impl RenderState {
     /// Creates a new render state from a window.

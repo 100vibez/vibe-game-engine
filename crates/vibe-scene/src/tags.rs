@@ -1,7 +1,5 @@
 //! The tags of a spawned entity.
 
-use bevy_ecs::component::Component;
-
 /// The tags that the scene gives an entity, in the order of the scene.
 ///
 /// Every entity that is spawned from a scene has this component; it is empty when the scene
@@ -10,7 +8,7 @@ use bevy_ecs::component::Component;
 /// # Example
 ///
 /// ```
-/// use bevy_ecs::prelude::*;
+/// use vibe_core::ecs::*;
 /// use vibe_scene::Tags;
 ///
 /// fn enemies(query: Query<(Entity, &Tags)>) -> Vec<Entity> {
@@ -21,8 +19,9 @@ use bevy_ecs::component::Component;
 ///         .collect()
 /// }
 /// ```
-#[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tags(Vec<String>);
+vibe_core::component!(Tags);
 
 impl Tags {
     /// Creates the component from the tags of a scene entity.

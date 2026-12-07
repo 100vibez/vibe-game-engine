@@ -1,15 +1,15 @@
-use bevy_ecs::component::Component;
-use bevy_ecs::entity::Entity;
+use crate::ecs::Entity;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// Persistent entity identifier that survives save/load cycles.
 ///
-/// Unlike `bevy_ecs` `Entity`, which is a runtime handle that changes between runs,
+/// Unlike `Entity`, which is a runtime handle that changes between runs,
 /// `EntityId` provides a stable UUID that can be serialized and used to reference
 /// entities across sessions.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EntityId(pub Uuid);
+crate::component!(EntityId);
 
 impl EntityId {
     /// Creates a new random entity ID.
@@ -41,12 +41,14 @@ impl Default for EntityId {
 ///
 /// For runtime use, stores the ECS `Entity` handle.
 /// For serialization, use `ParentId` which stores the persistent `EntityId`.
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Parent(pub Entity);
+crate::component!(Parent);
 
 /// Serializable parent reference using persistent `EntityId`.
-#[derive(Component, Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct ParentId(pub Option<Uuid>);
+crate::component!(ParentId);
 
 impl ParentId {
     /// Creates a new parent reference.
@@ -84,12 +86,14 @@ impl Default for ParentId {
 ///
 /// For runtime use, stores ECS `Entity` handles.
 /// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
-#[derive(Component, Debug, Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Children(pub Vec<Entity>);
+crate::component!(Children);
 
 /// Serializable children references using persistent `EntityIds`.
-#[derive(Component, Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ChildrenIds(pub Vec<Uuid>);
+crate::component!(ChildrenIds);
 
 impl Parent {
     /// Creates a new parent relationship

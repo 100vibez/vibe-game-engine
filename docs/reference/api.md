@@ -45,6 +45,6 @@ brings in what most games need:
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
 | ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `With`, `Without` |
 
-The ECS items are a subset of `bevy_ecs`. The whole of `bevy_ecs::prelude` is available as `vibe_engine::advanced::ecs`, together with lower-level types such as `RenderContext` and `PhysicsWorld` in `vibe_engine::advanced`.
+The whole list of ECS names is `vibe_engine::ecs`, with the macros `component!`, `resource!` and `event!` that declare the types of a game ([Entity Component System](../architecture/ecs.md)). Lower-level types such as `RenderContext` and `PhysicsWorld` are in `vibe_engine::advanced`.
 
 Many examples in the doc comments are marked `ignore` and are not compiled, so some of them are out of date. The examples under `examples/` are compiled by CI and are the reliable reference.

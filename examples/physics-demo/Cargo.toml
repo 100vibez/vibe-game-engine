@@ -13,7 +13,6 @@ path = "src/main.rs"
 [dependencies]
 vibe-engine = { path = "../../crates/vibe-engine" }
 vibe-physics = { path = "../../crates/vibe-physics" }
-bevy_ecs.workspace = true
 env_logger = "0.11"
 pollster.workspace = true
 log.workspace = true

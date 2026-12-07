@@ -1,7 +1,7 @@
 //! Unit tests of `App`.
 
 use super::*;
-use bevy_ecs::prelude::*;
+use crate::ecs::*;
 
 #[test]
 fn test_app_creation() {
@@ -11,8 +11,9 @@ fn test_app_creation() {
 
 #[test]
 fn test_add_resource() {
-    #[derive(Resource, PartialEq, Debug)]
+    #[derive(PartialEq, Debug)]
     struct TestResource(i32);
+    crate::resource!(TestResource);
 
     let mut app = App::new();
     app.insert_resource(TestResource(42));
@@ -23,8 +24,9 @@ fn test_add_resource() {
 
 #[test]
 fn test_add_system() {
-    #[derive(Resource, Default)]
+    #[derive(Default)]
     struct Counter(i32);
+    crate::resource!(Counter);
 
     fn increment_system(mut counter: ResMut<Counter>) {
         counter.0 += 1;
@@ -47,8 +49,9 @@ fn test_add_system() {
 fn test_plugin_system() {
     use crate::Plugin;
 
-    #[derive(Resource, Default)]
+    #[derive(Default)]
     struct PluginResource(i32);
+    crate::resource!(PluginResource);
 
     struct TestPlugin;
 

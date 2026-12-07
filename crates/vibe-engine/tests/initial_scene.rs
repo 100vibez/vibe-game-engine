@@ -5,8 +5,8 @@
 
 use std::path::PathBuf;
 
-use bevy_ecs::prelude::*;
 use vibe_engine::core::{App, Name, Plugin};
+use vibe_engine::ecs::*;
 use vibe_engine::scene::{EntityIdMap, SceneDocument, SceneError};
 use vibe_engine::{Game, InitialSceneError};
 
@@ -54,11 +54,12 @@ struct Seen {
 }
 
 /// What the startup system found, and what the frame system found on each of its runs.
-#[derive(Resource, Default)]
+#[derive(Default)]
 struct Record {
     startup: Vec<Seen>,
     frames: Vec<Seen>,
 }
+vibe_engine::resource!(Record);
 
 fn look(world: &mut World) -> Seen {
     let mut names: Vec<String> = world

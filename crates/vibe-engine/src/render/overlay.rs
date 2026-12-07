@@ -1,6 +1,5 @@
 //! Debug overlay for displaying runtime information on screen.
 
-use bevy_ecs::prelude::*;
 use glam::Vec2;
 use vibe_ui::draw::DrawList;
 use vibe_ui::theme::Color;
@@ -15,11 +14,12 @@ const PADDING: f32 = 12.0;
 /// Add lines of text to display in the top-left corner of the screen.
 /// The overlay is rendered after post-processing. The text is white with a dark
 /// outline, and has the same size on displays of any pixel density.
-#[derive(Resource, Default)]
+#[derive(Default)]
 pub struct DebugOverlay {
     /// Lines of text to display.
     pub lines: Vec<String>,
 }
+vibe_core::resource!(DebugOverlay);
 
 impl DebugOverlay {
     /// Creates an empty debug overlay.
