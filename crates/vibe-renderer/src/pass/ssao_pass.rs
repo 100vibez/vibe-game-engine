@@ -213,26 +213,8 @@ impl Node for SsaoPass {
         self.settings.enabled = self.enabled;
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {
-        if width == self.width && height == self.height {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
-        // The pipeline needs both device and queue to resize, but we only have device here.
-        // The actual resize will happen on next render when we have the queue.
-        // For now, mark that resize is needed.
-        self.needs_resize = true;
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::DEPTH]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::AO_TEXTURE]
     }
 
     fn is_enabled(&self) -> bool {

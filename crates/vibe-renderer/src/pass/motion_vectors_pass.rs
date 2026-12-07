@@ -559,25 +559,9 @@ impl Node for MotionVectorsPass {
         Ok(())
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width == width && self.height == height {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
-        // Recreate motion texture
-        self.create_motion_texture(device);
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         // Motion vectors need depth from GBuffer
         vec![resources::DEPTH]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::MOTION_VECTORS]
     }
 
     fn is_enabled(&self) -> bool {

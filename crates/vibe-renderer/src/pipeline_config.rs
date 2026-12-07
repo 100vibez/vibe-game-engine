@@ -65,8 +65,6 @@ pub enum PipelineTemplate {
     /// is much faster with detailed models, and needs a little more memory.
     #[default]
     Deferred,
-    /// The same as `ForwardPlus`.
-    Hybrid,
 }
 
 /// Feature toggles for the render pipeline.
@@ -89,7 +87,6 @@ pub struct FeatureToggles {
     /// Smooths edges in the finished picture. With `taa` as well, the game starts with temporal
     /// anti-aliasing and can switch between the two while it runs.
     pub fxaa: bool,
-    pub gpu_culling: bool,
 }
 
 /// Quality tiers for major features.
@@ -187,8 +184,6 @@ impl Default for ShadowSettings {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputSettings {
     pub scale: f32,
-    pub hdr: bool,
-    pub target_format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
     /// Curve used to convert HDR colours for the display.
     pub tonemapping: Tonemapping,
@@ -228,28 +223,10 @@ impl Default for OutputSettings {
     fn default() -> Self {
         Self {
             scale: 1.0,
-            hdr: true,
-            target_format: wgpu::TextureFormat::Bgra8UnormSrgb,
             depth_format: wgpu::TextureFormat::Depth32Float,
             tonemapping: Tonemapping::ACES,
             exposure: 0.0,
             auto_exposure: AutoExposure::default(),
-        }
-    }
-}
-
-/// Temporal rendering configuration.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TemporalSettings {
-    pub enabled: bool,
-    pub history_length: u32,
-}
-
-impl Default for TemporalSettings {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            history_length: 2,
         }
     }
 }
@@ -274,7 +251,6 @@ pub struct RenderPipelineConfig {
     /// Settings of the fast smoothing of edges (FXAA).
     pub fxaa: FxaaSettings,
     pub output: OutputSettings,
-    pub temporal: TemporalSettings,
     pub debug: DebugSettings,
 }
 
@@ -289,7 +265,6 @@ impl Default for RenderPipelineConfig {
             bloom: BloomSettings::default(),
             fxaa: FxaaSettings::default(),
             output: OutputSettings::default(),
-            temporal: TemporalSettings::default(),
             debug: DebugSettings::default(),
         }
     }
@@ -323,8 +298,6 @@ impl Default for DebugSettings {
 pub enum ConfigError {
     #[error("output scale must be > 0")]
     InvalidOutputScale,
-    #[error("history_length must be >= 2 when temporal is enabled")]
-    InvalidHistoryLength,
 }
 
 impl RenderPipelineConfig {
@@ -344,10 +317,6 @@ impl RenderPipelineConfig {
             return Err(ConfigError::InvalidOutputScale);
         }
 
-        if self.temporal.enabled && self.temporal.history_length < 2 {
-            return Err(ConfigError::InvalidHistoryLength);
-        }
-
         Ok(())
     }
 }
@@ -362,15 +331,6 @@ mod tests {
         config.output.scale = 0.0;
 
         assert_eq!(config.validate(), Err(ConfigError::InvalidOutputScale));
-    }
-
-    #[test]
-    fn validate_rejects_short_history() {
-        let mut config = RenderPipelineConfig::default();
-        config.temporal.enabled = true;
-        config.temporal.history_length = 1;
-
-        assert_eq!(config.validate(), Err(ConfigError::InvalidHistoryLength));
     }
 
     #[test]

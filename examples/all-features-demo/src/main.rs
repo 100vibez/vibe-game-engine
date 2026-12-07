@@ -69,7 +69,6 @@ fn main() {
         auto_exposure: true,
         taa: true,
         fxaa: false,
-        gpu_culling: false,
     };
 
     Game::new()

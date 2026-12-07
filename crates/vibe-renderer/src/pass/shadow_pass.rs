@@ -275,10 +275,6 @@ impl Node for ShadowPass {
         self.enabled = settings.config.features.shadows;
     }
 
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::SHADOW_ATLAS, resources::CSM_UNIFORM]
-    }
-
     fn is_enabled(&self) -> bool {
         self.enabled
     }

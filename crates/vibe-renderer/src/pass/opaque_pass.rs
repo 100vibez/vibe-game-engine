@@ -627,21 +627,12 @@ impl Node for OpaquePass {
         Ok(())
     }
 
-    fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {
-        // The opaque pass doesn't own size-dependent resources
-        // The HDR target is managed by PassResources
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![
             resources::SHADOW_ATLAS,
             resources::DEPTH,
             resources::HIZ_PYRAMID,
         ]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
     }
 
     fn is_enabled(&self) -> bool {

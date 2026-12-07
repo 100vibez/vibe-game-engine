@@ -279,9 +279,6 @@ impl DepthPrepass {
     }
 
     /// Sets whether `HiZ` generation is enabled.
-    ///
-    /// Note: If enabling `HiZ` after construction, call `on_resize` to create
-    /// the `HiZ` resources.
     pub fn set_hiz_enabled(&mut self, enabled: bool) {
         self.hiz_enabled = enabled;
     }
@@ -408,29 +405,9 @@ impl Node for DepthPrepass {
         Ok(())
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width == width && self.height == height {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
-        // Recreate depth texture and `HiZ` pyramid
-        self.create_resources(device);
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         // Depth prepass runs first (after shadows), no inputs
         vec![]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        if self.hiz_enabled {
-            vec![resources::DEPTH, resources::HIZ_PYRAMID]
-        } else {
-            vec![resources::DEPTH]
-        }
     }
 
     fn is_enabled(&self) -> bool {

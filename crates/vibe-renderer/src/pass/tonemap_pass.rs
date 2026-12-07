@@ -353,18 +353,8 @@ impl Node for TonemapPass {
         self.set_exposure(2.0_f32.powf(output.exposure));
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, _device: &Device) {
-        self.width = width;
-        self.height = height;
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::HDR_COLOR, resources::BLOOM_TEXTURE]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        // Outputs directly to surface, not to an intermediate texture
-        Vec::new()
     }
 
     fn is_enabled(&self) -> bool {

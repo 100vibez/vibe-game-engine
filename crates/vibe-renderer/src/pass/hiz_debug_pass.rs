@@ -224,14 +224,8 @@ impl Node for HizDebugPass {
         self.refresh_from_settings(settings);
     }
 
-    fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {}
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::HIZ_PYRAMID]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
     }
 
     fn is_enabled(&self) -> bool {
