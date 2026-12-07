@@ -10,11 +10,14 @@ Needs [Blender](https://www.blender.org) 5.2. It is searched in the usual places
 cargo run --release -p vibe-reference              # all scenes
 cargo run --release -p vibe-reference -- list      # names and purposes
 cargo run --release -p vibe-reference -- sun-metal # some scenes
+cargo run --release -p vibe-reference -- picture sponza-sun shot.raw  # a picture made by another program
 ```
 
 The scenes with Intel Sponza need its glTF version. Set `VIBE_SPONZA` to the path of the `.gltf` file.
 
 The report is `target/reference/report.html`, with a picture for each scene. `report.md` has the same numbers as text. References are kept in `target/reference/cache` and drawn again only when the scene or the script changes.
+
+`picture` compares a picture of a scene that another program made, with the same formulas and FLIP. The file holds raw 32-bit floats: RGBA, little-endian, rows from the top, at the size of the scene, in linear light. The row of the report is printed, and the picture of the difference is `target/reference/<scene>-picture.png`.
 
 ## How to read the report
 
