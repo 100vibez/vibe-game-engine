@@ -56,7 +56,7 @@ fn app() -> App {
 #[test]
 fn req_core_006_a_component_and_a_resource_of_a_game_work_in_a_system() {
     let mut app = app();
-    let hero = app.world_mut().spawn(Health(10)).id();
+    let hero = app.world_mut().spawn(Health(10));
     app.add_system((poison, watch).chain());
 
     app.update();
@@ -81,7 +81,7 @@ fn req_core_006_an_event_of_a_game_is_sent_and_read() {
 #[test]
 fn req_core_006_a_type_with_a_parameter_is_a_component_and_a_resource() {
     let mut app = app();
-    let entity = app.world_mut().spawn(Slot::<u8>(PhantomData, 4)).id();
+    let entity = app.world_mut().spawn(Slot::<u8>(PhantomData, 4));
     app.insert_resource(Slot::<String>(PhantomData, 5));
 
     assert_eq!(

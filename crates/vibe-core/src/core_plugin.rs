@@ -42,13 +42,10 @@ mod tests {
         app.add_plugin(CorePlugin);
 
         // Spawn an entity with Transform and GlobalTransform
-        let entity = app
-            .world_mut()
-            .spawn((
-                Transform::from_position(Vec3::new(5.0, 10.0, 15.0)),
-                GlobalTransform::default(),
-            ))
-            .id();
+        let entity = app.world_mut().spawn((
+            Transform::from_position(Vec3::new(5.0, 10.0, 15.0)),
+            GlobalTransform::default(),
+        ));
 
         // Run one update cycle
         app.update();

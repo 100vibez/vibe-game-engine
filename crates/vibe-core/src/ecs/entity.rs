@@ -1,0 +1,137 @@
+//! The entity of the engine, and the code that lets a query give it.
+//!
+//! This is the only file of the engine with `unsafe` functions for the ECS library
+//! (REQ-CORE-007). Each of them does one thing: it calls the same function of the library
+//! for the library's entity, with the same arguments. An upgrade of the library reads this
+//! file again.
+
+use bevy_ecs::archetype::Archetype;
+use bevy_ecs::component::{ComponentId, Components, Tick};
+use bevy_ecs::entity::Entity as LibraryEntity;
+use bevy_ecs::query::{FilteredAccess, QueryData, ReadOnlyQueryData, WorldQuery};
+use bevy_ecs::storage::{Table, TableRow};
+use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell;
+use bevy_ecs::world::World as LibraryWorld;
+
+/// One thing of a world. Components belong to it.
+///
+/// An `Entity` names the thing while the game runs. A world gives it, when it spawns the
+/// entity or when a query reads it; nothing else makes one. It is not written to a file:
+/// the lasting name of an entity is its [`EntityId`](crate::EntityId).
+///
+/// ```
+/// use vibe_core::ecs::*;
+///
+/// struct Health(u32);
+/// component!(Health);
+///
+/// let mut world = World::new();
+/// let hero = world.spawn(Health(10));
+/// let mut healths = world.query::<(Entity, &Health)>();
+/// let seen: Vec<Entity> = healths.iter(&world).map(|(entity, _)| entity).collect();
+/// assert_eq!(seen, vec![hero]);
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(transparent)]
+pub struct Entity(LibraryEntity);
+
+impl Entity {
+    pub(crate) fn wrap(entity: LibraryEntity) -> Self {
+        Self(entity)
+    }
+
+    pub(crate) fn library(self) -> LibraryEntity {
+        self.0
+    }
+}
+
+impl std::fmt::Debug for Entity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.0, formatter)
+    }
+}
+
+impl std::fmt::Display for Entity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&self.0, formatter)
+    }
+}
+
+// SAFETY: every function hands the call to the implementation of the library's entity,
+// which reads no component. `fetch` wraps the value that the library gives.
+unsafe impl WorldQuery for Entity {
+    type Item<'w> = Entity;
+    type Fetch<'w> = <LibraryEntity as WorldQuery>::Fetch<'w>;
+    type State = <LibraryEntity as WorldQuery>::State;
+
+    fn shrink<'wlong: 'wshort, 'wshort>(item: Self::Item<'wlong>) -> Self::Item<'wshort> {
+        item
+    }
+
+    fn shrink_fetch<'wlong: 'wshort, 'wshort>(fetch: Self::Fetch<'wlong>) -> Self::Fetch<'wshort> {
+        <LibraryEntity as WorldQuery>::shrink_fetch(fetch);
+    }
+
+    unsafe fn init_fetch<'w>(
+        world: UnsafeWorldCell<'w>,
+        state: &Self::State,
+        last_run: Tick,
+        this_run: Tick,
+    ) -> Self::Fetch<'w> {
+        // SAFETY: the caller keeps the contract of the library's function.
+        unsafe { <LibraryEntity as WorldQuery>::init_fetch(world, state, last_run, this_run) }
+    }
+
+    const IS_DENSE: bool = <LibraryEntity as WorldQuery>::IS_DENSE;
+
+    unsafe fn set_archetype<'w>(
+        fetch: &mut Self::Fetch<'w>,
+        state: &Self::State,
+        archetype: &'w Archetype,
+        table: &'w Table,
+    ) {
+        // SAFETY: the caller keeps the contract of the library's function.
+        unsafe { <LibraryEntity as WorldQuery>::set_archetype(fetch, state, archetype, table) }
+    }
+
+    unsafe fn set_table<'w>(fetch: &mut Self::Fetch<'w>, state: &Self::State, table: &'w Table) {
+        // SAFETY: the caller keeps the contract of the library's function.
+        unsafe { <LibraryEntity as WorldQuery>::set_table(fetch, state, table) }
+    }
+
+    unsafe fn fetch<'w>(
+        fetch: &mut Self::Fetch<'w>,
+        entity: LibraryEntity,
+        table_row: TableRow,
+    ) -> Self::Item<'w> {
+        // SAFETY: the caller keeps the contract of the library's function.
+        Entity(unsafe { <LibraryEntity as WorldQuery>::fetch(fetch, entity, table_row) })
+    }
+
+    fn update_component_access(state: &Self::State, access: &mut FilteredAccess<ComponentId>) {
+        <LibraryEntity as WorldQuery>::update_component_access(state, access);
+    }
+
+    fn init_state(world: &mut LibraryWorld) -> Self::State {
+        <LibraryEntity as WorldQuery>::init_state(world);
+    }
+
+    fn get_state(components: &Components) -> Option<Self::State> {
+        <LibraryEntity as WorldQuery>::get_state(components)
+    }
+
+    fn matches_component_set(
+        state: &Self::State,
+        set_contains_id: &impl Fn(ComponentId) -> bool,
+    ) -> bool {
+        <LibraryEntity as WorldQuery>::matches_component_set(state, set_contains_id)
+    }
+}
+
+// SAFETY: the query reads no component, as the library's entity does.
+unsafe impl QueryData for Entity {
+    type ReadOnly = Self;
+}
+
+// SAFETY: the query changes nothing.
+unsafe impl ReadOnlyQueryData for Entity {}

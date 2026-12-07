@@ -201,7 +201,7 @@ fn req_scene_002_a_scene_that_is_not_valid_adds_no_entity_in_any_frame() {
 
     for _ in 0..4 {
         app.update();
-        counts.push(app.world().entities().len());
+        counts.push(app.world().entity_count());
     }
 
     assert_eq!(counts, vec![counts[0]; 4]);

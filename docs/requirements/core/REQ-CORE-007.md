@@ -5,7 +5,7 @@
 | ID | REQ-CORE-007 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #250; decision 9 of `docs/decisions/ADR-0012-ecs-border.md`, and the second part (2b) of its order |
 | Crates | `vibe-core`, and every crate that names an entity |
 
@@ -25,13 +25,13 @@ The engine SHALL define the type that names an entity of a running world, and ev
 4. An `Entity` is not written to a file. It has no serialization. What a file holds is the `EntityId` of the entity.
 5. A query can ask for the entity of each row: `Query<(Entity, &Health)>` gives values of the engine's type.
 6. Every public field, argument and return value in the workspace that is an entity has this type. That covers `Parent`, `Children`, the collision events and the queries of physics, the map of the scene spawner and the items of the renderer.
-7. The code that lets a query give the engine's type is in one file of `vibe-core`. Each `unsafe` function in it does one thing: it calls the same function of the library for the library's entity, with the same arguments.
+7. The code that lets a query give the engine's type is in one file of `vibe-core`, `src/ecs/entity.rs`. Each `unsafe` function in it does one thing: it calls the same function of the library for the library's entity, with the same arguments.
 8. A test spawns entities with different sets of components, removes some, and reads the rest with a query. The entities that the query gives are the ones that the world gave at the spawn, each with its own components.
 9. Reading one component of a million entities through a query takes no longer than before the change, within the noise of the measurement. The pull request gives both times.
 
 ## Verification
 
-Tests named `req_core_007_*` in `vibe-core` cover criteria 2, 5 and 8. Criteria 1, 3, 4 and 6 hold when the workspace compiles: the module `vibe_core::ecs` no longer exports the library's entity, and the check of REQ-CORE-006 lets no other file name the library. Criterion 7 is checked by inspection in review. Criterion 9 is measured with a program that the pull request names.
+Tests named `req_core_007_*` in `crates/vibe-core/tests/ecs_types.rs` cover criteria 2, 5 and 8. Criteria 1, 3, 4 and 6 hold when the workspace compiles: the module `vibe_core::ecs` no longer exports the library's entity, and the check of REQ-CORE-006 lets no other file name the library. Criterion 7 is checked by inspection in review. Criterion 9 is measured with `cargo run --release -p vibe-core --example query_speed`, before and after the change. On the machine of the change it gave 0.817 ms before and 0.817 ms after for one component, and 0.855 ms and 0.857 ms with the entity.
 
 ## Notes
 

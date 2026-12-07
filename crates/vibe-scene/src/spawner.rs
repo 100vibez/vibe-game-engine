@@ -6,7 +6,7 @@ use crate::{
 };
 use std::collections::HashMap;
 use uuid::Uuid;
-use vibe_core::ecs::{Entity, EntityWorldMut, Mut, World};
+use vibe_core::ecs::{Entity, Mut, World};
 use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
 
 /// Maps persistent entity IDs to runtime ECS entities.
@@ -139,7 +139,7 @@ impl SceneSpawner {
 
         // First pass: spawn the entities without hierarchy
         for entity_data in &spawned {
-            let mut entity = world.spawn((
+            let entity = world.spawn((
                 EntityId::from_uuid(entity_data.id),
                 Name::new(&entity_data.name),
                 entity_data.transform,
@@ -148,8 +148,8 @@ impl SceneSpawner {
                 ChildrenIds::default(),
                 Tags::new(&entity_data.tags),
             ));
-            spawn_components(&mut entity, entity_data, registry, &mut warnings);
-            id_map.insert(entity_data.id, entity.id());
+            spawn_components(world, entity, entity_data, registry, &mut warnings);
+            id_map.insert(entity_data.id, entity);
         }
 
         // Second pass: set up parent-child relationships, in the order of the document
@@ -177,18 +177,17 @@ impl SceneSpawner {
             .get_entity(parent)
             .ok_or(SceneError::EntityNotFound(parent))?;
 
-        world.entity_mut(child_entity).insert(Parent(parent_entity));
+        world.insert(child_entity, Parent(parent_entity));
 
-        let mut parent_mut = world.entity_mut(parent_entity);
-        if let Some(mut children) = parent_mut.get_mut::<Children>() {
+        if let Some(mut children) = world.get_mut::<Children>(parent_entity) {
             children.push(child_entity);
         } else {
-            parent_mut.insert(Children(vec![child_entity]));
+            world.insert(parent_entity, Children(vec![child_entity]));
         }
-        if let Some(mut ids) = parent_mut.get_mut::<ChildrenIds>() {
+        if let Some(mut ids) = world.get_mut::<ChildrenIds>(parent_entity) {
             ids.0.push(child);
         } else {
-            parent_mut.insert(ChildrenIds(vec![child]));
+            world.insert(parent_entity, ChildrenIds(vec![child]));
         }
         Ok(())
     }
@@ -196,7 +195,7 @@ impl SceneSpawner {
     /// Despawns all entities that were spawned from a scene.
     pub fn despawn(world: &mut World, id_map: &EntityIdMap) {
         for entity in id_map.id_to_entity.values() {
-            if world.get_entity(*entity).is_ok() {
+            if world.contains(*entity) {
                 world.despawn(*entity);
             }
         }
@@ -214,15 +213,17 @@ impl SceneSpawner {
         entity_data: &EntityData,
     ) -> Result<(), SceneError> {
         let warnings = with_registry(world, |world, registry| {
-            let mut entity_mut = world.entity_mut(entity);
-            entity_mut.insert((
-                Name::new(&entity_data.name),
-                entity_data.transform,
-                ParentId::new(entity_data.parent),
-                Tags::new(&entity_data.tags),
-            ));
+            world.insert(
+                entity,
+                (
+                    Name::new(&entity_data.name),
+                    entity_data.transform,
+                    ParentId::new(entity_data.parent),
+                    Tags::new(&entity_data.tags),
+                ),
+            );
             let mut warnings = Vec::new();
-            spawn_components(&mut entity_mut, entity_data, registry, &mut warnings);
+            spawn_components(world, entity, entity_data, registry, &mut warnings);
             warnings
         });
         for warning in &warnings {
@@ -248,7 +249,8 @@ fn with_registry<R>(
 /// Puts the components of a scene entity onto an entity of the world, by their names in the
 /// registry, and adds a warning for each thing that could not be used.
 fn spawn_components(
-    entity: &mut EntityWorldMut,
+    world: &mut World,
+    entity: Entity,
     entity_data: &EntityData,
     registry: &ComponentRegistry,
     warnings: &mut Vec<SpawnWarning>,
@@ -263,7 +265,7 @@ fn spawn_components(
         if registry.is_setting(name) {
             continue;
         }
-        match registry.spawn_reporting(name, entity, data.as_json()) {
+        match registry.spawn_reporting(name, world, entity, data.as_json()) {
             Ok(fields) => warnings.extend(
                 fields
                     .into_iter()
@@ -283,7 +285,7 @@ mod tests {
     fn test_entity_id_map() {
         let mut map = EntityIdMap::new();
         let id = Uuid::new_v4();
-        let entity = Entity::from_raw(1);
+        let entity = World::new().spawn_empty();
 
         map.insert(id, entity);
         assert_eq!(map.get_entity(id), Some(entity));

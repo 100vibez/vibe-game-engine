@@ -5,7 +5,7 @@
 | ID | REQ-CORE-008 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #250; decisions 9 and 10 of `docs/decisions/ADR-0012-ecs-border.md`, and the second part (2b) of its order |
 | Crates | `vibe-core`, and every crate that takes a world |
 
@@ -29,6 +29,7 @@ The engine SHALL define the type of the world, with the operations of the list b
    | Resources | put one; put the default one when there is none; read; change; remove; ask whether there is one; take one out, work with it and the world, and put it back |
    | Queries | read or change the rows that match, from code that holds the world; get the row of one entity |
    | Running | run a schedule on this world |
+   | Changes | start a new moment for "what changed", for code that reads changes outside a system |
 
 3. An operation on an entity that does not exist does not panic: a read gives nothing, and a change says that it did nothing.
 4. An operation is added to the list by a requirement.
@@ -39,13 +40,15 @@ The engine SHALL define the type of the world, with the operations of the list b
 
 ## Verification
 
-Tests named `req_core_008_*` in `vibe-core` cover each row of the table of criterion 2, and criteria 3 and 5. Criteria 1, 6 and 7 hold when the workspace compiles, for the reason given in REQ-CORE-007. Criterion 8 is the test suite.
+Tests named `req_core_008_*` in `crates/vibe-core/tests/ecs_types.rs` cover each row of the table of criterion 2, and criteria 3 and 5. Criteria 1, 6 and 7 hold when the workspace compiles, for the reason given in REQ-CORE-007. Criterion 8 is the test suite.
 
 ## Notes
 
-The list of criterion 2 is what the workspace calls today, counted on `develop` on 2026-12-07. Each operation hands the call to the library.
+The list of criterion 2 is what the workspace calls today, counted on `develop` on 2026-12-07. The row "Changes" was added with the implementation: the renderer makes that call, and the count had missed it. Each operation hands the call to the library.
 
-The names of the methods are chosen in the pull request that implements this, as choices for the maintainer. The proposal is to keep the name that the workspace uses today where there is one (`spawn`, `despawn`, `get`, `get_mut`, `insert_resource`, `resource`, `query`), and to give the operations of one entity directly on the world (`world.insert(entity, ...)`, `world.remove::<T>(entity)`), so that no second type stands for "one entity of the world".
+The names of the methods were chosen in the pull request that implements this. They keep the name that the workspace uses today where there is one (`spawn`, `despawn`, `get`, `get_mut`, `insert_resource`, `resource`, `query`), and give the operations of one entity directly on the world (`world.insert(entity, ...)`, `world.remove::<T>(entity)`), so that no second type stands for "one entity of the world".
+
+The module is now a folder, `crates/vibe-core/src/ecs/`, and the check of REQ-CORE-006 takes the whole folder as the home of the library.
 
 A trial outside the repository built the world type as a wrapper with the same layout, and ran a function and a closure of that type as systems next to systems with parameters.
 

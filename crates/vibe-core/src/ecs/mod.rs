@@ -9,13 +9,23 @@
 
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 pub use bevy_ecs::component::{Component, Tick};
-pub use bevy_ecs::entity::Entity;
 pub use bevy_ecs::event::{Event, EventReader, EventWriter, Events};
 pub use bevy_ecs::query::{Added, Changed, With, Without};
-pub use bevy_ecs::removal_detection::RemovedComponents;
 pub use bevy_ecs::schedule::{IntoSystemConfigs, Schedule};
-pub use bevy_ecs::system::{Commands, Query, Res, ResMut, Resource};
-pub use bevy_ecs::world::{EntityRef, EntityWorldMut, Mut, Ref, World};
+pub use bevy_ecs::system::{Res, ResMut, Resource};
+pub use bevy_ecs::world::{Mut, Ref};
+
+mod entity;
+mod params;
+mod system;
+mod world;
+
+pub use entity::Entity;
+pub use params::{Commands, Query, RemovedComponents};
+pub use system::IntoSystem;
+#[doc(hidden)]
+pub use system::{OfWorld, WithParameters};
+pub use world::{World, WorldQuery};
 
 pub use crate::{component, event, resource};
 
@@ -36,7 +46,7 @@ pub mod __library {
 /// component!(Health);
 ///
 /// let mut world = World::new();
-/// let hero = world.spawn(Health(10)).id();
+/// let hero = world.spawn(Health(10));
 /// assert_eq!(world.get::<Health>(hero).map(|health| health.0), Some(10));
 /// ```
 ///

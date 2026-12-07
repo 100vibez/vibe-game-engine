@@ -1,0 +1,157 @@
+//! The system parameters that take or give an entity (REQ-CORE-009).
+
+use super::Entity;
+use bevy_ecs::bundle::Bundle;
+use bevy_ecs::component::Component;
+use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
+use bevy_ecs::system::{Resource, SystemParam};
+
+/// The rows of the world that a system works on: the entities that have what `D` asks for
+/// and pass the filter `F`.
+///
+/// ```
+/// use vibe_core::ecs::*;
+///
+/// struct Health(u32);
+/// component!(Health);
+/// struct Player;
+/// component!(Player);
+///
+/// fn heal(mut healths: Query<&mut Health, With<Player>>) {
+///     for mut health in &mut healths {
+///         health.0 += 1;
+///     }
+/// }
+/// ```
+#[derive(SystemParam)]
+pub struct Query<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static = ()> {
+    inner: bevy_ecs::system::Query<'w, 's, D, F>,
+}
+
+impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, F> {
+    /// Goes over the rows, to read them.
+    pub fn iter(&self) -> QueryIter<'_, 's, D::ReadOnly, F> {
+        self.inner.iter()
+    }
+
+    /// Goes over the rows, to change them.
+    pub fn iter_mut(&mut self) -> QueryIter<'_, 's, D, F> {
+        self.inner.iter_mut()
+    }
+
+    /// Reads the row of one entity. `None` when the entity does not match.
+    pub fn get(&self, entity: Entity) -> Option<ROQueryItem<'_, D>> {
+        self.inner.get(entity.library()).ok()
+    }
+
+    /// Gives the row of one entity to change. `None` when the entity does not match.
+    pub fn get_mut(&mut self, entity: Entity) -> Option<D::Item<'_>> {
+        self.inner.get_mut(entity.library()).ok()
+    }
+
+    /// Reads the only row. `None` when no row or more than one matches.
+    pub fn single(&self) -> Option<ROQueryItem<'_, D>> {
+        self.inner.get_single().ok()
+    }
+
+    /// Gives the only row to change. `None` when no row or more than one matches.
+    pub fn single_mut(&mut self) -> Option<D::Item<'_>> {
+        self.inner.get_single_mut().ok()
+    }
+
+    /// Says whether no row matches.
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+}
+
+impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
+    for &'a Query<'w, 's, D, F>
+{
+    type Item = ROQueryItem<'a, D>;
+    type IntoIter = QueryIter<'a, 's, D::ReadOnly, F>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.inner.iter()
+    }
+}
+
+impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
+    for &'a mut Query<'w, 's, D, F>
+{
+    type Item = D::Item<'a>;
+    type IntoIter = QueryIter<'a, 's, D, F>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.inner.iter_mut()
+    }
+}
+
+/// Changes to the world that a system asks for. They are done after the system has run.
+///
+/// ```
+/// use vibe_core::ecs::*;
+///
+/// struct Bullet;
+/// component!(Bullet);
+///
+/// fn shoot(mut commands: Commands) {
+///     let bullet: Entity = commands.spawn(Bullet);
+///     # let _ = bullet;
+/// }
+/// ```
+#[derive(SystemParam)]
+pub struct Commands<'w, 's> {
+    inner: bevy_ecs::system::Commands<'w, 's>,
+}
+
+impl Commands<'_, '_> {
+    /// Makes an entity with the given components. Its `Entity` can be used at once.
+    pub fn spawn<B: Bundle>(&mut self, components: B) -> Entity {
+        Entity::wrap(self.inner.spawn(components).id())
+    }
+
+    /// Makes an entity with no components.
+    pub fn spawn_empty(&mut self) -> Entity {
+        Entity::wrap(self.inner.spawn_empty().id())
+    }
+
+    /// Adds components to an entity. Nothing happens when the entity is gone by then.
+    pub fn insert<B: Bundle>(&mut self, entity: Entity, components: B) {
+        if let Some(mut found) = self.inner.get_entity(entity.library()) {
+            found.try_insert(components);
+        }
+    }
+
+    /// Removes components from an entity.
+    pub fn remove<B: Bundle>(&mut self, entity: Entity) {
+        if let Some(mut found) = self.inner.get_entity(entity.library()) {
+            found.remove::<B>();
+        }
+    }
+
+    /// Removes an entity. Nothing happens when the entity is gone by then.
+    pub fn despawn(&mut self, entity: Entity) {
+        if let Some(mut found) = self.inner.get_entity(entity.library()) {
+            found.try_despawn();
+        }
+    }
+
+    /// Puts a resource.
+    pub fn insert_resource<R: Resource>(&mut self, resource: R) {
+        self.inner.insert_resource(resource);
+    }
+}
+
+/// The entities that lost the component `T` since the system last ran.
+#[derive(SystemParam)]
+pub struct RemovedComponents<'w, 's, T: Component> {
+    inner: bevy_ecs::removal_detection::RemovedComponents<'w, 's, T>,
+}
+
+impl<T: Component> RemovedComponents<'_, '_, T> {
+    /// Gives each entity once.
+    pub fn read(&mut self) -> impl Iterator<Item = Entity> + '_ {
+        self.inner.read().map(Entity::wrap)
+    }
+}
