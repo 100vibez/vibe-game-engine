@@ -15,7 +15,7 @@
 //!
 //! The render graph module is organized into:
 //! - `handle`: Type-safe resource handles with generation counters
-//! - `resource`: Resource descriptors and the resource registry
+//! - `resource`: Resource descriptors
 //! - `pass`: Render and compute pass builders
 //! - `graph`: Main `RenderGraph` struct for building graphs
 //! - `compiler`: Graph compilation with topological sorting
@@ -54,23 +54,7 @@
 //! # Resource Handles
 //!
 //! Resources are referenced through type-safe handles that include generation
-//! counters to detect stale references:
-//!
-//! ```ignore
-//! use vibe_renderer::graph::{TextureHandle, BufferHandle};
-//!
-//! // Handles are Copy and can be freely stored
-//! let texture: TextureHandle = registry.create_texture(&device, desc);
-//!
-//! // Handles can be validated
-//! if let Some(view) = registry.get_texture_view(texture) {
-//!     // Use the view
-//! }
-//!
-//! // Releasing a resource invalidates the handle
-//! registry.release_texture(texture);
-//! assert!(registry.get_texture_view(texture).is_none());
-//! ```
+//! counters to detect stale references. Handles are `Copy` and can be freely stored.
 //!
 //! # Pass Builders
 //!
@@ -139,17 +123,16 @@ mod resource;
 
 // Re-export handle types
 pub use handle::{
-    BufferHandle, BufferMarker, Generation, ResourceHandle, SamplerHandle, SamplerMarker,
-    TextureHandle, TextureMarker,
+    BufferHandle, BufferMarker, Generation, ResourceHandle, TextureHandle, TextureMarker,
 };
 
 // Re-export resource types
-pub use resource::{BufferDesc, ResourceRegistry, SamplerDesc, TextureDesc, TextureViewDesc};
+pub use resource::{BufferDesc, TextureDesc};
 
 // Re-export pass types
 pub use pass::{
-    ColorAttachmentDesc, ComputePassBuilder, ComputePassContext, ComputePassDesc,
-    DepthAttachmentDesc, PassId, RenderPassBuilder, RenderPassContext, RenderPassDesc,
+    ColorAttachmentDesc, ComputePassBuilder, ComputePassDesc, DepthAttachmentDesc, PassId,
+    RenderPassBuilder, RenderPassDesc,
 };
 
 // Re-export graph types
@@ -177,13 +160,11 @@ mod tests {
         // Verify that key types are accessible
         let _: TextureHandle = TextureHandle::new(0, 1);
         let _: BufferHandle = BufferHandle::new(0, 1);
-        let _: SamplerHandle = SamplerHandle::new(0, 1);
         let _: PassId = PassId::new(0);
 
         // Verify descriptors have defaults
         let _texture_desc = TextureDesc::default();
         let _buffer_desc = BufferDesc::default();
-        let _sampler_desc = SamplerDesc::default();
 
         // Verify builders can be created
         let _ = RenderPassBuilder::new("Test");
@@ -220,22 +201,6 @@ mod tests {
     }
 
     #[test]
-    fn test_sampler_desc_factories() {
-        let linear_clamp = SamplerDesc::linear_clamp();
-        assert_eq!(linear_clamp.mag_filter, wgpu::FilterMode::Linear);
-        assert_eq!(linear_clamp.address_mode_u, wgpu::AddressMode::ClampToEdge);
-
-        let linear_repeat = SamplerDesc::linear_repeat();
-        assert_eq!(linear_repeat.address_mode_u, wgpu::AddressMode::Repeat);
-
-        let nearest = SamplerDesc::nearest();
-        assert_eq!(nearest.mag_filter, wgpu::FilterMode::Nearest);
-
-        let depth = SamplerDesc::depth_compare();
-        assert!(depth.compare.is_some());
-    }
-
-    #[test]
     fn test_pass_builder_chain() {
         let color = TextureHandle::new(0, 1);
         let depth = TextureHandle::new(1, 1);
@@ -263,23 +228,14 @@ mod tests {
     }
 
     #[test]
-    fn test_resource_registry_empty() {
-        let registry = ResourceRegistry::new();
-        assert_eq!(registry.texture_count(), 0);
-        assert_eq!(registry.buffer_count(), 0);
-        assert_eq!(registry.sampler_count(), 0);
-    }
-
-    #[test]
     fn test_handle_type_safety() {
         // These are different types and cannot be mixed
         let texture: TextureHandle = TextureHandle::new(0, 1);
         let buffer: BufferHandle = BufferHandle::new(0, 1);
-        let sampler: SamplerHandle = SamplerHandle::new(0, 1);
 
         // Each has the same index/generation but they're different types
         assert_eq!(texture.index(), buffer.index());
-        assert_eq!(texture.generation(), sampler.generation());
+        assert_eq!(texture.generation(), buffer.generation());
 
         // Type system prevents mixing:
         // let _: TextureHandle = buffer; // This would not compile

@@ -408,7 +408,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
     /// Generates a BRDF Look-Up Table on CPU (legacy fallback).
     ///
     /// This method is provided for compatibility but GPU generation is preferred.
-    #[allow(dead_code)]
     #[must_use]
     pub fn generate_cpu(device: &Device, queue: &Queue, size: u32, sample_count: u32) -> Self {
         // Generate LUT data on CPU

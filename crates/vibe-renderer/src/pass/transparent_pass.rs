@@ -46,7 +46,7 @@ use wgpu::{
     util::DeviceExt, BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, Buffer,
     ColorTargetState, Device, FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout,
     PrimitiveState, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, RenderPipeline, Sampler, StoreOp, Texture, TextureFormat, TextureView,
+    RenderPassDescriptor, RenderPipeline, Sampler, StoreOp, TextureFormat, TextureView,
     VertexState,
 };
 
@@ -105,16 +105,12 @@ pub struct TransparentPass {
     shadow_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group layout for material textures (group 4).
     material_texture_bind_group_layout: wgpu::BindGroupLayout,
-    /// Bind group layout for IBL (group 5).
-    skybox_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group layout for fog uniform (group 6).
     fog_bind_group_layout: wgpu::BindGroupLayout,
 
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
-    /// Default shadow depth texture (1x1 white).
-    default_shadow_texture: Texture,
     /// Default shadow texture view.
     default_shadow_view: TextureView,
     /// Shadow comparison sampler.
@@ -351,10 +347,8 @@ impl TransparentPass {
             lighting_bind_group_layout,
             shadow_bind_group_layout,
             material_texture_bind_group_layout,
-            skybox_bind_group_layout,
             fog_bind_group_layout,
             default_textures,
-            default_shadow_texture,
             default_shadow_view,
             shadow_sampler,
             depth_sampler,

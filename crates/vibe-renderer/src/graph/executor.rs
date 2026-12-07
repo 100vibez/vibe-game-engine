@@ -30,7 +30,6 @@ use super::graph::{
     ComputePassExecutionContext, PassNode, RenderPassExecutionContext, TextureResource,
 };
 use super::handle::{BufferHandle, TextureHandle};
-use super::resource::ResourceRegistry;
 
 /// Imported resources supplied at execution time.
 #[derive(Debug)]
@@ -369,125 +368,6 @@ impl CompiledGraph {
                 });
             }
         }
-    }
-
-    /// Executes the compiled graph using a `ResourceRegistry`.
-    ///
-    /// This method integrates with the existing resource registry system,
-    /// allowing render graph resources to coexist with manually managed resources.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `queue` - The WebGPU queue
-    /// * `registry` - The resource registry for additional resources
-    #[allow(dead_code)]
-    pub fn execute_with_registry(
-        &self,
-        device: &Device,
-        queue: &Queue,
-        registry: &mut ResourceRegistry,
-    ) {
-        if self.passes.is_empty() {
-            return;
-        }
-
-        // Build resource maps
-        let mut textures: HashMap<TextureHandle, TextureResource> = HashMap::new();
-        let mut buffers: HashMap<BufferHandle, Arc<Buffer>> = HashMap::new();
-
-        // Add imported resources
-        for (&handle, imported) in &self.imported_textures {
-            let Some(view) = imported.view.as_ref() else {
-                log::error!(
-                    "Render graph execute_with_registry missing imported texture: {} ({:?})",
-                    imported.name,
-                    handle
-                );
-                return;
-            };
-            textures.insert(
-                handle,
-                TextureResource {
-                    texture: None,
-                    view: view.clone(),
-                },
-            );
-        }
-        for (&handle, imported) in &self.imported_buffers {
-            let Some(buffer) = imported.buffer.as_ref() else {
-                log::error!(
-                    "Render graph execute_with_registry missing imported buffer: {} ({:?})",
-                    imported.name,
-                    handle
-                );
-                return;
-            };
-            buffers.insert(handle, buffer.clone());
-        }
-
-        // Create transient resources using registry
-        for (&handle, transient) in &self.transient_textures {
-            let _reg_handle = registry.create_texture(device, transient.desc.clone());
-            // Create a new texture and view wrapped in Arc
-            // Note: This is a simplification; in practice, we'd integrate
-            // more tightly with the registry's view management
-            let texture = Arc::new(device.create_texture(&transient.desc.to_wgpu()));
-            let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
-            textures.insert(
-                handle,
-                TextureResource {
-                    texture: Some(texture),
-                    view,
-                },
-            );
-        }
-        for (&handle, transient) in &self.transient_buffers {
-            let buffer = device.create_buffer(&transient.desc.to_wgpu());
-            buffers.insert(handle, Arc::new(buffer));
-        }
-
-        // Create command encoder
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Render Graph Encoder"),
-        });
-
-        // Execute passes in order
-        for &pass_idx in &self.execution_order {
-            let pass = &self.passes[pass_idx];
-
-            match pass {
-                PassNode::Render(render_node) => {
-                    if let Some(callback) = &render_node.callback {
-                        let mut ctx = RenderPassExecutionContext {
-                            device,
-                            queue,
-                            encoder: &mut encoder,
-                            textures: &textures,
-                            buffers: &buffers,
-                            pass_desc: &render_node.desc,
-                        };
-                        callback(&mut ctx);
-                    }
-                }
-                PassNode::Compute(compute_node) => {
-                    if let Some(callback) = &compute_node.callback {
-                        let mut ctx = ComputePassExecutionContext {
-                            device,
-                            queue,
-                            encoder: &mut encoder,
-                            textures: &textures,
-                            buffers: &buffers,
-                            pass_desc: &compute_node.desc,
-                        };
-                        callback(&mut ctx);
-                    }
-                }
-            }
-        }
-
-        // Submit commands
-        queue.submit(std::iter::once(encoder.finish()));
     }
 }
 

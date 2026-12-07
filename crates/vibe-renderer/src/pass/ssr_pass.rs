@@ -69,8 +69,6 @@ pub struct SsrPass {
     gbuffer_sampler: Option<Sampler>,
     /// Scene color copy for SSR resolve input.
     scene_copy_view: Option<TextureView>,
-    /// Scene color copy texture.
-    scene_copy_texture: Option<wgpu::Texture>,
     /// Resolve pipeline for compositing SSR.
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
@@ -90,7 +88,7 @@ impl SsrPass {
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
         let pipeline = SsrPipeline::new(device, width, height, settings);
         let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
-        let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
+        let scene_copy_view = create_scene_copy(device, width, height);
 
         // Create G-buffer sampler
         let gbuffer_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -123,7 +121,6 @@ impl SsrPass {
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
             scene_copy_view: Some(scene_copy_view),
-            scene_copy_texture: Some(scene_copy_texture),
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
         }
@@ -399,7 +396,7 @@ impl Node for SsrPass {
     }
 }
 
-fn create_scene_copy(device: &Device, width: u32, height: u32) -> (wgpu::Texture, TextureView) {
+fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("SSR Scene Copy"),
         size: wgpu::Extent3d {
@@ -414,8 +411,7 @@ fn create_scene_copy(device: &Device, width: u32, height: u32) -> (wgpu::Texture
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    (texture, view)
+    texture.create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 impl std::fmt::Debug for SsrPass {

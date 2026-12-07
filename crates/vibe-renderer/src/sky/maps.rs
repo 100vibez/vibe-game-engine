@@ -167,8 +167,6 @@ pub struct SkyMaps {
     sky: CubeMap,
     matt: CubeMap,
     mirrored: CubeMap,
-    brdf: BrdfLut,
-    light_layout: BindGroupLayout,
     light: Arc<BindGroup>,
 }
 
@@ -220,8 +218,6 @@ impl SkyMaps {
             sky,
             matt,
             mirrored,
-            brdf,
-            light_layout,
             light: Arc::new(light),
         };
         maps.draw(device, queue, source);
