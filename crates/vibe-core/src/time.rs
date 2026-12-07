@@ -74,6 +74,11 @@ impl Time {
         self.frame_count
     }
 
+    /// Sets the time that systems read as the time of the frame, for the fixed step.
+    pub(crate) fn set_delta(&mut self, delta: Duration) {
+        self.delta = delta;
+    }
+
     /// Updates the time values. This is called internally by the game loop.
     #[doc(hidden)]
     pub fn update(&mut self, delta: Duration) {

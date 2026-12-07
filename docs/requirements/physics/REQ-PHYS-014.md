@@ -39,4 +39,6 @@ Depends on REQ-PHYS-001, which makes the events exist. Criteria 5 and 6 depend o
 
 Whether `ContactForceEvent` is sent at all is not decided here: REQ-PHYS-001 names only the start and stop events. If it is sent, this requirement applies to it. If it is not wanted, the type and its queue should be removed.
 
+[REQ-CORE-012](../core/REQ-CORE-012.md) is that general support, and the plugin now adds its three event types through it. Its criterion 3 counts the frames in which the fixed step ran; criterion 3 here is read in the same way.
+
 Alternative: give `App` general support for events, a method that registers an event type and keeps its queue up to date. That would be a requirement of the `CORE` area, and this one would be met through it. The requirement here says only what the physics events must do, so either design satisfies it.

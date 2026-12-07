@@ -5,6 +5,7 @@
 //! that is drawn; there is no fixed time step (REQ-CORE-002).
 
 use crate::ecs::{IntoSystem, Resource, Systems, World};
+use crate::events::{drop_read_events, EventLists};
 use crate::frame::{Frame, Phase};
 use crate::{Time, WindowConfig, WindowHandle};
 use std::sync::Arc;
@@ -67,18 +68,22 @@ impl App {
     pub fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(Time::default());
+        world.insert_resource(crate::FixedTime::default());
+        world.insert_resource(EventLists::default());
         world.insert_resource(Keyboard::new());
         world.insert_resource(Mouse::default());
         world.insert_resource(Touches::default());
 
-        Self {
+        let mut app = Self {
             world,
             frame: Frame::default(),
             pre_startup: Systems::default(),
             startup: Systems::default(),
             started: false,
             order_check: false,
-        }
+        };
+        app.add_system_in(Phase::Input, drop_read_events);
+        app
     }
 
     /// Adds a system to the phase [`Phase::Update`], where the logic of a game runs.
@@ -316,7 +321,7 @@ impl Default for App {
 /// Runs systems that run one time.
 fn run_once(systems: &mut Systems, world: &mut World, kind: &str) {
     if let Err(problem) = systems.prepare(world, false) {
-        panic!("the {kind} systems cannot be put in order: {problem}");
+        panic!("the {kind} systems cannot run: {problem}");
     }
     systems.run(world);
 }

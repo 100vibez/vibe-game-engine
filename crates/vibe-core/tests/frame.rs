@@ -1,7 +1,7 @@
 //! The phases of a frame and the order between systems (REQ-CORE-010, REQ-CORE-011).
 
 use vibe_core::ecs::{Commands, Entity, IntoSystemConfigs, Query, ResMut, World};
-use vibe_core::{component, resource, system_group, App, Phase};
+use vibe_core::{component, resource, system_group, App, FixedTime, Phase, Time};
 
 #[derive(Default)]
 struct Log(Vec<&'static str>);
@@ -67,7 +67,10 @@ fn req_core_010_the_phases_run_in_their_order_whatever_the_order_of_adding() {
     app.add_system_in(Phase::Input, note("input"));
     app.add_startup_system(note("startup"));
     app.add_pre_startup_system(note("before startup"));
+    let step = app.world().resource::<FixedTime>().step();
 
+    // A frame as long as one fixed step.
+    app.world_mut().resource_mut::<Time>().update(step);
     app.update();
 
     let one_frame = [
@@ -81,6 +84,7 @@ fn req_core_010_the_phases_run_in_their_order_whatever_the_order_of_adding() {
     assert_eq!(log(&app)[..2], ["before startup", "startup"]);
     assert_eq!(log(&app)[2..], one_frame);
 
+    app.world_mut().resource_mut::<Time>().update(step);
     app.update();
     assert_eq!(log(&app)[8..], one_frame);
 }
@@ -96,7 +100,9 @@ fn req_core_010_a_system_with_no_phase_runs_in_update() {
     let update = &systems[2];
     assert_eq!(update.0, Phase::Update);
     assert_eq!(update.1.len(), 2);
-    assert!(systems
+    // The only other system is the one of the engine that drops old events.
+    assert_eq!(systems[0].1.len(), 1);
+    assert!(systems[1..]
         .iter()
         .all(|(phase, names)| *phase == Phase::Update || names.is_empty()));
 }
@@ -137,7 +143,8 @@ fn req_core_010_the_app_lists_its_phases_and_the_systems_of_each_in_the_order_th
     };
     assert_eq!(short(&systems[3].1), ["first", "second", "third"]);
     assert_eq!(short(&systems[5].1), ["of_world"]);
-    assert!(systems[0].1.is_empty());
+    assert_eq!(short(&systems[0].1), ["drop_read_events"]);
+    assert!(systems[4].1.is_empty());
 
     // The list is the same after a frame has run.
     app.update();
@@ -204,7 +211,7 @@ fn req_core_011_what_commands_ask_for_is_in_the_world_for_a_system_that_runs_aft
 }
 
 #[test]
-#[should_panic(expected = "the systems of the phase Update cannot be put in order")]
+#[should_panic(expected = "the phase Update cannot run: its systems cannot be put in order")]
 fn req_core_011_orders_that_form_a_loop_are_an_error_at_the_first_update() {
     let mut app = app();
     app.add_system(first.after(second));

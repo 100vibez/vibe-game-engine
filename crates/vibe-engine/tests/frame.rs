@@ -25,7 +25,8 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
     assert!(has(Phase::Update, "fly_camera_system"), "{systems:?}");
     assert!(has(Phase::Draw, "render::setup"), "{systems:?}");
     assert_eq!(systems_of(&systems, Phase::Draw).len(), 1, "{systems:?}");
-    assert!(systems_of(&systems, Phase::Input).is_empty());
+    assert!(has(Phase::Input, "drop_read_events"), "{systems:?}");
+    assert_eq!(systems_of(&systems, Phase::Input).len(), 1, "{systems:?}");
     assert!(systems_of(&systems, Phase::Collect).is_empty());
 }
 

@@ -46,7 +46,7 @@ Tests named `req_core_010_*` in `crates/vibe-core/tests/frame.rs`: one system in
 
 ## Notes
 
-**Implemented, not yet verified.** Two things are open. The second half of criterion 7 waits for [REQ-CORE-013](REQ-CORE-013.md): the window loop still writes the clock and the input state around `App::update`. And `FixedStep` runs once in each frame until [REQ-CORE-002](REQ-CORE-002.md) gives it its own rate. The other criteria have their tests.
+**Implemented, not yet verified.** One thing is open. The second half of criterion 7 waits for [REQ-CORE-013](REQ-CORE-013.md): the window loop still writes the clock and the input state around `App::update`. The other criteria have their tests.
 
 A system is added to a phase with `App::add_system_in(phase, system)`. `App::systems` is the list of criterion 8.
 

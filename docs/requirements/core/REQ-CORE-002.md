@@ -5,7 +5,7 @@
 | ID | REQ-CORE-002 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #6, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-core` |
 
@@ -26,10 +26,12 @@ The only time source is the variable frame delta, and the delta is not clamped. 
 
 ## Verification
 
-Unit tests driving `Time` with synthetic frame deltas and counting fixed-schedule runs.
+Tests named `req_core_002_*` in `crates/vibe-core/tests/fixed_step.rs` set the length of each frame in `Time` and count the runs of a system of the phase `FixedStep`.
 
 ## Notes
 
 REQ-PHYS-003 depends on this.
+
+The resource is `FixedTime`: `step` (1/60 s by default), `max_steps` (8 by default) and `interpolation`. A system of the phase reads the step from `Time::delta`; the time of the frame is back in `Time` when the phase is over.
 
 [REQ-CORE-010](REQ-CORE-010.md) gives the fixed step its place in the frame, the phase `FixedStep`. [REQ-CORE-013](REQ-CORE-013.md) gives the clock that a test drives, and the upper limit of a frame.

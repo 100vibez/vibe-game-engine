@@ -7,7 +7,7 @@ What the engine can do today. Each section links to the page that describes the 
 | Feature | State |
 |---|---|
 | Entity component system | `bevy_ecs` 0.15: entities, components, resources, systems, queries |
-| App and plugins | A frame of six phases, with an order between systems; startup systems. No fixed timestep yet |
+| App and plugins | A frame of six phases, with an order between systems; startup systems; a fixed step; events |
 | Transforms and hierarchy | Parent and child entities; world transforms are computed each frame |
 | Scenes | Built in code or loaded from a JSON file; a scene cannot be changed for another while the game runs |
 | Assets | glTF models; PNG and JPEG textures |

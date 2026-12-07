@@ -64,8 +64,8 @@ A frame is six phases, which run in this order ([REQ-CORE-010](../requirements/c
 
 | Phase | What runs in it |
 |---|---|
-| `Phase::Input` | The clock and the input state. No system yet: the window loop still writes them ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)) |
-| `Phase::FixedStep` | Work at a fixed rate. It runs once in a frame until the fixed step is built ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
+| `Phase::Input` | The clock and the input state. The window loop still writes them ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)); the one system here drops old events |
+| `Phase::FixedStep` | Work at a fixed rate. It runs zero or more times in a frame; see below |
 | `Phase::Update` | The logic of the game |
 | `Phase::Derive` | Values computed from others. `propagate_transforms` is here |
 | `Phase::Collect` | The copy of what the renderer needs. No system yet |
@@ -116,7 +116,44 @@ Orders that form a loop stop the app at the first update, with an error that nam
 
 `App::systems` lists the phases with the names of their systems in the order in which they run. `App::check_order(true)`, called before the first frame, makes the app look for systems of one phase that change the same data with no order between them; `App::unordered_systems` gives what it found. A test of the engine keeps that list empty for the systems of the engine.
 
-`App` has no method to register events.
+### The fixed step
+
+The phase `FixedStep` does not follow the rate of the display ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)). The resource `FixedTime` holds the length of a step, 1/60 of a second unless the game sets another. In each frame the phase runs once for every whole step of time that has passed: no time at 144 frames per second in most frames, twice in a frame at 30. A system of this phase reads the step from `Time::delta`.
+
+After a frame that is longer than `FixedTime::max_steps` steps, 8 by default, the rest of its time is dropped, so that one long pause is not followed by a burst of work. `FixedTime::interpolation` says how far the frame is between the last step and the next one, from 0 to 1, for a system that draws a thing between its last two fixed states.
+
+A test sets the length of a frame with `Time::update` before `App::update`. Without it the time of a frame is zero and the fixed step does not run.
+
+### Events
+
+An event is a value that says that something happened. A type is declared with `event!` and added to the app with `App::add_event` or `Game::event` ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). One system sends it and any number of systems read it:
+
+```rust
+use vibe_engine::ecs::{EventReader, EventWriter};
+use vibe_engine::prelude::*;
+
+struct Scored(u32);
+event!(Scored);
+
+fn score(mut scored: EventWriter<Scored>) {
+    scored.send(Scored(10));
+}
+
+fn show(mut scored: EventReader<Scored>) {
+    for event in scored.read() {
+        println!("{} points", event.0);
+    }
+}
+
+let mut app = App::new();
+app.add_event::<Scored>();
+app.add_system(score).add_system(show);
+app.update();
+```
+
+Every reader gets each event once, whichever phase it is in and whether it runs before or after the sender. A reader that runs before the sender gets the event in the next frame. An event is dropped when every reader has had its turn: at the start of the second frame after it was sent, counting the frames in which the fixed step ran, so that a reader of the fixed step loses nothing.
+
+A system that reads or writes an event type that was not added stops the app at the first update, with an error that names the system and the type.
 
 ## Built-in components
 

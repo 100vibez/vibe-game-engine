@@ -1,6 +1,8 @@
 //! The phases of a frame (REQ-CORE-010).
 
 use crate::ecs::{Systems, World};
+use crate::events::EventLists;
+use crate::fixed_time::run_fixed_steps;
 
 /// A part of a frame. The phases run in the order in which they are written here, and every
 /// system of a phase has finished before the next phase starts.
@@ -11,7 +13,8 @@ use crate::ecs::{Systems, World};
 pub enum Phase {
     /// The clock, what the window reported, and the state of keys, mouse and touch.
     Input,
-    /// Work at a fixed rate, such as physics.
+    /// Work at a fixed rate, such as physics. It runs zero or more times in a frame; see
+    /// [`FixedTime`](crate::FixedTime).
     FixedStep,
     /// The logic of the game. A system that names no phase is here.
     Update,
@@ -50,21 +53,27 @@ impl Frame {
     ///
     /// # Panics
     ///
-    /// Panics when the orders of a phase cannot all be kept, with the names of the systems.
+    /// Panics when the orders of a phase cannot all be kept, or a system uses an event type
+    /// that was not added. The message names the systems.
     pub(crate) fn prepare(&mut self, world: &mut World, find_unordered: bool) {
         for phase in Phase::ALL {
             if let Err(problem) = self.systems_mut(phase).prepare(world, find_unordered) {
-                panic!("the systems of the phase {phase:?} cannot be put in order: {problem}");
+                panic!("the phase {phase:?} cannot run: {problem}");
             }
         }
     }
 
-    /// Runs every phase once, in order.
+    /// Runs every phase in order: the fixed step zero or more times, the others once.
     pub(crate) fn run(&mut self, world: &mut World, find_unordered: bool) {
         for phase in Phase::ALL {
             // A system of an earlier phase may have changed what this phase needs.
             self.prepare(world, find_unordered);
-            self.systems_mut(phase).run(world);
+            let systems = self.systems_mut(phase);
+            if phase != Phase::FixedStep {
+                systems.run(world);
+            } else if run_fixed_steps(world, |world| systems.run(world)) > 0 {
+                EventLists::note_fixed_step(world);
+            }
         }
     }
 

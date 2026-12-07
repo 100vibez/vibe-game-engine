@@ -96,7 +96,7 @@ What each feature costs is in the study, section 1.
 | Ordering constraints, sets, phases | Explicit order | ✅&nbsp;Yes | ❌&nbsp;No. No system has an order to another. Systems run in the order they were added | Physics before rendering; REQ-PHYS-001 |
 | Weak (conflict-only) ordering | Order without lost parallelism | ❌&nbsp;No. 0.20 | ❌&nbsp;No |  |
 | Run conditions | Skip work | ✅&nbsp;Yes | ❌&nbsp;No |  |
-| Fixed-timestep schedule | Stable physics, determinism | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No. REQ-PHYS-003 | REQ-PHYS-003 |
+| Fixed-timestep schedule | Stable physics, determinism | ❌&nbsp;No. In another crate of the same project | 🟡&nbsp;Partly. The phase `FixedStep` of the engine (REQ-CORE-002); physics is not in it yet | REQ-PHYS-003 |
 | Exclusive systems | Whole-world operations | ✅&nbsp;Yes | ✅&nbsp;Yes. Loading the scene, the fly camera |  |
 | One-shot systems | Callbacks with ECS access | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Work-stealing job pool | Load balancing | ❌&nbsp;No | ❌&nbsp;No |  |
@@ -108,7 +108,7 @@ What each feature costs is in the study, section 1.
 | States and state-scoped entities | Game-mode structure | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No |  |
 | Resources (singletons) | Global data with access tracking | ✅&nbsp;Yes | ✅&nbsp;Yes. 27 resource types |  |
 | Resources stored as entities | Uniform hooks/reflection | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
-| Buffered messages (double buffer) | Batched, cheap | ✅&nbsp;Yes | ❌&nbsp;No. Three event types of physics exist; nothing sends or reads them | Collision events of physics |
+| Buffered messages (double buffer) | Batched, cheap | ✅&nbsp;Yes | 🟡&nbsp;Partly. `App::add_event` (REQ-CORE-012). The three event types of physics are added; nothing sends them yet | Collision events of physics |
 | Observers / triggers | Immediate, targeted reactions | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Event propagation (bubbling) | UI/picking | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Component hooks | Invariants, indexes | ✅&nbsp;Yes | ❌&nbsp;No |  |

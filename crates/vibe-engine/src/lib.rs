@@ -82,8 +82,8 @@ pub mod prelude {
 
     // ===== CORE =====
     pub use crate::core::{
-        App, Children, CorePlugin, GlobalTransform, Name, Parent, Phase, Plugin, Time, Transform,
-        WindowConfig,
+        App, Children, CorePlugin, FixedTime, GlobalTransform, Name, Parent, Phase, Plugin, Time,
+        Transform, WindowConfig,
     };
 
     // ===== RENDERER (High-level) =====

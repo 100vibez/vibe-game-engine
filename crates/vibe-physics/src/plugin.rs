@@ -1,6 +1,5 @@
 //! Physics plugin for Vibe engine.
 
-use vibe_core::ecs::Events;
 use vibe_core::plugin::Plugin;
 use vibe_core::App;
 
@@ -35,9 +34,9 @@ impl Plugin for PhysicsPlugin {
         app.world_mut().insert_resource(PhysicsWorld::new());
 
         // Register events
-        app.world_mut().init_resource::<Events<CollisionStarted>>();
-        app.world_mut().init_resource::<Events<CollisionStopped>>();
-        app.world_mut().init_resource::<Events<ContactForceEvent>>();
+        app.add_event::<CollisionStarted>()
+            .add_event::<CollisionStopped>()
+            .add_event::<ContactForceEvent>();
 
         // Add systems to schedule
         // Note: System ordering will be handled by the engine's schedule
@@ -68,9 +67,9 @@ impl Plugin for PhysicsPluginWithConfig {
         app.world_mut().insert_resource(PhysicsWorld::new());
 
         // Register events
-        app.world_mut().init_resource::<Events<CollisionStarted>>();
-        app.world_mut().init_resource::<Events<CollisionStopped>>();
-        app.world_mut().init_resource::<Events<ContactForceEvent>>();
+        app.add_event::<CollisionStarted>()
+            .add_event::<CollisionStopped>()
+            .add_event::<ContactForceEvent>();
 
         log::info!("PhysicsPlugin initialized with custom config");
     }
@@ -79,6 +78,44 @@ impl Plugin for PhysicsPluginWithConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn req_core_012_the_events_of_physics_are_added_and_dropped() {
+        use std::time::Duration;
+        use vibe_core::ecs::Events;
+        use vibe_core::Time;
+
+        for with_config in [false, true] {
+            let mut app = App::new();
+            if with_config {
+                app.add_plugin(PhysicsPluginWithConfig::new(PhysicsConfig::default()));
+            } else {
+                app.add_plugin(PhysicsPlugin);
+            }
+            let pair = (app.world_mut().spawn_empty(), app.world_mut().spawn_empty());
+            let world = app.world_mut();
+            world
+                .resource_mut::<Events<CollisionStarted>>()
+                .send(CollisionStarted::new(pair.0, pair.1));
+            world
+                .resource_mut::<Events<CollisionStopped>>()
+                .send(CollisionStopped::new(pair.0, pair.1));
+            world
+                .resource_mut::<Events<ContactForceEvent>>()
+                .send(ContactForceEvent::new(pair.0, pair.1, 1.0));
+
+            for _ in 0..3 {
+                let step = Duration::from_secs(1) / 60;
+                app.world_mut().resource_mut::<Time>().update(step);
+                app.update();
+            }
+
+            let world = app.world();
+            assert!(world.resource::<Events<CollisionStarted>>().is_empty());
+            assert!(world.resource::<Events<CollisionStopped>>().is_empty());
+            assert!(world.resource::<Events<ContactForceEvent>>().is_empty());
+        }
+    }
 
     #[test]
     fn test_plugin_creation() {
