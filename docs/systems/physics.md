@@ -206,7 +206,6 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 - **A body added after its collider does not get the collider, and removing only `RigidBodyType` loses the collider.** Rapier removes the attached collider with the body, the entity stays registered as having one, and no new collider is created ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
 - **A convex hull or triangle mesh that cannot be built becomes a sphere of radius `0.5`**, without a warning ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
 - **The configuration depends on the order of the plugins.** `PhysicsPlugin` and `PhysicsPluginWithConfig` each replace `PhysicsConfig` and `PhysicsWorld`, so the one added last wins ([REQ-PHYS-013](../requirements/physics/REQ-PHYS-013.md)).
-- **The event queues are never cleared.** Nothing updates the `Events` resources that the plugin creates. They are empty today only because no event is sent ([REQ-PHYS-014](../requirements/physics/REQ-PHYS-014.md)).
 - **`PhysicsTimestep::Variable` behaves as `Fixed(1.0 / 60.0)`** ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**

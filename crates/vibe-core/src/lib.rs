@@ -32,6 +32,8 @@
 mod app;
 mod core_plugin;
 pub mod ecs;
+mod events;
+mod fixed_time;
 mod frame;
 pub mod plugin;
 pub mod systems;
@@ -47,6 +49,7 @@ pub use components::{
     Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
 };
 pub use core_plugin::CorePlugin;
+pub use fixed_time::FixedTime;
 pub use frame::Phase;
 pub use plugin::Plugin;
 pub use time::Time;

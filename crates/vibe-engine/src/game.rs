@@ -173,6 +173,12 @@ impl Game {
         self
     }
 
+    /// Adds an event type to the game, as [`App::add_event`] does.
+    pub fn event<E: vibe_core::ecs::Event>(mut self) -> Self {
+        self.app.add_event::<E>();
+        self
+    }
+
     /// Sets the render pipeline configuration used at startup.
     pub fn render_pipeline_config(mut self, config: RenderPipelineConfig) -> Self {
         self.pipeline_config = Some(config);

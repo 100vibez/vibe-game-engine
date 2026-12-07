@@ -141,7 +141,7 @@ fn main() {
 }
 ```
 
-`Time`, `Keyboard`, `Mouse` and `Touches` are always available as resources. `Time::delta_secs()` is the time since the previous frame. Every system runs once per rendered frame, in the phase `Update` unless it names another ([Entity Component System](../architecture/ecs.md)). There is no fixed timestep yet ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+`Time`, `Keyboard`, `Mouse` and `Touches` are always available as resources. `Time::delta_secs()` is the time since the previous frame. Every system runs once per rendered frame, in the phase `Update` unless it names another ([Entity Component System](../architecture/ecs.md)).
 
 To move around a scene while developing, add the built-in fly camera with `.plugin(FlyCameraPlugin)`: W, A, S and D move, Q and E go down and up, and Shift moves faster.
 

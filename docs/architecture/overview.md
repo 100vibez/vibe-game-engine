@@ -82,7 +82,7 @@ With `Game`, the system of `Draw` creates the renderer on the first frame, appli
 
 What is missing:
 
-- There is no fixed timestep. The phase `FixedStep` runs once per drawn frame, like the others, and the time step is not limited after a long frame ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+- The time of a frame that systems of the other phases read is not limited after a long frame ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). The phase `FixedStep` has its own rate and a limit of steps; no system of the engine is in it yet, and physics is not ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
 - Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
 - `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 

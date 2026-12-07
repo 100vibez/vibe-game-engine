@@ -1,9 +1,11 @@
 //! The systems of one phase, for the frame of the engine.
 
 use super::World;
+use bevy_ecs::component::ComponentId;
 use bevy_ecs::schedule::{
     LogLevel, Schedule, ScheduleBuildError, ScheduleBuildSettings, SystemConfigs,
 };
+use bevy_ecs::world::World as LibraryWorld;
 
 /// The systems of one phase of the frame, with their order.
 #[derive(Default)]
@@ -34,20 +36,44 @@ impl Systems {
             return Ok(());
         }
         self.unordered = None;
+        let order =
+            |error: ScheduleBuildError| format!("its systems cannot be put in order: {error}");
         if find_unordered {
             self.schedule.set_build_settings(settings(LogLevel::Error));
             match self.schedule.initialize(world.library_mut()) {
                 Err(ScheduleBuildError::Ambiguity(pairs)) => self.unordered = Some(pairs),
-                Err(error) => return Err(error.to_string()),
+                Err(error) => return Err(order(error)),
                 Ok(()) => {}
             }
             self.schedule.set_build_settings(settings(LogLevel::Ignore));
         }
         self.schedule
             .initialize(world.library_mut())
-            .map_err(|error| error.to_string())?;
+            .map_err(order)?;
         self.changed = false;
-        Ok(())
+        self.find_missing_events(world)
+    }
+
+    /// The error for the first system that reads or writes an event type that the world
+    /// does not have.
+    fn find_missing_events(&self, world: &mut World) -> Result<(), String> {
+        let world = world.library_mut();
+        let Ok(systems) = self.schedule.systems() else {
+            return Ok(());
+        };
+        let missing = systems
+            .flat_map(|(_, system)| {
+                let resources = system.component_access().resource_reads_and_writes();
+                resources.map(move |resource| (system.name(), resource))
+            })
+            .find_map(|(system, resource)| Some((system, missing_event(world, resource)?)));
+        let Some((system, event)) = missing else {
+            return Ok(());
+        };
+        Err(format!(
+            "the system `{system}` reads or writes the event `{event}`, which was not added. \
+             Add it with `App::add_event::<{event}>()`"
+        ))
     }
 
     /// Runs the systems. [`Self::prepare`] comes first.
@@ -77,4 +103,23 @@ fn settings(ambiguity_detection: LogLevel) -> ScheduleBuildSettings {
         ambiguity_detection,
         ..ScheduleBuildSettings::default()
     }
+}
+
+/// The event type of a resource, when the resource is the list of an event type and the
+/// world does not have it.
+fn missing_event(world: &LibraryWorld, resource: ComponentId) -> Option<&str> {
+    if world.contains_resource_by_id(resource) {
+        return None;
+    }
+    event_type(world.components().get_name(resource)?)
+}
+
+/// The event type of the resource that holds its list, from the name of the resource.
+fn event_type(resource: &str) -> Option<&str> {
+    let list = std::any::type_name::<bevy_ecs::event::Events<bevy_ecs::world::OnAdd>>();
+    let (list, _) = list.split_once('<')?;
+    resource
+        .strip_prefix(list)?
+        .strip_prefix('<')?
+        .strip_suffix('>')
 }
