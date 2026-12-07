@@ -89,7 +89,7 @@ The last line is the weakest. Its light is measured by probes that are far apart
 
 The same scenes on an NVIDIA GeForce RTX 2080 Super, with the pictures of the comparison above, are in [the measurement of 2026-12-04](../measurements/2026-12-rtx-2080-super/README.md).
 
-After several runs in a row the machine is warm, and the same scenes are up to 7% slower.
+The first run after a rest of two minutes or more is 5% to 11% faster than the runs that follow it. Whether heat or a limit on power is the cause is not known (REQ-RND-031, notes).
 
 Loading Sponza takes 4.8 seconds. It took 6.5 before, without the simplified meshes for the rays.
 
