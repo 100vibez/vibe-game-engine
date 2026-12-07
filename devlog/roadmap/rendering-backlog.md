@@ -157,7 +157,7 @@ The crate began with `#![allow(dead_code)]`, which is why the compiler never rep
 
 ### What stands in the way of parts that can be replaced
 
-1. One function of 730 lines, `build_forward_plus_pipeline`, knows every pass. The order of the passes is the order of its statements. A second technique for ambient occlusion would be added by editing it.
+1. ~~One function of 730 lines, `build_forward_plus_pipeline`, knows every pass~~: it is cut into one function for each pass, in `pipeline_builder/`, and the list `PASSES` holds their order (#265). What stays: the list and the functions are the engine's own, so a second technique for ambient occlusion is still added by editing them. Steps 3 and 4 of ADR-0010 change that.
 2. Features are switches (`ssao: bool`), not choices. There is no place to say which technique does a job.
 3. `PassResources` is one bag with 29 fields that every pass reads. A new technique needs a new field in three places.
 4. Contact shadows, clusters, cascades, fog, probes and the sky are all inside one shader of 1,150 lines.
