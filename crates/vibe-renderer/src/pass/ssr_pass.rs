@@ -386,36 +386,12 @@ impl Node for SsrPass {
         self.enabled = self.settings.enabled;
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if width == self.width && height == self.height {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
-        let (scene_copy_texture, scene_copy_view) = create_scene_copy(device, width, height);
-        self.scene_copy_texture = Some(scene_copy_texture);
-        self.scene_copy_view = Some(scene_copy_view);
-
-        if let Some(pipeline) = &mut self.pipeline {
-            pipeline.resize(device, width, height);
-        }
-        if let Some(pipeline) = &mut self.resolve_pipeline {
-            *pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
-        }
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![
             resources::HDR_COLOR,
             resources::DEPTH,
             resources::HIZ_PYRAMID,
         ]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::SSR_TEXTURE]
     }
 
     fn is_enabled(&self) -> bool {

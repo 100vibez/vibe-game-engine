@@ -191,8 +191,4 @@ impl Node for ExposurePass {
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::HDR_COLOR]
     }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::EXPOSURE]
-    }
 }

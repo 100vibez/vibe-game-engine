@@ -612,29 +612,9 @@ impl Node for GBufferPass {
         Ok(())
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width == width && self.height == height {
-            return;
-        }
-
-        self.width = width;
-        self.height = height;
-
-        // Recreate all textures
-        self.create_resources(device);
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         // GBuffer pass runs first, no inputs
         vec![]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        let mut outputs = vec![resources::DEPTH, resources::NORMALS, resources::ROUGHNESS];
-        if self.hiz_enabled {
-            outputs.push(resources::HIZ_PYRAMID);
-        }
-        outputs
     }
 
     fn is_enabled(&self) -> bool {

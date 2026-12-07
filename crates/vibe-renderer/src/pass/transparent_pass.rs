@@ -595,10 +595,6 @@ impl Node for TransparentPass {
         Ok(())
     }
 
-    fn on_resize(&mut self, _width: u32, _height: u32, _device: &Device) {
-        // The transparent pass doesn't own size-dependent resources
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         // Reads HDR color (to blend into) and depth (for testing)
         vec![
@@ -606,11 +602,6 @@ impl Node for TransparentPass {
             resources::DEPTH,
             resources::HIZ_PYRAMID,
         ]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        // Writes to HDR color (blended result)
-        vec![resources::HDR_COLOR]
     }
 
     fn is_enabled(&self) -> bool {

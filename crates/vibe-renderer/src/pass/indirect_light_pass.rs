@@ -137,13 +137,4 @@ impl Node for IndirectLightPass {
         resources.add_texture_output(resources::PROBE_DEPTH, Arc::clone(&probes.depth));
         Ok(())
     }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![
-            resources::PROBE_GRID,
-            resources::PROBE_STATES,
-            resources::PROBE_LIGHT,
-            resources::PROBE_DEPTH,
-        ]
-    }
 }

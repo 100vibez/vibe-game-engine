@@ -50,7 +50,6 @@ fn check_feature_combinations(fxaa: bool, taa: bool) {
             indirect_light: false,
             taa,
             fxaa,
-            gpu_culling: false,
         };
         let name = format!("combination_{fxaa}_{taa}");
         let shot = require_gpu!(scene.shoot(&name, &config, 2));
@@ -85,21 +84,9 @@ fn templates_render_the_same_scene() {
         scene.shoot(&format!("template_{template:?}"), &config, 1)
     };
     let forward = require_gpu!(shoot(PipelineTemplate::ForwardPlus));
-    for template in [PipelineTemplate::Deferred, PipelineTemplate::Hybrid] {
-        let shot = require_gpu!(shoot(template));
-        let difference = forward.difference(&shot);
-        assert!(difference < 0.002, "{template:?} differs by {difference}");
-    }
-}
-
-#[test]
-fn gpu_culling_does_not_change_the_image() {
-    let scene = sample_scene();
-    let reference = require_gpu!(scene.shoot("culling_off", &RenderPipelineConfig::default(), 1));
-    let mut config = RenderPipelineConfig::default();
-    config.features.gpu_culling = true;
-    let shot = require_gpu!(scene.shoot("culling_on", &config, 2));
-    assert!(reference.difference(&shot) < 0.001);
+    let deferred = require_gpu!(shoot(PipelineTemplate::Deferred));
+    let difference = forward.difference(&deferred);
+    assert!(difference < 0.002, "deferred differs by {difference}");
 }
 
 #[test]

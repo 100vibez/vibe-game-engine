@@ -569,34 +569,11 @@ pub trait Node: Send + Sync + Any {
         // Default: no-op
     }
 
-    /// Called when the render target size changes.
-    ///
-    /// Nodes should recreate any size-dependent resources (render targets,
-    /// etc.) in response to resize events.
-    ///
-    /// # Arguments
-    ///
-    /// * `width` - New width in pixels
-    /// * `height` - New height in pixels
-    /// * `device` - The wgpu device for creating resources
-    #[allow(unused_variables)]
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        // Default: no-op
-    }
-
     /// Returns the input resources this node reads from.
     ///
     /// This is used for dependency resolution and execution ordering.
     /// Override this to declare your node's inputs.
     fn inputs(&self) -> Vec<&'static str> {
-        Vec::new()
-    }
-
-    /// Returns the output resources this node writes to.
-    ///
-    /// This is used for dependency resolution and execution ordering.
-    /// Override this to declare your node's outputs.
-    fn outputs(&self) -> Vec<&'static str> {
         Vec::new()
     }
 
@@ -637,10 +614,6 @@ mod tests {
 
         fn inputs(&self) -> Vec<&'static str> {
             vec![resources::DEPTH]
-        }
-
-        fn outputs(&self) -> Vec<&'static str> {
-            vec![resources::HDR_COLOR]
         }
     }
 
@@ -683,7 +656,6 @@ mod tests {
         assert_eq!(node.name(), "test");
         assert!(node.is_enabled());
         assert_eq!(node.inputs(), vec![resources::DEPTH]);
-        assert_eq!(node.outputs(), vec![resources::HDR_COLOR]);
     }
 
     #[test]

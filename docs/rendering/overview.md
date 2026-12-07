@@ -65,8 +65,6 @@ Every effect is off by default. Turn on what the game needs in `config.features`
 | `taa` | Temporal anti-aliasing |
 | `fxaa` | Fast anti-aliasing. With `taa` as well, the game starts with `taa` and can switch while it runs |
 
-`gpu_culling` exists but has no effect yet.
-
 Each feature has its settings in the configuration. A change takes effect while the game runs.
 
 | Field | Settings of | Examples |
@@ -105,9 +103,7 @@ Temporal anti-aliasing and indirect light have no settings yet.
 | `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
 | `auto_exposure` | | Limits and speed of the automatic exposure |
 
-`output.hdr`, `output.target_format` and `temporal` are accepted but have no effect yet.
-
-`config.template` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `ForwardPlus` computes it while objects are drawn, and `Hybrid` does the same. The picture does not change.
+`config.template` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `ForwardPlus` computes it while objects are drawn. The picture does not change.
 
 ## Changing settings while the game runs
 

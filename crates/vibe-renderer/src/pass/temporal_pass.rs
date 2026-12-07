@@ -246,8 +246,4 @@ impl Node for TemporalPass {
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::HDR_COLOR, resources::MOTION_VECTORS]
     }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
-    }
 }

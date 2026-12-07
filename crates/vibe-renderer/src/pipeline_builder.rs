@@ -64,7 +64,6 @@ pub struct PipelineResources {
     pub hiz_pyramid: Option<TextureHandle>,
     pub motion_vectors: Option<TextureHandle>,
     pub ldr_output: Option<TextureHandle>,
-    pub history: Vec<TextureHandle>,
     /// View-space normals texture (for SSAO, SSR).
     pub normals: Option<TextureHandle>,
     /// Material roughness texture (for SSR).
@@ -137,10 +136,8 @@ fn build_forward_plus_pipeline(
 
     let mut motion_vectors = None;
     let mut ldr_output = None;
-    let mut history = Vec::new();
 
-    let temporal_enabled = config.temporal.enabled || config.features.taa;
-    if temporal_enabled {
+    if config.features.taa {
         let motion_desc = TextureDesc::new_2d(scaled_width, scaled_height, MOTION_VECTORS_FORMAT)
             .with_label("motion_vectors")
             .with_usage(
@@ -149,19 +146,6 @@ fn build_forward_plus_pipeline(
                     | wgpu::TextureUsages::STORAGE_BINDING,
             );
         motion_vectors = Some(graph.create_texture("motion_vectors", motion_desc));
-
-        let history_usage = wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC
-            | wgpu::TextureUsages::COPY_DST;
-
-        for index in 0..config.temporal.history_length {
-            let name = format!("history_{index}");
-            let desc = TextureDesc::hdr_target(scaled_width, scaled_height)
-                .with_label("history")
-                .with_usage(history_usage);
-            history.push(graph.create_texture(name, desc));
-        }
     }
 
     let aa_mode = if config.features.taa {
@@ -230,7 +214,6 @@ fn build_forward_plus_pipeline(
         hiz_pyramid,
         motion_vectors,
         ldr_output,
-        history,
         normals,
         roughness,
     };
@@ -1023,7 +1006,6 @@ mod tests {
         assert_eq!(pipeline.graph.pass_count(), 9);
         assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
         assert!(pipeline.resources.motion_vectors.is_none());
-        assert!(pipeline.resources.history.is_empty());
     }
 
     #[test]
@@ -1045,10 +1027,9 @@ mod tests {
     }
 
     #[test]
-    fn forward_plus_builder_allocates_temporal_resources() {
+    fn temporal_anti_aliasing_gets_motion_vectors() {
         let mut config = RenderPipelineConfig::default();
-        config.temporal.enabled = true;
-        config.temporal.history_length = 3;
+        config.features.taa = true;
         let world = RenderWorldData {
             frame_index: 0,
             target_size: (1280, 720),
@@ -1058,7 +1039,6 @@ mod tests {
 
         let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
         assert!(pipeline.resources.motion_vectors.is_some());
-        assert_eq!(pipeline.resources.history.len(), 3);
     }
 
     #[test]

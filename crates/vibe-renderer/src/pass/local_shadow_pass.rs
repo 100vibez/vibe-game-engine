@@ -123,8 +123,4 @@ impl Node for LocalShadowPass {
         }
         Ok(())
     }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::LOCAL_SHADOW_MAPS, resources::LOCAL_SHADOWS]
-    }
 }

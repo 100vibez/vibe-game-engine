@@ -186,26 +186,11 @@ impl Node for AAPass {
         self.set_mode(settings.anti_aliasing);
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width != width || self.height != height {
-            self.width = width;
-            self.height = height;
-
-            // Recreate FXAA pipeline with new format (if needed)
-            self.fxaa_pipeline = FxaaPipeline::new(device, self.surface_format, self.fxaa_settings);
-        }
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         match self.mode {
             AAMode::FXAA => vec![resources::LDR_OUTPUT],
             AAMode::Off => vec![],
         }
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        // AA writes directly to surface (final output)
-        vec![]
     }
 
     fn is_enabled(&self) -> bool {

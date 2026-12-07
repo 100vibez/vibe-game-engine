@@ -151,8 +151,4 @@ impl Node for SkyboxPass {
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::DEPTH, resources::SKYBOX]
     }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
-    }
 }

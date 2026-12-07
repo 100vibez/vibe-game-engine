@@ -129,23 +129,8 @@ impl Node for BloomPass {
         self.enabled = settings.config.features.bloom;
     }
 
-    fn on_resize(&mut self, width: u32, height: u32, device: &Device) {
-        if self.width != width || self.height != height {
-            self.width = width;
-            self.height = height;
-            self.pipeline
-                .write()
-                .expect("bloom pipeline lock poisoned")
-                .resize(device, width, height);
-        }
-    }
-
     fn inputs(&self) -> Vec<&'static str> {
         vec![resources::HDR_COLOR]
-    }
-
-    fn outputs(&self) -> Vec<&'static str> {
-        vec![resources::BLOOM_TEXTURE]
     }
 
     fn is_enabled(&self) -> bool {

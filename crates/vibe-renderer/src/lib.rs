@@ -103,7 +103,7 @@ pub use pipeline_builder::{
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, FeatureToggles,
     OutputSettings, PipelineTemplate, QualityTier, RenderPipelineConfig, ShadowSettings,
-    TemporalSettings, Tonemapping,
+    Tonemapping,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,
