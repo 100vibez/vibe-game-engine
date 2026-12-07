@@ -1,7 +1,7 @@
 //! The phases of a frame and the order between systems (REQ-CORE-010, REQ-CORE-011).
 
 use vibe_core::ecs::{Commands, Entity, IntoSystemConfigs, Query, ResMut, World};
-use vibe_core::{component, resource, system_group, App, FixedTime, Phase, Time};
+use vibe_core::{component, resource, system_group, App, Clock, FixedTime, Phase};
 
 #[derive(Default)]
 struct Log(Vec<&'static str>);
@@ -70,7 +70,7 @@ fn req_core_010_the_phases_run_in_their_order_whatever_the_order_of_adding() {
     let step = app.world().resource::<FixedTime>().step();
 
     // A frame as long as one fixed step.
-    app.world_mut().resource_mut::<Time>().update(step);
+    app.world_mut().resource_mut::<Clock>().set_frame(step);
     app.update();
 
     let one_frame = [
@@ -84,7 +84,7 @@ fn req_core_010_the_phases_run_in_their_order_whatever_the_order_of_adding() {
     assert_eq!(log(&app)[..2], ["before startup", "startup"]);
     assert_eq!(log(&app)[2..], one_frame);
 
-    app.world_mut().resource_mut::<Time>().update(step);
+    app.world_mut().resource_mut::<Clock>().set_frame(step);
     app.update();
     assert_eq!(log(&app)[8..], one_frame);
 }
@@ -100,8 +100,8 @@ fn req_core_010_a_system_with_no_phase_runs_in_update() {
     let update = &systems[2];
     assert_eq!(update.0, Phase::Update);
     assert_eq!(update.1.len(), 2);
-    // The only other system is the one of the engine that drops old events.
-    assert_eq!(systems[0].1.len(), 1);
+    // The only other systems are those of the engine that start a frame.
+    assert_eq!(systems[0].1.len(), 3);
     assert!(systems[1..]
         .iter()
         .all(|(phase, names)| *phase == Phase::Update || names.is_empty()));
@@ -143,7 +143,10 @@ fn req_core_010_the_app_lists_its_phases_and_the_systems_of_each_in_the_order_th
     };
     assert_eq!(short(&systems[3].1), ["first", "second", "third"]);
     assert_eq!(short(&systems[5].1), ["of_world"]);
-    assert_eq!(short(&systems[0].1), ["drop_read_events"]);
+    assert_eq!(
+        short(&systems[0].1),
+        ["advance_time", "drop_read_events", "note_resize"]
+    );
     assert!(systems[4].1.is_empty());
 
     // The list is the same after a frame has run.

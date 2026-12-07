@@ -67,22 +67,20 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 
 ## The frame
 
-`App::run` opens the window and starts the `winit` event loop. Window events arrive between frames. Key, mouse and touch events are written straight into the `Keyboard`, `Mouse` and `Touches` resources. A resize inserts a `PendingResize` resource. Closing the window ends the loop.
+`App::run` opens the window and starts the `winit` event loop. Window events arrive between frames. The loop adds each one to the world as an event, `WindowReport`, and writes nothing else ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). Closing the window ends the loop.
 
 Each time the window asks to be redrawn, the engine does this:
 
-1. Updates `Time` with the time since the previous frame.
-2. Calls `App::update`, which runs the six phases of the frame in order: `Input`, `FixedStep`, `Update`, `Derive`, `Collect`, `Draw` ([REQ-CORE-010](../requirements/core/REQ-CORE-010.md)). The picture is drawn by a system of `Draw`.
-3. Clears the per-frame input state, such as `just_pressed`.
-4. Asks for the next redraw.
+1. Calls `App::update`, which runs the six phases of the frame in order: `Input`, `FixedStep`, `Update`, `Derive`, `Collect`, `Draw` ([REQ-CORE-010](../requirements/core/REQ-CORE-010.md)). The picture is drawn by a system of `Draw`.
+2. Asks for the next redraw.
 
-Steps 1 and 3 move into systems of the phase `Input` with [REQ-CORE-013](../requirements/core/REQ-CORE-013.md).
+The systems of `Input` start the frame. The first writes `Time` from the resource `Clock`. The systems of `vibe-input` clear the per-frame input state, such as `just_pressed`, and write `Keyboard`, `Mouse` and `Touches` from the reports. A new size becomes the resource `PendingResize`.
 
 With `Game`, the system of `Draw` creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. See [Rendering Overview](../rendering/overview.md).
 
 What is missing:
 
-- The time of a frame that systems of the other phases read is not limited after a long frame ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). The phase `FixedStep` has its own rate and a limit of steps; no system of the engine is in it yet, and physics is not ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
+- The phase `FixedStep` has its own rate and a limit of steps; no system of the engine is in it yet, and physics is not ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
 - Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
 - `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 

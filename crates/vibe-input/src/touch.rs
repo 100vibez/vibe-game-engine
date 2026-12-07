@@ -1,20 +1,7 @@
 //! Touch input handling for mobile and touch-enabled devices.
 
-use bevy_ecs::prelude::*;
 use std::collections::HashMap;
-
-/// Represents the phase of a touch event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TouchPhase {
-    /// Touch began - finger touched the screen
-    Started,
-    /// Touch moved - finger moved across the screen
-    Moved,
-    /// Touch ended - finger lifted from the screen
-    Ended,
-    /// Touch was cancelled by the system
-    Cancelled,
-}
+use vibe_core::TouchPhase;
 
 /// Represents a single touch point.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,7 +17,7 @@ pub struct Touch {
 }
 
 /// Resource for tracking touch input state.
-#[derive(Debug, Clone, Resource, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Touches {
     /// All currently active touches (touches that haven't ended)
     active: HashMap<u64, Touch>,
@@ -39,6 +26,7 @@ pub struct Touches {
     /// Touches that just ended this frame
     just_ended: Vec<Touch>,
 }
+vibe_core::resource!(Touches);
 
 impl Touches {
     /// Creates a new empty Touches resource.
@@ -123,41 +111,9 @@ impl Touches {
     }
 }
 
-/// Conversion from winit's `TouchPhase` to our `TouchPhase`.
-impl From<winit::event::TouchPhase> for TouchPhase {
-    fn from(phase: winit::event::TouchPhase) -> Self {
-        match phase {
-            winit::event::TouchPhase::Started => TouchPhase::Started,
-            winit::event::TouchPhase::Moved => TouchPhase::Moved,
-            winit::event::TouchPhase::Ended => TouchPhase::Ended,
-            winit::event::TouchPhase::Cancelled => TouchPhase::Cancelled,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_touch_phase_from_winit() {
-        assert_eq!(
-            TouchPhase::from(winit::event::TouchPhase::Started),
-            TouchPhase::Started
-        );
-        assert_eq!(
-            TouchPhase::from(winit::event::TouchPhase::Moved),
-            TouchPhase::Moved
-        );
-        assert_eq!(
-            TouchPhase::from(winit::event::TouchPhase::Ended),
-            TouchPhase::Ended
-        );
-        assert_eq!(
-            TouchPhase::from(winit::event::TouchPhase::Cancelled),
-            TouchPhase::Cancelled
-        );
-    }
 
     #[test]
     fn test_touches_new() {

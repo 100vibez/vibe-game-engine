@@ -12,7 +12,6 @@ log.workspace = true
 winit.workspace = true
 serde.workspace = true
 uuid.workspace = true
-vibe-input = { path = "../vibe-input" }
 
 [lints]
 workspace = true

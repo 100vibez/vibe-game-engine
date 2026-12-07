@@ -1,0 +1,61 @@
+//! The systems that write the input state from what the window reported (REQ-CORE-013).
+
+use crate::{InputActions, Keyboard, Mouse, Touches};
+use vibe_core::ecs::{EventReader, IntoSystemConfigs, ResMut};
+use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowReport};
+
+/// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and
+/// [`InputActions`], and the systems of the phase `Input` that write the first three in
+/// each frame.
+///
+/// The state is the same for every system of the later phases of a frame. What holds for
+/// one frame only, such as "pressed in this frame", is cleared when the next frame starts.
+pub struct InputPlugin;
+
+impl Plugin for InputPlugin {
+    fn build(&self, app: &mut App) {
+        let world = app.world_mut();
+        world.init_resource::<Keyboard>();
+        world.init_resource::<Mouse>();
+        world.init_resource::<Touches>();
+        world.init_resource::<InputActions>();
+        app.add_system_in(
+            Phase::Input,
+            (write_keyboard, write_mouse, write_touches).after(StartOfFrame),
+        );
+    }
+
+    fn name(&self) -> &'static str {
+        "InputPlugin"
+    }
+}
+
+fn write_keyboard(mut keyboard: ResMut<Keyboard>, mut reports: EventReader<WindowReport>) {
+    keyboard.clear_just_states();
+    for report in reports.read() {
+        if let WindowReport::Key { key, pressed } = *report {
+            keyboard.process_key_event(key, pressed);
+        }
+    }
+}
+
+fn write_mouse(mut mouse: ResMut<Mouse>, mut reports: EventReader<WindowReport>) {
+    mouse.clear_frame_state();
+    for report in reports.read() {
+        match *report {
+            WindowReport::PointerMoved { x, y } => mouse.process_motion(x, y),
+            WindowReport::MouseButton { button, pressed } => mouse.process_button(button, pressed),
+            WindowReport::Scrolled { x, y } => mouse.process_scroll(x, y),
+            _ => {}
+        }
+    }
+}
+
+fn write_touches(mut touches: ResMut<Touches>, mut reports: EventReader<WindowReport>) {
+    touches.clear_frame_state();
+    for report in reports.read() {
+        if let WindowReport::Touch { id, x, y, phase } = *report {
+            touches.process_touch(id, (x, y), phase);
+        }
+    }
+}

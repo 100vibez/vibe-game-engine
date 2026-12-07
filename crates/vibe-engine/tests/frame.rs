@@ -25,8 +25,16 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
     assert!(has(Phase::Update, "fly_camera_system"), "{systems:?}");
     assert!(has(Phase::Draw, "render::setup"), "{systems:?}");
     assert_eq!(systems_of(&systems, Phase::Draw).len(), 1, "{systems:?}");
-    assert!(has(Phase::Input, "drop_read_events"), "{systems:?}");
-    assert_eq!(systems_of(&systems, Phase::Input).len(), 1, "{systems:?}");
+    for system in [
+        "advance_time",
+        "drop_read_events",
+        "note_resize",
+        "write_keyboard",
+    ] {
+        assert!(has(Phase::Input, system), "{system} in {systems:?}");
+    }
+    // The clock is the first system of the frame.
+    assert!(systems_of(&systems, Phase::Input)[0].contains("advance_time"));
     assert!(systems_of(&systems, Phase::Collect).is_empty());
 }
 

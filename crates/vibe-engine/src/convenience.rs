@@ -33,6 +33,7 @@ pub struct DefaultPlugins;
 impl Plugin for DefaultPlugins {
     fn build(&self, app: &mut App) {
         app.add_plugin(CorePlugin);
+        app.add_plugin(vibe_input::InputPlugin);
         app.add_plugin(RenderPlugin);
         app.add_plugin(PhysicsPlugin);
     }

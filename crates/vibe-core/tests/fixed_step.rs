@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 use vibe_core::ecs::{Res, ResMut};
-use vibe_core::{resource, App, FixedTime, Phase, Time};
+use vibe_core::{resource, App, Clock, FixedTime, Phase, Time};
 
 #[derive(Default)]
 struct Steps(u32);
@@ -23,12 +23,16 @@ fn app() -> App {
     let mut app = App::new();
     app.insert_resource(Steps::default());
     app.add_system_in(Phase::FixedStep, count);
+    // These tests use frames of any length.
+    app.world_mut()
+        .resource_mut::<Clock>()
+        .set_max_frame(Duration::MAX);
     app
 }
 
 /// Runs one frame of the given length.
 fn frame(app: &mut App, length: Duration) {
-    app.world_mut().resource_mut::<Time>().update(length);
+    app.world_mut().resource_mut::<Clock>().set_frame(length);
     app.update();
 }
 
