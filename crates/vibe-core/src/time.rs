@@ -3,7 +3,6 @@
 //! Provides the `Time` resource which tracks delta time, elapsed time,
 //! and frame count for the application.
 
-use bevy_ecs::system::Resource;
 use std::time::Duration;
 
 /// Time resource that tracks delta time, elapsed time, and frame count.
@@ -15,19 +14,20 @@ use std::time::Duration;
 ///
 /// ```
 /// use vibe_core::Time;
-/// use bevy_ecs::prelude::Res;
+/// use vibe_core::ecs::Res;
 ///
 /// fn my_system(time: Res<Time>) {
 ///     let dt = time.delta_secs();
 ///     // Use delta time for frame-rate independent movement
 /// }
 /// ```
-#[derive(Resource, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct Time {
     delta: Duration,
     elapsed: Duration,
     frame_count: u64,
 }
+crate::resource!(Time);
 
 impl Time {
     /// Creates a new Time instance with zero values.

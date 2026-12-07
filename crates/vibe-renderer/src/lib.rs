@@ -52,6 +52,7 @@ mod plugin;
 mod render_world;
 mod ssao;
 pub mod ssr;
+mod stored;
 mod taa;
 mod tonemapping;
 

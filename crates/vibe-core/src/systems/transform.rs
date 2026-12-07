@@ -1,7 +1,7 @@
 //! Transform propagation system for hierarchical transforms.
 
 use crate::components::{Children, GlobalTransform, Parent, Transform};
-use bevy_ecs::prelude::*;
+use crate::ecs::{Entity, Query, With, Without};
 
 /// System that propagates transforms through the hierarchy.
 ///
@@ -83,6 +83,7 @@ fn propagate_recursive(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ecs::{Schedule, World};
     use glam::{Quat, Vec3};
 
     #[test]

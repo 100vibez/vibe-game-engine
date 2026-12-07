@@ -1,7 +1,6 @@
 //! Tests of the components that a scene of a game can have: the physics components
 //! (REQ-SCENE-003) and a type that the game registers (REQ-SCENE-006).
 
-use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use vibe_engine::core::{Transform, World};
@@ -275,11 +274,12 @@ fn req_scene_003_a_body_of_the_initial_scene_of_a_game_has_the_physics_component
 
 // --- REQ-SCENE-006 ---
 
-#[derive(Component, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Health {
     current: u32,
     max: u32,
 }
+vibe_engine::component!(Health);
 
 const HERO: &str = r#"{
     "id": "00000000-0000-0000-0000-000000000001",

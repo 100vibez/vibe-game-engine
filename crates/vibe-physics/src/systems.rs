@@ -3,7 +3,7 @@
 // Bevy ECS system functions take ownership of their parameters by design
 #![allow(clippy::needless_pass_by_value)]
 
-use bevy_ecs::prelude::*;
+use vibe_core::ecs::{Added, Entity, Query, RemovedComponents, Res, ResMut};
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;

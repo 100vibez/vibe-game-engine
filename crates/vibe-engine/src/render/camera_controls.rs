@@ -1,6 +1,5 @@
 //! Simple WASD camera controls for demo usage.
 
-use bevy_ecs::system::Resource;
 use vibe_core::Plugin;
 use vibe_core::Time;
 use vibe_input::{KeyCode, Keyboard};
@@ -10,7 +9,7 @@ use crate::core::World;
 use crate::math::Vec3;
 
 /// Configuration for the fly camera controls.
-#[derive(Debug, Clone, Resource)]
+#[derive(Debug, Clone)]
 pub struct FlyCameraSettings {
     pub speed: f32,
     pub boost_multiplier: f32,
@@ -21,6 +20,7 @@ pub struct FlyCameraSettings {
     pub key_up: KeyCode,
     pub key_down: KeyCode,
 }
+vibe_core::resource!(FlyCameraSettings);
 
 impl Default for FlyCameraSettings {
     fn default() -> Self {

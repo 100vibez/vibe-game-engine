@@ -1,7 +1,7 @@
 //! Tests of `SceneSpawner` for REQ-SCENE-001, 004, 005 and 007.
 
-use bevy_ecs::prelude::*;
 use uuid::Uuid;
+use vibe_core::ecs::*;
 use vibe_core::{Children, ChildrenIds, Parent, ParentId};
 use vibe_scene::{EntityData, EntityIdMap, SceneDocument, SceneError, SceneSpawner, Tags};
 

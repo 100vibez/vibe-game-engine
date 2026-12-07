@@ -28,6 +28,7 @@ use vibe_engine::advanced::{CameraUniform, GpuMesh, MeshData, UnlitPipeline};
 use vibe_engine::core::WindowHandle;
 use vibe_engine::renderer::{RenderContext, UnlitModelUniform};
 use wgpu::util::DeviceExt;
+mod stored;
 
 /// Mesh type for rendering
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,7 +38,7 @@ enum MeshType {
 }
 
 /// Marker component for physics entities we want to render
-#[derive(Component, Clone)]
+#[derive(Clone)]
 struct PhysicsRenderable {
     color: [f32; 4],
     half_extents: Vec3,
@@ -45,11 +46,10 @@ struct PhysicsRenderable {
 }
 
 /// Resource to track spawned entity count
-#[derive(Resource, Default)]
+#[derive(Default)]
 struct SpawnCount(u32);
 
 /// Resource to hold render state
-#[derive(Resource)]
 struct RenderState {
     context: RenderContext,
     pipeline: UnlitPipeline,

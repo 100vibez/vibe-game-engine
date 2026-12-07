@@ -26,3 +26,7 @@ There is a single schedule with no ordering contract, so a system that reads `Gl
 ## Verification
 
 Integration test that runs one frame of the schedule with a system mutating a `Transform` and asserts the `GlobalTransform` seen after propagation.
+
+## Notes
+
+[REQ-CORE-010](REQ-CORE-010.md) names the phases of the frame. The transforms are computed in `Derive`, after `FixedStep` and `Update` and before `Collect` and `Draw`.

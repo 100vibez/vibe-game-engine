@@ -1,6 +1,5 @@
 //! The component that describes the sky, and the data for drawing it.
 
-use bevy_ecs::prelude::Component;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
@@ -17,7 +16,7 @@ use serde::{Deserialize, Serialize};
 ///     .with_intensity(0.5);
 /// # assert_eq!(evening.intensity, 0.5);
 /// ```
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Skybox {
     /// Path of an HDR picture that shows all directions (equirectangular, twice as wide as
@@ -28,6 +27,7 @@ pub struct Skybox {
     /// Factor for the brightness of the sky and of its light.
     pub intensity: f32,
 }
+vibe_core::component!(Skybox);
 
 impl Default for Skybox {
     fn default() -> Self {

@@ -1,8 +1,8 @@
 //! Shadow maps, contact shadows and shadow quality.
 
 use crate::common::*;
-use bevy_ecs::prelude::{Entity, With};
 use vibe_engine::core::Transform;
+use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::{Mat4, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{DirectionalLight, PointLight, RenderPipelineConfig, SpotLight};

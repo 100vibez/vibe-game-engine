@@ -6,7 +6,7 @@ Core foundation crate for the Vibe game engine.
 
 `vibe-core` provides the fundamental building blocks for Vibe:
 
-- **ECS Integration** - Entity Component System via `bevy_ecs`
+- **ECS** - The module `ecs`: the one place that names the library `bevy_ecs`, and the macros that declare components, resources and events
 - **Game Loop** - One run of the schedule for each frame, with `winit`. There is no fixed time step yet
 - **Transforms** - Position, rotation, scale with hierarchy support
 - **Time Management** - Delta time, elapsed time, frame counting

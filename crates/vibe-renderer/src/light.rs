@@ -29,7 +29,6 @@
 //! };
 //! ```
 
-use bevy_ecs::prelude::{Component, Resource};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +63,7 @@ use serde::{Deserialize, Serialize};
 ///  .with_shadow_resolution(2048)
 ///  .with_shadow_distance(100.0);
 /// ```
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DirectionalLight {
     /// The direction the light rays travel (should be normalized), in the local
@@ -202,7 +201,7 @@ impl Default for DirectionalLight {
 /// let candle = PointLight::new(Vec3::new(1.0, 0.7, 0.3), 5.0)
 ///     .with_intensity(0.8);
 /// ```
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PointLight {
     /// RGB color of the light.
@@ -300,7 +299,7 @@ impl Default for PointLight {
 ///     PI / 12.0,  // 15 degrees
 /// ).with_shadows(true);
 /// ```
-#[derive(Component, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SpotLight {
     /// The direction the spotlight is pointing (should be normalized), in the
@@ -431,7 +430,7 @@ impl Default for SpotLight {
 ///     intensity: 0.3,
 /// };
 /// ```
-#[derive(Resource, Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AmbientLight {
     /// RGB color of the ambient light.
     pub color: Vec3,

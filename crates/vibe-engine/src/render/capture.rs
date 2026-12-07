@@ -3,7 +3,6 @@
 //! This module provides a lightweight readback path for capturing the
 //! render graph's final surface output to disk for parity testing.
 
-use bevy_ecs::prelude::Resource;
 use image::{Rgba32FImage, RgbaImage};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -14,12 +13,13 @@ pub const CAPTURE_PATH_ENV: &str = "VIBE_RENDER_CAPTURE_PATH";
 pub const CAPTURE_FRAME_ENV: &str = "VIBE_RENDER_CAPTURE_FRAME";
 
 /// Request to capture a frame to disk.
-#[derive(Clone, Resource)]
+#[derive(Clone)]
 pub struct RenderCaptureRequest {
     pub path: PathBuf,
     pub frame_index: u64,
     pub captured: bool,
 }
+vibe_core::resource!(RenderCaptureRequest);
 
 impl RenderCaptureRequest {
     /// Creates a capture request from environment variables.
