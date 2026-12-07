@@ -44,7 +44,7 @@ cargo run --package vibe-editor
 - [ ] `.vibe/` directory created with subdirectories:
   - [ ] `.vibe/AssetDb/`
   - [ ] `.vibe/Cache/`
-  - [ ] `.vibe/Cooked/`
+  - [ ] `.vibe/Built/`
   - [ ] `.vibe/Logs/`
   - [ ] `.vibe/Thumbnails/`
   - [ ] `.vibe/Saved/`
