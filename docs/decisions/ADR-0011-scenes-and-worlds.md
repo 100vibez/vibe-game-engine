@@ -48,11 +48,11 @@ A compact `serde` encoding, `rkyv`, a schema language, a self-describing binary,
 
 4. **Components go only through the component registry.** The spawner has no list of names of its own. The registry is the one place that knows how a type is read from text, written, encoded and put on an entity.
 
-5. **A scene can be placed inside a scene**, with the changes of that instance. This one mechanism gives prefabs, reuse, and the split of a world into files that several people edit. The id of an entity of an instance is derived from the id of the instance and the id of the entity in the source scene, so it is the same every time.
+5. **A scene can be placed inside a scene**, with the changes of that instance. This one mechanism gives parts that are used many times, and the split of a world into files that several people edit. The id of an entity of an instance is derived from the id of the instance and the id of the entity in the source scene, so it is the same every time.
 
 6. **Several scenes live in one world.** Spawning returns a handle; every entity carries the instance it came from; an instance is removed without touching the others.
 
-7. **A world is loaded in parts.** The build step computes bounds and a cell for each entity and writes one chunk for each cell and a header that is read alone. A game loads the cells near its streaming sources on worker threads and removes the others, within a budget in each frame.
+7. **A world is loaded in parts.** The build step computes bounds and a cell for each entity and writes one chunk for each cell and a header that is read alone. A game loads the cells near its load points on worker threads and removes the others, within a budget in each frame.
 
 8. **The precision of positions is decided apart**, in its own study with the work on the renderer. Neither form of the files stands in its way.
 

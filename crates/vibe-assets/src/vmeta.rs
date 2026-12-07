@@ -500,7 +500,6 @@ fn asset_type_id_to_string(asset_type_id: AssetTypeId) -> String {
         AssetTypeId::Shader => "shader",
         AssetTypeId::Audio => "audio",
         AssetTypeId::Scene => "scene",
-        AssetTypeId::Prefab => "prefab",
         AssetTypeId::Animation => "animation",
         AssetTypeId::BufferBlob => "buffer",
         AssetTypeId::Unknown => "unknown",
@@ -518,7 +517,6 @@ fn string_to_asset_type_id(s: &str) -> AssetTypeId {
         "shader" | "script" => AssetTypeId::Shader,
         "audio" | "sound" => AssetTypeId::Audio,
         "scene" => AssetTypeId::Scene,
-        "prefab" => AssetTypeId::Prefab,
         "animation" | "anim" => AssetTypeId::Animation,
         "buffer" | "blob" => AssetTypeId::BufferBlob,
         _ => AssetTypeId::Unknown,
@@ -657,14 +655,12 @@ type = "texture2d"
         assert_eq!(asset_type_id_to_string(AssetTypeId::Mesh), "mesh");
         assert_eq!(asset_type_id_to_string(AssetTypeId::Audio), "audio");
         assert_eq!(asset_type_id_to_string(AssetTypeId::Scene), "scene");
-        assert_eq!(asset_type_id_to_string(AssetTypeId::Prefab), "prefab");
         assert_eq!(asset_type_id_to_string(AssetTypeId::Animation), "animation");
 
         assert_eq!(string_to_asset_type_id("texture2d"), AssetTypeId::Texture2D);
         assert_eq!(string_to_asset_type_id("texture"), AssetTypeId::Texture2D);
         assert_eq!(string_to_asset_type_id("mesh"), AssetTypeId::Mesh);
         assert_eq!(string_to_asset_type_id("model"), AssetTypeId::Mesh);
-        assert_eq!(string_to_asset_type_id("prefab"), AssetTypeId::Prefab);
         assert_eq!(
             string_to_asset_type_id("unknown_type"),
             AssetTypeId::Unknown

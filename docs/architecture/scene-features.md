@@ -88,7 +88,7 @@ Last compared with the code: 2026-12-06.
 | Cells of a grid, computed by the build | ❌&nbsp;No | | 3 |
 | A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 |
 | A header of the world that is read alone | ❌&nbsp;No | | 3 |
-| Streaming sources: load near them, remove far from them | ❌&nbsp;No | | 3 |
+| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 |
 | Content that is always loaded | ❌&nbsp;No | | 3 |
 | Named layers that the game turns on and off | ❌&nbsp;No | | 3 |
 | Loading on worker threads | ❌&nbsp;No | | 3 |

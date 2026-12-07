@@ -60,3 +60,4 @@
 # Reference
 
 - [API Documentation](reference/api.md)
+- [Glossary](reference/glossary.md)
