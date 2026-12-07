@@ -33,7 +33,9 @@ The report is `target/benchmark/<commit>-<lighting>-<api>.json`. It names the ma
 - FPS is calculated from the time of all frames, and "slowest 1%" from the average of the slowest 1% of them.
 - After that, the passes of 20 more frames are measured one by one. Waiting after each of them makes their sum larger than the time of a frame.
 
-Run it twice and compare the two reports to see how much the numbers vary on a machine. On an Apple M5, runs right after each other become up to 7% slower, because the machine gets warm. Close other programs that use the GPU.
+Run it twice and compare the two reports to see how much the numbers vary on a machine. On an Apple M5, the first run after a rest of two minutes or more is 5% to 11% faster than the runs that follow it. Close other programs that use the GPU.
+
+To compare two versions of the engine, do not count the first run, then run the two in turn, five times each and without a pause, and compare the medians (REQ-RND-031, criterion 5, with the measurement behind it).
 
 ## The same pictures
 
