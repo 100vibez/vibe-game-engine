@@ -78,7 +78,7 @@ All foundational features complete:
 
 | Feature | Description |
 |---------|-------------|
-| Prefab system | Reusable entity templates |
+| Instances of scenes | A scene placed inside a scene, with its own changes |
 | Material editor | Visual shader/material editing |
 | Animation editor | Timeline-based animation |
 | Terrain editor | Heightmap-based terrain |

@@ -131,7 +131,7 @@ pub enum AssetTypeId {
     Shader = 5,
     Audio = 6,
     Scene = 7,
-    Prefab = 8,
+    // 8 was the id of a type that is gone. It is not given to another type.
     Animation = 9,
     BufferBlob = 10,
 }
@@ -149,7 +149,6 @@ impl AssetTypeId {
             5 => Some(Self::Shader),
             6 => Some(Self::Audio),
             7 => Some(Self::Scene),
-            8 => Some(Self::Prefab),
             9 => Some(Self::Animation),
             10 => Some(Self::BufferBlob),
             _ => None,
@@ -199,7 +198,7 @@ impl From<AssetTypeId> for AssetType {
             AssetTypeId::Material => AssetType::Material,
             AssetTypeId::Shader => AssetType::Script,
             AssetTypeId::Audio => AssetType::Audio,
-            AssetTypeId::Scene | AssetTypeId::Prefab => AssetType::Scene,
+            AssetTypeId::Scene => AssetType::Scene,
             AssetTypeId::Animation | AssetTypeId::BufferBlob | AssetTypeId::Unknown => {
                 AssetType::Unknown
             }
@@ -340,7 +339,7 @@ mod tests {
         assert_eq!(AssetTypeId::Shader as u16, 5);
         assert_eq!(AssetTypeId::Audio as u16, 6);
         assert_eq!(AssetTypeId::Scene as u16, 7);
-        assert_eq!(AssetTypeId::Prefab as u16, 8);
+        assert_eq!(AssetTypeId::from_u16(8), None);
         assert_eq!(AssetTypeId::Animation as u16, 9);
         assert_eq!(AssetTypeId::BufferBlob as u16, 10);
     }

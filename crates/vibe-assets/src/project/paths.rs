@@ -47,7 +47,7 @@ use std::path::{Path, PathBuf};
 ///
 /// // Generated directories under .vibe/
 /// assert_eq!(resolved.asset_db_dir, Path::new("/game/.vibe/AssetDb"));
-/// assert_eq!(resolved.cooked_platform_dir("windows"), Path::new("/game/.vibe/Cooked/windows"));
+/// assert_eq!(resolved.built_platform_dir("windows"), Path::new("/game/.vibe/Built/windows"));
 /// ```
 #[derive(Debug, Clone)]
 pub struct ResolvedPaths {
@@ -75,8 +75,8 @@ pub struct ResolvedPaths {
     /// The cache directory (`.vibe/Cache/`).
     pub cache_dir: PathBuf,
 
-    /// The cooked assets directory (`.vibe/Cooked/`).
-    pub cooked_dir: PathBuf,
+    /// The directory of built assets (`.vibe/Built/`).
+    pub built_dir: PathBuf,
 }
 
 impl ResolvedPaths {
@@ -104,18 +104,18 @@ impl ResolvedPaths {
             vibe_dir: vibe_dir.clone(),
             asset_db_dir: vibe_dir.join("AssetDb"),
             cache_dir: vibe_dir.join("Cache"),
-            cooked_dir: vibe_dir.join("Cooked"),
+            built_dir: vibe_dir.join("Built"),
         }
     }
 
-    /// Returns the cooked assets directory for a specific platform.
+    /// Returns the directory of built assets for a specific platform.
     ///
     /// # Arguments
     ///
     /// * `platform` - The target platform name (e.g., "windows", "macos", "web")
     #[must_use]
-    pub fn cooked_platform_dir(&self, platform: &str) -> PathBuf {
-        self.cooked_dir.join(platform)
+    pub fn built_platform_dir(&self, platform: &str) -> PathBuf {
+        self.built_dir.join(platform)
     }
 
     /// Returns the logs directory (`.vibe/Logs/`).
@@ -141,7 +141,7 @@ impl ResolvedPaths {
     /// This creates the `.vibe/` directory structure including:
     /// - `.vibe/AssetDb/`
     /// - `.vibe/Cache/`
-    /// - `.vibe/Cooked/`
+    /// - `.vibe/Built/`
     /// - `.vibe/Logs/`
     /// - `.vibe/Thumbnails/`
     /// - `.vibe/Saved/`
@@ -152,7 +152,7 @@ impl ResolvedPaths {
     pub fn ensure_generated_dirs(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.asset_db_dir)?;
         std::fs::create_dir_all(&self.cache_dir)?;
-        std::fs::create_dir_all(&self.cooked_dir)?;
+        std::fs::create_dir_all(&self.built_dir)?;
         std::fs::create_dir_all(self.logs_dir())?;
         std::fs::create_dir_all(self.thumbnails_dir())?;
         std::fs::create_dir_all(self.saved_dir())?;
@@ -273,11 +273,11 @@ mod tests {
         assert_eq!(resolved.vibe_dir, root.join(".vibe"));
         assert_eq!(resolved.asset_db_dir, root.join(".vibe/AssetDb"));
         assert_eq!(resolved.cache_dir, root.join(".vibe/Cache"));
-        assert_eq!(resolved.cooked_dir, root.join(".vibe/Cooked"));
+        assert_eq!(resolved.built_dir, root.join(".vibe/Built"));
     }
 
     #[test]
-    fn test_cooked_platform_dir() {
+    fn test_built_platform_dir() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
         let root = temp_dir.path();
         let config = ProjectPathsConfig::default();
@@ -285,16 +285,16 @@ mod tests {
         let resolved = ResolvedPaths::from_project(root, &config);
 
         assert_eq!(
-            resolved.cooked_platform_dir("windows"),
-            root.join(".vibe/Cooked/windows")
+            resolved.built_platform_dir("windows"),
+            root.join(".vibe/Built/windows")
         );
         assert_eq!(
-            resolved.cooked_platform_dir("macos"),
-            root.join(".vibe/Cooked/macos")
+            resolved.built_platform_dir("macos"),
+            root.join(".vibe/Built/macos")
         );
         assert_eq!(
-            resolved.cooked_platform_dir("web"),
-            root.join(".vibe/Cooked/web")
+            resolved.built_platform_dir("web"),
+            root.join(".vibe/Built/web")
         );
     }
 
@@ -312,7 +312,7 @@ mod tests {
         assert!(resolved.vibe_dir.exists());
         assert!(resolved.asset_db_dir.exists());
         assert!(resolved.cache_dir.exists());
-        assert!(resolved.cooked_dir.exists());
+        assert!(resolved.built_dir.exists());
         assert!(resolved.logs_dir().exists());
         assert!(resolved.thumbnails_dir().exists());
         assert!(resolved.saved_dir().exists());

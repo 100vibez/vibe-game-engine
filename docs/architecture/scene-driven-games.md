@@ -70,7 +70,7 @@ Limits:
 
 - The scene is read once. There is no reloading while the game runs, and `Game` has no function to switch to another scene.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
-- There are no prefabs, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
+- There are no instances of a scene inside a scene, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
 
 ## Game logic
 
