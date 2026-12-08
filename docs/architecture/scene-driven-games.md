@@ -50,8 +50,8 @@ The scene is loaded once, before any system of the game runs ([REQ-SCENE-008](..
 When the scene cannot be read or spawned, the engine writes the error to the log once, does not try again, and inserts the resource `InitialSceneError` with the error ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). The game goes on with a world that has no entity of the scene:
 
 ```rust,ignore
-fn stop_without_a_scene(failure: Option<Res<InitialSceneError>>) {
-    if let Some(failure) = failure {
+fn stop_without_a_scene(failure: OptionalRes<InitialSceneError>) {
+    if let Some(failure) = failure.get() {
         eprintln!("no scene: {}", failure.error);
     }
 }

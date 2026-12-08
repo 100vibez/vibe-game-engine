@@ -9,20 +9,26 @@
 
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 pub use bevy_ecs::component::{Component, Tick};
-pub use bevy_ecs::event::{Event, EventReader, EventWriter, Events};
+pub use bevy_ecs::event::Event;
+pub(crate) use bevy_ecs::event::Events;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
-pub use bevy_ecs::schedule::{IntoSystemConfigs, Schedule};
-pub use bevy_ecs::system::{Res, ResMut, Resource};
+pub use bevy_ecs::system::Resource;
 pub use bevy_ecs::world::{Mut, Ref};
 
 mod entity;
+mod event_params;
+mod order;
 mod params;
+mod resources;
 mod schedule;
 mod system;
 mod world;
 
 pub use entity::Entity;
+pub use event_params::{EventReader, EventWriter};
+pub use order::{OrderTarget, OrderedSystems, SystemGroup, SystemOrder};
 pub use params::{Commands, Query, RemovedComponents};
+pub use resources::{OptionalRes, OptionalResMut, Res, ResMut};
 pub(crate) use schedule::Systems;
 pub use system::{world_system, IntoSystem};
 #[doc(hidden)]
@@ -131,7 +137,7 @@ macro_rules! event {
 /// fn check_hits() {}
 ///
 /// let mut app = App::new();
-/// app.add_system((walk, fall).in_set(Movement));
+/// app.add_system((walk, fall).in_group(Movement));
 /// app.add_system(check_hits.after(Movement));
 /// app.update();
 /// ```

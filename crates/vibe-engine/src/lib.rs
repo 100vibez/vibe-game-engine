@@ -132,8 +132,8 @@ pub mod prelude {
     // ===== ECS =====
     // The names that most games need. The whole list is `vibe_engine::ecs`.
     pub use vibe_core::ecs::{
-        component, event, resource, system_group, Commands, Component, Entity, IntoSystemConfigs,
-        Query, Res, ResMut, Resource, With, Without, World,
+        component, event, resource, system_group, Commands, Component, Entity, OptionalRes, Query,
+        Res, ResMut, Resource, SystemOrder, With, Without, World,
     };
 }
 

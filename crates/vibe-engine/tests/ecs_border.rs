@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use vibe_engine::core::App;
-use vibe_engine::ecs::{Added, EventReader, EventWriter, Events};
+use vibe_engine::ecs::{Added, EventReader, EventWriter};
 use vibe_engine::prelude::*;
 
 #[derive(Debug, PartialEq)]
@@ -49,7 +49,7 @@ fn app() -> App {
     let mut app = App::new();
     app.insert_resource(Poison(3));
     app.insert_resource(Seen::default());
-    app.world_mut().insert_resource(Events::<Hurt>::default());
+    app.add_event::<Hurt>();
     app
 }
 

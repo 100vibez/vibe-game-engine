@@ -240,13 +240,11 @@ impl From<winit::event::TouchPhase> for TouchPhase {
 /// a window would:
 ///
 /// ```
-/// use vibe_core::ecs::Events;
 /// use vibe_core::{App, KeyCode, WindowReport};
 ///
 /// let mut app = App::new();
 /// app.world_mut()
-///     .resource_mut::<Events<WindowReport>>()
-///     .send(WindowReport::Key { key: KeyCode::Space, pressed: true });
+///     .send_event(WindowReport::Key { key: KeyCode::Space, pressed: true });
 /// app.update();
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -23,7 +23,7 @@ Today the queues stay empty, because nothing sends an event: `physics_step` pass
 
 1. Two bodies come into contact. A system with `EventReader<CollisionStarted>` that runs on every update reads one event for the pair, counted over all updates.
 2. Criterion 1 holds when the reading system runs before the physics systems and when it runs after them.
-3. Two updates after the last event was sent, `Events<CollisionStarted>::len()` is 0.
+3. Two updates after the last event was sent, `World::event_count::<CollisionStarted>()` is 0.
 4. After 1000 contacts that start and stop, the lengths of the three queues are below a fixed bound that does not depend on the number of contacts.
 5. When one update of the app runs several physics steps, the events of all of them are delivered.
 6. When an update of the app runs no physics step, events that were sent in the update before and not yet read are still delivered.

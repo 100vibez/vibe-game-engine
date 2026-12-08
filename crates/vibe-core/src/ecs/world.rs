@@ -1,6 +1,6 @@
 //! The world of the engine: a closed list of what code can do with it (REQ-CORE-008).
 
-use super::{Entity, Mut, Schedule};
+use super::{Entity, Event, Events, Mut};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
@@ -181,9 +181,25 @@ impl World {
         self.0.increment_change_tick();
     }
 
-    /// Runs the systems of a schedule on this world.
-    pub fn run_schedule(&mut self, schedule: &mut Schedule) {
-        schedule.run(&mut self.0);
+    /// Sends an event, as a system does with an `EventWriter`.
+    ///
+    /// # Panics
+    ///
+    /// When the type was not added with `App::add_event`.
+    pub fn send_event<E: Event>(&mut self, event: E) {
+        let Some(mut events) = self.0.get_resource_mut::<Events<E>>() else {
+            panic!(
+                "the event `{}` was not added. Add it with `App::add_event`",
+                std::any::type_name::<E>()
+            );
+        };
+        events.send(event);
+    }
+
+    /// Counts the events of a type that are kept: those that a reader can still get. It is
+    /// zero for a type that was not added.
+    pub fn event_count<E: Event>(&self) -> usize {
+        self.0.get_resource::<Events<E>>().map_or(0, Events::len)
     }
 }
 

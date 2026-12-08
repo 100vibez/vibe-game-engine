@@ -5,8 +5,8 @@
 | ID | REQ-CORE-014 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #277; decisions 9 and 10 of `docs/decisions/ADR-0012-ecs-border.md`, and the third part (2c) of its order |
+| Status | Verified |
+| Source | Issues #277 and #286; decisions 9 and 10 of `docs/decisions/ADR-0012-ecs-border.md`, and the third part (2c) of its order |
 | Crates | `vibe-core`, and every crate with a system |
 
 ## Requirement
@@ -34,9 +34,11 @@ The system parameters that read and change a resource, and those that read and s
 
 ## Verification
 
-Tests named `req_core_014_*` in `crates/vibe-core/tests/ecs_types.rs`, each with a system that runs in an app: criteria 2 and 3 with a resource that one system changes in some frames and another reads; criterion 4 with the resource missing and present; criteria 5 and 6 with a sender and a reader; criterion 7 from a test that holds the world. Criterion 1 holds when the workspace compiles and `vibe_core::ecs` has no `pub use` of the library for these names. Criteria 8 and 10 are the test suite.
+Tests named `req_core_014_*` in `crates/vibe-core/tests/system_params.rs`, each with a system that runs in an app: criteria 2 and 3 with a resource that one system changes in some frames and another reads; criterion 4 with the resource missing and present; criteria 5 and 6 with a sender and a reader; criterion 7 from a test that holds the world. Criterion 1 holds when the workspace compiles and `vibe_core::ecs` has no `pub use` of the library for these names. Criteria 8 and 10 are the test suite.
 
 ## Notes
+
+**As built.** The parameters of criterion 4 are `OptionalRes<T>` and `OptionalResMut<T>`, with `get` and `get_mut`. The two operations of criterion 7 are `World::send_event`, which stops with a message that names `App::add_event` for a type that was not added, and `World::event_count`. A change that a system made to a resource is not a change for that same system the next time it runs: "since the system last ran" counts what others did.
 
 Today a resource that may be missing is written `Option<Res<T>>`. With `Res` as a type of the engine, the rules of the language do not let the engine say what `Option<Res<T>>` means as a system parameter, so criterion 4 needs parameters with names of their own. Two places of the workspace change. The names are a choice for the pull request that implements this.
 

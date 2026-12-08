@@ -617,11 +617,11 @@ fn gravity_control_system(keyboard: Res<Keyboard>, mut config: ResMut<PhysicsCon
 
 /// System to update window title with current stats
 fn update_title_system(
-    window_handle: Option<Res<WindowHandle>>,
+    window_handle: OptionalRes<WindowHandle>,
     config: Res<PhysicsConfig>,
     query: Query<Entity, With<RigidBodyType>>,
 ) {
-    if let Some(handle) = window_handle {
+    if let Some(handle) = window_handle.get() {
         let entity_count = query.iter().count();
         let title = format!(
             "Physics Demo | Entities: {} | Gravity: {:.1} | [SPACE] cube [S] sphere [R] reset [G] reset gravity",

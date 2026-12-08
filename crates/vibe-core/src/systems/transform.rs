@@ -83,12 +83,14 @@ fn propagate_recursive(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ecs::{Schedule, World};
+    use crate::App;
     use glam::{Quat, Vec3};
 
     #[test]
     fn test_propagate_transforms_root_entity() {
-        let mut world = World::new();
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
 
         // Create a root entity with just a Transform
         let position = Vec3::new(1.0, 2.0, 3.0);
@@ -97,12 +99,9 @@ mod tests {
             GlobalTransform::default(),
         ));
 
-        // Create the schedule with our system
-        let mut schedule = Schedule::default();
-        schedule.add_systems(propagate_transforms);
-
         // Run the system
-        world.run_schedule(&mut schedule);
+        app.update();
+        let world = app.world();
 
         // Check that GlobalTransform was updated
         let global_transform = world.get::<GlobalTransform>(entity).unwrap();
@@ -111,7 +110,9 @@ mod tests {
 
     #[test]
     fn test_propagate_transforms_with_parent() {
-        let mut world = World::new();
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
 
         // Create a parent at (10, 0, 0)
         let parent = world.spawn((
@@ -130,12 +131,9 @@ mod tests {
         // Add child to parent's children list
         world.get_mut::<Children>(parent).unwrap().push(child);
 
-        // Create the schedule with our system
-        let mut schedule = Schedule::default();
-        schedule.add_systems(propagate_transforms);
-
         // Run the system
-        world.run_schedule(&mut schedule);
+        app.update();
+        let world = app.world();
 
         // Check parent's GlobalTransform
         let parent_global = world.get::<GlobalTransform>(parent).unwrap();
@@ -148,7 +146,9 @@ mod tests {
 
     #[test]
     fn test_propagate_transforms_nested_hierarchy() {
-        let mut world = World::new();
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
 
         // Create root at (10, 0, 0)
         let root = world.spawn((
@@ -176,12 +176,9 @@ mod tests {
         world.get_mut::<Children>(root).unwrap().push(child);
         world.get_mut::<Children>(child).unwrap().push(grandchild);
 
-        // Create the schedule with our system
-        let mut schedule = Schedule::default();
-        schedule.add_systems(propagate_transforms);
-
         // Run the system
-        world.run_schedule(&mut schedule);
+        app.update();
+        let world = app.world();
 
         // Check positions
         let root_global = world.get::<GlobalTransform>(root).unwrap();
@@ -196,7 +193,9 @@ mod tests {
 
     #[test]
     fn test_propagate_transforms_with_rotation() {
-        let mut world = World::new();
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
 
         // Create parent with 90-degree rotation around Y axis
         let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
@@ -216,12 +215,9 @@ mod tests {
 
         world.get_mut::<Children>(parent).unwrap().push(child);
 
-        // Create the schedule with our system
-        let mut schedule = Schedule::default();
-        schedule.add_systems(propagate_transforms);
-
         // Run the system
-        world.run_schedule(&mut schedule);
+        app.update();
+        let world = app.world();
 
         // Check child's position (should be rotated)
         let child_global = world.get::<GlobalTransform>(child).unwrap();

@@ -28,7 +28,7 @@ The engine SHALL define the type of the world, with the operations of the list b
    | Components of one entity | read one; change one; add some; remove one |
    | Resources | put one; put the default one when there is none; read; change; remove; ask whether there is one; take one out, work with it and the world, and put it back |
    | Queries | read or change the rows that match, from code that holds the world; get the row of one entity |
-   | Running | run a schedule on this world |
+   | Events | send one, of a type that was added; count the kept ones of a type |
    | Changes | start a new moment for "what changed", for code that reads changes outside a system |
 
 3. An operation on an entity that does not exist does not panic: a read gives nothing, and a change says that it did nothing.
@@ -54,4 +54,4 @@ A trial outside the repository built the world type as a wrapper with the same l
 
 Some bounds in the signatures are traits of the library: what a set of components is, and what a query can ask for. A game meets them by writing a tuple, and does not name them. They stay until the library is replaced.
 
-`Schedule`, `Res`, `ResMut`, the readers and writers of events, the filters of queries and the wrappers `Mut` and `Ref` are still types of the library after this requirement. They are the third part of the border, after the work on the frame.
+`Schedule`, `Res`, `ResMut`, the readers and writers of events, the filters of queries and the wrappers `Mut` and `Ref` were still types of the library after this requirement. The third part of the border changed most of them: [REQ-CORE-014](REQ-CORE-014.md) added the row "Events" to the list of criterion 2, and [REQ-CORE-015](REQ-CORE-015.md) took out the row "Running: run a schedule on this world".
