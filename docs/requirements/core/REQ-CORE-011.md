@@ -34,7 +34,7 @@ Tests named `req_core_011_*` in `crates/vibe-core/tests/frame.rs`: systems that 
 
 ## Notes
 
-The methods are `before`, `after` and `chain` for criteria 1 and 2, the macro `system_group!` with `in_set` for criterion 3, and `App::check_order` with `App::unordered_systems` for criterion 8. A function of the whole world states an order through `world_system(function)`, and other systems state an order to it through a group. The types that carry an order are types of the library until the third part of the border; this requirement fixes what they can do, so that the engine's own types offer the same.
+The methods are `before`, `after` and `chain` for criteria 1 and 2, the macro `system_group!` with `in_group` for criterion 3, and `App::check_order` with `App::unordered_systems` for criterion 8. A function of the whole world states an order through `world_system(function)`, and other systems state an order to it through a group. The types that carry an order were types of the library until the third part of the border ([REQ-CORE-015](REQ-CORE-015.md)); this requirement fixes what they can do, so that the engine's own types offer the same.
 
 Between two systems with no stated order, the order is not defined, as today. Criterion 8 is how the engine finds the places where that matters.
 

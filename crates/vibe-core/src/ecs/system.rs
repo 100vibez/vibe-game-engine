@@ -1,5 +1,6 @@
 //! What can be added to an app as a system.
 
+use super::order::OrderedSystems;
 use super::World;
 use bevy_ecs::schedule::{IntoSystemConfigs, SystemConfigs};
 use bevy_ecs::system::IntoSystem as LibraryIntoSystem;
@@ -62,9 +63,9 @@ impl<F: FnMut(&mut World) + Send + Sync + 'static> IntoSystem<OfWorld> for F {
 ///
 /// Another system states an order to a function of the world through a group
 /// ([`system_group!`](crate::system_group)) that the function is put in.
-pub fn world_system<F>(system: F) -> SystemConfigs
+pub fn world_system<F>(system: F) -> OrderedSystems
 where
     F: FnMut(&mut World) + Send + Sync + 'static,
 {
-    IntoSystem::<OfWorld>::into_library_systems(system)
+    OrderedSystems(IntoSystem::<OfWorld>::into_library_systems(system))
 }

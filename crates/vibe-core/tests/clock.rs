@@ -1,7 +1,7 @@
 //! The clock of the frame and what the window reported (REQ-CORE-013).
 
 use std::time::Duration;
-use vibe_core::ecs::{Events, IntoSystemConfigs, Res, ResMut};
+use vibe_core::ecs::{Res, ResMut, SystemOrder};
 use vibe_core::{resource, App, Clock, PendingResize, Phase, StartOfFrame, Time, WindowReport};
 
 #[derive(Default)]
@@ -104,12 +104,10 @@ fn req_core_013_a_new_size_of_the_window_reaches_the_renderer_as_a_resource() {
     let mut app = App::new();
     assert!(!app.world().contains_resource::<PendingResize>());
 
-    app.world_mut()
-        .resource_mut::<Events<WindowReport>>()
-        .send(WindowReport::Resized {
-            width: 800,
-            height: 600,
-        });
+    app.world_mut().send_event(WindowReport::Resized {
+        width: 800,
+        height: 600,
+    });
     app.update();
 
     let size = app.world().resource::<PendingResize>();

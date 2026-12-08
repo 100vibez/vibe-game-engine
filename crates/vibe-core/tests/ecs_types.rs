@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use vibe_core::ecs::{
-    Commands, Entity, Query, RemovedComponents, Res, ResMut, Schedule, With, World,
+    Commands, Entity, Query, RemovedComponents, Res, ResMut, SystemOrder, With, World,
 };
 use vibe_core::{component, resource, App, Parent};
 
@@ -179,24 +179,6 @@ fn req_core_008_the_world_runs_queries() {
 }
 
 #[test]
-fn req_core_008_the_world_runs_a_schedule() {
-    fn hurt(mut healths: Query<&mut Health>) {
-        for mut health in &mut healths {
-            health.0 -= 1;
-        }
-    }
-    let mut world = World::new();
-    let hero = world.spawn(Health(10));
-    let mut schedule = Schedule::default();
-    schedule.add_systems(hurt);
-
-    world.run_schedule(&mut schedule);
-    world.run_schedule(&mut schedule);
-
-    assert_eq!(world.get::<Health>(hero), Some(&Health(8)));
-}
-
-#[test]
 fn req_core_008_an_entity_that_does_not_exist_gives_nothing_and_does_not_panic() {
     let mut world = World::new();
     let gone = world.spawn(Health(1));
@@ -289,14 +271,10 @@ fn req_core_009_a_query_in_a_system_reads_and_changes_rows() {
     app.insert_resource(Log::default());
     let player = app.world_mut().spawn((Health(10), Player));
     app.world_mut().spawn(Health(20));
-    app.add_system(work);
+    app.add_system((work, only).chain());
 
     app.update();
     assert_eq!(app.world().resource::<Log>().0, ["player 112 total 134"]);
-
-    let mut schedule = Schedule::default();
-    schedule.add_systems(only);
-    app.world_mut().run_schedule(&mut schedule);
     assert_eq!(app.world().get::<Health>(player), Some(&Health(1112)));
 }
 

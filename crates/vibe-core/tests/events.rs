@@ -1,7 +1,7 @@
 //! Events of an app (REQ-CORE-012).
 
 use std::time::Duration;
-use vibe_core::ecs::{EventReader, EventWriter, Events, IntoSystemConfigs, ResMut};
+use vibe_core::ecs::{EventReader, EventWriter, ResMut, SystemOrder};
 use vibe_core::{event, resource, App, Clock, FixedTime, Phase};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,11 +56,11 @@ fn sent(app: &App) -> Vec<u32> {
 #[test]
 fn req_core_012_adding_an_event_type_twice_is_the_same_as_adding_it_once() {
     let mut app = app();
-    app.world_mut().resource_mut::<Events<Hit>>().send(Hit(7));
+    app.world_mut().send_event(Hit(7));
 
     app.add_event::<Hit>();
 
-    assert_eq!(app.world().resource::<Events<Hit>>().len(), 1);
+    assert_eq!(app.world().event_count::<Hit>(), 1);
 }
 
 #[test]
@@ -99,13 +99,13 @@ fn req_core_012_readers_in_other_phases_get_each_event_once() {
 #[test]
 fn req_core_012_an_event_is_dropped_two_frames_after_it_was_sent() {
     let mut app = app();
-    app.world_mut().resource_mut::<Events<Hit>>().send(Hit(1));
+    app.world_mut().send_event(Hit(1));
 
     frame(&mut app, STEP);
     frame(&mut app, STEP);
     frame(&mut app, STEP);
 
-    assert_eq!(app.world().resource::<Events<Hit>>().len(), 0);
+    assert_eq!(app.world().event_count::<Hit>(), 0);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn req_core_012_the_list_does_not_grow_with_the_number_of_frames() {
 
     for _ in 0..1000 {
         frame(&mut app, STEP);
-        assert!(app.world().resource::<Events<Hit>>().len() <= 2);
+        assert!(app.world().event_count::<Hit>() <= 2);
     }
     // The reader may run before the sender, and then the last event is not read yet.
     assert!(app.world().resource::<Seen>().first.len() >= 999);
@@ -158,13 +158,13 @@ fn req_core_012_a_reader_of_the_fixed_step_gets_each_event_once() {
     // The fixed step runs before the sender, so the event of the last frame is not read yet.
     assert_eq!(seen.first.len(), sent(&app).len() - 1);
     assert_eq!(seen.first, sent(&app)[..seen.first.len()]);
-    assert!(app.world().resource::<Events<Hit>>().len() <= 3);
+    assert!(app.world().event_count::<Hit>() <= 3);
 }
 
 #[test]
 fn req_core_012_a_system_with_an_event_type_that_was_not_added_fails_at_the_first_update() {
-    fn listen(mut never: EventReader<NeverAdded>) {
-        never.clear();
+    fn listen(never: EventReader<NeverAdded>) {
+        let _ = never.is_empty();
     }
     let mut app = App::new();
     app.add_system(listen);

@@ -5,7 +5,7 @@
 //! that is drawn.
 
 use crate::clock::{advance_time, Clock};
-use crate::ecs::{world_system, IntoSystem, IntoSystemConfigs, Resource, Systems, World};
+use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, Systems, World};
 use crate::events::{drop_read_events, EventLists};
 use crate::frame::{Frame, Phase, StartOfFrame};
 use crate::window_loop::note_resize;
@@ -80,7 +80,7 @@ impl App {
             Phase::Input,
             (advance_time, world_system(drop_read_events))
                 .chain()
-                .in_set(StartOfFrame),
+                .in_group(StartOfFrame),
         );
         app.add_system_in(Phase::Input, note_resize.after(StartOfFrame));
         app

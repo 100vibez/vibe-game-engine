@@ -1,7 +1,7 @@
 //! The loop of the window: it hands over what the window reported and runs the frames
 //! (REQ-CORE-013). It changes nothing else in the world.
 
-use crate::ecs::{Commands, EventReader, Events};
+use crate::ecs::{Commands, EventReader};
 use crate::WindowReport;
 use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, WindowHandle};
 use std::sync::Arc;
@@ -146,10 +146,7 @@ impl ApplicationHandler for AppRunner {
             }
             event => {
                 if let Some(report) = report_of(&event) {
-                    self.app
-                        .world_mut()
-                        .resource_mut::<Events<WindowReport>>()
-                        .send(report);
+                    self.app.world_mut().send_event(report);
                 }
             }
         }

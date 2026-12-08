@@ -1,7 +1,7 @@
 //! The systems that write the input state from what the window reported (REQ-CORE-013).
 
 use crate::{InputActions, Keyboard, Mouse, Touches};
-use vibe_core::ecs::{EventReader, IntoSystemConfigs, ResMut};
+use vibe_core::ecs::{EventReader, ResMut, SystemOrder};
 use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowReport};
 
 /// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and

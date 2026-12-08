@@ -1,6 +1,6 @@
 //! The phases of a frame and the order between systems (REQ-CORE-010, REQ-CORE-011).
 
-use vibe_core::ecs::{Commands, Entity, IntoSystemConfigs, Query, ResMut, World};
+use vibe_core::ecs::{Commands, Entity, Query, ResMut, SystemOrder, World};
 use vibe_core::{component, resource, system_group, App, Clock, FixedTime, Phase};
 
 #[derive(Default)]
@@ -186,7 +186,7 @@ fn req_core_011_a_system_states_an_order_to_a_group_without_naming_its_systems()
     let mut app = app();
     app.add_system(third.after(Movement));
     app.add_system(first.before(Movement));
-    app.add_system((note("walk"), note("fall")).in_set(Movement));
+    app.add_system((note("walk"), note("fall")).in_group(Movement));
 
     app.update();
 

@@ -1,6 +1,6 @@
 //! The input state is written by systems from what the window reported (REQ-CORE-013).
 
-use vibe_core::ecs::{Events, Res, ResMut};
+use vibe_core::ecs::{Res, ResMut};
 use vibe_core::{resource, App, KeyCode, MouseButton, Phase, TouchPhase, WindowReport};
 use vibe_input::{InputActions, InputPlugin, Keyboard, Mouse, Touches};
 
@@ -40,9 +40,7 @@ fn app() -> App {
 
 /// Does what the window loop does between two frames.
 fn report(app: &mut App, report: WindowReport) {
-    app.world_mut()
-        .resource_mut::<Events<WindowReport>>()
-        .send(report);
+    app.world_mut().send_event(report);
 }
 
 fn key(pressed: bool) -> WindowReport {

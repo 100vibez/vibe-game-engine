@@ -1,6 +1,6 @@
 //! Simple WASD camera controls for demo usage.
 
-use vibe_core::ecs::{world_system, IntoSystemConfigs};
+use vibe_core::ecs::{world_system, SystemOrder};
 use vibe_core::Plugin;
 use vibe_core::Time;
 use vibe_input::{KeyCode, Keyboard};

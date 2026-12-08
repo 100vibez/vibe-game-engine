@@ -5,8 +5,8 @@
 | ID | REQ-CORE-015 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #277; decisions 8 to 10 of `docs/decisions/ADR-0012-ecs-border.md`, and the third part (2c) of its order |
+| Status | Verified |
+| Source | Issues #277 and #286; decisions 8 to 10 of `docs/decisions/ADR-0012-ecs-border.md`, and the third part (2c) of its order |
 | Crates | `vibe-core`, and every crate that orders its systems |
 
 ## Requirement
@@ -32,9 +32,11 @@ A system SHALL state its order to other systems, and its group, through operatio
 
 ## Verification
 
-Tests named `req_core_015_*` in `crates/vibe-core/tests/frame.rs` for criteria 1 to 4, with systems that write to a list. Criterion 5 and criterion 8 are read in `crates/vibe-core/src/ecs/mod.rs`. Criterion 6 is the tests of REQ-CORE-011. Criterion 7 is the test of `crates/vibe-engine/tests/frame.rs`, and the list of `App::systems` of a `Game` printed before and after, which the pull request gives.
+Tests named `req_core_015_*` in `crates/vibe-core/tests/order.rs` for criteria 1 to 4, with systems that write to a list. Criterion 5 and criterion 8 are read in `crates/vibe-core/src/ecs/mod.rs`. Criterion 6 is the tests of REQ-CORE-011. Criterion 7 is the test of `crates/vibe-engine/tests/frame.rs`, and the list of `App::systems` of a `Game` printed before and after, which the pull request gives.
 
 ## Notes
+
+**As built.** The operations are the methods `before`, `after`, `chain` and `in_group` of the trait `SystemOrder`, which every system has. They give `OrderedSystems`. `OrderTarget` and `SystemGroup` name what an order can be stated to and what a group is; a game does not implement them. A function of the whole world still states an order through `world_system`, and is not itself something that another system can name; other systems state an order to its group.
 
 **What stays a type of the library, and why.** Decision 9 of ADR-0012 is not met in full after this requirement. Twelve names are left:
 

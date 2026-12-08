@@ -82,7 +82,6 @@ mod tests {
     #[test]
     fn req_core_012_the_events_of_physics_are_added_and_dropped() {
         use std::time::Duration;
-        use vibe_core::ecs::Events;
         use vibe_core::Clock;
 
         for with_config in [false, true] {
@@ -94,15 +93,9 @@ mod tests {
             }
             let pair = (app.world_mut().spawn_empty(), app.world_mut().spawn_empty());
             let world = app.world_mut();
-            world
-                .resource_mut::<Events<CollisionStarted>>()
-                .send(CollisionStarted::new(pair.0, pair.1));
-            world
-                .resource_mut::<Events<CollisionStopped>>()
-                .send(CollisionStopped::new(pair.0, pair.1));
-            world
-                .resource_mut::<Events<ContactForceEvent>>()
-                .send(ContactForceEvent::new(pair.0, pair.1, 1.0));
+            world.send_event(CollisionStarted::new(pair.0, pair.1));
+            world.send_event(CollisionStopped::new(pair.0, pair.1));
+            world.send_event(ContactForceEvent::new(pair.0, pair.1, 1.0));
 
             for _ in 0..3 {
                 let step = Duration::from_secs(1) / 60;
@@ -111,9 +104,9 @@ mod tests {
             }
 
             let world = app.world();
-            assert!(world.resource::<Events<CollisionStarted>>().is_empty());
-            assert!(world.resource::<Events<CollisionStopped>>().is_empty());
-            assert!(world.resource::<Events<ContactForceEvent>>().is_empty());
+            assert_eq!(world.event_count::<CollisionStarted>(), 0);
+            assert_eq!(world.event_count::<CollisionStopped>(), 0);
+            assert_eq!(world.event_count::<ContactForceEvent>(), 0);
         }
     }
 

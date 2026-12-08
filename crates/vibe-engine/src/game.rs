@@ -249,8 +249,8 @@ impl Game {
 /// use vibe_engine::ecs::*;
 /// use vibe_engine::InitialSceneError;
 ///
-/// fn stop_without_a_scene(failure: Option<Res<InitialSceneError>>) {
-///     if let Some(failure) = failure {
+/// fn stop_without_a_scene(failure: OptionalRes<InitialSceneError>) {
+///     if let Some(failure) = failure.get() {
 ///         eprintln!("no scene: {}", failure.error);
 ///     }
 /// }

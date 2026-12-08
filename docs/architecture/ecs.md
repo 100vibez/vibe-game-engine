@@ -1,8 +1,10 @@
 # Entity Component System
 
-Entities, components, resources, queries and systems of a game are in `vibe_engine::ecs`. That module is the only place of the engine that names the library under it, `bevy_ecs` 0.15 ([ADR-0012](../decisions/ADR-0012-ecs-border.md), [REQ-CORE-006](../requirements/core/REQ-CORE-006.md)). `Entity`, `World`, `Query`, `Commands` and `RemovedComponents` are types of the engine, each with a closed list of what it can do ([REQ-CORE-007](../requirements/core/REQ-CORE-007.md), [REQ-CORE-008](../requirements/core/REQ-CORE-008.md), [REQ-CORE-009](../requirements/core/REQ-CORE-009.md)); their documentation is in the API reference of `vibe_core::ecs`. The other names, such as `Res`, `ResMut`, `Mut` and the event types, are still types of the library, so its documentation applies to them.
+Entities, components, resources, queries and systems of a game are in `vibe_engine::ecs`. That module is the only place of the engine that names the library under it, `bevy_ecs` 0.15 ([ADR-0012](../decisions/ADR-0012-ecs-border.md), [REQ-CORE-006](../requirements/core/REQ-CORE-006.md)). `Entity`, `World`, `Query`, `Commands`, `RemovedComponents`, `Res`, `ResMut`, `EventReader`, `EventWriter` and the order of systems are types of the engine, each with a closed list of what it can do ([REQ-CORE-007](../requirements/core/REQ-CORE-007.md), [REQ-CORE-008](../requirements/core/REQ-CORE-008.md), [REQ-CORE-009](../requirements/core/REQ-CORE-009.md), [REQ-CORE-014](../requirements/core/REQ-CORE-014.md), [REQ-CORE-015](../requirements/core/REQ-CORE-015.md)); their documentation is in the API reference of `vibe_core::ecs`. Twelve names are still types of the library, so its documentation applies to them: `Component`, `Resource`, `Event`; the filters `With`, `Without`, `Added`, `Changed`; `Ref` and `Mut`; `Tick`, `DetectChanges` and `DetectChangesMut`.
 
-`vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `IntoSystemConfigs`, `Query`, `Res`, `ResMut`, `Resource`, `With`, `Without` and `World`, and the macros `component!`, `resource!` and `event!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
+A system reads a resource with `Res<T>` and changes it with `ResMut<T>`; both say whether the value changed since the system last ran. A system that takes a resource that is missing stops the app. For a resource that may be missing it takes `OptionalRes<T>` or `OptionalResMut<T>`, and asks with `get`.
+
+`vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `OptionalRes`, `Query`, `Res`, `ResMut`, `Resource`, `SystemOrder`, `With`, `Without` and `World`, and the macros `component!`, `resource!` and `event!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
 
 This page also covers what Vibe adds: the `App` that holds the world, the built-in components and resources, and the entity hierarchy.
 
@@ -75,7 +77,7 @@ A frame is six phases, which run in this order ([REQ-CORE-010](../requirements/c
 
 A system added with `add_startup_system` runs once, in the first update, before the first frame ([REQ-CORE-003](../requirements/core/REQ-CORE-003.md)); the entities it spawns are there when the systems of the first frame run. The engine loads the initial scene of a `Game` before the startup systems.
 
-Inside a phase, the order between two systems is not defined unless one of them states it ([REQ-CORE-011](../requirements/core/REQ-CORE-011.md)). The order in which they were added does not count. Systems run one after another on the main thread.
+Inside a phase, the order between two systems is not defined unless one of them states it ([REQ-CORE-011](../requirements/core/REQ-CORE-011.md)). A system, or several written together as a tuple, states it with `before`, `after`, `chain` and `in_group`, the methods of `SystemOrder` ([REQ-CORE-015](../requirements/core/REQ-CORE-015.md)). They give `OrderedSystems`, which an app takes where it takes a system. The order in which they were added does not count. Systems run one after another on the main thread.
 
 ```rust
 use vibe_engine::prelude::*;
@@ -107,7 +109,7 @@ fn fall() {}
 fn check_hits() {}
 
 let mut app = App::new();
-app.add_system((walk, fall).in_set(Movement));
+app.add_system((walk, fall).in_group(Movement));
 app.add_system(check_hits.after(Movement));
 app.update();
 ```
@@ -156,6 +158,8 @@ app.add_event::<Scored>();
 app.add_system(score).add_system(show);
 app.update();
 ```
+
+Code that holds the world sends an event with `World::send_event`, and `World::event_count` says how many events of a type are kept.
 
 Every reader gets each event once, whichever phase it is in and whether it runs before or after the sender. A reader that runs before the sender gets the event in the next frame. An event is dropped when every reader has had its turn: at the start of the second frame after it was sent, counting the frames in which the fixed step ran, so that a reader of the fixed step loses nothing.
 
