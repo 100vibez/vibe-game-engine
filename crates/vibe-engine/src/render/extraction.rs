@@ -9,7 +9,7 @@ use std::sync::Arc;
 use glam::{Mat4, Quat, Vec3};
 use vibe_core::ecs::Tick;
 use vibe_core::ecs::{DetectChanges, Entity, Ref, With, World};
-use vibe_core::{Parent, Transform};
+use vibe_core::{GlobalTransform, Transform};
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
     Lighting, Material, Mesh, MeshSource, PointLight, SpotLight,
@@ -45,40 +45,12 @@ struct ExtractionCache {
 }
 vibe_core::resource!(ExtractionCache);
 
-/// Returns an entity's world transform, with all parent transforms applied.
+/// Returns an entity's world transform, as `propagate_transforms` computed it in this
+/// frame. An entity without one is at the origin.
 fn world_transform(world: &World, entity: Entity) -> Mat4 {
-    let local = |entity| {
-        world
-            .get::<Transform>(entity)
-            .map_or(Mat4::IDENTITY, Transform::to_matrix)
-    };
-    let mut matrix = local(entity);
-    let mut current = entity;
-    // The entities above this one. A chain of parents that comes back to an entity it
-    // passed is cut there (REQ-CORE-005).
-    let mut above: Vec<Entity> = Vec::new();
-    while let Some(parent) = world.get::<Parent>(current) {
-        if parent.0 == entity || above.contains(&parent.0) {
-            report_cycle(entity);
-            break;
-        }
-        above.push(parent.0);
-        matrix = local(parent.0) * matrix;
-        current = parent.0;
-    }
-    matrix
-}
-
-/// Writes to the log, once in a run of the program, that the parents of an entity form a
-/// cycle.
-fn report_cycle(entity: Entity) {
-    static REPORTED: std::sync::Once = std::sync::Once::new();
-    REPORTED.call_once(|| {
-        log::error!(
-            "the parents of the entity {entity:?} form a cycle; its place in the world is cut \
-             there. Other cycles are not reported"
-        );
-    });
+    world
+        .get::<GlobalTransform>(entity)
+        .map_or(Mat4::IDENTITY, GlobalTransform::matrix)
 }
 
 /// Returns an entity's world rotation, without the scale.

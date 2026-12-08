@@ -38,7 +38,7 @@ Core foundation crate for the Vibe game engine.
 
 | System | Description |
 |--------|-------------|
-| `transform_propagate_system` | Computes GlobalTransform from hierarchy |
+| `propagate_transforms` | Computes `GlobalTransform` from the hierarchy, for what changed |
 
 ## Usage
 

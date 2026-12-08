@@ -337,6 +337,6 @@ fn main() -> Result<(), SceneError> {
 | `SceneSpawner::spawn_reporting(&mut world, &scene)` | The same, and returns the fields that were not read as `SpawnWarning` values |
 | `SceneSpawner::despawn(&mut world, &ids)` | Remove them again |
 
-The spawner gives each entity `EntityId`, `Name`, `Transform`, `GlobalTransform`, `ParentId`, `ChildrenIds` and `Tags`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`. `ChildrenIds` holds the ids of the spawned children in the order of the file, as `Children` holds their entities ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)).
+The spawner gives each entity `EntityId`, `Name`, `Transform` (and with it `GlobalTransform`), `ParentId`, `ChildrenIds` and `Tags`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`. `ChildrenIds` holds the ids of the spawned children in the order of the file, as `Children` holds their entities ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)).
 
 Nothing writes a scene from a running world: there is no function that turns ECS entities back into a `SceneDocument`.

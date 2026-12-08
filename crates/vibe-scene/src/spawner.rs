@@ -7,7 +7,7 @@ use crate::{
 use std::collections::HashMap;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, Mut, World};
-use vibe_core::{ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
+use vibe_core::{ChildrenIds, EntityId, Name, Parent, ParentId};
 
 /// Maps persistent entity IDs to runtime ECS entities.
 #[derive(Default, Debug)]
@@ -143,7 +143,6 @@ impl SceneSpawner {
                 EntityId::from_uuid(entity_data.id),
                 Name::new(&entity_data.name),
                 entity_data.transform,
-                GlobalTransform::default(),
                 ParentId::new(entity_data.parent),
                 ChildrenIds::default(),
                 Tags::new(&entity_data.tags),

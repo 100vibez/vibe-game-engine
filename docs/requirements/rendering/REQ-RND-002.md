@@ -33,6 +33,6 @@ At the time of the review extraction read the local `Transform`, so parenting ha
 
 ## Notes
 
-Implemented by `world_transform` in `crates/vibe-engine/src/render/extraction.rs`, which walks the `Parent` chain at extraction. It does not read `GlobalTransform`, so it does not depend on REQ-CORE-001. The walk does not terminate on a cyclic `Parent` chain; see REQ-CORE-005.
+Implemented by `world_transform` in `crates/vibe-engine/src/render/extraction.rs`, which reads the `GlobalTransform` that `propagate_transforms` wrote in the frame ([REQ-CORE-016](../core/REQ-CORE-016.md)).
 
 The direction of a light is covered separately by REQ-RND-003.

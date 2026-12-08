@@ -89,11 +89,11 @@ impl Default for ParentId {
 /// The entities that have this entity as their [`Parent`].
 ///
 /// The engine writes this component; a game reads it. To change the hierarchy, change the
-/// `Parent` of the child.
+/// `Parent` of the child. A list that is removed from an entity that still has children is
+/// put back.
 /// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
 #[derive(Debug)]
 pub struct Children(pub(crate) Vec<Entity>);
-crate::component!(Children);
 
 /// Serializable children references using persistent `EntityIds`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

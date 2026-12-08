@@ -2,6 +2,8 @@
 
 use super::*;
 use std::f32::consts::FRAC_PI_2;
+use vibe_core::systems::compute_global_transforms;
+use vibe_core::Parent;
 
 fn turned(rotation: Quat) -> Transform {
     Transform {
@@ -27,6 +29,7 @@ fn light_direction_follows_the_entity_rotation() {
         SpotLight::new(Vec3::X, Vec3::ONE, 10.0, 0.5),
     ));
     world.spawn((turned(rotation), DirectionalLight::new(Vec3::X, Vec3::ONE)));
+    compute_global_transforms(&mut world);
     let lights = collect_lights(&mut world);
     assert_close(lights.spot[0].1.direction, Vec3::NEG_Z);
     assert_close(lights.directional[0].direction, Vec3::NEG_Z);
@@ -40,6 +43,7 @@ fn light_direction_follows_all_ancestors() {
     let grandparent = world.spawn(quarter);
     let parent = world.spawn((quarter, Parent(grandparent)));
     world.spawn((Transform::default(), SpotLight::default(), Parent(parent)));
+    compute_global_transforms(&mut world);
     let lights = collect_lights(&mut world);
     // Two quarter turns make the light that points down point up.
     assert_close(lights.spot[0].1.direction, Vec3::Y);
@@ -53,6 +57,7 @@ fn lights_without_rotation_point_down_by_default() {
     world.spawn((Transform::default(), DirectionalLight::default()));
     // A light does not need a transform.
     world.spawn(DirectionalLight::default());
+    compute_global_transforms(&mut world);
     let lights = collect_lights(&mut world);
     assert_close(lights.spot[0].1.direction, Vec3::NEG_Y);
     assert_eq!(lights.directional.len(), 2);

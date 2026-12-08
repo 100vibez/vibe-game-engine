@@ -37,3 +37,5 @@ The operations with the check of criterion 4 are `World::set_parent`, `World::re
 For criterion 3, removing an entity removes every entity under it, with `World::despawn` and with `Commands::despawn`. Before, the entities under it stayed, with a `Parent` that named a dead entity.
 
 Putting `Parent` as a component does not check for a cycle. [REQ-CORE-005](REQ-CORE-005.md) covers what happens then.
+
+**Since issue #293.** Removing `Children` from an entity that still has children does not leave the two components in disagreement: the engine puts the list back.

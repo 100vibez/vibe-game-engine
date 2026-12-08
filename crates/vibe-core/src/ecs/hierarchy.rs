@@ -53,6 +53,41 @@ impl Component for Parent {
     }
 }
 
+impl Component for Children {
+    const STORAGE_TYPE: StorageType = StorageType::Table;
+
+    fn register_component_hooks(hooks: &mut ComponentHooks) {
+        hooks.on_remove(keep_the_list);
+    }
+}
+
+/// Runs before the `Children` of an entity is removed. When the entity stays and still has
+/// children, the list is put back, so that it goes on agreeing with `Parent`.
+fn keep_the_list(mut world: DeferredWorld, parent: LibraryEntity, _: ComponentId) {
+    let listed: Vec<Entity> = world
+        .get::<Children>(parent)
+        .map(|children| children.0.clone())
+        .unwrap_or_default();
+    if listed.is_empty() {
+        return;
+    }
+    world.commands().queue(move |world: &mut LibraryWorld| {
+        let is_child = |child: &Entity| {
+            world
+                .get::<Parent>(child.library())
+                .map(|parent| parent.0.library())
+                == Some(parent)
+        };
+        let still: Vec<Entity> = listed.into_iter().filter(is_child).collect();
+        let Ok(mut found) = world.get_entity_mut(parent) else {
+            return;
+        };
+        if !still.is_empty() && !found.contains::<Children>() {
+            found.insert(Children(still));
+        }
+    });
+}
+
 fn push_once(children: &mut Children, child: Entity) {
     if !children.0.contains(&child) {
         children.0.push(child);
