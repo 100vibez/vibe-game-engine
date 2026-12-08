@@ -48,34 +48,8 @@ fn run(names: &[String]) -> Result<(), String> {
         }
         return Ok(());
     }
-    if let [command, name] = names {
-        if command == "motion" {
-            let scene = scenes.iter().find(|s| s.name == *name);
-            let scene = scene
-                .ok_or_else(|| format!("there is no scene '{name}'. Use 'list' to see all"))?;
-            println!("| Way | Mean FLIP | Worst frame |\n|---|---|---|");
-            for result in motion::run(scene)? {
-                println!(
-                    "| {} | {:.4} | {:.4} |",
-                    result.name,
-                    result.mean(),
-                    result.worst()
-                );
-            }
-            return Ok(());
-        }
-    }
-    if let [command, name, file] = names {
-        if command == "picture" {
-            let scene = scenes.iter().find(|s| s.name == *name);
-            let scene = scene
-                .ok_or_else(|| format!("there is no scene '{name}'. Use 'list' to see all"))?;
-            println!(
-                "{}",
-                picture::run(scene, Path::new(file), Path::new("target/reference"))?
-            );
-            return Ok(());
-        }
+    if let Some(done) = command(names, &scenes) {
+        return done;
     }
     if let Some(name) = names.iter().find(|n| !scenes.iter().any(|s| s.name == **n)) {
         return Err(format!("there is no scene '{name}'. Use 'list' to see all"));
@@ -97,6 +71,35 @@ fn run(names: &[String]) -> Result<(), String> {
     let page = report::write(&folder, &check, &entries)?;
     println!("\nReport: {}", page.display());
     Ok(())
+}
+
+/// The commands that work on one scene: `motion <scene>` and `picture <scene> <file>`.
+fn command(names: &[String], scenes: &[Scene]) -> Option<Result<(), String>> {
+    let (command, name) = (names.first()?, names.get(1)?);
+    let scene = scenes.iter().find(|s| s.name == *name);
+    let Some(scene) = scene else {
+        return Some(Err(format!(
+            "there is no scene '{name}'. Use 'list' to see all"
+        )));
+    };
+    match (command.as_str(), names.get(2)) {
+        ("motion", None) => Some(motion::run(scene).map(|results| {
+            println!("| Way | Mean FLIP | Worst frame |\n|---|---|---|");
+            for result in results {
+                println!(
+                    "| {} | {:.4} | {:.4} |",
+                    result.name,
+                    result.mean(),
+                    result.worst()
+                );
+            }
+        })),
+        ("picture", Some(file)) => Some(
+            picture::run(scene, Path::new(file), Path::new("target/reference"))
+                .map(|row| println!("{row}")),
+        ),
+        _ => None,
+    }
 }
 
 /// Draws a scene with both renderers, and saves the picture of their difference.
