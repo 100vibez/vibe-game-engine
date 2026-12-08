@@ -24,7 +24,8 @@ The engine SHALL define the type of the world, with the operations of the list b
 
    | Group | Operations |
    |---|---|
-   | Entities | make one with components, or empty; remove one; ask whether one exists; count them |
+   | Entities | make one with components, or empty; remove one, with every entity under it; ask whether one exists; count them |
+   | Hierarchy | give an entity a parent; take its parent away ([REQ-CORE-004](REQ-CORE-004.md)) |
    | Components of one entity | read one; change one; add some; remove one |
    | Resources | put one; put the default one when there is none; read; change; remove; ask whether there is one; take one out, work with it and the world, and put it back |
    | Queries | read or change the rows that match, from code that holds the world; get the row of one entity |

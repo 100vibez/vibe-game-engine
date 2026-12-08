@@ -5,7 +5,7 @@
 | ID | REQ-CORE-005 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #14, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-core`, `vibe-engine` |
 
@@ -26,8 +26,10 @@ Every traversal of the entity hierarchy SHALL terminate for any contents of `Par
 
 ## Verification
 
-Unit tests building a two-entity cycle and a dangling child, then running `propagate_transforms` and the render extraction functions.
+Tests named `req_core_005_*`: in `crates/vibe-core/tests/hierarchy.rs` with a cycle of two parents and with a parent that does not exist; in `crates/vibe-core/src/systems/transform.rs` with a `Children` list that is made wrong by hand (criteria 1 and 3). Criterion 2 is the test `a_cycle_of_parents_does_not_hang_the_reading_of_the_world` in `crates/vibe-engine/src/render/extraction/tests.rs`. Criterion 4 is read in the code.
 
 ## Notes
 
 REQ-CORE-004 prevents these states through the API; this requirement covers components edited directly.
+
+**As built (issue #289).** The transform system computes each child once in a frame, and writes to the log once in a frame when a child is reached a second time. The code that reads the world for the renderer cuts a chain of parents where it comes back to an entity it passed, and writes that to the log once in a run of the program, which is within criterion 4. Since REQ-CORE-004, a `Children` list cannot be written from outside the engine, so a cycle in it comes only with a cycle of `Parent`; the entities of such a cycle are under no root, and the transform system does not reach them.

@@ -244,7 +244,10 @@ fn req_scene_004_no_spawned_entity_refers_to_one_that_was_not_spawned() {
     let root_entity = ids.get_entity(root).expect("the root is spawned");
     let second_entity = ids.get_entity(second).expect("the second child is spawned");
     let children = world.get::<Children>(root_entity).expect("children");
-    assert_eq!(children.0, [second_entity]);
+    assert_eq!(
+        children.iter().copied().collect::<Vec<_>>(),
+        [second_entity]
+    );
     assert_eq!(
         world.get::<ChildrenIds>(root_entity).expect("ids").0,
         [second]
@@ -254,7 +257,7 @@ fn req_scene_004_no_spawned_entity_refers_to_one_that_was_not_spawned() {
         .iter(&world)
     {
         let named = parent.map(|p| p.0).into_iter();
-        let named = named.chain(children.into_iter().flat_map(|c| c.0.iter().copied()));
+        let named = named.chain(children.into_iter().flat_map(|c| c.iter().copied()));
         for entity in named {
             assert!(ids.get_id(entity).is_some());
         }
@@ -396,7 +399,9 @@ fn req_scene_007_the_ids_agree_with_the_entity_handles() {
             .iter()
             .map(|id| ids.get_entity(*id).expect("a child is spawned"))
             .collect();
-        let by_handle = children.map(|c| c.0.clone()).unwrap_or_default();
+        let by_handle = children
+            .map(|c| c.iter().copied().collect::<Vec<_>>())
+            .unwrap_or_default();
         assert_eq!(by_id, by_handle);
         let parent_by_id = parent_id.get().and_then(|id| ids.get_entity(id));
         assert_eq!(parent_id.get().is_none(), parent.is_none());

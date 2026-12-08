@@ -41,9 +41,13 @@ impl Default for EntityId {
 ///
 /// For runtime use, stores the ECS `Entity` handle.
 /// For serialization, use `ParentId` which stores the persistent `EntityId`.
+///
+/// The engine keeps the [`Children`] of the parent in agreement with this component,
+/// whichever way it is written: put with other components, put later, changed or removed.
+/// `World::set_parent` and `Commands::set_parent` also refuse a parent that is under the
+/// entity.
 #[derive(Debug, Clone, Copy)]
 pub struct Parent(pub Entity);
-crate::component!(Parent);
 
 /// Serializable parent reference using persistent `EntityId`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -82,12 +86,13 @@ impl Default for ParentId {
     }
 }
 
-/// Contains references to child entities.
+/// The entities that have this entity as their [`Parent`].
 ///
-/// For runtime use, stores ECS `Entity` handles.
+/// The engine writes this component; a game reads it. To change the hierarchy, change the
+/// `Parent` of the child.
 /// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
-#[derive(Debug, Clone, Default)]
-pub struct Children(pub Vec<Entity>);
+#[derive(Debug)]
+pub struct Children(pub(crate) Vec<Entity>);
 crate::component!(Children);
 
 /// Serializable children references using persistent `EntityIds`.
@@ -110,17 +115,6 @@ impl Parent {
 }
 
 impl Children {
-    /// Creates an empty children list
-    #[must_use]
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    /// Adds a child to the list
-    pub fn push(&mut self, entity: Entity) {
-        self.0.push(entity);
-    }
-
     /// Iterate over child entities
     pub fn iter(&self) -> impl Iterator<Item = &Entity> {
         self.0.iter()
@@ -148,13 +142,6 @@ mod tests {
         let entity = crate::ecs::World::new().spawn_empty();
         let parent = Parent(entity);
         assert_eq!(parent.get(), entity);
-    }
-
-    #[test]
-    fn test_children_default() {
-        let children = Children::default();
-        assert!(children.is_empty());
-        assert_eq!(children.len(), 0);
     }
 
     #[test]

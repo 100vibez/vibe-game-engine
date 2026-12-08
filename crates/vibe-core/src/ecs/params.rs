@@ -1,6 +1,6 @@
 //! The system parameters that take or give an entity (REQ-CORE-009).
 
-use super::Entity;
+use super::{Entity, World};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
@@ -130,11 +130,18 @@ impl Commands<'_, '_> {
         }
     }
 
-    /// Removes an entity. Nothing happens when the entity is gone by then.
+    /// Removes an entity and every entity under it. Nothing happens when the entity is
+    /// gone by then.
     pub fn despawn(&mut self, entity: Entity) {
-        if let Some(mut found) = self.inner.get_entity(entity.library()) {
-            found.try_despawn();
-        }
+        self.queue_for_world(move |world| {
+            world.despawn(entity);
+        });
+    }
+
+    /// Asks for work on the whole world, done with the other changes.
+    pub(super) fn queue_for_world(&mut self, work: impl FnOnce(&mut World) + Send + 'static) {
+        self.inner
+            .queue(move |world: &mut bevy_ecs::world::World| work(World::wrap_mut(world)));
     }
 
     /// Puts a resource.

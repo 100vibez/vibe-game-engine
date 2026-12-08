@@ -2,6 +2,7 @@
 
 use crate::components::{Children, GlobalTransform, Parent, Transform};
 use crate::ecs::{Entity, Query, With, Without};
+use std::collections::HashSet;
 
 /// System that propagates transforms through the hierarchy.
 ///
@@ -20,62 +21,66 @@ pub fn propagate_transforms(
     // All GlobalTransforms for writing
     mut global_transforms: Query<&mut GlobalTransform>,
 ) {
+    let mut walk = Walk {
+        child_query: &child_query,
+        global_transforms: &mut global_transforms,
+        visited: HashSet::new(),
+        reported: false,
+    };
     // Process all root entities (entities without a parent)
     for (entity, transform, children) in root_query.iter() {
         // For root entities, GlobalTransform = Transform
-        if let Some(mut global_transform) = global_transforms.get_mut(entity) {
-            *global_transform = GlobalTransform::from_matrix(transform.to_matrix());
+        let matrix = transform.to_matrix();
+        if let Some(mut global_transform) = walk.global_transforms.get_mut(entity) {
+            *global_transform = GlobalTransform::from_matrix(matrix);
         }
-
-        // If this root has children, propagate to them
         if let Some(children) = children {
-            let parent_global = transform.to_matrix();
-            propagate_recursive(
-                parent_global,
-                children,
-                &child_query,
-                &mut global_transforms,
-            );
+            walk.descend(matrix, children);
         }
     }
 }
 
-/// Helper function for recursive transform propagation.
-///
-/// This function recursively propagates transforms to all descendants of a parent entity.
-///
-/// # Arguments
-///
-/// * `parent_global` - The world-space transformation matrix of the parent
-/// * `children` - The children component containing child entity references
-/// * `child_query` - Query to access child transforms and their children
-/// * `global_transforms` - Query to write global transforms
-fn propagate_recursive(
-    parent_global: glam::Mat4,
-    children: &Children,
-    child_query: &Query<(&Transform, Option<&Children>), With<Parent>>,
-    global_transforms: &mut Query<&mut GlobalTransform>,
-) {
-    for &child_entity in children.iter() {
-        // Get the child's local transform and children (if any)
-        if let Some((child_transform, child_children)) = child_query.get(child_entity) {
-            // Compute child's GlobalTransform = parent_global * child_transform
-            let child_global_matrix = parent_global * child_transform.to_matrix();
+/// One walk down the hierarchy, from the roots.
+struct Walk<'a, 'wc, 'sc, 'wg, 'sg> {
+    child_query: &'a Query<'wc, 'sc, (&'static Transform, Option<&'static Children>), With<Parent>>,
+    global_transforms: &'a mut Query<'wg, 'sg, &'static mut GlobalTransform>,
+    /// The children that were reached. A child is computed once, so the walk ends for any
+    /// contents of `Children` (REQ-CORE-005).
+    visited: HashSet<Entity>,
+    /// Whether a child that was reached twice was written to the log in this walk.
+    reported: bool,
+}
 
-            // Update the child's GlobalTransform
-            if let Some(mut child_global_transform) = global_transforms.get_mut(child_entity) {
-                *child_global_transform = GlobalTransform::from_matrix(child_global_matrix);
+impl Walk<'_, '_, '_, '_, '_> {
+    /// Writes the world transform of every entity under a parent whose world matrix is
+    /// `parent_global`. A child that does not exist any more is skipped.
+    fn descend(&mut self, parent_global: glam::Mat4, children: &Children) {
+        for &child in children.iter() {
+            if !self.visited.insert(child) {
+                self.report(child);
+                continue;
             }
+            let Some((transform, grandchildren)) = self.child_query.get(child) else {
+                continue;
+            };
+            let matrix = parent_global * transform.to_matrix();
+            if let Some(mut global_transform) = self.global_transforms.get_mut(child) {
+                *global_transform = GlobalTransform::from_matrix(matrix);
+            }
+            if let Some(grandchildren) = grandchildren {
+                self.descend(matrix, grandchildren);
+            }
+        }
+    }
 
-            // If this child has its own children, recursively propagate to them
-            if let Some(grandchildren) = child_children {
-                propagate_recursive(
-                    child_global_matrix,
-                    grandchildren,
-                    child_query,
-                    global_transforms,
-                );
-            }
+    /// Writes to the log, once in a frame, that an entity is listed twice.
+    fn report(&mut self, child: Entity) {
+        if !self.reported {
+            self.reported = true;
+            log::error!(
+                "the entity {child:?} is under two parents or under itself; its world \
+                 transform is computed once. Other such entities of this frame are not reported"
+            );
         }
     }
 }
@@ -118,7 +123,6 @@ mod tests {
         let parent = world.spawn((
             Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
             GlobalTransform::default(),
-            Children::empty(),
         ));
 
         // Create a child at (5, 0, 0) relative to parent
@@ -127,9 +131,6 @@ mod tests {
             GlobalTransform::default(),
             Parent::new(parent),
         ));
-
-        // Add child to parent's children list
-        world.get_mut::<Children>(parent).unwrap().push(child);
 
         // Run the system
         app.update();
@@ -154,7 +155,6 @@ mod tests {
         let root = world.spawn((
             Transform::from_position(Vec3::new(10.0, 0.0, 0.0)),
             GlobalTransform::default(),
-            Children::empty(),
         ));
 
         // Create child at (5, 0, 0) relative to root
@@ -162,7 +162,6 @@ mod tests {
             Transform::from_position(Vec3::new(5.0, 0.0, 0.0)),
             GlobalTransform::default(),
             Parent::new(root),
-            Children::empty(),
         ));
 
         // Create grandchild at (3, 0, 0) relative to child
@@ -171,10 +170,6 @@ mod tests {
             GlobalTransform::default(),
             Parent::new(child),
         ));
-
-        // Set up hierarchy
-        world.get_mut::<Children>(root).unwrap().push(child);
-        world.get_mut::<Children>(child).unwrap().push(grandchild);
 
         // Run the system
         app.update();
@@ -202,7 +197,6 @@ mod tests {
         let parent = world.spawn((
             Transform::from_rotation(rotation),
             GlobalTransform::default(),
-            Children::empty(),
         ));
 
         // Create child at (1, 0, 0) relative to parent
@@ -212,8 +206,6 @@ mod tests {
             GlobalTransform::default(),
             Parent::new(parent),
         ));
-
-        world.get_mut::<Children>(parent).unwrap().push(child);
 
         // Run the system
         app.update();
@@ -227,5 +219,53 @@ mod tests {
         assert!((pos.x - 0.0).abs() < 0.001);
         assert!((pos.y - 0.0).abs() < 0.001);
         assert!((pos.z - (-1.0)).abs() < 0.001);
+    }
+
+    #[test]
+    fn req_core_005_a_children_list_that_names_its_own_entity_is_walked_once() {
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
+        let root = world.spawn((
+            Transform::from_xyz(0.0, 0.0, 5.0),
+            GlobalTransform::default(),
+        ));
+        let child = world.spawn((
+            Transform::from_xyz(1.0, 0.0, 0.0),
+            GlobalTransform::default(),
+            Parent(root),
+        ));
+        // Only the engine writes this list. A cycle in it is made by hand here.
+        world.insert(child, Children(vec![child, root]));
+        world.get_mut::<Children>(root).unwrap().0.push(child);
+
+        app.update();
+
+        let place = app.world().get::<GlobalTransform>(child).unwrap();
+        assert_eq!(place.position(), Vec3::new(1.0, 0.0, 5.0));
+    }
+
+    #[test]
+    fn req_core_005_a_child_in_the_list_that_does_not_exist_is_skipped() {
+        let mut app = App::new();
+        app.add_system(propagate_transforms);
+        let world = app.world_mut();
+        let gone = world.spawn_empty();
+        world.despawn(gone);
+        let root = world.spawn((
+            Transform::from_xyz(0.0, 2.0, 0.0),
+            GlobalTransform::default(),
+        ));
+        let child = world.spawn((
+            Transform::default(),
+            GlobalTransform::default(),
+            Parent(root),
+        ));
+        world.get_mut::<Children>(root).unwrap().0.insert(0, gone);
+
+        app.update();
+
+        let place = app.world().get::<GlobalTransform>(child).unwrap();
+        assert_eq!(place.position(), Vec3::new(0.0, 2.0, 0.0));
     }
 }
