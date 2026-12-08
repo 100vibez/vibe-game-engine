@@ -103,7 +103,7 @@ pub fn pixel(scene: &Scene, place: [f32; 3]) -> (u32, u32) {
     )
 }
 
-fn document(scene: &Scene) -> SceneDocument {
+pub fn document(scene: &Scene) -> SceneDocument {
     let mut doc = SceneDocument::new(scene.name);
     let _ = doc
         .spawn("Camera")

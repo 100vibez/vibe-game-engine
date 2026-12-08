@@ -11,6 +11,7 @@ cargo run --release -p vibe-reference              # all scenes
 cargo run --release -p vibe-reference -- list      # names and purposes
 cargo run --release -p vibe-reference -- sun-metal # some scenes
 cargo run --release -p vibe-reference -- picture sponza-sun shot.raw  # a picture made by another program
+cargo run --release -p vibe-reference -- motion sponza-full           # anti-aliasing with a moving camera
 ```
 
 The scenes with Intel Sponza need its glTF version. Set `VIBE_SPONZA` to the path of the `.gltf` file.
@@ -18,6 +19,17 @@ The scenes with Intel Sponza need its glTF version. Set `VIBE_SPONZA` to the pat
 The report is `target/reference/report.html`, with a picture for each scene. `report.md` has the same numbers as text. References are kept in `target/reference/cache` and drawn again only when the scene or the script changes.
 
 `picture` compares a picture of a scene that another program made, with the same formulas and FLIP. The file holds raw 32-bit floats: RGBA, little-endian, rows from the top, at the size of the scene, in linear light. The row of the report is printed, and the picture of the difference is `target/reference/<scene>-picture.png`.
+
+`motion` follows the first part of the path of `vibe-benchmark sponza`, at its speed, and compares every tenth of 120 frames with the same view held still for 64 frames with temporal anti-aliasing. It prints the mean and the worst FLIP of the shown pictures, for TAA and for no anti-aliasing. So it measures what motion takes away. A reference drawn larger and made smaller is not used: it reads finer levels of the textures than a picture at the size of the screen can. Flicker between frames is not measured: each frame is judged alone.
+
+First result, RTX 2080 Super, 960×540:
+
+| Scene | TAA | No anti-aliasing |
+|---|---|---|
+| `sponza-full` (sky, no indirect light) | 0.0346 (worst 0.0385) | 0.0320 (worst 0.0330) |
+| `sponza-sun` | 0.0036 (worst 0.0064) | 0.0040 (worst 0.0066) |
+
+In motion at this speed TAA blurs as much as it removes jagged edges.
 
 ## How to read the report
 

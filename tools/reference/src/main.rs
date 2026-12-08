@@ -6,6 +6,7 @@ mod compare;
 mod cycles;
 mod engine;
 mod flip;
+mod motion;
 mod picture;
 mod report;
 mod scenes;
@@ -46,6 +47,23 @@ fn run(names: &[String]) -> Result<(), String> {
             println!("{:<18} {}", scene.name, scene.purpose);
         }
         return Ok(());
+    }
+    if let [command, name] = names {
+        if command == "motion" {
+            let scene = scenes.iter().find(|s| s.name == *name);
+            let scene = scene
+                .ok_or_else(|| format!("there is no scene '{name}'. Use 'list' to see all"))?;
+            println!("| Way | Mean FLIP | Worst frame |\n|---|---|---|");
+            for result in motion::run(scene)? {
+                println!(
+                    "| {} | {:.4} | {:.4} |",
+                    result.name,
+                    result.mean(),
+                    result.worst()
+                );
+            }
+            return Ok(());
+        }
     }
     if let [command, name, file] = names {
         if command == "picture" {
