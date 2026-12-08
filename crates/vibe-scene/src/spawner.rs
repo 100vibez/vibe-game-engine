@@ -7,7 +7,7 @@ use crate::{
 use std::collections::HashMap;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, Mut, World};
-use vibe_core::{Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
+use vibe_core::{ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId};
 
 /// Maps persistent entity IDs to runtime ECS entities.
 #[derive(Default, Debug)]
@@ -177,13 +177,9 @@ impl SceneSpawner {
             .get_entity(parent)
             .ok_or(SceneError::EntityNotFound(parent))?;
 
+        // The engine puts the child in the `Children` of the parent.
         world.insert(child_entity, Parent(parent_entity));
 
-        if let Some(mut children) = world.get_mut::<Children>(parent_entity) {
-            children.push(child_entity);
-        } else {
-            world.insert(parent_entity, Children(vec![child_entity]));
-        }
         if let Some(mut ids) = world.get_mut::<ChildrenIds>(parent_entity) {
             ids.0.push(child);
         } else {
@@ -333,7 +329,7 @@ mod tests {
         let parent_entity = id_map.get_entity(parent_id).unwrap();
         assert_eq!(parent.0, parent_entity);
 
-        let children = world.get::<Children>(parent_entity).unwrap();
+        let children = world.get::<vibe_core::Children>(parent_entity).unwrap();
         assert_eq!(children.len(), 1);
     }
 

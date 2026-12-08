@@ -54,11 +54,31 @@ fn world_transform(world: &World, entity: Entity) -> Mat4 {
     };
     let mut matrix = local(entity);
     let mut current = entity;
+    // The entities above this one. A chain of parents that comes back to an entity it
+    // passed is cut there (REQ-CORE-005).
+    let mut above: Vec<Entity> = Vec::new();
     while let Some(parent) = world.get::<Parent>(current) {
+        if parent.0 == entity || above.contains(&parent.0) {
+            report_cycle(entity);
+            break;
+        }
+        above.push(parent.0);
         matrix = local(parent.0) * matrix;
         current = parent.0;
     }
     matrix
+}
+
+/// Writes to the log, once in a run of the program, that the parents of an entity form a
+/// cycle.
+fn report_cycle(entity: Entity) {
+    static REPORTED: std::sync::Once = std::sync::Once::new();
+    REPORTED.call_once(|| {
+        log::error!(
+            "the parents of the entity {entity:?} form a cycle; its place in the world is cut \
+             there. Other cycles are not reported"
+        );
+    });
 }
 
 /// Returns an entity's world rotation, without the scale.

@@ -17,6 +17,7 @@ pub use bevy_ecs::world::{Mut, Ref};
 
 mod entity;
 mod event_params;
+mod hierarchy;
 mod order;
 mod params;
 mod resources;
@@ -26,6 +27,7 @@ mod world;
 
 pub use entity::Entity;
 pub use event_params::{EventReader, EventWriter};
+pub use hierarchy::HierarchyError;
 pub use order::{OrderTarget, OrderedSystems, SystemGroup, SystemOrder};
 pub use params::{Commands, Query, RemovedComponents};
 pub use resources::{OptionalRes, OptionalResMut, Res, ResMut};

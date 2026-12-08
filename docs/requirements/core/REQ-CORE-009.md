@@ -41,3 +41,5 @@ The lists of criteria 2 and 3 are what the workspace calls today, plus the only 
 `RemovedComponents` keeps its name.
 
 A trial outside the repository built the three as wrappers and ran them in systems.
+
+[REQ-CORE-004](REQ-CORE-004.md) added two operations to the commands of criterion 3: give an entity a parent, and take its parent away. Removing an entity removes every entity under it.

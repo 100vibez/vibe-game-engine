@@ -44,7 +44,10 @@ impl World {
 
     /// Makes an entity with the given components: one, or a tuple of several.
     pub fn spawn<B: Bundle>(&mut self, components: B) -> Entity {
-        Entity::wrap(self.0.spawn(components).id())
+        let entity = self.0.spawn(components).id();
+        // What the hooks of the hierarchy asked for is done before this returns.
+        self.0.flush();
+        Entity::wrap(entity)
     }
 
     /// Makes an entity with no components.
@@ -52,9 +55,16 @@ impl World {
         Entity::wrap(self.0.spawn_empty().id())
     }
 
-    /// Removes an entity with its components. Says whether it existed.
+    /// Removes an entity with its components, and every entity under it. Says whether it
+    /// existed.
     pub fn despawn(&mut self, entity: Entity) -> bool {
-        self.0.despawn(entity.library())
+        if !self.contains(entity) {
+            return false;
+        }
+        for found in self.with_descendants(entity) {
+            self.0.despawn(found.library());
+        }
+        true
     }
 
     /// Says whether the entity exists.
@@ -87,6 +97,7 @@ impl World {
             return false;
         };
         found.insert(components);
+        self.0.flush();
         true
     }
 

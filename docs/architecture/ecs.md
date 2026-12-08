@@ -227,30 +227,39 @@ Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCo
 
 ## Hierarchy
 
-A child has a `Parent` component, and its parent has a `Children` component that lists it. These are two separate components and nothing keeps them in agreement, so code that links entities has to write both ([REQ-CORE-004](../requirements/core/REQ-CORE-004.md)):
+A child has a `Parent` component, and its parent has a `Children` component that lists it. A game writes `Parent`; the engine keeps `Children` in agreement with it, whichever way the parent link is written ([REQ-CORE-004](../requirements/core/REQ-CORE-004.md)):
 
 ```rust,no_run
 use vibe_engine::prelude::*;
 
 let mut world = World::new();
-let car = world.spawn((Transform::from_xyz(10.0, 0.0, 0.0), GlobalTransform::default()));
-let wheel = world.spawn((
-    Transform::from_xyz(1.0, 0.0, 0.0),
-    GlobalTransform::default(),
-    Parent::new(car),
-));
-world.insert(car, Children(vec![wheel]));
+let car = world.spawn(Transform::from_xyz(10.0, 0.0, 0.0));
+// With the other components of a new entity.
+let wheel = world.spawn((Transform::from_xyz(1.0, 0.0, 0.0), Parent::new(car)));
+// Later, for an entity that exists. This refuses a parent that is under the entity.
+let light = world.spawn(Transform::default());
+world.set_parent(light, car).expect("the car is not under the light");
+
+let under_the_car: Vec<Entity> = world.get::<Children>(car).expect("it has two").iter().copied().collect();
+assert_eq!(under_the_car, [wheel, light]);
 ```
 
-`SceneSpawner` writes both sides for entities that come from a scene.
+| Operation | What it does |
+|---|---|
+| `World::set_parent(child, parent)`, `Commands::set_parent` | Gives the child this parent, and takes it from the one it had. An error when one of the two does not exist, when they are the same, or when the parent is under the child; commands write the error to the log |
+| `World::remove_parent(child)`, `Commands::remove_parent` | The child is under no entity after it |
+| `World::despawn(entity)`, `Commands::despawn` | Removes the entity and every entity under it |
+| Putting, replacing or removing `Parent` as a component | The same as the first two, without the check for a cycle |
 
-The two components have different readers:
+`Children` can be read and not written. `SceneSpawner` links the entities of a scene through `Parent`.
+
+Two entities can still be made each other's parent by writing the component by hand. Every walk of the hierarchy ends then too: the transform system reaches each entity once, and the code that reads the world for the renderer cuts a chain of parents where it comes back to an entity it passed. Both write the case to the log ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
+
+The two components have different readers, until [REQ-CORE-016](../requirements/core/REQ-CORE-016.md) is implemented:
 
 - The renderer follows `Parent` upwards from each entity and multiplies the `Transform`s. It does not read `Children` or `GlobalTransform`.
-- `propagate_transforms` starts at entities without a `Parent`, walks down through `Children`, and writes `GlobalTransform`. It writes nothing for an entity without a `GlobalTransform` component, and it does not reach a child that has no `Parent` component.
+- `propagate_transforms` starts at entities without a `Parent`, walks down through `Children`, and writes `GlobalTransform`. It writes nothing for an entity without a `GlobalTransform` component.
 
-`propagate_transforms` runs at an undefined point in the frame. A system that reads `GlobalTransform` can see the value from the previous frame ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)).
-
-Links that form a loop are not detected. A loop in `Children` overflows the stack, and a loop in `Parent` hangs the renderer ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
+`propagate_transforms` runs in the phase `Derive`, after the logic of the game and before the picture.
 
 `ParentId` holds the parent's UUID from the scene file. `ChildrenIds` is added to every scene entity but is always empty.

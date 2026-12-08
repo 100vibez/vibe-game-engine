@@ -105,3 +105,20 @@ fn only_models_can_be_drawn_without_a_material() {
     let model = model.expect("the model is drawn");
     assert!(matches!(model.mesh.as_ref(), MeshSource::Asset(path) if path == "car.glb"));
 }
+
+// REQ-CORE-005, criterion 2
+#[test]
+fn a_cycle_of_parents_does_not_hang_the_reading_of_the_world() {
+    let mut world = World::new();
+    let first = world.spawn(at(Vec3::X));
+    let second = world.spawn((at(Vec3::Y), Camera::default(), Parent(first)));
+    world.insert(first, Parent(second));
+    world.spawn((at(Vec3::Z), PointLight::default(), Parent(second)));
+
+    let camera = collect_camera_data(&mut world, 1.0);
+    let lights = collect_lights(&mut world);
+
+    // The chain is cut where it comes back: each entity counts once.
+    assert_close(camera.position, Vec3::new(1.0, 1.0, 0.0));
+    assert_eq!(lights.point.len(), 1);
+}

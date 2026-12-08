@@ -1,0 +1,186 @@
+//! The hierarchy of entities: `Children` is kept from `Parent` (REQ-CORE-004).
+//!
+//! This is in the ECS module because the two hooks below are a feature of the library.
+
+use super::{Commands, Entity, World};
+use crate::components::{Children, Parent};
+use bevy_ecs::component::{Component, ComponentHooks, ComponentId, StorageType};
+use bevy_ecs::entity::Entity as LibraryEntity;
+use bevy_ecs::world::{DeferredWorld, World as LibraryWorld};
+use std::collections::HashSet;
+use std::fmt;
+
+/// Why an entity could not be given a parent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HierarchyError {
+    /// The entity does not exist.
+    Missing(Entity),
+    /// The entity would be its own parent.
+    OwnParent(Entity),
+    /// The parent is a descendant of the entity, so the entity would be under itself.
+    Cycle {
+        /// The entity that was to get a parent.
+        child: Entity,
+        /// The parent that is under it.
+        parent: Entity,
+    },
+}
+
+impl fmt::Display for HierarchyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing(entity) => write!(f, "the entity {entity:?} does not exist"),
+            Self::OwnParent(entity) => {
+                write!(f, "the entity {entity:?} cannot be its own parent")
+            }
+            Self::Cycle { child, parent } => write!(
+                f,
+                "the entity {parent:?} is under {child:?} and cannot be its parent"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for HierarchyError {}
+
+impl Component for Parent {
+    const STORAGE_TYPE: StorageType = StorageType::Table;
+
+    fn register_component_hooks(hooks: &mut ComponentHooks) {
+        hooks
+            .on_insert(add_to_children)
+            .on_replace(take_from_children);
+    }
+}
+
+fn push_once(children: &mut Children, child: Entity) {
+    if !children.0.contains(&child) {
+        children.0.push(child);
+    }
+}
+
+/// Runs after an entity got a `Parent`, in any way: puts it in the list of that parent.
+fn add_to_children(mut world: DeferredWorld, child: LibraryEntity, _: ComponentId) {
+    let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
+        return;
+    };
+    if let Some(mut children) = world.get_mut::<Children>(parent) {
+        push_once(&mut children, Entity::wrap(child));
+        return;
+    }
+    // The parent has no list yet. A component cannot be added from here, so it is added
+    // as soon as the change that is going on is done.
+    world
+        .commands()
+        .queue(move |world: &mut LibraryWorld| add_with_a_new_list(world, child, parent));
+}
+
+/// Puts `child` in the list of `parent`, and makes the list when there is none. Nothing
+/// happens when the child has another parent by now, or the parent is gone.
+fn add_with_a_new_list(world: &mut LibraryWorld, child: LibraryEntity, parent: LibraryEntity) {
+    let still = world.get::<Parent>(child).map(|parent| parent.0.library());
+    if still != Some(parent) {
+        return;
+    }
+    let Ok(mut found) = world.get_entity_mut(parent) else {
+        return;
+    };
+    if let Some(mut children) = found.get_mut::<Children>() {
+        push_once(&mut children, Entity::wrap(child));
+    } else {
+        found.insert(Children(vec![Entity::wrap(child)]));
+    }
+}
+
+/// Runs before the `Parent` of an entity is replaced or removed, also when the entity is
+/// removed: takes it out of the list of that parent.
+fn take_from_children(mut world: DeferredWorld, child: LibraryEntity, _: ComponentId) {
+    let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
+        return;
+    };
+    if let Some(mut children) = world.get_mut::<Children>(parent) {
+        children.0.retain(|listed| listed.library() != child);
+    }
+}
+
+impl World {
+    /// Makes `parent` the parent of `child`. The child leaves the parent it had.
+    ///
+    /// # Errors
+    ///
+    /// When one of the two does not exist, when they are the same entity, or when `parent`
+    /// is under `child`. Nothing changes then.
+    pub fn set_parent(&mut self, child: Entity, parent: Entity) -> Result<(), HierarchyError> {
+        for entity in [child, parent] {
+            if !self.contains(entity) {
+                return Err(HierarchyError::Missing(entity));
+            }
+        }
+        if child == parent {
+            return Err(HierarchyError::OwnParent(child));
+        }
+        if self.ancestors(parent).contains(&child) {
+            return Err(HierarchyError::Cycle { child, parent });
+        }
+        self.insert(child, Parent(parent));
+        Ok(())
+    }
+
+    /// Takes the parent of an entity away, so that it is under no entity. Says whether it
+    /// had one.
+    pub fn remove_parent(&mut self, child: Entity) -> bool {
+        let had = self.get::<Parent>(child).is_some();
+        self.remove::<Parent>(child);
+        had
+    }
+
+    /// The entities above `entity`, from its parent upwards. It ends for any contents of
+    /// `Parent`: an entity is given once.
+    pub(crate) fn ancestors(&self, entity: Entity) -> Vec<Entity> {
+        let mut found = Vec::new();
+        let mut current = entity;
+        while let Some(parent) = self.get::<Parent>(current) {
+            if parent.0 == entity || found.contains(&parent.0) {
+                break;
+            }
+            found.push(parent.0);
+            current = parent.0;
+        }
+        found
+    }
+
+    /// The entity and every entity under it. It ends for any contents of `Children`.
+    pub(super) fn with_descendants(&self, entity: Entity) -> Vec<Entity> {
+        let mut seen = HashSet::from([entity]);
+        let mut found = vec![entity];
+        let mut next = 0;
+        while let Some(&current) = found.get(next) {
+            next += 1;
+            let under: Vec<Entity> = self
+                .get::<Children>(current)
+                .map(|children| children.iter().copied().collect())
+                .unwrap_or_default();
+            found.extend(under.into_iter().filter(|child| seen.insert(*child)));
+        }
+        found
+    }
+}
+
+impl Commands<'_, '_> {
+    /// Makes `parent` the parent of `child`, as [`World::set_parent`] does. When that is
+    /// an error, nothing changes and the error is written to the log.
+    pub fn set_parent(&mut self, child: Entity, parent: Entity) {
+        self.queue_for_world(move |world| {
+            if let Err(error) = world.set_parent(child, parent) {
+                log::error!("the parent was not set: {error}");
+            }
+        });
+    }
+
+    /// Takes the parent of an entity away.
+    pub fn remove_parent(&mut self, child: Entity) {
+        self.queue_for_world(move |world| {
+            world.remove_parent(child);
+        });
+    }
+}
