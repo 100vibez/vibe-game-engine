@@ -141,7 +141,7 @@ vibe-engine (umbrella)
 ├── vibe-audio      # Sound playback
 ├── vibe-assets     # GLTF, textures
 ├── vibe-scene      # Scene serialization
-└── vibe-ui         # Only the debug overlay's drawing and text; being removed (#77, #101)
+└── vibe-text       # Fonts and text layout
 
 vibe-editor         # Visual editor, on egui; a program of its own, not part of the umbrella
 ```
