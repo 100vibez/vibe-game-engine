@@ -10,6 +10,7 @@ mod motion;
 mod picture;
 mod report;
 mod scenes;
+mod still;
 mod textures;
 
 use std::path::{Path, PathBuf};
@@ -73,7 +74,8 @@ fn run(names: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The commands that work on one scene: `motion <scene>` and `picture <scene> <file>`.
+/// The commands that work on one scene: `motion <scene>`, `still <scene>` and
+/// `picture <scene> <file>`.
 fn command(names: &[String], scenes: &[Scene]) -> Option<Result<(), String>> {
     let (command, name) = (names.first()?, names.get(1)?);
     let scene = scenes.iter().find(|s| s.name == *name);
@@ -92,6 +94,12 @@ fn command(names: &[String], scenes: &[Scene]) -> Option<Result<(), String>> {
                     result.mean(),
                     result.worst()
                 );
+            }
+        })),
+        ("still", None) => Some(still::run(scene).map(|results| {
+            println!("| Way | HDR-FLIP |\n|---|---|");
+            for (name, error) in results {
+                println!("| {name} | {error:.4} |");
             }
         })),
         ("picture", Some(file)) => Some(

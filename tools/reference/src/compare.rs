@@ -97,7 +97,7 @@ pub fn seen(part: Part, reference: &Rgba32FImage, engine: &Rgba32FImage) -> f32 
 /// Exposures from the brightest place to the median, as FLIP proposes. Places
 /// without light do not count: a picture that is mostly black would be judged
 /// with exposures that nobody uses, and that show only noise.
-fn exposures(reference: &Picture, covered: &[bool]) -> Exposures {
+pub(crate) fn exposures(reference: &Picture, covered: &[bool]) -> Exposures {
     let pixels = reference.pixels.iter().zip(covered);
     let mut light: Vec<f32> = pixels
         .filter(|(_, covered)| **covered)

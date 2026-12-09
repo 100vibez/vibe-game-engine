@@ -125,8 +125,8 @@ impl HeadlessRenderer {
     }
 
     /// Renders the given number of frames and returns the light of the last one,
-    /// before exposure, tone mapping and anti-aliasing. The values are linear
-    /// and can be larger than 1.
+    /// before exposure and tone mapping. Temporal anti-aliasing, if on, has already
+    /// mixed it. The values are linear and can be larger than 1.
     ///
     /// The size of the picture follows the render scale.
     pub fn render_hdr(&mut self, frames: u32) -> Result<Rgba32FImage, String> {
