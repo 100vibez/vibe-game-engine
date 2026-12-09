@@ -160,7 +160,7 @@ Each line is its own issue with its requirements, and leaves the engine working.
 | 6 | Counting uses and removing in batches | `vibe-engine` | Memory is given back |
 | 7 | GUID names and loading from packs | `vibe-assets`, the build step | With step 2 of ADR-0011 |
 
-Lines 3 to 5 change files under `vibe-engine/src/render`, which the rendering work also changes. They are to be agreed with that work before they start, and they fit together with step 5 of ADR-0012 (the copy for the renderer as a phase), because both move work out of the `Draw` system.
+Lines 3 to 5 change files under `vibe-engine/src/render`, which the rendering work also changes. Section 6 says how the two do not collide. They fit together with step 5 of ADR-0012 (the copy for the renderer as a phase), because both move work out of the `Draw` system.
 
 ## 5. Requirements that would follow
 
@@ -180,12 +180,14 @@ A new area, `ASSET`. Titles only; the text is written when the direction is acce
 | 10 | An asset that nothing uses is removed after a stated wait | 6 |
 | 11 | A game can keep an asset loaded without an entity | 6 |
 
-## 6. Open questions for the maintainer
+## 6. Answers to the open questions
 
-1. **Text and derived handle (2.1 C), or only a handle (2.1 B)?** C keeps scene files and step 7 simple and costs a second component. B is smaller in memory and changes what a component is in a file.
-2. **Is the asset root the project folder**, found from the project file, or a folder that the game names when it starts?
-3. **May a model appear later than its entity by default** (line 5)? The other way is a setting that makes a game wait, for small games that want the old behaviour.
-4. **Who does lines 3 to 5**: this stream of work, or the rendering work, which owns the files they change?
+The study asked four questions. On 2026-12-09 the maintainer left them to the session that wrote the study. The answers below are that session's choices. Merging the study accepts them. The decision record and the requirements are written from them.
+
+1. **Text and a derived handle (2.1 C).** A component in a file stays what it is today, so scene files and step 7 do not change. The cost is a second component on each entity that names an asset.
+2. **The asset root is a folder that the game names when it starts.** When the game names none, the root is the working directory, as today, so no game breaks. A tool that opens a project sets the root to the folder of the project.
+3. **A model may appear later than its entity.** There is no setting for the old behaviour. A game that wants to wait reads the marks on the entities (draft 7) and shows its world when none is left. A setting is added only when a game needs one.
+4. **This stream of work does lines 3 to 5.** Each line is its own issue, claimed as every issue is. A line starts only when no open pull request of the rendering work changes the same files. Its pull request lists the renderer files that it changed.
 
 ## Sources
 
