@@ -421,6 +421,8 @@ pub(crate) struct ExtractedSceneData {
     pub skybox: Option<Skybox>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
+    /// How long reading the world took.
+    pub read_time: std::time::Duration,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -428,6 +430,7 @@ pub(crate) struct ExtractedSceneData {
 /// This is the main entry point for the extraction phase, collecting
 /// camera, lights, and entities in a single pass.
 pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
+    let start = std::time::Instant::now();
     let camera = collect_camera_data(world, aspect);
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
@@ -445,6 +448,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         entities,
         skybox,
         fog,
+        read_time: start.elapsed(),
     }
 }
 

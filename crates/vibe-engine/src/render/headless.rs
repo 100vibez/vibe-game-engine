@@ -10,6 +10,7 @@ use vibe_core::ecs::{With, World};
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
+use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
 use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
@@ -91,6 +92,23 @@ impl HeadlessRenderer {
     /// Returns how much work the last frame that was drawn gave the GPU.
     pub fn frame_counts(&self) -> FrameCounts {
         self.state.frame_counts()
+    }
+
+    /// Switches measuring the times of the frame on or off, as
+    /// [`RenderState::set_measuring`] does in a game. It is off at first.
+    pub fn set_measuring(&mut self, on: bool) {
+        self.state.set_measuring(on);
+    }
+
+    /// Returns the times of the newest frame whose times are known, as
+    /// [`RenderState::frame_times`] does in a game.
+    pub fn frame_times(&self) -> Option<&FrameTimes> {
+        self.state.frame_times()
+    }
+
+    /// Returns the number of the next frame, the one that [`FrameTimes::frame`] counts.
+    pub fn frame_index(&self) -> u64 {
+        self.state.frame_index()
     }
 
     /// Returns the ECS world, for changing the scene between frames.

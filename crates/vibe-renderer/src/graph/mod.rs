@@ -118,6 +118,7 @@ mod compiler;
 mod executor;
 mod graph;
 mod handle;
+mod measure;
 mod pass;
 mod resource;
 
@@ -147,9 +148,10 @@ pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, Re
 
 // Re-export executor types
 pub use executor::{
-    GraphExecuteError, GraphExecutor, GraphImports, PassTime, PooledBuffer, PooledTexture,
-    ResourcePool,
+    GraphExecuteError, GraphExecutor, GraphImports, PooledBuffer, PooledTexture, ResourcePool,
 };
+pub(crate) use measure::PassHook;
+pub use measure::PassTime;
 
 #[cfg(test)]
 mod tests {

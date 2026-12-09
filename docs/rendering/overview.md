@@ -146,6 +146,25 @@ Passes 7 to 11 draw at the render size, which is the size of the window times `o
 
 Passes 7 to 14 work on an HDR image in `Rgba16Float`. TAA keeps its history in `Rgba32Float`. Tone mapping converts the image for the display.
 
+## Times of the passes
+
+The renderer can measure how long each pass takes on the CPU and on the GPU. Measuring is off at first; `RenderState::set_measuring(true)` switches it on, and it can be switched at any time without changing the picture. `RenderState::frame_times()` then returns a report: the CPU time of reading the world and of preparing the frame, and for every pass of the frame, in the order in which they ran, its name, its CPU time and its GPU time. `HeadlessRenderer` has the same two methods.
+
+The GPU times are read back without making a frame wait for the GPU, so a report is that of a frame a few frames ago, and names it. On a GPU without timers the GPU times are missing, not zero. A GPU may run passes that do not depend on each other at the same time, so their GPU times can overlap and do not add up to the time of the frame.
+
+The debug overlay can show the report:
+
+```rust,ignore
+use vibe_engine::render::{DebugOverlay, RenderState};
+
+fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {
+    overlay.clear();
+    if let Some(times) = state.frame_times() {
+        overlay.add_frame_times(times);
+    }
+}
+```
+
 ## Further reading
 
 - [Rendering Basics](basics.md): cameras, meshes and the transform hierarchy
