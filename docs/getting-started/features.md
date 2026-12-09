@@ -53,9 +53,9 @@ A native application for arranging the entities of a scene: a viewport, a hierar
 
 It is at an early stage. The viewport does not use the engine's renderer, the Play button runs nothing, and the Inspector cannot add physics components yet. See the [Editor Overview](../editor/overview.md).
 
-## UI framework
+## User interface
 
-`vibe-ui` is a retained-mode widget toolkit with flexbox and grid layout, written for the editor: containers, panels, buttons, text boxes, trees, property grids, menus, tabs and split panels. The editor now uses egui instead. The toolkit is not connected to the engine, apart from the text of the debug overlay, so a game has no UI yet. See [UI Framework](../systems/ui.md).
+The editor's interface is drawn with egui. Games have no user interface yet: the engine draws text, such as the debug overlay, with its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 
