@@ -7,6 +7,7 @@ use vibe_core::{App, Phase};
 use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped, ContactForceEvent};
+use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
 use crate::step::physics_step;
 use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
 use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
@@ -88,6 +89,8 @@ fn add_physics(app: &mut App) {
             sync_removed_bodies,
             sync_new_bodies,
             sync_new_colliders,
+            sync_body_modifiers,
+            sync_collision_groups,
             sync_changed_transforms,
             sync_changed_velocities,
             apply_forces,

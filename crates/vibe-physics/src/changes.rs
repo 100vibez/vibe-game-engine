@@ -19,7 +19,7 @@ use rapier::math::{Isometry, Real};
 use vibe_core::components::Transform;
 use vibe_core::ecs::{Changed, Entity, Query, ResMut};
 
-use crate::components::{Collider, Velocity};
+use crate::components::{Collider, CollisionGroups, Velocity};
 use crate::place::{place_of, Nodes};
 use crate::sync::{bring_collider_in_line, pose};
 use crate::world::PhysicsWorld;
@@ -53,10 +53,18 @@ impl Seen {
 /// A `Transform` that only the simulation wrote causes no write to the library.
 pub fn sync_changed_transforms(
     mut world: ResMut<PhysicsWorld>,
-    changed: Query<(Entity, &Transform, Option<&Collider>), Changed<Transform>>,
+    changed: Query<
+        (
+            Entity,
+            &Transform,
+            Option<&Collider>,
+            Option<&CollisionGroups>,
+        ),
+        Changed<Transform>,
+    >,
     nodes: Nodes,
 ) {
-    for (entity, transform, collider) in changed.iter() {
+    for (entity, transform, collider, groups) in changed.iter() {
         if !world.knows(entity) {
             continue;
         }
@@ -73,7 +81,7 @@ pub fn sync_changed_transforms(
         }
         let same_scale = before.is_some_and(|b| b.scale == now.scale);
         if let (false, Some(collider)) = (same_scale, collider) {
-            bring_collider_in_line(&mut world, entity, collider, &place);
+            bring_collider_in_line(&mut world, entity, (collider, groups), &place);
         }
     }
 }

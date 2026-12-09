@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-009 |
 | Area | Physics |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/components.rs` (`CollisionGroups`), `crates/vibe-physics/src/systems.rs` (`sync_new_colliders`) |
 | Crates | `vibe-physics` |
 
@@ -30,7 +30,7 @@ Two colliders SHALL interact only if the `memberships` of each have at least one
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/collision_groups.rs`, named `req_phys_009_*`. Each drops a ball on a static box, runs the physics systems for a fixed number of steps and asserts the height of the ball.
+Tests named `req_phys_009_*` in `crates/vibe-physics/tests/collision_groups.rs`. Each drops a ball on a ground in a `vibe_core::App` with `PhysicsPlugin`, runs a fixed number of steps and asserts the height of the ball. The test of criterion 6 changes the groups under a ball that the library has put to sleep.
 
 ## Notes
 

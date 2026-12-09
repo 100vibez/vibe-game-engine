@@ -139,6 +139,21 @@ impl PhysicsWorld {
         true
     }
 
+    /// The body of an entity, to change it.
+    pub(crate) fn body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
+        let handle = self.entity_to_body.get(&entity).copied()?;
+        self.bodies.get_mut(handle)
+    }
+
+    /// Sets which colliders the collider of an entity touches. Nothing for an entity
+    /// without a collider.
+    pub(crate) fn set_collision_groups(&mut self, entity: Entity, groups: InteractionGroups) {
+        let handle = self.entity_to_collider.get(&entity).copied();
+        if let Some(collider) = handle.and_then(|handle| self.colliders.get_mut(handle)) {
+            collider.set_collision_groups(groups);
+        }
+    }
+
     /// Whether the entity has a body or a collider.
     pub(crate) fn knows(&self, entity: Entity) -> bool {
         self.entity_to_body.contains_key(&entity) || self.entity_to_collider.contains_key(&entity)

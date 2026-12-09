@@ -2,7 +2,7 @@
 
 use super::{
     Ccd, Collider, CollisionGroups, Damping, ExternalForce, ExternalImpulse, GravityScale,
-    LockedAxes, RigidBodyType, Sensor, Velocity,
+    LockedAxes, RigidBodyType, Velocity,
 };
 
 vibe_core::component!(RigidBodyType);
@@ -15,4 +15,3 @@ vibe_core::component!(GravityScale);
 vibe_core::component!(Damping);
 vibe_core::component!(CollisionGroups);
 vibe_core::component!(Ccd);
-vibe_core::component!(Sensor);
