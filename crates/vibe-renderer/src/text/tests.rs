@@ -3,6 +3,7 @@
 use vibe_text::{Fonts, LayoutCache, Text, TextStyle};
 
 use super::{ScreenText, TextDraw, TextOutline};
+use crate::work::prelude::*;
 use crate::RenderContext;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -17,7 +18,7 @@ struct Gpu {
 
 fn gpu() -> Option<Gpu> {
     let context = pollster::block_on(RenderContext::new_headless(SIZE, SIZE)).ok()?;
-    let target = context.device.create_texture(&wgpu::TextureDescriptor {
+    let target = context.device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Text Test Target"),
         size: wgpu::Extent3d {
             width: SIZE,
@@ -45,7 +46,7 @@ impl Gpu {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         clear(&mut encoder, &view, background);
         text.render(&mut encoder, &view);
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        let readback = device.make_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: u64::from(SIZE * SIZE * 4),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,

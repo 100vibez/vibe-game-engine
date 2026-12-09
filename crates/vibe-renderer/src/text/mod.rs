@@ -17,6 +17,7 @@ use vibe_text::{Fonts, GlyphImage, GlyphKey, PlacedGlyph, TextLayout};
 
 use self::atlas::{AtlasMap, Slot};
 use self::pipeline::{GlyphInstance, TextPipeline};
+use crate::work::prelude::*;
 
 /// The width and height of the atlas in pixels. With one byte per pixel it is the fixed
 /// amount of memory for glyph pictures: 1 MiB.
@@ -127,13 +128,13 @@ impl ScreenText {
         self.count = instances.len() as u32;
         self.counters.glyphs_drawn = u64::from(self.count);
         let screen = [target[0].max(1) as f32, target[1].max(1) as f32, 0.0, 0.0];
-        queue.write_buffer(&self.pipeline.screen, 0, bytemuck::bytes_of(&screen));
+        queue.upload_buffer(&self.pipeline.screen, 0, bytemuck::bytes_of(&screen));
         if instances.is_empty() {
             return;
         }
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
         let buffer = self.instance_buffer(device, bytes.len() as u64);
-        queue.write_buffer(buffer, 0, bytes);
+        queue.upload_buffer(buffer, 0, bytes);
     }
 
     /// Draws the prepared texts in a render pass whose target has the format given to
@@ -148,7 +149,7 @@ impl ScreenText {
         pass.set_pipeline(&self.pipeline.pipeline);
         pass.set_bind_group(0, &self.pipeline.bind_group, &[]);
         pass.set_vertex_buffer(0, instances.slice(..));
-        pass.draw(0..4, 0..self.count);
+        pass.draw_counted(0..6, 0..self.count);
     }
 
     /// Draws the prepared texts over what `target` shows, in a render pass of their own.
@@ -207,7 +208,7 @@ impl ScreenText {
         let too_small = self.instances.as_ref().is_none_or(|b| b.size() < bytes);
         if too_small {
             self.counters.gpu_objects_created += 1;
-            self.instances = Some(device.create_buffer(&wgpu::BufferDescriptor {
+            self.instances = Some(device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some("Screen Text Glyphs"),
                 size: bytes.next_power_of_two().max(4096),
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
@@ -239,7 +240,7 @@ fn instance(glyph: &PlacedGlyph, draw: &TextDraw<'_>, slot: Slot) -> GlyphInstan
 }
 
 fn upload_glyph(queue: &wgpu::Queue, atlas: &wgpu::Texture, slot: &Slot, image: &GlyphImage) {
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: atlas,
             mip_level: 0,

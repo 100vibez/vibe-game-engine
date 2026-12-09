@@ -32,7 +32,10 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32, glyph: Glyph) -> VertexOutput {
-    let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
+    // Two triangles of the same winding: corners 0, 1, 2 and 1, 3, 2 of the quad.
+    var corners = array<u32, 6>(0u, 1u, 2u, 1u, 3u, 2u);
+    let quad = corners[index];
+    let corner = vec2<f32>(f32(quad & 1u), f32(quad >> 1u));
     let margin = ceil(glyph.outline);
     let local = corner * (glyph.rect.zw + 2.0 * margin) - margin;
     let pixel = glyph.rect.xy + local;

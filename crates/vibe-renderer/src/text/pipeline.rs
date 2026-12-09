@@ -1,6 +1,6 @@
 //! The GPU objects of [`super::ScreenText`], created once.
 
-use wgpu::util::DeviceExt;
+use crate::work::prelude::*;
 
 /// The shader that draws text on the screen.
 pub(crate) const TEXT_SHADER: &str = include_str!("text.wgsl");
@@ -51,7 +51,7 @@ impl TextPipeline {
 
     pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, atlas_size: u32) -> Self {
         let layout = bind_group_layout(device);
-        let atlas = device.create_texture(&wgpu::TextureDescriptor {
+        let atlas = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Text Atlas"),
             size: wgpu::Extent3d {
                 width: atlas_size,
@@ -66,12 +66,12 @@ impl TextPipeline {
             view_formats: &[],
         });
         let view = atlas.create_view(&wgpu::TextureViewDescriptor::default());
-        let screen = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let screen = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Text Screen"),
             contents: bytemuck::bytes_of(&[1.0f32; 4]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Text Bind Group"),
             layout: &layout,
             entries: &[
@@ -136,7 +136,7 @@ fn render_pipeline(
         label: Some("Text Shader"),
         source: wgpu::ShaderSource::Wgsl(TEXT_SHADER.into()),
     });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Text Pipeline"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
@@ -160,7 +160,7 @@ fn render_pipeline(
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         }),
         primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleStrip,
+            topology: wgpu::PrimitiveTopology::TriangleList,
             ..wgpu::PrimitiveState::default()
         },
         depth_stencil: None,

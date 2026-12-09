@@ -28,7 +28,7 @@ Today every line is laid out in every frame: 200 lines of about 55 characters ta
 
 ## Verification
 
-Tests named `req_text_004_*`: in `crates/vibe-text/tests/layout.rs` for criteria 1 to 3 and 6 on the layouts; in `crates/vibe-renderer/src/text/tests.rs` and `crates/vibe-engine/src/render/overlay/tests.rs` for criteria 1 to 3 with the counters of `ScreenText` (GPU objects made, glyphs drawn into the atlas) and of `LayoutCache`; in `crates/vibe-renderer/src/text/atlas.rs` for criterion 4 (10,000 frames of always new characters in changing sizes, without a GPU) and criterion 5, which `crates/vibe-renderer/src/text/tests.rs` also checks on the GPU. The counters of REQ-RND-013 do not exist yet; when they do, the counters of `ScreenText` are to be shown with them.
+Tests named `req_text_004_*`: in `crates/vibe-text/tests/layout.rs` for criteria 1 to 3 and 6 on the layouts; in `crates/vibe-renderer/src/text/tests.rs` and `crates/vibe-engine/src/render/overlay/tests.rs` for criteria 1 to 3 with the counters of `ScreenText` (GPU objects made, glyphs drawn into the atlas) and of `LayoutCache`; in `crates/vibe-renderer/src/text/atlas.rs` for criterion 4 (10,000 frames of always new characters in changing sizes, without a GPU) and criterion 5, which `crates/vibe-renderer/src/text/tests.rs` also checks on the GPU. The overlay is drawn after the frame that the counters of REQ-RND-013 count, so its work is not in their report yet; until it is, criterion 1 is checked with the counters of `ScreenText`.
 
 ## Notes
 
