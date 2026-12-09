@@ -44,17 +44,19 @@ The plugin runs these systems in this order, in every fixed step:
 
 | System | What it does |
 |---|---|
-| `sync_removed_bodies` | Removes the Rapier body or collider when `RigidBodyType` or `Collider` is removed or the entity is despawned |
-| `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the position and rotation of its `Transform` |
-| `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, attached to the entity's body if it already exists |
+| `sync_removed_bodies` | Removes the Rapier body when `RigidBodyType` is removed, and the collider when `Collider` is removed. A despawned entity loses both. A collider whose body is removed stays where it is, without a body |
+| `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the place of the entity in the world. A collider that the entity has already is attached to the body |
+| `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, and updates the collider of an entity whose `Collider` changed. See [Collider](#collider) |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
 | `physics_step` | Advances the Rapier world by one step |
-| `sync_transforms_to_ecs` | Copies position and rotation of dynamic and kinematic bodies into `Transform` |
+| `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`. For an entity with a parent it writes the pose under that parent. Scale is kept |
 | `sync_velocities_from_rapier` | Copies body velocity into `Velocity` |
 
 ## Components
 
-`Transform` is required: `sync_new_bodies` skips an entity without one.
+**Place in the world.** A body or a collider is created where its entity is in the world: the `Transform` of the entity and those of its parents are multiplied. An entity without a `Transform` is where its parent is, or at the origin. The pose of a body is written back only to an entity that has a `Transform`.
+
+**Any order.** `RigidBodyType` and `Collider` can be added and removed in any order, in the same frame or in different ones. After the systems ran, an entity with both has a collider attached to its body, an entity with only a `Collider` has a collider without a body, and an entity with neither has nothing in Rapier ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
 
 | Component | Effect today |
 |---|---|
@@ -87,9 +89,13 @@ A kinematic body is created with the right Rapier type, but nothing moves it: it
 | `ConvexHull { points }` | `Collider::new(shape)` |
 | `TriMesh { vertices, indices }` | `Collider::new(shape)` |
 
-Sizes are in world units and are not multiplied by the entity's scale. If a convex hull or triangle mesh cannot be built, a sphere of radius `0.5` is used instead, without a warning.
+**Scale.** The shape is multiplied by the scale of the entity in the world, as it is when the collider is created or the `Collider` component changes: a `Collider::cuboid(0.5, 0.5, 0.5)` on an entity with scale `(2, 1, 1)` has half-extents `(1, 0.5, 0.5)`. A sphere, capsule, cylinder or cone whose scale is not the same on every axis becomes a convex shape with flat faces. A later change of the scale alone is not followed ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
 
-A collider is read once, when it is created. Later changes to the component are ignored.
+**A shape that cannot be built.** A convex hull without three points that span it, or a triangle mesh with no triangle or with an index that names no vertex, gives no collider. A warning in the log names the entity and the shape, once for each change of the component. The body of the entity is created as usual ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
+
+**Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
+
+**Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is when the collider is created. It does not follow the entity afterwards ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
 
 ### Impulses
 
@@ -189,15 +195,11 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 
 - **The drawn pose is not interpolated** between two steps of the simulation ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - **`ContactForceEvent` is never sent.**
-- **Components are read only at creation.** An initial `Velocity` is ignored. Changing `Transform`, `Velocity`, `RigidBodyType` or `Collider` afterwards does not reach Rapier, and a changed `Transform` on a dynamic or kinematic body is overwritten after the next step ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
-- **A collider without a body is placed at the origin**, whatever the entity's `Transform` is. Scale is ignored for every collider ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)).
-- **Bodies with a parent are misplaced.** The world position from Rapier is written into the local `Transform` ([REQ-PHYS-006](../requirements/physics/REQ-PHYS-006.md)).
+- **`Transform`, `Velocity` and `RigidBodyType` are read only at creation.** An initial `Velocity` is ignored. Changing one of them afterwards does not reach Rapier, and a changed `Transform` on a dynamic or kinematic body is overwritten after the next step. A collider without a body does not follow its entity ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 - **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
 - **`GravityScale`, `Damping`, `LockedAxes` and `Ccd` have no effect.** No system reads them ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
 - **`CollisionGroups` has no effect.** Every collider touches every other collider ([REQ-PHYS-009](../requirements/physics/REQ-PHYS-009.md)).
 - **The `Sensor` component has no effect.** Use the `sensor` field of `Collider`, which works ([REQ-PHYS-010](../requirements/physics/REQ-PHYS-010.md)).
-- **A body added after its collider does not get the collider, and removing only `RigidBodyType` loses the collider.** Rapier removes the attached collider with the body, the entity stays registered as having one, and no new collider is created ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
-- **A convex hull or triangle mesh that cannot be built becomes a sphere of radius `0.5`**, without a warning ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**

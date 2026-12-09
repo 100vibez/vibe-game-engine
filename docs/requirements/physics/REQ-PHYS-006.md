@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-006 |
 | Area | Physics |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #9, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-physics` |
 
@@ -25,4 +25,10 @@ The rapier world pose is written directly into the local `Transform` (`crates/vi
 
 ## Verification
 
-Unit test with a parented body, comparing `GlobalTransform` with the rapier pose after one step.
+Tests named `req_phys_006_*` in `crates/vibe-physics/tests/poses.rs`, with a `vibe_core::App`, `CorePlugin` and `PhysicsPlugin`. They compare `GlobalTransform` with the pose of the body after 30 steps.
+
+## Notes
+
+**As built (issue #306).** The world transform of the parent is computed from the `Transform`s above the entity. A parent that the simulation moves counts as being where its own body is, so the result does not depend on which of the two is written first.
+
+With a parent whose scale differs between the axes and that is also turned, a rotation of the child cannot be written exactly as a position and a rotation under the parent. The position is exact; the rotation is the nearest one.

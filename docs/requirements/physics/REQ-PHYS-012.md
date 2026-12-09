@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-012 |
 | Area | Physics |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #50; `crates/vibe-physics/src/systems.rs` (`sync_new_colliders`) |
 | Crates | `vibe-physics` |
 
@@ -33,7 +33,7 @@ The game gets a ball of radius 0.5 where it asked for a mesh, and the entity is 
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/invalid_shapes.rs`, named `req_phys_012_*`. They run `sync_new_bodies` and `sync_new_colliders` on a `bevy_ecs` world and assert the handles and the number of colliders. For criterion 5 the test installs a `log::Log` implementation that collects the records. Criterion 9 runs in the 2D job of REQ-PHYS-007.
+Tests named `req_phys_012_*` in `crates/vibe-physics/tests/invalid_shapes.rs`, for criteria 1 to 8. They use a `vibe_core::App` with `PhysicsPlugin` and assert the handles and the number of colliders. For criterion 5 the test installs a `log::Log` implementation that collects the records. Criterion 9 has no test: it waits for the 2D job of REQ-PHYS-007.
 
 ## Notes
 
@@ -45,6 +45,8 @@ Alternatives:
 - Log at `error` level instead of `warn`.
 - Fall back to a box around the points. This hides the fault less than the ball does, and still hides it.
 
-Criterion 4 was not checked against rapier: whether `SharedShape::trimesh` returns an error or panics for an index out of range is not known. The criterion states what is wanted in either case.
+Criterion 4: the library does not check that an index names a vertex, so the engine checks every index before it builds the mesh.
+
+**As built (issue #306).** A `Collider` that changes to a shape that cannot be built loses the collider it had, with the same warning. The warning is written once for each change of the component. The 2D code for `ConvexPolygon` is written in the same way and compiles, but no test runs it, so the status is `Implemented` and not `Verified`.
 
 Criterion 8 is a case of REQ-PHYS-004.
