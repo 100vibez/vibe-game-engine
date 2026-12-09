@@ -109,7 +109,7 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 ## Known limitations
 
 - **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text. A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
-- **No physics components.** `RigidBody` and `Collider` cannot be added, because a game does not read them from a scene.
+- **No physics components.** A game reads `RigidBody` and `Collider` from a scene, but the Inspector does not offer them yet.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](transform-tools.md#several-entities).
 - **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
 - **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.

@@ -136,12 +136,15 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 9. SSR
 10. Transparent objects, from back to front
 11. TAA
-12. Automatic exposure: the brightness of the picture is measured
-13. Bloom
-14. Tone mapping
-15. FXAA
+12. Scaling to the size of the window, if `output.scale` is not 1
+13. Automatic exposure: the brightness of the picture is measured
+14. Bloom
+15. Tone mapping
+16. FXAA
 
-Passes 7 to 13 work on an HDR image in `Rgba16Float`. Tone mapping converts it for the display.
+Passes 7 to 11 draw at the render size, which is the size of the window times `output.scale`. Passes 13 to 16 work at the size of the window. When `scale` is 1, both sizes are the same and pass 12 is left out.
+
+Passes 7 to 14 work on an HDR image in `Rgba16Float`. TAA keeps its history in `Rgba32Float`. Tone mapping converts the image for the display.
 
 ## Further reading
 
