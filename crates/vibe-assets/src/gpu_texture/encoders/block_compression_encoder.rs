@@ -2,16 +2,19 @@
 //!
 //! The engine uses the same library on the GPU, where it is faster. This version is for
 //! tools without a GPU and for small textures, and the functions here are shared.
+//!
+//! BC4 and BC5 blocks come from the encoder of the engine (`bc4`), which is closer to the
+//! original than the one of the library (issue #181).
 
 use block_compression::encode::compress_rgba8;
 use block_compression::{decode::decompress_blocks_as_rgba8, BC7Settings, CompressionVariant};
 use rayon::prelude::*;
 
-use super::{whole_blocks, EncodeError, TextureEncoder};
+use super::{bc4, whole_blocks, EncodeError, TextureEncoder};
 use crate::gpu_texture::{Level, MipChain, TextureContent};
 
 /// Identifies the library and how it is used, on the processor and on the GPU.
-pub const ID: &str = "block_compression 0.11.0, twice below 42 dB";
+pub const ID: &str = "block_compression 0.11.0, twice below 42 dB, BC4 and BC5 fitted";
 
 /// Colours that are closer to the original than this are not compressed again, in dB.
 /// It is the level of formats with high quality, see `study-texture-compression.md`.
@@ -76,14 +79,20 @@ pub fn blocks_of_level(
     let block_rows = blocks.par_chunks_mut(row * ROWS);
     block_rows.zip(pixel_rows).for_each(|(blocks, pixels)| {
         let height = (blocks.len() / row * 4) as u32;
-        compress_rgba8(
-            variant,
-            pixels,
-            blocks,
-            level.width,
-            height,
-            level.width * 4,
-        );
+        match variant {
+            CompressionVariant::BC4 | CompressionVariant::BC5 => {
+                let channels = content.channels();
+                blocks.copy_from_slice(&bc4::encode_level(pixels, level.width, height, channels));
+            }
+            _ => compress_rgba8(
+                variant,
+                pixels,
+                blocks,
+                level.width,
+                height,
+                level.width * 4,
+            ),
+        }
     });
     blocks
 }
