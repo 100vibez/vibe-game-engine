@@ -18,8 +18,7 @@ Not in scope today: networking, skeletal animation and a scripting language. Ind
 | Physics | `rapier3d` | 0.31 |
 | Models | `gltf` | 1.4 |
 | Images | `image` | 0.25 |
-| UI layout | `taffy` | 0.9 |
-| UI text | `glyphon` | 0.12 |
+| Text layout | `cosmic-text` | 0.19 |
 | Editor interface | `egui`, `egui_tiles` | 0.38, 0.19 |
 | Serialization | `serde`, `serde_json` | 1.0 |
 
@@ -31,14 +30,14 @@ Only the crate `bevy_ecs` is used. The app loop, the renderer and everything els
 |---|---|---|
 | `vibe-core` | App loop, plugins, phases of the frame, time, transforms, hierarchy, window | |
 | `vibe-input` | Keyboard, mouse and touch state, written by `InputPlugin` from the reports of the window | `vibe-core` |
-| `vibe-renderer` | Renderer, lights, materials, meshes | `vibe-core` |
+| `vibe-renderer` | Renderer, lights, materials, meshes, drawing of text | `vibe-core`, `vibe-text` |
 | `vibe-physics` | Rapier integration | `vibe-core` |
 | `vibe-scene` | Scene documents, the entity builder, spawning | `vibe-core`, `vibe-renderer` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, asset packs | `vibe-core` |
 | `vibe-audio` | Placeholder; no audio is implemented | |
-| `vibe-ui` | Former UI toolkit of the editor. Only its text drawing is used, by the debug overlay; it is to be removed (issue #77) | |
+| `vibe-text` | Fonts and text layout, without the GPU | |
 | `vibe-engine` | The crate games depend on: `Game`, the prelude, the link between ECS and renderer | all of the above |
-| `vibe-editor` | Scene editor (binary), built on egui | `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-assets` |
+| `vibe-editor` | Scene editor (binary), built on egui | `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-assets`, `vibe-text` |
 
 Two tools are part of the workspace too: `tools/benchmark` (`vibe-benchmark`) measures the time of frames, and `tools/reference` (`vibe-reference`) compares pictures with a path tracer. Both depend on `vibe-engine`.
 

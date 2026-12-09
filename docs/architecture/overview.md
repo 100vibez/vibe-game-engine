@@ -10,14 +10,14 @@ This page describes what the code does today.
 |---|---|---|
 | `vibe-core` | `App`, `Plugin`, the phases of the frame, `Time`, the window and the frame loop, `Transform` and the entity hierarchy | None |
 | `vibe-input` | `Keyboard`, `Mouse`, `Touches`, `InputActions`, and `InputPlugin`, which writes them | `vibe-core` |
-| `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes | `vibe-core` |
+| `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes, drawing of text | `vibe-core`, `vibe-text` |
 | `vibe-physics` | Rigid body and collider components on top of Rapier | `vibe-core` |
 | `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | `vibe-core` |
 | `vibe-audio` | An empty `AudioEngine` type | None |
-| `vibe-ui` | The former UI toolkit of the editor; only its text drawing is used, by the debug overlay. To be removed (issue #77) | None |
+| `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
 | `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `HeadlessRenderer` and the prelude | All of the above |
-| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene` |
+| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
 
 `vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
 
