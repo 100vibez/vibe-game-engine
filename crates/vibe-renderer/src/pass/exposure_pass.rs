@@ -133,7 +133,7 @@ impl Node for ExposurePass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        let hdr = resources.hdr_view.as_ref();
+        let hdr = resources.targets.hdr.as_ref();
         let hdr = hdr.ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
         let (width, height) = (hdr.texture().width(), hdr.texture().height());
         // The rest of the way to the right exposure shrinks by the same part in each second.
@@ -186,9 +186,5 @@ impl Node for ExposurePass {
         }
         resources.add_buffer_output(resources::EXPOSURE, Arc::clone(&self.exposure));
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
     }
 }

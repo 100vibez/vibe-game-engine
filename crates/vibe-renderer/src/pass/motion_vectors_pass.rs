@@ -16,8 +16,6 @@
 //! manager.add_pass(motion_pass);
 //! ```
 
-use std::sync::Arc;
-
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device, Extent3d, Queue,
@@ -31,7 +29,7 @@ use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Motion vectors texture format.
@@ -89,7 +87,7 @@ impl Default for MotionVectorsUniform {
 ///
 /// # Outputs
 ///
-/// - `resources::MOTION_VECTORS`: Motion vectors texture (Rg16Float)
+/// - The motion vectors of the frame (`TargetViews::motion_vectors`, Rg16Float)
 pub struct MotionVectorsPass {
     /// Whether the pass is enabled.
     enabled: bool,
@@ -497,7 +495,9 @@ impl Node for MotionVectorsPass {
 
         // Get depth texture from resources
         let depth_view = resources
-            .get_texture(resources::DEPTH)
+            .targets
+            .depth
+            .clone()
             .ok_or_else(|| NodeError::MissingResource("depth texture".into()))?;
 
         let pipeline = self
@@ -505,7 +505,7 @@ impl Node for MotionVectorsPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("motion vectors pipeline".into()))?;
 
-        let output_arc = resources.get_texture(resources::MOTION_VECTORS);
+        let output_arc = resources.targets.motion_vectors.clone();
         let output_view = output_arc
             .as_deref()
             .or(self.motion_view.as_ref())
@@ -537,20 +537,7 @@ impl Node for MotionVectorsPass {
         self.object_motion
             .draw(ctx, resources, &depth_view, output_view)?;
 
-        // Export motion vectors texture when using the internal fallback.
-        if output_arc.is_none() {
-            if let Some(motion_view) = &self.motion_view {
-                resources
-                    .add_texture_output(resources::MOTION_VECTORS, Arc::new(motion_view.clone()));
-            }
-        }
-
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        // Motion vectors need depth from GBuffer
-        vec![resources::DEPTH]
     }
 
     fn is_enabled(&self) -> bool {

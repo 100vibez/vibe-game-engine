@@ -4,15 +4,15 @@
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use super::PipelineResources;
+use super::FrameTargets;
 use crate::graph::{RenderPassCallback, RenderPassExecutionContext, TextureHandle};
 use crate::kept_passes::Slot;
-use crate::pass::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::pass::{Node, NodeContext, NodeError, PassResources, TargetViews};
 
 pub(super) fn node_callback<N, F>(
     pass_name: Cow<'static, str>,
     frame_resources: Arc<Mutex<PassResources>>,
-    handles: PipelineResources,
+    handles: FrameTargets,
     node: Slot<N>,
     init: F,
 ) -> RenderPassCallback
@@ -63,54 +63,38 @@ fn view_of(
         .map(|resource| Arc::clone(&resource.view))
 }
 
-/// Gives the pass the views of the textures of this frame, under the names the passes use.
+/// Gives the pass the views of the textures of this frame.
 fn update_pass_resources(
     pass_resources: &mut PassResources,
     ctx: &RenderPassExecutionContext<'_>,
-    handles: &PipelineResources,
+    handles: &FrameTargets,
     pass_name: &str,
 ) {
-    let ldr_view = handles.ldr_output.and_then(|handle| view_of(ctx, handle));
-    if let Some(view) = ldr_view.as_ref() {
-        pass_resources.add_texture(resources::LDR_OUTPUT, Arc::clone(view));
-    }
-
-    if let Some(output) = view_of(ctx, handles.output) {
-        // The tone mapping draws into the picture that anti-aliasing reads, if there is one.
-        let surface = match ldr_view {
-            Some(ldr) if pass_name == "tonemap" => ldr,
-            _ => output,
-        };
-        pass_resources.set_surface_view(surface);
-    } else {
-        log::warn!("Render graph pass '{}' missing output view", pass_name);
-    }
-
-    if let Some(view) = view_of(ctx, handles.hdr) {
-        pass_resources.set_hdr_view(Arc::clone(&view));
-        pass_resources.add_texture(resources::HDR_COLOR, view);
-    } else {
-        log::warn!("Render graph pass '{}' missing HDR view", pass_name);
-    }
-
-    if let Some(view) = view_of(ctx, handles.depth) {
-        pass_resources.set_depth_view(Arc::clone(&view));
-        pass_resources.add_texture(resources::DEPTH, view);
-    } else {
-        log::warn!("Render graph pass '{}' missing depth view", pass_name);
-    }
-
-    let optional = [
-        (resources::HIZ_PYRAMID, handles.hiz_pyramid),
-        (resources::MOTION_VECTORS, handles.motion_vectors),
-        (resources::NORMALS, handles.normals),
-        (resources::ROUGHNESS, handles.roughness),
-    ];
-    for (name, handle) in optional {
-        if let Some(view) = handle.and_then(|handle| view_of(ctx, handle)) {
-            pass_resources.add_texture(name, view);
+    let view = |handle: Option<TextureHandle>| handle.and_then(|handle| view_of(ctx, handle));
+    let required = |handle: TextureHandle, what: &str| {
+        let view = view_of(ctx, handle);
+        if view.is_none() {
+            log::warn!("Render graph pass '{pass_name}' missing {what} view");
         }
-    }
+        view
+    };
+    let ldr_output = view(handles.ldr_output);
+    let output = required(handles.output, "output");
+    // The tone mapping draws into the picture that anti-aliasing reads, if there is one.
+    let surface = match &ldr_output {
+        Some(ldr) if output.is_some() && pass_name == "tonemap" => Some(Arc::clone(ldr)),
+        _ => output,
+    };
+    pass_resources.targets = TargetViews {
+        surface,
+        hdr: required(handles.hdr, "HDR"),
+        depth: required(handles.depth, "depth"),
+        hiz_pyramid: view(handles.hiz_pyramid),
+        motion_vectors: view(handles.motion_vectors),
+        ldr_output,
+        normals: view(handles.normals),
+        roughness: view(handles.roughness),
+    };
 }
 
 fn validate_pass_inputs(
@@ -150,6 +134,7 @@ fn validation_enabled() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pass::resources;
 
     #[test]
     fn validate_pass_inputs_reports_missing() {
@@ -169,7 +154,7 @@ mod tests {
             }
 
             fn inputs(&self) -> Vec<&'static str> {
-                vec![resources::DEPTH, resources::CAMERA]
+                vec![resources::CAMERA, resources::LIGHTING]
             }
         }
 

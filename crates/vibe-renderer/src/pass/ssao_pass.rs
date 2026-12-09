@@ -174,13 +174,14 @@ impl Node for SsaoPass {
 
         // Get depth view from resources
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("depth".into()))?;
 
         // Get normal view from resources (optional - SSAO requires G-buffer normals)
         // Skip SSAO if normals aren't available (scene doesn't have G-buffer)
-        let normal_arc = match resources.get_texture("normals") {
+        let normal_arc = match resources.targets.normals.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping SSAO pass: normals texture not available");
@@ -213,10 +214,6 @@ impl Node for SsaoPass {
         self.settings.enabled = self.enabled;
     }
 
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::DEPTH]
-    }
-
     fn is_enabled(&self) -> bool {
         self.enabled
     }
@@ -238,20 +235,6 @@ impl std::fmt::Debug for SsaoPass {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_ssao_pass_inputs_outputs() {
-        // Verify declared inputs and outputs match expected resources
-        // Actual creation requires GPU device
-
-        // Inputs should include depth
-        let expected_inputs = [resources::DEPTH];
-        assert_eq!(expected_inputs.len(), 1);
-
-        // Outputs should include AO texture
-        let expected_outputs = [resources::AO_TEXTURE];
-        assert_eq!(expected_outputs.len(), 1);
-    }
 
     #[test]
     fn test_ssao_settings_quality_presets() {

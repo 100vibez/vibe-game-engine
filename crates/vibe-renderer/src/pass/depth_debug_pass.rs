@@ -9,7 +9,7 @@ use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass};
 
 /// Embedded depth debug shader source.
@@ -131,14 +131,16 @@ impl Node for DepthDebugPass {
         }
 
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("depth".into()))?;
 
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
 
         let bind_group = self.pipeline.create_bind_group(ctx.device, depth_view);
 
@@ -168,10 +170,6 @@ impl Node for DepthDebugPass {
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::DEPTH]
     }
 
     fn is_enabled(&self) -> bool {

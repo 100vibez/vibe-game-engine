@@ -80,12 +80,12 @@ const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
 ///
 /// # Inputs
 ///
-/// - `resources::HDR_COLOR`: HDR target to blend into
-/// - `resources::DEPTH`: Depth buffer for depth testing (read-only)
+/// - The light of the frame (`TargetViews::hdr`), to blend into
+/// - The depth of the frame, for depth testing (read-only)
 ///
 /// # Outputs
 ///
-/// - `resources::HDR_COLOR`: Updated with blended transparent geometry
+/// - The light of the frame, with the transparent geometry blended in
 pub struct TransparentPass {
     /// Whether the transparent pass is enabled.
     enabled: bool,
@@ -470,12 +470,14 @@ impl Node for TransparentPass {
 
         // Get required resources
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
@@ -506,7 +508,7 @@ impl Node for TransparentPass {
         let csm_uniform_buffer = csm_uniform_buffer
             .as_deref()
             .unwrap_or(&self.default_csm_buffer);
-        let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
+        let hiz_view = resources.targets.hiz_pyramid.clone();
         let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
         let shadow_bind_group = create_shadow_bind_group(
             ctx.device,
@@ -587,15 +589,6 @@ impl Node for TransparentPass {
         table.draw(&mut pass, list, 2, material, |_| &self.pipeline);
 
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        // Reads HDR color (to blend into) and depth (for testing)
-        vec![
-            resources::HDR_COLOR,
-            resources::DEPTH,
-            resources::HIZ_PYRAMID,
-        ]
     }
 
     fn is_enabled(&self) -> bool {
@@ -761,21 +754,6 @@ fn create_default_ibl_bind_group(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_transparent_pass_inputs() {
-        let expected_inputs = [resources::HDR_COLOR, resources::DEPTH];
-        assert_eq!(expected_inputs.len(), 2);
-        assert!(expected_inputs.contains(&resources::HDR_COLOR));
-        assert!(expected_inputs.contains(&resources::DEPTH));
-    }
-
-    #[test]
-    fn test_transparent_pass_outputs() {
-        let expected_outputs = [resources::HDR_COLOR];
-        assert_eq!(expected_outputs.len(), 1);
-        assert!(expected_outputs.contains(&resources::HDR_COLOR));
-    }
 
     #[test]
     fn test_sort_back_to_front() {

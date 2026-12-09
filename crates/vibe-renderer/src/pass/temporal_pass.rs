@@ -9,7 +9,7 @@ use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use crate::work::CountedDevice;
 
@@ -170,12 +170,18 @@ impl Node for TemporalPass {
             return Ok(());
         }
         let missing = |name: &str| NodeError::MissingResource(name.into());
-        let hdr = resources.hdr_view.as_ref().ok_or_else(|| missing("hdr"))?;
-        let depth = resources.depth_view.as_ref();
+        let hdr = resources
+            .targets
+            .hdr
+            .as_ref()
+            .ok_or_else(|| missing("hdr"))?;
+        let depth = resources.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth"))?;
         let motion = resources
-            .get_texture(resources::MOTION_VECTORS)
-            .ok_or_else(|| missing(resources::MOTION_VECTORS))?;
+            .targets
+            .motion_vectors
+            .clone()
+            .ok_or_else(|| missing("motion_vectors"))?;
         let (width, height) = (hdr.texture().width(), hdr.texture().height());
         let known = &history.pictures[0];
         if (known.width(), known.height()) != (width, height) {
@@ -248,9 +254,5 @@ impl Node for TemporalPass {
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.enabled = settings.anti_aliasing == AntiAliasingMode::TAA;
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR, resources::MOTION_VECTORS]
     }
 }

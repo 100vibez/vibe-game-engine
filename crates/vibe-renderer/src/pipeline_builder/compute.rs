@@ -7,7 +7,7 @@ use super::frame::Frame;
 use crate::depth_prepass::HizPyramidPipeline;
 use crate::graph::{ComputePassBuilder, ComputePassExecutionContext, TextureHandle};
 use crate::kept_passes::Slot;
-use crate::pass::{resources, MotionVectorsPass, Node, NodeContext, PassResources};
+use crate::pass::{MotionVectorsPass, Node, NodeContext, PassResources};
 
 /// How far each pixel moved since the frame before. Temporal anti-aliasing reads it.
 pub(super) fn motion_vectors(frame: &mut Frame<'_>) {
@@ -23,18 +23,18 @@ pub(super) fn motion_vectors(frame: &mut Frame<'_>) {
         .write(motion)
         .build();
     frame.graph.add_compute_pass(pass, move |ctx| {
-        let resources = shared.lock().expect("graph frame resources lock poisoned");
+        let mut resources = shared.lock().expect("graph frame resources lock poisoned");
         let mut guard = node.lock().expect("motion vectors node lock poisoned");
         let node = guard
             .get_or_insert_with(|| MotionVectorsPass::new(ctx.device, ctx.queue, width, height));
-        run_motion_vectors(ctx, node, &resources, depth, motion);
+        run_motion_vectors(ctx, node, &mut resources, depth, motion);
     });
 }
 
 fn run_motion_vectors(
     ctx: &mut ComputePassExecutionContext<'_>,
     node: &MotionVectorsPass,
-    resources: &PassResources,
+    resources: &mut PassResources,
     depth: TextureHandle,
     motion: TextureHandle,
 ) {
@@ -42,11 +42,10 @@ fn run_motion_vectors(
         log::warn!("Motion vectors pass missing depth texture");
         return;
     };
-    resources.add_texture_output(resources::DEPTH, Arc::clone(&depth_resource.view));
-
-    if let Some(motion_resource) = ctx.get_texture_resource(motion) {
-        resources.add_texture_output(resources::MOTION_VECTORS, Arc::clone(&motion_resource.view));
-    }
+    resources.targets.depth = Some(Arc::clone(&depth_resource.view));
+    resources.targets.motion_vectors = ctx
+        .get_texture_resource(motion)
+        .map(|resource| Arc::clone(&resource.view));
 
     let mut node_ctx = NodeContext {
         device: ctx.device,

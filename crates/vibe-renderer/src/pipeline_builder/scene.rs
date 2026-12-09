@@ -69,16 +69,16 @@ pub(super) fn depth(frame: &mut Frame<'_>) {
         pass = pass.read_buffer(order);
     }
 
-    let (width, height, hiz) = (plan.width, plan.height, plan.hiz_enabled);
+    let (width, height) = (plan.width, plan.height);
     let format = plan.depth_format;
     if plan.needs_gbuffer {
         let deferred = plan.deferred;
         frame.add(pass, move |ctx| {
-            GBufferPass::new(ctx.device, ctx.queue, width, height, hiz, format, deferred)
+            GBufferPass::new(ctx.device, ctx.queue, width, height, format, deferred)
         });
     } else {
         frame.add(pass, move |ctx| {
-            DepthPrepass::new(ctx.device, width, height, hiz, format)
+            DepthPrepass::new(ctx.device, width, height, format)
         });
     }
 }

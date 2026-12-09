@@ -290,7 +290,8 @@ impl Node for TonemapPass {
 
         // Get the HDR color view
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
@@ -310,7 +311,8 @@ impl Node for TonemapPass {
 
         // Output directly to the surface view
         let output_view = resources
-            .surface_view
+            .targets
+            .surface
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
@@ -347,7 +349,7 @@ impl Node for TonemapPass {
     }
 
     fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR, resources::BLOOM_TEXTURE]
+        vec![resources::BLOOM_TEXTURE]
     }
 
     fn is_enabled(&self) -> bool {
@@ -377,11 +379,6 @@ mod tests {
     #[test]
     fn test_resource_constants() {
         // Verify resource constants have expected values
-        assert_eq!(
-            resources::HDR_COLOR,
-            "hdr_color",
-            "HDR color resource should be named correctly"
-        );
         assert_eq!(
             resources::BLOOM_TEXTURE,
             "bloom_texture",
