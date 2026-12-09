@@ -6,7 +6,7 @@
 | Area | Physics |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #50; `crates/vibe-physics/src/systems.rs` (`sync_new_colliders`) |
+| Source | Issue #50; `crates/vibe-physics/src/systems.rs`, now `sync.rs` (`sync_new_colliders`) |
 | Crates | `vibe-physics` |
 
 ## Requirement

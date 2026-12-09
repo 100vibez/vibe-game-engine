@@ -30,6 +30,6 @@ Integration test stepping an app with a falling body onto a static collider and 
 
 ## Notes
 
-**As built (issue #302).** Both plugins add the same seven systems to the phase `FixedStep`, as one chain: `sync_removed_bodies`, `sync_new_bodies`, `sync_new_colliders`, `apply_forces`, `physics_step`, `sync_transforms_to_ecs`, `sync_velocities_from_rapier`. They are added once in an app, whichever plugins are added. Every collider asks the library for collision events, and `physics_step` sends `CollisionStarted` and `CollisionStopped` after each step. The tests are `req_phys_001_*` in `crates/vibe-physics/tests/plugin.rs`; criterion 4 is the first test of `crates/vibe-physics/tests/events.rs`.
+**As built (issue #302).** Both plugins add the same systems to the phase `FixedStep`, as one chain (`add_physics` in `crates/vibe-physics/src/plugin.rs`). Since pull requests #313 and #317 there are eleven: `sync_removed_bodies`, `sync_new_bodies`, `sync_new_colliders`, `sync_body_modifiers`, `sync_collision_groups`, `sync_changed_transforms`, `sync_changed_velocities`, `apply_forces`, `physics_step`, `sync_transforms_to_ecs`, `sync_velocities_from_rapier`. They are added once in an app, whichever plugins are added. Every collider asks the library for collision events, and `physics_step` sends `CollisionStarted` and `CollisionStopped` after each step. The tests are `req_phys_001_*` in `crates/vibe-physics/tests/plugin.rs`; criterion 4 is the first test of `crates/vibe-physics/tests/events.rs`.
 
 The rationale above describes the code before this change.

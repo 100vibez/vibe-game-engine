@@ -15,13 +15,13 @@ A key or button that is pressed and released between two frames SHALL report bot
 
 ## Rationale
 
-The release handler clears `just_pressed` (`crates/vibe-input/src/keyboard.rs:153`, `crates/vibe-input/src/mouse.rs:131`), so a quick tap that completes within one frame is never seen as a press.
+The release handler clears `just_pressed` (`crates/vibe-input/src/keyboard.rs:78`, `crates/vibe-input/src/mouse.rs:109`), so a quick tap that completes within one frame is never seen as a press.
 
 ## Acceptance criteria
 
 1. Press then release of a key before the frame is read gives `just_pressed == true`, `just_released == true` and `pressed == false`.
 2. The same holds for mouse buttons.
-3. Both flags are cleared at the end of the frame.
+3. Both flags are cleared before the input of the next frame is written.
 
 ## Verification
 

@@ -30,4 +30,4 @@ The old interface has these buttons on its main toolbar, with a text that shows 
 
 ## Notes
 
-Play still runs no game systems, physics or scripts: it takes a snapshot of the scene, its selection and the camera, and Stop puts them back. In play mode the viewport changes no entity: it draws no gizmo (REQ-EDITOR-025) and refuses a dropped model (REQ-EDITOR-030). A click still selects, and the camera still moves; Stop puts back the selection and the camera from before Play. The other panes and the menus are not restricted by this requirement. The keys Space and P belong to issue #73.
+Play still runs no game systems, physics or scripts: it takes a snapshot of the scene, its selection and the camera, and Stop puts them back. In play mode the viewport changes no entity: it draws no gizmo (REQ-EDITOR-025) and refuses a dropped model (REQ-EDITOR-030). A click still selects, and the camera still moves; Stop puts back the selection and the camera from before Play. The other panes and the menus are not restricted by this requirement. The keys are F5, F6 and Shift+F5 (REQ-EDITOR-050).

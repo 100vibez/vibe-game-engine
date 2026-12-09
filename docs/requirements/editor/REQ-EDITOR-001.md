@@ -31,4 +31,4 @@ Integration tests in `crates/vibe-editor/tests/session/main.rs`, each named `req
 
 ## Notes
 
-The state is the type `EditorSession`. Which scenes would lose changes, saving a scene that is not active, and creating a project or opening one in place of the open scenes are session operations since issue #74 (REQ-EDITOR-031 to REQ-EDITOR-034); the question itself is asked by the shell. The preferences still hold a dock layout type that `vibe-ui` defines; it goes away with the old interface (issue #77).
+The state is the type `EditorSession`. Which scenes would lose changes, saving a scene that is not active, and creating a project or opening one in place of the open scenes are session operations since issue #74 (REQ-EDITOR-031 to REQ-EDITOR-034); the question itself is asked by the shell.

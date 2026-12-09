@@ -34,7 +34,7 @@ The steps of ADR-0010 move every pass of the renderer. The picture tests measure
 | 5 | `vibe-benchmark`, run by hand on an Apple M5 and reported in the pull request |
 | 6 | Review |
 
-The comparison was not yet tried on a change of the engine that alters a picture: its failure is covered by the unit tests only. Criterion 5 has no command: the runs are started by hand.
+The comparison was first tried on a change of the engine that alters a picture in pull request #315: `scripts/same_pictures.sh` found 26 of 27 pictures equal in every byte and reported the one that differed, `scale-half`, the only picture at a render size smaller than the display, which that change was meant to alter. Criterion 5 has no command: the runs are started by hand.
 
 ## Notes
 

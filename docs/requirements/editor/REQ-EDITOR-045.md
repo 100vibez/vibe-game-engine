@@ -32,4 +32,4 @@ Tests in `crates/vibe-editor/tests/play_mode.rs`, named `req_editor_045_*`.
 
 ## Notes
 
-Play runs no game systems yet, so nothing but the user could change the scene during play. Gizmo drags, dropped models and changes of the active scene are refused by REQ-EDITOR-025, REQ-EDITOR-030 and REQ-EDITOR-044. The Hierarchy is not shown disabled, because selecting is allowed; its rename, drag and context menu give the warning. Both interfaces use these operations, so the old one is covered too.
+Play runs no game systems yet, so nothing but the user could change the scene during play. Gizmo drags, dropped models and changes of the active scene are refused by REQ-EDITOR-025, REQ-EDITOR-030 and REQ-EDITOR-044. The Hierarchy is not shown disabled, because selecting is allowed; its rename, drag and context menu give the warning.

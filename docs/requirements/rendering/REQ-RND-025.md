@@ -60,7 +60,7 @@ Measured on an Apple M5 with both encoders of the engine. Tests of pictures are 
 | 11 | `a_changed_image_or_encoder_is_compressed_again`, `an_image_is_compressed_once` | |
 | 12 | `a_size_that_has_no_whole_blocks_is_drawn_as_it_is`, `sizes_that_are_not_whole_blocks_stay_uncompressed`. A GPU without the BC formats was not available | |
 
-The status becomes `Verified` when criterion 2 is measured, and criteria 8 and 9 on a machine that does nothing else.
+Criterion 2 is measured (issue #170). On the same RTX 2080 Super, criterion 6 is missed by a little with `block_compression`, which the engine uses by default: the picture from the camera that was not used for tuning gives a mean difference of 1.01% and FLIP 0.0201, while `texture-compressor` gives 0.97% and 0.0199 (issue #181). The status becomes `Verified` when criterion 6 is met on that card, and criteria 8 and 9 on a machine that does nothing else.
 
 ## Notes
 

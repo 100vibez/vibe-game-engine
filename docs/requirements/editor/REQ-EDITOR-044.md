@@ -30,4 +30,4 @@ Tests in `crates/vibe-editor/tests/play_mode.rs`, named `req_editor_044_*`, and 
 
 ## Notes
 
-Every way to change the scene in the interface goes through these operations: the File menu, the scene tabs, a double click on a scene in the Assets pane, a scene dropped on the viewport, and the project dialogs. The menu items and the tabs are also shown disabled (REQ-EDITOR-036); the Assets pane and the viewport are not, so there the warning in the Console is the only answer. Both interfaces use these operations, so the old one is covered too.
+Every way to change the scene in the interface goes through these operations: the File menu, the scene tabs, a double click on a scene in the Assets pane, a scene dropped on the viewport, and the project dialogs. The menu items and the tabs are also shown disabled (REQ-EDITOR-036); the Assets pane and the viewport are not, so there the warning in the Console is the only answer.

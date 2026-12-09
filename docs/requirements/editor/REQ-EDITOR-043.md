@@ -19,7 +19,7 @@ These are the keys of the old interface, documented in `docs/editor/keyboard-sho
 
 ## Acceptance criteria
 
-1. With the pointer over the viewport, Q, W, E and R choose the Select, Move, Rotate and Scale tool; the toolbar shows the tool chosen (REQ-EDITOR-024).
+1. With the pointer over the viewport, Q, W, E and R choose the Select, Move, Rotate and Scale tool; the toolbar shows the tool chosen (REQ-EDITOR-025).
 2. With the pointer over another pane the keys do nothing.
 3. F does what the Focus button does (REQ-EDITOR-028). Home resets the camera to its position and target at start.
 4. The keys do nothing while a text field has the keyboard or a dialog is open.

@@ -35,7 +35,7 @@ Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned
 
 `InitialSceneError` goes away with this, or stays as a view of the state of the first request; the pull request says which.
 
-The step between two frames is a phase of the frame, which ADR-0012 asks to be designed (work 1 of its order). Until then it is a system of the engine that runs before the systems of the game.
+The phases of a frame are fixed (REQ-CORE-010), and none of them is a step between two frames. The step is therefore a system of the engine in the phase `Input`, after `StartOfFrame`: it runs before `FixedStep` and `Update`, where the systems of the game are.
 
 A load is read and spawned whole in one frame. Loading without stopping the frame is step 3 of ADR-0011, and the states of criterion 5 leave room for it.
 

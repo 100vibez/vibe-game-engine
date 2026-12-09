@@ -15,7 +15,7 @@ The per-frame mouse delta SHALL be the sum of all movement received during the f
 
 ## Rationale
 
-`process_motion` overwrites the delta with each event (`crates/vibe-input/src/mouse.rs:117`), so only the last event of a frame counts. The first event computes a delta from (0, 0).
+`process_motion` overwrites the delta with each event (`crates/vibe-input/src/mouse.rs:93`), so only the last event of a frame counts. The first event computes a delta from (0, 0).
 
 ## Acceptance criteria
 

@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, named `
 
 ## Notes
 
-The shortcuts, Open Recent and Save Project are issue #73. Until the scene tabs of issue #73, the editor shows only the active scene: a scene that New Scene or Open Scene... moved away from stays open, is shown again by opening its file, and is asked about by REQ-EDITOR-034.
+The shortcuts are REQ-EDITOR-041, and Open Recent Scene and Save Project are REQ-EDITOR-040. The open scenes are shown as tabs (REQ-EDITOR-036): a scene that New Scene or Open Scene... moved away from stays open in its tab, and is asked about by REQ-EDITOR-034.

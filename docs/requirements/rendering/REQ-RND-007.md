@@ -32,3 +32,4 @@ Before this was implemented, the depth, depth pyramid, shadow cascade and shadow
 | 2 | `cascade_view_shows_the_nearest_cascade_at_the_bottom` |
 | 3 | `shadow_map_view_shows_the_casters` |
 | 4 | `overdraw_view_counts_hidden_surfaces` |
+| 1, at a render size smaller than the display | `debug_views_are_shown_when_the_render_size_is_smaller`: the depth view at half the render size matches the one at full size (pull request #315) |

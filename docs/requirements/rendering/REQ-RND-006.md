@@ -29,7 +29,7 @@ Before this was implemented, the shadow map of each cascade was fitted to the vi
 | Criterion | Test |
 |---|---|
 | 1, 2 | `shadow_texels_stay_fixed_in_the_world` in `crates/vibe-renderer/src/csm/cascade.rs` |
-| 3 | Inspection: `ShadowPass::run` passes `camera_projection_unjittered` to `update_cascades` |
+| 3 | Inspection: `ShadowPass::run` (`crates/vibe-renderer/src/pass/shadow_pass.rs`) places each cascade from the position of the camera and the reach of the cascade, and is given no projection, so the jitter cannot reach it |
 | 4 | The `shadows` tests in `crates/vibe-engine/tests/render_features/shadows.rs` |
 
 ## Notes
