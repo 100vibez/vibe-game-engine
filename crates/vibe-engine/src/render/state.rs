@@ -29,6 +29,9 @@ use super::TextureSettings;
 
 mod scene_objects;
 mod sky;
+mod targets;
+
+use self::targets::{scaled_dimensions, Targets};
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -77,6 +80,8 @@ pub struct RenderState {
 
     /// HDR render target for post-processing.
     pub hdr_target: HdrRenderTarget,
+    /// Light at the size of the display, if the render size is another.
+    display_hdr: Option<HdrRenderTarget>,
 
     /// Meshes of primitives and imported models.
     mesh_cache: MeshCache,
@@ -168,19 +173,7 @@ impl RenderState {
             err
         })?;
 
-        let (target_width, target_height) =
-            scaled_dimensions(width, height, pipeline_config.output.scale);
-
-        // Create depth texture
-        let (depth_texture, depth_view) = create_depth_texture(
-            &context.device,
-            target_width,
-            target_height,
-            pipeline_config.output.depth_format,
-        );
-
-        // Create HDR render target
-        let hdr_target = HdrRenderTarget::new(&context.device, target_width, target_height);
+        let targets = Targets::new(&context.device, &pipeline_config, width, height);
 
         // Create default textures
         let objects = Arc::new(RwLock::new(ObjectTable::new(&context.device)));
@@ -207,9 +200,10 @@ impl RenderState {
         Ok(Self {
             context,
             sky,
-            depth_texture,
-            depth_view,
-            hdr_target,
+            depth_texture: targets.depth_texture,
+            depth_view: targets.depth_view,
+            hdr_target: targets.hdr,
+            display_hdr: targets.display_hdr,
             mesh_cache: MeshCache::default(),
             model_cache: HashMap::new(),
             objects,
@@ -237,21 +231,12 @@ impl RenderState {
             return;
         }
 
-        let (target_width, target_height) =
-            scaled_dimensions(width, height, self.pipeline_config.output.scale);
-
-        // Resize depth texture
-        let (depth_texture, depth_view) = create_depth_texture(
+        self.set_targets(Targets::new(
             &self.context.device,
-            target_width,
-            target_height,
-            self.pipeline_config.output.depth_format,
-        );
-        self.depth_texture = depth_texture;
-        self.depth_view = depth_view;
-
-        // Resize HDR target
-        self.hdr_target = HdrRenderTarget::new(&self.context.device, target_width, target_height);
+            &self.pipeline_config,
+            width,
+            height,
+        ));
 
         match build_graph_pipeline(
             &self.context.device,
@@ -319,26 +304,21 @@ impl RenderState {
         needs_rebuild
     }
 
+    fn set_targets(&mut self, targets: Targets) {
+        self.depth_texture = targets.depth_texture;
+        self.depth_view = targets.depth_view;
+        self.hdr_target = targets.hdr;
+        self.display_hdr = targets.display_hdr;
+    }
+
     /// Rebuilds the render graph from the current pipeline configuration.
     pub fn rebuild_pipeline(&mut self) {
         let settings = frame_settings(&self.pipeline_config);
         let (surface_width, surface_height) = self.dimensions();
-        let (width, height) = scaled_dimensions(
-            surface_width,
-            surface_height,
-            self.pipeline_config.output.scale,
-        );
         let surface_format = self.context.surface_format();
-
-        let (depth_texture, depth_view) = create_depth_texture(
-            &self.context.device,
-            width,
-            height,
-            self.pipeline_config.output.depth_format,
-        );
-        self.depth_texture = depth_texture;
-        self.depth_view = depth_view;
-        self.hdr_target = HdrRenderTarget::new(&self.context.device, width, height);
+        let device = &self.context.device;
+        let targets = Targets::new(device, &self.pipeline_config, surface_width, surface_height);
+        self.set_targets(targets);
         self.settings = settings;
 
         match build_graph_pipeline(
@@ -650,6 +630,10 @@ impl RenderState {
             self.graph_pipeline.resources.hdr,
             Arc::new(self.hdr_target.view.clone()),
         );
+        if let Some(display) = &self.display_hdr {
+            let handle = self.graph_pipeline.resources.display_hdr;
+            textures.insert(handle, Arc::new(display.view.clone()));
+        }
         textures.insert(
             self.graph_pipeline.resources.depth,
             Arc::new(self.depth_view.clone()),
@@ -793,44 +777,6 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.prev_view_proj = source.prev_view_proj;
     target.jitter_offset = source.jitter_offset;
     target.taa_frame_index = source.taa_frame_index;
-}
-
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)]
-fn scaled_dimensions(surface_width: u32, surface_height: u32, scale: f32) -> (u32, u32) {
-    let clamped = scale.max(0.0);
-    (
-        ((surface_width as f32) * clamped).round().max(1.0) as u32,
-        ((surface_height as f32) * clamped).round().max(1.0) as u32,
-    )
-}
-
-/// Creates a depth texture and view for the given dimensions.
-fn create_depth_texture(
-    device: &wgpu::Device,
-    width: u32,
-    height: u32,
-    format: wgpu::TextureFormat,
-) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Render Depth Texture"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    });
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    (texture, view)
 }
 
 /// What the passes draw with: the configuration, the debug view that the environment asks

@@ -4,7 +4,10 @@
 
 use super::frame::Frame;
 use crate::graph::RenderPassBuilder;
-use crate::pass::{DepthDebugPass, HizDebugPass, OverdrawDebugPass, ShadowDebugPass, HDR_FORMAT};
+use crate::pass::{
+    DepthDebugPass, HizDebugPass, OverdrawDebugPass, ScalePass, ScaleSource, ShadowDebugPass,
+    HDR_FORMAT,
+};
 
 const BLACK: Option<[f32; 4]> = Some([0.0, 0.0, 0.0, 1.0]);
 
@@ -47,5 +50,21 @@ pub(super) fn overdraw_debug(frame: &mut Frame<'_>) {
         .read(frame.handles.depth);
     frame.add(pass, move |ctx| {
         OverdrawDebugPass::new(ctx.device, HDR_FORMAT, depth_format)
+    });
+}
+
+/// The debug views are drawn at the render size, with its depth. While one is shown, it
+/// replaces the picture at the size of the display.
+pub(super) fn scale(frame: &mut Frame<'_>) {
+    if !frame.scales() {
+        return;
+    }
+    let pass = RenderPassBuilder::new("debug_scale")
+        .read(frame.handles.hdr)
+        .read_buffer(frame.order.last)
+        .add_color_attachment(frame.handles.display_hdr, None)
+        .write(frame.handles.display_hdr);
+    frame.add_into_display(pass, |ctx| {
+        ScalePass::new(ctx.device, ScaleSource::DebugView)
     });
 }
