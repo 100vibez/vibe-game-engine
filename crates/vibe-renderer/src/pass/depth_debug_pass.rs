@@ -10,6 +10,7 @@ use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedPass};
 
 /// Embedded depth debug shader source.
 pub const DEPTH_DEBUG_SHADER: &str = include_str!("../shaders/depth_debug.wgsl");
@@ -43,7 +44,7 @@ impl DepthDebugPipeline {
 
         let shader = shader::create_shader_module(device, DEPTH_DEBUG_SHADER, "Depth Debug Shader");
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Depth Debug Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -84,7 +85,7 @@ impl DepthDebugPipeline {
     }
 
     fn create_bind_group(&self, device: &Device, depth_view: &TextureView) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Depth Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -160,7 +161,7 @@ impl Node for DepthDebugPass {
 
         pass.set_pipeline(&self.pipeline.pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
 
         Ok(())
     }

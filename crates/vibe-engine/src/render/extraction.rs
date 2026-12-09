@@ -309,11 +309,12 @@ fn get_skybox(world: &mut World) -> Option<Skybox> {
 
 use bytemuck::Zeroable;
 use vibe_renderer::pass::LightBuffers;
+use vibe_renderer::work::CountedDevice;
 use vibe_renderer::{
     contact_shadows::ContactShadowUniform, CameraUniformPbr, LightClusters, RenderPipelineConfig,
     Skybox, SkyboxUniform,
 };
-use wgpu::{util::DeviceExt, Buffer, Device};
+use wgpu::{Buffer, Device};
 
 /// Creates a GPU buffer containing the camera uniform data.
 ///
@@ -332,7 +333,7 @@ pub(crate) fn create_camera_buffer(
     // The material shaders read the bias from the unused fourth part of the position.
     uniform.camera_position[3] = if mixes_frames { TEXTURE_LOD_BIAS } else { 0.0 };
 
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Camera Uniform Buffer"),
         contents: bytemuck::bytes_of(&uniform),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -354,13 +355,11 @@ pub(crate) fn create_light_buffers(
     let mut uniform = lighting.uniform;
     uniform.clusters = clusters.uniform;
     let create = |label, contents, usage| {
-        Arc::new(
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents,
-                usage,
-            }),
-        )
+        Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents,
+            usage,
+        }))
     };
     // A buffer cannot be empty.
     let no_lamp = [LampUniform::zeroed()];
@@ -388,7 +387,7 @@ pub(crate) fn create_contact_shadow_buffer(
     let mut contact = ContactShadowUniform::from(&config.shadows.contact);
     contact.enabled = u32::from(config.features.shadows && config.features.contact_shadows);
 
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Contact Shadow Uniform Buffer"),
         contents: bytemuck::bytes_of(&contact),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -398,7 +397,7 @@ pub(crate) fn create_contact_shadow_buffer(
 /// Creates a GPU buffer with the data for drawing the sky.
 pub(crate) fn create_skybox_buffer(device: &Device, camera: &CameraData, visible: bool) -> Buffer {
     let uniform = SkyboxUniform::new(camera.view, camera.projection, camera.position, visible);
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Skybox Uniform Buffer"),
         contents: bytemuck::bytes_of(&uniform),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,

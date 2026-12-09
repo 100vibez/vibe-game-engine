@@ -49,7 +49,7 @@ use wgpu::{
     VertexState,
 };
 
-use crate::shader;
+use crate::{shader, work::prelude::*};
 
 /// Embedded FXAA shader source.
 pub const FXAA_SHADER: &str = include_str!("shaders/fxaa.wgsl");
@@ -384,7 +384,7 @@ impl FxaaPipeline {
         let shader_module = shader::create_shader_module(device, FXAA_SHADER, "FXAA Shader");
 
         // Create the render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("FXAA Render Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: VertexState {
@@ -440,7 +440,7 @@ impl FxaaPipeline {
 
         // Create params uniform buffer
         let _params = FxaaParams::new(&settings, 1920, 1080);
-        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let params_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("FXAA Params Buffer"),
             size: std::mem::size_of::<FxaaParams>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
@@ -478,7 +478,7 @@ impl FxaaPipeline {
     /// A bind group configured for FXAA rendering.
     #[must_use]
     pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("FXAA Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -543,7 +543,7 @@ impl FxaaPipeline {
     ) {
         // Update params buffer with current resolution and settings
         let params = FxaaParams::new(&self.settings, width, height);
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
         // Create bind group for this render
         let bind_group = self.create_bind_group(device, source_view);
@@ -571,7 +571,7 @@ impl FxaaPipeline {
         render_pass.set_bind_group(0, &bind_group, &[]);
 
         // Draw full-screen triangle (3 vertices, no vertex buffer)
-        render_pass.draw(0..3, 0..1);
+        render_pass.draw_counted(0..3, 0..1);
     }
 
     /// Renders FXAA with a pre-created bind group.
@@ -599,7 +599,7 @@ impl FxaaPipeline {
     ) {
         // Update params buffer with current resolution and settings
         let params = FxaaParams::new(&self.settings, width, height);
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
         // Begin render pass
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -624,7 +624,7 @@ impl FxaaPipeline {
         render_pass.set_bind_group(0, bind_group, &[]);
 
         // Draw full-screen triangle (3 vertices, no vertex buffer)
-        render_pass.draw(0..3, 0..1);
+        render_pass.draw_counted(0..3, 0..1);
     }
 }
 

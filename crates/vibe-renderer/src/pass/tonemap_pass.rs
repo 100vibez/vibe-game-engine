@@ -39,6 +39,7 @@ use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUnifor
 
 use super::exposure_pass::create_exposure_buffer;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedQueue};
 
 /// Tonemap pass for HDR to SDR conversion.
 ///
@@ -141,7 +142,7 @@ impl TonemapPass {
     /// The texture is properly initialized to black (all zeros) to avoid
     /// undefined behavior when sampling uninitialized GPU memory.
     fn create_fallback_bloom_texture(device: &Device, queue: &Queue) -> TextureView {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Fallback Bloom Texture"),
             size: wgpu::Extent3d {
                 width: 1,
@@ -159,7 +160,7 @@ impl TonemapPass {
 
         // Initialize to black (all zeros) - Rgba16Float is 8 bytes per pixel (4 * 2 bytes)
         let black_data: [u8; 8] = [0; 8];
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,

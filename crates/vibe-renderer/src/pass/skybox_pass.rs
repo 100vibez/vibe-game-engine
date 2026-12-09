@@ -5,6 +5,7 @@ use wgpu::{BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureViewDi
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedPass};
 
 /// Clears the HDR image and draws the sky where no object is.
 pub struct SkyboxPass {
@@ -24,7 +25,7 @@ impl SkyboxPass {
         });
         let source = include_str!("../shaders/skybox.wgsl");
         let module = shader::create_shader_module(device, source, "Skybox");
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Skybox"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -100,7 +101,7 @@ impl Node for SkyboxPass {
         let sampler = res.ibl_prefilter_sampler.as_ref();
         let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
 
-        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Skybox"),
             layout: &self.layout,
             entries: &[
@@ -144,7 +145,7 @@ impl Node for SkyboxPass {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
         Ok(())
     }
 

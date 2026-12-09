@@ -22,6 +22,7 @@
 //! hdr_target.resize(&device, new_width, new_height);
 //! ```
 
+use crate::work::CountedDevice;
 use wgpu::{Device, Texture, TextureFormat, TextureView};
 
 /// HDR texture format used for the render target.
@@ -182,7 +183,7 @@ impl HdrRenderTarget {
 
     /// Creates the HDR color texture and view.
     fn create_hdr_texture(device: &Device, width: u32, height: u32) -> (Texture, TextureView) {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("HDR Render Target"),
             size: wgpu::Extent3d {
                 width,
@@ -217,7 +218,7 @@ impl HdrRenderTarget {
 
     /// Creates the depth texture and view.
     fn create_depth_texture(device: &Device, width: u32, height: u32) -> (Texture, TextureView) {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("HDR Depth Texture"),
             size: wgpu::Extent3d {
                 width,

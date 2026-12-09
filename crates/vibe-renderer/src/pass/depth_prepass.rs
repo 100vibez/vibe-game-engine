@@ -42,6 +42,7 @@ use crate::shader;
 use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::CountedDevice;
 
 /// Depth format used for the prepass.
 pub const DEPTH_PREPASS_FORMAT: TextureFormat = TextureFormat::Depth32Float;
@@ -84,7 +85,7 @@ impl DepthPrepassPipeline {
             shader::create_shader_module(device, DEPTH_PREPASS_SHADER, "Depth Prepass Shader");
 
         let create = |double_sided: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("Depth Prepass Pipeline"),
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
@@ -142,7 +143,7 @@ impl DepthPrepassPipeline {
     }
 
     fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Depth Prepass Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -225,7 +226,7 @@ impl DepthPrepass {
     /// Creates GPU resources for the depth prepass.
     fn create_resources(&mut self, device: &Device) {
         // Create depth texture
-        let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let depth_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Depth Prepass Texture"),
             size: wgpu::Extent3d {
                 width: self.width,

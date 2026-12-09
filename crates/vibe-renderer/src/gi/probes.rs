@@ -3,7 +3,6 @@
 use crate::pass::LightBuffers;
 use std::sync::Arc;
 
-use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, CommandEncoder, ComputePipeline, Device, Queue, Sampler,
     TextureView,
@@ -13,6 +12,7 @@ use crate::shader;
 
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
 use super::Bvh;
+use crate::work::{CountedDevice, CountedQueue};
 
 const TRACE: &str = concat!(
     include_str!("../shaders/probe_trace.wgsl"),
@@ -54,7 +54,7 @@ impl ProbeResources {
 
     fn new(device: &Device, probes: u32, grid: &ProbeGridUniform) -> Self {
         let picture = |label, pixels: u32| {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: COLUMNS * pixels,
@@ -70,7 +70,7 @@ impl ProbeResources {
             });
             Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()))
         };
-        let grid = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let grid = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Probe Grid"),
             contents: bytemuck::bytes_of(grid),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -159,7 +159,7 @@ impl Probes {
             return;
         }
         let create = |label, contents| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
                 contents,
                 usage: wgpu::BufferUsages::STORAGE,
@@ -174,7 +174,7 @@ impl Probes {
     /// Switches the probes off for surfaces.
     pub fn disable(&self, queue: &Queue) {
         let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
-        queue.write_buffer(&self.resources.grid, 0, bytemuck::bytes_of(&empty));
+        queue.upload_buffer(&self.resources.grid, 0, bytemuck::bytes_of(&empty));
     }
 
     /// Measures the probes that a frame is for.
@@ -186,7 +186,7 @@ impl Probes {
         frame: &ProbeGridUniform,
         sources: &LightSources<'_>,
     ) {
-        queue.write_buffer(&self.resources.grid, 0, bytemuck::bytes_of(frame));
+        queue.upload_buffer(&self.resources.grid, 0, bytemuck::bytes_of(frame));
         let Some((boxes, triangles)) = &self.scene else {
             return;
         };
@@ -225,7 +225,7 @@ impl Probes {
 }
 
 fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
+    device.make_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: u64::from(count) * size,
         usage: wgpu::BufferUsages::STORAGE,
@@ -251,7 +251,7 @@ fn compute_with(
             immediate_size: 0,
         })
     });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(entry),
         layout: layout.as_ref(),
         module,
@@ -271,7 +271,7 @@ fn group<const N: usize>(
         .zip(resources)
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Probes"),
         layout,
         entries: &entries,

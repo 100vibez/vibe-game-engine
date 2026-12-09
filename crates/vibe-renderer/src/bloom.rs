@@ -40,12 +40,12 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView,
 };
 
 use crate::shader;
+use crate::work::{CountedDevice, CountedPass};
 
 /// Embedded bloom shader source.
 pub const BLOOM_SHADER: &str = include_str!("shaders/bloom.wgsl");
@@ -147,7 +147,7 @@ impl BloomParams {
 }
 
 fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Bloom Params Buffer"),
         contents: bytemuck::bytes_of(params),
         usage: wgpu::BufferUsages::UNIFORM,
@@ -285,7 +285,7 @@ impl BloomPipeline {
         let shader_module = shader::create_shader_module(device, BLOOM_SHADER, "Bloom Shader");
 
         // Create downsample pipeline
-        let downsample_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let downsample_pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Bloom Downsample Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -320,7 +320,7 @@ impl BloomPipeline {
         });
 
         // Create upsample pipeline
-        let upsample_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let upsample_pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Bloom Upsample Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -415,7 +415,7 @@ impl BloomPipeline {
             mip_width = mip_width.max(1);
             mip_height = mip_height.max(1);
 
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(&format!("Bloom Mip {i}")),
                 size: wgpu::Extent3d {
                     width: mip_width,
@@ -547,7 +547,7 @@ impl BloomPipeline {
             let params_buffer = create_params_buffer(device, &params);
 
             // Create bind group for this pass
-            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(&format!("Bloom Downsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[
@@ -591,7 +591,7 @@ impl BloomPipeline {
 
                 render_pass.set_pipeline(&self.downsample_pipeline);
                 render_pass.set_bind_group(0, &bind_group, &[]);
-                render_pass.draw(0..3, 0..1);
+                render_pass.draw_counted(0..3, 0..1);
             }
         }
 
@@ -616,7 +616,7 @@ impl BloomPipeline {
             let params_buffer = create_params_buffer(device, &params);
 
             // Create bind group for this pass
-            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(&format!("Bloom Upsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[
@@ -661,7 +661,7 @@ impl BloomPipeline {
 
                 render_pass.set_pipeline(&self.upsample_pipeline);
                 render_pass.set_bind_group(0, &bind_group, &[]);
-                render_pass.draw(0..3, 0..1);
+                render_pass.draw_counted(0..3, 0..1);
             }
         }
 

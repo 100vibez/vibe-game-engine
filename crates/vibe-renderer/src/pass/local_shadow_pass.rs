@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use wgpu::{
-    util::DeviceExt, Device, LoadOp, Operations, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, Texture, TextureViewDescriptor, TextureViewDimension,
+    Device, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
+    Texture, TextureViewDescriptor, TextureViewDimension,
 };
 
 use crate::culling::Frustum;
@@ -14,6 +14,7 @@ use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::CountedDevice;
 
 /// Renders one depth layer for each entry of
 /// [`PassResources::local_shadow_matrices`].
@@ -39,7 +40,7 @@ impl LocalShadowPass {
 }
 
 fn create_maps(device: &Device, resolution: u32, layers: u32) -> Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Local Shadow Maps"),
         size: wgpu::Extent3d {
             width: resolution,
@@ -70,7 +71,7 @@ impl Node for LocalShadowPass {
         let uniform = LocalShadowUniform::new(matrices, self.resolution);
         let uniform_buffer = ctx
             .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Local Shadow Uniform Buffer"),
                 contents: bytemuck::bytes_of(&uniform),
                 usage: wgpu::BufferUsages::UNIFORM,

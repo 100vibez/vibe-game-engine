@@ -1,0 +1,208 @@
+//! The renderer counts its work in every frame (REQ-RND-013).
+//!
+//! The scenes are drawn offscreen and only the counts are compared; no picture is read.
+//! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
+
+use vibe_engine::math::{Vec3, Vec4};
+use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::mesh::PrimitiveType;
+use vibe_engine::renderer::work::FrameCounts;
+use vibe_engine::renderer::{DirectionalLight, Material, MeshData, RenderPipelineConfig};
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
+
+const SIZE: u32 = 64;
+
+/// The sphere of `mesh_sphere`.
+const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
+
+fn triangles(primitive: &PrimitiveType) -> u64 {
+    MeshData::from_primitive(primitive).indices.len() as u64 / 3
+}
+
+fn grey() -> Material {
+    Material {
+        base_color: Vec4::new(0.5, 0.5, 0.5, 1.0),
+        roughness: 0.9,
+        ..Default::default()
+    }
+}
+
+/// A camera that looks at cubes in a row in front of it, and a sun.
+fn cubes(count: usize, sun_casts_shadows: bool) -> SceneDocument {
+    let mut doc = SceneDocument::new("frame counts");
+    doc.spawn("Camera")
+        .position_vec(Vec3::new(0.0, 2.0, 10.0))
+        .looking_at(Vec3::ZERO)
+        .camera_perspective(60.0)
+        .build();
+    let down = Vec3::new(0.3, -1.0, 0.2).normalize();
+    let sun = DirectionalLight::new(down, Vec3::ONE).with_shadows(sun_casts_shadows);
+    doc.spawn("Sun").component("DirectionalLight", &sun).build();
+    for index in 0..count {
+        doc.spawn("Cube")
+            .position_vec(Vec3::new(index as f32 * 1.5 - 3.0, 0.0, 0.0))
+            .mesh_cube()
+            .material(grey())
+            .build();
+    }
+    doc
+}
+
+fn renderer(doc: SceneDocument, config: &RenderPipelineConfig) -> Option<HeadlessRenderer> {
+    match HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE) {
+        Ok(renderer) => Some(renderer),
+        Err(err) if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() => {
+            eprintln!("skipped: {err}");
+            None
+        }
+        Err(err) => panic!("cannot create renderer: {err}"),
+    }
+}
+
+/// The counts of each of the first frames.
+fn frames(
+    doc: SceneDocument,
+    config: &RenderPipelineConfig,
+    frames: u32,
+) -> Option<Vec<FrameCounts>> {
+    let mut renderer = renderer(doc, config)?;
+    let counts = (0..frames)
+        .map(|_| {
+            renderer.run(1).expect("frame should render");
+            renderer.frame_counts()
+        })
+        .collect();
+    Some(counts)
+}
+
+/// The counts of a frame after the first ones, when everything that is made once exists.
+fn later_frame(doc: SceneDocument, config: &RenderPipelineConfig) -> Option<FrameCounts> {
+    frames(doc, config, 3)?.pop()
+}
+
+fn many_features() -> RenderPipelineConfig {
+    let mut config = RenderPipelineConfig::default();
+    let features = &mut config.features;
+    features.shadows = true;
+    features.ssao = true;
+    features.bloom = true;
+    features.taa = true;
+    config
+}
+
+// REQ-RND-013, criterion 1
+#[test]
+fn a_frame_reports_its_draws_objects_and_uploads() {
+    let Some(counts) = frames(cubes(3, true), &many_features(), 3) else {
+        return;
+    };
+    let first = counts[0];
+    assert!(first.draw_calls > 0, "{first:?}");
+    assert!(
+        first.triangles >= 3 * triangles(&PrimitiveType::Cube),
+        "{first:?}"
+    );
+    assert!(first.buffers > 0, "{first:?}");
+    assert!(first.textures > 0, "{first:?}");
+    assert!(first.bind_groups > 0, "{first:?}");
+    assert!(
+        first.pipelines > 0,
+        "the passes are made in the first frame: {first:?}"
+    );
+    assert!(first.uploaded_bytes > 0, "{first:?}");
+    // Later frames do not make the passes again, and draw the same as each other. The
+    // first frame draws the shadow maps of still objects, which are kept.
+    assert_eq!(counts[1].pipelines, 0, "{:?}", counts[1]);
+    assert_eq!(counts[2], counts[1]);
+    assert!(counts[1].draw_calls < first.draw_calls, "{counts:?}");
+}
+
+// REQ-RND-013, criterion 3
+#[test]
+fn the_same_scene_gives_the_same_counts_in_two_runs() {
+    let config = many_features();
+    let Some(first) = frames(cubes(4, true), &config, 4) else {
+        return;
+    };
+    let second = frames(cubes(4, true), &config, 4).expect("the GPU was there a moment ago");
+    assert_eq!(first, second);
+}
+
+// REQ-RND-013, criterion 4
+#[test]
+fn one_more_object_adds_its_triangles_in_every_pass_that_draws_it() {
+    let config = RenderPipelineConfig::default();
+    let cube = triangles(&PrimitiveType::Cube);
+    let Some(two) = later_frame(cubes(2, false), &config) else {
+        return;
+    };
+    // Without shadows, only the pass that draws the materials draws a cube. Cubes of one
+    // mesh are instances of one draw call.
+    let three = later_frame(cubes(3, false), &config).expect("GPU");
+    assert_eq!(three.triangles - two.triangles, cube, "{two:?} {three:?}");
+    assert_eq!(three.draw_calls, two.draw_calls, "{two:?} {three:?}");
+
+    // Another mesh needs a draw call of its own.
+    let mut doc = cubes(2, false);
+    doc.spawn("Sphere").mesh_sphere().material(grey()).build();
+    let sphere = later_frame(doc, &config).expect("GPU");
+    assert_eq!(sphere.draw_calls - two.draw_calls, 1, "{two:?} {sphere:?}");
+    assert_eq!(sphere.triangles - two.triangles, triangles(&SPHERE));
+
+    // In the first frame the sun draws its shadow maps, each with one draw call for the
+    // cubes. A cube adds its triangles to each of them, and to the pass of the materials.
+    let mut shadows = config;
+    shadows.features.shadows = true;
+    let plain = frames(cubes(2, false), &shadows, 1).expect("GPU")[0];
+    let two = frames(cubes(2, true), &shadows, 1).expect("GPU")[0];
+    let three = frames(cubes(3, true), &shadows, 1).expect("GPU")[0];
+    let shadow_maps = two.draw_calls - plain.draw_calls;
+    assert!(shadow_maps > 0, "{plain:?} {two:?}");
+    assert_eq!(three.draw_calls, two.draw_calls, "{two:?} {three:?}");
+    assert_eq!(
+        three.triangles - two.triangles,
+        cube * (1 + shadow_maps),
+        "{two:?} {three:?}"
+    );
+}
+
+// REQ-RND-013, criterion 5
+#[test]
+fn passes_that_are_switched_off_are_not_counted() {
+    let config = RenderPipelineConfig::default();
+    let Some(off) = later_frame(cubes(3, true), &config) else {
+        return;
+    };
+    // The settings of features that are off do not matter.
+    let mut tuned = config.clone();
+    tuned.ssao.radius *= 2.0;
+    tuned.bloom.intensity *= 2.0;
+    tuned.shadows.lamp_resolution *= 2;
+    let tuned_off = later_frame(cubes(3, true), &tuned).expect("GPU");
+    assert_eq!(tuned_off, off);
+    // A light that casts shadows changes nothing while shadows are off.
+    let no_casting = later_frame(cubes(3, false), &config).expect("GPU");
+    assert_eq!(no_casting, off);
+
+    let mut on = config;
+    on.features.shadows = true;
+    on.features.ssao = true;
+    on.features.bloom = true;
+    let on = later_frame(cubes(3, true), &on).expect("GPU");
+    assert!(on.draw_calls > off.draw_calls, "{off:?} {on:?}");
+    assert!(on.triangles > off.triangles, "{off:?} {on:?}");
+}
+
+// REQ-RND-013, criterion 6: what the size of the picture makes counts too.
+#[test]
+fn a_new_size_counts_towards_the_next_frame() {
+    let Some(mut renderer) = renderer(cubes(1, false), &RenderPipelineConfig::default()) else {
+        return;
+    };
+    renderer.run(2).expect("frame should render");
+    let still = renderer.frame_counts();
+    renderer.resize(SIZE * 2, SIZE);
+    renderer.run(1).expect("frame should render");
+    let resized = renderer.frame_counts();
+    assert!(resized.textures > still.textures, "{still:?} {resized:?}");
+}

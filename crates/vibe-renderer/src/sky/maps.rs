@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroup, BindGroupLayout, CommandEncoder, Device, Queue, RenderPipeline, Sampler, Texture,
     TextureFormat, TextureView, TextureViewDimension,
@@ -12,6 +11,7 @@ use wgpu::{
 use crate::brdf_lut::{f32_to_f16, BrdfLut};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
 use crate::shader;
+use crate::work::{CountedDevice, CountedPass};
 
 /// Levels of the map for mirrors. The first is for smooth ones, the last for the roughest.
 pub const MIRRORED_LEVELS: u32 = 5;
@@ -53,7 +53,7 @@ impl SkyPicture {
                 })
             })
             .collect();
-        let texture = device.create_texture_with_data(
+        let texture = device.make_texture_with_data(
             queue,
             &wgpu::TextureDescriptor {
                 label: Some("Sky Picture"),
@@ -115,7 +115,7 @@ struct CubeMap {
 
 impl CubeMap {
     fn new(device: &Device, label: &str, size: u32, levels: u32) -> Self {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width: size,
@@ -186,7 +186,7 @@ impl SkyMaps {
         };
         let map_sampler = Arc::new(sampler(wgpu::AddressMode::ClampToEdge));
         let no_picture = device
-            .create_texture(&wgpu::TextureDescriptor {
+            .make_texture(&wgpu::TextureDescriptor {
                 label: Some("No Sky Picture"),
                 size: wgpu::Extent3d::default(),
                 mip_level_count: 1,
@@ -400,7 +400,7 @@ impl Pipelines {
         let source = include_str!("../shaders/sky_maps.wgsl");
         let module = shader::create_shader_module(device, source, "Sky Maps");
         let pipeline = |entry_point| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(entry_point),
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
@@ -446,7 +446,7 @@ impl Pipelines {
                 face,
                 ..inputs.params
             };
-            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Sky Maps"),
                 contents: bytemuck::bytes_of(&params),
                 usage: wgpu::BufferUsages::UNIFORM,
@@ -462,7 +462,7 @@ impl Pipelines {
                 .zip(bindings)
                 .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
                 .collect();
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Sky Maps"),
                 layout: &self.layout,
                 entries: &entries,
@@ -493,7 +493,7 @@ impl Pipelines {
             });
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &group, &[]);
-            pass.draw(0..3, 0..1);
+            pass.draw_counted(0..3, 0..1);
         }
     }
 }

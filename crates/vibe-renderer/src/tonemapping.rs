@@ -36,6 +36,7 @@ use wgpu::{
 };
 
 use crate::shader;
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded tone mapping shader source.
 pub const TONEMAPPING_SHADER: &str = include_str!("shaders/tonemapping.wgsl");
@@ -431,7 +432,7 @@ impl ToneMappingPipeline {
         });
 
         // Create render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Tone Mapping Render Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -504,7 +505,7 @@ impl ToneMappingPipeline {
         uniform_buffer: &Buffer,
         exposure: &Buffer,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Tone Mapping Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -573,7 +574,7 @@ impl ToneMappingPipeline {
 
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, bind_group, &[]);
-        render_pass.draw(0..3, 0..1); // Full-screen triangle
+        render_pass.draw_counted(0..3, 0..1); // Full-screen triangle
     }
 
     /// Creates a uniform buffer for tone mapping parameters.
@@ -588,8 +589,7 @@ impl ToneMappingPipeline {
     /// A buffer containing the uniform data.
     #[must_use]
     pub fn create_uniform_buffer(device: &Device, uniform: &ToneMappingUniform) -> Buffer {
-        use wgpu::util::DeviceExt;
-        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Tone Mapping Uniform Buffer"),
             contents: bytemuck::cast_slice(&[*uniform]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -604,7 +604,7 @@ impl ToneMappingPipeline {
     /// * `buffer` - The uniform buffer to update
     /// * `uniform` - The new tone mapping parameters
     pub fn update_uniform_buffer(queue: &Queue, buffer: &Buffer, uniform: &ToneMappingUniform) {
-        queue.write_buffer(buffer, 0, bytemuck::cast_slice(&[*uniform]));
+        queue.upload_buffer(buffer, 0, bytemuck::cast_slice(&[*uniform]));
     }
 }
 

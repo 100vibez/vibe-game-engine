@@ -38,6 +38,7 @@ use crate::ssr::{
 use crate::HDR_FORMAT;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::CountedDevice;
 
 /// SSR pass for computing screen-space reflections.
 ///
@@ -397,7 +398,7 @@ impl Node for SsrPass {
 }
 
 fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("SSR Scene Copy"),
         size: wgpu::Extent3d {
             width,

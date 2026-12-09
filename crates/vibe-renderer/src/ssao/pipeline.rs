@@ -1,12 +1,12 @@
 //! GPU resources and passes of ambient occlusion.
 
-use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroupLayout, BindingType, Buffer, CommandEncoder, Device, Queue, RenderPipeline,
     TextureFormat, TextureSampleType, TextureView,
 };
 
 use super::{SsaoCameraUniform, SsaoParams, SsaoSettings};
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Occlusion and distance, at half the resolution.
 const WORK_FORMAT: TextureFormat = TextureFormat::Rg16Float;
@@ -56,7 +56,7 @@ impl SsaoPipeline {
     #[must_use]
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsaoSettings) -> Self {
         let uniform = |label, contents: &[u8]| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
                 contents,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -108,7 +108,7 @@ impl SsaoPipeline {
     /// Updates the SSAO settings.
     pub fn update_settings(&mut self, queue: &Queue, settings: &SsaoSettings) {
         self.settings = settings.clone();
-        queue.write_buffer(
+        queue.upload_buffer(
             &self.params_buffer,
             0,
             bytemuck::bytes_of(&params(settings)),
@@ -117,7 +117,7 @@ impl SsaoPipeline {
 
     /// Updates the camera uniform for SSAO.
     pub fn update_camera(&self, queue: &Queue, camera: &SsaoCameraUniform) {
-        queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(camera));
+        queue.upload_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(camera));
     }
 
     /// Renders SSAO and returns the result, at the resolution of the picture.
@@ -217,7 +217,7 @@ impl Stage {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -256,7 +256,7 @@ impl Stage {
             .zip(inputs)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(self.label),
             layout: &self.layout,
             entries: &entries,
@@ -279,7 +279,7 @@ impl Stage {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
     }
 }
 
@@ -317,7 +317,7 @@ fn create_target(
     (width, height): (u32, u32),
     format: TextureFormat,
 ) -> TextureView {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width,

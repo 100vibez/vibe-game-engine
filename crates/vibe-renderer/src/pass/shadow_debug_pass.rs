@@ -14,6 +14,7 @@ use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded shadow debug shader source.
 pub const SHADOW_DEBUG_SHADER: &str = include_str!("../shaders/shadow_debug.wgsl");
@@ -59,7 +60,7 @@ impl ShadowAtlasDebugPipeline {
         let shader =
             shader::create_shader_module(device, SHADOW_DEBUG_SHADER, "Shadow Debug Shader");
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Shadow Debug Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -100,7 +101,7 @@ impl ShadowAtlasDebugPipeline {
     }
 
     fn create_bind_group(&self, device: &Device, shadow_atlas: &TextureView) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -172,7 +173,7 @@ impl ShadowCascadesDebugPipeline {
             "Shadow Cascades Debug Shader",
         );
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Shadow Cascades Debug Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -220,7 +221,7 @@ impl ShadowCascadesDebugPipeline {
         csm_uniform: &Buffer,
         params_buffer: &Buffer,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Cascades Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -269,7 +270,7 @@ impl ShadowDebugPass {
             compare: None,
             ..Default::default()
         });
-        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let params_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Shadow Cascades Debug Params"),
             size: std::mem::size_of::<DebugDepthParams>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -346,7 +347,7 @@ impl Node for ShadowDebugPass {
                 .create_bind_group(ctx.device, shadow_view);
             pass.set_pipeline(&self.atlas_pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
-            pass.draw(0..3, 0..1);
+            pass.draw_counted(0..3, 0..1);
         } else if let (Some(depth_view), Some(csm_uniform)) = (depth_view, csm_uniform) {
             let params = DebugDepthParams {
                 near: resources.camera_near,
@@ -354,7 +355,7 @@ impl Node for ShadowDebugPass {
                 _padding: [0.0; 2],
             };
             ctx.queue
-                .write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+                .upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
             let bind_group = self.cascades_pipeline.create_bind_group(
                 ctx.device,
@@ -365,7 +366,7 @@ impl Node for ShadowDebugPass {
             );
             pass.set_pipeline(&self.cascades_pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
-            pass.draw(0..3, 0..1);
+            pass.draw_counted(0..3, 0..1);
         } else {
             let shadow_arc = match resources.get_texture(resources::SHADOW_ATLAS) {
                 Some(arc) => arc,
@@ -380,7 +381,7 @@ impl Node for ShadowDebugPass {
                 .create_bind_group(ctx.device, shadow_view);
             pass.set_pipeline(&self.atlas_pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
-            pass.draw(0..3, 0..1);
+            pass.draw_counted(0..3, 0..1);
         }
 
         Ok(())
