@@ -75,7 +75,7 @@ vibe-game-engine/
 │   ├── vibe-input/         # Keyboard, mouse, touch
 │   ├── vibe-assets/        # GLTF loading, texture management
 │   ├── vibe-scene/         # Scene serialization and loading
-│   ├── vibe-ui/            # Text of the debug overlay; to be removed (#77)
+│   ├── vibe-text/          # Fonts and text layout
 │   ├── vibe-editor/        # Visual scene editor, on egui
 │   └── vibe-engine/        # Umbrella crate
 ├── examples/               # Demo applications

@@ -10,7 +10,6 @@ members = [
     "crates/vibe-assets",
     "crates/vibe-scene",
     "crates/vibe-text",
-    "crates/vibe-ui",
     "crates/vibe-engine",
     "crates/vibe-editor",
     "crates/integration-tests",
@@ -69,10 +68,6 @@ log = "0.4"
 # Text (ADR-0004). The fonts come from the engine and the game, never from the system
 # unless a game asks for them, so the `fontconfig` feature is off.
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
-
-# UI Framework
-taffy = "0.9"
-glyphon = "0.12"
 
 # Physics
 rapier2d = "0.31"

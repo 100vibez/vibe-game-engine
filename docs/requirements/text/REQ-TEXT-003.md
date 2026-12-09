@@ -15,7 +15,7 @@ The engine SHALL arrange the characters of a text as its language and the font r
 
 ## Rationale
 
-Characters cannot be placed one by one: Arabic letters join, accents move, Hebrew runs from right to left, and pairs like "AV" move closer. The widgets of `vibe-ui` guessed the width of a text from its number of bytes, which is wrong for nearly every text and twice too large for Greek.
+Characters cannot be placed one by one: Arabic letters join, accents move, Hebrew runs from right to left, and pairs like "AV" move closer. The widgets of the former `vibe-ui` crate guessed the width of a text from its number of bytes, which is wrong for nearly every text and twice too large for Greek.
 
 ## Acceptance criteria
 
