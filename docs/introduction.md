@@ -19,7 +19,7 @@ The engine is under development and has no release yet. It renders scenes with p
 |---|---|
 | Architecture | [How the engine is put together](architecture/overview.md), the [entity component system](architecture/ecs.md), the [scene file format](architecture/scene-format.md) and [building a game from scenes](architecture/scene-driven-games.md) |
 | Rendering | [What the renderer draws](rendering/overview.md) and how to use [materials](rendering/materials.md), [shadows](rendering/shadows.md), [sky lighting](rendering/ibl.md) and [post-processing](rendering/post-processing.md) |
-| Systems | [Physics](systems/physics.md) and the [UI framework](systems/ui.md) |
+| Systems | [Physics](systems/physics.md), [Text](systems/text.md) and [User Interface](systems/ui.md) |
 | Reference | [API documentation](reference/api.md) generated from the source |
 | Requirements | [What the engine must do](requirements/README.md), with the state of each requirement in the [index](requirements/catalog.md) |
 

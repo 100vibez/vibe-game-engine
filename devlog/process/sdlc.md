@@ -120,7 +120,7 @@ A decision record is required when a change does any of the following:
 - changes a public API of a crate, a file format or a shader interface;
 - adds a dependency;
 - chooses between alternatives that were both seriously considered (for example: wire in the
-  GPU-driven renderer or delete it; keep `vibe-ui` or adopt another toolkit);
+  GPU-driven renderer or delete it; finish the editor's own UI toolkit or adopt egui);
 - adds `unsafe` code.
 
 Otherwise the design is described in the pull request and this phase is skipped.

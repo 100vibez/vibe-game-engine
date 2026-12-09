@@ -32,7 +32,20 @@ The measurements of the assessment came from a scratch program that is not in th
 
 Criteria 1, 2 and 5 to 8 by running the commands; the issue records their output. Criterion 3 by a test that draws two runs of a short path and compares the pictures. Criterion 4 by inspection.
 
-State on 2026-12-09: the benchmark is built in `tools/benchmark` (see its README). Still open, in #91: scenes with many materials, the counters of [REQ-RND-013](REQ-RND-013.md) in the report, and a run in CI. The status becomes `Verified` when those are there and every criterion has its recorded run.
+State on 2026-12-10:
+
+| Criterion | State |
+|---|---|
+| 1 | `cargo run --release -p vibe-benchmark [-- <scene>...]`, see the README of `tools/benchmark` |
+| 2 | `objects-2500`, `objects-10000`, `lights-64`, `lights-1024`, `materials-64`, `materials-1024` and `sponza` |
+| 3 | `scripts/same_pictures.sh` draws the scenes on a path that depends only on the frame number. The test of two runs is still to be written |
+| 4 | 450 frames, `WARM_UP` in `tools/benchmark/src/main.rs` |
+| 5 | Times, times per pass, loading time, and the counts of the first frame and of all measured frames |
+| 6 | Commit, machine, GPU, driver, API, size, lighting and texture encoder, as JSON |
+| 7 | `vibe-benchmark compare A B`, which also prints the counts that changed |
+| 8 | `vibe-benchmark counts --check tools/benchmark/counts.json` checks the counts of the smallest size of each generated scene. CI does not run it yet (#91) |
+
+The status becomes `Verified` when CI runs criterion 8 and every criterion has its recorded run.
 
 ## Notes
 

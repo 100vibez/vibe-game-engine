@@ -277,16 +277,13 @@ Tools:
 
 **Tool:** `miri` (nightly)
 
-Policy:
-
-- Required for crates containing unsafe code
-- Run regularly in CI (nightly or scheduled)
-
-CI:
+The nightly workflow runs Miri on `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`:
 
 ```bash
-cargo +nightly miri test
+cargo +nightly miri test -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
 ```
+
+The `unsafe` in `vibe-renderer` (the window surface) needs a GPU and a window, which Miri cannot run.
 
 ---
 
@@ -316,26 +313,11 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 ---
 
-### 7.5 Test Naming & Organization
+### 7.5 Test Organization
 
-**Naming Convention:**
-
-```rust
-#[test]
-fn test_{function}_{scenario}_{expected}() {
-    // test_parse_config_missing_field_returns_error
-}
-```
-
-**Organization:**
 - **Unit tests:** Inline with `#[cfg(test)] mod tests`
 - **Integration tests:** In `tests/` directory
 - **Doc tests:** In documentation comments
-
-**Coverage Goals:**
-- Core logic: > 80%
-- Edge cases: Document and test
-- Error paths: Test all error conditions
 
 ---
 
@@ -485,33 +467,7 @@ says why.
 
 ---
 
-## 14.3 Crate Boundary Strategy (Architectural Enforcement)
-
-Dead code detection is strongest **across crate boundaries**.
-
-### 14.3.1 Mandatory Architectural Rule
-
-> **Subsystems MUST be separated into distinct crates.**
-
-Examples:
-
-- Rendering passes
-- Asset importers
-- ECS systems
-- Platform abstractions
-- Tooling/editor subsystems
-
-Benefits:
-
-- The compiler aggressively flags unused code
-- Accidental coupling is prevented
-- Refactoring becomes safer and cleaner
-
-Large “god crates” are explicitly discouraged.
-
----
-
-## 14.4 Clippy-Based Dead Code Signals
+## 14.3 Clippy-Based Dead Code Signals
 
 Clippy is a required secondary signal.
 
@@ -536,9 +492,9 @@ Suppressions:
 
 ---
 
-## 14.5 Dependency-Level Dead Code
+## 14.4 Dependency-Level Dead Code
 
-### 14.5.1 Unused Dependencies
+### 14.4.1 Unused Dependencies
 
 **Tool:** `cargo-udeps` (nightly)
 
@@ -557,11 +513,11 @@ This is mandatory after major refactors.
 
 ---
 
-## 14.6 Feature Flag Hygiene
+## 14.5 Feature Flag Hygiene
 
 Feature flags are a common source of dead code.
 
-### 14.6.1 Rules
+### 14.5.1 Rules
 
 - All features must be documented
 - Feature-only code must be tested
@@ -569,9 +525,9 @@ Feature flags are a common source of dead code.
 
 ---
 
-## 14.7 Coverage-Guided Dead Code Detection
+## 14.6 Coverage-Guided Dead Code Detection
 
-### 14.7.1 Coverage as a Signal (Not a Metric)
+### 14.6.1 Coverage as a Signal (Not a Metric)
 
 **Tool:** `cargo llvm-cov`
 
@@ -594,7 +550,7 @@ Coverage is used to **identify suspicious code**, not to chase percentages.
 
 ---
 
-## 14.8 Unsafe Code & Dead Code
+## 14.7 Unsafe Code & Dead Code
 
 Unsafe code is especially prone to becoming obsolete.
 
@@ -602,19 +558,13 @@ Policy:
 
 - Unsafe blocks must be periodically reviewed
 - Any unsafe code not exercised by tests is considered **high risk**
-- Miri MUST be run on crates containing unsafe code
-
-CI (nightly):
-
-```bash
-cargo +nightly miri test
-```
+- Miri runs on the crates that it can run (section 7.3)
 
 Unused unsafe code MUST be removed aggressively.
 
 ---
 
-## 14.9 Acceptable Exceptions
+## 14.8 Acceptable Exceptions
 
 The following cases MAY legitimately appear unused:
 
@@ -631,7 +581,7 @@ In such cases:
 
 ---
 
-## 14.10 Review Checklist (Dead Code)
+## 14.9 Review Checklist (Dead Code)
 
 Every PR review MUST consider:
 
@@ -645,7 +595,7 @@ Dead code is treated as **technical debt**, not harmless clutter.
 
 ---
 
-## 14.11 Definition of Clean Codebase (Dead Code)
+## 14.10 Definition of Clean Codebase (Dead Code)
 
 A codebase is considered clean when:
 
