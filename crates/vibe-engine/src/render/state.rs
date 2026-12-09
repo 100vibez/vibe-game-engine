@@ -26,6 +26,7 @@ use vibe_renderer::{
     RenderWorldData, MAX_CASCADES,
 };
 
+mod counts;
 mod scene_objects;
 mod sky;
 mod targets;
@@ -227,6 +228,7 @@ impl RenderState {
         if width == 0 || height == 0 {
             return;
         }
+        let _work = self.context.work.enter();
 
         self.set_targets(Targets::new(
             &self.context.device,
@@ -244,9 +246,7 @@ impl RenderState {
             self.context.surface_format(),
             &self.kept_passes,
         ) {
-            Ok(pipeline) => {
-                self.graph_pipeline = pipeline;
-            }
+            Ok(pipeline) => self.graph_pipeline = pipeline,
             Err(err) => {
                 log::warn!("Graph pipeline rebuild failed: {}", err);
             }
@@ -307,6 +307,7 @@ impl RenderState {
 
     /// Rebuilds the render graph from the current pipeline configuration.
     pub fn rebuild_pipeline(&mut self) {
+        let _work = self.context.work.enter();
         let settings = frame_settings(&self.pipeline_config);
         let (surface_width, surface_height) = self.dimensions();
         let surface_format = self.context.surface_format();
@@ -324,9 +325,7 @@ impl RenderState {
             surface_format,
             &self.kept_passes,
         ) {
-            Ok(pipeline) => {
-                self.graph_pipeline = pipeline;
-            }
+            Ok(pipeline) => self.graph_pipeline = pipeline,
             Err(err) => {
                 log::warn!("Graph pipeline rebuild failed: {}", err);
             }
@@ -350,8 +349,8 @@ impl RenderState {
         };
         use std::sync::Arc;
         use vibe_renderer::pass::resources;
+        use vibe_renderer::work::CountedDevice;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
-        use wgpu::util::DeviceExt;
 
         let (surface_width, surface_height) = self.dimensions();
         let (width, height) = scaled_dimensions(
@@ -468,14 +467,14 @@ impl RenderState {
         pass_resources.add_buffer(resources::LAMP_LISTS, light.lists);
         pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
         pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
-        let fog_buffer =
-            self.context
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("Fog Uniform Buffer"),
-                    contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
-                    usage: wgpu::BufferUsages::UNIFORM,
-                });
+        let fog_buffer = self
+            .context
+            .device
+            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Fog Uniform Buffer"),
+                contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
         pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
 
         let sky = &self.sky.maps;
@@ -605,6 +604,7 @@ impl RenderState {
         delta_time: f32,
         measure: bool,
     ) -> Result<Vec<PassTime>, GraphExecuteError> {
+        let _frame = self.context.work.frame();
         let prepared = self.prepare_resources(output_view, scene_data, delta_time);
         {
             let mut frame_resources = self

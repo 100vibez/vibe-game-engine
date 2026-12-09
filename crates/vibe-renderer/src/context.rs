@@ -7,6 +7,7 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::error::{RenderError, SurfaceError};
+use crate::work::WorkCounter;
 
 /// Manages the GPU resources and rendering surface.
 ///
@@ -25,6 +26,8 @@ pub struct RenderContext {
     pub surface: Option<Surface<'static>>,
     /// The surface configuration. Offscreen contexts use it for size and format.
     pub surface_config: SurfaceConfiguration,
+    /// Counts the work of the renderer in every frame.
+    pub work: WorkCounter,
 }
 vibe_core::resource!(RenderContext);
 
@@ -121,6 +124,7 @@ impl RenderContext {
             queue,
             surface: Some(surface),
             surface_config,
+            work: WorkCounter::new(),
         })
     }
 
@@ -163,6 +167,7 @@ impl RenderContext {
             queue,
             surface: None,
             surface_config,
+            work: WorkCounter::new(),
         })
     }
 

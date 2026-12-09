@@ -8,6 +8,7 @@ use vibe_assets::gpu_texture::{
     blocks_of_level, is_close_enough, variant, BlockCompressionEncoder, EncodeError, Level,
     MipChain, TextureContent, TextureEncoder,
 };
+use vibe_renderer::work::{CountedDevice, CountedQueue};
 
 /// Smaller textures are compressed on the processor, which is faster than starting the
 /// GPU for them.
@@ -99,7 +100,7 @@ impl GpuTextureEncoder {
         let sizes: Vec<_> = sizes.collect();
         let total = sizes.iter().sum::<usize>() as u64;
         let buffer = |usage| {
-            self.device.create_buffer(&wgpu::BufferDescriptor {
+            self.device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some("Compressed Texture"),
                 size: total,
                 usage,
@@ -166,7 +167,7 @@ impl GpuTextureEncoder {
     /// Sends the levels to the GPU as they are. The encoder works with the stored values,
     /// so the format is not sRGB.
     fn upload(&self, levels: &[Level]) -> wgpu::Texture {
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Texture to Compress"),
             size: size_of(&levels[0]),
             mip_level_count: levels.len() as u32,
@@ -177,7 +178,7 @@ impl GpuTextureEncoder {
             view_formats: &[],
         });
         for (mip_level, level) in (0..).zip(levels) {
-            self.queue.write_texture(
+            self.queue.upload_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture: &texture,
                     mip_level,

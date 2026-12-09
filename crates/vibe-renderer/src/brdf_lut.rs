@@ -56,6 +56,7 @@
 //! - [Learn OpenGL: Specular IBL](https://learnopengl.com/PBR/IBL/Specular-IBL)
 //! - Karis 2013, SIGGRAPH course on physically based shading
 
+use crate::work::{CountedDevice, CountedQueue};
 use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 
 /// Default resolution for the BRDF LUT texture.
@@ -127,7 +128,7 @@ impl BrdfLut {
         let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
 
         // Create storage buffer for compute shader output
-        let storage_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let storage_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("BRDF LUT Storage Buffer"),
             size: u64::from(padded_bytes_per_row * size),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
@@ -135,7 +136,7 @@ impl BrdfLut {
         });
 
         // Create staging buffer for readback
-        let staging_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let staging_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("BRDF LUT Staging Buffer"),
             size: u64::from(padded_bytes_per_row * size),
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
@@ -143,7 +144,7 @@ impl BrdfLut {
         });
 
         // Create final texture for sampling (Rg16Float for filtering support)
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("BRDF LUT"),
             size: wgpu::Extent3d {
                 width: size,
@@ -266,7 +267,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         });
 
         // Create bind group
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("BRDF LUT Compute Bind Group"),
             layout: &bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -283,7 +284,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         });
 
         // Create compute pipeline
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BRDF LUT Compute Pipeline"),
             layout: Some(&pipeline_layout),
             module: &shader_module,
@@ -356,7 +357,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         staging_buffer.unmap();
 
         // Upload to texture
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
@@ -414,7 +415,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
         let data = generate_brdf_lut_data(size, sample_count);
 
         // Create the texture
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("BRDF LUT (CPU)"),
             size: wgpu::Extent3d {
                 width: size,
@@ -429,8 +430,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
             view_formats: &[],
         });
 
-        // Upload the data
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,

@@ -10,7 +10,7 @@ use wgpu::{
     Texture, TextureView,
 };
 
-use crate::shader;
+use crate::{shader, work::prelude::*};
 
 use super::{HIZ_FORMAT, HIZ_WORKGROUP_SIZE};
 
@@ -64,7 +64,7 @@ impl HizPyramid {
     pub fn new(device: &Device, width: u32, height: u32) -> Self {
         let mip_count = Self::mip_count_for_size(width, height);
 
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("HiZ Pyramid"),
             size: wgpu::Extent3d {
                 width,
@@ -246,7 +246,7 @@ impl HizPyramidPipeline {
         let reduce_shader =
             shader::create_shader_module(device, HIZ_REDUCE_SHADER, "HiZ Generate Shader");
 
-        let copy_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let copy_pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("HiZ Copy Pipeline"),
             layout: Some(&copy_pipeline_layout),
             vertex: wgpu::VertexState {
@@ -280,7 +280,7 @@ impl HizPyramidPipeline {
             cache: None,
         });
 
-        let reduce_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let reduce_pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("HiZ Compute Pipeline"),
             layout: Some(&reduce_pipeline_layout),
             module: &reduce_shader,
@@ -291,7 +291,7 @@ impl HizPyramidPipeline {
 
         let params_buffers: Vec<Buffer> = (0..Self::MAX_MIP_LEVELS)
             .map(|level| {
-                device.create_buffer(&wgpu::BufferDescriptor {
+                device.make_buffer(&wgpu::BufferDescriptor {
                     label: Some(&format!("HiZ Params Buffer {level}")),
                     size: std::mem::size_of::<HizParams>() as u64,
                     usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
@@ -426,7 +426,7 @@ impl HizPyramidPipeline {
         depth_view: &TextureView,
         dst_view: &TextureView,
     ) {
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Copy Bind Group"),
             layout: &self.copy_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -454,7 +454,7 @@ impl HizPyramidPipeline {
 
         pass.set_pipeline(&self.copy_pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
     }
 
     fn generate_mip(
@@ -547,9 +547,9 @@ impl HizPyramidPipeline {
                     .first()
                     .expect("HiZ params buffers must not be empty")
             });
-        queue.write_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
+        queue.upload_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
 
-        let src_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let src_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Src Bind Group"),
             layout: src_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -558,7 +558,7 @@ impl HizPyramidPipeline {
             }],
         });
 
-        let dst_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let dst_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Dst Bind Group"),
             layout: &self.dst_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -567,7 +567,7 @@ impl HizPyramidPipeline {
             }],
         });
 
-        let params_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let params_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(&format!("HiZ Params Bind Group Mip {dst_mip_level}")),
             layout: &self.params_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -606,7 +606,7 @@ impl HizPyramidPipeline {
             scratch.width != width || scratch.height != height || scratch.mip_count != mip_count
         });
         if needs_rebuild {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.make_texture(&wgpu::TextureDescriptor {
                 label: Some("HiZ Scratch Texture"),
                 size: wgpu::Extent3d {
                     width,

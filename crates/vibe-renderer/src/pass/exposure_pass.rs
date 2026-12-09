@@ -4,13 +4,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 use wgpu::{BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device};
 
 use crate::pipeline_config::AutoExposure;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::CountedDevice;
 
 /// The numbers of a frame as the shader reads them.
 #[repr(C)]
@@ -27,7 +27,7 @@ struct Params {
 
 /// Creates the buffer with the factor for the light, at first 1.
 pub(super) fn create_exposure_buffer(device: &Device) -> Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Exposure"),
         contents: bytemuck::bytes_of(&[1.0_f32, 0.0, 0.0, 0.0]),
         usage: BufferUsages::UNIFORM | BufferUsages::STORAGE,
@@ -64,7 +64,7 @@ impl ExposurePass {
         let source = include_str!("../shaders/exposure.wgsl");
         let module = shader::create_shader_module(device, source, "Exposure");
         let pipeline = |entry_point| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry_point),
                 layout: Some(&pipeline_layout),
                 module: &module,
@@ -78,7 +78,7 @@ impl ExposurePass {
             count: pipeline("count"),
             choose: pipeline("choose"),
             layout,
-            bins: device.create_buffer(&wgpu::BufferDescriptor {
+            bins: device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some("Histogram"),
                 size: Self::BINS * 4,
                 usage: BufferUsages::STORAGE,
@@ -150,7 +150,7 @@ impl Node for ExposurePass {
         };
         let params = ctx
             .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Exposure Parameters"),
                 contents: bytemuck::bytes_of(&params),
                 usage: BufferUsages::UNIFORM,
@@ -165,7 +165,7 @@ impl Node for ExposurePass {
             .zip(bindings)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Exposure"),
             layout: &self.layout,
             entries: &entries,

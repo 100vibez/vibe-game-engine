@@ -13,12 +13,12 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 use glam::{Mat4, Vec3};
-use wgpu::util::DeviceExt;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPass, RenderPipeline};
 
 use crate::culling::Frustum;
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
@@ -312,7 +312,7 @@ impl ObjectTable {
             let (first, last) = (run[0] as usize, run[run.len() - 1] as usize);
             let offset = first * std::mem::size_of::<ModelUniformPbr>();
             let bytes = bytemuck::cast_slice(&self.rows[first..=last]);
-            queue.write_buffer(&self.rows_buffer, offset as u64, bytes);
+            queue.upload_buffer(&self.rows_buffer, offset as u64, bytes);
         }
     }
 
@@ -462,7 +462,7 @@ impl ObjectTable {
             "a frame has more lists than begin_frame was told"
         );
         visible.used += rows.len() as u32;
-        queue.write_buffer(
+        queue.upload_buffer(
             &visible.buffer,
             u64::from(first) * 4,
             bytemuck::cast_slice(rows),
@@ -504,7 +504,7 @@ impl ObjectTable {
                     pass.set_bind_group(group, object.material.as_deref().unwrap_or(none), &[]);
                 }
             }
-            pass.draw_indexed(object.indices.clone(), 0, batch.instances.clone());
+            pass.draw_indexed_counted(object.indices.clone(), 0, batch.instances.clone());
             last = Some(object);
         }
     }
@@ -612,7 +612,7 @@ pub fn create_objects_layout(device: &Device) -> BindGroupLayout {
 }
 
 fn create_rows_buffer(device: &Device, rows: &[ModelUniformPbr]) -> Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Object Table"),
         contents: bytemuck::cast_slice(rows),
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
@@ -621,7 +621,7 @@ fn create_rows_buffer(device: &Device, rows: &[ModelUniformPbr]) -> Buffer {
 
 fn create_visible(device: &Device, capacity: u32) -> Visible {
     let capacity = capacity.max(4);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+    let buffer = device.make_buffer(&wgpu::BufferDescriptor {
         label: Some("Visible Rows"),
         size: u64::from(capacity) * 4,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
@@ -640,7 +640,7 @@ fn create_bind_group(
     rows: &Buffer,
     visible: &Buffer,
 ) -> Arc<BindGroup> {
-    Arc::new(device.create_bind_group(&wgpu::BindGroupDescriptor {
+    Arc::new(device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Object Table"),
         layout,
         entries: &[

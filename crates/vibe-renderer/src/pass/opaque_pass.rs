@@ -37,9 +37,9 @@
 //! ```
 
 use wgpu::{
-    util::DeviceExt, BindGroup, Buffer, Device, LoadOp, Operations, Queue,
-    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler,
-    StoreOp, TextureFormat, TextureView,
+    BindGroup, Buffer, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler, StoreOp, TextureFormat,
+    TextureView,
 };
 
 use crate::contact_shadows::ContactShadowUniform;
@@ -49,8 +49,8 @@ use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
 use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
-use crate::shader;
 use crate::texture_utils::DefaultTextures;
+use crate::{shader, work::prelude::*};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -161,7 +161,7 @@ impl DeferredLighting {
         });
         let source = [PBR_FORWARD_SHADER, include_str!("../shaders/deferred.wgsl")].concat();
         let module = shader::create_shader_module(device, &source, "Deferred Lighting");
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Deferred Lighting"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -212,7 +212,7 @@ impl DeferredLighting {
                 resource: wgpu::BindingResource::TextureView(view),
             })
             .collect();
-        let gbuffer = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let gbuffer = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Deferred Lighting"),
             layout: &self.layout,
             entries: &entries,
@@ -238,7 +238,7 @@ impl DeferredLighting {
             pass.set_bind_group(*index, *group, &[]);
         }
         pass.set_bind_group(2, &gbuffer, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
         Ok(())
     }
 }
@@ -292,7 +292,7 @@ impl OpaquePass {
         let default_textures = DefaultTextures::new(device, queue);
 
         // Create default shadow depth texture (1x1 white = no shadow)
-        let default_shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let default_shadow_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Default Shadow Texture"),
             size: wgpu::Extent3d {
                 width: 1,
@@ -315,7 +315,7 @@ impl OpaquePass {
                 ..Default::default()
             });
         let default_local_shadow_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Default Local Shadow Buffer"),
                 contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
                 usage: wgpu::BufferUsages::UNIFORM,
@@ -340,21 +340,21 @@ impl OpaquePass {
 
         // Default contact shadow buffer (disabled)
         let default_contact_shadow_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Default Contact Shadow Buffer"),
                 contents: bytemuck::bytes_of(&ContactShadowUniform::default()),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
 
         // Default CSM buffer
-        let default_csm_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let default_csm_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Default CSM Buffer"),
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Default fog buffer (no fog)
-        let default_fog_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let default_fog_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Default Fog Buffer"),
             contents: bytemuck::bytes_of(&FogUniform::default()),
             usage: wgpu::BufferUsages::UNIFORM,
@@ -660,7 +660,7 @@ fn create_default_ibl_bind_group(
     layout: &wgpu::BindGroupLayout,
 ) -> BindGroup {
     // Create a 1x1 black BRDF LUT texture (2D)
-    let brdf_lut_texture = device.create_texture(&wgpu::TextureDescriptor {
+    let brdf_lut_texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Default BRDF LUT"),
         size: wgpu::Extent3d {
             width: 1,
@@ -677,7 +677,7 @@ fn create_default_ibl_bind_group(
     let brdf_lut_view = brdf_lut_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
     // Upload black pixel to BRDF LUT
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &brdf_lut_texture,
             mip_level: 0,
@@ -698,7 +698,7 @@ fn create_default_ibl_bind_group(
     );
 
     // Create 1x1x6 black cubemap for irradiance and prefilter
-    let cube_texture = device.create_texture(&wgpu::TextureDescriptor {
+    let cube_texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Default IBL Cubemap"),
         size: wgpu::Extent3d {
             width: 1,
@@ -726,7 +726,7 @@ fn create_default_ibl_bind_group(
     // Upload black pixels to each cube face
     let black_pixel = [0u8; 8]; // 4x f16 = 8 bytes
     for face in 0..6 {
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &cube_texture,
                 mip_level: 0,
@@ -767,7 +767,7 @@ fn create_default_ibl_bind_group(
     });
 
     // Create bind group matching the IBL layout
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Default IBL Bind Group"),
         layout,
         entries: &[

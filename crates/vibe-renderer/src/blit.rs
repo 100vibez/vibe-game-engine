@@ -3,9 +3,10 @@
 //! This module provides a lightweight pipeline for blitting HDR textures
 //! to the display surface with basic ACES tonemapping.
 
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use wgpu::{
-    util::DeviceExt, BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler,
-    TextureFormat, TextureView,
+    BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, TextureFormat,
+    TextureView,
 };
 
 /// Embedded blit shader source.
@@ -108,7 +109,7 @@ impl BlitPipeline {
         });
 
         // Create render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Blit Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -153,7 +154,7 @@ impl BlitPipeline {
 
         // Create params buffer
         let params = BlitParams::default();
-        let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let params_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Blit Params Buffer"),
             contents: bytemuck::bytes_of(&params),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -185,7 +186,7 @@ impl BlitPipeline {
 
     /// Creates a bind group for blitting from a source texture.
     pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Blit Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -222,7 +223,7 @@ impl BlitPipeline {
         target_view: &TextureView,
     ) {
         // Update params buffer
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&self.params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&self.params));
 
         // Create bind group
         let bind_group = self.create_bind_group(device, source_view);
@@ -248,6 +249,6 @@ impl BlitPipeline {
         // Draw fullscreen triangle
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, &bind_group, &[]);
-        render_pass.draw(0..3, 0..1);
+        render_pass.draw_counted(0..3, 0..1);
     }
 }

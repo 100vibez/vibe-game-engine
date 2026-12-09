@@ -3,7 +3,6 @@
 use std::sync::Mutex;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 use wgpu::{BindGroupLayout, ComputePipeline, Device, Texture, TextureView};
 
 use super::frame_settings::FrameSettings;
@@ -12,6 +11,7 @@ use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
+use crate::work::CountedDevice;
 
 /// The numbers of a frame as the shader reads them.
 #[repr(C)]
@@ -62,7 +62,7 @@ impl TemporalPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Temporal Anti-Aliasing"),
             layout: Some(&pipeline_layout),
             module: &module,
@@ -82,7 +82,7 @@ impl TemporalPass {
 impl History {
     fn new(device: &Device, width: u32, height: u32) -> Self {
         let picture = |label, format, usage| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
@@ -196,7 +196,7 @@ impl Node for TemporalPass {
         };
         let params = ctx
             .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Temporal Anti-Aliasing"),
                 contents: bytemuck::bytes_of(&params),
                 usage: wgpu::BufferUsages::UNIFORM,
@@ -219,7 +219,7 @@ impl Node for TemporalPass {
             .zip(bindings)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Temporal Anti-Aliasing"),
             layout: &self.layout,
             entries: &entries,

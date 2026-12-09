@@ -28,9 +28,9 @@ use wgpu::{
 use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
-use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
+use crate::{shader, work::CountedDevice};
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 
@@ -106,7 +106,7 @@ impl GBufferPipeline {
             .map(|format| Some(ColorTargetState::from(format)))
             .collect();
         let create = |double_sided: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("GBuffer Pipeline"),
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
@@ -165,7 +165,7 @@ impl GBufferPipeline {
     }
 
     fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("GBuffer Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -271,7 +271,7 @@ impl GBufferPass {
     /// Creates GPU resources for the GBuffer pass.
     fn create_resources(&mut self, device: &Device) {
         // Create depth texture
-        let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let depth_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("GBuffer Depth Texture"),
             size: wgpu::Extent3d {
                 width: self.width,
@@ -297,7 +297,7 @@ impl GBufferPass {
         self.depth_view = Some(depth_view);
 
         // Create normals texture (Rgba16Float for view-space normals)
-        let normals_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let normals_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("GBuffer Normals Texture"),
             size: wgpu::Extent3d {
                 width: self.width,
@@ -319,7 +319,7 @@ impl GBufferPass {
 
         self.material_views = self.deferred.then(|| {
             [BASE_COLOR_FORMAT, EMISSIVE_FORMAT].map(|format| {
-                let texture = device.create_texture(&wgpu::TextureDescriptor {
+                let texture = device.make_texture(&wgpu::TextureDescriptor {
                     label: Some("GBuffer Material Texture"),
                     size: wgpu::Extent3d {
                         width: self.width,
@@ -341,7 +341,7 @@ impl GBufferPass {
         self.normals_view = Some(normals_view);
 
         // Create roughness texture (R8Unorm)
-        let roughness_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let roughness_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("GBuffer Roughness Texture"),
             size: wgpu::Extent3d {
                 width: self.width,

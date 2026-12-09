@@ -10,6 +10,7 @@ use vibe_core::ecs::{With, World};
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
+use vibe_renderer::work::FrameCounts;
 use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
 
@@ -85,6 +86,11 @@ impl HeadlessRenderer {
     /// taken so far.
     pub fn texture_time(&self) -> std::time::Duration {
         self.state.texture_time()
+    }
+
+    /// Returns how much work the last frame that was drawn gave the GPU.
+    pub fn frame_counts(&self) -> FrameCounts {
+        self.state.frame_counts()
     }
 
     /// Returns the ECS world, for changing the scene between frames.

@@ -8,7 +8,6 @@
 use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
-use wgpu::util::DeviceExt;
 use wgpu::{
     Buffer, CommandEncoder, Device, LoadOp, Operations, RenderPassDepthStencilAttachment,
     RenderPassDescriptor, StoreOp, Texture, TextureView, TextureViewDescriptor,
@@ -22,6 +21,7 @@ use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedQueue};
 
 /// Part of its reach that the camera may move away from the centre of a map before it
 /// is drawn again. What is outside of the map is covered by the next one.
@@ -63,7 +63,7 @@ impl ShadowPass {
     /// Creates the pass with its shadow maps.
     #[must_use]
     pub fn new(device: &Device, queue: &wgpu::Queue, cascades: CsmConfig) -> Self {
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let uniform = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Sun Shadow Uniform"),
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -171,7 +171,7 @@ impl Maps {
     fn new(device: &Device, resolution: u32) -> Self {
         use wgpu::TextureUsages as Usage;
         let create = |label, usage| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: resolution,
@@ -265,7 +265,7 @@ impl Node for ShadowPass {
             state.kept = Default::default();
         }
         ctx.queue
-            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
+            .upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
         resources.add_texture_output(resources::SHADOW_ATLAS, Arc::clone(&state.maps.all_layers));
         resources.add_buffer_output(resources::CSM_UNIFORM, Arc::clone(&self.uniform));
         Ok(())

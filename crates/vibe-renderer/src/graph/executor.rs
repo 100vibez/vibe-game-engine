@@ -30,6 +30,7 @@ use super::graph::{
     ComputePassExecutionContext, PassNode, RenderPassExecutionContext, TextureResource,
 };
 use super::handle::{BufferHandle, TextureHandle};
+use crate::work::CountedDevice;
 
 /// Imported resources supplied at execution time.
 #[derive(Debug)]
@@ -638,7 +639,7 @@ impl ResourcePool {
         }
 
         // Create a new texture
-        let texture = Arc::new(device.create_texture(&desc.to_wgpu()));
+        let texture = Arc::new(device.make_texture(&desc.to_wgpu()));
         let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
 
         self.in_use_textures.push(PooledTexture {
@@ -681,8 +682,7 @@ impl ResourcePool {
             return buffer;
         }
 
-        // Create a new buffer
-        let buffer = Arc::new(device.create_buffer(&desc.to_wgpu()));
+        let buffer = Arc::new(device.make_buffer(&desc.to_wgpu()));
 
         self.in_use_buffers.push(PooledBuffer {
             buffer: buffer.clone(),

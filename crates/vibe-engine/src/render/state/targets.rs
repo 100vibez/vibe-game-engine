@@ -1,5 +1,6 @@
 //! The pictures that a frame is drawn into.
 
+use vibe_renderer::work::CountedDevice;
 use vibe_renderer::{HdrRenderTarget, RenderPipelineConfig};
 
 /// Depth and light at the size that is drawn, and light at the size of the display.
@@ -57,7 +58,7 @@ fn create_depth_texture(
     height: u32,
     format: wgpu::TextureFormat,
 ) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Render Depth Texture"),
         size: wgpu::Extent3d {
             width,
