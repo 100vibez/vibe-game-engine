@@ -5,13 +5,13 @@
 | ID | REQ-PHYS-015 |
 | Area | Physics |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/config.rs` (`PhysicsTimestep`, `PhysicsConfig::dt`) |
 | Crates | `vibe-physics` |
 
 ## Requirement
 
-`PhysicsConfig` SHALL accept only a fixed step length in seconds, and each physics step SHALL advance the simulation by that length.
+One value SHALL hold the length of a step of the simulation: the step of the fixed phase of the engine (`FixedTime`). Each physics step SHALL advance the simulation by that length, and `PhysicsConfig` SHALL hold no step length of its own.
 
 ## Rationale
 
@@ -19,14 +19,14 @@
 
 ## Acceptance criteria
 
-1. With `PhysicsTimestep::Fixed(1.0 / 120.0)` and gravity (0, -9.81, 0), a body in free fall has a vertical velocity of -9.81 m/s ± 1% after 120 steps.
-2. With the default configuration the same velocity is reached after 60 steps.
-3. `PhysicsTimestep` has no variant that stands for a variable step.
-4. Reading a `PhysicsConfig` from data whose time step is `"Variable"` fails with an error.
+1. With a step of `FixedTime` of 1/120 s and gravity (0, -9.81, 0), a body in free fall has a vertical velocity of -9.81 m/s ± 1% after 120 steps.
+2. With the default step the same velocity is reached after 60 steps.
+3. `vibe-physics` has no type and no field that holds a step length or stands for a variable step.
+4. Reading a `PhysicsConfig` from data that has a time step fails with an error.
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/timestep.rs`, named `req_phys_015_*`. Criteria 1 and 2 step a `PhysicsWorld` through `physics_step` and assert the velocity of the body. Criterion 4 deserialises a `PhysicsConfig` from JSON. Criterion 3 is checked by inspection.
+`req_phys_015_a_step_advances_by_the_fixed_step_of_the_engine` in `crates/vibe-physics/tests/plugin.rs` (criteria 1 and 2), and `req_phys_015_data_with_a_time_step_is_refused` in `crates/vibe-physics/src/config.rs` (criterion 4). Criterion 3 is checked by inspection.
 
 ## Notes
 
@@ -37,3 +37,7 @@ Alternative: implement `Variable` as documented, one step per frame with the fra
 When REQ-PHYS-003 is implemented, the step of the fixed schedule (REQ-CORE-002) and `PhysicsTimestep::Fixed` must be one value. Which of the two holds it is left to that work.
 
 A step length that is zero, negative or not finite is passed to rapier unchecked today. This requirement does not cover it.
+
+**As built (issue #302), with a change of the requirement.** The text before this change asked that `PhysicsConfig` accept only a fixed step, and left open which of the two values holds the step once physics runs in the fixed phase. That work chose `FixedTime`: the systems of a game in `FixedStep` and the simulation then have one rate, and there is one place to set it. So `PhysicsTimestep`, the field `PhysicsConfig::timestep`, `with_timestep` and `dt` are removed, and the requirement and its criteria 1, 3 and 4 are rewritten to say that. `PhysicsConfig` refuses fields it does not know, so data written for the old type is an error and not a step length that is silently dropped.
+
+The rationale above describes the code before this change. The alternative that was not taken: keep `PhysicsTimestep::Fixed` and copy it into `FixedTime`, which gives two places to set one value.

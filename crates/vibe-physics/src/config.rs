@@ -7,32 +7,18 @@ use glam::Vec2;
 #[cfg(feature = "3d")]
 use glam::Vec3;
 
-/// Physics timestep mode.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum PhysicsTimestep {
-    /// Fixed timestep (recommended for determinism).
-    Fixed(f32),
-    /// Variable timestep using frame delta time.
-    Variable,
-}
-
-impl Default for PhysicsTimestep {
-    fn default() -> Self {
-        Self::Fixed(1.0 / 60.0)
-    }
-}
-
 /// Global physics configuration.
+///
+/// The length of a step is not here: the simulation advances by the fixed step of the
+/// engine, which is the resource `vibe_core::FixedTime`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PhysicsConfig {
     /// Gravity vector.
     #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub gravity: Vec2,
     #[cfg(feature = "3d")]
     pub gravity: Vec3,
-
-    /// Physics timestep mode.
-    pub timestep: PhysicsTimestep,
 
     /// Number of solver iterations (higher = more accurate, slower).
     pub solver_iterations: u32,
@@ -49,7 +35,6 @@ impl Default for PhysicsConfig {
             gravity: Vec2::new(0.0, -9.81),
             #[cfg(feature = "3d")]
             gravity: Vec3::new(0.0, -9.81, 0.0),
-            timestep: PhysicsTimestep::default(),
             solver_iterations: 4,
             paused: false,
         }
@@ -79,27 +64,11 @@ impl PhysicsConfig {
         self
     }
 
-    /// Sets the timestep mode.
-    #[must_use]
-    pub fn with_timestep(mut self, timestep: PhysicsTimestep) -> Self {
-        self.timestep = timestep;
-        self
-    }
-
     /// Sets the number of solver iterations.
     #[must_use]
     pub fn with_solver_iterations(mut self, iterations: u32) -> Self {
         self.solver_iterations = iterations;
         self
-    }
-
-    /// Returns the fixed timestep value, or a default if using variable timestep.
-    #[must_use]
-    pub fn dt(&self) -> f32 {
-        match self.timestep {
-            PhysicsTimestep::Fixed(dt) => dt,
-            PhysicsTimestep::Variable => 1.0 / 60.0,
-        }
     }
 }
 
@@ -119,11 +88,14 @@ mod tests {
     }
 
     #[test]
-    fn test_timestep_dt() {
-        let fixed = PhysicsConfig::new().with_timestep(PhysicsTimestep::Fixed(1.0 / 120.0));
-        assert!((fixed.dt() - 1.0 / 120.0).abs() < 0.0001);
+    fn req_phys_015_data_with_a_time_step_is_refused() {
+        use serde::de::value::{Error, MapDeserializer};
 
-        let variable = PhysicsConfig::new().with_timestep(PhysicsTimestep::Variable);
-        assert!((variable.dt() - 1.0 / 60.0).abs() < 0.0001);
+        let data = MapDeserializer::<_, Error>::new([("timestep", "Variable")].into_iter());
+        let error = PhysicsConfig::deserialize(data).expect_err("the field is not known");
+        assert!(
+            error.to_string().contains("unknown field `timestep`"),
+            "{error}"
+        );
     }
 }

@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-013 |
 | Area | Physics |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/plugin.rs`, `crates/vibe-engine/src/convenience.rs` (`DefaultPlugins`) |
 | Crates | `vibe-physics` |
 
@@ -35,7 +35,7 @@ The configuration takes effect only when it is given after `DefaultPlugins`, and
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/plugin_config.rs`, named `req_phys_013_*`. They build a `vibe_core::App`, add the plugins in each order and read the resources from `App::world`. The only physics plugin that `DefaultPlugins` adds is `PhysicsPlugin`, so the tests use `PhysicsPlugin` and need no renderer.
+Tests named `req_phys_013_*` in `crates/vibe-physics/tests/plugin.rs`. They build a `vibe_core::App`, add the plugins in each order and read the resources from `App::world`. The only physics plugin that `DefaultPlugins` adds is `PhysicsPlugin`, so the tests use `PhysicsPlugin` and need no renderer.
 
 ## Notes
 
@@ -44,3 +44,5 @@ Criterion 7 depends on REQ-PHYS-001: today neither plugin registers a system. It
 Design choice in criterion 5: an explicit configuration wins over the default, and between two explicit ones the last wins. The alternatives are that the first wins, or that the second is refused with an error in the log.
 
 Alternative to the whole requirement: remove `PhysicsPluginWithConfig` and document `App::insert_resource` as the one way to configure physics. Criteria 3, 4 and 6 would remain.
+
+**As built (issue #302).** `PhysicsPlugin` inserts the default configuration only when the app has none. `PhysicsPluginWithConfig` always inserts its own. Both insert a `PhysicsWorld` only when the app has none, and add the systems only once. The tests are `req_phys_013_*` in `crates/vibe-physics/tests/plugin.rs`.

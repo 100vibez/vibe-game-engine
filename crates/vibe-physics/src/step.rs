@@ -1,0 +1,133 @@
+//! The step of the simulation, and the events that it sends (REQ-PHYS-001, REQ-PHYS-014).
+
+// System functions take their parameters by value.
+#![allow(clippy::needless_pass_by_value)]
+
+use std::sync::Mutex;
+
+use vibe_core::ecs::{EventWriter, Res, ResMut};
+use vibe_core::Time;
+
+#[cfg(all(feature = "2d", not(feature = "3d")))]
+use rapier2d::prelude::*;
+#[cfg(feature = "3d")]
+use rapier3d::prelude::*;
+
+use crate::config::PhysicsConfig;
+use crate::events::{CollisionStarted, CollisionStopped};
+use crate::world::PhysicsWorld;
+
+/// Keeps what the library reports during one step.
+#[derive(Default)]
+struct Reported(Mutex<Vec<CollisionEvent>>);
+
+impl EventHandler for Reported {
+    fn handle_collision_event(
+        &self,
+        _bodies: &RigidBodySet,
+        _colliders: &ColliderSet,
+        event: CollisionEvent,
+        _contact_pair: Option<&ContactPair>,
+    ) {
+        if let Ok(mut reported) = self.0.lock() {
+            reported.push(event);
+        }
+    }
+
+    fn handle_contact_force_event(
+        &self,
+        _dt: Real,
+        _bodies: &RigidBodySet,
+        _colliders: &ColliderSet,
+        _contact_pair: &ContactPair,
+        _total_force_magnitude: Real,
+    ) {
+    }
+}
+
+/// Advances the simulation by the time of the step that is running, and sends an event for
+/// each pair of colliders that started or stopped touching.
+///
+/// `PhysicsPlugin` runs it in the phase `FixedStep`, where [`Time::delta`] is the length of
+/// the fixed step. Nothing happens while `PhysicsConfig::paused` is set.
+pub fn physics_step(
+    config: Res<PhysicsConfig>,
+    time: Res<Time>,
+    mut world: ResMut<PhysicsWorld>,
+    mut started: EventWriter<CollisionStarted>,
+    mut stopped: EventWriter<CollisionStopped>,
+) {
+    let step = time.delta_secs();
+    if config.paused || step <= 0.0 {
+        return;
+    }
+    world.integration_parameters.dt = step;
+    world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
+
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    let gravity = vector![config.gravity.x, config.gravity.y];
+    #[cfg(feature = "3d")]
+    let gravity = vector![config.gravity.x, config.gravity.y, config.gravity.z];
+
+    let reported = Reported::default();
+    let PhysicsWorld {
+        physics_pipeline,
+        integration_parameters,
+        island_manager,
+        broad_phase,
+        narrow_phase,
+        bodies,
+        colliders,
+        impulse_joints,
+        multibody_joints,
+        ccd_solver,
+        ..
+    } = &mut *world;
+    physics_pipeline.step(
+        &gravity,
+        integration_parameters,
+        island_manager,
+        broad_phase,
+        narrow_phase,
+        bodies,
+        colliders,
+        impulse_joints,
+        multibody_joints,
+        ccd_solver,
+        &(),
+        &reported,
+    );
+
+    for event in reported.0.into_inner().unwrap_or_default() {
+        send(&world, event, &mut started, &mut stopped);
+    }
+}
+
+/// Sends the event of the engine for one report of the library. A collider whose entity is
+/// gone has no event.
+fn send(
+    world: &PhysicsWorld,
+    event: CollisionEvent,
+    started: &mut EventWriter<CollisionStarted>,
+    stopped: &mut EventWriter<CollisionStopped>,
+) {
+    let (first, second) = (event.collider1(), event.collider2());
+    let entities = (world.collider_entity(first), world.collider_entity(second));
+    let (Some(entity_a), Some(entity_b)) = entities else {
+        return;
+    };
+    if event.stopped() {
+        stopped.send(CollisionStopped::new(entity_a, entity_b));
+        return;
+    }
+    let is_sensor = |handle| {
+        let collider = world.colliders.get(handle);
+        collider.is_some_and(Collider::is_sensor)
+    };
+    started.send(CollisionStarted {
+        entity_a,
+        entity_b,
+        sensor_a: is_sensor(first),
+        sensor_b: is_sensor(second),
+    });
+}

@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-002 |
 | Area | Physics |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #4, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-physics` |
 
@@ -26,3 +26,7 @@ An `ExternalForce` component SHALL apply its force and torque once per physics s
 ## Verification
 
 Unit tests stepping a `PhysicsWorld` and asserting velocity after a known number of steps.
+
+## Notes
+
+**As built (issue #302).** `apply_forces` takes the force of the step before away and adds the force of the component, in every step. It wakes the body only when the force or the torque is not zero. A body whose `ExternalForce` was removed has its force taken away in the next step. The tests are `req_phys_002_*` in `crates/vibe-physics/tests/plugin.rs`. It is implemented with REQ-PHYS-001 because the plugin now runs this system.

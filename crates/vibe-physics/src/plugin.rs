@@ -1,25 +1,31 @@
 //! Physics plugin for Vibe engine.
 
+use vibe_core::ecs::SystemOrder;
 use vibe_core::plugin::Plugin;
-use vibe_core::App;
+use vibe_core::{App, Phase};
 
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped, ContactForceEvent};
+use crate::step::physics_step;
+use crate::systems::{
+    apply_forces, sync_new_bodies, sync_new_colliders, sync_removed_bodies, sync_transforms_to_ecs,
+    sync_velocities_from_rapier,
+};
 use crate::world::PhysicsWorld;
 
 /// Physics plugin that integrates Rapier physics into the Vibe engine.
 ///
-/// # Features
+/// It adds the systems of physics to the phase `FixedStep`, in this order: remove what
+/// lost its components, make new bodies and colliders, apply forces, step, write the
+/// results to the components. So the simulation advances by the fixed step of the engine
+/// (`vibe_core::FixedTime`), whatever the rate of the display.
 ///
-/// - Rigid body dynamics (dynamic, static, kinematic)
-/// - Collision detection and response
-/// - Scene queries (ray casting, point queries)
-/// - Collision events
+/// A `PhysicsConfig` or a `PhysicsWorld` that the app has already is kept.
 ///
 /// # Example
 ///
-/// ```ignore
-/// use vibe::prelude::*;
+/// ```
+/// use vibe_core::App;
 /// use vibe_physics::prelude::*;
 ///
 /// let mut app = App::new();
@@ -29,24 +35,17 @@ pub struct PhysicsPlugin;
 
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
-        // Insert resources
-        app.world_mut().insert_resource(PhysicsConfig::default());
-        app.world_mut().insert_resource(PhysicsWorld::new());
-
-        // Register events
-        app.add_event::<CollisionStarted>()
-            .add_event::<CollisionStopped>()
-            .add_event::<ContactForceEvent>();
-
-        // Add systems to schedule
-        // Note: System ordering will be handled by the engine's schedule
-        // For now, we register systems that will be called appropriately
-
-        log::info!("PhysicsPlugin initialized");
+        if !app.world().contains_resource::<PhysicsConfig>() {
+            app.world_mut().insert_resource(PhysicsConfig::default());
+        }
+        add_physics(app);
     }
 }
 
 /// Physics plugin with custom configuration.
+///
+/// Its configuration wins over the default of [`PhysicsPlugin`], whichever of the two is
+/// added first. Of two configurations given this way, the last wins.
 pub struct PhysicsPluginWithConfig {
     /// The physics configuration to use.
     pub config: PhysicsConfig,
@@ -62,17 +61,42 @@ impl PhysicsPluginWithConfig {
 
 impl Plugin for PhysicsPluginWithConfig {
     fn build(&self, app: &mut App) {
-        // Insert resources with custom config
         app.world_mut().insert_resource(self.config.clone());
-        app.world_mut().insert_resource(PhysicsWorld::new());
-
-        // Register events
-        app.add_event::<CollisionStarted>()
-            .add_event::<CollisionStopped>()
-            .add_event::<ContactForceEvent>();
-
-        log::info!("PhysicsPlugin initialized with custom config");
+        add_physics(app);
     }
+}
+
+/// Says that the systems of physics are in the app, so that a second plugin does not add
+/// them again.
+struct SystemsAdded;
+vibe_core::resource!(SystemsAdded);
+
+/// Adds what both plugins share, once in an app.
+fn add_physics(app: &mut App) {
+    if !app.world().contains_resource::<PhysicsWorld>() {
+        app.world_mut().insert_resource(PhysicsWorld::new());
+    }
+    if app.world().contains_resource::<SystemsAdded>() {
+        return;
+    }
+    app.world_mut().insert_resource(SystemsAdded);
+    app.add_event::<CollisionStarted>()
+        .add_event::<CollisionStopped>()
+        .add_event::<ContactForceEvent>();
+    app.add_system_in(
+        Phase::FixedStep,
+        (
+            sync_removed_bodies,
+            sync_new_bodies,
+            sync_new_colliders,
+            apply_forces,
+            physics_step,
+            sync_transforms_to_ecs,
+            sync_velocities_from_rapier,
+        )
+            .chain(),
+    );
+    log::info!("PhysicsPlugin initialized");
 }
 
 #[cfg(test)]

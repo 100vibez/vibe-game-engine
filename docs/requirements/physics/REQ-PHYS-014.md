@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-014 |
 | Area | Physics |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/plugin.rs`, `crates/vibe-core/src/app.rs` |
 | Crates | `vibe-physics`, `vibe-core` |
 
@@ -31,7 +31,7 @@ Today the queues stay empty, because nothing sends an event: `physics_step` pass
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/events.rs`, named `req_phys_014_*`. They use a `vibe_core::App` with `PhysicsPlugin` and a system that counts the events it reads, update the app a known number of times and assert the count and the lengths of the `Events` resources.
+Tests named `req_phys_014_*` in `crates/vibe-physics/tests/events.rs`. They use a `vibe_core::App` with `PhysicsPlugin` and a system that counts the events it reads, update the app a known number of times and assert the count and the lengths of the queues, read with `World::event_count`.
 
 ## Notes
 
@@ -42,3 +42,9 @@ Whether `ContactForceEvent` is sent at all is not decided here: REQ-PHYS-001 nam
 [REQ-CORE-012](../core/REQ-CORE-012.md) is that general support, and the plugin now adds its three event types through it. Its criterion 3 counts the frames in which the fixed step ran; criterion 3 here is read in the same way.
 
 Alternative: give `App` general support for events, a method that registers an event type and keeps its queue up to date. That would be a requirement of the `CORE` area, and this one would be met through it. The requirement here says only what the physics events must do, so either design satisfies it.
+
+**As built (issue #302).** The queues are those of [REQ-CORE-012](../core/REQ-CORE-012.md). The tests are `req_phys_014_*` in `crates/vibe-physics/tests/events.rs`: a ball that lands on a floor and is pushed off it, with one reader before the fixed step and one after it and with frames that run no step between (criteria 1, 2, 3, 6 and 7); a body that is moved into a sensor and out of it in every step, 1000 times each (criterion 4) and three times in one frame (criterion 5).
+
+`ContactForceEvent` is not sent. The type and its queue are still there; whether to send it or remove it is not decided.
+
+No event is sent for a collider whose entity is gone, so a contact that ends because an entity was removed gives no `CollisionStopped`.

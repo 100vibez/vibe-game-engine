@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-003 |
 | Area | Physics |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Finding #6, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-physics` |
 
@@ -30,3 +30,7 @@ Integration test driving the app with synthetic frame deltas at three rates.
 ## Notes
 
 Depends on REQ-CORE-002.
+
+**As built (issue #302).** The systems of physics are in the phase `FixedStep`, and `physics_step` advances by `Time::delta`, which in that phase is the step of `FixedTime`. While `PhysicsConfig::paused` is set the step is skipped; the time of those fixed steps is not kept. The tests are `req_phys_003_*` in `crates/vibe-physics/tests/plugin.rs`. The test of criterion 1 runs one second of frames and half a step more, so that the rounding of the last frame does not decide whether the last step has run.
+
+**Criterion 2 is open**, so the status is `Implemented`: the drawn pose is that of the last step. Interpolation needs the two last poses of each body and a reader in the code of the renderer; it is its own piece of work.

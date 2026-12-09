@@ -52,4 +52,4 @@ cargo run -p physics-demo
 
 - Window title shows entity count and current gravity
 - Bodies are colored randomly on spawn
-- Physics runs at fixed timestep via `PhysicsConfig`
+- `PhysicsPlugin`, which is part of `DefaultPlugins`, runs the simulation in the fixed step of the engine

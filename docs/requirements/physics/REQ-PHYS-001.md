@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-001 |
 | Area | Physics |
 | Priority | Critical |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #3, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-physics` |
 
@@ -27,3 +27,9 @@ Adding `PhysicsPlugin` to an app SHALL register every physics system in a define
 ## Verification
 
 Integration test stepping an app with a falling body onto a static collider and asserting its position and the collision events.
+
+## Notes
+
+**As built (issue #302).** Both plugins add the same seven systems to the phase `FixedStep`, as one chain: `sync_removed_bodies`, `sync_new_bodies`, `sync_new_colliders`, `apply_forces`, `physics_step`, `sync_transforms_to_ecs`, `sync_velocities_from_rapier`. They are added once in an app, whichever plugins are added. Every collider asks the library for collision events, and `physics_step` sends `CollisionStarted` and `CollisionStopped` after each step. The tests are `req_phys_001_*` in `crates/vibe-physics/tests/plugin.rs`; criterion 4 is the first test of `crates/vibe-physics/tests/events.rs`.
+
+The rationale above describes the code before this change.

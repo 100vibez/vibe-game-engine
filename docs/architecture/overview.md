@@ -61,7 +61,7 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 |---|---|
 | `CorePlugin` | The `propagate_transforms` system, in the phase `Derive` |
 | `RenderPlugin` | One system that has no effect yet. Drawing is done by the system that `setup_renderer` adds, not by this plugin |
-| `PhysicsPlugin` | The physics resources. It adds no systems, so nothing moves ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)) |
+| `PhysicsPlugin` | The physics resources, and the systems of physics in the phase `FixedStep` |
 | `DefaultPlugins` | The three plugins above |
 | `FlyCameraPlugin` | Keyboard movement for the first camera |
 
@@ -80,7 +80,7 @@ With `Game`, the system of `Draw` creates the renderer on the first frame, appli
 
 What is missing:
 
-- The phase `FixedStep` has its own rate and a limit of steps; no system of the engine is in it yet, and physics is not ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
+- The drawn pose of a body is that of the last fixed step; it is not interpolated ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
 - `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 

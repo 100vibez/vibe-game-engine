@@ -13,7 +13,6 @@ use glam::Vec3;
 use vibe_core::components::Transform;
 
 use crate::components::{Collider, ExternalForce, ExternalImpulse, RigidBodyType, Velocity};
-use crate::config::PhysicsConfig;
 use crate::world::PhysicsWorld;
 
 #[cfg(feature = "3d")]
@@ -145,6 +144,7 @@ pub fn sync_new_colliders(
                 .restitution(collider.restitution)
                 .density(collider.density)
                 .sensor(collider.sensor)
+                .active_events(ActiveEvents::COLLISION_EVENTS)
                 .build();
 
             // Use destructuring to get separate mutable borrows
@@ -204,6 +204,7 @@ pub fn sync_new_colliders(
                 .restitution(collider.restitution)
                 .density(collider.density)
                 .sensor(collider.sensor)
+                .active_events(ActiveEvents::COLLISION_EVENTS)
                 .build();
 
             // Use destructuring to get separate mutable borrows
@@ -286,8 +287,18 @@ pub fn sync_removed_bodies(
 pub fn apply_forces(
     mut world: ResMut<PhysicsWorld>,
     force_query: Query<(Entity, &ExternalForce)>,
+    mut without_force: RemovedComponents<ExternalForce>,
     mut impulse_query: Query<(Entity, &mut ExternalImpulse)>,
 ) {
+    // A body that lost its force stops being pushed.
+    for entity in without_force.read() {
+        let handle = world.entity_to_body.get(&entity).copied();
+        if let Some(body) = handle.and_then(|handle| world.bodies.get_mut(handle)) {
+            body.reset_forces(false);
+            body.reset_torques(false);
+        }
+    }
+
     // Collect force data first to avoid borrow conflicts
     let forces: Vec<_> = force_query
         .iter()
@@ -310,15 +321,27 @@ pub fn apply_forces(
                 {
                     use rapier2d::prelude::*;
                     let (force, torque) = force_data;
-                    body.add_force(vector![force.x, force.y], true);
-                    body.add_torque(torque, true);
+                    // The library keeps a force until it is reset, so the force of the step
+                    // before is taken away first (REQ-PHYS-002).
+                    body.reset_forces(false);
+                    body.reset_torques(false);
+                    if force != Vec2::ZERO || torque != 0.0 {
+                        body.add_force(vector![force.x, force.y], true);
+                        body.add_torque(torque, true);
+                    }
                 }
                 #[cfg(feature = "3d")]
                 {
                     use rapier3d::prelude::*;
                     let (force, torque) = force_data;
-                    body.add_force(vector![force.x, force.y, force.z], true);
-                    body.add_torque(vector![torque.x, torque.y, torque.z], true);
+                    // The library keeps a force until it is reset, so the force of the step
+                    // before is taken away first (REQ-PHYS-002).
+                    body.reset_forces(false);
+                    body.reset_torques(false);
+                    if force != Vec3::ZERO || torque != Vec3::ZERO {
+                        body.add_force(vector![force.x, force.y, force.z], true);
+                        body.add_torque(vector![torque.x, torque.y, torque.z], true);
+                    }
                 }
             }
         }
@@ -387,89 +410,6 @@ pub fn apply_forces(
                 impulse.torque_impulse = Vec3::ZERO;
             }
         }
-    }
-}
-
-/// System to step the physics simulation.
-pub fn physics_step(config: Res<PhysicsConfig>, mut world: ResMut<PhysicsWorld>) {
-    if config.paused {
-        return;
-    }
-
-    // Update integration parameters
-    world.integration_parameters.dt = config.dt();
-    world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
-
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
-    {
-        use rapier2d::prelude::*;
-
-        let gravity = vector![config.gravity.x, config.gravity.y];
-
-        let PhysicsWorld {
-            physics_pipeline,
-            integration_parameters,
-            island_manager,
-            broad_phase,
-            narrow_phase,
-            bodies,
-            colliders,
-            impulse_joints,
-            multibody_joints,
-            ccd_solver,
-            ..
-        } = &mut *world;
-
-        physics_pipeline.step(
-            &gravity,
-            integration_parameters,
-            island_manager,
-            broad_phase,
-            narrow_phase,
-            bodies,
-            colliders,
-            impulse_joints,
-            multibody_joints,
-            ccd_solver,
-            &(),
-            &(),
-        );
-    }
-
-    #[cfg(feature = "3d")]
-    {
-        use rapier3d::prelude::*;
-
-        let gravity = vector![config.gravity.x, config.gravity.y, config.gravity.z];
-
-        let PhysicsWorld {
-            physics_pipeline,
-            integration_parameters,
-            island_manager,
-            broad_phase,
-            narrow_phase,
-            bodies,
-            colliders,
-            impulse_joints,
-            multibody_joints,
-            ccd_solver,
-            ..
-        } = &mut *world;
-
-        physics_pipeline.step(
-            &gravity,
-            integration_parameters,
-            island_manager,
-            broad_phase,
-            narrow_phase,
-            bodies,
-            colliders,
-            impulse_joints,
-            multibody_joints,
-            ccd_solver,
-            &(),
-            &(),
-        );
     }
 }
 
