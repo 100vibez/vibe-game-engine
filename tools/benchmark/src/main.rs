@@ -60,7 +60,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
     let sponza = std::env::var(SPONZA).ok();
     if sponza.is_none() {
-        eprintln!("Sponza is left out. Set {SPONZA} to the path of its .gltf file.");
+        eprintln!(
+            "Sponza is left out. Run `python3 scripts/fetch_sponza.py` and set {SPONZA} as it prints."
+        );
     }
     let mut report = Report::new(1920, 1080, options.lighting, options.encoder);
     for scene in scenes::all(sponza) {
