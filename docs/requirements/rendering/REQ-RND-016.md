@@ -7,7 +7,7 @@
 | Priority | High |
 | Status | Proposed |
 | Source | Step 2 of the Renderer Design, `docs/rendering/design.md`; analysis in issue #80 |
-| Crates | To be decided in the issue: an example, and a script in `scripts/` |
+| Crates | An example, to be decided in the issue; `scripts/fetch_sponza.py` |
 
 ## Requirement
 
@@ -36,6 +36,8 @@ Criteria 1 to 4, 6 and 7 by running the commands. Criterion 5 by putting our pic
 Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for measuring.
 
 The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9` on 2026-12-03, from <https://cdrdv2.intel.com/v1/dl/getContent/830833>. Its license file contains CC BY 4.0, and above it the sentence "For personal use and educational use. Limited commercial use for marketing and print purposes." The scene is therefore a test scene only, and is not shipped with the engine or a game.
+
+`scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. The script prints the value of `VIBE_SPONZA`.
 
 The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. They are loaded while the first frame waits, which stays so until step 6.
 

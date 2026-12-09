@@ -12,7 +12,7 @@ cargo run --release -p vibe-benchmark -- compare A B     # what changed between 
 scripts/same_pictures.sh                                 # do the pictures stay the same? See below
 ```
 
-It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version: set `VIBE_SPONZA` to the path of the `.gltf` file.
+It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it, unpacks it into `external/sponza/` and prints the value to set `VIBE_SPONZA` to: the path of the `.gltf` file.
 
 The variable `WGPU_BACKEND` chooses the API below `wgpu`: `vulkan`, `dx12` or `metal`.
 
