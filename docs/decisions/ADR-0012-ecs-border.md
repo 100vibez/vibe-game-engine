@@ -80,7 +80,7 @@ Two trials showed that B and C can be built: a game crate with a component, a re
 | 3 | Transforms: computed once, for what changed, read by every part | 1 | Done (#279, #293) |
 | 4 | Physics on systems, events and the fixed step | 1 | Done (#302, #311). Drawing the pose between two fixed steps is open (#322) |
 | 5 | The renderer: the copy step as a phase that reads changes | 1, 3; with the rendering work | Not started |
-| 6 | Assets: handles in components, loading state as data | | Study in progress (#324) |
+| 6 | Assets: handles in components, loading state as data | | Study done (#327). Decided in [ADR-0013](ADR-0013-assets.md); its order of work is not started |
 | 7 | World to document, through the registry | 2b | Not started |
 | 8 | User interface, editor, audio: their own studies | | Not started |
 | Apart | The glossary, and the words "prefab", "cook" and "streaming source" | | Done (#254) |

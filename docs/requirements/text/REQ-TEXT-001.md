@@ -15,7 +15,7 @@ The engine SHALL draw text with fonts that come with the engine or the game, so 
 
 ## Rationale
 
-Text uses the fonts of the operating system (`TextRenderer` in `crates/vibe-ui/src/render/text.rs`): another one on macOS, Windows and Linux. Where there is none, as in a browser or a small container, the program stops.
+Text used the fonts of the operating system (`TextRenderer` of the former `vibe-ui` crate, removed in #77): another one on macOS, Windows and Linux. Where there was none, as in a browser or a small container, the program stopped.
 
 ## Acceptance criteria
 

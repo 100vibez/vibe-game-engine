@@ -219,7 +219,7 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
         save(&shot.name, draw(&features, &shot.config)?)?;
     }
     // The scenes of the benchmark, on a short piece in the middle of their paths.
-    for mut scene in scenes::all(sponza) {
+    for mut scene in scenes::all(sponza)? {
         let middle = scenes::camera_at_points(&scene.path, 0.3, 0.33);
         scene.path = middle;
         let config = crate::config(PipelineTemplate::Deferred);

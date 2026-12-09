@@ -9,6 +9,7 @@ cargo run --release -p vibe-benchmark                    # all scenes
 cargo run --release -p vibe-benchmark -- sponza          # some scenes
 cargo run --release -p vibe-benchmark -- --forward        # forward instead of deferred lighting
 cargo run --release -p vibe-benchmark -- compare A B     # what changed between two reports
+cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json   # did the work change? See below
 scripts/same_pictures.sh                                 # do the pictures stay the same? See below
 ```
 
@@ -23,6 +24,11 @@ The report is `target/benchmark/<commit>-<lighting>-<api>.json`. It names the ma
 | `sponza` | Intel Sponza: a walk along the courtyard, into the arcade, and up |
 | `objects-2500`, `objects-10000` | A field of cubes and spheres, each with its own material. Most are out of view |
 | `lights-64`, `lights-1024` | 2,500 objects and point lights. The more lights, the less far each reaches |
+| `materials-64`, `materials-1024` | The 2,500 objects of `objects-2500`, sharing 64 or 1,024 materials. Each material has its own three textures: colour, normals, and roughness with metalness. Neighbours have different materials |
+
+The textures of the `materials` scenes are generated from the number of their material and written to `target/benchmark/materials` (128×128 pixels; 3,072 files, 36 MB, for `materials-1024`). A file is written again only when its bytes would differ.
+
+Why these numbers: the renderer creates one bind group for the textures of each material and switches it between draws, and objects with the same material are drawn together. The objects and the camera are those of `objects-2500`, so the only difference is the number of materials. `materials-64` has about twice the 28 materials of Intel Sponza, each on about 40 objects, so drawing them together still saves work. `materials-1024` leaves two or three objects per material, so nearly every draw switches its textures, and its 3,072 textures are 40 times the 72 of Intel Sponza. Both have more textures than the 16 that a shader stage can read at the base level (`docs/rendering/design.md`), so on such a GPU they stay grouped by material. The textures are small, so that their number shows and not their size.
 
 ## How it measures
 
@@ -67,10 +73,20 @@ cargo run --release -p vibe-benchmark -- pictures <folder>         # draws the s
 cargo run --release -p vibe-benchmark -- same <before> <after>      # compares two folders
 ```
 
+## Counts
+
+Each scene of the report has the counts of REQ-RND-013: draw calls, triangles, the buffers, textures, bind groups and pipelines that were created, and the bytes sent to the GPU. They are given for the first frame, which loads the scene, and for all measured frames together, and do not depend on the speed of the machine. `compare` prints those that changed.
+
+```bash
+cargo run -p vibe-benchmark -- counts                                     # writes target/benchmark/counts.json
+cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json # fails when a count differs
+```
+
+`counts` draws the smallest size of each generated scene (`objects-2500`, `lights-64`, `materials-64`) at 320×180 with deferred lighting, for one frame and then 30 frames along the path, and measures no time. Its textures are not compressed, because whether they are depends on the GPU. It takes a few seconds on a GPU and is meant for CI, on the software driver. When a change of the renderer changes the counts on purpose, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json` in the same pull request.
+
 ## Not there yet
 
-- scenes for many different textures
-- the counters of REQ-RND-013, and a run in CI that checks them
+- a run in CI of `counts --check`
 
 ## Textures
 

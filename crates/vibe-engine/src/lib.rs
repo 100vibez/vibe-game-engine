@@ -222,8 +222,6 @@ mod book {
     mod getting_started_quick_start {}
     #[doc = include_str!("../../../docs/systems/physics.md")]
     mod systems_physics {}
-    #[doc = include_str!("../../../docs/systems/ui.md")]
-    mod systems_ui {}
     #[doc = include_str!("../../../docs/reference/api.md")]
     mod reference_api {}
 }
