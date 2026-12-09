@@ -7,4 +7,4 @@
 The files are unmodified. The choice is recorded in issue #65.
 
 The editor's second font, JetBrains Mono NL, is the font that comes with the engine. The editor
-uses it from `crates/vibe-text/assets/fonts/`, where its licence is too (issue #101).
+uses it as `vibe_text::BUILTIN_FONT`; the file and its licence are in `crates/vibe-text/assets/fonts/` (issue #101).

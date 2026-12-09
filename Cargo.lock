@@ -5180,6 +5180,7 @@ dependencies = [
  "vibe-core",
  "vibe-renderer",
  "vibe-scene",
+ "vibe-text",
  "wgpu",
  "winit",
 ]

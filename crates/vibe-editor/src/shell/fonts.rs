@@ -6,8 +6,7 @@ use std::sync::Arc;
 use egui::{FontData, FontDefinitions, FontFamily};
 
 const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
-const JETBRAINS_MONO_NL: &[u8] =
-    include_bytes!("../../../vibe-text/assets/fonts/JetBrainsMonoNL-Regular.ttf");
+const JETBRAINS_MONO_NL: &[u8] = vibe_text::BUILTIN_FONT;
 
 /// Makes the editor's fonts the first choice of `ctx`.
 ///
