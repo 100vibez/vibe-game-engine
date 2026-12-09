@@ -17,11 +17,7 @@
 use rand::Rng;
 use vibe_engine::prelude::*;
 
-// Physics systems need to be imported from the physics module
-use vibe_engine::physics::{
-    physics_step, sync_new_bodies, sync_new_colliders, sync_transforms_to_ecs, Collider,
-    PhysicsConfig, Velocity,
-};
+use vibe_engine::physics::{Collider, PhysicsConfig, Velocity};
 
 // Advanced imports for custom rendering
 use vibe_engine::advanced::{CameraUniform, GpuMesh, MeshData, UnlitPipeline};
@@ -81,11 +77,7 @@ fn main() {
         // Game systems
         .add_system(spawn_system)
         .add_system(gravity_control_system)
-        .add_system(update_title_system)
-        // Physics systems in order
-        .add_system((sync_new_bodies, sync_new_colliders).chain())
-        .add_system(physics_step.after(sync_new_colliders))
-        .add_system(sync_transforms_to_ecs.after(physics_step));
+        .add_system(update_title_system);
 
     // Create initial scene
     setup_scene(&mut app);

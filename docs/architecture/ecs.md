@@ -182,7 +182,7 @@ A system that reads or writes an event type that was not added stops the app at 
 
 The renderer components are described in [Rendering Basics](../rendering/basics.md), [PBR Pipeline](../rendering/pbr-pipeline.md) and [Materials](../rendering/materials.md).
 
-`vibe-physics` defines `RigidBodyType`, `Collider`, `Velocity` and other components. `PhysicsPlugin` adds no systems, so they have no effect unless the game adds the physics systems itself ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+`vibe-physics` defines `RigidBodyType`, `Collider`, `Velocity` and other components. `PhysicsPlugin` adds the systems that copy them to the physics library, step it and copy the results back, in the phase `FixedStep`. See [Physics](../systems/physics.md).
 
 ### Transform
 

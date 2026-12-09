@@ -2,43 +2,24 @@
 
 `vibe-physics` wraps the [Rapier](https://rapier.rs/) physics engine. A game adds components to entities, a set of systems copies them into a Rapier world, steps it, and writes the resulting positions back to `Transform`.
 
-This page describes what the crate does today. The integration is incomplete: the plugin does not run the simulation, and several components have no effect. Read [Not working yet](#not-working-yet) before relying on it.
+This page describes what the crate does today. The integration is incomplete: several components have no effect, and a component is read only when its body is made. Read [Not working yet](#not-working-yet) before relying on it.
 
 ## Running the simulation
 
-`PhysicsPlugin` is part of `DefaultPlugins`, so `Game` and any app that adds `DefaultPlugins` already have it. The plugin inserts the `PhysicsConfig` and `PhysicsWorld` resources and nothing else. It registers no systems, so bodies do not move until the game adds the systems itself ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+`PhysicsPlugin` is part of `DefaultPlugins`, so `Game` and any app that adds `DefaultPlugins` already have it. The plugin inserts the `PhysicsConfig` and `PhysicsWorld` resources and adds the systems of physics to the phase `FixedStep`. A game adds no system for physics ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
 
 ```rust,no_run
-use vibe_engine::physics::{
-    apply_forces, physics_step, sync_new_bodies, sync_new_colliders, sync_removed_bodies,
-    sync_transforms_to_ecs, sync_velocities_from_rapier,
-};
 use vibe_engine::prelude::*;
 
 fn main() {
     let mut app = App::new();
     app.add_plugin(DefaultPlugins);
 
-    // The plugin does not register these.
-    app.add_system(
-        (
-            sync_removed_bodies,
-            sync_new_bodies,
-            sync_new_colliders,
-            apply_forces,
-            physics_step,
-            sync_transforms_to_ecs,
-            sync_velocities_from_rapier,
-        )
-            .chain(),
-    );
-
     let world = app.world_mut();
 
     // Ground: a static box, 20 x 1 x 20.
     world.spawn((
         Transform::from_xyz(0.0, -0.5, 0.0),
-        GlobalTransform::default(),
         RigidBodyType::Static,
         Collider::cuboid(10.0, 0.5, 10.0),
     ));
@@ -46,7 +27,6 @@ fn main() {
     // A ball that falls onto it.
     world.spawn((
         Transform::from_xyz(0.0, 5.0, 0.0),
-        GlobalTransform::default(),
         RigidBodyType::Dynamic,
         Collider::sphere(0.5).with_restitution(0.6),
         Velocity::default(),
@@ -56,9 +36,11 @@ fn main() {
 }
 ```
 
-The order matters. `sync_new_bodies` must run before `sync_new_colliders`, or a collider is created without its body and stays at the origin. `.chain()` fixes the order.
+This sample simulates the bodies but does not draw them. The `physics-demo` example draws the bodies with its own system in the phase `Draw`.
 
-This sample simulates the bodies but does not draw them. The `physics-demo` example adds the same systems and draws the bodies with its own system in the phase `Draw`.
+**The step.** The phase `FixedStep` runs zero or more times in a frame, once for each step of the resource `FixedTime` (1/60 of a second by default). Each run advances the simulation by that step, so a body moves at the same speed at any frame rate ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)). To change the rate, set the step of `FixedTime`; physics has no step length of its own ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)). The drawn pose is that of the last step: it is not interpolated between two steps yet.
+
+The plugin runs these systems in this order, in every fixed step:
 
 | System | What it does |
 |---|---|
@@ -123,7 +105,7 @@ fn jump(keyboard: Res<Keyboard>, mut bodies: Query<&mut ExternalImpulse>) {
 }
 ```
 
-The entity needs an `ExternalImpulse` component, for example `ExternalImpulse::default()`, and `apply_forces` has to be registered.
+The entity needs an `ExternalImpulse` component, for example `ExternalImpulse::default()`.
 
 ## Configuration
 
@@ -132,7 +114,6 @@ The entity needs an `ExternalImpulse` component, for example `ExternalImpulse::d
 | Field | Default | Meaning |
 |---|---|---|
 | `gravity` | `(0, -9.81, 0)` | Gravity vector |
-| `timestep` | `PhysicsTimestep::Fixed(1.0 / 60.0)` | Length of one step in seconds. `Variable` is accepted but behaves as `Fixed(1.0 / 60.0)` |
 | `solver_iterations` | `4` | More iterations are more accurate and slower |
 | `paused` | `false` | Skips the step while `true` |
 
@@ -146,9 +127,24 @@ fn toggle_gravity(keyboard: Res<Keyboard>, mut config: ResMut<PhysicsConfig>) {
 }
 ```
 
-To start with other values, insert the resource after the plugins: `app.insert_resource(PhysicsConfig::new().with_gravity(Vec3::new(0.0, -20.0, 0.0)))`. `PhysicsPluginWithConfig::new(config)` does the same as `PhysicsPlugin` with a given configuration, but `DefaultPlugins` adds `PhysicsPlugin`, and whichever plugin is added last replaces both resources.
+To start with other values, insert the resource, before or after the plugins: `app.insert_resource(PhysicsConfig::new().with_gravity(Vec3::new(0.0, -20.0, 0.0)))`. `PhysicsPluginWithConfig::new(config)` does the same. A plugin does not replace a `PhysicsConfig` or a `PhysicsWorld` that is there: an explicit configuration wins over the default in any order, and of two explicit ones the last wins ([REQ-PHYS-013](../requirements/physics/REQ-PHYS-013.md)).
 
-`physics_step` runs once per rendered frame and always advances by `timestep`. The simulation therefore runs faster on a display with a higher refresh rate ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
+## Collision events
+
+`physics_step` sends a `CollisionStarted` when two colliders start touching and a `CollisionStopped` when they stop. A system reads them with `EventReader`, in any phase; each reader gets each event once ([REQ-PHYS-014](../requirements/physics/REQ-PHYS-014.md)).
+
+```rust,no_run
+use vibe_engine::ecs::EventReader;
+use vibe_engine::physics::CollisionStarted;
+
+fn on_contact(mut started: EventReader<CollisionStarted>) {
+    for event in started.read() {
+        println!("{:?} touches {:?}", event.entity_a, event.entity_b);
+    }
+}
+```
+
+No event is sent for a collider whose entity is gone. `ContactForceEvent` exists and is never sent.
 
 ## Queries
 
@@ -191,10 +187,8 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 
 ## Not working yet
 
-- **The plugin runs nothing.** The systems have to be added by hand, as shown above ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
-- **Collision events are never sent.** `CollisionStarted`, `CollisionStopped` and `ContactForceEvent` exist and the plugin registers them, but `physics_step` does not collect events from Rapier ([REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
-- **`ExternalForce` grows every frame.** The force is added again on each frame without being reset, so a constant value gives an increasing acceleration, and the body never sleeps ([REQ-PHYS-002](../requirements/physics/REQ-PHYS-002.md)).
-- **Speed depends on the frame rate.** There is one fixed step per rendered frame ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).
+- **The drawn pose is not interpolated** between two steps of the simulation ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
+- **`ContactForceEvent` is never sent.**
 - **Components are read only at creation.** An initial `Velocity` is ignored. Changing `Transform`, `Velocity`, `RigidBodyType` or `Collider` afterwards does not reach Rapier, and a changed `Transform` on a dynamic or kinematic body is overwritten after the next step ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
 - **A collider without a body is placed at the origin**, whatever the entity's `Transform` is. Scale is ignored for every collider ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)).
 - **Bodies with a parent are misplaced.** The world position from Rapier is written into the local `Transform` ([REQ-PHYS-006](../requirements/physics/REQ-PHYS-006.md)).
@@ -205,7 +199,5 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 - **The `Sensor` component has no effect.** Use the `sensor` field of `Collider`, which works ([REQ-PHYS-010](../requirements/physics/REQ-PHYS-010.md)).
 - **A body added after its collider does not get the collider, and removing only `RigidBodyType` loses the collider.** Rapier removes the attached collider with the body, the entity stays registered as having one, and no new collider is created ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
 - **A convex hull or triangle mesh that cannot be built becomes a sphere of radius `0.5`**, without a warning ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
-- **The configuration depends on the order of the plugins.** `PhysicsPlugin` and `PhysicsPluginWithConfig` each replace `PhysicsConfig` and `PhysicsWorld`, so the one added last wins ([REQ-PHYS-013](../requirements/physics/REQ-PHYS-013.md)).
-- **`PhysicsTimestep::Variable` behaves as `Fixed(1.0 / 60.0)`** ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**

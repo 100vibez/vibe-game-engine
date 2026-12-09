@@ -5,7 +5,7 @@
 | ID | REQ-CORE-001 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Finding #2, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-core`, `vibe-engine` |
 
@@ -34,3 +34,5 @@ Integration test that runs one frame of the schedule with a system mutating a `T
 **As built (issue #293).** `CorePlugin` adds `propagate_transforms` to `Derive`. The tests are `req_core_001_*` in `crates/vibe-core/tests/transforms.rs`, with the system that reads added before the system that moves. Criterion 2 is tested with a system of the test that moves an entity in `FixedStep`: physics has no system of its own yet, a game calls it from one of its systems. The test with a real body belongs to step 4 of ADR-0012 and to [REQ-PHYS-006](../physics/REQ-PHYS-006.md), and this requirement stays `Implemented` until then.
 
 The rationale above describes the code before [REQ-CORE-016](REQ-CORE-016.md): the renderer now reads `GlobalTransform` too.
+
+**Verified (issue #302).** Physics now runs as systems in `FixedStep`. `req_core_001_a_body_that_physics_moved_has_its_world_transform_in_the_same_frame` in `crates/vibe-physics/tests/plugin.rs` is the test of criterion 2 with a real body.
