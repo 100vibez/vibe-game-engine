@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::counts::Counts;
+
 #[derive(Serialize, Deserialize)]
 pub struct Report {
     pub commit: String,
@@ -42,6 +44,15 @@ pub struct Run {
     pub texture_ms: f64,
     /// Average time of each pass when it runs on its own.
     pub passes: Vec<Pass>,
+    /// Frames that were measured.
+    #[serde(default)]
+    pub frames: u32,
+    /// The work of the first frame, which creates and uploads the scene (REQ-RND-013).
+    #[serde(default)]
+    pub first_frame: Counts,
+    /// The work of all measured frames together.
+    #[serde(default)]
+    pub frame_counts: Counts,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -65,6 +76,9 @@ impl Run {
             texture_mb: 0.0,
             texture_ms: 0.0,
             passes,
+            frames: times.len() as u32,
+            first_frame: Counts::default(),
+            frame_counts: Counts::default(),
         }
     }
 
@@ -80,6 +94,9 @@ impl Run {
             self.texture_mb,
             self.texture_ms / 1000.0
         );
+        println!("  first frame: {}", self.first_frame.line(1));
+        let frames = u64::from(self.frames);
+        println!("  per frame:   {}", self.frame_counts.line(frames));
         for pass in self.passes.iter().filter(|pass| pass.ms >= 0.05) {
             println!("  {:<24}{:7.2} ms", pass.name, pass.ms);
         }
@@ -149,6 +166,7 @@ pub fn compare(before: &str, after: &str) -> Result<(), String> {
             "\n{}: {:.0} -> {:.0} FPS, slowest 1%: {:.0} -> {:.0} FPS",
             new.scene, old.fps, new.fps, old.low_fps, new.low_fps
         );
+        print_counts(old, new);
         for pass in &new.passes {
             let earlier = old.passes.iter().find(|p| p.name == pass.name);
             let earlier = earlier.map_or(0.0, |p| p.ms);
@@ -163,6 +181,23 @@ pub fn compare(before: &str, after: &str) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Prints the counts that changed. Reports from before the counts existed have none.
+fn print_counts(old: &Run, new: &Run) {
+    let empty = Counts::default();
+    if old.first_frame == empty || new.first_frame == empty {
+        return;
+    }
+    for change in old.first_frame.changes(&new.first_frame) {
+        println!("  first frame, {change}");
+    }
+    if old.frames != new.frames {
+        println!("  frames measured: {} -> {}", old.frames, new.frames);
+    }
+    for change in old.frame_counts.changes(&new.frame_counts) {
+        println!("  all measured frames, {change}");
+    }
 }
 
 fn processor() -> String {
