@@ -64,5 +64,5 @@ The maintainer decided on 2026-12-04 against a dependency that needs a C++ compi
 - The first start with a large scene is slower than today, and all later ones are faster.
 - An image that holds occlusion, roughness and metalness becomes two textures with 1.5 bytes per pixel together.
 - Phones and the web need ASTC or ETC2 later. The table above gets a column for them.
-- A few very noisy textures lose more than the usual level of high quality: one colour texture and five normal maps of Sponza. No format of this size does better. In the picture, the difference stays below the limits.
+- A few very noisy textures lose more than the usual level of high quality: one colour texture and five normal maps of Sponza. No format of this size does better. In the picture, the difference stays below the limits on the Apple M5, where this record was measured. On an RTX 2080 Super the picture from the camera that was not used for tuning misses both limits of REQ-RND-025 by a little: a mean difference of 1.01% where 1% is allowed, and FLIP 0.0201 where 0.02 is allowed (#181, open).
 - Loading still waits for all textures. Loading in the background and streaming come after this, and use the same files.

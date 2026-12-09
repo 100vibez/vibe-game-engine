@@ -82,7 +82,7 @@ The editor stores its preferences in a JSON file:
 
 The window size, the arrangement of the panes, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
 
-There is no preferences dialog. Two settings can only be changed by editing the file while the editor is closed:
+There is no preferences dialog. These two settings are changed by editing the file while the editor is closed. **Edit > Autosave Every** also sets the second one, to 1, 5, 10 or 30 minutes:
 
 | Setting | Default | Meaning |
 |---|---|---|

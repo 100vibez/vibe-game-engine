@@ -5,9 +5,9 @@
 | ID | REQ-RND-015 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Step 1 of the Renderer Design, `docs/rendering/design.md` |
-| Crates | To be decided in the issue: an example or a tool of its own |
+| Crates | `vibe-benchmark` (`tools/benchmark`) |
 
 ## Requirement
 
@@ -31,6 +31,8 @@ The measurements of the assessment came from a scratch program that is not in th
 ## Verification
 
 Criteria 1, 2 and 5 to 8 by running the commands; the issue records their output. Criterion 3 by a test that draws two runs of a short path and compares the pictures. Criterion 4 by inspection.
+
+State on 2026-12-09: the benchmark is built in `tools/benchmark` (see its README). Still open, in #91: scenes with many materials, the counters of [REQ-RND-013](REQ-RND-013.md) in the report, and a run in CI. The status becomes `Verified` when those are there and every criterion has its recorded run.
 
 ## Notes
 

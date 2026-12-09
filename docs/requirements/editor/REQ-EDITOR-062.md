@@ -33,6 +33,6 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/group.rs`,
 
 ## Notes
 
-The entities of a drag are `EditorSession::gizmo_entities`. `drag_transform` takes the new transform of the entity with the gizmo and gives the others the same change; a part of the transform that this entity did not change is kept exactly in the others. The undo step is named `Transform 'name'` for one entity and `Transform N entities` for several. The limits of REQ-EDITOR-026 hold: the scale factor of one drag is between 0.1 and 10, and the handles follow the world axes.
+The entities of a drag are `EditorSession::gizmo_entities`. `drag_transform` takes the new transform of the entity with the gizmo and gives the others the same change; a part of the transform that this entity did not change is kept exactly in the others. The undo step is named `Transform 'name'` for one entity and `Transform N entities` for several. The limits of REQ-EDITOR-026 hold: the scale factor of one drag is between 0.1 and 10, and the handles follow the world axes unless Local is on (REQ-EDITOR-063).
 
 The viewport still draws a child at its own position values, without its parent (issue #125). When a parent is dragged, its children therefore stay where they are on screen, although they follow the parent in a game. Turning a group around one common point is not part of this requirement.

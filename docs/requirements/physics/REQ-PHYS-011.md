@@ -6,7 +6,7 @@
 | Area | Physics |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #50; `crates/vibe-physics/src/systems.rs` (`sync_new_colliders`, `sync_removed_bodies`) |
+| Source | Issue #50; `crates/vibe-physics/src/systems.rs`, now `sync.rs` (`sync_new_colliders`, `sync_removed_bodies`) |
 | Crates | `vibe-physics` |
 
 ## Requirement
@@ -46,4 +46,4 @@ Criterion 8 depends on REQ-PHYS-001. Criterion 3 depends on REQ-PHYS-005 when th
 
 **As built (issue #306).** A component that is removed and added again in the same frame gives a new body or collider: the state of the old one, its velocity for example, is not kept.
 
-The `physics-demo` example needs no requirement of its own: once REQ-PHYS-001 is implemented it should rely on the plugin and drop its own list of systems.
+The `physics-demo` example needs no requirement of its own: it adds `DefaultPlugins`, which brings `PhysicsPlugin` and its systems (REQ-PHYS-001), and has no list of physics systems of its own.

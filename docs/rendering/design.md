@@ -59,7 +59,7 @@ The shading, the effects and the automated picture tests are a good base and sta
 | SSAO, SSR, bloom, tone mapping | How passes get their inputs, and who can add one |
 | The scene format and the components `Mesh`, `Material` and lights | How shaders are written, shared and compiled |
 | `wgpu`, and WGSL as the shader language | How assets are loaded |
-| Picture tests for every feature | The order of temporal anti-aliasing and tone mapping |
+| Picture tests for every feature | The order of temporal anti-aliasing and tone mapping. Done: TAA works on the HDR image |
 
 There is no big rewrite. Each step replaces one part, keeps the picture tests green and is merged on its own.
 
@@ -134,7 +134,7 @@ The borders above say where a technique can be replaced. Which one is used is de
 | Choice on this page | State |
 |---|---|
 | Data that stays on the GPU, materials by number | Confirmed |
-| Temporal anti-aliasing on HDR, upscaling, motion of objects | Confirmed, and needed earlier than step 8 |
+| Temporal anti-aliasing on HDR, upscaling, motion of objects | Built, except upscaling: a smaller picture is scaled to the display after TAA with a bilinear filter |
 | Physical light units, automatic exposure | Confirmed. Automatic exposure is built |
 | Solid objects are lit once for each pixel (deferred) | Built, see [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
 | Stable cascades for the sun, kept between frames | Built, see ADR-0006. Comparing them with virtual pages is **open** |
@@ -327,7 +327,7 @@ Text is a part of the engine, for the debug overlay, for games, and later for in
 
 ## Platforms and quality
 
-The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. The **web** is on the [engine roadmap](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/roadmap/engine.md). It is not urgent, but no decision may close the door to it.
+The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. The **web** is planned, as the last step of the [order of the work](#order-of-the-work); it has no issue yet. It is not urgent, but no decision may close the door to it.
 
 What a machine offers is sorted into three levels:
 
@@ -342,7 +342,7 @@ What a machine offers is sorted into three levels:
 - The base level can be chosen on a desktop machine. CI draws the picture tests with it, so that it keeps working before there is a web version.
 - New code does not wait for files or for the GPU on the main thread, and reads files only through the asset loader. A browser allows neither.
 
-Today's renderer is close to the base level. It asks for no extra features, and the only limit it raises is the number of bind groups, because it uses five.
+Today's renderer is close to the base level. The only feature it asks for is compressed textures in the BC formats, where the GPU has them. The only limit it raises is the number of bind groups, because it uses seven.
 
 **Consoles** are not possible with `wgpu` today. Keeping `wgpu` inside the GPU scene and the frame graph leaves that door open, but it is not a goal.
 

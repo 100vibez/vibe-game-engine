@@ -80,9 +80,9 @@ Three rules come with the decision:
 - Issue #49 (requirements for `vibe-ui`) is closed as not planned. The editor requirements (#45, #47) describe behaviour and do not name the toolkit.
 - The documentation changes with the pull requests that change the code: `docs/systems/ui.md`, `docs/getting-started/specs.md`, the editor pages, `CLAUDE.md` and `devlog/process/sdlc.md`.
 - Snapshot pictures are stored in the repository. One picture matched across two drivers in the spike; if that stops holding, pictures are produced by the driver that CI uses.
-- The licence check needs one of two changes before egui can enter `develop`: allow OFL-1.1 and Ubuntu-font-1.0 in `deny.toml` (both permit redistribution with the software), or turn off egui's bundled fonts and ship a font whose licence is already allowed. The first is a change to a quality gate and is decided by the maintainer.
+- The licence check needs one of two changes before egui can enter `develop`: allow OFL-1.1 and Ubuntu-font-1.0 in `deny.toml` (both permit redistribution with the software), or turn off egui's bundled fonts and ship a font whose licence is already allowed. The first is a change to a quality gate and is decided by the maintainer. Done with the first (#78): `deny.toml` allows both licences for `epaint_default_fonts` only.
 
 ## Not decided here
 
 - **Interface inside games.** Games need a retained interface that artists can lay out and that is saved in scenes. egui is not that. Whether part of `vibe-ui` survives for this purpose is a separate decision; until then the engine offers no in-game interface beyond the debug overlay.
-- **`egui_tiles` or `egui_dock`.** The spike used `egui_tiles`. `egui_dock` has close buttons on tabs and built-in scrolling; `egui_tiles` has grids and freer layouts. The issue that builds the real shell chooses.
+- **`egui_tiles` or `egui_dock`.** The spike used `egui_tiles`. `egui_dock` has close buttons on tabs and built-in scrolling; `egui_tiles` has grids and freer layouts. The issue that builds the real shell chooses. Chosen: the editor uses `egui_tiles` (#94).

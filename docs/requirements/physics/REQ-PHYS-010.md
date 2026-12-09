@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-010 |
 | Area | Physics |
 | Priority | Low |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/components.rs` (`Sensor`, `Collider::sensor`) |
 | Crates | `vibe-physics` |
 
@@ -25,7 +25,7 @@ The crate has two ways to say that a collider is a sensor. `sync_new_colliders` 
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/sensor.rs`, named `req_phys_010_*`, for criteria 1 and 2: they run the physics systems for a fixed number of steps and assert the height of the body. Criterion 3 is checked by inspection of the public items of the crate.
+Tests named `req_phys_010_*` in `crates/vibe-physics/tests/sensor.rs`, for criteria 1 and 2: they run fixed steps and assert the height of the body. Criterion 3 was checked by inspection: issue #316 removed the `Sensor` component, and no other item of the crate marks a collider as a sensor.
 
 ## Notes
 

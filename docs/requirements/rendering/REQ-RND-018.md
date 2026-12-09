@@ -15,7 +15,7 @@ The renderer SHALL draw a shadow map of a directional light again only when its 
 
 ## Rationale
 
-Every cascade draws every object of the scene in every frame (`ShadowPass` in `crates/vibe-renderer/src/pass/shadow_pass.rs`). In the base scene of Intel Sponza that takes 4.7 ms of a 21 ms frame at 1920×1080 on an Apple M5, although nothing in the scene moves.
+Before this was implemented, every cascade drew every object of the scene in every frame (`ShadowPass` in `crates/vibe-renderer/src/pass/shadow_pass.rs`). In the base scene of Intel Sponza that took 4.7 ms of a 21 ms frame at 1920×1080 on an Apple M5, although nothing in the scene moved.
 
 ## Acceptance criteria
 

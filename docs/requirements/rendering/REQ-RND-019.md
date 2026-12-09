@@ -5,7 +5,7 @@
 | ID | REQ-RND-019 |
 | Area | Rendering |
 | Priority | Critical |
-| Status | Accepted |
+| Status | Implemented |
 | Source | `devlog/research/rendering-survey-2026-12-03.md`; `docs/decisions/ADR-0005-choosing-rendering-techniques.md` |
 | Crates | `vibe-reference` (`tools/reference`), `vibe-engine`, `vibe-renderer` |
 
@@ -33,8 +33,21 @@ The picture tests show that an effect does something and does not break. Nothing
 
 Criteria 1 to 6 and 8 by running the command on the reference machine, with the report in the issue. Criterion 7 by the two scenes named there. Criterion 9 by a path of at least 60 frames with a reference for each measured frame.
 
+State with `tools/reference` on `develop`, 2026-12-09 (issue #116):
+
+| Criterion | State |
+|---|---|
+| 1 | Met: `sponza-sun`, `sponza-full`, the furnaces `furnace-metal` and `furnace-plastic`, `sun-metal` and `sun-plastic` with rising roughness, the corner and the thin objects of ambient occlusion, and `point-light` |
+| 2, 3, 4 | Met: one description in `tools/reference/src/scenes.rs` for both renderers; linear HDR; a map of the differences, FLIP and the mean difference in `target/reference/report.html` |
+| 5 | In part: direct light, ambient occlusion alone and light from the sky. Indirect light alone is not there yet (#201) |
+| 6, 7 | Met: `samples` of each scene; the check of the path tracer in `tools/reference/src/cycles.rs` |
+| 8 | Met: `cargo run --release -p vibe-reference` |
+| 9 | In part: `vibe-reference motion` follows a path of 120 frames and compares every tenth with the same view held still for 64 frames with TAA, not with the path tracer. Flicker between frames is not measured |
+
+The status becomes `Verified` when criteria 5 and 9 are met.
+
 ## Notes
 
 The path tracer is Blender Cycles. It gives the answers that can be calculated by hand within 0.1%. The second way of Lagarde and de Rousiers, a reference mode inside the engine that samples by brute force, is faster in daily work and can follow.
 
-Belongs to step 1 (measure) of the renderer design, next to REQ-RND-013 to REQ-RND-015. FLIP has no Rust version that we know of; its Python tool and its C++ header are under a BSD license.
+Belongs to step 1 (measure) of the renderer design, next to REQ-RND-013 to REQ-RND-015. FLIP had no Rust version that we knew of, so `tools/reference/src/flip.rs` is one, written after NVIDIA's code under its BSD license and checked against it.

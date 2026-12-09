@@ -33,7 +33,11 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `render_pipeline_config(config)` | Renderer settings. See [Rendering Overview](../rendering/overview.md) |
 | `plugin(plugin)` | Add a plugin |
 | `resource(value)` | Insert a resource |
+| `event::<E>()` | Add an event type, as `App::add_event` does |
+| `register_component::<T>(name)` | Let a scene give entities the component `T` under `name` |
+| `textures(settings)` | How textures are compressed, and where the result is kept |
 | `run()` | Start the game. Returns when the window is closed |
+| `into_app()` | Put the game together and return its `App`, without opening a window |
 
 Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
 

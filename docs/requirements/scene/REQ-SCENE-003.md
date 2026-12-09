@@ -36,4 +36,4 @@ The one schema is that of `vibe_physics::RigidBodyType` and `vibe_physics::Colli
 
 A collider of a scene may leave out every field but `shape`.
 
-The entity carries the components. That the body is simulated is REQ-PHYS-001: the physics plugin adds no system yet.
+The entity carries the components. That the body is simulated is REQ-PHYS-001: the physics plugins add the systems that simulate it (issue #302).

@@ -71,4 +71,6 @@ If a scene has no directional, point or spot light, the renderer adds a default 
 | 3 | Directional shadow maps and contact shadows |
 | 4 | Material textures |
 | 5 | Sky light |
-| 6 | Fog, SSAO result, and point and spot light shadow maps |
+| 6 | Fog, SSAO result, point and spot light shadow maps, and the grid of light probes |
+
+The deferred light pass uses the same groups, except two. Group 2 holds the surface of each pixel that the G-buffer pass has drawn, and group 4 is not used.

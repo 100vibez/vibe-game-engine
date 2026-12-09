@@ -11,12 +11,11 @@ Development coordination documents for the Vibe Game Engine project.
 | Area | Status | Details |
 |------|--------|---------|
 | Rendering | Main features work and are tested; known gaps are listed | [status/rendering.md](status/rendering.md) |
-| Assets | ✅ Pack System v1 | [status/assets.md](status/assets.md) |
 | Editor | Interface complete on egui and tested; the viewport does not use the engine renderer yet | [status/editor.md](status/editor.md) |
-| UI Framework | ✅ Complete | [status/ui.md](status/ui.md) |
-| Code Health | Out of date (January 2026). The limits are being put into CI with #196 | [code-health.md](code-health.md) |
+| UI Framework | `vibe-ui` only draws the debug overlay of games, and is being removed (#77, #101). The editor is on egui ([ADR-0002](../docs/decisions/ADR-0002-editor-ui-toolkit.md)) | - |
+| Code Health | The page is out of date (January 2026). The limits are checked in CI since #196, against `scripts/code_standards_baseline.json` | [code-health.md](code-health.md) |
 
-**Latest (2026-12-05):** The documents about rendering were sorted (#204). What is open is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md).
+**Latest (2026-12-09):** Steps 0 to 2 of [ADR-0010](../docs/decisions/ADR-0010-borders-in-the-renderer.md) are done, and step 3 is open (#274). Steps 1 to 4 of [ADR-0012](../docs/decisions/ADR-0012-ecs-border.md) are done: the frame runs in phases with a fixed step, games use the engine's own ECS types, the world transform is computed once for what changed, and physics runs in the fixed step. What is open in rendering is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md).
 
 ---
 
@@ -28,15 +27,11 @@ devlog/
 │
 ├── status/             # Current state (what IS)
 │   ├── rendering.md    # Rendering capabilities
-│   ├── assets.md       # Asset pack system
-│   ├── editor.md       # Editor features
-│   └── ui.md           # UI framework widgets
+│   └── editor.md       # Editor features
 │
 ├── roadmap/            # Future plans (what WILL BE)
 │   ├── render-engine.md # Rendering: the steps and their state
-│   ├── rendering-backlog.md # Rendering: everything that is open
-│   ├── editor.md       # Editor features planned
-│   └── engine.md       # Engine features planned
+│   └── rendering-backlog.md # Rendering: everything that is open
 │
 ├── archive/            # Completed work (what WAS)
 │   ├── foundation.md   # Core engine setup
@@ -79,9 +74,9 @@ devlog/
 
 ## Quick Links
 
-**Status:** [Editor](status/editor.md) | [Rendering](status/rendering.md) | [Assets](status/assets.md) | [UI](status/ui.md)
+**Status:** [Editor](status/editor.md) | [Rendering](status/rendering.md)
 
-**Roadmap:** [Editor](roadmap/editor.md) | [Rendering](roadmap/render-engine.md) | [Engine](roadmap/engine.md)
+**Roadmap:** [Rendering](roadmap/render-engine.md) | [Rendering backlog](roadmap/rendering-backlog.md)
 
 **Testing:** [Project/Assets](testing/manual-project-assets.md) | [Quick Checklist](testing/quick-checklist.md)
 
@@ -96,4 +91,4 @@ devlog/
 
 ---
 
-*Last updated: December 2026*
+*Last updated: 2026-12-09*

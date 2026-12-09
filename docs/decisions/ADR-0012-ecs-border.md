@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-06: the pull request that added this record (#247) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-07 |
 | Serves | The requirements that this record asks for |
 
@@ -71,20 +71,20 @@ Two trials showed that B and C can be built: a game crate with a component, a re
 
 ## Order
 
-| # | Work | Depends on |
-|---|---|---|
-| 1 | The frame: phases, order of systems, a fixed step, events; time and input inside the schedule | |
-| 2a | Border, first part: the module `vibe_core::ecs`; every other crate and example takes its names from it; the engine's way to declare a component and a resource; the check in CI | |
-| 2b | Border, second part: the engine's entity and world types in every public signature | 2a |
-| 2c | Border, third part: the engine's system parameters | 1, 2b |
-| 3 | Transforms: computed once, for what changed, read by every part | 1 |
-| 4 | Physics on systems, events and the fixed step | 1 |
-| 5 | The renderer: the copy step as a phase that reads changes | 1, 3; with the rendering work |
-| 6 | Assets: handles in components, loading state as data | |
-| 7 | World to document, through the registry | 2b |
-| 8 | User interface, editor, audio: their own studies | |
-| Apart | The glossary, and the words "prefab", "cook" and "streaming source" | |
-| Apart | The upgrade of the library | 2b |
+| # | Work | Depends on | State on 2026-12-09 |
+|---|---|---|---|
+| 1 | The frame: phases, order of systems, a fixed step, events; time and input inside the schedule | | Done (#252, #263, #266, #271) |
+| 2a | Border, first part: the module `vibe_core::ecs`; every other crate and example takes its names from it; the engine's way to declare a component and a resource; the check in CI | | Done (#248) |
+| 2b | Border, second part: the engine's entity and world types in every public signature | 2a | Done (#250, #261) |
+| 2c | Border, third part: the engine's system parameters | 1, 2b | Done (#277, #286) |
+| 3 | Transforms: computed once, for what changed, read by every part | 1 | Done (#279, #293) |
+| 4 | Physics on systems, events and the fixed step | 1 | Done (#302, #311). Drawing the pose between two fixed steps is open (#322) |
+| 5 | The renderer: the copy step as a phase that reads changes | 1, 3; with the rendering work | Not started |
+| 6 | Assets: handles in components, loading state as data | | Study in progress (#324) |
+| 7 | World to document, through the registry | 2b | Not started |
+| 8 | User interface, editor, audio: their own studies | | Not started |
+| Apart | The glossary, and the words "prefab", "cook" and "streaming source" | | Done (#254) |
+| Apart | The upgrade of the library | 2b | Not started |
 
 Each line is its own issues, requirements and, where the design is not small, its own study. Each leaves the engine working. 2a changes no behaviour.
 

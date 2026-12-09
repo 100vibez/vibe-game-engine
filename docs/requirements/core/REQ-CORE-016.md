@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The engine SHALL compute the world transform of every entity that has a `Transform` in one place, once in a frame and only where something changed, and every part of the engine that needs the place of an entity in the world SHALL read that result.
+The engine SHALL compute the world transform of every entity that has a `Transform` in one place, once in a frame and only where something changed, and every part of the engine that needs the place of an entity in the world SHALL read that result. Systems of the phase `FixedStep`, which runs before `Derive`, are the exception: they MAY compute the place themselves.
 
 ## Rationale
 
@@ -28,7 +28,7 @@ The two places also read the hierarchy in different ways: one walks down through
 5. A `GlobalTransform` counts as changed only in a frame in which it was computed again. A system with `Changed<GlobalTransform>` gets the entities that moved in the world, and no others.
 6. In a frame in which nothing of criterion 4 is true, no world transform is computed.
 7. In a world of 100,000 entities with a `Transform`, a tenth of them under a parent, the system takes less than a tenth of the time in a frame in which 100 of them moved than in a frame in which all of them moved. The pull request gives both times.
-8. The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. No code of the workspace outside the system of this requirement multiplies `Transform`s along the hierarchy.
+8. The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. No code of the workspace outside the system of this requirement multiplies `Transform`s along the hierarchy, except systems of `FixedStep`: physics places bodies and colliders that way ([REQ-PHYS-005](../physics/REQ-PHYS-005.md), [REQ-PHYS-006](../physics/REQ-PHYS-006.md)).
 9. The pictures of the picture tests of the renderer do not change.
 10. The system runs in `Derive` ([REQ-CORE-001](REQ-CORE-001.md)) and ends for any contents of `Parent` and `Children` ([REQ-CORE-005](REQ-CORE-005.md)).
 
@@ -38,7 +38,9 @@ Tests named `req_core_016_*` in `crates/vibe-core/tests/`, each with an app and 
 
 ## Notes
 
-**What this does not cover.** Physics places a body from its `Transform`, so a body under a parent that moves is in the wrong place for the solver. That belongs to step 4 of ADR-0012, physics on systems, and is not changed here. The editor draws its handles from its own document; it has its own study (step 8).
+**The exception of `FixedStep`.** Physics runs in `FixedStep`, before `Derive` has computed `GlobalTransform` for the frame. To create a body where its entity is, it multiplies the `Transform`s along `Parent` itself (`place_of` in `crates/vibe-physics/src/place.rs`, since #308). Reading `GlobalTransform` there would give the place of the frame before, and nothing for an entity that is new. The maintainer accepted this exception on 2026-12-09 (issue #334). A helper in `vibe-core` that both use is possible later; it would not change what this requirement asks.
+
+**What this does not cover.** The editor draws its handles from its own document; it has its own study (step 8).
 
 **The order with the other three.** [REQ-CORE-004](REQ-CORE-004.md) makes `Children` agree with `Parent`, which is what lets the system of criterion 4 go down from a parent that moved and not look at every entity. The proposal is to implement REQ-CORE-004 and REQ-CORE-005 first, in one pull request, and this requirement with REQ-CORE-001 in the next. Criterion 3 holds either way: it says what is right when the two components do not agree.
 

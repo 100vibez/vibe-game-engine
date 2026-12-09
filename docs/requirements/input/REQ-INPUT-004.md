@@ -7,7 +7,7 @@
 | Priority | High |
 | Status | Proposed |
 | Source | Finding #12, `devlog/research/engine-review-2026-12-02.md` |
-| Crates | `vibe-input`, `vibe-core` |
+| Crates | `vibe-input` |
 
 ## Requirement
 
@@ -15,7 +15,7 @@ When the window loses focus, the engine SHALL release every pressed key, mouse b
 
 ## Rationale
 
-`Focused(false)` is not handled (`crates/vibe-core/src/app.rs:284-381`). A key held while switching window never receives its release event and stays pressed.
+The window loop reports focus as `WindowReport::Focused` (`crates/vibe-core/src/window_loop.rs:39`), but the input systems ignore that report (`crates/vibe-input/src/systems.rs:33-61`). A key held while switching window never receives its release event and stays pressed.
 
 ## Acceptance criteria
 

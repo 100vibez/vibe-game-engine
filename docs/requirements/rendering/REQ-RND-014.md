@@ -34,4 +34,6 @@ Rendering feature tests for criteria 1, 2, 4 and 5 without looking at the size o
 
 On Apple GPUs, `wgpu` 30 offers timers only at the start and end of a pass, not between commands. A graph pass that consists of several render or compute passes is the sum of them.
 
-Issue #76 replaces the text drawing of the debug overlay. This requirement does not depend on it, but the two touch the same file.
+The times of passes also overlap on Apple GPUs: passes that do not depend on each other run at the same time, so their times do not add up to the time of the frame. Measured on an Apple M5 on 2026-12-04, two passes stamped 7.7 ms and 10.1 ms took 10.2 ms together. There the time of the whole frame is taken from the clock, and the cost of a part as the difference between frames with and without it.
+
+Issue #101 replaces the text drawing of the debug overlay. This requirement does not depend on it, but the two touch the same file.

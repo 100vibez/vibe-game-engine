@@ -85,7 +85,7 @@ The brightness of every sixteenth pixel is counted, the darkest and the brightes
 | 2 | Virtual shadow maps, and edges that soften with the distance |
 | 3 | Caches of light on the screen (Wright et al. 2022, GI-1.0), and distance fields as the scene for the rays |
 | 4 | A visibility buffer. Measured on one Apple GPU only. Such GPUs work in tiles, and a desktop card can behave differently |
-| 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet, because the comparison tool has no camera paths |
+| 5 | Upscalers such as FSR. Flicker in a moving picture has no measurement yet. The comparison tool has a moving camera since #288 (`vibe-reference motion`), which compares each frame with the same view held still; flicker between frames is not measured |
 | 6 | The average of logarithms, and exposure by the light before it meets the colours of surfaces |
 
 Each of them has to be compared when its topic is studied, with the numbers of this record as what has to be beaten. All of them lie behind the borders of the [renderer design](../rendering/design.md#parts-that-can-be-replaced).

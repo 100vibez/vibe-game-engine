@@ -597,10 +597,6 @@ pub enum Ccd {
     Enabled,
 }
 
-/// Marker for sensor colliders (triggers).
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
-pub struct Sensor;
-
 // Re-export dimension-specific types
 // When both features are enabled, prefer 3d (since it's the default)
 #[cfg(all(feature = "2d", not(feature = "3d")))]

@@ -29,4 +29,4 @@ In the old interface F and the context menu's Focus move the camera's focus poin
 
 ## Notes
 
-Focus is a button of the viewport's toolbar. The distance leaves a margin around a sphere that encloses the cubes, and stays between 0.5 and 500 units like the zoom. The key F belongs to issue #73.
+Focus is a button of the viewport's toolbar. The distance leaves a margin around a sphere that encloses the cubes, and stays between 0.5 and 500 units like the zoom. The key F is REQ-EDITOR-043.

@@ -12,7 +12,7 @@ For what works today and for known problems, see [rendering status](../status/re
 Everything that is open, with its issue where there is one, is in the [backlog](rendering-backlog.md).
 The tracker on GitHub is #86.
 
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-09
 
 ---
 
@@ -31,9 +31,9 @@ The tracker on GitHub is #86.
 ## Step 1: Measure
 
 - [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`. Scenes for many materials, the counters and the run in CI are missing.
-- [ ] Counters per frame, checked in CI (REQ-RND-013, #89).
+- [ ] Counters per frame, checked in CI (REQ-RND-013, #89). In progress: pull request #337 is open.
 - [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing (#90).
-- [ ] Comparison with a path-traced reference (REQ-RND-019). Needed before any technique is chosen. The tool is in `tools/reference`. Moving cameras are missing (#116).
+- [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. Reflections on the screen and indirect light alone moved to #201.
 
 ## Step 2: Reference scene
 
@@ -59,7 +59,7 @@ The tracker on GitHub is #86.
 
 ## Step 5: Frame graph
 
-The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md`, with its own steps (#217). By the maintainer's decision of 2026-12-05 it comes before new techniques.
+The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md`, with its own steps (#217). By the maintainer's decision of 2026-12-05 it comes before new techniques. Steps 0 to 2 of that record are done (#225, #228, #265); step 3 is open (#274), and steps 4 to 6 are not started.
 
 - [ ] Typed resources. Missing inputs are reported when the graph is built.
 - [ ] Views.
@@ -131,7 +131,7 @@ A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-ch
 
 - [ ] Shading, light units and exposure. The energy of rough surfaces is done, see `docs/decisions/ADR-0006-light-and-frame.md`
 - [ ] Geometry and shading architecture. Before step 5. Deferred is in use and measured on an Apple M5 and an RTX 2080 Super, a visibility buffer is not compared
-- [ ] Temporal anti-aliasing and motion. Built before its study, see ADR-0006
+- [ ] Temporal anti-aliasing and motion. Built before its study (ADR-0006), and studied since: [anti-aliasing](../research/study-anti-aliasing.md) (#290) and [temporal upscaling](../research/study-temporal-upscaling.md) (#275, a proposal whose quality is not measured yet). Flicker is not measured against a reference
 - [ ] Shadows of the sun. Built before its study, see ADR-0006
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
 - [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. One picture limit is missed there (#181)

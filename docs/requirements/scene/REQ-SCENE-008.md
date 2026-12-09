@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #51; `Game::plugin`, `Game::run` and `load_and_spawn_scene_system` in `crates/vibe-engine/src/game.rs` |
+| Source | Issue #51; `Game::plugin`, `Game::run` and `load_and_spawn_scene_system` (now `load_initial_scene`) in `crates/vibe-engine/src/game.rs` |
 | Crates | `vibe-engine`, `vibe-core` |
 
 ## Requirement

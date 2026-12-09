@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer (#98; recorded on 2026-12-09, #334) |
 | Date | 2026-12-03 |
 | Serves | REQ-TEXT-001 to REQ-TEXT-006 |
 

@@ -15,7 +15,7 @@ The engine SHALL report relative mouse motion from the device while the cursor i
 
 ## Rationale
 
-Only `WindowEvent::CursorMoved` is handled (`crates/vibe-core/src/app.rs:308`). With a grabbed cursor the position stops changing at the window edge, so first-person camera control stalls.
+Only `WindowEvent::CursorMoved` is handled (`crates/vibe-core/src/window_loop.rs:49`); `DeviceEvent::MouseMotion` is not read. Raw motion would reach the input systems as a `WindowReport`, like the cursor position. With a grabbed cursor the position stops changing at the window edge, so first-person camera control stalls.
 
 ## Acceptance criteria
 

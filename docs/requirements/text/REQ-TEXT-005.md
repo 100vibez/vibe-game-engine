@@ -5,7 +5,7 @@
 | ID | REQ-TEXT-005 |
 | Area | Text |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
 | Crates | `vibe-engine`, `vibe-renderer`, `vibe-scene` |
 

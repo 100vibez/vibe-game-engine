@@ -5,7 +5,7 @@
 | ID | REQ-TEXT-006 |
 | Area | Text |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
@@ -29,8 +29,8 @@ Signs, names above characters and damage numbers are part of many games. The dra
 
 ## Verification
 
-Rendering feature tests for criteria 1 to 6. Criterion 7 by a rendering test, once objects have motion vectors (step 8 of the renderer design).
+Rendering feature tests for criteria 1 to 6. Criterion 7 by a rendering test that uses the motion vectors of objects (`crates/vibe-renderer/src/pass/motion_vectors_pass.rs`).
 
 ## Notes
 
-Depends on REQ-TEXT-001, REQ-TEXT-003 and REQ-TEXT-004, and on the frame graph (step 5 of the renderer design).
+Depends on REQ-TEXT-001, REQ-TEXT-003 and REQ-TEXT-004, and on the frame graph of the renderer (step 5 of the renderer design, in `crates/vibe-renderer/src/graph`), which exists.
