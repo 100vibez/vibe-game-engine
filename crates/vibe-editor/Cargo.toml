@@ -5,6 +5,9 @@ edition = "2021"
 description = "Visual editor for Vibe Game Engine"
 license = "MIT"
 default-run = "vibe-editor"
+# The tests are declared below: one program for all of them, so that the editor is linked
+# once for the tests and not once per test file.
+autotests = false
 
 [lib]
 name = "vibe_editor"
@@ -13,6 +16,11 @@ path = "src/lib.rs"
 [[bin]]
 name = "vibe-editor"
 path = "src/main.rs"
+
+# Every test that needs no window, as modules of one program.
+[[test]]
+name = "editor"
+path = "tests/main.rs"
 
 # Opens a real window, so it needs the main thread: it has its own `main`.
 [[test]]

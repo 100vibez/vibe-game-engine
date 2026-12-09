@@ -1,8 +1,6 @@
 //! Tests of the menu bar, the keyboard shortcuts and the keys of the viewport, with no
 //! window (REQ-EDITOR-040 to REQ-EDITOR-043).
 
-mod support;
-
 use std::time::Instant;
 
 use egui::accesskit::{Role, Toggled};
@@ -13,7 +11,7 @@ use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, GizmoMode};
 use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
 
-use support::*;
+use crate::support::*;
 
 /// A session with one scene that holds the entities Cube and Sphere; Cube is selected.
 fn session_with_entities(dir: &TempDir) -> EditorSession {

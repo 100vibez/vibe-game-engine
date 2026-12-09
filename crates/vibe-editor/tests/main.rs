@@ -1,0 +1,32 @@
+//! The editor's integration tests, built as one test program so that the editor, egui and
+//! wgpu are linked once for all of them. Each module was a test program of its own; the
+//! files keep their places, so the paths that requirements name stay valid.
+//!
+//! The window test (`window.rs`) is a program of its own: it needs the main thread.
+
+mod support;
+
+#[path = "assets/main.rs"]
+mod assets;
+mod autosave;
+mod console;
+mod dialogs;
+#[path = "hierarchy/main.rs"]
+mod hierarchy;
+#[path = "inspector/main.rs"]
+mod inspector;
+mod inspector_components;
+mod layout;
+mod menus;
+mod model_thumbnails;
+mod play_mode;
+mod save_dialogs;
+mod scene_format;
+mod scene_tabs;
+#[path = "session/main.rs"]
+mod session;
+mod shell;
+mod status;
+mod viewport;
+#[path = "viewport_tools/main.rs"]
+mod viewport_tools;

@@ -4,8 +4,6 @@
 //! The native file dialogs are replaced by a [`Picker`] that answers with prepared paths and
 //! records what it was asked.
 
-mod support;
-
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -15,7 +13,7 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
 
-use support::*;
+use crate::support::*;
 
 // REQ-EDITOR-033: scenes are opened and saved with file dialogs.
 

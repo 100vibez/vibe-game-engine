@@ -1,7 +1,5 @@
 //! REQ-EDITOR-067: components are added and removed in the Inspector.
 
-mod support;
-
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
 use tempfile::TempDir;
@@ -11,7 +9,7 @@ use vibe_editor::shell::EditorShell;
 use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
 use vibe_scene::{ComponentData, EntityData, SceneSpawner};
 
-use support::*;
+use crate::support::*;
 
 /// A session with the selected entity Lamp, which has a component the editor cannot add.
 fn session_with_lamp(dir: &TempDir) -> (EditorSession, Uuid) {

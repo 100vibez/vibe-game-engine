@@ -1,8 +1,6 @@
 //! Tests of the tabs of the open scenes and of closing a scene, with no window
 //! (REQ-EDITOR-036 and REQ-EDITOR-039).
 
-mod support;
-
 use std::time::Instant;
 
 use egui::accesskit::Toggled;
@@ -12,7 +10,7 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
 
-use support::*;
+use crate::support::*;
 
 /// A session with two untitled scenes; the second is the active one.
 fn two_scenes(dir: &TempDir) -> EditorSession {

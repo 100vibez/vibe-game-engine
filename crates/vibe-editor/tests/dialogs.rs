@@ -4,8 +4,6 @@
 //! The native file dialogs are replaced by a [`Picker`] that answers with prepared paths and
 //! records what it was asked. Projects are created in temporary directories.
 
-mod support;
-
 use std::path::PathBuf;
 
 use egui_kittest::kittest::Queryable;
@@ -14,7 +12,7 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
 
-use support::*;
+use crate::support::*;
 
 /// What the Assets pane shows while no project is open.
 const NO_PROJECT: &str = "No project is open";
