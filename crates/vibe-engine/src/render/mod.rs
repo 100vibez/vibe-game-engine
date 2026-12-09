@@ -3,6 +3,7 @@
 //! This module provides the main rendering integration between vibe-engine's ECS
 //! and vibe-renderer's render graph pipeline.
 
+mod asset_paths;
 mod camera_controls;
 mod capture;
 mod config;

@@ -52,7 +52,7 @@ scene.spawn("Sky").component("Skybox", &sky).build();
 
 The middle of the picture is in the direction of -Z. `intensity` is a factor for the background and for its light. `Skybox::procedural()` is the blue gradient, also with an intensity.
 
-The path is relative to the working directory. If the picture cannot be loaded, the log says so and the blue gradient is used.
+The path is read against the [asset root](basics.md#where-files-are-read-from). If the picture cannot be loaded, the log says so and the blue gradient is used.
 
 ## Limits
 

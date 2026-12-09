@@ -118,7 +118,7 @@ pub mod prelude {
     };
 
     // ===== ASSETS =====
-    pub use crate::assets::{Handle, LoadState};
+    pub use crate::assets::{AssetRoot, Handle, LoadState};
 
     // ===== AUDIO =====
     pub use crate::audio::AudioEngine;
