@@ -2,7 +2,7 @@
 
 `vibe-physics` wraps the [Rapier](https://rapier.rs/) physics engine. A game adds components to entities, a set of systems copies them into a Rapier world, steps it, and writes the resulting positions back to `Transform`.
 
-This page describes what the crate does today. The integration is incomplete: several components have no effect, and a component is read only when its body is made. Read [Not working yet](#not-working-yet) before relying on it.
+This page describes what the crate does today. Every component below has an effect, and a change by the game reaches the simulation in the next step. What is missing is listed in [Not working yet](#not-working-yet).
 
 ## Running the simulation
 
@@ -47,10 +47,10 @@ The plugin runs these systems in this order, in every fixed step:
 | `sync_removed_bodies` | Removes the Rapier body when `RigidBodyType` is removed, and the collider when `Collider` is removed. A despawned entity loses both. A collider whose body is removed stays where it is, without a body |
 | `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the place of the entity in the world and with its `Velocity`. A collider that the entity has already is attached to the body. A changed `RigidBodyType` changes the kind of the body |
 | `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, and updates the collider of an entity whose `Collider` changed. See [Collider](#collider) |
-| `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
-| `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `sync_body_modifiers` | Writes `GravityScale`, `Damping`, `LockedAxes` and `Ccd` that were added, changed or removed |
 | `sync_collision_groups` | Writes `CollisionGroups` that were added, changed or removed |
+| `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
+| `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
 | `physics_step` | Advances the Rapier world by one step |
 | `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
@@ -60,6 +60,8 @@ The plugin runs these systems in this order, in every fixed step:
 
 **Place in the world.** A body or a collider is created where its entity is in the world: the `Transform` of the entity and those of its parents are multiplied. An entity without a `Transform` is where its parent is, or at the origin. The pose of a body is written back only to an entity that has a `Transform`.
 
+**From a scene file.** A scene gives an entity `RigidBody` and `Collider` entries, which a game reads as `RigidBodyType` and `Collider` ([Scene Format](../architecture/scene-format.md#physics), [REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+
 **Any order.** `RigidBodyType` and `Collider` can be added and removed in any order, in the same frame or in different ones. After the systems ran, an entity with both has a collider attached to its body, an entity with only a `Collider` has a collider without a body, and an entity with neither has nothing in Rapier ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
 
 | Component | Effect today |
@@ -68,12 +70,14 @@ The plugin runs these systems in this order, in every fixed step:
 | `Collider` | Creates a collider. See below |
 | `Velocity` | The velocity of the body. The simulation writes it after each step. A value that the game sets is the velocity of the body in the next step. A body is created with the `Velocity` of its entity |
 | `ExternalImpulse` | `impulse` and `torque_impulse` are applied once, then reset to zero |
-| `ExternalForce` | `force` and `torque` are applied, but they accumulate. See [Not working yet](#not-working-yet) |
+| `ExternalForce` | `force` and `torque` are applied in every step while the component has them. The force of one step does not add to the next ([REQ-PHYS-002](../requirements/physics/REQ-PHYS-002.md)) |
 | `GravityScale(f32)` | Multiplies gravity for this body. `0.0` switches gravity off for it |
 | `Damping { linear, angular }` | Slows the body down, like the resistance of air |
 | `LockedAxes` | The body does not move along, or turn about, an axis that is locked. A body that moves on an axis when it is locked stops on it |
 | `Ccd` | `Ccd::Enabled` keeps a fast body from passing through a thin collider between two steps |
 | `CollisionGroups { memberships, filters }` | Decides which colliders this collider touches. See [Collision groups](#collision-groups) |
+
+`GravityScale`, `Damping`, `LockedAxes`, `Ccd` and `CollisionGroups` can each be put on the entity before its body exists, with it or later. A change counts from the next step. Removing the component gives the default back: gravity scale 1, no damping, no locked axis, CCD off, every group ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
 
 ### Changes by the game
 
@@ -123,8 +127,6 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 **Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
 
 **Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
-
-A component of this table can be put on the entity before its body exists, with it or later. A change counts from the next step. Removing the component gives the default back: gravity scale 1, no damping, no locked axis, CCD off, every group ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
 
 ### Collision groups
 
@@ -221,7 +223,7 @@ Pass a `direction` of length 1, so that `distance` and `max_distance` are in wor
 
 `RayHit::normal` is always zero. Both queries test every collider in the world, one by one, and have no filter.
 
-The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. Changing a body through `bodies_mut()` is the only way to set a velocity or move a kinematic body today.
+The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, for what the components do not cover. To set a velocity or move a kinematic body, change `Velocity` or `Transform` ([Changes by the game](#changes-by-the-game)).
 
 ## Features
 
@@ -238,6 +240,5 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 - **`ContactForceEvent` is never sent.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
-- **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**

@@ -8,22 +8,22 @@ This page describes what the code does today.
 
 | Crate | Contents | Vibe crates it depends on |
 |---|---|---|
-| `vibe-input` | `Keyboard`, `Mouse`, `Touches` and `InputActions` | None |
-| `vibe-core` | `App`, `Plugin`, `Time`, the window and the frame loop, `Transform` and the entity hierarchy | `vibe-input` |
+| `vibe-core` | `App`, `Plugin`, the phases of the frame, `Time`, the window and the frame loop, `Transform` and the entity hierarchy | None |
+| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, `InputActions`, and `InputPlugin`, which writes them | `vibe-core` |
 | `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes | `vibe-core` |
 | `vibe-physics` | Rigid body and collider components on top of Rapier | `vibe-core` |
-| `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | None |
+| `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | `vibe-core` |
 | `vibe-audio` | An empty `AudioEngine` type | None |
-| `vibe-ui` | Widgets, layout and text drawing | None |
+| `vibe-ui` | The former UI toolkit of the editor; only its text drawing is used, by the debug overlay. To be removed (issue #77) | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
 | `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `HeadlessRenderer` and the prelude | All of the above |
 | `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene` |
 
-`vibe-core` is not independent of the platform: it depends on `winit` and on `vibe-input`, and its frame loop feeds window events into the input resources.
+`vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
 
 `vibe-audio` cannot play sound yet.
 
-The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube, and the component data it writes differs from what a game reads. See [Scene Format](scene-format.md#scenes-from-the-editor).
+The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](scene-format.md#scenes-from-the-editor).
 
 `vibe-engine` exposes the other crates as modules: `vibe_engine::core`, `input`, `renderer`, `physics`, `assets`, `audio` and `scene`. `vibe_engine::prelude` holds the types most games need.
 
@@ -62,7 +62,8 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 | `CorePlugin` | The `propagate_transforms` system, in the phase `Derive` |
 | `RenderPlugin` | One system that has no effect yet. Drawing is done by the system that `setup_renderer` adds, not by this plugin |
 | `PhysicsPlugin` | The physics resources, and the systems of physics in the phase `FixedStep` |
-| `DefaultPlugins` | The three plugins above |
+| `InputPlugin` | The input resources, and the systems that write them in the phase `Input` |
+| `DefaultPlugins` | `CorePlugin`, `InputPlugin`, `RenderPlugin` and `PhysicsPlugin` |
 | `FlyCameraPlugin` | Keyboard movement for the first camera |
 
 ## The frame

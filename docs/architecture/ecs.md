@@ -4,7 +4,7 @@ Entities, components, resources, queries and systems of a game are in `vibe_engi
 
 A system reads a resource with `Res<T>` and changes it with `ResMut<T>`; both say whether the value changed since the system last ran. A system that takes a resource that is missing stops the app. For a resource that may be missing it takes `OptionalRes<T>` or `OptionalResMut<T>`, and asks with `get`.
 
-`vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `OptionalRes`, `Query`, `Res`, `ResMut`, `Resource`, `SystemOrder`, `With`, `Without` and `World`, and the macros `component!`, `resource!` and `event!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
+`vibe_engine::prelude` has the names that most games need: `Commands`, `Component`, `Entity`, `OptionalRes`, `Query`, `Res`, `ResMut`, `Resource`, `SystemOrder`, `With`, `Without` and `World`, and the macros `component!`, `resource!`, `event!` and `system_group!`. The others, such as `Added`, `Changed` or `RemovedComponents`, are in `vibe_engine::ecs`. The list is closed: a name of the library that is not there is not part of the engine.
 
 This page also covers what Vibe adds: the `App` that holds the world, the built-in components and resources, and the entity hierarchy.
 
@@ -211,7 +211,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 | `AmbientLight`, `FogSettings` | If the scene or the game inserts them | Global light and fog |
 | `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID |
 
-`InputActions` is a resource type, but nothing inserts it. A game that wants named actions inserts it and passes the three input resources to each call, as in `actions.pressed("Jump", &keyboard, &mouse, &touches)`.
+`InputPlugin` inserts an empty `InputActions`. A game that wants named actions binds them in it and passes the three input resources to each call, as in `actions.pressed("Jump", &keyboard, &mouse, &touches)`.
 
 `Time` has these methods:
 
@@ -221,7 +221,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 | `elapsed()`, `elapsed_secs()` | Total of all frame times since the start |
 | `frame_count()` | Number of frames so far, as `u64` |
 
-The frame time is the measured time and has no upper limit ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
+The frame time is the measured time, up to `Clock::max_frame` (250 ms by default), as [The clock and the window](#the-clock-and-the-window) says ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
 
 Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. Known input defects are listed in the input requirements, starting with [REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md).
 
@@ -266,8 +266,8 @@ The system computes an entity again only when its `Transform` or its `Parent` ch
 
 It is `Parent` that says where an entity is. The system goes down through `Children`, which the engine keeps in agreement with `Parent`; a list that is removed by hand from an entity that still has children is put back.
 
-The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. No other code multiplies `Transform`s along the hierarchy. A world without a frame, as that of the headless renderer and of tests, calls `vibe_core::systems::compute_global_transforms(world)` first.
+The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. Physics is the one exception: its systems run in `FixedStep`, before `Derive` has computed `GlobalTransform` for the frame, so it multiplies the `Transform`s along `Parent` itself to place a body ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)). A world without a frame, as that of the headless renderer and of tests, calls `vibe_core::systems::compute_global_transforms(world)` first.
 
 To measure the system: `cargo run --release -p vibe-core --example transform_speed`.
 
-`ParentId` holds the parent's UUID from the scene file. `ChildrenIds` is added to every scene entity but is always empty.
+`ParentId` holds the parent's UUID from the scene file, and `ChildrenIds` the UUIDs of the children; the spawner fills both.
