@@ -13,9 +13,10 @@ use rapier::dynamics::{RigidBodyBuilder, RigidBodyType as LibraryBodyType};
 use rapier::geometry::{ColliderBuilder, SharedShape};
 use rapier::math::{Isometry, Real};
 use rapier::pipeline::ActiveEvents;
-use vibe_core::ecs::{Added, Changed, Entity, Query, RemovedComponents, ResMut};
+use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
 
-use crate::components::{Collider, RigidBodyType};
+use crate::changes::{with_velocity, Seen};
+use crate::components::{Collider, RigidBodyType, Velocity};
 use crate::place::{place_of, Nodes, Place};
 use crate::shape;
 use crate::world::PhysicsWorld;
@@ -42,25 +43,46 @@ pub fn sync_removed_bodies(
 }
 
 /// Creates a body for each entity that gained `RigidBodyType`, at the place of the entity
-/// in the world. A collider that the entity has already is attached to the body.
+/// in the world and with its `Velocity`. A collider that the entity has already is
+/// attached to the body.
+///
+/// A `RigidBodyType` that changed changes the kind of the body that exists.
 pub fn sync_new_bodies(
     mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &RigidBodyType), Added<RigidBodyType>>,
+    query: Query<(Entity, &RigidBodyType, Option<&Velocity>), Changed<RigidBodyType>>,
     nodes: Nodes,
 ) {
-    for (entity, kind) in query.iter() {
-        if world.entity_to_body.contains_key(&entity) {
-            continue;
-        }
+    for (entity, kind, velocity) in query.iter() {
         let kind = match kind {
             RigidBodyType::Dynamic => LibraryBodyType::Dynamic,
             RigidBodyType::Static => LibraryBodyType::Fixed,
             RigidBodyType::KinematicPositionBased => LibraryBodyType::KinematicPositionBased,
             RigidBodyType::KinematicVelocityBased => LibraryBodyType::KinematicVelocityBased,
         };
+        let handle = world.entity_to_body.get(&entity).copied();
+        if let Some(body) = handle.and_then(|handle| world.bodies.get_mut(handle)) {
+            if body.body_type() != kind {
+                body.set_body_type(kind, true);
+            }
+            continue;
+        }
         let pose = pose(&place_of(entity, &nodes));
-        world.add_body(entity, RigidBodyBuilder::new(kind).pose(pose).build());
+        let mut builder = RigidBodyBuilder::new(kind).pose(pose);
+        if let Some(velocity) = velocity {
+            builder = with_velocity(builder, velocity);
+            world.seen_velocities.insert(entity, velocity.clone());
+        }
+        world.add_body(entity, builder.build());
+        see(&mut world, entity, &nodes);
         log::debug!("Created rigid body for entity {entity:?}");
+    }
+}
+
+/// Keeps the `Transform` that a new body or collider was made from, unless physics has
+/// one of the entity already: a change since then is still to be applied.
+fn see(world: &mut PhysicsWorld, entity: Entity, nodes: &Nodes) {
+    if let Some((Some(transform), _)) = nodes.get(entity) {
+        world.seen.entry(entity).or_insert(Seen::of(transform));
     }
 }
 
@@ -77,19 +99,33 @@ pub fn sync_new_colliders(
 ) {
     for (entity, collider) in query.iter() {
         let place = place_of(entity, &nodes);
-        let Some(shape) = shape::build(&collider.shape, place.scale) else {
-            log::warn!(
-                "the shape {} of the collider of the entity {entity:?} cannot be built; \
-                 the entity has no collider",
-                shape::name(&collider.shape)
-            );
-            world.remove_collider(entity);
-            continue;
-        };
-        if !update(&mut world, entity, collider, shape.clone()) {
-            create(&mut world, entity, collider, shape, pose(&place));
-            log::debug!("Created collider for entity {entity:?}");
+        bring_collider_in_line(&mut world, entity, collider, &place);
+        if world.entity_to_collider.contains_key(&entity) {
+            see(&mut world, entity, &nodes);
         }
+    }
+}
+
+/// Gives an entity the collider that its component and its place ask for: a new one, the
+/// one it has with new values, or none when the shape cannot be built.
+pub(crate) fn bring_collider_in_line(
+    world: &mut PhysicsWorld,
+    entity: Entity,
+    collider: &Collider,
+    place: &Place,
+) {
+    let Some(shape) = shape::build(&collider.shape, place.scale) else {
+        log::warn!(
+            "the shape {} of the collider of the entity {entity:?} cannot be built; \
+             the entity has no collider",
+            shape::name(&collider.shape)
+        );
+        world.remove_collider(entity);
+        return;
+    };
+    if !update(world, entity, collider, shape.clone()) {
+        create(world, entity, collider, shape, pose(place));
+        log::debug!("Created collider for entity {entity:?}");
     }
 }
 
@@ -127,13 +163,13 @@ fn create(
 
 /// Position and rotation of a place, as the library wants them.
 #[cfg(feature = "3d")]
-fn pose(place: &Place) -> Isometry<Real> {
+pub(crate) fn pose(place: &Place) -> Isometry<Real> {
     crate::convert::convert3d::to_isometry(place.position, place.rotation)
 }
 
 /// Position and rotation of a place, as the library wants them.
 #[cfg(all(feature = "2d", not(feature = "3d")))]
-fn pose(place: &Place) -> Isometry<Real> {
+pub(crate) fn pose(place: &Place) -> Isometry<Real> {
     let angle = place.rotation.to_euler(glam::EulerRot::ZYX).0;
     crate::convert::convert2d::to_isometry(place.position.truncate(), angle)
 }

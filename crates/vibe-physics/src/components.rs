@@ -150,7 +150,7 @@ mod dim2 {
     }
 
     /// 2D velocity component.
-    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
     pub struct Velocity {
         /// Linear velocity in units per second.
         pub linear: Vec2,
@@ -402,7 +402,7 @@ mod dim3 {
     }
 
     /// 3D velocity component.
-    #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
     pub struct Velocity {
         /// Linear velocity in units per second.
         pub linear: Vec3,

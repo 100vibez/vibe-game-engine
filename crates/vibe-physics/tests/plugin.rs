@@ -74,6 +74,8 @@ fn req_phys_001_the_systems_run_in_one_order_in_the_fixed_step() {
         "sync_removed_bodies",
         "sync_new_bodies",
         "sync_new_colliders",
+        "sync_changed_transforms",
+        "sync_changed_velocities",
         "apply_forces",
         "physics_step",
         "sync_transforms_to_ecs",
