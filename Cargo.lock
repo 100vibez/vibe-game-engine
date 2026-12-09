@@ -4619,7 +4619,6 @@ dependencies = [
  "env_logger",
  "log",
  "vibe-engine",
- "vibe-ui",
 ]
 
 [[package]]
@@ -5205,6 +5204,7 @@ dependencies = [
  "vibe-physics",
  "vibe-renderer",
  "vibe-scene",
+ "vibe-text",
  "vibe-ui",
  "wgpu",
  "winit",
@@ -5250,10 +5250,12 @@ dependencies = [
  "bytemuck",
  "glam 0.30.10",
  "log",
+ "pollster 0.4.0",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "vibe-core",
+ "vibe-text",
  "wgpu",
  "winit",
 ]
@@ -5270,6 +5272,15 @@ dependencies = [
  "uuid",
  "vibe-core",
  "vibe-renderer",
+]
+
+[[package]]
+name = "vibe-text"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "log",
+ "unicode-script",
 ]
 
 [[package]]

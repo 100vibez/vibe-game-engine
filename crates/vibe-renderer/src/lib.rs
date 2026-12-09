@@ -63,6 +63,7 @@ pub mod shader;
 pub mod shadow;
 pub mod sky;
 pub mod systems;
+pub mod text;
 pub mod texture_utils;
 pub mod vertex;
 
@@ -114,6 +115,11 @@ pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
+};
+
+// Text on the screen (ADR-0004)
+pub use text::{
+    ScreenText, TextCounters, TextDraw, TextOutline, MAX_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
 };
 
 // Temporal anti-aliasing

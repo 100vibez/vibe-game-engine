@@ -2,9 +2,9 @@
 
 `vibe-ui` is a retained-mode widget library. Widgets live in a tree owned by a `UiContext`, [taffy](https://github.com/DioxusLabs/taffy) computes their layout, and they draw into a list of commands that is rendered with `wgpu`. Text is rendered with [glyphon](https://github.com/grovesNL/glyphon).
 
-This page describes what the crate does today. It was built for the editor and covers what the editor needed. The editor has moved to egui ([ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md)) and no longer uses this crate, which is to be removed when the engine's debug overlay has its own text drawing. Read [Not working yet](#not-working-yet) before using it for anything else.
+This page describes what the crate does today. It was built for the editor and covers what the editor needed. The editor has moved to egui ([ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md)) and no longer uses this crate, which is to be removed now that the engine draws its debug overlay with its own text ([Text](text.md)). Read [Not working yet](#not-working-yet) before using it for anything else.
 
-The crate is not connected to the engine. A game built with `Game` has no `UiContext`, and there is no UI plugin. The engine uses only `DrawList` and `TextRenderer`, to draw the lines of its `DebugOverlay`. No program uses the widgets any more; a host drives them by hand as shown below.
+The crate is not connected to the engine. A game built with `Game` has no `UiContext`, and there is no UI plugin. No program uses the widgets any more; a host drives them by hand as shown below.
 
 ## Building a tree
 

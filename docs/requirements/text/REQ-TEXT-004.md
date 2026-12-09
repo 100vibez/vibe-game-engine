@@ -5,9 +5,9 @@
 | ID | REQ-TEXT-004 |
 | Area | Text |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
-| Crates | `vibe-text` (new), `vibe-renderer` |
+| Crates | `vibe-text`, `vibe-renderer` |
 
 ## Requirement
 
@@ -28,4 +28,8 @@ Today every line is laid out in every frame: 200 lines of about 55 characters ta
 
 ## Verification
 
-Tests with counters for criteria 1 to 3 and 6. Rendering tests for criteria 4 and 5.
+Tests named `req_text_004_*`: in `crates/vibe-text/tests/layout.rs` for criteria 1 to 3 and 6 on the layouts; in `crates/vibe-renderer/src/text/tests.rs` and `crates/vibe-engine/src/render/overlay/tests.rs` for criteria 1 to 3 with the counters of `ScreenText` (GPU objects made, glyphs drawn into the atlas) and of `LayoutCache`; in `crates/vibe-renderer/src/text/atlas.rs` for criterion 4 (10,000 frames of always new characters in changing sizes, without a GPU) and criterion 5, which `crates/vibe-renderer/src/text/tests.rs` also checks on the GPU. The counters of REQ-RND-013 do not exist yet; when they do, the counters of `ScreenText` are to be shown with them.
+
+## Notes
+
+**As built (issue #101).** Glyph pictures are kept in one atlas of 1024 × 1024 pixels at one byte each. When it is full, it starts again with the glyphs of the current frame; glyphs that still do not fit are left out, counted and reported once. `LayoutCache` drops the layouts that were not asked for in a frame.

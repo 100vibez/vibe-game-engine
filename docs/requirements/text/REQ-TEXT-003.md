@@ -5,9 +5,9 @@
 | ID | REQ-TEXT-003 |
 | Area | Text |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
-| Crates | `vibe-text` (new) |
+| Crates | `vibe-text` |
 
 ## Requirement
 
@@ -28,8 +28,10 @@ Characters cannot be placed one by one: Arabic letters join, accents move, Hebre
 
 ## Verification
 
-Tests of the layout without a GPU for criteria 2 and 4 to 6. Criteria 1 and 3 by picture tests with expected pictures, checked once by looking at them.
+Tests named `req_text_003_*` in `crates/vibe-text/tests/layout.rs`, without a GPU, for criteria 2 and 4 to 6, and a test of parts with their own size and colour for criterion 3. Criterion 1, and the weight and font of criterion 3, need picture tests with fonts for the scripts, which are still to be written.
 
 ## Notes
 
 The fonts for the scripts of criterion 1 are part of the tests, not of the engine.
+
+**As built (issue #101).** `vibe_text::Text` has parts with a `TextStyle` each, a width, an `Align` and an ellipsis after a number of lines. `TextLayout::size` is the size that is drawn; the test checks that every drawn pixel is inside it.

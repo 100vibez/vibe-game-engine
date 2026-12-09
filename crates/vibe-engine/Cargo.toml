@@ -13,7 +13,7 @@ vibe-physics = { path = "../vibe-physics" }
 vibe-audio = { path = "../vibe-audio" }
 vibe-assets = { path = "../vibe-assets", default-features = false }
 vibe-scene = { path = "../vibe-scene" }
-vibe-ui = { path = "../vibe-ui" }
+vibe-text = { path = "../vibe-text" }
 bytemuck.workspace = true
 glam.workspace = true
 log.workspace = true
@@ -25,6 +25,11 @@ wgpu.workspace = true
 winit.workspace = true
 image.workspace = true
 block_compression = { workspace = true, features = ["wgpu"], optional = true }
+
+[dev-dependencies]
+# Only for the samples of `docs/systems/ui.md`, which `src/lib.rs` compiles as tests. Goes
+# with the crate (#77).
+vibe-ui = { path = "../vibe-ui" }
 
 [features]
 default = ["encoder-block-compression", "encoder-texture-compressor"]
