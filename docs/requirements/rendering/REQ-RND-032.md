@@ -1,0 +1,41 @@
+# REQ-RND-032: The ambient light and fog of a scene are read with the rules of a component
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-032 |
+| Area | Rendering |
+| Priority | Medium |
+| Status | Proposed |
+| Source | Issue #51; `scene_setting` in `crates/vibe-engine/src/game.rs` |
+| Crates | `vibe-engine`, `vibe-renderer`, `vibe-scene` |
+
+## Requirement
+
+When a scene is spawned, the settings `AmbientLight` and `FogSettings` SHALL be read as the spawner reads a component that it knows: a field that is not given SHALL take its default, and data that cannot be read, or a field that the setting does not have, SHALL be reported with the entity and the setting.
+
+## Rationale
+
+`spawn_scene_document` reads the two settings with `scene_setting`, which calls `ComponentData::to_value(...).ok()`. A value that does not read is dropped without a message. Neither `AmbientLight` (`crates/vibe-renderer/src/light.rs`) nor `FogSettings` (`crates/vibe-renderer/src/fog.rs`) has `#[serde(default)]`, so one missing field drops the whole entry: `"FogSettings": {"enabled": true, "density": 0.05}` gives no fog, and nothing says why.
+
+`docs/architecture/scene-format.md` states it: "All fields are required. If one is missing, the entry is ignored without a message." The light components (`DirectionalLight`, `PointLight`, `SpotLight`) and `Camera` take defaults for missing fields, and the spawner reports unknown fields and unreadable data of components (REQ-SCENE-014). The settings are skipped by the spawner (`ComponentRegistry::is_setting`) and are therefore checked by neither rule.
+
+## Acceptance criteria
+
+1. A scene whose entity has `"FogSettings": {"enabled": true, "density": 0.05}` gives a `FogSettings` resource with `enabled` true, `density` 0.05 and the default value of every other field.
+2. A scene whose entity has `"AmbientLight": {"intensity": 0.5}` gives an `AmbientLight` resource with intensity 0.5 and the default color.
+3. A scene whose entity has `"AmbientLight": {"intensity": "bright"}` gives a warning that names the entity, the setting `AmbientLight` and why it could not be read. No `AmbientLight` resource is inserted from it.
+4. A scene whose entity has `"FogSettings": {"enabled": true, "colour": [1.0, 0.0, 0.0]}` gives a warning that names the entity, the setting `FogSettings` and the field `colour`, and the resource is inserted with the fields that were given.
+5. A setting whose fields are all known and readable gives no warning. The scene files of the repository spawn without one.
+6. The warnings of criteria 3 and 4 can be read by a test as values, without capturing the log, as the warnings of REQ-SCENE-014 can.
+
+## Verification
+
+Unit tests named `req_rnd_032_*`, next to the code that reads the settings, cover criteria 1 to 4 and 6. A test over the scene files of the repository, like `crates/vibe-scene/tests/repository_scenes.rs`, covers criterion 5.
+
+No test exists yet.
+
+## Notes
+
+Which entity's setting is used when several entities have one is not changed: the first spawned entity that has a readable one. A setting on an entity that is not spawned is not read (REQ-SCENE-004).
+
+When this is implemented, the paragraph of `docs/architecture/scene-format.md` quoted above changes with it.
