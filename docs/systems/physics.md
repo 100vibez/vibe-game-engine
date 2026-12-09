@@ -49,6 +49,8 @@ The plugin runs these systems in this order, in every fixed step:
 | `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, and updates the collider of an entity whose `Collider` changed. See [Collider](#collider) |
 | `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
 | `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
+| `sync_body_modifiers` | Writes `GravityScale`, `Damping`, `LockedAxes` and `Ccd` that were added, changed or removed |
+| `sync_collision_groups` | Writes `CollisionGroups` that were added, changed or removed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
 | `physics_step` | Advances the Rapier world by one step |
 | `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
@@ -67,7 +69,11 @@ The plugin runs these systems in this order, in every fixed step:
 | `Velocity` | The velocity of the body. The simulation writes it after each step. A value that the game sets is the velocity of the body in the next step. A body is created with the `Velocity` of its entity |
 | `ExternalImpulse` | `impulse` and `torque_impulse` are applied once, then reset to zero |
 | `ExternalForce` | `force` and `torque` are applied, but they accumulate. See [Not working yet](#not-working-yet) |
-| `GravityScale`, `Damping`, `CollisionGroups`, `Ccd`, `LockedAxes`, `Sensor` | None. No system reads them |
+| `GravityScale(f32)` | Multiplies gravity for this body. `0.0` switches gravity off for it |
+| `Damping { linear, angular }` | Slows the body down, like the resistance of air |
+| `LockedAxes` | The body does not move along, or turn about, an axis that is locked. A body that moves on an axis when it is locked stops on it |
+| `Ccd` | `Ccd::Enabled` keeps a fast body from passing through a thin collider between two steps |
+| `CollisionGroups { memberships, filters }` | Decides which colliders this collider touches. See [Collision groups](#collision-groups) |
 
 ### Changes by the game
 
@@ -117,6 +123,20 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 **Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
 
 **Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
+
+A component of this table can be put on the entity before its body exists, with it or later. A change counts from the next step. Removing the component gives the default back: gravity scale 1, no damping, no locked axis, CCD off, every group ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
+
+### Collision groups
+
+Two colliders touch only when each is in a group that the other lets in: the `memberships` of each have a bit in common with the `filters` of the other. An entity without `CollisionGroups` is in every group and lets every group in ([REQ-PHYS-009](../requirements/physics/REQ-PHYS-009.md)).
+
+```rust,ignore
+// The player is in group 1 and touches the world (group 3), not its own shots (group 2).
+let player = CollisionGroups::new(0b001, 0b100);
+let shot_of_player = CollisionGroups::new(0b010, 0b100);
+```
+
+A pair that does not touch has no contact and sends no collision event. `ray_cast` and `point_intersections` do not look at the groups.
 
 ### Impulses
 
@@ -219,8 +239,5 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 - **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
-- **`GravityScale`, `Damping`, `LockedAxes` and `Ccd` have no effect.** No system reads them ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
-- **`CollisionGroups` has no effect.** Every collider touches every other collider ([REQ-PHYS-009](../requirements/physics/REQ-PHYS-009.md)).
-- **The `Sensor` component has no effect.** Use the `sensor` field of `Collider`, which works ([REQ-PHYS-010](../requirements/physics/REQ-PHYS-010.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
 - **There are no joints, shape casts or character controller.**

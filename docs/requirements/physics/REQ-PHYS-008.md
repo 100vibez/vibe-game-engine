@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-008 |
 | Area | Physics |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #50; `crates/vibe-physics/src/components.rs`, `crates/vibe-physics/src/systems.rs` |
 | Crates | `vibe-physics` |
 
@@ -33,12 +33,18 @@ The `GravityScale`, `Damping`, `LockedAxes` and `Ccd` components of an entity SH
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/body_modifiers.rs`, named `req_phys_008_*`. Each runs the physics systems on a `bevy_ecs` world for a known number of steps and asserts the velocity or the position of the rapier body. Criterion 11 runs in the 2D job of REQ-PHYS-007.
+Tests named `req_phys_008_*` in `crates/vibe-physics/tests/body_modifiers.rs`, for criteria 1 to 10. Each uses a `vibe_core::App` with a physics plugin, runs a known number of fixed steps and asserts the velocity or the position of the rapier body. Criterion 11 has no test: it waits for the 2D backend (issue #314).
 
 ## Notes
 
 Criteria 8 and 9 are the case of REQ-PHYS-004 for these four components. Criterion 5 uses `ExternalImpulse`, which works today.
 
 `CollisionGroups` and `Sensor` are also read by no system. They act on the collider and are covered by REQ-PHYS-009 and REQ-PHYS-010.
+
+**As built (issue #316).** A new body gets the four components when it is created. `sync_body_modifiers` writes one that was added or changed, and the default for one that was removed. The test of criterion 7 also runs the same body without CCD and asserts that it passes the wall, so that the test cannot pass for another reason.
+
+Beyond the criteria: a body that moves on an axis when the axis is locked stops on it. The library alone would stop pushing it and let it keep its speed.
+
+The status is `Implemented` and not `Verified` because of criterion 11.
 
 Alternative: remove the components that are not wanted yet, so that the crate exports nothing without an effect. This requirement assumes that all four are wanted, because rapier supports each of them directly.

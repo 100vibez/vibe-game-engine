@@ -16,7 +16,8 @@ use rapier::pipeline::ActiveEvents;
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
 
 use crate::changes::{with_velocity, Seen};
-use crate::components::{Collider, RigidBodyType, Velocity};
+use crate::components::{Collider, CollisionGroups, RigidBodyType, Velocity};
+use crate::modifiers::{apply_all, interaction_groups, Modifiers};
 use crate::place::{place_of, Nodes, Place};
 use crate::shape;
 use crate::world::PhysicsWorld;
@@ -49,10 +50,10 @@ pub fn sync_removed_bodies(
 /// A `RigidBodyType` that changed changes the kind of the body that exists.
 pub fn sync_new_bodies(
     mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &RigidBodyType, Option<&Velocity>), Changed<RigidBodyType>>,
+    query: Query<(Entity, &RigidBodyType, Option<&Velocity>, Modifiers), Changed<RigidBodyType>>,
     nodes: Nodes,
 ) {
-    for (entity, kind, velocity) in query.iter() {
+    for (entity, kind, velocity, modifiers) in query.iter() {
         let kind = match kind {
             RigidBodyType::Dynamic => LibraryBodyType::Dynamic,
             RigidBodyType::Static => LibraryBodyType::Fixed,
@@ -72,7 +73,9 @@ pub fn sync_new_bodies(
             builder = with_velocity(builder, velocity);
             world.seen_velocities.insert(entity, velocity.clone());
         }
-        world.add_body(entity, builder.build());
+        let mut body = builder.build();
+        apply_all(&mut body, modifiers);
+        world.add_body(entity, body);
         see(&mut world, entity, &nodes);
         log::debug!("Created rigid body for entity {entity:?}");
     }
@@ -94,12 +97,12 @@ fn see(world: &mut PhysicsWorld, entity: Entity, nodes: &Nodes) {
 /// shape that cannot be built leaves the entity without a collider, with a warning.
 pub fn sync_new_colliders(
     mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &Collider), Changed<Collider>>,
+    query: Query<(Entity, &Collider, Option<&CollisionGroups>), Changed<Collider>>,
     nodes: Nodes,
 ) {
-    for (entity, collider) in query.iter() {
+    for (entity, collider, groups) in query.iter() {
         let place = place_of(entity, &nodes);
-        bring_collider_in_line(&mut world, entity, collider, &place);
+        bring_collider_in_line(&mut world, entity, (collider, groups), &place);
         if world.entity_to_collider.contains_key(&entity) {
             see(&mut world, entity, &nodes);
         }
@@ -111,7 +114,7 @@ pub fn sync_new_colliders(
 pub(crate) fn bring_collider_in_line(
     world: &mut PhysicsWorld,
     entity: Entity,
-    collider: &Collider,
+    (collider, groups): (&Collider, Option<&CollisionGroups>),
     place: &Place,
 ) {
     let Some(shape) = shape::build(&collider.shape, place.scale) else {
@@ -124,7 +127,7 @@ pub(crate) fn bring_collider_in_line(
         return;
     };
     if !update(world, entity, collider, shape.clone()) {
-        create(world, entity, collider, shape, pose(place));
+        create(world, entity, (collider, groups), shape, pose(place));
         log::debug!("Created collider for entity {entity:?}");
     }
 }
@@ -146,7 +149,7 @@ fn update(world: &mut PhysicsWorld, entity: Entity, from: &Collider, shape: Shar
 fn create(
     world: &mut PhysicsWorld,
     entity: Entity,
-    from: &Collider,
+    (from, groups): (&Collider, Option<&CollisionGroups>),
     shape: SharedShape,
     pose: Isometry<Real>,
 ) {
@@ -156,6 +159,7 @@ fn create(
         .density(from.density)
         .sensor(from.sensor)
         .active_events(ActiveEvents::COLLISION_EVENTS)
+        .collision_groups(interaction_groups(groups))
         .position(pose)
         .build();
     world.add_collider(entity, collider);
