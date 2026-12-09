@@ -4,7 +4,7 @@ All features and techniques of a modern rendering engine that we know of, and ho
 
 The list was made from the public documentation of shipped engines and from published papers and talks, not from memory. The [sources](#sources) are at the end. It shows **what exists**. Which technique Vibe uses is decided by a study for each topic, as described in the [Renderer Design](design.md#how-a-technique-is-chosen).
 
-Last compared with the code: 2026-12-04.
+Last compared with the code: 2026-12-09.
 
 ## How to read it
 
@@ -30,7 +30,7 @@ What is drawn, and how it reaches the GPU.
 | Frustum culling | Per object on the CPU; per object or cluster on the GPU | ✅&nbsp;Yes | On the CPU, for the camera and each shadow map of the sun. Large meshes are split into parts |
 | Occlusion culling | Depth pyramid of the previous frame, then a second round for what became visible | ❌&nbsp;No | Step 9 |
 | Instancing | Equal objects in one draw; data of all objects in GPU tables | ✅&nbsp;Yes | Objects with the same mesh and material are drawn together, from one table on the GPU |
-| GPU-driven drawing | Culling and draw commands in compute; triangle culling and merging (Geffroy et al. 2020) | ❌&nbsp;No | The table of objects is on the GPU. A first version of the culling is in the code and not connected. Step 9 |
+| GPU-driven drawing | Culling and draw commands in compute; triangle culling and merging (Geffroy et al. 2020) | ❌&nbsp;No | The table of objects is on the GPU. Culling is on the CPU. Step 9 |
 | Levels of detail | Simplified meshes by size on screen; blended change | ❌&nbsp;No | Step 9 |
 | Virtualised geometry | Clusters of triangles with continuous detail, and a visibility buffer (Karis et al. 2021) | ❌&nbsp;No | Open question of the study on geometry and shading |
 | Mesh shaders | Drawing clusters without a vertex pipeline | ❌&nbsp;No | In `wgpu`, shaders in WGSL work on Vulkan only. Optional later |
@@ -170,11 +170,11 @@ After the scene is lit.
 | Exposure by hand |  | ✅&nbsp;Yes | Not tested |
 | Automatic exposure | Histogram, with a mask | ✅&nbsp;Yes | Histogram. No mask |
 | Physical camera | Aperture, shutter, sensitivity | ❌&nbsp;No | Step 7. Study on shading |
-| Colour grading | Curves and 3D tables | ❌&nbsp;No | Settings exist without effect |
-| Bloom | With lens dirt | 🟡&nbsp;Partly | Fixed settings |
+| Colour grading | Curves and 3D tables | ❌&nbsp;No | In the design, without a step yet |
+| Bloom | With lens dirt | 🟡&nbsp;Partly | Threshold, knee, strength and number of blur levels in `config.bloom`. No lens dirt |
 | Depth of field | Bokeh shapes | ❌&nbsp;No | Step 11 |
 | Motion blur | From motion vectors | ❌&nbsp;No | Step 11 |
-| Lens effects | Vignette, chromatic aberration, flares, film grain | ❌&nbsp;No | Settings exist without effect |
+| Lens effects | Vignette, chromatic aberration, flares, film grain | ❌&nbsp;No | Not planned yet |
 | Local exposure | Brightness of parts of the picture | ❌&nbsp;No | Not planned yet |
 | Effects by place | Volumes that change the settings where the camera is | ❌&nbsp;No | Not planned yet |
 | HDR displays |  | ❌&nbsp;No | Step 7. Study |
@@ -184,13 +184,13 @@ After the scene is lit.
 
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
-| FXAA |  | ✅&nbsp;Yes | One level |
-| SMAA |  | ❌&nbsp;No | The setting gives FXAA |
+| FXAA |  | ✅&nbsp;Yes | Four quality levels (`FxaaQuality`) and the thresholds of edges, in `config.fxaa` |
+| SMAA |  | ❌&nbsp;No | Not planned yet |
 | MSAA |  | ❌&nbsp;No | Not planned yet |
-| Temporal anti-aliasing | On HDR, before tone mapping, with the motion of every object | ✅&nbsp;Yes | Flicker in motion is not measured yet |
+| Temporal anti-aliasing | On HDR, before tone mapping, with the motion of every object | ✅&nbsp;Yes | `vibe-reference motion` compares a moving camera with still pictures. Flicker between frames was measured once, with code that was not kept |
 | Motion vectors of objects |  | 🟡&nbsp;Partly | Solid objects. Not transparent ones |
 | Temporal upscaling | FSR, DLSS, XeSS | ❌&nbsp;No | Step 8 |
-| Lower render resolution |  | ✅&nbsp;Yes | Simple scaling |
+| Lower render resolution |  | ✅&nbsp;Yes | Smaller up to TAA, then scaled to the display with a bilinear filter |
 | Resolution that follows the load |  | ❌&nbsp;No | Not planned yet |
 | Sharpening | CAS, RCAS | ❌&nbsp;No | With upscaling |
 
@@ -219,8 +219,8 @@ After the scene is lit.
 |---|---|---|---|
 | Debug views | Surface data, light parts, overdraw | 🟡&nbsp;Partly | Depth, depth pyramid, overdraw, shadow maps and cascades |
 | Times per pass and counters |  | 🟡&nbsp;Partly | The benchmark measures each pass. Nothing is shown while a game runs, and there are no counters. Step 1 |
-| Benchmarks |  | 🟡&nbsp;Partly | `tools/benchmark`: four scenes, a moving camera, reports that can be compared. Not in CI |
-| Reference by path tracing | In the engine or outside | 🟡&nbsp;Partly | `tools/reference` compares twelve scenes with Blender Cycles, also by FLIP, and ambient occlusion alone. Moving cameras are missing. REQ-RND-019 |
+| Benchmarks |  | 🟡&nbsp;Partly | `tools/benchmark`: four scenes and Sponza, each with a moving camera, reports that can be compared. Not in CI |
+| Reference by path tracing | In the engine or outside | 🟡&nbsp;Partly | `tools/reference` compares twelve scenes with Blender Cycles, also by FLIP, and ambient occlusion alone. A moving camera is measured; flicker between frames is not. REQ-RND-019 |
 | Pictures without a window |  | ✅&nbsp;Yes | Used by the picture tests in CI |
 | Shaders reloaded while running |  | ❌&nbsp;No | Planned during all steps |
 

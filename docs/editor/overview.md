@@ -2,7 +2,7 @@
 
 The Vibe Editor is a native desktop application for arranging the entities of a scene and saving them as a JSON scene file. It is the `vibe-editor` crate, built on `winit`, `wgpu` and [egui](https://github.com/emilk/egui), as decided in [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md).
 
-This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and a game draws the shapes and models that it adds. It cannot yet show what a scene looks like in a game, run a scene, or add components such as lights and cameras.
+This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and a game draws the shapes and models that it adds. Its Inspector adds lights, cameras, the sky, meshes and materials. It cannot yet show what a scene looks like in a game, run a scene, or add physics components.
 
 The behaviour of the editor is stated by the [editor requirements](../requirements/catalog.md); each one names the test that checks it.
 

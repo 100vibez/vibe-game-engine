@@ -25,7 +25,7 @@ Only the first directional light with shadows enabled casts them. Its shadows us
 |---|---|---|---|---|
 | `Low` | 1 | 1024 | 50 | 3 × 3 |
 | `Medium` | 2 | 2048 | 100 | 3 × 3 |
-| `High` | 3 | 2048 | 200 | 3 × 3 |
+| `High` | 4 | 2048 | 200 | 3 × 3 |
 | `Ultra` | 4 | 4096 | 500 | 5 × 5 |
 
 Shadows end at the tier's distance or at the light's `shadow_distance`, whichever is shorter. The light's default is 50, so raise it with `with_shadow_distance` for larger scenes. `shadow_resolution` and `shadow_bias` on the light have no effect yet.

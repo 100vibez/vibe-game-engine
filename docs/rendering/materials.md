@@ -63,6 +63,10 @@ If a texture pack has two versions of a normal map, use the one marked `NormalGL
 
 Mipmaps are created when a texture is loaded, so detailed textures blend smoothly in the distance.
 
+Textures are compressed by default: colour and emissive textures to BC7, normal and metallic-roughness textures to BC5, and occlusion to BC4. They need up to four times less memory. Each image is compressed once, and the result is kept in `.vibe/Cache/textures` in the folder in which the game runs. That folder can be deleted at any time. On a GPU that cannot read these formats, textures stay uncompressed.
+
+`Game::textures` takes a `TextureSettings` from `vibe_engine::render`. Its `compression` chooses the encoder, or `TextureCompression::Off`, and its `folder` the place of the kept results, or `None` to compress again at each start.
+
 ## Materials of models
 
 A model whose entity has no `Material` uses the materials of its `.gltf` or `.glb` file:

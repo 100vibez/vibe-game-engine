@@ -47,7 +47,14 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 ## Bloom
 
-Parts of the image brighter than 1.0 spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow. The threshold, strength and size cannot be changed through `RenderPipelineConfig` yet.
+Parts of the image brighter than a threshold spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow.
+
+| Field of `config.bloom` | Default | Meaning |
+|---|---|---|
+| `threshold` | `1.0` | Brightness above which a pixel glows |
+| `knee` | `0.0` | Width of a soft start below the threshold. `0.0` is a hard edge |
+| `intensity` | `0.04` | How much of the glow is added to the picture |
+| `mip_levels` | `5` | Number of blur levels, each half the size of the one before. More levels give a wider glow |
 
 ## Tone mapping and exposure
 
@@ -129,4 +136,4 @@ scene.spawn("Fog").component("FogSettings", &fog).build();
 | `shadow_cascades` | Which shadow cascade each pixel uses |
 | `shadow_atlas` | The directional shadow maps |
 
-The same views are available as `config.debug.mode`. The other values of `DebugVisualization` are not implemented.
+The same views are available as `config.debug.mode`, with the values of `DebugVisualization`: `Depth`, `HiZ`, `Overdraw`, `ShadowCascades` and `ShadowAtlas`.
