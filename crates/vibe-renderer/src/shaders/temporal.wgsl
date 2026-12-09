@@ -23,8 +23,10 @@ const MAX_FRAMES: f32 = 32.0;
 // The same for a pixel that moves, whose history is less exact.
 const MAX_MOVING_FRAMES: f32 = 6.0;
 // How fast samples lose weight with the square of their distance from the middle of the
-// pixel, in pixels. Less makes the picture softer, more makes it flicker in motion.
-const SAMPLE_FALLOFF: f32 = 5.0;
+// pixel, in pixels. Less makes the picture softer, more makes it flicker in motion. Measured in
+// #290 and #297: 3.0 flickers less in motion than 5.0. The Blackman-Harris fit of Karis 2014
+// (2.29) flickers even less, but is too soft for a still picture (REQ-RND-021).
+const SAMPLE_FALLOFF: f32 = 3.0;
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var current: texture_2d<f32>;
