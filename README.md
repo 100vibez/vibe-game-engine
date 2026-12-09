@@ -110,7 +110,7 @@ cargo doc --no-deps --open
 
 ## Roadmap
 
-See the [rendering roadmap](devlog/roadmap/render-engine.md), and [devlog/roadmap](devlog/roadmap) for the other areas.
+See the [rendering roadmap](devlog/roadmap/render-engine.md). The other areas have no roadmap page; their open work is in the issues on GitHub.
 
 ## License
 

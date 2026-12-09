@@ -24,7 +24,7 @@ Rules for AI agents working on the Vibe Game Engine.
 - Work on `develop` or feature branches (never `main`)
 - Commit frequently with clear messages: `type(scope): description`
 - Push before context ends to preserve work
-- Run before committing: `cargo fmt && cargo clippy --all-targets && cargo test`
+- Run before committing: `cargo fmt --all && cargo clippy --all-targets --all-features -- -D warnings && cargo test`
 
 ### Code Quality
 - Keep files < 500 lines, functions < 50 lines, nesting <= 4 levels
@@ -117,7 +117,7 @@ Examples:
 ```bash
 # Before committing
 cargo fmt --all
-cargo clippy --all-targets
+cargo clippy --all-targets --all-features -- -D warnings   # as CI runs it
 cargo test
 python3 scripts/code_standards.py   # file, function, nesting and unwrap limits
 
@@ -141,8 +141,9 @@ vibe-engine (umbrella)
 ├── vibe-audio      # Sound playback
 ├── vibe-assets     # GLTF, textures
 ├── vibe-scene      # Scene serialization
-├── vibe-ui         # Retained-mode UI
-└── vibe-editor     # Visual editor
+└── vibe-ui         # Only the debug overlay's drawing and text; being removed (#77, #101)
+
+vibe-editor         # Visual editor, on egui; a program of its own, not part of the umbrella
 ```
 
 ---

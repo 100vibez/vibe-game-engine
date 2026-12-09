@@ -112,15 +112,15 @@ Some borders are not a texture. A solid surface asks "how much sun arrives here"
 
 Each step is one or more pull requests of a size that can be reviewed. No step changes a picture: REQ-RND-031 says how that is checked.
 
-| # | Step | Done when |
-|---|---|---|
-| 0 | The safety net. A tool draws a fixed set of scenes with every version of every slot and compares each picture with the one of the commit before | The tool runs in one command and fails on a difference |
-| 1 | One model of settings. The rest of the unused code goes, and `#![allow(dead_code)]` with it | `RenderSettings` is gone. The compiler reports unused code again |
-| 2 | The builder is cut into one function for each feature, with one helper for the repeated block and one list for the order | No function of the builder has more than 50 lines |
-| 3 | `FrameTargets`, and passes that declare what they read and write | The maps with names and the invented buffers are gone |
-| 4 | The trait, the slots and the new configuration. The engine's passes become features | REQ-RND-029, except its criterion for shaders |
-| 5 | The shader of surfaces is cut along the slots | REQ-RND-029 in full |
-| 6 | A feature from outside, and the named points | REQ-RND-030: a test adds an effect without changing the engine |
+| # | Step | Done when | State on 2026-12-09 |
+|---|---|---|---|
+| 0 | The safety net. A tool draws a fixed set of scenes with every version of every slot and compares each picture with the one of the commit before | The tool runs in one command and fails on a difference | Done (#225) |
+| 1 | One model of settings. The rest of the unused code goes, and `#![allow(dead_code)]` with it | `RenderSettings` is gone. The compiler reports unused code again | Done (#228) |
+| 2 | The builder is cut into one function for each feature, with one helper for the repeated block and one list for the order | No function of the builder has more than 50 lines | Done (#265) |
+| 3 | `FrameTargets`, and passes that declare what they read and write | The maps with names and the invented buffers are gone | Open (#274) |
+| 4 | The trait, the slots and the new configuration. The engine's passes become features | REQ-RND-029, except its criterion for shaders | Not started |
+| 5 | The shader of surfaces is cut along the slots | REQ-RND-029 in full | Not started |
+| 6 | A feature from outside, and the named points | REQ-RND-030: a test adds an effect without changing the engine | Not started |
 
 Steps 1 and 2 need nothing from this decision but its direction, and remove code only. Steps 3 to 6 build on each other.
 
@@ -132,3 +132,4 @@ Steps 1 and 2 need nothing from this decision but its direction, and remove code
 - The order of slots is fixed. A technique that needs another order, such as a visibility buffer that shades after everything else, replaces several slots at once: it is a version of "Surface" that also fills the slots it makes needless. If that becomes common, the order has to become data.
 - Passes are created when the frame is put together, not when they first run. Errors of a missing input appear at once and name the feature.
 - Counters and times per pass (#89, #90) touch the same code. They are easier after step 3 and should not be started before it.
+  State on 2026-12-09: the counters (#89) were started before step 3, which is open (#274). Their pull request (#337) is open and counts through methods of a new module, `vibe_renderer::work`, at every place that creates, uploads or draws. No comment on #89, #274 or the tracker #86 records a decision of the maintainer to start them before step 3; whether they wait for it is the maintainer's decision. The times per pass (#90) are not started.

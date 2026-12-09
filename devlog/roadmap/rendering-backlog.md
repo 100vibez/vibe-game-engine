@@ -1,6 +1,6 @@
 # Rendering Backlog
 
-Everything about rendering that is open, in one place, as of 2026-12-05 (issue #204).
+Everything about rendering that is open, in one place, as of 2026-12-05 (issue #204). Issues closed since were marked on 2026-12-09 (#333).
 
 This page is a list, not a plan. It exists so that nothing is forgotten while the design and the plan are made. Nothing here is in an agreed order, and an entry is not a commitment. When the plan exists, each entry becomes an issue, a requirement or a line that is struck out, and this page is removed.
 
@@ -25,7 +25,7 @@ These block the most. Each has a recommendation.
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository |
-| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 2 are the next work |
+| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 2 are done (#225, #228, #265); step 3 is open (#274) |
 | 3 | ~~Will the engine be published as open source?~~ | Answered: the repository is public under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used, since its license forbids that it ends under an open-source license. Our own denoiser is written from the published descriptions |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
@@ -37,19 +37,19 @@ These block the most. Each has a recommendation.
 | # | What | Still makes sense? | Next |
 |---|---|---|---|
 | #86 | Tracker of the new renderer | Yes, but its list is out of date: it shows #85, #115 and #105 as open or missing | Rewrite it from the plan |
-| #89 | Counters for every frame (REQ-RND-013) | Yes. Without them nobody sees when a change adds work | Do it with the clean-up of the frame graph, which touches the same code |
+| #89 | Counters for every frame (REQ-RND-013) | Yes. Without them nobody sees when a change adds work | In progress: pull request #337 is open, before step 3 of ADR-0010 (#274) |
 | #90 | Time of every pass (REQ-RND-014) | Yes. On Apple GPUs the times of passes overlap, so the whole frame has to be timed by the clock there | After #89 |
 | #91 | Benchmarks | Mostly done in `tools/benchmark`. The label "blocked" is wrong | Narrow it to what is left: scenes with many materials, counters, a run in CI |
 | #92 | Fetch, view and measure Sponza (REQ-RND-016) | Mostly done. It says "blocked by #83", which is closed | Narrow it to the script that fetches the scene |
-| #100 | Make the reference scene clearly faster | It asked for more than 48 FPS. Sponza now runs at 94 FPS on the M5 | Close, if the maintainer agrees. What is left is the study of the sun's shadows |
-| #116 | Comparison with a path tracer (REQ-RND-019) | Yes. Missing: moving cameras, pictures with reflections and TAA, indirect light alone | Needed before any limit on flicker can be checked inside the engine |
+| #100 | Make the reference scene clearly faster | It asked for more than 48 FPS. Sponza now runs at 94 FPS on the M5 | Closed by the maintainer's decision of 2026-12-05. What is left is the study of the sun's shadows (section 7) |
+| #116 | Comparison with a path tracer (REQ-RND-019) | Closed on 2026-12-09. It has a moving camera (#288) and TAA of a still picture (#305). Reflections on the screen and indirect light alone moved to #201 | Flicker between frames is still not measured, so no limit on flicker can be checked yet |
 | #101 | Text as a part of the engine | Yes, and independent of everything else here | Waits for ADR-0004 |
 | #165 | Error once per second while the window is not shown on Wayland | Yes. Small defect | Fix |
 | #181 | Compressed textures miss a picture limit on the RTX by 0.01 points | Yes. By ADR-0007 the limit stays | Find out why the card gives other numbers |
 | #184 | Ray queries on the RTX 2080 Super | Yes. The card reports them. The programs were not run there yet | Run them |
 | #168 | Research: cloud machines for more graphics cards | Yes, later | Stays in the backlog |
 | #201, PR #202 | Second round of the study on indirect light | Paused by this stock-take. PR #202 withdraws limits that are in `develop` and were rejected | Merge #202. Go on after decisions 1, 2 and 4 |
-| #196, PR #199 | Code limits in CI (another session) | Yes. It will count the files and functions of section 5 | Remove dead code before its baseline is written, or lower the baseline afterwards |
+| #196, PR #199 | Code limits in CI | Done: `scripts/code_standards.py` with a baseline, a required check | A change that removes violations lowers the baseline |
 
 ## 4. Requirements
 
@@ -166,7 +166,7 @@ The crate began with `#![allow(dead_code)]`, which is why the compiler never rep
 
 ### Limits of the code
 
-30 files of the renderer have more than 500 lines, 91 functions more than 50 lines, and 13 are nested deeper than four levels. Nothing checks this yet (#196). `devlog/code-health.md` is from January and describes files that are gone.
+30 files of the renderer have more than 500 lines, 91 functions more than 50 lines, and 13 are nested deeper than four levels. Since #196, `scripts/code_standards.py` checks this in CI against a baseline, so the numbers can only fall. `devlog/code-health.md` is from January and describes files that are gone.
 
 ### Small things
 
@@ -189,7 +189,7 @@ Still open:
 - Three pages claim to say what the renderer does today: the status page, `docs/rendering/overview.md` and the column "Vibe" of the feature matrix. The status page is the source; the others should point to it.
 - The design has a column "Today" for its targets that was never filled from the measurements.
 - The known problems on the status page have no issues.
-- `devlog/code-health.md` is to be replaced by what #196 produces.
+- `devlog/code-health.md` is to be replaced by what #196 produced: `scripts/code_standards_baseline.json`, which `scripts/code_standards.py` keeps.
 
 ## 7. Studies
 
@@ -202,7 +202,7 @@ A technique is chosen by a study before it is built (ADR-0005).
 | Casting rays | First round done on the M5. The RTX is missing (#184) |
 | Indirect light and its noise | Open again (#201). Not tried yet: a cache of light in the world, as Wright 2022 and SHARC have; the real ReBLUR in place of our imitation of it; candidates inside the engine with textures |
 | Shadows of the sun | Built before its study |
-| Temporal anti-aliasing and motion | Built before its study. Flicker is not measured against a reference |
+| Temporal anti-aliasing and motion | Built before its study, and studied since: [anti-aliasing](../research/study-anti-aliasing.md) (#290) and [temporal upscaling](../research/study-temporal-upscaling.md) (#275, a proposal). Flicker is not measured against a reference |
 | Shading, light units and exposure | Partly: the energy of rough surfaces is done |
 | Geometry and shading architecture | Deferred is measured on two machines. A visibility buffer is not compared |
 | Reflections and many lights with rays | Not started |
@@ -215,5 +215,5 @@ Not answers. These are what the plan has to settle, in the order in which they d
 1. **The goal in one sentence, with a date.** A renderer for which game, on which machines, compared with what? Everything else is cut to fit it.
 2. **The measure.** What a shipped renderer reaches in our scenes on the RTX machine, with the numbers that catch what the eye sees. Without it, limits are guesses, as the first round of the study showed.
 3. **The borders in the code.** Which parts can be replaced, what the interface of each is, and how a setting chooses one. This is section 5, and step 5 of the design. Techniques that are built before it will be built twice.
-4. **The tools.** Counters, times, moving cameras in the comparison. They decide whether a limit can be checked at all.
+4. **The tools.** Counters (#89, in progress), times (#90), and flicker in the comparison; the comparison has a moving camera since #288. They decide whether a limit can be checked at all.
 5. **Then the techniques, one study at a time:** indirect light first, since it is the furthest from the reference.

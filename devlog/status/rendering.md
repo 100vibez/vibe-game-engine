@@ -119,17 +119,15 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
 - The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
-- Flicker and trails have no measurement against a reference. Only single cases are tested.
+- Flicker has no measurement against a reference. Trails are measured in part: `vibe-reference motion` compares frames of a moving camera with the same view held still (#288). Otherwise only single cases are tested.
 - A scene that is too large for the grid of probes gets one that follows the camera, with a probe every 2.5 m.
 
 **Settings without effect**
 
-- `features.gpu_culling`. Objects outside of the view are skipped on the CPU. There is no code that does it on the GPU: what there was never ran, and was removed (#204).
-- `output.hdr`, `output.target_format` and `temporal`.
-- Temporal anti-aliasing and indirect light have no settings. The grid of light clusters, the number of shadow maps of lamps, and the rays and probes of indirect light are fixed in the code.
-- `PipelineTemplate::Hybrid` is the same as `ForwardPlus`.
 - `shadow_resolution` and `shadow_bias` on directional lights.
-- `DebugVisualization` values other than depth, HiZ, shadow cascades, shadow atlas and overdraw.
+- Temporal anti-aliasing and indirect light have no settings. The grid of light clusters, the number of shadow maps of lamps, and the rays and probes of indirect light are fixed in the code.
+
+The other settings without effect were removed in step 1 of ADR-0010 (#228): `features.gpu_culling`, `output.hdr`, `output.target_format`, `temporal` and `PipelineTemplate::Hybrid`, and the values of `DebugVisualization` that did nothing. Objects outside of the view are skipped on the CPU; there is no code that does it on the GPU.
 
 **Missing**
 
