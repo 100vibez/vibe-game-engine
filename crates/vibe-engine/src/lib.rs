@@ -88,8 +88,7 @@ pub mod prelude {
 
     // ===== RENDERER (High-level) =====
     pub use crate::renderer::{
-        Camera, Material, Mesh, MeshHandle, MeshSource, PrimitiveType, Projection, RenderPlugin,
-        RenderWorld, Renderable, TextureHandle,
+        Camera, Material, Mesh, MeshSource, PrimitiveType, Projection, RenderPlugin,
     };
 
     // ===== RENDER SETTINGS =====
