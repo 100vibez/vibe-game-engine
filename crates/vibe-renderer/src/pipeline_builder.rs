@@ -59,6 +59,9 @@ pub struct CompiledPipeline {
 pub struct PipelineResources {
     pub output: TextureHandle,
     pub hdr: TextureHandle,
+    /// Light at the size of the display, after temporal anti-aliasing. The same handle as
+    /// `hdr` when the render size is the size of the display.
+    pub display_hdr: TextureHandle,
     pub depth: TextureHandle,
     pub hiz_pyramid: Option<TextureHandle>,
     pub motion_vectors: Option<TextureHandle>,
@@ -112,7 +115,7 @@ impl PipelineBuilder for ForwardPlusBuilder {
 /// The passes of the frame, in the order in which they are added to the graph.
 ///
 /// Each function adds its pass, or nothing if the configuration does not ask for it.
-const PASSES: [fn(&mut Frame<'_>); 20] = [
+const PASSES: [fn(&mut Frame<'_>); 22] = [
     scene::shadows,
     scene::local_shadows,
     scene::indirect_light,
@@ -125,12 +128,14 @@ const PASSES: [fn(&mut Frame<'_>); 20] = [
     scene::ssr,
     scene::transparent,
     post::taa,
+    post::scale,
     post::exposure,
     post::bloom,
     debug::depth_debug,
     debug::hiz_debug,
     debug::shadow_debug,
     debug::overdraw_debug,
+    debug::scale,
     post::tonemap,
     post::anti_aliasing,
 ];

@@ -82,3 +82,18 @@ fn overdraw_view_counts_hidden_surfaces() {
     let four = shot.luma(Vec3::new(-1.2, 0.0, 0.5));
     assert!(four > one + 0.1, "one layer {one}, several layers {four}");
 }
+
+// REQ-RND-007
+#[test]
+fn debug_views_are_shown_when_the_render_size_is_smaller() {
+    let cube = Vec3::new(0.0, 1.5, 0.0);
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 6.0), Vec3::ZERO);
+    scene.cube(cube, Vec3::ONE, matte(0.5, 0.5, 0.5));
+    let full = require_gpu!(view(&scene, DebugVisualization::Depth));
+    let mut config = RenderPipelineConfig::default();
+    config.debug.mode = Some(DebugVisualization::Depth);
+    config.output.scale = 0.5;
+    let half = require_gpu!(scene.shoot("debug_depth_half", &config, 2));
+    let difference = full.difference(&half);
+    assert!(difference < 0.02, "half size differs by {difference}");
+}

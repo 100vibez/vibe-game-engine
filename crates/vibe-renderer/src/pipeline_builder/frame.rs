@@ -24,6 +24,10 @@ pub(super) struct Plan {
     pub width: u32,
     /// Height of the picture that is drawn, after the scale of the output.
     pub height: u32,
+    /// Width of the display. Exposure, bloom, tone mapping and the interface work at it.
+    pub display_width: u32,
+    /// Height of the display.
+    pub display_height: u32,
     pub surface_format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
     pub deferred: bool,
@@ -49,6 +53,8 @@ impl Plan {
         Self {
             width: ((width as f32) * config.output.scale).round().max(1.0) as u32,
             height: ((height as f32) * config.output.scale).round().max(1.0) as u32,
+            display_width: width,
+            display_height: height,
             surface_format: world.surface_format,
             depth_format: config.output.depth_format,
             deferred,
@@ -146,6 +152,34 @@ impl<'a> Frame<'a> {
         self.graph.create_buffer(name, BufferDesc::uniform(4))
     }
 
+    /// Whether the picture is drawn at a size other than that of the display.
+    pub fn scales(&self) -> bool {
+        self.handles.display_hdr != self.handles.hdr
+    }
+
+    /// Adds a pass that works on the light at the size of the display. Its node goes on from
+    /// the graph before this one.
+    pub fn add_display<N, F>(&mut self, pass: RenderPassBuilder, node: Slot<N>, init: F)
+    where
+        N: Node + 'static,
+        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+    {
+        let mut handles = self.handles.clone();
+        handles.hdr = handles.display_hdr;
+        self.add_with(pass, node, init, handles);
+    }
+
+    /// Adds a pass that draws into the light at the size of the display, as its target.
+    pub fn add_into_display<N, F>(&mut self, pass: RenderPassBuilder, init: F)
+    where
+        N: Node + 'static,
+        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+    {
+        let mut handles = self.handles.clone();
+        handles.output = handles.display_hdr;
+        self.add_with(pass, Arc::new(Mutex::new(None)), init, handles);
+    }
+
     /// Adds a pass. Its node is made the first time the pass runs.
     pub fn add<N, F>(&mut self, pass: RenderPassBuilder, init: F)
     where
@@ -161,11 +195,24 @@ impl<'a> Frame<'a> {
         N: Node + 'static,
         F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
     {
+        self.add_with(pass, node, init, self.handles.clone());
+    }
+
+    fn add_with<N, F>(
+        &mut self,
+        pass: RenderPassBuilder,
+        node: Slot<N>,
+        init: F,
+        handles: PipelineResources,
+    ) where
+        N: Node + 'static,
+        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+    {
         let pass = pass.build();
         let callback = node_callback(
             pass.name.clone(),
             Arc::clone(&self.shared),
-            self.handles.clone(),
+            handles,
             node,
             init,
         );
@@ -194,6 +241,7 @@ fn create_targets(
     let output = graph.import_texture_placeholder("output");
     let depth = graph.import_texture_placeholder("depth");
     let hdr = graph.import_texture_placeholder("hdr");
+    let display_hdr = display_hdr(graph, plan, hdr);
     let sized = |format| TextureDesc::new_2d(plan.width, plan.height, format);
     let attachment = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
 
@@ -203,11 +251,7 @@ fn create_targets(
             .with_usage(attachment | TextureUsages::STORAGE_BINDING);
         graph.create_texture("motion_vectors", desc)
     });
-    // FXAA can be switched on and off while the game runs, if it is in the configuration.
-    let ldr_output = config.features.fxaa.then(|| {
-        let desc = sized(plan.surface_format).with_label("ldr");
-        graph.create_texture("ldr_output", desc)
-    });
+    let ldr_output = config.features.fxaa.then(|| ldr_output(graph, plan));
     let hiz_pyramid = plan.hiz_enabled.then(|| {
         let usage = attachment
             | TextureUsages::STORAGE_BINDING
@@ -235,6 +279,7 @@ fn create_targets(
     PipelineResources {
         output,
         hdr,
+        display_hdr,
         depth,
         hiz_pyramid,
         motion_vectors,
@@ -242,6 +287,22 @@ fn create_targets(
         normals,
         roughness,
     }
+}
+
+/// The tone mapped picture that FXAA reads, at the size of the display. FXAA can be switched
+/// on and off while the game runs, if it is in the configuration.
+fn ldr_output(graph: &mut RenderGraph, plan: &Plan) -> TextureHandle {
+    let (width, height) = (plan.display_width, plan.display_height);
+    let desc = TextureDesc::new_2d(width, height, plan.surface_format).with_label("ldr");
+    graph.create_texture("ldr_output", desc)
+}
+
+/// Light at the size of the display. The same as the light that is drawn, if the sizes agree.
+fn display_hdr(graph: &mut RenderGraph, plan: &Plan, hdr: TextureHandle) -> TextureHandle {
+    if (plan.width, plan.height) == (plan.display_width, plan.display_height) {
+        return hdr;
+    }
+    graph.import_texture_placeholder("display_hdr")
 }
 
 fn hiz_mip_count(width: u32, height: u32) -> u32 {
