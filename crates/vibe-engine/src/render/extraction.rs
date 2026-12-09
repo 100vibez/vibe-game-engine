@@ -174,6 +174,14 @@ pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
 }
 
 /// Camera data extracted from the ECS world.
+/// Added to the level of detail of material textures while frames are mixed. Each frame has
+/// the derivatives of one sample, so a negative bias would let the mixed picture show finer
+/// levels. Measured on `sponza-full` (#299), −0.5 and −1 make a still picture closer to one
+/// with 16 samples for each pixel, but flicker 19% and 36% more in motion, so the bias stays 0
+/// at full size. Temporal upscaling (#283) needs log2 of the render scale.
+const TEXTURE_LOD_BIAS: f32 = 0.0;
+
+#[derive(Clone, Copy)]
 pub(crate) struct CameraData {
     pub view: Mat4,
     pub projection: Mat4,
@@ -311,12 +319,18 @@ use wgpu::{util::DeviceExt, Buffer, Device};
 ///
 /// The buffer contains view, projection, view_proj matrices and camera position,
 /// ready to be bound to the PBR shader's camera bind group.
-pub(crate) fn create_camera_buffer(device: &Device, camera_data: &CameraData) -> Buffer {
-    let uniform = CameraUniformPbr::from_matrices(
+pub(crate) fn create_camera_buffer(
+    device: &Device,
+    camera_data: &CameraData,
+    mixes_frames: bool,
+) -> Buffer {
+    let mut uniform = CameraUniformPbr::from_matrices(
         camera_data.view,
         camera_data.projection,
         camera_data.position,
     );
+    // The material shaders read the bias from the unused fourth part of the position.
+    uniform.camera_position[3] = if mixes_frames { TEXTURE_LOD_BIAS } else { 0.0 };
 
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Camera Uniform Buffer"),

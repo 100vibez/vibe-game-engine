@@ -100,11 +100,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
 
     // Sampled unconditionally, as derivatives need uniform control flow.
     // Unset textures are 1x1 fallbacks.
-    let color_sample = textureSample(base_color_texture, material_sampler, in.uv);
-    let surface_sample = textureSample(metallic_roughness_texture, material_sampler, in.uv);
-    let normal_sample = textureSample(normal_texture, material_sampler, in.uv).xy;
-    let emissive_sample = textureSample(emissive_texture, material_sampler, in.uv).rgb;
-    let occlusion_sample = textureSample(occlusion_texture, material_sampler, in.uv).r;
+    let color_sample = textureSampleBias(base_color_texture, material_sampler, in.uv, camera.camera_position.w);
+    let surface_sample = textureSampleBias(metallic_roughness_texture, material_sampler, in.uv, camera.camera_position.w);
+    let normal_sample = textureSampleBias(normal_texture, material_sampler, in.uv, camera.camera_position.w).xy;
+    let emissive_sample = textureSampleBias(emissive_texture, material_sampler, in.uv, camera.camera_position.w).rgb;
+    let occlusion_sample = textureSampleBias(occlusion_texture, material_sampler, in.uv, camera.camera_position.w).r;
 
     var base_color = model.base_color;
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
