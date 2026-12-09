@@ -155,6 +155,55 @@ git worktree remove ../vibe-game-engine-myfeature
 git branch -d feature/my-feature
 ```
 
+### Waiting for a Pull Request
+
+The maintainer reviews, comments and merges on GitHub, from any device, and does not come
+back to the terminal to tell the session. So a session that opened a pull request watches it
+in the background and acts by itself.
+
+**Start the watch** right after the pull request is open, and again after handling each event.
+With Claude Code, run it with the Bash tool and `run_in_background: true`; the session is woken
+when it exits:
+
+```bash
+python3 scripts/watch_pr.py <number>
+```
+
+It polls every minute and exits as soon as something needs the session, one block per event,
+then `WATCH-END <reason>`. What was reported is kept in `.git/pr-watch/<number>.json`, so a new
+start never reports it twice.
+
+**Mark what a session writes.** All sessions and the maintainer share one GitHub user. Every
+comment, review or reply that a session writes on GitHub ends with the line
+`<!-- session -->`; the watch ignores those. Comments without it come from the maintainer.
+
+| Event | What the session does |
+|---|---|
+| `COMMENT`, `REVIEW`, `LINE_COMMENT` | Read it in full (`gh pr view <n> --comments`, `gh api repos/{owner}/{repo}/pulls/<n>/comments`). Do what it asks inside the scope of the issue, push, and reply on the pull request with what changed. A question gets its answer there. A decision only the maintainer can make is asked there, and also as a desktop notification. |
+| `REVIEW APPROVED` | Nothing: the maintainer merges. |
+| `CHECK_FAILED` | Read the log (`gh run view <run> --log-failed`), fix, push. |
+| `CONFLICT` | `git fetch && git merge origin/develop`, resolve, run the checks, push. Never force-push. |
+| `MERGED` | Clean up: see below. The watch is over. |
+| `CLOSED` | Read the last comments for the reason, remove `status: in-progress` from the issue, and say on it what is left. The watch is over. |
+| `WATCH-END error` | Check `gh auth status`, then start the watch again. |
+
+**After the merge**, from the main checkout:
+
+```bash
+cd ~/Developer/Projects/100vibez/vibe-game-engine
+git pull --ff-only
+git worktree remove ../vibe-game-engine-<issue>
+git branch -D <branch>          # squash merges are not ancestors, so -d refuses
+rm -f .git/pr-watch/<number>.json
+```
+
+If the pull request said `Refs #N`, also remove `status: in-progress` from the issue.
+
+**A session that stops** before the merge loses its watch. It comments on the issue that the
+pull request waits for review. The session that continues runs
+`python3 scripts/watch_pr.py <number> --once` first, handles what it prints, then starts the
+watch. `--baseline` marks everything present as seen without printing it.
+
 ### Creating a Release
 
 ```bash
