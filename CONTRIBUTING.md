@@ -89,6 +89,8 @@ CARGO_PROFILE_DEV_DEBUG=true cargo test -p vibe-editor --config 'profile.dev.pac
 
 This rebuilds what it changes and adds to `target`; `cargo clean` afterwards gives the space back. The profiles are defined in the root `Cargo.toml` only.
 
+Build output that no build uses any more stays on disk: the `target` directory of a worktree whose directory was left behind after git stopped listing it, and output of a toolchain that was updated or removed. `python3 scripts/stale_build_output.py` lists both with their sizes and changes nothing; with `--remove` it removes what it listed. It looks only at the default `target` directory of each worktree, and removes nothing a build of an installed toolchain could still use.
+
 Release builds (`--release`) are optimised for speed and keep their symbols, so that times measured with them are the times of the engine and a profiler can name the functions. A wasm build that is to be small uses `--profile wasm-release`.
 
 ---

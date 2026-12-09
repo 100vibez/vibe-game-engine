@@ -2,8 +2,6 @@
 //! (REQ-EDITOR-051), and how autosave is turned on (REQ-EDITOR-052). When a copy is written
 //! is REQ-EDITOR-046, tested in `play_mode.rs`.
 
-mod support;
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -12,7 +10,7 @@ use tempfile::TempDir;
 use vibe_editor::session::{autosave_path, EditorSession};
 use vibe_editor::shell::EditorShell;
 
-use support::*;
+use crate::support::*;
 
 /// A minute: the autosave interval of these tests.
 const INTERVAL: Duration = Duration::from_secs(60);

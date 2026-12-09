@@ -1,7 +1,7 @@
 //! What the tests of the dialogs share: a file picker with prepared answers, and helpers
 //! that drive the shell as a user does.
 
-// Every test file that includes this module uses some of the helpers, none uses all.
+// The test modules that use this one use some of the helpers, none uses all.
 #![allow(dead_code)]
 
 use std::cell::RefCell;
