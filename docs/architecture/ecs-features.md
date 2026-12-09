@@ -4,7 +4,7 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-07.
+Last compared with the code: 2026-12-09.
 
 ## How to read it
 
@@ -22,6 +22,8 @@ Last compared with the code: 2026-12-07.
 
 What each feature costs is in the study, section 1.
 
+| Feature | What it gives | Library | Engine | Matters for |
+|---|---|---|---|---|
 | Index + generation handle | O(1) lookup, stale-handle detection | ✅&nbsp;Yes | ✅&nbsp;Yes. Every entity |  |
 | 64-bit ids (32+32) | No practical wrap, 4 billion slots | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
 | Id recycling policy (LIFO/FIFO, delay) | Dense index space | 🟡&nbsp;Partly. Free ids are used again; the policy is not chosen | ❌&nbsp;No |  |
@@ -74,10 +76,10 @@ What each feature costs is in the study, section 1.
 | Runtime query builder / DSL | Tools, scripts | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Query transmute/lens | Reusable helpers | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Default query filters (hide disabled) | Uniform disabling | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
-| Per-entity ticks (added/changed) | Fine-grained, no clear pass | ✅&nbsp;Yes | 🟡&nbsp;Partly. `Added` in physics; ticks read by hand in one file of the renderer |  |
+| Per-entity ticks (added/changed) | Fine-grained, no clear pass | ✅&nbsp;Yes | ✅&nbsp;Yes. `Changed` in the transform system and in physics, `Added` in physics; ticks read by hand in one file of the renderer |  |
 | Per-chunk/column versions | Near-free, skip whole chunks | ❌&nbsp;No | ❌&nbsp;No | Reading only what changed, at a million entities |
 | Summary tick per column (opt-in) | Skip unchanged columns | ❌&nbsp;No. 0.20 | ❌&nbsp;No | The same |
-| Removal detection (event list/hook) | React to removals | ✅&nbsp;Yes | 🟡&nbsp;Partly. One system of physics, which no plugin adds |  |
+| Removal detection (event list/hook) | React to removals | ✅&nbsp;Yes | ✅&nbsp;Yes. `RemovedComponents` in the transform system and in physics |  |
 | Cleanup components | External resource release | ❌&nbsp;No | ❌&nbsp;No |  |
 | Bypass/set-if-changed helpers | Fewer false positives | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Change source tracking | "Who changed it" | 🟡&nbsp;Partly. An optional feature of the build | ❌&nbsp;No |  |
@@ -87,28 +89,28 @@ What each feature costs is in the study, section 1.
 | First-class pairs in archetype | Indexed graph queries | ❌&nbsp;No | ❌&nbsp;No |  |
 | Cleanup policies (remove/cascade/forbid) | Referential integrity | ❌&nbsp;No. In part, 0.16 | ❌&nbsp;No |  |
 | Ordered children | UI, determinism | ❌&nbsp;No. With the hierarchy crate | 🟡&nbsp;Partly. The order of the list, not kept by any rule |  |
-| Transform propagation (parallel, skip static) | Scales to large static scenes | ❌&nbsp;No | 🟡&nbsp;Partly. One system, on one thread, every entity every frame; the renderer does not read its result | A large scene that mostly stands still |
+| Transform propagation (parallel, skip static) | Scales to large static scenes | ❌&nbsp;No | 🟡&nbsp;Partly. One system in the phase `Derive`, on one thread, that computes only what changed; the renderer reads its result (REQ-CORE-016) | A large scene that mostly stands still |
 | Component propagation down a hierarchy | Inherited settings | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
 | A scene that takes its data from another (is-a) | Shared data across instances | ❌&nbsp;No | ❌&nbsp;No |  |
 | Many-to-many | General graphs | ❌&nbsp;No | ❌&nbsp;No |  |
 | Systems with declared access | Basis for scheduling and tools | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
 | Automatic parallel execution | Multi-core use | 🟡&nbsp;Partly. The feature `multi_threaded`; it is off in the build of the engine | ❌&nbsp;No | More than one core |
-| Ordering constraints, sets, phases | Explicit order | ✅&nbsp;Yes | ❌&nbsp;No. No system has an order to another. Systems run in the order they were added | Physics before rendering; REQ-PHYS-001 |
+| Ordering constraints, sets, phases | Explicit order | ✅&nbsp;Yes | ✅&nbsp;Yes. Six phases, and `before`, `after`, `chain` and groups of `SystemOrder` (REQ-CORE-010, REQ-CORE-011, REQ-CORE-015) |  |
 | Weak (conflict-only) ordering | Order without lost parallelism | ❌&nbsp;No. 0.20 | ❌&nbsp;No |  |
 | Run conditions | Skip work | ✅&nbsp;Yes | ❌&nbsp;No |  |
-| Fixed-timestep schedule | Stable physics, determinism | ❌&nbsp;No. In another crate of the same project | 🟡&nbsp;Partly. The phase `FixedStep` of the engine (REQ-CORE-002); physics is not in it yet | REQ-PHYS-003 |
+| Fixed-timestep schedule | Stable physics, determinism | ❌&nbsp;No. In another crate of the same project | ✅&nbsp;Yes. The phase `FixedStep` of the engine, with its own rate (REQ-CORE-002); physics runs in it (REQ-PHYS-003) |  |
 | Exclusive systems | Whole-world operations | ✅&nbsp;Yes | ✅&nbsp;Yes. Loading the scene, the fly camera |  |
 | One-shot systems | Callbacks with ECS access | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Work-stealing job pool | Load balancing | ❌&nbsp;No | ❌&nbsp;No |  |
 | Chunk-level parallel for-each | Data parallelism | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Main-thread pinning | Platform handles | ✅&nbsp;Yes. Data that is not `Send` | ❌&nbsp;No |  |
-| Ambiguity detection | Finds order bugs | ✅&nbsp;Yes | ❌&nbsp;No | Finding bugs of order |
-| Deterministic/single-thread executor; seeded shuffle | Reproducibility, tests | 🟡&nbsp;Partly. A single-thread executor. Seeded shuffle came in 0.20 | ✅&nbsp;Yes. One thread; the order is the order of adding |  |
+| Ambiguity detection | Finds order bugs | ✅&nbsp;Yes | ✅&nbsp;Yes. `App::check_order` and `App::unordered_systems`; a test keeps the systems of the engine free of them |  |
+| Deterministic/single-thread executor; seeded shuffle | Reproducibility, tests | 🟡&nbsp;Partly. A single-thread executor. Seeded shuffle came in 0.20 | ✅&nbsp;Yes. One thread; the order comes from the stated orders, not from the order of adding |  |
 | Add/remove systems at run time | Plugins, hot reload | ❌&nbsp;No. 0.18 | ❌&nbsp;No |  |
 | States and state-scoped entities | Game-mode structure | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No |  |
 | Resources (singletons) | Global data with access tracking | ✅&nbsp;Yes | ✅&nbsp;Yes. 27 resource types |  |
 | Resources stored as entities | Uniform hooks/reflection | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
-| Buffered messages (double buffer) | Batched, cheap | ✅&nbsp;Yes | 🟡&nbsp;Partly. `App::add_event` (REQ-CORE-012). The three event types of physics are added; nothing sends them yet | Collision events of physics |
+| Buffered messages (double buffer) | Batched, cheap | ✅&nbsp;Yes | ✅&nbsp;Yes. `App::add_event` (REQ-CORE-012); `WindowReport`, and the collision events of physics (REQ-PHYS-014) |  |
 | Observers / triggers | Immediate, targeted reactions | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Event propagation (bubbling) | UI/picking | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Component hooks | Invariants, indexes | ✅&nbsp;Yes | ❌&nbsp;No |  |
@@ -147,6 +149,6 @@ What each feature costs is in the study, section 1.
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
 | The library, 0.15.4 | 42 | 6 | 71 |
-| The engine | 13 | 12 | 94 |
+| The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.

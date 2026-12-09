@@ -12,6 +12,7 @@ A 3D game engine written in Rust. It renders with `wgpu`, on Vulkan, Metal or Di
 - **Shadows:** cascaded shadow maps for the sun, shadow maps for point and spot lights, and contact shadows
 - **Materials:** metallic-roughness workflow with base colour, normal, metallic-roughness, emissive and occlusion textures, transparency and alpha cutoff
 - **Effects:** SSAO, screen-space reflections, bloom, fog, tone mapping, and FXAA or TAA
+- **Indirect light:** light that bounces between surfaces, from probes updated with rays in compute shaders; off by default
 
 Each of these is covered by an [automated rendering test](devlog/status/rendering.md), which also lists the known gaps. The [rendering guide](docs/rendering/overview.md) shows how to use them.
 
@@ -25,7 +26,7 @@ Each of these is covered by an [automated rendering test](devlog/status/renderin
 | Math | `glam` |
 | Windowing | `winit` |
 | Physics | `rapier3d` |
-| Audio | `rodio` (native) / Web Audio (WASM) |
+| Audio | None yet: `vibe-audio` is a placeholder |
 | Assets | `gltf`, `image` |
 
 ## Quick Start
@@ -70,14 +71,15 @@ vibe-game-engine/
 │   ├── vibe-core/          # ECS, game loop, transforms, time
 │   ├── vibe-renderer/      # WebGPU rendering, PBR, post-processing
 │   ├── vibe-physics/       # Rapier3D physics integration
-│   ├── vibe-audio/         # Audio playback
-│   ├── vibe-input/         # Keyboard, mouse, touch, gamepad
+│   ├── vibe-audio/         # Placeholder; no audio yet
+│   ├── vibe-input/         # Keyboard, mouse, touch
 │   ├── vibe-assets/        # GLTF loading, texture management
 │   ├── vibe-scene/         # Scene serialization and loading
-│   ├── vibe-ui/            # Retained-mode UI framework
-│   ├── vibe-editor/        # Visual scene editor
+│   ├── vibe-ui/            # Text of the debug overlay; to be removed (#77)
+│   ├── vibe-editor/        # Visual scene editor, on egui
 │   └── vibe-engine/        # Umbrella crate
 ├── examples/               # Demo applications
+├── tools/                  # vibe-benchmark (frame times), vibe-reference (pictures against a path tracer)
 ├── assets/                 # Shared assets
 ├── devlog/                 # Development documentation
 └── docs/                   # User documentation (mdBook)

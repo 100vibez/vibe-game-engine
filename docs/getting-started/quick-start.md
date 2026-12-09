@@ -31,7 +31,7 @@ Each directory under `examples/` is a package you can run the same way:
 | `ibl-demo`, `skybox-demo` | Sky and sky lighting |
 | `post-processing-demo`, `fog-demo`, `ssr-demo`, `taa-demo` | Effects and anti-aliasing |
 | `all-features-demo` | Everything switched on |
-| `physics-demo` | Rigid bodies, with the physics systems added by hand |
+| `physics-demo` | Rigid bodies falling and colliding |
 | `stress-test` | Many objects |
 
 ## A scene in code
@@ -101,7 +101,7 @@ Game::new()
     .run();
 ```
 
-The file format is described in [Scene Format](../architecture/scene-format.md). If the file is missing or invalid, nothing is spawned and the engine logs the error. It tries the load again on every frame, so the error repeats ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
+The file format is described in [Scene Format](../architecture/scene-format.md). If the file is missing or invalid, nothing is spawned, the engine logs the error once, and the resource `InitialSceneError` holds it, so that a system of the game can react ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
 
 ## Add behaviour
 
@@ -141,7 +141,7 @@ fn main() {
 }
 ```
 
-`Time`, `Keyboard`, `Mouse` and `Touches` are always available as resources. `Time::delta_secs()` is the time since the previous frame. Every system runs once per rendered frame, in the phase `Update` unless it names another ([Entity Component System](../architecture/ecs.md)).
+`Time`, `Keyboard`, `Mouse` and `Touches` are always available as resources. `Time::delta_secs()` is the time since the previous frame. A system runs in the phase `Update` unless it names another, once per rendered frame; a system of the phase `FixedStep` runs zero or more times in a frame, once for each fixed step ([Entity Component System](../architecture/ecs.md)).
 
 To move around a scene while developing, add the built-in fly camera with `.plugin(FlyCameraPlugin)`: W, A, S and D move, Q and E go down and up, and Shift moves faster.
 

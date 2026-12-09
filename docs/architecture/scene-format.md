@@ -280,7 +280,7 @@ With the registry of the engine, a scene gives an entity the components of `vibe
 
 The scene builder writes the same shape with `rigid_body`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder`.
 
-The entity has the components; whether the body moves depends on the physics systems, which a game adds itself today ([Physics](../systems/physics.md), [REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+`PhysicsPlugin`, which is part of `DefaultPlugins`, creates the body and the collider from these components and moves the body ([Physics](../systems/physics.md), [REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
 
 ## Fields that are not read
 

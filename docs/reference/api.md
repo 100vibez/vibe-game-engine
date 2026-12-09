@@ -36,15 +36,15 @@ brings in what most games need:
 | Group | Items |
 |---|---|
 | Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Color` |
-| App | `App`, `Plugin`, `Game`, `Time`, `WindowConfig`, `DefaultPlugins` |
+| App | `App`, `Plugin`, `CorePlugin`, `Phase`, `Game`, `Time`, `FixedTime`, `WindowConfig`, `DefaultPlugins` |
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderPipelineConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions` |
-| Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `PhysicsConfig`, `PhysicsPlugin` |
+| Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
-| ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `With`, `Without` |
+| ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `OptionalRes`, `SystemOrder`, `With`, `Without`, and the macros `component!`, `resource!`, `event!`, `system_group!` |
 
-The whole list of ECS names is `vibe_engine::ecs`, with the macros `component!`, `resource!` and `event!` that declare the types of a game ([Entity Component System](../architecture/ecs.md)). Lower-level types such as `RenderContext` and `PhysicsWorld` are in `vibe_engine::advanced`.
+The whole list of ECS names is `vibe_engine::ecs`, with the macros that declare the types and groups of systems of a game ([Entity Component System](../architecture/ecs.md)). Lower-level types such as `RenderContext` and `PhysicsWorld` are in `vibe_engine::advanced`.
 
 Many examples in the doc comments are marked `ignore` and are not compiled, so some of them are out of date. The examples under `examples/` are compiled by CI and are the reliable reference.
