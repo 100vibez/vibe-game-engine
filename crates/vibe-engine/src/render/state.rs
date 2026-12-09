@@ -372,7 +372,7 @@ impl RenderState {
     ) -> PassResources {
         use super::extraction::{
             create_camera_buffer, create_contact_shadow_buffer, create_light_buffers,
-            create_skybox_buffer, find_shadow_casting_light, CameraData,
+            create_skybox_buffer, find_shadow_casting_light,
         };
         use std::sync::Arc;
         use vibe_renderer::pass::resources;
@@ -430,13 +430,7 @@ impl RenderState {
         }
 
         // Create scene data buffers
-        let mut camera_for_buffer = CameraData {
-            view: scene_data.camera.view,
-            projection: scene_data.camera.projection,
-            position: scene_data.camera.position,
-            near: scene_data.camera.near,
-            far: scene_data.camera.far,
-        };
+        let mut camera_for_buffer = scene_data.camera;
         if self.mixes_frames() {
             const TAA_SEQUENCE_LENGTH: u32 = 16;
             let jitter_px = get_jitter_offset(self.taa_frame_index, TAA_SEQUENCE_LENGTH);
@@ -453,7 +447,11 @@ impl RenderState {
             pass_resources.set_taa_jitter(jitter_ndc, self.taa_frame_index);
         }
 
-        let camera_buffer = create_camera_buffer(&self.context.device, &camera_for_buffer);
+        let camera_buffer = create_camera_buffer(
+            &self.context.device,
+            &camera_for_buffer,
+            self.mixes_frames(),
+        );
         let mut lighting = scene_data.lighting.clone();
         if self.settings.config.features.shadows {
             pass_resources.local_shadow_matrices = assign_local_shadows(
