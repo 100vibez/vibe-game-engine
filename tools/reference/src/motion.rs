@@ -56,7 +56,7 @@ impl Result {
 /// with 8 GB.
 pub fn run(scene: &Scene) -> std::result::Result<Vec<Result>, String> {
     let truths = {
-        let mut reference = renderer(scene, true)?;
+        let mut reference = renderer(scene, true, 1)?;
         let mut truths = Vec::new();
         for frame in measured() {
             let (place, turn) = camera_at(frame);
@@ -67,7 +67,7 @@ pub fn run(scene: &Scene) -> std::result::Result<Vec<Result>, String> {
     };
     let mut results = Vec::new();
     for (name, taa) in [("TAA", true), ("No anti-aliasing", false)] {
-        let mut renderer = renderer(scene, taa)?;
+        let mut renderer = renderer(scene, taa, 1)?;
         let mut frames = Vec::new();
         for frame in 0..STILL_FRAMES + MOVING_FRAMES {
             let (place, turn) = camera_at(frame.saturating_sub(STILL_FRAMES));
@@ -91,12 +91,16 @@ fn measured() -> impl Iterator<Item = u32> {
     (0..MOVING_FRAMES).step_by(EVERY as usize)
 }
 
-fn renderer(scene: &Scene, taa: bool) -> std::result::Result<HeadlessRenderer, String> {
+pub(crate) fn renderer(
+    scene: &Scene,
+    taa: bool,
+    scale: u32,
+) -> std::result::Result<HeadlessRenderer, String> {
     let mut config = RenderPipelineConfig::default();
     config.debug.uniform_sky = Some(scene.sky);
     config.features.shadows = scene.shadows;
     config.features.taa = taa;
-    let [width, height] = scene.size;
+    let [width, height] = scene.size.map(|side| side * scale);
     let textures = TextureSettings::default();
     let mut renderer =
         HeadlessRenderer::with_textures(engine::document(scene), config, &textures, width, height)?;
