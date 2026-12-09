@@ -1,87 +1,197 @@
-//! Transform propagation system for hierarchical transforms.
+//! The world transform of every entity, computed for what changed (REQ-CORE-016).
 
 use crate::components::{Children, GlobalTransform, Parent, Transform};
-use crate::ecs::{Entity, Query, With, Without};
+use crate::ecs::{Changed, Entity, Query, RemovedComponents, World};
+use glam::Mat4;
 use std::collections::HashSet;
+use std::hash::{BuildHasherDefault, Hasher};
 
-/// System that propagates transforms through the hierarchy.
+/// What the walk reads of an entity.
+type Node = (
+    Option<&'static Transform>,
+    Option<&'static Parent>,
+    Option<&'static Children>,
+);
+
+/// Writes the `GlobalTransform` of every entity whose place in the world changed.
 ///
-/// This system updates `GlobalTransform` components based on the hierarchy:
-/// - For entities without a `Parent`, `GlobalTransform = Transform`
-/// - For entities with a `Parent`, `GlobalTransform = parent's GlobalTransform * local Transform`
+/// - An entity without a `Parent` gets its `Transform`.
+/// - An entity with a `Parent` gets the world transform of the parent multiplied by its
+///   `Transform`. A parent without a `Transform` moves nothing.
 ///
-/// This ensures that child entities move with their parents and maintain their
-/// relative positions, rotations, and scales.
+/// The place of an entity is computed again only when its `Transform` or its `Parent`
+/// changed, or that of an entity above it. In a frame in which nothing of that happened,
+/// nothing is computed and no `GlobalTransform` counts as changed.
+///
+/// It runs in the phase `Derive`, after the logic of the game and before the picture
+/// (REQ-CORE-001).
 #[allow(clippy::needless_pass_by_value)]
 pub fn propagate_transforms(
-    // Root entities (no parent)
-    root_query: Query<(Entity, &Transform, Option<&Children>), Without<Parent>>,
-    // Child entities - we'll access these through the recursive helper
-    child_query: Query<(&Transform, Option<&Children>), With<Parent>>,
-    // All GlobalTransforms for writing
-    mut global_transforms: Query<&mut GlobalTransform>,
+    moved: Query<(Entity, &Transform, Option<&Parent>, Option<&Children>), Changed<Transform>>,
+    linked: Query<Entity, Changed<Parent>>,
+    mut unlinked: RemovedComponents<Parent>,
+    mut without: RemovedComponents<Transform>,
+    nodes: Query<Node>,
+    mut globals: Query<&mut GlobalTransform>,
 ) {
     let mut walk = Walk {
-        child_query: &child_query,
-        global_transforms: &mut global_transforms,
-        visited: HashSet::new(),
+        nodes: &nodes,
+        globals: &mut globals,
+        done: EntitySet::default(),
+        open: Vec::new(),
         reported: false,
     };
-    // Process all root entities (entities without a parent)
-    for (entity, transform, children) in root_query.iter() {
-        // For root entities, GlobalTransform = Transform
-        let matrix = transform.to_matrix();
-        if let Some(mut global_transform) = walk.global_transforms.get_mut(entity) {
-            *global_transform = GlobalTransform::from_matrix(matrix);
+    for (entity, transform, parent, children) in &moved {
+        // The common case, without a walk: nothing above the entity and nothing under it.
+        if parent.is_none() && children.is_none() {
+            walk.write(entity, Some(transform.to_matrix()));
+        } else {
+            walk.start(entity);
         }
-        if let Some(children) = children {
-            walk.descend(matrix, children);
-        }
+    }
+    for entity in linked.iter().chain(unlinked.read()).chain(without.read()) {
+        walk.start(entity);
     }
 }
 
-/// One walk down the hierarchy, from the roots.
-struct Walk<'a, 'wc, 'sc, 'wg, 'sg> {
-    child_query: &'a Query<'wc, 'sc, (&'static Transform, Option<&'static Children>), With<Parent>>,
-    global_transforms: &'a mut Query<'wg, 'sg, &'static mut GlobalTransform>,
-    /// The children that were reached. A child is computed once, so the walk ends for any
-    /// contents of `Children` (REQ-CORE-005).
-    visited: HashSet<Entity>,
-    /// Whether a child that was reached twice was written to the log in this walk.
+/// Computes the world transforms of a world that has no frame, as [`propagate_transforms`]
+/// does in one. It sees what changed since it was called last on this world.
+pub fn compute_global_transforms(world: &mut World) {
+    world.run_kept(propagate_transforms);
+}
+
+/// One run of the system.
+struct Walk<'a, 'wn, 'sn, 'wg, 'sg> {
+    nodes: &'a Query<'wn, 'sn, Node>,
+    globals: &'a mut Query<'wg, 'sg, &'static mut GlobalTransform>,
+    /// The entities with a parent that were computed in this run. Each is computed once,
+    /// so the run ends for any contents of `Parent` and `Children` (REQ-CORE-005).
+    done: EntitySet,
+    /// The entities that a walk down has still to compute: the entity, the world matrix
+    /// of what is over it, and the parent whose list named it.
+    open: Vec<(Entity, Option<Mat4>, Option<Entity>)>,
+    /// Whether a cycle was written to the log in this run.
     reported: bool,
 }
 
 impl Walk<'_, '_, '_, '_, '_> {
-    /// Writes the world transform of every entity under a parent whose world matrix is
-    /// `parent_global`. A child that does not exist any more is skipped.
-    fn descend(&mut self, parent_global: glam::Mat4, children: &Children) {
-        for &child in children.iter() {
-            if !self.visited.insert(child) {
-                self.report(child);
-                continue;
+    /// Computes an entity that changed, and every entity under it.
+    fn start(&mut self, entity: Entity) {
+        let Some((_, parent, _)) = self.nodes.get(entity) else {
+            return;
+        };
+        let above = match parent {
+            Some(_) if !self.done.insert(entity) => return,
+            Some(parent) => self.world_of(parent.0, entity),
+            None => None,
+        };
+        self.descend(entity, above);
+    }
+
+    /// The world matrix of `parent`, from the `Transform`s of it and of the entities above
+    /// it. `None` when none of them has a `Transform`. A chain of parents that comes back
+    /// to `below` or to an entity it passed is cut there.
+    fn world_of(&mut self, parent: Entity, below: Entity) -> Option<Mat4> {
+        // The common case: the parent is under no entity.
+        if let Some((transform, None, _)) = self.nodes.get(parent) {
+            return transform.map(Transform::to_matrix);
+        }
+        let mut passed = EntitySet::default();
+        passed.insert(below);
+        let mut locals = Vec::new();
+        let mut current = Some(parent);
+        while let Some(entity) = current {
+            if !passed.insert(entity) {
+                self.report(below);
+                break;
             }
-            let Some((transform, grandchildren)) = self.child_query.get(child) else {
+            let Some((transform, parent, _)) = self.nodes.get(entity) else {
+                break;
+            };
+            locals.extend(transform.map(Transform::to_matrix));
+            current = parent.map(|parent| parent.0);
+        }
+        // From the top down, so that the result is the same as that of a walk down.
+        locals
+            .into_iter()
+            .rev()
+            .reduce(|above, local| above * local)
+    }
+
+    /// Writes the world transform of `top` and of every entity under it. `above` is the
+    /// world matrix of what is over `top`, `None` when nothing there moves it.
+    fn descend(&mut self, top: Entity, above: Option<Mat4>) {
+        self.open.push((top, above, None));
+        while let Some((entity, above, listed_by)) = self.open.pop() {
+            let Some((transform, parent, children)) = self.nodes.get(entity) else {
                 continue;
             };
-            let matrix = parent_global * transform.to_matrix();
-            if let Some(mut global_transform) = self.global_transforms.get_mut(child) {
-                *global_transform = GlobalTransform::from_matrix(matrix);
+            if listed_by.is_some() && !self.first_time_under(entity, parent, listed_by) {
+                continue;
             }
-            if let Some(grandchildren) = grandchildren {
-                self.descend(matrix, grandchildren);
+            let matrix = match (above, transform) {
+                (Some(above), Some(transform)) => Some(above * transform.to_matrix()),
+                (None, Some(transform)) => Some(transform.to_matrix()),
+                (above, None) => above,
+            };
+            if transform.is_some() {
+                self.write(entity, matrix);
             }
+            let listed = children.into_iter().flat_map(Children::iter);
+            self.open
+                .extend(listed.map(|&child| (child, matrix, Some(entity))));
         }
     }
 
-    /// Writes to the log, once in a frame, that an entity is listed twice.
-    fn report(&mut self, child: Entity) {
+    /// Says whether an entity that a list of children named is to be computed now. It is
+    /// not when its `Parent` names another entity than the owner of the list, because it
+    /// is `Parent` that counts, and when it was computed in this run already.
+    fn first_time_under(
+        &mut self,
+        entity: Entity,
+        parent: Option<&Parent>,
+        listed_by: Option<Entity>,
+    ) -> bool {
+        parent.map(|parent| parent.0) == listed_by && self.done.insert(entity)
+    }
+
+    fn write(&mut self, entity: Entity, matrix: Option<Mat4>) {
+        if let (Some(mut global), Some(matrix)) = (self.globals.get_mut(entity), matrix) {
+            *global = GlobalTransform::from_matrix(matrix);
+        }
+    }
+
+    /// Writes to the log, once in a run, that the parents of an entity form a cycle.
+    fn report(&mut self, entity: Entity) {
         if !self.reported {
             self.reported = true;
             log::error!(
-                "the entity {child:?} is under two parents or under itself; its world \
-                 transform is computed once. Other such entities of this frame are not reported"
+                "the parents of the entity {entity:?} form a cycle; its world transform is \
+                 computed once. Other such entities of this frame are not reported"
             );
         }
+    }
+}
+
+/// A set of entities. An entity is a number already, so its hash is one multiplication.
+type EntitySet = HashSet<Entity, BuildHasherDefault<EntityHasher>>;
+
+#[derive(Default)]
+struct EntityHasher(u64);
+
+impl Hasher for EntityHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.write_u64(u64::from(byte));
+        }
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     }
 }
 

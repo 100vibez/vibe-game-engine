@@ -5,7 +5,7 @@
 | ID | REQ-CORE-016 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #279; decisions 2 to 7 of `docs/decisions/ADR-0012-ecs-border.md`, and step 3 of its order |
 | Crates | `vibe-core`, `vibe-engine`, `vibe-scene` |
 
@@ -45,3 +45,13 @@ Tests named `req_core_016_*` in `crates/vibe-core/tests/`, each with an app and 
 **The numbers of criterion 7** are a choice for the maintainer. They say that standing still is cheap; they do not say how fast a frame is in which everything moves. Computing on several threads is not asked for here.
 
 `GlobalTransform` and `propagate_transforms` keep their names.
+
+**As built (issue #293).** `GlobalTransform` is a component that `Transform` requires, so the engine adds it with the `Transform`, in any way the `Transform` is put. `propagate_transforms` starts from the entities whose `Transform` or `Parent` changed or was removed, and goes down from each through `Children`. A child that a list names is computed only when its `Parent` names that parent.
+
+For criterion 3, the only way for code outside the engine to make `Children` miss a child is to remove the component from the parent. The engine puts it back then, with the children that still name the entity as their parent. So the two components agree, and the test of the criterion removes the list and moves the parent.
+
+For criterion 7, on the machine of the pull request (`cargo run --release -p vibe-core --example transform_speed`): all moved 2.1 ms, 100 moved 0.08 ms, none moved 0.07 ms. The program ends with an error when the part is not under a tenth. Before this change a frame of the same world took 1.7 ms, moved or not; so a frame in which every entity moves is now about a fifth slower, and a frame in which few move is more than twenty times faster.
+
+For criterion 8, `world_transform` in `crates/vibe-engine/src/render/extraction.rs` reads `GlobalTransform`. A world without a frame, as that of the headless renderer, calls `vibe_core::systems::compute_global_transforms` before it is read. One thing changes for a game: a directional light that has no `Transform` and is under a parent no longer takes the rotation of that parent, because an entity without a `Transform` has no world transform. With a `Transform` it follows the parent as before.
+
+A parent that loses its `Transform` counts from then on as one that moves nothing, and what is under it is computed again.

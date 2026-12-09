@@ -170,7 +170,7 @@ A system that reads or writes an event type that was not added stops the app at 
 | Component | Crate | Meaning |
 |---|---|---|
 | `Transform` | `vibe-core` | Position, rotation and scale relative to the parent |
-| `GlobalTransform` | `vibe-core` | World matrix, written by `propagate_transforms` |
+| `GlobalTransform` | `vibe-core` | World matrix, written by `propagate_transforms`. Added with `Transform` |
 | `Name` | `vibe-core` | Name of the entity |
 | `Parent`, `Children` | `vibe-core` | Links between entities, as `Entity` values |
 | `EntityId` | `vibe-core` | UUID that stays the same when a scene is saved and loaded |
@@ -253,13 +253,21 @@ assert_eq!(under_the_car, [wheel, light]);
 
 `Children` can be read and not written. `SceneSpawner` links the entities of a scene through `Parent`.
 
-Two entities can still be made each other's parent by writing the component by hand. Every walk of the hierarchy ends then too: the transform system reaches each entity once, and the code that reads the world for the renderer cuts a chain of parents where it comes back to an entity it passed. Both write the case to the log ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
+Two entities can still be made each other's parent by writing the component by hand. The walk of the hierarchy ends then too: the transform system computes each entity once in a run, and writes the case to the log ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
 
-The two components have different readers, until [REQ-CORE-016](../requirements/core/REQ-CORE-016.md) is implemented:
+### The world transform
 
-- The renderer follows `Parent` upwards from each entity and multiplies the `Transform`s. It does not read `Children` or `GlobalTransform`.
-- `propagate_transforms` starts at entities without a `Parent`, walks down through `Children`, and writes `GlobalTransform`. It writes nothing for an entity without a `GlobalTransform` component.
+Every entity that has a `Transform` has a `GlobalTransform`: the engine adds it with the `Transform`, and a game does not ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). `propagate_transforms` writes it in the phase `Derive`, after the logic of the game and before the picture ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)):
 
-`propagate_transforms` runs in the phase `Derive`, after the logic of the game and before the picture.
+- An entity without a `Parent` gets its `Transform`.
+- An entity with a `Parent` gets the world transform of the parent multiplied by its `Transform`. A parent without a `Transform` moves nothing, and what is above it still counts.
+
+The system computes an entity again only when its `Transform` or its `Parent` changed, or that of an entity above it. So a system with `Changed<GlobalTransform>` gets the entities that moved in the world and no others, and a world that stands still costs the search for changes only.
+
+It is `Parent` that says where an entity is. The system goes down through `Children`, which the engine keeps in agreement with `Parent`; a list that is removed by hand from an entity that still has children is put back.
+
+The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. No other code multiplies `Transform`s along the hierarchy. A world without a frame, as that of the headless renderer and of tests, calls `vibe_core::systems::compute_global_transforms(world)` first.
+
+To measure the system: `cargo run --release -p vibe-core --example transform_speed`.
 
 `ParentId` holds the parent's UUID from the scene file. `ChildrenIds` is added to every scene entity but is always empty.

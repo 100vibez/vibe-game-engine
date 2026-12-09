@@ -7,6 +7,7 @@
 use glam::{Quat, Vec3};
 use image::{Rgba32FImage, RgbaImage};
 use vibe_core::ecs::{With, World};
+use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
@@ -154,6 +155,7 @@ impl HeadlessRenderer {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
+        compute_global_transforms(&mut self.world);
         let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
         let times = self
             .state
@@ -169,6 +171,7 @@ impl HeadlessRenderer {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         for _ in 0..frames.max(1) {
+            compute_global_transforms(&mut self.world);
             let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
             self.state
                 .render_graph_frame(&view, &scene_data, FRAME_SECONDS)

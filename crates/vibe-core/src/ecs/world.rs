@@ -1,6 +1,7 @@
 //! The world of the engine: a closed list of what code can do with it (REQ-CORE-008).
 
 use super::{Entity, Event, Events, Mut};
+use crate::components::{GlobalTransform, Transform};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
@@ -21,9 +22,17 @@ use bevy_ecs::world::{FromWorld, World as LibraryWorld};
 /// assert!(world.despawn(hero));
 /// assert!(world.get::<Health>(hero).is_none());
 /// ```
-#[derive(Default)]
 #[repr(transparent)]
 pub struct World(LibraryWorld);
+
+impl Default for World {
+    fn default() -> Self {
+        let mut world = LibraryWorld::new();
+        // An entity that gets a `Transform` gets a `GlobalTransform` with it (REQ-CORE-016).
+        world.register_required_components::<Transform, GlobalTransform>();
+        Self(world)
+    }
+}
 
 impl World {
     /// Makes an empty world.
@@ -107,7 +116,20 @@ impl World {
             return false;
         };
         found.remove::<B>();
+        // What the hooks of the hierarchy asked for is done before this returns.
+        self.0.flush();
         true
+    }
+
+    /// Runs a system on this world now. The system keeps what it knows between two calls,
+    /// so it sees what changed since the call before.
+    pub(crate) fn run_kept<M, S>(&mut self, system: S)
+    where
+        S: bevy_ecs::system::IntoSystem<(), (), M> + 'static,
+    {
+        if let Err(error) = self.0.run_system_cached(system) {
+            log::error!("a system could not run on the world: {error}");
+        }
     }
 
     /// Puts a resource, in place of the one of the same type if there is one.

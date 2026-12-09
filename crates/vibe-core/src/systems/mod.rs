@@ -2,4 +2,4 @@
 
 mod transform;
 
-pub use transform::propagate_transforms;
+pub use transform::{compute_global_transforms, propagate_transforms};
