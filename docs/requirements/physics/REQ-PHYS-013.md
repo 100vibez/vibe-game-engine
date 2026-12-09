@@ -39,7 +39,7 @@ Tests named `req_phys_013_*` in `crates/vibe-physics/tests/plugin.rs`. They buil
 
 ## Notes
 
-Criterion 7 depends on REQ-PHYS-001: today neither plugin registers a system. It is here because an implementation of REQ-PHYS-001 could otherwise step the world twice when both plugins are added.
+Criterion 7 depends on REQ-PHYS-001, under which both plugins add the systems of physics (issue #302). It is here because those systems would otherwise step the world twice when both plugins are added.
 
 Design choice in criterion 5: an explicit configuration wins over the default, and between two explicit ones the last wins. The alternatives are that the first wins, or that the second is refused with an error in the log.
 

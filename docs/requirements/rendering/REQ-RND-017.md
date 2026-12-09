@@ -37,7 +37,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/ambient_occlusion
 | 3 | `occlusion_does_not_spread_over_edges` and `a_surface_keeps_its_occlusion_next_to_an_object_in_front_of_it` |
 | 4 | `occlusion_has_no_visible_pattern` |
 | 5 | `occlusion_works_at_any_size` |
-| 6 | `test_ssao_settings_presets` in `crates/vibe-renderer/src/ssao/tests.rs` for the samples. Measured on an Apple M5 at 1920×1080: `Low`, `Medium` and `High` add 0.7, 0.8 and 1.3 ms to a frame, and 1.1, 3.0 and 7.0 ms before |
+| 6 | `higher_levels_look_at_more_places` in `crates/vibe-renderer/src/ssao/tests.rs` for the samples. Measured on an Apple M5 at 1920×1080: `Low`, `Medium` and `High` add 0.7, 0.8 and 1.3 ms to a frame, and 1.1, 3.0 and 7.0 ms before |
 
 ## Notes
 

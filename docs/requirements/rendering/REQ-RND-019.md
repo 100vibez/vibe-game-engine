@@ -37,4 +37,4 @@ Criteria 1 to 6 and 8 by running the command on the reference machine, with the 
 
 The path tracer is Blender Cycles. It gives the answers that can be calculated by hand within 0.1%. The second way of Lagarde and de Rousiers, a reference mode inside the engine that samples by brute force, is faster in daily work and can follow.
 
-Belongs to step 1 (measure) of the renderer design, next to REQ-RND-013 to REQ-RND-015. FLIP has no Rust version that we know of; its Python tool and its C++ header are under a BSD license.
+Belongs to step 1 (measure) of the renderer design, next to REQ-RND-013 to REQ-RND-015. FLIP had no Rust version that we knew of, so `tools/reference/src/flip.rs` is one, written after NVIDIA's code under its BSD license and checked against it.

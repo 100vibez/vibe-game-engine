@@ -15,7 +15,7 @@ When a model is drawn with the materials of its file, a part whose material is m
 
 ## Rationale
 
-Leaves, hair, cloth and paper are usually modelled as single surfaces and marked as double-sided. The passes for solid surfaces skip the back of every triangle (`cull_mode` in `crates/vibe-renderer/src/pbr/forward.rs`, `pass/depth_prepass.rs` and `pass/gbuffer_pass.rs`), so such parts disappear when seen from behind.
+Leaves, hair, cloth and paper are usually modelled as single surfaces and marked as double-sided. Before this was implemented, the passes for solid surfaces skipped the back of every triangle (`cull_mode` in `crates/vibe-renderer/src/pbr/forward.rs`, `pass/depth_prepass.rs` and `pass/gbuffer_pass.rs`), so such parts disappeared when seen from behind.
 
 ## Acceptance criteria
 

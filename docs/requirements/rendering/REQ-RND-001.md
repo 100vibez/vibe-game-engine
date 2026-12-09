@@ -35,4 +35,4 @@ At the time of the review the view matrix was built with `look_at_rh(position, V
 
 ## Notes
 
-Implemented in `collect_camera_data` (`crates/vibe-engine/src/render/extraction.rs`), which inverts the camera's world rotation and translation. The world transform is computed at extraction by walking the `Parent` chain, so this does not depend on REQ-CORE-001.
+Implemented in `collect_camera_data` (`crates/vibe-engine/src/render/extraction.rs`), which inverts the camera's world rotation and translation. The world transform is the `GlobalTransform` that `propagate_transforms` wrote in the frame ([REQ-CORE-016](../core/REQ-CORE-016.md)), as for meshes (REQ-RND-002).
