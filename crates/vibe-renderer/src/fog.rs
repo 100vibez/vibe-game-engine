@@ -34,6 +34,7 @@
 //! };
 //! ```
 
+use crate::work::CountedDevice;
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
@@ -320,7 +321,7 @@ pub fn create_fog_bind_group(
     layout: &wgpu::BindGroupLayout,
     buffer: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Fog Bind Group"),
         layout,
         entries: &[wgpu::BindGroupEntry {

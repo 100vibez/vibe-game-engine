@@ -16,6 +16,7 @@
 //! let normal_texture = create_default_normal_texture(&device, &queue);
 //! ```
 
+use crate::work::{CountedDevice, CountedQueue};
 use wgpu::{Device, Queue, Texture, TextureDescriptor, TextureView};
 
 /// Creates a 1x1 solid color texture.
@@ -57,7 +58,7 @@ pub fn create_solid_color_texture(
     queue: &Queue,
     color: [u8; 4],
 ) -> (Texture, TextureView) {
-    let texture = device.create_texture(&TextureDescriptor {
+    let texture = device.make_texture(&TextureDescriptor {
         label: Some("Solid Color Texture"),
         size: wgpu::Extent3d {
             width: 1,
@@ -72,7 +73,7 @@ pub fn create_solid_color_texture(
         view_formats: &[],
     });
 
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
@@ -121,7 +122,7 @@ pub fn create_solid_color_texture(
 #[must_use]
 pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture, TextureView) {
     // Normal maps should be stored in linear space, not sRGB
-    let texture = device.create_texture(&TextureDescriptor {
+    let texture = device.make_texture(&TextureDescriptor {
         label: Some("Default Normal Texture"),
         size: wgpu::Extent3d {
             width: 1,
@@ -140,7 +141,7 @@ pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture
     // This represents a flat normal pointing straight up in tangent space
     let normal_color: [u8; 4] = [128, 128, 255, 255];
 
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
@@ -186,7 +187,7 @@ pub fn create_default_metallic_roughness_texture(
     device: &Device,
     queue: &Queue,
 ) -> (Texture, TextureView) {
-    let texture = device.create_texture(&TextureDescriptor {
+    let texture = device.make_texture(&TextureDescriptor {
         label: Some("Default Metallic-Roughness Texture"),
         size: wgpu::Extent3d {
             width: 1,
@@ -204,7 +205,7 @@ pub fn create_default_metallic_roughness_texture(
     // R: roughness (0.5 = 128), G: metalness (0.0 = 0), B and A: unused
     let mr_color: [u8; 4] = [128, 0, 0, 255];
 
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,

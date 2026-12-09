@@ -1,6 +1,7 @@
 use crate::gi::ProxyMesh;
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
+use crate::work::CountedDevice;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -422,25 +423,20 @@ impl GpuMesh {
     #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
         use std::sync::Arc;
-        use wgpu::util::DeviceExt;
 
-        let vertex_buffer = Arc::new(device.create_buffer_init(
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("Vertex Buffer"),
-                contents: bytemuck::cast_slice(&data.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            },
-        ));
+        let vertex_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Vertex Buffer"),
+            contents: bytemuck::cast_slice(&data.vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        }));
 
         let mut indices = data.indices.clone();
         let chunks = split_into_chunks(&data.vertices, &mut indices);
-        let index_buffer = Arc::new(
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Index Buffer"),
-                contents: bytemuck::cast_slice(&indices),
-                usage: wgpu::BufferUsages::INDEX,
-            }),
-        );
+        let index_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Index Buffer"),
+            contents: bytemuck::cast_slice(&indices),
+            usage: wgpu::BufferUsages::INDEX,
+        }));
 
         Self {
             vertex_buffer,

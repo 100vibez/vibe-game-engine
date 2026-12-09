@@ -5,6 +5,7 @@ use wgpu::{
     RenderPipeline, TextureFormat, VertexState,
 };
 
+use crate::work::CountedDevice;
 use crate::{shader, vertex::Vertex};
 
 /// The main render pipeline for unlit rendering.
@@ -84,7 +85,7 @@ impl UnlitPipeline {
         });
 
         // Create render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Unlit Render Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: VertexState {

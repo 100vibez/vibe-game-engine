@@ -10,6 +10,7 @@ use glam::{Vec3, Vec4};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfMaterial, GltfScene};
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
 use vibe_renderer::objects::SurfaceKind;
+use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
 
 use super::mesh_cache::merge_by_material;
@@ -51,11 +52,17 @@ pub(super) fn load_model_parts(
                 .unwrap_or(&file_default)
         })
         .collect();
-    // Preparing the meshes takes long, too, so it happens next to the images.
+    // Preparing the meshes takes long, too, so it happens next to the images. Its buffers
+    // count towards the frame that loads the model.
+    let counter = WorkCounter::current();
+    let prepare_mesh = |mesh| {
+        let _work = counter.as_ref().map(WorkCounter::enter);
+        GpuMesh::from_mesh_data(device, mesh)
+    };
     let gpu_meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
         let threads: Vec<_> = meshes
             .values()
-            .map(|mesh| scope.spawn(|| GpuMesh::from_mesh_data(device, mesh)))
+            .map(|mesh| scope.spawn(|| prepare_mesh(mesh)))
             .collect();
         load_textures(queue, path, &scene, &sources, textures);
         let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();

@@ -1,12 +1,12 @@
 //! Draws objects into shadow maps.
 
 use glam::Mat4;
-use wgpu::util::DeviceExt;
 use wgpu::{BindGroup, BindGroupLayout, Device, RenderPass, RenderPipeline, TextureFormat};
 
 use crate::objects::{create_objects_layout, DrawList, ObjectTable, SurfaceKind};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::texture_utils::DefaultTextures;
+use crate::work::CountedDevice;
 use crate::{shader, vertex::Vertex};
 
 pub use crate::shader::SHADOW_SHADER;
@@ -56,7 +56,7 @@ impl ShadowPipeline {
         });
         let module = shader::create_shader_module(device, SHADOW_SHADER, "Shadow Shader");
         let create = |masked: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("Shadow Pipeline"),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
@@ -101,12 +101,12 @@ impl ShadowPipeline {
     /// Creates the bind group of a light from its view and projection.
     #[must_use]
     pub fn create_light(&self, device: &Device, view_proj: Mat4) -> BindGroup {
-        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Shadow Light"),
             contents: bytemuck::bytes_of(&view_proj.to_cols_array_2d()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Light"),
             layout: &self.light_layout,
             entries: &[wgpu::BindGroupEntry {

@@ -30,9 +30,9 @@ use crate::pbr::{create_material_texture_bind_group, create_material_texture_bin
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
-use wgpu::util::DeviceExt;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedQueue};
 
 /// Motion vectors texture format.
 pub const MOTION_VECTORS_FORMAT: TextureFormat = TextureFormat::Rg32Float;
@@ -195,7 +195,7 @@ impl MotionVectorsPass {
         let shader_module =
             shader::create_shader_module(device, MOTION_VECTORS_SHADER, "Motion Vectors Shader");
 
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Motion Vectors Pipeline"),
             layout: Some(&pipeline_layout),
             module: &shader_module,
@@ -207,7 +207,7 @@ impl MotionVectorsPass {
         self.pipeline = Some(pipeline);
 
         // Create uniform buffer
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let uniform_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Motion Vectors Uniform Buffer"),
             size: std::mem::size_of::<MotionVectorsUniform>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
@@ -222,7 +222,7 @@ impl MotionVectorsPass {
 
     /// Creates the motion vectors texture.
     fn create_motion_texture(&mut self, device: &Device) {
-        let motion_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let motion_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Motion Vectors Texture"),
             size: Extent3d {
                 width: self.width,
@@ -258,7 +258,7 @@ impl MotionVectorsPass {
         let layout = self.bind_group_layout.as_ref()?;
         let uniform_buffer = self.uniform_buffer.as_ref()?;
 
-        Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+        Some(device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Motion Vectors Bind Group"),
             layout,
             entries: &[
@@ -297,7 +297,7 @@ impl MotionVectorsPass {
             resources.camera_far,
         );
 
-        queue.write_buffer(uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+        queue.upload_buffer(uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
     }
 
     /// Returns whether the pass is enabled.
@@ -330,7 +330,7 @@ fn create_motion_pipeline(
     module: &wgpu::ShaderModule,
     entry_point: &str,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Object Motion"),
         layout: Some(layout),
         vertex: wgpu::VertexState {
@@ -439,12 +439,12 @@ impl ObjectMotion {
         let views = [drawn, now, resources.prev_view_proj].map(|view| view.to_cols_array_2d());
         let buffer = ctx
             .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Object Motion Views"),
                 contents: bytemuck::bytes_of(&views),
                 usage: BufferUsages::UNIFORM,
             });
-        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Object Motion Views"),
             layout: &self.views_layout,
             entries: &[wgpu::BindGroupEntry {

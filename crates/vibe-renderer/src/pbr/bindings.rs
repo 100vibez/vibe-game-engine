@@ -3,8 +3,7 @@
 //! This module provides functions for creating bind group layouts and bind groups
 //! used in both forward and indirect PBR rendering pipelines.
 
-use crate::gi::ProbeResources;
-use crate::pass::LightBuffers;
+use crate::{gi::ProbeResources, pass::LightBuffers, work::CountedDevice};
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
 /// Creates a camera bind group layout for PBR rendering.
@@ -371,7 +370,7 @@ pub fn create_camera_bind_group(
     buffer: &Buffer,
     label: &str,
 ) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[wgpu::BindGroupEntry {
@@ -394,7 +393,7 @@ pub fn create_lighting_bind_group(
             resource: buffer.as_entire_binding(),
         }
     }
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
@@ -437,7 +436,7 @@ pub fn create_shadow_bind_group(
         .zip(resources)
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &entries,
@@ -470,7 +469,7 @@ pub fn create_material_texture_bind_group(
         binding,
         resource: wgpu::BindingResource::TextureView(view),
     };
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
@@ -508,7 +507,7 @@ pub fn create_ibl_bind_group(
         .zip(resources)
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Light of the Sky"),
         layout,
         entries: &entries,
@@ -537,7 +536,7 @@ pub fn create_fog_bind_group(
     effects: &FrameEffects<'_>,
     label: &str,
 ) -> BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[

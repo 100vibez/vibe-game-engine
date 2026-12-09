@@ -14,6 +14,7 @@ use crate::shader;
 use crate::vertex::Vertex;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::CountedDevice;
 
 /// Embedded overdraw debug shader source.
 pub const OVERDRAW_DEBUG_SHADER: &str = include_str!("../shaders/overdraw_debug.wgsl");
@@ -64,7 +65,7 @@ impl OverdrawDebugPipeline {
             },
         };
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Overdraw Debug Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -112,7 +113,7 @@ impl OverdrawDebugPipeline {
     }
 
     fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Overdraw Debug Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {

@@ -5,7 +5,7 @@
 | ID | REQ-RND-013 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Step 1 of the Renderer Design, `docs/rendering/design.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -28,7 +28,20 @@ The assessment of 2026-12-03 found that most of a frame with many objects goes i
 
 ## Verification
 
-Rendering feature tests for criteria 1 to 5: they draw small scenes with a known number of objects and compare the report. Criterion 6 by inspection of the places that create GPU objects, and by comparing the report with a capture of a GPU debugger once.
+Tests that draw without a window and compare only the counts are in `crates/vibe-engine/tests/frame_counts.rs`; how the counts are collected is tested in `crates/vibe-renderer/src/work.rs`.
+
+| Criterion | How |
+|---|---|
+| 1 | `a_frame_reports_its_draws_objects_and_uploads` |
+| 2 | `HeadlessRenderer::frame_counts` in these tests, and `RenderState::frame_counts` for a game |
+| 3 | `the_same_scene_gives_the_same_counts_in_two_runs` |
+| 4 | `one_more_object_adds_its_triangles_in_every_pass_that_draws_it` |
+| 5 | `passes_that_are_switched_off_are_not_counted` |
+| 6 | The renderer creates, uploads and draws only through the counted methods of `vibe_renderer::work`: `crates/vibe-renderer/clippy.toml` forbids the methods of `wgpu` that they replace. In `vibe-engine` the places are in `crates/vibe-engine/src/render/` and were found by inspection. `a_new_size_counts_towards_the_next_frame` |
+
+**Not counted:** the objects that the library `block_compression` creates inside itself when textures are compressed on the GPU; the engine's own buffer and upload around it are counted.
+
+The status becomes `Verified` when the report was compared once with a capture of a GPU debugger.
 
 ## Notes
 

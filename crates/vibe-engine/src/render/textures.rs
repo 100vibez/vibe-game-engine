@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
+use vibe_renderer::work::{CountedDevice, CountedQueue};
 
 use super::TextureSettings;
 
@@ -154,7 +155,7 @@ fn upload(
         height: source.height,
         depth_or_array_layers: 1,
     };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some(name),
         size,
         mip_level_count: source.levels.len() as u32,
@@ -165,7 +166,7 @@ fn upload(
         view_formats: &[],
     });
     for (i, data) in source.levels.iter().enumerate() {
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: i as u32,

@@ -65,6 +65,7 @@ pub mod sky;
 pub mod systems;
 pub mod texture_utils;
 pub mod vertex;
+pub mod work;
 
 // High-level exports (recommended)
 pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};

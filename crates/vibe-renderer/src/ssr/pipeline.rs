@@ -8,7 +8,7 @@ use wgpu::{
 };
 
 use crate::depth_prepass::HizPyramid;
-use crate::shader;
+use crate::{shader, work::prelude::*};
 
 use super::uniforms::{SsrCameraParams, SsrParams};
 use super::{SsrSettings, SSR_WORKGROUP_SIZE};
@@ -38,7 +38,7 @@ impl SsrOutputTextures {
         let output_width = if half_resolution { width / 2 } else { width };
         let output_height = if half_resolution { height / 2 } else { height };
 
-        let hit_uv_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let hit_uv_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("SSR Hit UV Texture"),
             size: wgpu::Extent3d {
                 width: output_width,
@@ -55,7 +55,7 @@ impl SsrOutputTextures {
 
         let hit_uv_view = hit_uv_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let mask_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let mask_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("SSR Mask Texture"),
             size: wgpu::Extent3d {
                 width: output_width,
@@ -269,7 +269,7 @@ impl SsrPipeline {
             shader::create_shader_module(device, SSR_RAYMARCH_SHADER, "SSR Raymarch Shader");
 
         // Create compute pipeline
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("SSR Compute Pipeline"),
             layout: Some(&pipeline_layout),
             module: &shader,
@@ -279,14 +279,14 @@ impl SsrPipeline {
         });
 
         // Create uniform buffers
-        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let params_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("SSR Params Buffer"),
             size: std::mem::size_of::<SsrParams>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
 
-        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let camera_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("SSR Camera Buffer"),
             size: std::mem::size_of::<SsrCameraParams>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
@@ -348,7 +348,7 @@ impl SsrPipeline {
 
     /// Creates a params bind group.
     pub fn create_params_bind_group(&self, device: &Device) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Params Bind Group"),
             layout: &self.params_layout,
             entries: &[
@@ -373,7 +373,7 @@ impl SsrPipeline {
         roughness_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR GBuffer Bind Group"),
             layout: &self.gbuffer_layout,
             entries: &[
@@ -409,7 +409,7 @@ impl SsrPipeline {
         hiz_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR HiZ Bind Group"),
             layout: &self.hiz_layout,
             entries: &[
@@ -427,7 +427,7 @@ impl SsrPipeline {
 
     /// Creates an output bind group.
     pub fn create_output_bind_group(&self, device: &Device) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Output Bind Group"),
             layout: &self.output_layout,
             entries: &[
@@ -468,8 +468,8 @@ impl SsrPipeline {
         output_bind_group: &BindGroup,
     ) {
         // Update uniforms
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
-        queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(camera_params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
+        queue.upload_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(camera_params));
 
         // Calculate workgroup count
         let workgroups_x =

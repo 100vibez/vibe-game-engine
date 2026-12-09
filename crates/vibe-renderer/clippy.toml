@@ -1,0 +1,15 @@
+# The renderer counts its work in every frame (REQ-RND-013). It creates GPU objects, sends
+# data and draws only through the counted methods of `vibe_renderer::work`.
+disallowed-methods = [
+    { path = "wgpu::Device::create_buffer", reason = "use CountedDevice::make_buffer" },
+    { path = "wgpu::Device::create_texture", reason = "use CountedDevice::make_texture" },
+    { path = "wgpu::Device::create_bind_group", reason = "use CountedDevice::make_bind_group" },
+    { path = "wgpu::Device::create_render_pipeline", reason = "use CountedDevice::make_render_pipeline" },
+    { path = "wgpu::Device::create_compute_pipeline", reason = "use CountedDevice::make_compute_pipeline" },
+    { path = "wgpu::util::DeviceExt::create_buffer_init", reason = "use CountedDevice::make_buffer_init" },
+    { path = "wgpu::util::DeviceExt::create_texture_with_data", reason = "use CountedDevice::make_texture_with_data" },
+    { path = "wgpu::Queue::write_buffer", reason = "use CountedQueue::upload_buffer" },
+    { path = "wgpu::Queue::write_texture", reason = "use CountedQueue::upload_texture" },
+    { path = "wgpu::RenderPass::draw", reason = "use CountedPass::draw_counted" },
+    { path = "wgpu::RenderPass::draw_indexed", reason = "use CountedPass::draw_indexed_counted" },
+]

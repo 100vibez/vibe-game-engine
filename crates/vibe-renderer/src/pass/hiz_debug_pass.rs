@@ -4,9 +4,9 @@
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
-    util::DeviceExt, BindGroup, BindGroupLayout, Buffer, BufferUsages, Color, Device, LoadOp,
-    Operations, Queue, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, StoreOp,
-    TextureFormat, TextureView,
+    BindGroup, BindGroupLayout, Buffer, BufferUsages, Color, Device, LoadOp, Operations, Queue,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat,
+    TextureView,
 };
 
 use super::frame_settings::FrameSettings;
@@ -14,6 +14,7 @@ use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded HiZ debug shader source.
 pub const HIZ_DEBUG_SHADER: &str = include_str!("../shaders/hiz_debug.wgsl");
@@ -67,7 +68,7 @@ impl HizDebugPipeline {
 
         let shader = shader::create_shader_module(device, HIZ_DEBUG_SHADER, "HiZ Debug Shader");
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("HiZ Debug Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -101,7 +102,7 @@ impl HizDebugPipeline {
             cache: None,
         });
 
-        let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let params_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("HiZ Debug Params Buffer"),
             contents: bytemuck::bytes_of(&HizDebugParams {
                 mip_level: 0,
@@ -122,11 +123,11 @@ impl HizDebugPipeline {
             mip_level,
             _padding: [0; 3],
         };
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 
     fn create_bind_group(&self, device: &Device, hiz_view: &TextureView) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -215,7 +216,7 @@ impl Node for HizDebugPass {
 
         pass.set_pipeline(&pipeline.pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
 
         Ok(())
     }

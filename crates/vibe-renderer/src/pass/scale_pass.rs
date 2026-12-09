@@ -10,6 +10,7 @@ use super::frame_settings::FrameSettings;
 use super::node::{resources, Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use crate::shader;
+use crate::work::{CountedDevice, CountedPass};
 
 /// Which picture the pass brings to the size of the display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,7 +51,7 @@ impl ScalePass {
             blend: None,
             write_mask: wgpu::ColorWrites::ALL,
         };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Scale to Display"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -123,7 +124,7 @@ impl Node for ScalePass {
         // The builder gives this pass the light at the size of the display as its target.
         let target = resources.surface_view.as_ref();
         let target = target.ok_or_else(|| missing("display"))?;
-        let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Scale to Display"),
             layout: &self.layout,
             entries: &[
@@ -155,7 +156,7 @@ impl Node for ScalePass {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3, 0..1);
+        pass.draw_counted(0..3, 0..1);
         Ok(())
     }
 

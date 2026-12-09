@@ -10,6 +10,7 @@ use wgpu::{
 
 use crate::shader;
 use crate::sky::MIRRORED_LEVELS;
+use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded SSR resolve shader source.
 pub const SSR_RESOLVE_SHADER: &str = include_str!("../shaders/ssr_resolve.wgsl");
@@ -239,7 +240,7 @@ impl SsrResolvePipeline {
         let shader = shader::create_shader_module(device, SSR_RESOLVE_SHADER, "SSR Resolve Shader");
 
         // Create render pipeline
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("SSR Resolve Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -276,7 +277,7 @@ impl SsrResolvePipeline {
         });
 
         // Create uniform buffer
-        let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let params_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("SSR Resolve Params Buffer"),
             size: std::mem::size_of::<SsrResolveParams>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
@@ -296,7 +297,7 @@ impl SsrResolvePipeline {
 
     /// Creates a params bind group.
     pub fn create_params_bind_group(&self, device: &Device) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve Params Bind Group"),
             layout: &self.params_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -314,7 +315,7 @@ impl SsrResolvePipeline {
         mask_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve SSR Bind Group"),
             layout: &self.ssr_layout,
             entries: &[
@@ -341,7 +342,7 @@ impl SsrResolvePipeline {
         scene_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve Scene Bind Group"),
             layout: &self.scene_layout,
             entries: &[
@@ -365,7 +366,7 @@ impl SsrResolvePipeline {
         normal_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve GBuffer Bind Group"),
             layout: &self.gbuffer_layout,
             entries: &[
@@ -392,7 +393,7 @@ impl SsrResolvePipeline {
         prefilter_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve IBL Bind Group"),
             layout: &self.ibl_layout,
             entries: &[
@@ -425,7 +426,7 @@ impl SsrResolvePipeline {
         ibl_bind_group: &BindGroup,
     ) {
         // Update params uniform
-        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
+        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
 
         // Render pass
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -451,7 +452,7 @@ impl SsrResolvePipeline {
         pass.set_bind_group(2, scene_bind_group, &[]);
         pass.set_bind_group(3, gbuffer_bind_group, &[]);
         pass.set_bind_group(4, ibl_bind_group, &[]);
-        pass.draw(0..3, 0..1); // Full-screen triangle
+        pass.draw_counted(0..3, 0..1); // Full-screen triangle
     }
 }
 

@@ -43,11 +43,10 @@
 //! ```
 
 use wgpu::{
-    util::DeviceExt, BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, Buffer,
-    ColorTargetState, Device, FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout,
-    PrimitiveState, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, RenderPipeline, Sampler, StoreOp, TextureFormat, TextureView,
-    VertexState,
+    BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, Buffer, ColorTargetState,
+    Device, FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout, PrimitiveState,
+    Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
+    RenderPipeline, Sampler, StoreOp, TextureFormat, TextureView, VertexState,
 };
 
 use crate::contact_shadows::ContactShadowUniform;
@@ -68,6 +67,7 @@ use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
 use super::node::{resources, LightBuffers, Node, NodeContext, NodeError, PassResources};
+use crate::work::{CountedDevice, CountedQueue};
 
 /// Embedded transparent shader source (reuses PBR forward shader with blend modifications).
 const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
@@ -214,7 +214,7 @@ impl TransparentPass {
         };
 
         // Create pipeline with alpha blending and depth read-only
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Transparent Render Pipeline"),
             layout: Some(&pipeline_layout),
             vertex: VertexState {
@@ -266,7 +266,7 @@ impl TransparentPass {
         let default_textures = DefaultTextures::new(device, queue);
 
         // Create default shadow depth texture (1x1 white = no shadow)
-        let default_shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
+        let default_shadow_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Transparent Default Shadow Texture"),
             size: wgpu::Extent3d {
                 width: 1,
@@ -289,7 +289,7 @@ impl TransparentPass {
                 ..Default::default()
             });
         let default_local_shadow_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Default Local Shadow Buffer"),
                 contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
                 usage: wgpu::BufferUsages::UNIFORM,
@@ -314,21 +314,21 @@ impl TransparentPass {
 
         // Default contact shadow buffer (disabled)
         let default_contact_shadow_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Transparent Default Contact Shadow Buffer"),
                 contents: bytemuck::bytes_of(&ContactShadowUniform::default()),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
 
         // Default CSM buffer
-        let default_csm_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let default_csm_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Transparent Default CSM Buffer"),
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Default fog buffer (no fog)
-        let default_fog_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let default_fog_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Transparent Default Fog Buffer"),
             contents: bytemuck::bytes_of(&FogUniform::default()),
             usage: wgpu::BufferUsages::UNIFORM,
@@ -623,7 +623,7 @@ fn create_default_ibl_bind_group(
     layout: &wgpu::BindGroupLayout,
 ) -> BindGroup {
     // Create a 1x1 black BRDF LUT texture (2D)
-    let brdf_lut_texture = device.create_texture(&wgpu::TextureDescriptor {
+    let brdf_lut_texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Transparent Default BRDF LUT"),
         size: wgpu::Extent3d {
             width: 1,
@@ -640,7 +640,7 @@ fn create_default_ibl_bind_group(
     let brdf_lut_view = brdf_lut_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
     // Upload black pixel to BRDF LUT
-    queue.write_texture(
+    queue.upload_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &brdf_lut_texture,
             mip_level: 0,
@@ -661,7 +661,7 @@ fn create_default_ibl_bind_group(
     );
 
     // Create 1x1x6 black cubemap for irradiance and prefilter
-    let cube_texture = device.create_texture(&wgpu::TextureDescriptor {
+    let cube_texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Transparent Default IBL Cubemap"),
         size: wgpu::Extent3d {
             width: 1,
@@ -689,7 +689,7 @@ fn create_default_ibl_bind_group(
     // Upload black pixels to each cube face
     let black_pixel = [0u8; 8]; // 4x f16 = 8 bytes
     for face in 0..6 {
-        queue.write_texture(
+        queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &cube_texture,
                 mip_level: 0,
@@ -730,7 +730,7 @@ fn create_default_ibl_bind_group(
     });
 
     // Create bind group matching the IBL layout
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Transparent Default IBL Bind Group"),
         layout,
         entries: &[

@@ -13,6 +13,7 @@ use crate::objects::create_objects_layout;
 use crate::{shader, vertex::Vertex};
 
 use super::bindings::{self, ShadowInputs};
+use crate::work::CountedDevice;
 
 /// Embedded PBR forward shader source.
 pub const PBR_FORWARD_SHADER: &str = concat!(
@@ -98,7 +99,7 @@ impl PipelineSource {
             bias: wgpu::DepthBiasState::default(),
         });
 
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("PBR Render Pipeline"),
             layout: Some(&self.layout),
             vertex: VertexState {
