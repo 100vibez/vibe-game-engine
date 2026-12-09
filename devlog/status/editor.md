@@ -50,8 +50,7 @@ Every requirement names its tests. Six requirements say which part of a criterio
 
 | Item | Issue | Waits for |
 |---|---|---|
-| The engine renderer in the viewport: meshes, materials, lights; children drawn under their parents; more than 256 entities | #125 | #86 |
-| Remove `vibe-ui` from the workspace | #77 | #101 |
+| The engine renderer in the viewport: meshes, materials, lights; children drawn under their parents; more than 256 entities (REQ-EDITOR-068 to 071) | #321 | #86 |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
 | File operations in the Assets pane | none | |
 
