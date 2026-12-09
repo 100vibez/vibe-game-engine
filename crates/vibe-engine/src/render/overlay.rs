@@ -1,25 +1,43 @@
 //! Debug overlay for displaying runtime information on screen.
 
-use glam::Vec2;
-use vibe_ui::draw::DrawList;
-use vibe_ui::theme::Color;
+use vibe_renderer::{ScreenText, TextDraw, TextOutline};
+use vibe_text::{Fonts, LayoutCache, Text, TextStyle};
 
-/// Text size, in the same units as the window size. The display scales it.
-const FONT_SIZE: f32 = 20.0;
-const LINE_HEIGHT: f32 = 26.0;
+/// The size of the text when the program does not choose one, in the same units as the
+/// window size. The display scales it.
+const DEFAULT_OVERLAY_FONT_SIZE: f32 = 20.0;
+/// The height of a line, as a multiple of the size of the text.
+const LINE_HEIGHT: f32 = 1.3;
+/// The distance of the text from the top left corner, in the units of the window size.
 const PADDING: f32 = 12.0;
+/// The width of the dark outline around the text, in the units of the window size.
+const OUTLINE: f32 = 1.5;
+
+const WHITE: [f32; 4] = [1.0; 4];
+const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// Debug overlay for displaying runtime information on screen.
 ///
 /// Add lines of text to display in the top-left corner of the screen.
-/// The overlay is rendered after post-processing. The text is white with a dark
-/// outline, and has the same size on displays of any pixel density.
-#[derive(Default)]
+/// The overlay is rendered after post-processing, in the engine's built-in font, whose
+/// digits are equally wide. The text is white with a dark outline, and has the same size on
+/// displays of any pixel density.
 pub struct DebugOverlay {
     /// Lines of text to display.
     pub lines: Vec<String>,
+    /// The size of the text, in the same units as the window size.
+    pub font_size: f32,
 }
 vibe_core::resource!(DebugOverlay);
+
+impl Default for DebugOverlay {
+    fn default() -> Self {
+        Self {
+            lines: Vec::new(),
+            font_size: DEFAULT_OVERLAY_FONT_SIZE,
+        }
+    }
+}
 
 impl DebugOverlay {
     /// Creates an empty debug overlay.
@@ -48,43 +66,78 @@ impl DebugOverlay {
     }
 }
 
-/// Places the lines of the overlay.
-pub(super) fn draw_lines(lines: &[String]) -> DrawList {
-    let mut draw_list = DrawList::new();
-    let outline = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)];
-    for (i, line) in lines.iter().enumerate() {
-        let position = Vec2::new(PADDING, PADDING + i as f32 * LINE_HEIGHT);
-        for offset in outline {
-            let position = position + Vec2::from(offset);
-            draw_list.text(line, position, FONT_SIZE, Color::new(0.0, 0.0, 0.0, 1.0));
+/// Draws the lines of the overlay. Each line is laid out only when it changes.
+pub(crate) struct OverlayText {
+    fonts: Fonts,
+    layouts: LayoutCache,
+    screen: ScreenText,
+}
+
+impl OverlayText {
+    /// Makes what is needed to draw on targets of `format`.
+    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        Self {
+            fonts: Fonts::new(),
+            layouts: LayoutCache::new(),
+            screen: ScreenText::new(device, format),
         }
-        draw_list.text(line, position, FONT_SIZE, Color::new(1.0, 1.0, 1.0, 1.0));
     }
-    draw_list
+
+    /// Draws `lines` over what the target shows. The target is a view and its size in
+    /// pixels, and `scale` is the number of pixels per unit of the window size.
+    pub(crate) fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: (&wgpu::TextureView, [u32; 2]),
+        lines: &[String],
+        font_size: f32,
+        scale: f32,
+    ) {
+        let style = TextStyle::new(font_size * scale);
+        let layouts: Vec<_> = lines
+            .iter()
+            .map(|line| {
+                self.layouts
+                    .get(&mut self.fonts, &Text::new(line, style.clone()))
+            })
+            .collect();
+        self.layouts.end_frame();
+        let draws: Vec<TextDraw> = layouts
+            .iter()
+            .enumerate()
+            .map(|(i, layout)| TextDraw {
+                layout,
+                position: line_position(i, font_size, scale),
+                color: WHITE,
+                outline: Some(TextOutline {
+                    width: OUTLINE * scale,
+                    color: BLACK,
+                }),
+            })
+            .collect();
+        self.screen
+            .prepare(device, queue, &mut self.fonts, target.1, &draws);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Debug Overlay Encoder"),
+        });
+        self.screen.render(&mut encoder, target.0);
+        queue.submit(std::iter::once(encoder.finish()));
+    }
+
+    /// How many layouts were made since this was created.
+    #[cfg(test)]
+    pub(crate) fn layouts(&self) -> u64 {
+        self.layouts.layouts()
+    }
+}
+
+/// Where line `index` starts, in pixels.
+fn line_position(index: usize, font_size: f32, scale: f32) -> [f32; 2] {
+    let padding = (PADDING * scale).round();
+    let line = font_size * LINE_HEIGHT * scale;
+    [padding, padding + (index as f32 * line).round()]
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use vibe_ui::draw::DrawCommand;
-
-    #[test]
-    fn lines_do_not_overlap_and_are_drawn_over_their_outline() {
-        let draw_list = draw_lines(&["first".to_string(), "second".to_string()]);
-        let white: Vec<_> = draw_list
-            .commands
-            .iter()
-            .enumerate()
-            .filter_map(|(i, command)| match command {
-                DrawCommand::Text {
-                    position, color, ..
-                } if color.r > 0.5 => Some((i, position.y)),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(white.len(), 2);
-        assert!(white[1].1 - white[0].1 > FONT_SIZE);
-        // Each line comes after the four dark copies that form its outline.
-        assert_eq!((white[0].0, white[1].0), (4, 9));
-    }
-}
+mod tests;

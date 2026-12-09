@@ -5,9 +5,9 @@
 | ID | REQ-TEXT-001 |
 | Area | Text |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
-| Crates | `vibe-text` (new), `vibe-engine` |
+| Crates | `vibe-text`, `vibe-engine` |
 
 ## Requirement
 
@@ -28,8 +28,10 @@ Text uses the fonts of the operating system (`TextRenderer` in `crates/vibe-ui/s
 
 ## Verification
 
-Tests of the layout without a GPU and with an empty list of system fonts, for criteria 1 and 3 to 6. Criterion 2 by a test with fixed expected numbers that CI runs, and by running it on the developers' machines.
+Tests named `req_text_001_*` in `crates/vibe-text/tests/fonts.rs`, without a GPU and with only the built-in font, for criteria 1 and 3 to 6. Criterion 2 by `req_text_001_2_widths_and_line_breaks_are_fixed_numbers`, which has fixed expected widths and line breaks and runs in CI on Linux. Running it on macOS and Windows is still to be done.
 
 ## Notes
 
 The choice of the built-in font is in `docs/decisions/ADR-0004-text-rendering.md`.
+
+**As built (issue #101).** `vibe_text::Fonts` starts with the built-in font only, `crates/vibe-text/assets/fonts/JetBrainsMonoNL-Regular.ttf`, which the editor uses too. The order of replacements is fixed in the crate and does not come from the operating system: the family a text asks for, the built-in font, then the other loaded fonts in the order of loading. The locale is fixed to `en-US`. Reports go to the log once and to `Fonts::take_reports`.

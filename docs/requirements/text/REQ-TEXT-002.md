@@ -5,7 +5,7 @@
 | ID | REQ-TEXT-002 |
 | Area | Text |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
@@ -28,8 +28,10 @@ The overlay was drawn in physical pixels and in plain white. On a Retina display
 
 ## Verification
 
-Rendering feature tests for criteria 1 to 3, 5 and 6: they measure the height of a line, the contrast between text and background, and the width of lines with different digits. Criterion 4 by one of these tests.
+Tests named `req_text_002_*` in `crates/vibe-engine/src/render/overlay/tests.rs`. They draw the overlay into a texture without a window (criterion 5) and measure: the distance between two lines at scale 1 and 2 (criterion 1) and at another size (criterion 4); that every pixel of text stays white and has a black outline pixel within 3 pixels over white, over black and over a picture in which every pixel has another colour (criterion 2); the right edge of lines with different digits (criterion 3); and the distance between lines after a frame of the renderer at a render scale of 0.5 (criterion 6). The renderer's own test `req_text_002_2_an_outline_makes_text_stand_out_from_white_and_black` is in `crates/vibe-renderer/src/text/tests.rs`.
 
 ## Notes
 
 Replaces the goal of issue #76, which only asks for the same information without `vibe-ui`.
+
+**As built (issue #101).** `DebugOverlay` has a `font_size` (20 by default) in the units of the window size; the scale factor of the display multiplies it. The text is white with a black outline 1.5 units wide, drawn by `vibe_renderer::ScreenText` over the finished frame at the size of the display.

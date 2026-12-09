@@ -4,6 +4,11 @@
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
 use self::sky::SceneSky;
+use super::mesh_cache::MeshCache;
+use super::model::ModelPart;
+use super::overlay::OverlayText;
+use super::textures::Textures;
+use super::TextureSettings;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
@@ -20,12 +25,6 @@ use vibe_renderer::{
     Lighting, Material, PipelineBuilder, PipelineResources, RenderContext, RenderPipelineConfig,
     RenderWorldData, MAX_CASCADES,
 };
-use vibe_ui::render::text::TextRenderer;
-
-use super::mesh_cache::MeshCache;
-use super::model::ModelPart;
-use super::textures::Textures;
-use super::TextureSettings;
 
 mod counts;
 mod scene_objects;
@@ -107,8 +106,8 @@ pub struct RenderState {
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,
 
-    /// Text renderer for debug overlay.
-    pub text_renderer: TextRenderer,
+    /// Draws the debug overlay.
+    pub(crate) overlay: OverlayText,
 
     /// The configuration that the passes draw with, and what follows from it.
     settings: FrameSettings,
@@ -186,9 +185,7 @@ impl RenderState {
             "Material Texture Bind Group Layout",
         );
 
-        // Create text renderer for debug overlay
-        let mut text_renderer = TextRenderer::new(&context.device, &context.queue, surface_format);
-        text_renderer.set_screen_size(width, height);
+        let overlay = OverlayText::new(&context.device, surface_format);
 
         let textures = Textures::new(&context.device, &context.queue, textures);
 
@@ -213,7 +210,7 @@ impl RenderState {
             textures,
             material_bind_group_cache: HashMap::new(),
             material_bind_group_layout,
-            text_renderer,
+            overlay,
             settings,
             pipeline_config,
             graph_pipeline,
@@ -254,9 +251,6 @@ impl RenderState {
                 log::warn!("Graph pipeline rebuild failed: {}", err);
             }
         }
-
-        // Update text renderer
-        self.text_renderer.set_screen_size(width, height);
 
         log::debug!("RenderState resized to {}x{}", width, height);
     }

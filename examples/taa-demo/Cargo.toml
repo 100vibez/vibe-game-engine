@@ -7,7 +7,6 @@ description = "Temporal Anti-Aliasing demonstration for Vibe engine"
 
 [dependencies]
 vibe-engine = { path = "../../crates/vibe-engine" }
-vibe-ui = { path = "../../crates/vibe-ui" }
 env_logger = "0.11"
 log = "0.4"
 

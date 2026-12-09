@@ -7,6 +7,7 @@ description = "WebGPU-based 3D rendering for Vibe game engine"
 
 [dependencies]
 vibe-core = { path = "../vibe-core" }
+vibe-text = { path = "../vibe-text" }
 glam.workspace = true
 wgpu.workspace = true
 bytemuck.workspace = true
@@ -16,6 +17,7 @@ thiserror.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+pollster.workspace = true
 serde_json.workspace = true
 
 [lints]

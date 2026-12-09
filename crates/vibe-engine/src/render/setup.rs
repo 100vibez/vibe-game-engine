@@ -11,7 +11,7 @@ use vibe_core::{PendingResize, Phase};
 use crate::core::WindowHandle;
 
 use super::extraction::extract_scene_data;
-use super::overlay::{draw_lines, DebugOverlay};
+use super::overlay::DebugOverlay;
 use super::state::RenderState;
 
 /// Time of a frame while the window is hidden.
@@ -85,10 +85,13 @@ fn render_frame(world: &mut World) {
         .get_resource::<RenderPipelineConfigResource>()
         .cloned();
 
-    let overlay_lines: Option<Vec<String>> = world
+    let overlay: Option<DebugOverlay> = world
         .get_resource::<DebugOverlay>()
         .filter(|d| !d.lines.is_empty())
-        .map(|d| d.lines.clone());
+        .map(|d| DebugOverlay {
+            lines: d.lines.clone(),
+            font_size: d.font_size,
+        });
 
     // Read every frame, as the window can move to another display.
     let scale_factor = world
@@ -138,8 +141,8 @@ fn render_frame(world: &mut World) {
     }
 
     // Render debug overlay
-    if let Some(lines) = overlay_lines {
-        render_debug_overlay(&mut render_state, &view, &lines, scale_factor);
+    if let Some(overlay) = overlay {
+        render_debug_overlay(&mut render_state, &view, &overlay, scale_factor);
     }
 
     let mut capture_completed = false;
@@ -181,55 +184,21 @@ fn render_frame(world: &mut World) {
     }
 }
 
-/// Renders the debug overlay if there are any lines to display.
+/// Draws the debug overlay over the finished frame, at the size of the display.
 fn render_debug_overlay(
     render_state: &mut RenderState,
     view: &wgpu::TextureView,
-    lines: &[String],
+    overlay: &DebugOverlay,
     scale_factor: f32,
 ) {
-    let device = render_state.context.device.clone();
-    let queue = render_state.context.queue.clone();
-
-    let draw_list = draw_lines(lines);
-
-    // Prepare text renderer
-    render_state.text_renderer.set_scale_factor(scale_factor);
-    render_state
-        .text_renderer
-        .prepare(&device, &queue, &draw_list);
-
-    // Create render pass for overlay
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("Debug Overlay Encoder"),
-    });
-
-    {
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Debug Overlay Pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load, // Don't clear, just overlay
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-
-        // Render text
-        if let Err(e) = render_state.text_renderer.render(&mut render_pass) {
-            log::warn!("Failed to render debug overlay: {:?}", e);
-        }
-    }
-
-    queue.submit(std::iter::once(encoder.finish()));
-
-    // Let go of glyphs that were not drawn. Without this the glyph atlas fills up.
-    render_state.text_renderer.trim();
+    let (width, height) = render_state.dimensions();
+    let context = &render_state.context;
+    render_state.overlay.draw(
+        &context.device,
+        &context.queue,
+        (view, [width, height]),
+        &overlay.lines,
+        overlay.font_size,
+        scale_factor,
+    );
 }

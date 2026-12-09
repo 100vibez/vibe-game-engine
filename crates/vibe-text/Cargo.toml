@@ -1,0 +1,15 @@
+[package]
+name = "vibe-text"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Fonts and text layout for the Vibe game engine, without the GPU"
+
+[dependencies]
+cosmic-text.workspace = true
+log.workspace = true
+# The type of the scripts in `cosmic_text::Fallback`, which that crate does not export.
+unicode-script = "0.5"
+
+[lints]
+workspace = true

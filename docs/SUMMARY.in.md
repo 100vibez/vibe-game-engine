@@ -53,6 +53,7 @@
 # Systems
 
 - [Physics](systems/physics.md)
+- [Text](systems/text.md)
 - [UI Framework](systems/ui.md)
 
 ---
