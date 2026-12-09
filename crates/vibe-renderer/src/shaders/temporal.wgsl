@@ -30,9 +30,11 @@ const SAMPLE_FALLOFF: f32 = 5.0;
 @group(0) @binding(1) var current: texture_2d<f32>;
 @group(0) @binding(2) var depth_texture: texture_depth_2d;
 @group(0) @binding(3) var motion_texture: texture_2d<f32>;
-// Light (rgb), and the number of frames in it (a)
+// Light (rgb), and the number of frames in it (a). In 32-bit floats: 16-bit ones would lose
+// a part of a step in every frame, so the history would get darker the more frames it keeps.
 @group(0) @binding(4) var history: texture_2d<f32>;
-@group(0) @binding(5) var history_sampler: sampler;
+@group(0) @binding(5) var new_history: texture_storage_2d<rgba32float, write>;
+// The picture for the passes after this one.
 @group(0) @binding(6) var result: texture_storage_2d<rgba16float, write>;
 
 /// Squeezes light into the range below 1, so that a few very bright samples do not outweigh
@@ -82,11 +84,31 @@ fn read_history(uv: vec2<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
     for (var i = 0; i < 5; i = i + 1) {
-        let light = textureSampleLevel(history, history_sampler, places[i].xy, 0.0).rgb;
+        let light = read_between(places[i].xy).rgb;
         sum += squeeze(max(light, vec3<f32>(0.0))) * places[i].z;
         weights += places[i].z;
     }
     return max(sum / weights, vec3<f32>(0.0));
+}
+
+/// Reads the history between pixels, from the four nearest ones. 32-bit floats cannot be
+/// read through a filtering sampler on every device.
+fn read_between(uv: vec2<f32>) -> vec4<f32> {
+    let place = uv * params.size - 0.5;
+    let corner = floor(place);
+    let f = place - corner;
+    let last = vec2<i32>(params.size) - vec2<i32>(1);
+    let at = vec2<i32>(corner);
+    let a = textureLoad(history, clamp(at, vec2<i32>(0), last), 0);
+    let b = textureLoad(history, clamp(at + vec2<i32>(1, 0), vec2<i32>(0), last), 0);
+    let c = textureLoad(history, clamp(at + vec2<i32>(0, 1), vec2<i32>(0), last), 0);
+    let d = textureLoad(history, clamp(at + vec2<i32>(1, 1), vec2<i32>(0), last), 0);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+fn store(pixel: vec2<i32>, value: vec4<f32>) {
+    textureStore(new_history, pixel, value);
+    textureStore(result, pixel, value);
 }
 
 @compute @workgroup_size(8, 8)
@@ -134,7 +156,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let before = uv + motion;
     let is_inside = all(before >= vec2<f32>(0.0)) && all(before <= vec2<f32>(1.0));
     if params.has_history == 0u || !is_inside {
-        textureStore(result, pixel, vec4<f32>(unsqueeze(from_ycocg(now)), 1.0));
+        store(pixel, vec4<f32>(unsqueeze(from_ycocg(now)), 1.0));
         return;
     }
 
@@ -157,5 +179,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let mixed = mix(old, now, 1.0 / (frames + 1.0));
     let light = unsqueeze(max(from_ycocg(mixed), vec3<f32>(0.0)));
-    textureStore(result, pixel, vec4<f32>(light, frames + 1.0));
+    store(pixel, vec4<f32>(light, frames + 1.0));
 }

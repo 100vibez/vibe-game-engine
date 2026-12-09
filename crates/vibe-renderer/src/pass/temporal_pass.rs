@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
-use wgpu::{BindGroupLayout, ComputePipeline, Device, Sampler, Texture, TextureView};
+use wgpu::{BindGroupLayout, ComputePipeline, Device, Texture, TextureView};
 
 use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
@@ -24,9 +24,15 @@ struct Params {
     _padding: u32,
 }
 
+/// The format of the history. With 16-bit floats, the history loses a part of a step in every
+/// frame, and gets darker the more frames it keeps.
+const HISTORY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+
 /// Two pictures, which take turns in being the old and the new one.
 struct History {
     pictures: [Texture; 2],
+    /// The new picture in the format of the passes after this one.
+    output: Texture,
     /// Frames so far. 0 means that there is nothing old.
     frames: u32,
     /// Number of the frame that was mixed last.
@@ -38,7 +44,6 @@ pub struct TemporalPass {
     enabled: bool,
     pipeline: ComputePipeline,
     layout: BindGroupLayout,
-    sampler: Sampler,
     history: Mutex<History>,
 }
 
@@ -65,17 +70,10 @@ impl TemporalPass {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("History Sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
         Self {
             enabled: true,
             pipeline,
             layout,
-            sampler,
             history: Mutex::new(History::new(device, width, height)),
         }
     }
@@ -83,9 +81,9 @@ impl TemporalPass {
 
 impl History {
     fn new(device: &Device, width: u32, height: u32) -> Self {
-        let pictures = [0, 1].map(|_| {
+        let picture = |label, format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Former Frame"),
+                label: Some(label),
                 size: wgpu::Extent3d {
                     width,
                     height,
@@ -94,15 +92,22 @@ impl History {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: HDR_FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::STORAGE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
+                format,
+                usage: wgpu::TextureUsages::STORAGE_BINDING | usage,
                 view_formats: &[],
             })
+        };
+        let pictures = [0, 1].map(|_| {
+            picture(
+                "Former Frame",
+                HISTORY_FORMAT,
+                wgpu::TextureUsages::TEXTURE_BINDING,
+            )
         });
+        let output = picture("Mixed Frame", HDR_FORMAT, wgpu::TextureUsages::COPY_SRC);
         Self {
             pictures,
+            output,
             frames: 0,
             last_frame: 0,
         }
@@ -115,23 +120,24 @@ fn create_layout(device: &Device) -> BindGroupLayout {
         view_dimension: wgpu::TextureViewDimension::D2,
         multisampled: false,
     };
-    let color = |filterable| picture(wgpu::TextureSampleType::Float { filterable });
+    let color = || picture(wgpu::TextureSampleType::Float { filterable: false });
+    let storage = |format| wgpu::BindingType::StorageTexture {
+        access: wgpu::StorageTextureAccess::WriteOnly,
+        format,
+        view_dimension: wgpu::TextureViewDimension::D2,
+    };
     let types = [
         wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: false,
             min_binding_size: None,
         },
-        color(false),
+        color(),
         picture(wgpu::TextureSampleType::Depth),
-        color(false),
-        color(true),
-        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        wgpu::BindingType::StorageTexture {
-            access: wgpu::StorageTextureAccess::WriteOnly,
-            format: HDR_FORMAT,
-            view_dimension: wgpu::TextureViewDimension::D2,
-        },
+        color(),
+        color(),
+        storage(HISTORY_FORMAT),
+        storage(HDR_FORMAT),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -198,15 +204,16 @@ impl Node for TemporalPass {
         let turn = (history.frames % 2) as usize;
         let (old, new) = (&history.pictures[turn], &history.pictures[1 - turn]);
         let (old_view, new_view) = (view(old), view(new));
-        use wgpu::BindingResource::{Sampler, TextureView};
+        let output = view(&history.output);
+        use wgpu::BindingResource::TextureView;
         let bindings = [
             params.as_entire_binding(),
             TextureView(hdr),
             TextureView(depth),
             TextureView(&motion),
             TextureView(&old_view),
-            Sampler(&self.sampler),
             TextureView(&new_view),
+            TextureView(&output),
         ];
         let entries: Vec<_> = (0..)
             .zip(bindings)
@@ -230,9 +237,9 @@ impl Node for TemporalPass {
         }
         // Everything after this pass reads the picture where it always is.
         ctx.encoder.copy_texture_to_texture(
-            new.as_image_copy(),
+            history.output.as_image_copy(),
             hdr.texture().as_image_copy(),
-            new.size(),
+            history.output.size(),
         );
         history.frames = history.frames.wrapping_add(1).max(1);
         history.last_frame = resources.frame_index;

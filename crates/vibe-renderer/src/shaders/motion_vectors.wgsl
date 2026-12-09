@@ -6,10 +6,8 @@
 // Output: Rg32Float texture containing UV offset (prev_uv - current_uv)
 
 struct MotionVectorsUniform {
-    // Current frame's inverse view-projection matrix (unjittered)
-    inv_view_proj: mat4x4<f32>,
-    // Previous frame's view-projection matrix (unjittered)
-    prev_view_proj: mat4x4<f32>,
+    // From the clip space of this frame to that of the frame before (unjittered)
+    reprojection: mat4x4<f32>,
     // Screen dimensions (width, height, 1/width, 1/height)
     screen_params: vec4<f32>,
     // Camera near (x), far (y), unused (z, w)
@@ -25,33 +23,17 @@ fn linearize_depth(depth: f32, near: f32, far: f32) -> f32 {
     return near * far / (far - depth * (far - near));
 }
 
-// Reconstruct world position from screen UV and depth
-fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_view_proj: mat4x4<f32>) -> vec3<f32> {
+// Where a point of this frame was in the frame before, as UV
+fn reproject_to_prev_uv(uv: vec2<f32>, depth: f32, reprojection: mat4x4<f32>) -> vec2<f32> {
     // Convert UV [0,1] to NDC [-1,1]
     // Note: UV.y goes top-to-bottom, NDC.y goes bottom-to-top
-    let ndc = vec4<f32>(
-        uv.x * 2.0 - 1.0,
-        (1.0 - uv.y) * 2.0 - 1.0,
-        depth,
-        1.0
-    );
-
-    // Transform to world space
-    let world_h = inv_view_proj * ndc;
-    return world_h.xyz / world_h.w;
-}
-
-// Reproject world position to previous frame UV
-fn reproject_to_prev_uv(world_pos: vec3<f32>, prev_view_proj: mat4x4<f32>) -> vec2<f32> {
-    let prev_clip = prev_view_proj * vec4<f32>(world_pos, 1.0);
-    let prev_ndc = prev_clip.xyz / prev_clip.w;
+    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, (1.0 - uv.y) * 2.0 - 1.0, depth, 1.0);
+    let prev_clip = reprojection * ndc;
+    let prev_ndc = prev_clip.xy / prev_clip.w;
 
     // Convert NDC [-1,1] to UV [0,1]
     // Note: flip Y back to UV space
-    return vec2<f32>(
-        prev_ndc.x * 0.5 + 0.5,
-        1.0 - (prev_ndc.y * 0.5 + 0.5)
-    );
+    return vec2<f32>(prev_ndc.x * 0.5 + 0.5, 1.0 - (prev_ndc.y * 0.5 + 0.5));
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -72,11 +54,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Sample depth
     let depth = textureLoad(depth_texture, pixel_coord, 0);
 
-    // Reconstruct world position
-    let world_pos = reconstruct_world_position(current_uv, depth, params.inv_view_proj);
-
     // Reproject to previous frame
-    let prev_uv = reproject_to_prev_uv(world_pos, params.prev_view_proj);
+    let prev_uv = reproject_to_prev_uv(current_uv, depth, params.reprojection);
 
     // Calculate motion vector (screen-space UV offset)
     // Motion = where the pixel was - where it is now

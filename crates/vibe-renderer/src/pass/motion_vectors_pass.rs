@@ -47,10 +47,8 @@ const WORKGROUP_SIZE: u32 = 8;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct MotionVectorsUniform {
-    /// Current frame's inverse view-projection matrix (unjittered).
-    pub inv_view_proj: [[f32; 4]; 4],
-    /// Previous frame's view-projection matrix (unjittered).
-    pub prev_view_proj: [[f32; 4]; 4],
+    /// From the clip space of this frame to that of the frame before (both unjittered).
+    pub reprojection: [[f32; 4]; 4],
     /// Screen dimensions (width, height, 1/width, 1/height).
     pub screen_params: [f32; 4],
     /// Camera near (x), far (y), unused (z, w).
@@ -60,17 +58,9 @@ pub struct MotionVectorsUniform {
 impl MotionVectorsUniform {
     /// Creates a new motion vectors uniform.
     #[must_use]
-    pub fn new(
-        inv_view_proj: glam::Mat4,
-        prev_view_proj: glam::Mat4,
-        width: u32,
-        height: u32,
-        near: f32,
-        far: f32,
-    ) -> Self {
+    pub fn new(reprojection: glam::Mat4, width: u32, height: u32, near: f32, far: f32) -> Self {
         Self {
-            inv_view_proj: inv_view_proj.to_cols_array_2d(),
-            prev_view_proj: prev_view_proj.to_cols_array_2d(),
+            reprojection: reprojection.to_cols_array_2d(),
             screen_params: [
                 width as f32,
                 height as f32,
@@ -85,8 +75,7 @@ impl MotionVectorsUniform {
 impl Default for MotionVectorsUniform {
     fn default() -> Self {
         Self {
-            inv_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
-            prev_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            reprojection: glam::Mat4::IDENTITY.to_cols_array_2d(),
             screen_params: [1920.0, 1080.0, 1.0 / 1920.0, 1.0 / 1080.0],
             depth_params: [0.1, 1000.0, 0.0, 0.0],
         }
@@ -295,13 +284,13 @@ impl MotionVectorsPass {
             return;
         };
 
-        // Calculate inverse view-projection (unjittered)
-        let view_proj = resources.camera_projection_unjittered * resources.camera_view;
-        let inv_view_proj = view_proj.inverse();
+        // In 64 bits: in 32, the inverse is so inexact that a camera at rest seems to move by
+        // up to a twentieth of a pixel, and the history of TAA is moved with it in every frame.
+        let view_proj = (resources.camera_projection_unjittered * resources.camera_view).as_dmat4();
+        let reprojection = (resources.prev_view_proj.as_dmat4() * view_proj.inverse()).as_mat4();
 
         let uniform = MotionVectorsUniform::new(
-            inv_view_proj,
-            resources.prev_view_proj,
+            reprojection,
             self.width,
             self.height,
             resources.camera_near,
@@ -592,15 +581,13 @@ mod tests {
 
     #[test]
     fn test_motion_vectors_uniform_size() {
-        // 2 mat4x4 (128 bytes) + 2 vec4 (32 bytes) = 160 bytes
-        assert_eq!(std::mem::size_of::<MotionVectorsUniform>(), 160);
+        // 1 mat4x4 (64 bytes) + 2 vec4 (32 bytes) = 96 bytes
+        assert_eq!(std::mem::size_of::<MotionVectorsUniform>(), 96);
     }
 
     #[test]
     fn test_motion_vectors_uniform_new() {
-        let inv_vp = glam::Mat4::IDENTITY;
-        let prev_vp = glam::Mat4::IDENTITY;
-        let uniform = MotionVectorsUniform::new(inv_vp, prev_vp, 1920, 1080, 0.1, 100.0);
+        let uniform = MotionVectorsUniform::new(glam::Mat4::IDENTITY, 1920, 1080, 0.1, 100.0);
 
         assert_eq!(uniform.screen_params[0], 1920.0);
         assert_eq!(uniform.screen_params[1], 1080.0);
