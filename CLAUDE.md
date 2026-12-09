@@ -63,6 +63,17 @@ GitHub issue.
 Shared files (`.github/`, the root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) are changed
 under their own issue, not as a side effect of other work.
 
+### Waiting for a Pull Request
+
+The maintainer reviews, comments and merges on GitHub, not in the terminal. After opening a
+pull request, **always** start `python3 scripts/watch_pr.py <number>` in the background (Bash
+tool, `run_in_background: true`). It exits when the pull request is merged or closed, gets a
+comment or review, fails a check or conflicts with `develop`. Act on what it prints, reply on the
+pull request, then start it again until the pull request is merged or closed. After the merge,
+remove the worktree. Every comment a session writes on GitHub ends with the line
+`<!-- session -->`, so the watch does not wake on it. Details: `GIT_WORKFLOW.md`, "Waiting for a
+Pull Request".
+
 ---
 
 ## DO NOT
