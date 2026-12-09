@@ -5,7 +5,7 @@
 | ID | REQ-CORE-013 |
 | Area | Core runtime |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issues #252 and #271; decision 3 of `docs/decisions/ADR-0012-ecs-border.md`; the exception in the Notes of [REQ-CORE-006](REQ-CORE-006.md) |
 | Crates | `vibe-core`, `vibe-input`, `vibe-engine` |
 
@@ -40,7 +40,7 @@ The list of criterion 1 is the one place where something outside the schedule wr
 
 What the window reported needs types for keys and buttons. Today they are in `vibe-input`. For criterion 5 the proposal is that the entries of the list are plain types of `vibe-core`, and that `vibe-input` builds its own state from them. This is a choice for the pull request that implements it.
 
-**Implemented, not yet verified.** The tests of criteria 2 to 5 and 7 to 9 pass, and a game was run with a window and drew the same picture as before. One thing is open: nobody has pressed keys and moved the mouse in a game with a window since the change, which is the check by hand of criteria 1, 6 and 10.
+**Verified.** The tests of criteria 2 to 5 and 7 to 9 pass, and a game was run with a window and drew the same picture as before. The check by hand of criteria 1, 6 and 10 was done by the maintainer on 2026-12-09: keys and the mouse work in a game with a window.
 
 **As built.** The list of criterion 1 is the event `WindowReport` of `vibe-core`, with the plain types `KeyCode`, `MouseButton` and `TouchPhase`, which moved there from `vibe-input`; `vibe-input` still gives them under the same names. The clock is the resource `Clock`: `Clock::set_frame` and `Clock::with_frames_of` are criterion 8, `Clock::set_max_frame` is criterion 9. The systems of the engine that start a frame are in the group `StartOfFrame`. The input resources and their systems are `InputPlugin` of `vibe-input`, which the default plugins of the engine add. An `App` that is made without them has no input resources; before, `App::new` inserted them.
 
