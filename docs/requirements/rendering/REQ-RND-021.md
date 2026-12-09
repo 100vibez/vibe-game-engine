@@ -5,7 +5,7 @@
 | ID | REQ-RND-021 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Finding #46, `devlog/research/engine-review-2026-12-02.md`; `docs/decisions/ADR-0006-light-and-frame.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
