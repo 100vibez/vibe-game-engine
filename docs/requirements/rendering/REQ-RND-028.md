@@ -5,7 +5,7 @@
 | ID | REQ-RND-028 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Rejected |
 | Source | Issue #178; `devlog/research/study-rays-and-indirect-light.md`; `docs/decisions/ADR-0009-rays-and-indirect-light.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -66,8 +66,8 @@ Bold values miss their limit. Each criterion gets a test or a measurement with t
 
 ## Notes
 
-**Withdrawn for revision on 2026-12-05.** The maintainer found pictures that pass criteria 1 to 4 not good enough. New criteria measure patches and shadow edges, and take their values from a shipped engine. See section 9 of the study.
+**Rejected on 2026-12-09, after it was withdrawn for revision on 2026-12-05.** The maintainer found pictures that pass criteria 1 to 4 not good enough, so these limits do not hold. New limits, which measure patches and shadow edges and take their values from a shipped engine, come with the second round of the study of indirect light (#201) as a new requirement. See section 9 of the study.
 
 Reflections, small bright lamps and glowing surfaces were not part of the study. Skinned meshes are not part of the rays (REQ-RND-027).
 
-This requirement sets the lower limit that REQ-RND-020 leaves open.
+It was meant to set the lower limit that REQ-RND-020 leaves open; that limit is now open until #201.

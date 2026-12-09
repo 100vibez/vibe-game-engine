@@ -5,7 +5,7 @@
 | ID | REQ-RND-024 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Finding #43, `devlog/research/engine-review-2026-12-02.md`; step 7 of the Renderer Design |
 | Crates | `vibe-renderer`, `vibe-engine` |
 

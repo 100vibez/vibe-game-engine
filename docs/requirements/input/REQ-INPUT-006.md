@@ -5,7 +5,7 @@
 | ID | REQ-INPUT-006 |
 | Area | Input |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #51; `App::new` in `crates/vibe-core/src/app.rs`; `crates/vibe-input/src/action.rs` |
 | Crates | `vibe-core` |
 

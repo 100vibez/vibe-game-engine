@@ -5,7 +5,7 @@
 | ID | REQ-RND-022 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #40, `devlog/research/engine-review-2026-12-02.md`; step 6 of the Renderer Design |
 | Crates | `vibe-renderer`, `vibe-engine` |
 

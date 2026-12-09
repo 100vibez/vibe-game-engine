@@ -5,7 +5,7 @@
 | ID | REQ-TEXT-003 |
 | Area | Text |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | `devlog/research/text-rendering-2026-12-03.md` |
 | Crates | `vibe-text` (new) |
 

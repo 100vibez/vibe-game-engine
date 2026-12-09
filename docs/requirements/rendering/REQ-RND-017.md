@@ -5,7 +5,7 @@
 | ID | REQ-RND-017 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Measurements in issue #100 |
 | Crates | `vibe-renderer` |
 
