@@ -2,6 +2,8 @@
 //!
 //! See the `README.md` of this tool.
 
+mod counts;
+mod materials;
 mod options;
 mod pictures;
 mod report;
@@ -11,6 +13,7 @@ mod scenes;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use counts::Counts;
 use options::Options;
 use report::{Pass, Report, Run};
 use scenes::Scene;
@@ -43,6 +46,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
     }
     match arguments {
+        [command] if command == "counts" => return counts::check(None),
+        [command, check, expected] if command == "counts" && check == "--check" => {
+            return counts::check(Some(expected));
+        }
         [command, folder] if command == "pictures" => {
             return pictures::write(folder, std::env::var(SPONZA).ok());
         }
@@ -65,7 +72,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         );
     }
     let mut report = Report::new(1920, 1080, options.lighting, options.encoder);
-    for scene in scenes::all(sponza) {
+    for scene in scenes::all(sponza)? {
         if options.scenes.is_empty() || options.scenes.iter().any(|name| name == scene.name) {
             let run = measure(scene, &options, &mut report)?;
             run.print();
@@ -106,6 +113,7 @@ fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, 
     report.gpu = renderer.gpu();
     renderer.run(1)?;
     let load = start.elapsed();
+    let first_frame = Counts::from(renderer.frame_counts());
 
     let frame = |part: f32, renderer: &mut HeadlessRenderer| {
         let (position, rotation) = scenes::camera_at(&scene.path, part);
@@ -119,16 +127,33 @@ fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, 
     // Each frame is waited for, so that its time is known. A game does not wait,
     // and the CPU and the GPU work side by side.
     let mut times = Vec::new();
+    let mut frame_counts = Counts::default();
     for i in 0..FRAMES {
         let start = Instant::now();
         frame(i as f32 / (FRAMES - 1) as f32, &mut renderer);
         renderer.run(1)?;
         times.push(start.elapsed());
+        frame_counts += Counts::from(renderer.frame_counts());
     }
 
+    let passes = measure_passes(&scene.path, &mut renderer)?;
+    let mut run = Run::new(scene.name, load, &times, passes);
+    run.texture_mb = renderer.texture_memory() as f64 / 1e6;
+    run.texture_ms = renderer.texture_time().as_secs_f64() * 1000.0;
+    run.first_frame = first_frame;
+    run.frame_counts = frame_counts;
+    Ok(run)
+}
+
+/// The average time of each pass, measured one by one along the path.
+fn measure_passes(
+    path: &scenes::Path,
+    renderer: &mut HeadlessRenderer,
+) -> Result<Vec<Pass>, String> {
     let mut passes: Vec<(String, Vec<Duration>)> = Vec::new();
     for i in 0..PASS_FRAMES {
-        frame(i as f32 / (PASS_FRAMES - 1) as f32, &mut renderer);
+        let (position, rotation) = scenes::camera_at(path, i as f32 / (PASS_FRAMES - 1) as f32);
+        renderer.move_camera(position, rotation);
         for (index, pass) in renderer.measure_passes()?.into_iter().enumerate() {
             if i == 0 {
                 passes.push((pass.name, Vec::new()));
@@ -136,15 +161,11 @@ fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, 
             passes[index].1.push(pass.total);
         }
     }
-    let passes = passes
+    Ok(passes
         .into_iter()
         .map(|(name, times)| Pass {
             name,
             ms: times.iter().sum::<Duration>().as_secs_f64() * 1000.0 / times.len() as f64,
         })
-        .collect();
-    let mut run = Run::new(scene.name, load, &times, passes);
-    run.texture_mb = renderer.texture_memory() as f64 / 1e6;
-    run.texture_ms = renderer.texture_time().as_secs_f64() * 1000.0;
-    Ok(run)
+        .collect())
 }

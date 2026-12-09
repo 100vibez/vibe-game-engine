@@ -4,6 +4,8 @@ use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::renderer::{DirectionalLight, Material, PointLight};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
+use crate::materials;
+
 /// Places and directions that the camera passes, one after the other.
 pub type Path = Vec<(Vec3, Vec3)>;
 
@@ -40,12 +42,23 @@ pub fn camera_at_points(path: &Path, from: f32, to: f32) -> Path {
 }
 
 /// All scenes. Sponza needs the path of its glTF file.
-pub fn all(sponza: Option<String>) -> Vec<Scene> {
+pub fn all(sponza: Option<String>) -> Result<Vec<Scene>, String> {
     let mut scenes = vec![objects(2_500), objects(10_000), lights(64), lights(1_024)];
+    scenes.push(materials::scene("materials-64", 64)?);
+    scenes.push(materials::scene("materials-1024", 1_024)?);
     if let Some(model) = sponza {
         scenes.insert(0, sponza_courtyard(&model));
     }
-    scenes
+    Ok(scenes)
+}
+
+/// The smallest size of each generated scene, for the check of the counts.
+pub fn smallest() -> Result<Vec<Scene>, String> {
+    Ok(vec![
+        objects(2_500),
+        lights(64),
+        materials::scene("materials-64", 64)?,
+    ])
 }
 
 pub fn new(name: &'static str, fov: f32, path: Path) -> Scene {
@@ -78,8 +91,27 @@ fn sponza_courtyard(model: &str) -> Scene {
     scene
 }
 
-/// A field of cubes and spheres with many materials. Most are out of view.
+/// A field of cubes and spheres, each with its own material. Most are out of view.
 fn objects(count: u32) -> Scene {
+    let name = if count == 10_000 {
+        "objects-10000"
+    } else {
+        "objects-2500"
+    };
+    field(name, count, |i| {
+        let tone = |step: f32| (i as f32 * step).fract() * 0.8 + 0.1;
+        Material {
+            base_color: Vec4::new(tone(0.618), tone(0.324), tone(0.754), 1.0),
+            metallic: f32::from(i % 5 == 0),
+            roughness: tone(0.137),
+            ..Default::default()
+        }
+    })
+}
+
+/// A field of `count` cubes and spheres on a floor, with the material that `material` gives
+/// for the number of each.
+pub fn field(name: &'static str, count: u32, material: impl Fn(u32) -> Material) -> Scene {
     let side = f64::from(count).sqrt() as u32;
     let size = side as f32 * 2.0;
     let path = vec![
@@ -87,31 +119,19 @@ fn objects(count: u32) -> Scene {
         (Vec3::new(0.0, 3.0, 0.0), Vec3::new(size * 0.5, 0.0, 0.0)),
         (Vec3::new(size * 0.4, 12.0, 0.0), Vec3::ZERO),
     ];
-    let name = if count == 10_000 {
-        "objects-10000"
-    } else {
-        "objects-2500"
-    };
     let mut scene = new(name, 60.0, path);
     let floor = Material::from_rgb(0.4, 0.4, 0.4);
     let plane = scene.document.spawn_plane().scale(size, 1.0, size);
     let _ = plane.position(0.0, -0.5, 0.0).material(floor).build();
     for i in 0..side * side {
         let (x, z) = ((i % side) as f32, (i / side) as f32);
-        let tone = |step: f32| (i as f32 * step).fract() * 0.8 + 0.1;
-        let material = Material {
-            base_color: Vec4::new(tone(0.618), tone(0.324), tone(0.754), 1.0),
-            metallic: f32::from(i % 5 == 0),
-            roughness: tone(0.137),
-            ..Default::default()
-        };
         let place = Vec3::new(x * 2.0 - size * 0.5, 0.0, z * 2.0 - size * 0.5);
         let object = if i % 2 == 0 {
             scene.document.spawn_cube()
         } else {
             scene.document.spawn_sphere()
         };
-        let _ = object.position_vec(place).material(material).build();
+        let _ = object.position_vec(place).material(material(i)).build();
     }
     scene
 }
