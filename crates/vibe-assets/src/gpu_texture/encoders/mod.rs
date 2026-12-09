@@ -1,6 +1,8 @@
 //! Compressing textures.
 
 #[cfg(feature = "encoder-block-compression")]
+mod bc4;
+#[cfg(feature = "encoder-block-compression")]
 pub mod block_compression_encoder;
 #[cfg(feature = "encoder-texture-compressor")]
 pub mod texture_compressor_encoder;
