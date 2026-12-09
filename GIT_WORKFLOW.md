@@ -1,159 +1,114 @@
-# Git Workflow & Branching Strategy
+# Git Workflow
 
-This document defines the git workflow for Vibe Game Engine development, designed to support parallel development by humans and AI agents.
-
----
-
-## Branch Structure
-
-```
-main (stable)
-  │
-  └── develop (integration)
-        │
-        ├── feature/phase2-csm
-        ├── feature/phase2-ssr
-        ├── feature/clustered-lighting
-        │
-        └── fix/shadow-acne
-```
-
-### Branch Types
-
-| Branch | Purpose | Created From | Merges To |
-|--------|---------|--------------|-----------|
-| `main` | Stable, tested releases | - | - |
-| `develop` | Integration of completed work | `main` | `main` (release) |
-| `feature/*` | New features | `develop` | `develop` |
-| `fix/*` | Bug fixes | `develop` | `develop` |
-| `hotfix/*` | Urgent production fixes | `main` | `main` + `develop` |
+How branches, worktrees and pull requests are used in this repository. Several sessions, human
+or AI, work on it at the same time; `CLAUDE.md` ("Parallel Work") and
+`devlog/process/sdlc.md` (section 4.9) give the rules for sharing the work, and this page gives
+the commands.
 
 ---
 
-## Workflow Rules
+## Branches
 
-### 1. Never commit directly to `main`
-- All changes go through `develop` first
-- Releases are merged from `develop` → `main` via PR
+| Branch | Purpose | Created from | Merges to |
+|---|---|---|---|
+| `main` | Releases. It does not exist yet: it is created from `develop` at the first release | `develop` | - |
+| `develop` | Integration of finished work. The default branch | - | `main`, at a release |
+| `type/<issue>-short-name` | The work of one issue | `origin/develop` | `develop`, by a pull request |
 
-### 2. Feature branches for parallel work
-- Create from `develop`: `git checkout -b feature/my-feature develop`
-- Keep focused on single feature/task
-- Merge back to `develop` when complete
+`type` is one of the commit types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`. The
+number is the issue's, so the branch leads to the issue and back. Examples:
+`fix/42-external-force`, `docs/333-decisions-process-devlog`.
 
-### 3. Keep branches up to date
-- Regularly rebase/merge from `develop` to avoid conflicts
-- `git fetch origin && git rebase origin/develop`
+## Rules
+
+1. **Never commit to `main` or `develop`.** Every change reaches `develop` through a pull request.
+   Branch protection requires it and blocks direct pushes and force pushes.
+2. **One issue, one branch, one worktree.** Claim the issue first (`CLAUDE.md`, "Parallel Work").
+   Never work in a directory that another session uses.
+3. **Bring `develop` in by merging, not by rebasing.** `git fetch origin && git merge origin/develop`.
+   A rebase rewrites commits that are already pushed and then needs a force push, which is not
+   done without the maintainer's permission.
+4. **Pull requests are merged by squash**, by the maintainer. The pull request becomes one commit
+   on `develop` with its title as the subject. A session does not merge.
+5. **Push before a session ends**, and leave the issue in a state that another session can
+   continue from.
 
 ---
 
-## Git Worktrees for Parallel Development
+## Worktrees
 
-Git worktrees allow multiple working directories from the same repository. This enables:
-- AI agents working on different features simultaneously
-- Human + AI parallel development
-- Testing one branch while developing another
-
-### Directory Structure
+Each issue gets its own git worktree, next to the main checkout:
 
 ```
-~/Developer/Playground/
-├── vibe-game-engine/              ← Primary worktree (develop)
-├── vibe-game-engine-csm/          ← feature/phase2-csm
-├── vibe-game-engine-ssr/          ← feature/phase2-ssr
-└── vibe-game-engine-hotfix/       ← hotfix/critical-bug
+~/Developer/Projects/100vibez/
+├── vibe-game-engine/          ← main checkout, on develop
+├── vibe-game-engine-42/       ← fix/42-external-force
+└── vibe-game-engine-333/      ← docs/333-decisions-process-devlog
 ```
 
-### Worktree Commands
+| Action | Command |
+|---|---|
+| Create, with a new branch | `git worktree add -b <branch> ../vibe-game-engine-<issue> origin/develop` |
+| Create, for a branch that exists on GitHub | `git worktree add ../vibe-game-engine-<issue> <branch>` |
+| List | `git worktree list` |
+| Remove, after the merge | `git worktree remove ../vibe-game-engine-<issue>` |
+| Clean up a directory deleted by hand | `git worktree prune` |
 
-#### Create a new worktree for a feature
-
-```bash
-# From primary repo directory
-cd ~/Developer/Playground/vibe-game-engine
-
-# Create feature branch and worktree in one command
-git worktree add ../vibe-game-engine-csm -b feature/phase2-csm develop
-
-# Or for an existing branch
-git worktree add ../vibe-game-engine-ssr feature/phase2-ssr
-```
-
-#### List all worktrees
-
-```bash
-git worktree list
-```
-
-Output:
-```
-/Users/you/Developer/Playground/vibe-game-engine         abc1234 [develop]
-/Users/you/Developer/Playground/vibe-game-engine-csm     def5678 [feature/phase2-csm]
-/Users/you/Developer/Playground/vibe-game-engine-ssr     ghi9012 [feature/phase2-ssr]
-```
-
-#### Remove a worktree (after merging)
-
-```bash
-# Remove the worktree directory
-git worktree remove ../vibe-game-engine-csm
-
-# Or if you deleted it manually, clean up
-git worktree prune
-```
+A worktree is removed when its pull request is merged, not before.
 
 ---
 
 ## Common Workflows
 
-### Starting a New Feature
+### Starting Work on an Issue
 
 ```bash
-# 1. Make sure develop is up to date
-git checkout develop
-git pull origin develop
-
-# 2. Create feature branch and worktree
-git worktree add ../vibe-game-engine-myfeature -b feature/my-feature develop
-
-# 3. Work in the new directory
-cd ../vibe-game-engine-myfeature
-
-# 4. Make commits as usual
-git add .
-git commit -m "feat(module): add new feature"
-
-# 5. Push branch
-git push -u origin feature/my-feature
-```
-
-### Keeping Feature Branch Updated
-
-```bash
-# From feature worktree
-cd ../vibe-game-engine-myfeature
-
-# Fetch and rebase
+cd ~/Developer/Projects/100vibez/vibe-game-engine
 git fetch origin
-git rebase origin/develop
+gh issue list && gh pr list            # is the work already claimed or done?
 
-# Or merge (creates merge commit)
-git merge origin/develop
+# Claim the issue; the comment tells sessions apart, since all share one GitHub user
+gh issue edit 42 --add-label "status: in-progress"
+gh issue comment 42 --body "Branch: \`fix/42-external-force\`, worktree \`vibe-game-engine-42\`.
+
+<!-- session -->"
+
+# Branch and worktree in one command, from the newest develop
+git worktree add -b fix/42-external-force ../vibe-game-engine-42 origin/develop
+cd ../vibe-game-engine-42
 ```
 
-### Completing a Feature
+### Committing
 
 ```bash
-# 1. Push final changes
-git push origin feature/my-feature
+cargo fmt --all
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
+python3 scripts/code_standards.py
 
-# 2. Create PR: feature/my-feature → develop
-
-# 3. After PR merged, clean up worktree
-cd ../vibe-game-engine
-git worktree remove ../vibe-game-engine-myfeature
-git branch -d feature/my-feature
+git add <files>
+git commit -m "fix(physics): apply external forces every step"
 ```
+
+Messages are `type(scope): description`, without AI attribution: the pull request check
+rejects it.
+
+### Keeping a Branch Up to Date
+
+```bash
+git fetch origin
+git merge origin/develop       # resolve conflicts, run the checks again, push
+```
+
+### Opening a Pull Request
+
+```bash
+git push -u origin $(git branch --show-current)
+gh pr create --base develop
+```
+
+The description follows `.github/pull_request_template.md`: it says `Closes #N` (or `Refs #N`
+when the issue stays open), and names the requirements or says `No requirement: <reason>`.
 
 ### Waiting for a Pull Request
 
@@ -206,104 +161,39 @@ watch. `--baseline` marks everything present as seen without printing it.
 
 ### Creating a Release
 
-```bash
-# 1. Ensure develop is stable and tested
-git checkout develop
-git pull origin develop
-
-# 2. Merge to main
-git checkout main
-git merge develop
-
-# 3. Tag the release
-git tag -a v0.2.0 -m "Release v0.2.0: GPU-driven rendering"
-
-# 4. Push
-git push origin main --tags
-```
-
-### Hotfix for Production
+`main` does not exist yet. At the first release it is created from `develop` and gets the same
+branch protection (`devlog/process/sdlc.md`, section 4.7). A release is a pull request from
+`develop` into `main`, merged with a merge commit so that the history of pull requests is kept,
+and a tag on `main`:
 
 ```bash
-# 1. Create hotfix from main
-git worktree add ../vibe-game-engine-hotfix -b hotfix/critical-bug main
-
-# 2. Fix the bug
-cd ../vibe-game-engine-hotfix
-# ... make changes ...
-git commit -m "fix(module): critical bug fix"
-
-# 3. Merge to main AND develop
-git checkout main
-git merge hotfix/critical-bug
-git checkout develop
-git merge hotfix/critical-bug
-
-# 4. Clean up
-git worktree remove ../vibe-game-engine-hotfix
-git branch -d hotfix/critical-bug
+gh pr create --base main --head develop --title "chore(release): v0.2.0"
+# after the maintainer merged it
+git fetch origin
+git tag -a v0.2.0 origin/main -m "Release v0.2.0"
+git push origin v0.2.0
 ```
 
----
+### Hotfix on a Released Version
 
-## Branch Naming Conventions
-
-### Features
-```
-feature/phase2-csm           # Phase-based features
-feature/clustered-lighting   # Specific feature
-feature/ui-docking           # Module features
-```
-
-### Fixes
-```
-fix/shadow-acne              # Bug fix
-fix/taa-ghosting             # Specific issue
-```
-
-### Hotfixes
-```
-hotfix/crash-on-resize       # Critical production fix
-```
-
----
-
-## AI Agent Guidelines
-
-When AI agents work on features:
-
-1. **Create dedicated worktree** for each task
-2. **Stay on assigned branch** - don't switch branches
-3. **Commit frequently** with clear messages
-4. **Push before context ends** to preserve work
-5. **Don't merge to develop** - create PR for human review
-
-### Example AI Session Start
-
-```bash
-# Human sets up worktree for AI
-git worktree add ../vibe-game-engine-ai-task -b feature/ai-task develop
-
-# AI works in that directory
-cd ../vibe-game-engine-ai-task
-# ... AI does work ...
-git add . && git commit -m "feat(x): description"
-git push -u origin feature/ai-task
-```
+A fix that cannot wait for the next release is branched from `main`, as
+`fix/<issue>-short-name`, and merged into `main` by a pull request. A second pull request then
+merges `main` into `develop`, so that the fix is not lost at the next release.
 
 ---
 
 ## Quick Reference
 
 | Action | Command |
-|--------|---------|
-| Create worktree | `git worktree add ../path -b branch-name develop` |
+|---|---|
+| Create branch and worktree | `git worktree add -b <type>/<issue>-<name> ../vibe-game-engine-<issue> origin/develop` |
 | List worktrees | `git worktree list` |
-| Remove worktree | `git worktree remove ../path` |
-| Switch to develop | `git checkout develop` |
-| Update from develop | `git fetch origin && git rebase origin/develop` |
-| Push new branch | `git push -u origin branch-name` |
+| Update from develop | `git fetch origin && git merge origin/develop` |
+| Push a new branch | `git push -u origin $(git branch --show-current)` |
+| Open a pull request | `gh pr create --base develop` |
+| Watch a pull request | `python3 scripts/watch_pr.py <number>`, in the background |
+| After the merge | `git worktree remove ../vibe-game-engine-<issue>` and `git branch -D <branch>` |
 
 ---
 
-*Last Updated: January 2026*
+*Last updated: 2026-12-09*

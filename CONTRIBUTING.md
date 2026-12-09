@@ -42,26 +42,14 @@ Any deviation requires explicit approval from the maintainers.
 - Each architectural layer should be its **own crate**
 - Dependency direction must be strictly controlled
 
-Example:
-
-```text
-engine-core/
-engine-render/
-engine-platform/
-engine-editor/
-engine-unsafe/   # Explicit unsafe isolation
-```
+The crates are listed in `CLAUDE.md`, section "Crate Structure".
 
 ### 3.2 Unsafe Code Policy
 
-- `unsafe` is **forbidden by default**
-- All crates must declare:
-
-```rust
-#![forbid(unsafe_code)]
-```
-
-- Unsafe code is allowed **only** in explicitly named crates/modules
+- `unsafe` is used only where nothing else works. Today that is the border to the ECS library in
+  `crates/vibe-core/src/ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) and the
+  creation of the window surface in `crates/vibe-renderer/src/context.rs`
+- No tool enforces this; review does
 - Unsafe usage must include:
 
   - Safety invariants documentation
@@ -77,18 +65,14 @@ engine-unsafe/   # Explicit unsafe isolation
 Before pushing any commit, developers **must run**:
 
 ```bash
-cargo fmt
-cargo clippy --all-targets --all-features
+cargo fmt --all
+cargo clippy --all-targets --all-features -- -D warnings
 cargo test
+python3 scripts/code_standards.py
 ```
 
-Optionally via:
-
-- `just ci`
-- `cargo xtask ci`
-- pre-commit hooks
-
 > CI will enforce the same steps. Skipping locally only delays failure.
+
 ### 4.2 Debug Information
 
 Development builds keep little debug information, so that the `target` directory stays small (about 5 GB for the tests of the workspace instead of 23 GB):
@@ -224,7 +208,6 @@ cargo fmt --all -- --check
 Global rules:
 
 - All warnings are treated as errors
-- `pedantic` and `nursery` lints are enabled
 - Local suppression must be justified and scoped
 
 CI:
@@ -244,7 +227,7 @@ Public APIs **must be documented**.
 CI:
 
 ```bash
-cargo doc --no-deps -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 ```
 
 Missing documentation is treated as a quality defect.
@@ -305,25 +288,7 @@ cargo +nightly miri test
 
 ---
 
-### 7.4 Fuzz Testing
-
-**Tool:** `cargo-fuzz`
-
-Required for:
-
-- Parsers
-- File formats
-- Network protocols
-- User-provided data paths
-
-Policy:
-
-- Fuzz targets must exist for risky code
-- CI runs limited iterations; extended runs are scheduled
-
----
-
-### 7.5 Interface Tests and Snapshots of the Editor
+### 7.4 Interface Tests and Snapshots of the Editor
 
 **Tool:** `egui_kittest`, in `crates/vibe-editor/tests/`
 
@@ -349,7 +314,7 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 ---
 
-### 7.6 Test Naming & Organization
+### 7.5 Test Naming & Organization
 
 **Naming Convention:**
 
@@ -398,9 +363,9 @@ Build fails on:
 Enforced rules:
 
 - Approved license list
-- Banned crates
-- No unapproved git dependencies
-- Controlled duplication
+- Known advisories
+
+Several versions of one crate are reported as a warning, and do not fail the check.
 
 CI:
 
@@ -419,26 +384,7 @@ Optional but recommended:
 
 ---
 
-## 9. API Stability & Compatibility
-
-For public crates:
-
-**Tool:** `cargo-semver-checks`
-
-Policy:
-
-- Breaking changes require explicit version bumps
-- CI validates semver correctness
-
-CI:
-
-```bash
-cargo semver-checks check-release
-```
-
----
-
-## 10. Coverage (Informational)
+## 9. Coverage (Informational)
 
 **Tool:** `cargo llvm-cov`
 
@@ -458,9 +404,9 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 ---
 
-## 11. CI/CD Pipeline Requirements
+## 10. CI/CD Pipeline Requirements
 
-### 11.1 Mandatory on Every Commit / PR
+### 10.1 Mandatory on Every Commit / PR
 
 1. `cargo fmt --check`
 2. `cargo clippy -D warnings`
@@ -469,16 +415,15 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 5. `cargo audit`
 6. `cargo deny check`
 
-### 11.2 Scheduled / Nightly Jobs
+### 10.2 Scheduled / Nightly Jobs
 
-- `cargo +nightly miri test`
-- Fuzzing
-- Dependency freshness checks
-- `cargo udeps`
+- `cargo +nightly miri test`, for `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`
+- `cargo +nightly udeps --all-targets`
+- Coverage with `cargo llvm-cov` (section 9)
 
 ---
 
-## 12. Review & Merge Policy
+## 11. Review & Merge Policy
 
 - All changes require PR review
 - CI **must be green**
@@ -487,7 +432,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 ---
 
-## 13. Definition of Done
+## 12. Definition of Done
 
 A change is considered **done** only if:
 
@@ -499,7 +444,7 @@ A change is considered **done** only if:
 
 ---
 
-## 14. Final Note
+## 13. Final Note
 
 This process is intentionally strict.
 
@@ -511,15 +456,11 @@ It exists to ensure:
 
 If a rule becomes painful, **improve the tooling — don’t bypass the process**.
 
-Perfect 👍
-Below is a **drop-in update** to your existing document.
-You can **paste this as a new section** (recommended after Testing or Architecture), or I can later re-emit the _full merged document_ if you want a clean single file.
-
 ---
 
-## 15. Dead Code Detection & Prevention Policy
+## 14. Dead Code Detection & Prevention Policy
 
-### 15.1 Scope
+### 14.1 Scope
 
 This section defines how the project detects and prevents **unused internal code**, including:
 
@@ -533,50 +474,20 @@ This policy applies primarily to **internal implementation code**, not to public
 
 ---
 
-## 15.2 Compiler-Enforced Rules (Primary Line of Defense)
+## 14.2 Compiler-Enforced Rules (Primary Line of Defense)
 
-### 15.2.1 Internal Crate Policy (Strict)
-
-All **internal / implementation crates** MUST enforce:
-
-```rust
-#![deny(dead_code)]
-#![deny(unused_imports)]
-#![deny(unused_variables)]
-#![deny(unused_mut)]
-```
-
-Rationale:
-
-- Refactoring leftovers fail immediately
-- Dead code cannot accumulate silently
-- Encourages smaller, intentional modules
-
-Any violation **fails the build**.
+The compiler warns about unused code, imports, variables and `mut` by default, and CI runs clippy
+with `-D warnings`, so each of them fails the build. No crate turns these warnings off with a
+crate-wide `#![allow(dead_code)]`; an `#[allow(dead_code)]` on one item needs a comment that
+says why.
 
 ---
 
-### 15.2.2 Public API Crate Policy (Relaxed)
-
-Crates exposing public APIs MAY use:
-
-```rust
-#![warn(dead_code)]
-```
-
-Rationale:
-
-- Public APIs evolve over time
-- Temporary unused items may be intentional
-- Removal is often delayed for compatibility reasons
-
----
-
-## 15.3 Crate Boundary Strategy (Architectural Enforcement)
+## 14.3 Crate Boundary Strategy (Architectural Enforcement)
 
 Dead code detection is strongest **across crate boundaries**.
 
-### 15.3.1 Mandatory Architectural Rule
+### 14.3.1 Mandatory Architectural Rule
 
 > **Subsystems MUST be separated into distinct crates.**
 
@@ -598,7 +509,7 @@ Large “god crates” are explicitly discouraged.
 
 ---
 
-## 15.4 Clippy-Based Dead Code Signals
+## 14.4 Clippy-Based Dead Code Signals
 
 Clippy is a required secondary signal.
 
@@ -623,9 +534,9 @@ Suppressions:
 
 ---
 
-## 15.5 Dependency-Level Dead Code
+## 14.5 Dependency-Level Dead Code
 
-### 15.5.1 Unused Dependencies
+### 14.5.1 Unused Dependencies
 
 **Tool:** `cargo-udeps` (nightly)
 
@@ -644,20 +555,11 @@ This is mandatory after major refactors.
 
 ---
 
-## 15.6 Feature Flag Hygiene
+## 14.6 Feature Flag Hygiene
 
 Feature flags are a common source of dead code.
 
-### 15.6.1 Mandatory Checks
-
-CI MUST validate:
-
-```bash
-cargo build --no-default-features
-cargo test  --no-default-features
-```
-
-Additionally:
+### 14.6.1 Rules
 
 - All features must be documented
 - Feature-only code must be tested
@@ -665,9 +567,9 @@ Additionally:
 
 ---
 
-## 15.7 Coverage-Guided Dead Code Detection
+## 14.7 Coverage-Guided Dead Code Detection
 
-### 15.7.1 Coverage as a Signal (Not a Metric)
+### 14.7.1 Coverage as a Signal (Not a Metric)
 
 **Tool:** `cargo llvm-cov`
 
@@ -690,7 +592,7 @@ Coverage is used to **identify suspicious code**, not to chase percentages.
 
 ---
 
-## 15.8 Unsafe Code & Dead Code
+## 14.8 Unsafe Code & Dead Code
 
 Unsafe code is especially prone to becoming obsolete.
 
@@ -710,7 +612,7 @@ Unused unsafe code MUST be removed aggressively.
 
 ---
 
-## 15.9 Acceptable Exceptions
+## 14.9 Acceptable Exceptions
 
 The following cases MAY legitimately appear unused:
 
@@ -727,7 +629,7 @@ In such cases:
 
 ---
 
-## 15.10 Review Checklist (Dead Code)
+## 14.10 Review Checklist (Dead Code)
 
 Every PR review MUST consider:
 
@@ -741,7 +643,7 @@ Dead code is treated as **technical debt**, not harmless clutter.
 
 ---
 
-## 15.11 Definition of Clean Codebase (Dead Code)
+## 14.11 Definition of Clean Codebase (Dead Code)
 
 A codebase is considered clean when:
 

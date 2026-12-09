@@ -1,8 +1,8 @@
 # Visual Editor - Current Status
 
-The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui is tracked in issue #57.
+The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui was tracked in issue #57, which is closed.
 
-**Status (2026-12-05):** the interface is complete on egui and every feature has automated tests. The viewport still draws with the editor's own small renderer, not the engine renderer.
+**Status (2026-12-09):** the interface is complete on egui and every feature has automated tests. The viewport still draws with the editor's own small renderer, not the engine renderer.
 
 This file is a summary. What the editor does is stated by the requirements `REQ-EDITOR-*` in `docs/requirements/editor/`, and described for users in `docs/editor/`.
 
@@ -22,7 +22,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 | Area | Requirements |
 |---|---|
-| Window, panes that dock, saved layout | REQ-EDITOR-002, 005, 037, 038 |
+| Window, panes that dock, saved layout, layout presets | REQ-EDITOR-002, 005, 037, 038, 066 |
 | Viewport, camera, picking, context menu | 003, 004, 024, 028, 053, 061 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Hierarchy | 006 to 010 |
@@ -35,13 +35,13 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 
-## Measures (2026-12-05)
+## Measures (2026-12-09)
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 59, all `Verified` |
-| Tests named after a requirement (`req_editor_NNN_*`) | 236 |
-| All tests of the crate | 393 |
+| Editor requirements | 61, all `Verified` |
+| Tests named after a requirement (`req_editor_NNN_*`) | 246 |
+| All tests of the crate | 403 |
 | Picture snapshots | 9 |
 
 Every requirement names its tests. Six requirements say which part of a criterion has no automated test (021, 046, 048, 050, 052, 053).
@@ -53,17 +53,16 @@ Every requirement names its tests. Six requirements say which part of a criterio
 | The engine renderer in the viewport: meshes, materials, lights; children drawn under their parents; more than 256 entities | #125 | #86 |
 | Remove `vibe-ui` from the workspace | #77 | #101 |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
-| Layout presets | none | |
 | File operations in the Assets pane | none | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.
 
 ## Known debts
 
-- Eleven files of the crate are longer than the limit of 500 lines; the largest are `src/thumbnails.rs` (1169) and `src/mesh_thumbnails.rs` (925).
-- The length of functions is not checked by a tool: the workspace allows the clippy lint `too_many_lines`.
+- Two files of the crate are longer than the limit of 500 lines: `src/entity_renderer.rs` (519) and `src/grid.rs` (501). Both are in the baseline of `scripts/code_standards.py` and may not grow.
+- The length of functions is checked by `scripts/code_standards.py` in CI, against its baseline, although the workspace allows the clippy lint `too_many_lines` for normal builds.
 - Line coverage of the crate, first measured on 2026-12-05: 91.6 % of 9225 lines. It is reported nightly and has no gate.
 
 ---
 
-*Last updated: 2026-12-05.*
+*Last updated: 2026-12-09.*

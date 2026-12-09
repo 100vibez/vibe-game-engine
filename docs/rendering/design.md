@@ -327,7 +327,7 @@ Text is a part of the engine, for the debug overlay, for games, and later for in
 
 ## Platforms and quality
 
-The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. The **web** is on the [engine roadmap](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/roadmap/engine.md). It is not urgent, but no decision may close the door to it.
+The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. The **web** is planned, as the last step of the [order of the work](#order-of-the-work); it has no issue yet. It is not urgent, but no decision may close the door to it.
 
 What a machine offers is sorted into three levels:
 

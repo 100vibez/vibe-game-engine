@@ -145,7 +145,8 @@ Otherwise the design is described in the pull request and this phase is skipped.
 
 **Activities**
 
-- Branch from `develop`: `feature/…`, `fix/…`, `docs/…`, `chore/…`.
+- Branch from `develop` as `type/<issue>-short-name`, where `type` is one of the commit types
+  (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`); see `GIT_WORKFLOW.md`.
 - Write the tests named in the requirement's *Verification* section. Each test that verifies an
   acceptance criterion names the requirement identifier.
 - Update user documentation that the change makes wrong.
@@ -222,7 +223,8 @@ visible on the pull request page.
 **Activities**
 
 - CI runs on the merge commit on `develop`.
-- The nightly workflow runs Miri on the pure-logic crates and `cargo udeps`.
+- The nightly workflow runs Miri on the pure-logic crates, `cargo udeps`, and the tests under
+  `cargo llvm-cov` for a report of coverage.
 - A nightly failure is an intake item of the highest priority: it is fixed or the change that
   caused it is reverted before other work is merged.
 
@@ -287,7 +289,7 @@ requirement work and for maintenance.
 
 ## 5. What is enforced today
 
-As of 2026-12-03:
+As of 2026-12-09:
 
 | Mechanism | State |
 |---|---|
@@ -297,7 +299,7 @@ As of 2026-12-03:
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |
-| Interface tests of the editor | Run in the job `Tests`: interaction tests and picture snapshots on the software Vulkan driver, and the window test on a virtual display. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.5. |
+| Interface tests of the editor | Run in the job `Tests`: interaction tests and picture snapshots on the software Vulkan driver, and the window test on a virtual display. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.4. |
 | Pull request template | In place, with the G4 and G5 checklists. |
 | AI review | **Not set up.** |
 | Nightly workflow | Runs. Results are not connected to any gate. |
@@ -333,24 +335,25 @@ In order of value for effort. Each item is small enough for one pull request.
 | 8 | 2D physics job | G5 | Implements REQ-PHYS-007. |
 | 9 | Requirement status checks | G6 | Script mode that fails when a requirement is `Verified` but no test names its identifier. |
 | 10 | Issue sync | G1 | Create or update one issue per requirement from the requirement files. |
-| 11 | Code standards ratchet | G5 | Enforce the `CONTRIBUTING.md` limits against a baseline; see section 8. |
+| 11 | Code standards ratchet | G5 | **Done** (#196). Enforces the `CONTRIBUTING.md` limits against a baseline; see section 8. |
 
 Not proposed for automation: judging whether acceptance criteria are the right ones, whether a
 test proves its criterion, and whether a design is sound. Those stay with the reviewer.
 
 ## 8. Enforcing the code standards
 
-`CONTRIBUTING.md` sets limits that nothing checks. Each can be checked by a machine:
+`CONTRIBUTING.md` set limits that nothing checked. Each can be checked by a machine. The table
+was the proposal; what is built is said in its rows and below it.
 
 | Rule | Mechanism |
 |---|---|
-| Functions under 50 lines, nesting of 4 or less | Clippy `too_many_lines` and `excessive_nesting`, thresholds in `clippy.toml` |
-| Files under 500 lines | A script in CI; clippy has no such lint |
-| No bare `.unwrap()` in library code | Clippy `unwrap_used`, allowed in tests |
-| No `unsafe` | `unsafe_code = "forbid"` for the workspace, with an explicit exception for the renderer's one block |
-| No dead code | Remove the crate-wide `allow(dead_code)`; the compiler then reports it |
+| Functions under 50 lines, nesting of 4 or less | Clippy `too_many_lines` and `excessive_nesting`, thresholds in `clippy.toml`. **Done**: run by `scripts/code_standards.py` (below) |
+| Files under 500 lines | A script in CI; clippy has no such lint. **Done**: `scripts/code_standards.py` |
+| No bare `.unwrap()` in library code | Clippy `unwrap_used`, allowed in tests. **Done**: `scripts/code_standards.py` |
+| No `unsafe` | `unsafe_code = "forbid"` for the workspace, with explicit exceptions for the renderer's one block and for the border to the ECS library in `vibe-core/src/ecs` (ADR-0012). Not built |
+| No dead code | Remove the crate-wide `allow(dead_code)`; the compiler then reports it. **Done** (#260, step 1 of ADR-0010) |
 | No unused dependencies | `cargo udeps` runs nightly; a faster check can run on pull requests |
-| Commit format, no AI attribution | A script in CI |
+| Commit format, no AI attribution | A script in CI. **Done**: the job "PR metadata" |
 | Coverage | `cargo-llvm-cov` in CI |
 | Fuzzing | A nightly job, once fuzz targets exist for the pack reader and the scene parser |
 | Property tests | Not automatable; checked in review |

@@ -48,7 +48,7 @@ Option 1.
 - `GltfMaterial` in `vibe-assets` is a public type and gets more fields. The editor's thumbnails use the loader too and have to keep working.
 - The `Material` component and the scene format do not change.
 - A model can need several draw calls. Parts that share a material can be merged, so that a model costs one draw call per material and not one per part.
-- The editor adds a placeholder `Material` to every model dropped into a scene. It has to stop doing that, or the placeholder hides the materials of the file. This belongs to issue #46.
+- The editor adds a placeholder `Material` to every model dropped into a scene. It has to stop doing that, or the placeholder hides the materials of the file. This belongs to issue #46. Done: since #172 a dropped model gets no `Material` (`crates/vibe-editor/src/commands/asset.rs`).
 - An entity with a model and no `Material`, which was invisible, becomes visible.
 - The materials of the file are the lowest layer. Shared materials and a change to a single part can be added above it later, as the [Renderer Design](../rendering/design.md#materials) describes, without changing this rule.
 - Option 2 stays possible later, for example as an explicit command that takes a model apart.
