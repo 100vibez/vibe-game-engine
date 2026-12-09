@@ -37,6 +37,7 @@ docs/requirements/
 ├── README.md         this page
 ├── TEMPLATE.md       copy this to start a new requirement
 ├── catalog.md        the index; generated, not committed
+├── assets/           REQ-ASSET-NNN.md
 ├── core/             REQ-CORE-NNN.md
 ├── editor/           REQ-EDITOR-NNN.md
 ├── input/            REQ-INPUT-NNN.md
@@ -53,6 +54,7 @@ renumbered, even when the requirement is rejected or superseded.
 
 | Area | Folder | Covers |
 |---|---|---|
+| `ASSET` | `assets/` | Names of assets, handles, loading, state, removal |
 | `CORE` | `core/` | App loop, schedules, time, transforms, hierarchy |
 | `EDITOR` | `editor/` | The editor application: its state, operations and interface |
 | `INPUT` | `input/` | Keyboard, mouse, touch, gamepad |
@@ -61,7 +63,7 @@ renumbered, even when the requirement is rejected or superseded.
 | `SCENE` | `scene/` | Scene documents, loading, spawning, saving |
 | `TEXT` | `text/` | Fonts, layout and drawing of text |
 
-New areas (assets, UI) are added to this table when their first requirement is written.
+New areas (UI, audio) are added to this table when their first requirement is written.
 
 ## Fields
 

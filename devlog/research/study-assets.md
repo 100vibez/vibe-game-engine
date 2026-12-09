@@ -5,7 +5,7 @@
 | Date | 2026-12-09 |
 | Issue | #324 |
 | Rule | [ADR-0012](../../docs/decisions/ADR-0012-ecs-border.md), step 6 of its order |
-| Result | A proposal. No decision record and no requirement is written yet: they follow when the maintainer accepts a direction |
+| Result | A proposal, accepted with the answers of section 6. The decision record is [ADR-0013](../../docs/decisions/ADR-0013-assets.md), and the requirements are REQ-ASSET-001 to 011 |
 
 ## Question
 
