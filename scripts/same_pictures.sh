@@ -7,7 +7,7 @@
 #
 # The commit is checked out into target/same/source and built there with its own version of
 # the tool, so both sides have to contain `vibe-benchmark pictures`. Set VIBE_SPONZA to have
-# Intel Sponza in the set.
+# Intel Sponza in the set (`python3 scripts/fetch_sponza.py` fetches it and prints the value).
 set -euo pipefail
 
 base="${1:-origin/develop}"

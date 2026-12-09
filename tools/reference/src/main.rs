@@ -35,7 +35,9 @@ fn main() -> ExitCode {
 fn run(names: &[String]) -> Result<(), String> {
     let sponza = std::env::var(SPONZA).ok();
     if sponza.is_none() {
-        eprintln!("Sponza is left out. Set {SPONZA} to the path of its .gltf file.");
+        eprintln!(
+            "Sponza is left out. Run `python3 scripts/fetch_sponza.py` and set {SPONZA} as it prints."
+        );
     }
     if let [command, encoders @ ..] = names {
         if command == "textures" {
