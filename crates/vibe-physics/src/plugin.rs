@@ -7,10 +7,8 @@ use vibe_core::{App, Phase};
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped, ContactForceEvent};
 use crate::step::physics_step;
-use crate::systems::{
-    apply_forces, sync_new_bodies, sync_new_colliders, sync_removed_bodies, sync_transforms_to_ecs,
-    sync_velocities_from_rapier,
-};
+use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
+use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
 use crate::world::PhysicsWorld;
 
 /// Physics plugin that integrates Rapier physics into the Vibe engine.

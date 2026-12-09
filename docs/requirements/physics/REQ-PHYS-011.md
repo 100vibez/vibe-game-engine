@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-011 |
 | Area | Physics |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/systems.rs` (`sync_new_colliders`, `sync_removed_bodies`) |
 | Crates | `vibe-physics` |
 
@@ -36,12 +36,14 @@ REQ-PHYS-005 covers a body and a collider added in the same frame, and a collide
 
 ## Verification
 
-Tests to be written in `crates/vibe-physics/tests/lifecycle.rs`, named `req_phys_011_*`. Each adds and removes components on a `bevy_ecs` world, runs the physics systems once per change and asserts the handles, the parent of the collider and the sizes of the rapier sets. Criterion 8 uses a `vibe_core::App` with `PhysicsPlugin`.
+Tests named `req_phys_011_*` in `crates/vibe-physics/tests/lifecycle.rs`. Each adds and removes components in a `vibe_core::App` with a physics plugin, runs one fixed step per change and asserts the handles, the parent of the collider and the sizes of the rapier sets. The test of criteria 6 and 8 uses an app with only `PhysicsPlugin`.
 
 ## Notes
 
 Design choice in criterion 2: the collider stays and becomes a collider without a body, at the pose of the entity (REQ-PHYS-005). A collider without a body is already a valid state: it is what an entity with a `Collider` and no `RigidBodyType` gets. The alternative is to remove the collider together with the body and to create it again when a body returns; then an entity with only a `Collider` would behave differently depending on its history.
 
 Criterion 8 depends on REQ-PHYS-001. Criterion 3 depends on REQ-PHYS-005 when the entity is not at the origin.
+
+**As built (issue #306).** A component that is removed and added again in the same frame gives a new body or collider: the state of the old one, its velocity for example, is not kept.
 
 The `physics-demo` example needs no requirement of its own: once REQ-PHYS-001 is implemented it should rely on the plugin and drop its own list of systems.

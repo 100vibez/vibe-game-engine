@@ -3,285 +3,17 @@
 // Bevy ECS system functions take ownership of their parameters by design
 #![allow(clippy::needless_pass_by_value)]
 
-use vibe_core::ecs::{Added, Entity, Query, RemovedComponents, Res, ResMut};
+use vibe_core::ecs::{Entity, Query, RemovedComponents, Res, ResMut};
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
-#[cfg(feature = "3d")]
-use glam::Vec3;
+use glam::{Mat4, Quat, Vec3};
 
-use vibe_core::components::Transform;
+use vibe_core::components::{Parent, Transform};
 
-use crate::components::{Collider, ExternalForce, ExternalImpulse, RigidBodyType, Velocity};
+use crate::components::{ExternalForce, ExternalImpulse, RigidBodyType, Velocity};
+use crate::place::{world_matrix, Place};
 use crate::world::PhysicsWorld;
-
-#[cfg(feature = "3d")]
-use crate::convert::convert3d::na_to_quat;
-
-/// System to spawn rigid bodies in Rapier for new entities.
-pub fn sync_new_bodies(
-    mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &RigidBodyType, &Transform), Added<RigidBodyType>>,
-) {
-    for (entity, rigid_body_type, transform) in query.iter() {
-        // Skip if already registered
-        if world.entity_to_body.contains_key(&entity) {
-            continue;
-        }
-
-        #[cfg(all(feature = "2d", not(feature = "3d")))]
-        {
-            use rapier2d::prelude::*;
-
-            let body_type = match rigid_body_type {
-                crate::components::RigidBodyType::Dynamic => {
-                    rapier2d::dynamics::RigidBodyType::Dynamic
-                }
-                crate::components::RigidBodyType::Static => {
-                    rapier2d::dynamics::RigidBodyType::Fixed
-                }
-                crate::components::RigidBodyType::KinematicPositionBased => {
-                    rapier2d::dynamics::RigidBodyType::KinematicPositionBased
-                }
-                crate::components::RigidBodyType::KinematicVelocityBased => {
-                    rapier2d::dynamics::RigidBodyType::KinematicVelocityBased
-                }
-            };
-
-            let rb = RigidBodyBuilder::new(body_type)
-                .translation(vector![transform.position.x, transform.position.y])
-                .rotation(transform.rotation.to_euler(glam::EulerRot::ZYX).0)
-                .build();
-
-            let handle = world.bodies.insert(rb);
-            world.entity_to_body.insert(entity, handle);
-            world.body_to_entity.insert(handle, entity);
-        }
-
-        #[cfg(feature = "3d")]
-        {
-            use rapier3d::prelude::*;
-
-            let body_type = match rigid_body_type {
-                crate::components::RigidBodyType::Dynamic => {
-                    rapier3d::dynamics::RigidBodyType::Dynamic
-                }
-                crate::components::RigidBodyType::Static => {
-                    rapier3d::dynamics::RigidBodyType::Fixed
-                }
-                crate::components::RigidBodyType::KinematicPositionBased => {
-                    rapier3d::dynamics::RigidBodyType::KinematicPositionBased
-                }
-                crate::components::RigidBodyType::KinematicVelocityBased => {
-                    rapier3d::dynamics::RigidBodyType::KinematicVelocityBased
-                }
-            };
-
-            // Convert quaternion to axis-angle representation
-            let (axis, angle) = transform.rotation.to_axis_angle();
-            let axis_angle = vector![axis.x * angle, axis.y * angle, axis.z * angle];
-
-            let rb = RigidBodyBuilder::new(body_type)
-                .translation(vector![
-                    transform.position.x,
-                    transform.position.y,
-                    transform.position.z
-                ])
-                .rotation(axis_angle)
-                .build();
-
-            let handle = world.bodies.insert(rb);
-            world.entity_to_body.insert(entity, handle);
-            world.body_to_entity.insert(handle, entity);
-        }
-
-        log::debug!("Created rigid body for entity {entity:?}");
-    }
-}
-
-/// System to spawn colliders in Rapier for new entities.
-pub fn sync_new_colliders(
-    mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &Collider), Added<Collider>>,
-) {
-    for (entity, collider) in query.iter() {
-        // Skip if already registered
-        if world.entity_to_collider.contains_key(&entity) {
-            continue;
-        }
-
-        // Get the body handle if it exists
-        let body_handle = world.entity_to_body.get(&entity).copied();
-
-        #[cfg(all(feature = "2d", not(feature = "3d")))]
-        {
-            use crate::components::ColliderShape;
-            use rapier2d::prelude::*;
-
-            let shape: SharedShape = match &collider.shape {
-                ColliderShape::Box { half_extents } => {
-                    SharedShape::cuboid(half_extents.x, half_extents.y)
-                }
-                ColliderShape::Circle { radius } => SharedShape::ball(*radius),
-                ColliderShape::Capsule {
-                    half_height,
-                    radius,
-                } => SharedShape::capsule_y(*half_height, *radius),
-                ColliderShape::ConvexPolygon { points } => {
-                    let pts: Vec<_> = points.iter().map(|p| point![p.x, p.y]).collect();
-                    SharedShape::convex_hull(&pts).unwrap_or_else(|| SharedShape::ball(0.5))
-                }
-                ColliderShape::Segment { a, b } => {
-                    SharedShape::segment(point![a.x, a.y], point![b.x, b.y])
-                }
-                ColliderShape::Triangle { a, b, c } => {
-                    SharedShape::triangle(point![a.x, a.y], point![b.x, b.y], point![c.x, c.y])
-                }
-            };
-
-            let col = ColliderBuilder::new(shape)
-                .friction(collider.friction)
-                .restitution(collider.restitution)
-                .density(collider.density)
-                .sensor(collider.sensor)
-                .active_events(ActiveEvents::COLLISION_EVENTS)
-                .build();
-
-            // Use destructuring to get separate mutable borrows
-            let PhysicsWorld {
-                colliders: collider_set,
-                bodies: body_set,
-                entity_to_collider,
-                collider_to_entity,
-                ..
-            } = &mut *world;
-
-            let handle = if let Some(body_handle) = body_handle {
-                collider_set.insert_with_parent(col, body_handle, body_set)
-            } else {
-                collider_set.insert(col)
-            };
-
-            entity_to_collider.insert(entity, handle);
-            collider_to_entity.insert(handle, entity);
-        }
-
-        #[cfg(feature = "3d")]
-        {
-            use crate::components::ColliderShape;
-            use rapier3d::prelude::*;
-
-            let shape: SharedShape = match &collider.shape {
-                ColliderShape::Box { half_extents } => {
-                    SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z)
-                }
-                ColliderShape::Sphere { radius } => SharedShape::ball(*radius),
-                ColliderShape::Capsule {
-                    half_height,
-                    radius,
-                } => SharedShape::capsule_y(*half_height, *radius),
-                ColliderShape::Cylinder {
-                    half_height,
-                    radius,
-                } => SharedShape::cylinder(*half_height, *radius),
-                ColliderShape::Cone {
-                    half_height,
-                    radius,
-                } => SharedShape::cone(*half_height, *radius),
-                ColliderShape::ConvexHull { points } => {
-                    let pts: Vec<_> = points.iter().map(|p| point![p.x, p.y, p.z]).collect();
-                    SharedShape::convex_hull(&pts).unwrap_or_else(|| SharedShape::ball(0.5))
-                }
-                ColliderShape::TriMesh { vertices, indices } => {
-                    let verts: Vec<_> = vertices.iter().map(|v| point![v.x, v.y, v.z]).collect();
-                    SharedShape::trimesh(verts, indices.clone())
-                        .unwrap_or_else(|_| SharedShape::ball(0.5))
-                }
-            };
-
-            let col = ColliderBuilder::new(shape)
-                .friction(collider.friction)
-                .restitution(collider.restitution)
-                .density(collider.density)
-                .sensor(collider.sensor)
-                .active_events(ActiveEvents::COLLISION_EVENTS)
-                .build();
-
-            // Use destructuring to get separate mutable borrows
-            let PhysicsWorld {
-                colliders: collider_set,
-                bodies: body_set,
-                entity_to_collider,
-                collider_to_entity,
-                ..
-            } = &mut *world;
-
-            let handle = if let Some(body_handle) = body_handle {
-                collider_set.insert_with_parent(col, body_handle, body_set)
-            } else {
-                collider_set.insert(col)
-            };
-
-            entity_to_collider.insert(entity, handle);
-            collider_to_entity.insert(handle, entity);
-        }
-
-        log::debug!("Created collider for entity {entity:?}");
-    }
-}
-
-/// System to remove physics objects when entities are despawned.
-pub fn sync_removed_bodies(
-    mut world: ResMut<PhysicsWorld>,
-    mut removed_bodies: RemovedComponents<RigidBodyType>,
-    mut removed_colliders: RemovedComponents<Collider>,
-) {
-    // Collect entities to remove first
-    let bodies_to_remove: Vec<Entity> = removed_bodies.read().collect();
-    let colliders_to_remove: Vec<Entity> = removed_colliders.read().collect();
-
-    // Remove bodies
-    for entity in bodies_to_remove {
-        if let Some(handle) = world.entity_to_body.remove(&entity) {
-            // Get mutable references to all needed components
-            let PhysicsWorld {
-                bodies,
-                island_manager,
-                colliders,
-                impulse_joints,
-                multibody_joints,
-                ..
-            } = &mut *world;
-
-            bodies.remove(
-                handle,
-                island_manager,
-                colliders,
-                impulse_joints,
-                multibody_joints,
-                true,
-            );
-            world.body_to_entity.remove(&handle);
-            log::debug!("Removed rigid body for entity {entity:?}");
-        }
-    }
-
-    // Remove orphan colliders
-    for entity in colliders_to_remove {
-        if let Some(handle) = world.entity_to_collider.remove(&entity) {
-            let PhysicsWorld {
-                colliders,
-                island_manager,
-                bodies,
-                ..
-            } = &mut *world;
-
-            colliders.remove(handle, island_manager, bodies, true);
-            world.collider_to_entity.remove(&handle);
-            log::debug!("Removed collider for entity {entity:?}");
-        }
-    }
-}
 
 /// System to apply external forces and impulses.
 pub fn apply_forces(
@@ -413,39 +145,99 @@ pub fn apply_forces(
     }
 }
 
-/// System to sync transforms from Rapier back to ECS.
-pub fn sync_transforms_to_ecs(
-    world: Res<PhysicsWorld>,
-    mut query: Query<(Entity, &mut Transform, &RigidBodyType)>,
-) {
-    for (entity, mut transform, rigid_body_type) in &mut query {
-        // Only sync dynamic and kinematic bodies
-        if *rigid_body_type == RigidBodyType::Static {
+/// Writes the pose of each dynamic and kinematic body into the `Transform` of its entity.
+///
+/// The pose of a body is in the world. For an entity with a parent it is turned into the
+/// pose under that parent, so that the world transform of the entity is where the body is
+/// (REQ-PHYS-006). The scale of the entity is kept.
+pub fn sync_transforms_to_ecs(world: Res<PhysicsWorld>, mut query: Query<Moved>) {
+    for &entity in world.entity_to_body.keys() {
+        let Some((position, rotation)) = local_pose(entity, &world, &query) else {
             continue;
-        }
-
-        if let Some(handle) = world.entity_to_body.get(&entity).copied() {
-            if let Some(body) = world.bodies.get(handle) {
-                let pos = body.translation();
-                let rot = body.rotation();
-
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                {
-                    transform.position.x = pos.x;
-                    transform.position.y = pos.y;
-                    transform.rotation = glam::Quat::from_rotation_z(rot.angle());
-                }
-
-                #[cfg(feature = "3d")]
-                {
-                    transform.position.x = pos.x;
-                    transform.position.y = pos.y;
-                    transform.position.z = pos.z;
-                    transform.rotation = na_to_quat(rot);
-                }
-            }
+        };
+        if let Some((Some(mut transform), ..)) = query.get_mut(entity) {
+            write_pose(&mut transform, position, rotation);
         }
     }
+}
+
+/// What the write-back reads of an entity, and the `Transform` it writes.
+type Moved = (
+    Option<&'static mut Transform>,
+    Option<&'static Parent>,
+    Option<&'static RigidBodyType>,
+);
+
+/// The pose that the `Transform` of an entity gets from its body. `None` for an entity
+/// that the simulation does not move.
+fn local_pose(entity: Entity, world: &PhysicsWorld, query: &Query<Moved>) -> Option<(Vec3, Quat)> {
+    let (transform, parent, kind) = query.get(entity)?;
+    transform?;
+    let (position, rotation) = simulated_pose(entity, kind, world)?;
+    let Some(parent) = parent else {
+        return Some((position, rotation));
+    };
+    let above = world_matrix(parent.0, |entity| {
+        let (transform, parent, kind) = query.get(entity)?;
+        let local = transform.map(Transform::to_matrix);
+        // An entity that the simulation moves is where its body is, whether its own
+        // `Transform` was written in this step or not.
+        if let Some((position, rotation)) = simulated_pose(entity, kind, world) {
+            let scale = Place::of(plain_matrix(entity, query)).scale;
+            let at_body = Mat4::from_scale_rotation_translation(scale, rotation, position);
+            return Some((Some(at_body), None));
+        }
+        Some((local, parent.map(|parent| parent.0)))
+    });
+    let under = above.inverse() * Mat4::from_rotation_translation(rotation, position);
+    let (_, rotation, position) = under.to_scale_rotation_translation();
+    Some((position, rotation))
+}
+
+/// The world matrix of an entity from the `Transform`s alone.
+fn plain_matrix(entity: Entity, query: &Query<Moved>) -> Mat4 {
+    world_matrix(entity, |entity| {
+        let (transform, parent, _) = query.get(entity)?;
+        Some((
+            transform.map(Transform::to_matrix),
+            parent.map(|parent| parent.0),
+        ))
+    })
+}
+
+/// The pose in the world of the body of an entity, when the simulation moves it.
+fn simulated_pose(
+    entity: Entity,
+    kind: Option<&RigidBodyType>,
+    world: &PhysicsWorld,
+) -> Option<(Vec3, Quat)> {
+    if matches!(kind, None | Some(RigidBodyType::Static)) {
+        return None;
+    }
+    let handle = world.entity_to_body.get(&entity).copied()?;
+    let body = world.bodies.get(handle)?;
+    #[cfg(feature = "3d")]
+    let pose = crate::convert::convert3d::from_isometry(body.position());
+    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    let pose = {
+        let (position, angle) = crate::convert::convert2d::from_isometry(body.position());
+        (position.extend(0.0), Quat::from_rotation_z(angle))
+    };
+    Some(pose)
+}
+
+#[cfg(feature = "3d")]
+fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
+    transform.position = position;
+    transform.rotation = rotation;
+}
+
+/// The simulation has two dimensions, so the depth of the entity is kept.
+#[cfg(all(feature = "2d", not(feature = "3d")))]
+fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
+    transform.position.x = position.x;
+    transform.position.y = position.y;
+    transform.rotation = rotation;
 }
 
 /// System to sync velocity components from Rapier.

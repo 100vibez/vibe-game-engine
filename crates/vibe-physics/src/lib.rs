@@ -45,8 +45,11 @@ mod components;
 mod config;
 mod convert;
 mod events;
+mod place;
 mod plugin;
+mod shape;
 mod step;
+mod sync;
 mod systems;
 mod world;
 
@@ -58,10 +61,8 @@ pub mod prelude {
     pub use crate::events::*;
     pub use crate::plugin::{PhysicsPlugin, PhysicsPluginWithConfig};
     pub use crate::step::physics_step;
-    pub use crate::systems::{
-        apply_forces, sync_new_bodies, sync_new_colliders, sync_removed_bodies,
-        sync_transforms_to_ecs, sync_velocities_from_rapier,
-    };
+    pub use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
+    pub use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
     pub use crate::world::{PhysicsWorld, RayHit};
 }
 
@@ -71,5 +72,6 @@ pub use convert::*;
 pub use events::*;
 pub use plugin::*;
 pub use step::physics_step;
+pub use sync::*;
 pub use systems::*;
 pub use world::*;

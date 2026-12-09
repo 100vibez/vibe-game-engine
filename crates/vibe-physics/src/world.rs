@@ -70,6 +70,65 @@ impl PhysicsWorld {
         }
     }
 
+    /// Adds a body for an entity. The collider that the entity has already is attached to
+    /// it, at the pose of the body.
+    pub(crate) fn add_body(&mut self, entity: Entity, body: RigidBody) {
+        let handle = self.bodies.insert(body);
+        self.entity_to_body.insert(entity, handle);
+        self.body_to_entity.insert(handle, entity);
+        if let Some(collider) = self.entity_to_collider.get(&entity).copied() {
+            self.colliders
+                .set_parent(collider, Some(handle), &mut self.bodies);
+        }
+    }
+
+    /// Adds a collider for an entity, attached to the body of the entity when it has one.
+    /// Without a body the collider stays at the pose it was built with.
+    pub(crate) fn add_collider(&mut self, entity: Entity, collider: Collider) {
+        let handle = match self.entity_to_body.get(&entity).copied() {
+            Some(body) => {
+                // The library reads the pose of a collider that gets a parent as its pose
+                // under the parent. The collider of an entity is where its body is.
+                let mut collider = collider;
+                collider.set_position(Isometry::identity());
+                self.colliders
+                    .insert_with_parent(collider, body, &mut self.bodies)
+            }
+            None => self.colliders.insert(collider),
+        };
+        self.entity_to_collider.insert(entity, handle);
+        self.collider_to_entity.insert(handle, entity);
+    }
+
+    /// Removes the body of an entity. Its collider stays, without a body, where it was.
+    /// `false` when the entity had no body.
+    pub(crate) fn remove_body(&mut self, entity: Entity) -> bool {
+        let Some(handle) = self.entity_to_body.remove(&entity) else {
+            return false;
+        };
+        self.body_to_entity.remove(&handle);
+        self.bodies.remove(
+            handle,
+            &mut self.island_manager,
+            &mut self.colliders,
+            &mut self.impulse_joints,
+            &mut self.multibody_joints,
+            false,
+        );
+        true
+    }
+
+    /// Removes the collider of an entity. `false` when the entity had none.
+    pub(crate) fn remove_collider(&mut self, entity: Entity) -> bool {
+        let Some(handle) = self.entity_to_collider.remove(&entity) else {
+            return false;
+        };
+        self.collider_to_entity.remove(&handle);
+        self.colliders
+            .remove(handle, &mut self.island_manager, &mut self.bodies, true);
+        true
+    }
+
     /// Returns the rigid body handle for an entity, if it exists.
     #[must_use]
     pub fn body_handle(&self, entity: Entity) -> Option<RigidBodyHandle> {
