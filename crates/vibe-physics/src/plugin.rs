@@ -4,6 +4,7 @@ use vibe_core::ecs::SystemOrder;
 use vibe_core::plugin::Plugin;
 use vibe_core::{App, Phase};
 
+use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped, ContactForceEvent};
 use crate::step::physics_step;
@@ -87,6 +88,8 @@ fn add_physics(app: &mut App) {
             sync_removed_bodies,
             sync_new_bodies,
             sync_new_colliders,
+            sync_changed_transforms,
+            sync_changed_velocities,
             apply_forces,
             physics_step,
             sync_transforms_to_ecs,

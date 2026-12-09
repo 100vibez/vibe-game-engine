@@ -45,12 +45,14 @@ The plugin runs these systems in this order, in every fixed step:
 | System | What it does |
 |---|---|
 | `sync_removed_bodies` | Removes the Rapier body when `RigidBodyType` is removed, and the collider when `Collider` is removed. A despawned entity loses both. A collider whose body is removed stays where it is, without a body |
-| `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the place of the entity in the world. A collider that the entity has already is attached to the body |
+| `sync_new_bodies` | Creates a Rapier body for each entity that gained `RigidBodyType`, at the place of the entity in the world and with its `Velocity`. A collider that the entity has already is attached to the body. A changed `RigidBodyType` changes the kind of the body |
 | `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, and updates the collider of an entity whose `Collider` changed. See [Collider](#collider) |
+| `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
+| `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
 | `physics_step` | Advances the Rapier world by one step |
-| `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`. For an entity with a parent it writes the pose under that parent. Scale is kept |
-| `sync_velocities_from_rapier` | Copies body velocity into `Velocity` |
+| `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
+| `sync_velocities_from_rapier` | Writes the velocity of the body into `Velocity`, when it differs from what it has |
 
 ## Components
 
@@ -62,12 +64,31 @@ The plugin runs these systems in this order, in every fixed step:
 |---|---|
 | `RigidBodyType` | Creates a body. `Dynamic` (default), `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
 | `Collider` | Creates a collider. See below |
-| `Velocity` | Read only. `linear` and `angular` are overwritten with the body's velocity after each step. Values set by the game are ignored |
+| `Velocity` | The velocity of the body. The simulation writes it after each step. A value that the game sets is the velocity of the body in the next step. A body is created with the `Velocity` of its entity |
 | `ExternalImpulse` | `impulse` and `torque_impulse` are applied once, then reset to zero |
 | `ExternalForce` | `force` and `torque` are applied, but they accumulate. See [Not working yet](#not-working-yet) |
 | `GravityScale`, `Damping`, `CollisionGroups`, `Ccd`, `LockedAxes`, `Sensor` | None. No system reads them |
 
-A kinematic body is created with the right Rapier type, but nothing moves it: its `Transform` and `Velocity` are not copied to Rapier after creation.
+### Changes by the game
+
+The simulation writes `Transform` and `Velocity` after each step, and the game can write them too. Physics keeps the values it saw or wrote last. A component with other values was changed by the game, and the change reaches Rapier before the next step ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
+
+| The game changes | What happens |
+|---|---|
+| Position or rotation of `Transform`, body `KinematicPositionBased` | The body moves there during the next step and pushes dynamic bodies in its way |
+| Position or rotation of `Transform`, any other body | The body is put at the new pose. A dynamic body keeps its velocity |
+| Position or rotation of `Transform`, collider without a body | The collider is put at the new pose |
+| Scale of `Transform` | The collider gets the new size |
+| `Velocity` | The body gets the velocity. This drives a `KinematicVelocityBased` body |
+| `RigidBodyType` | The body that exists changes its kind |
+
+The pose is the place of the entity in the world, so a `Transform` under a parent is read under that parent.
+
+What the game did not change is not written to Rapier, and the simulation does not write a `Transform` or a `Velocity` that has the value already. So a body at rest can sleep, and its components do not count as changed.
+
+A `Velocity` of zero that is added to an entity whose body exists already changes nothing: it is there to be read. Set it again, or to another value, to stop the body.
+
+Not followed: a change of the `Transform` of a parent does not move the body or the collider of a child. Change the `Transform` of the entity itself.
 
 ### Collider
 
@@ -89,13 +110,13 @@ A kinematic body is created with the right Rapier type, but nothing moves it: it
 | `ConvexHull { points }` | `Collider::new(shape)` |
 | `TriMesh { vertices, indices }` | `Collider::new(shape)` |
 
-**Scale.** The shape is multiplied by the scale of the entity in the world, as it is when the collider is created or the `Collider` component changes: a `Collider::cuboid(0.5, 0.5, 0.5)` on an entity with scale `(2, 1, 1)` has half-extents `(1, 0.5, 0.5)`. A sphere, capsule, cylinder or cone whose scale is not the same on every axis becomes a convex shape with flat faces. A later change of the scale alone is not followed ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
+**Scale.** The shape is multiplied by the scale of the entity in the world, as it is when the collider is created or the `Collider` component changes: a `Collider::cuboid(0.5, 0.5, 0.5)` on an entity with scale `(2, 1, 1)` has half-extents `(1, 0.5, 0.5)`. A sphere, capsule, cylinder or cone whose scale is not the same on every axis becomes a convex shape with flat faces. A later change of the scale of the entity resizes the collider.
 
 **A shape that cannot be built.** A convex hull without three points that span it, or a triangle mesh with no triangle or with an index that names no vertex, gives no collider. A warning in the log names the entity and the shape, once for each change of the component. The body of the entity is created as usual ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
 
 **Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
 
-**Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is when the collider is created. It does not follow the entity afterwards ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
+**Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
 
 ### Impulses
 
@@ -195,7 +216,7 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`. 
 
 - **The drawn pose is not interpolated** between two steps of the simulation ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - **`ContactForceEvent` is never sent.**
-- **`Transform`, `Velocity` and `RigidBodyType` are read only at creation.** An initial `Velocity` is ignored. Changing one of them afterwards does not reach Rapier, and a changed `Transform` on a dynamic or kinematic body is overwritten after the next step. A collider without a body does not follow its entity ([REQ-PHYS-004](../requirements/physics/REQ-PHYS-004.md)).
+- **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 - **Physics in scene files is dropped.** The scene builder methods `rigid_body`, `with_physics`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder` write `RigidBody` and `Collider` entries into the scene document. The scene spawner does not know these names and skips them, so the spawned entities have no physics components ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
 - **`GravityScale`, `Damping`, `LockedAxes` and `Ccd` have no effect.** No system reads them ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).

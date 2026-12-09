@@ -41,6 +41,7 @@ pub mod advanced {
     pub use rapier3d;
 }
 
+mod changes;
 mod components;
 mod config;
 mod convert;
@@ -56,6 +57,7 @@ mod world;
 pub mod prelude {
     //! Convenient re-exports for common usage.
 
+    pub use crate::changes::{sync_changed_transforms, sync_changed_velocities};
     pub use crate::components::*;
     pub use crate::config::PhysicsConfig;
     pub use crate::events::*;
@@ -66,6 +68,7 @@ pub mod prelude {
     pub use crate::world::{PhysicsWorld, RayHit};
 }
 
+pub use changes::{sync_changed_transforms, sync_changed_velocities};
 pub use components::*;
 pub use config::*;
 pub use convert::*;

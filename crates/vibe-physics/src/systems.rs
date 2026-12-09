@@ -3,7 +3,7 @@
 // Bevy ECS system functions take ownership of their parameters by design
 #![allow(clippy::needless_pass_by_value)]
 
-use vibe_core::ecs::{Entity, Query, RemovedComponents, Res, ResMut};
+use vibe_core::ecs::{Entity, Query, RemovedComponents, ResMut};
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
@@ -11,6 +11,7 @@ use glam::{Mat4, Quat, Vec3};
 
 use vibe_core::components::{Parent, Transform};
 
+use crate::changes::{velocity_of, Seen};
 use crate::components::{ExternalForce, ExternalImpulse, RigidBodyType, Velocity};
 use crate::place::{world_matrix, Place};
 use crate::world::PhysicsWorld;
@@ -150,14 +151,27 @@ pub fn apply_forces(
 /// The pose of a body is in the world. For an entity with a parent it is turned into the
 /// pose under that parent, so that the world transform of the entity is where the body is
 /// (REQ-PHYS-006). The scale of the entity is kept.
-pub fn sync_transforms_to_ecs(world: Res<PhysicsWorld>, mut query: Query<Moved>) {
-    for &entity in world.entity_to_body.keys() {
-        let Some((position, rotation)) = local_pose(entity, &world, &query) else {
+///
+/// A `Transform` that has the pose already is not written, so a body at rest changes no
+/// component.
+pub fn sync_transforms_to_ecs(mut world: ResMut<PhysicsWorld>, mut query: Query<Moved>) {
+    let poses: Vec<_> = world
+        .entity_to_body
+        .keys()
+        .filter_map(|&entity| Some((entity, local_pose(entity, &world, &query)?)))
+        .collect();
+    for (entity, (position, rotation)) in poses {
+        let Some((Some(mut transform), ..)) = query.get_mut(entity) else {
             continue;
         };
-        if let Some((Some(mut transform), ..)) = query.get_mut(entity) {
-            write_pose(&mut transform, position, rotation);
+        let mut written = *transform;
+        write_pose(&mut written, position, rotation);
+        let seen = Seen::of(&written);
+        if seen != Seen::of(&transform) {
+            *transform = written;
         }
+        // What the game changes from here on is seen as a change of its own.
+        world.seen.insert(entity, seen);
     }
 }
 
@@ -240,29 +254,22 @@ fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
     transform.rotation = rotation;
 }
 
-/// System to sync velocity components from Rapier.
+/// Writes the velocity of each body into the `Velocity` of its entity.
+///
+/// A `Velocity` that has the value already is not written.
 pub fn sync_velocities_from_rapier(
-    world: Res<PhysicsWorld>,
+    mut world: ResMut<PhysicsWorld>,
     mut query: Query<(Entity, &mut Velocity)>,
 ) {
     for (entity, mut velocity) in &mut query {
-        if let Some(handle) = world.entity_to_body.get(&entity).copied() {
-            if let Some(body) = world.bodies.get(handle) {
-                let linvel = body.linvel();
-                let angvel = body.angvel();
-
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                {
-                    velocity.linear = Vec2::new(linvel.x, linvel.y);
-                    velocity.angular = angvel;
-                }
-
-                #[cfg(feature = "3d")]
-                {
-                    velocity.linear = Vec3::new(linvel.x, linvel.y, linvel.z);
-                    velocity.angular = Vec3::new(angvel.x, angvel.y, angvel.z);
-                }
-            }
+        let handle = world.entity_to_body.get(&entity).copied();
+        let Some(body) = handle.and_then(|handle| world.bodies.get(handle)) else {
+            continue;
+        };
+        let now = velocity_of(body);
+        if *velocity != now {
+            *velocity = now.clone();
         }
+        world.seen_velocities.insert(entity, now);
     }
 }

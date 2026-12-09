@@ -39,6 +39,11 @@ pub struct PhysicsWorld {
     pub(crate) entity_to_collider: HashMap<Entity, ColliderHandle>,
     pub(crate) body_to_entity: HashMap<RigidBodyHandle, Entity>,
     pub(crate) collider_to_entity: HashMap<ColliderHandle, Entity>,
+
+    // What physics saw or wrote last of the components that the simulation also writes,
+    // for each entity with a body or a collider (REQ-PHYS-004).
+    pub(crate) seen: HashMap<Entity, crate::changes::Seen>,
+    pub(crate) seen_velocities: HashMap<Entity, crate::components::Velocity>,
 }
 vibe_core::resource!(PhysicsWorld);
 
@@ -67,6 +72,8 @@ impl PhysicsWorld {
             entity_to_collider: HashMap::new(),
             body_to_entity: HashMap::new(),
             collider_to_entity: HashMap::new(),
+            seen: HashMap::new(),
+            seen_velocities: HashMap::new(),
         }
     }
 
@@ -107,6 +114,8 @@ impl PhysicsWorld {
             return false;
         };
         self.body_to_entity.remove(&handle);
+        self.seen_velocities.remove(&entity);
+        self.forget_if_empty(entity);
         self.bodies.remove(
             handle,
             &mut self.island_manager,
@@ -124,9 +133,21 @@ impl PhysicsWorld {
             return false;
         };
         self.collider_to_entity.remove(&handle);
+        self.forget_if_empty(entity);
         self.colliders
             .remove(handle, &mut self.island_manager, &mut self.bodies, true);
         true
+    }
+
+    /// Whether the entity has a body or a collider.
+    pub(crate) fn knows(&self, entity: Entity) -> bool {
+        self.entity_to_body.contains_key(&entity) || self.entity_to_collider.contains_key(&entity)
+    }
+
+    fn forget_if_empty(&mut self, entity: Entity) {
+        if !self.knows(entity) {
+            self.seen.remove(&entity);
+        }
     }
 
     /// Returns the rigid body handle for an entity, if it exists.
