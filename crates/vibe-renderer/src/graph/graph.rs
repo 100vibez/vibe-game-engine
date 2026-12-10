@@ -44,9 +44,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wgpu::{Buffer, Device, Queue, Texture, TextureView};
+use wgpu::{Buffer, TextureView};
 
 use super::compiler::{CompileError, CompiledGraph};
+use super::context::{ComputePassExecutionContext, RenderPassExecutionContext};
 use super::handle::{BufferHandle, Generation, TextureHandle};
 use super::pass::{ComputePassDesc, PassId, RenderPassDesc};
 use super::resource::{BufferDesc, TextureDesc};
@@ -61,15 +62,6 @@ pub type RenderPassCallback =
 /// Callback type for compute pass execution.
 pub type ComputePassCallback =
     Box<dyn Fn(&mut ComputePassExecutionContext<'_>) + Send + Sync + 'static>;
-
-/// Texture resource entry used during graph execution.
-#[derive(Clone, Debug)]
-pub struct TextureResource {
-    /// Underlying texture (available for transient resources).
-    pub texture: Option<Arc<Texture>>,
-    /// Default view for the texture.
-    pub view: Arc<TextureView>,
-}
 
 /// A pass in the render graph.
 #[derive(Debug)]
@@ -168,6 +160,8 @@ pub struct ImportedTexture {
     pub name: Cow<'static, str>,
     /// The external texture view.
     pub view: Option<Arc<TextureView>>,
+    /// Made and kept by a pass. The graph has no view of it and only orders the passes.
+    pub made_by_pass: bool,
 }
 
 /// Information about an imported buffer.
@@ -177,6 +171,8 @@ pub struct ImportedBuffer {
     pub name: Cow<'static, str>,
     /// The external buffer.
     pub buffer: Option<Arc<Buffer>>,
+    /// Made and kept by a pass. The graph does not hold it and only orders the passes.
+    pub made_by_pass: bool,
 }
 
 /// Information about a transient texture (created by the graph).
@@ -316,6 +312,7 @@ impl RenderGraph {
             ImportedTexture {
                 name: name.into(),
                 view: Some(view),
+                made_by_pass: false,
             },
         );
 
@@ -339,6 +336,7 @@ impl RenderGraph {
             ImportedTexture {
                 name: name.into(),
                 view: None,
+                made_by_pass: false,
             },
         );
 
@@ -377,6 +375,7 @@ impl RenderGraph {
             ImportedBuffer {
                 name: name.into(),
                 buffer: Some(buffer),
+                made_by_pass: false,
             },
         );
 
@@ -398,9 +397,33 @@ impl RenderGraph {
             ImportedBuffer {
                 name: name.into(),
                 buffer: None,
+                made_by_pass: false,
             },
         );
 
+        handle
+    }
+
+    /// Declares a texture that a pass makes and keeps, such as the shadow maps of the sun.
+    ///
+    /// The graph holds no memory and no view for it. The pass that makes it writes it, the
+    /// passes that use it read it, and the graph runs them in that order. The view goes from
+    /// one pass to the other outside the graph.
+    pub fn declare_pass_texture(&mut self, name: impl Into<Cow<'static, str>>) -> TextureHandle {
+        let handle = self.import_texture_placeholder(name);
+        if let Some(texture) = self.imported_textures.get_mut(&handle) {
+            texture.made_by_pass = true;
+        }
+        handle
+    }
+
+    /// Declares a buffer that a pass makes and keeps, as
+    /// [`declare_pass_texture`](Self::declare_pass_texture) does for a texture.
+    pub fn declare_pass_buffer(&mut self, name: impl Into<Cow<'static, str>>) -> BufferHandle {
+        let handle = self.import_buffer_placeholder(name);
+        if let Some(buffer) = self.imported_buffers.get_mut(&handle) {
+            buffer.made_by_pass = true;
+        }
         handle
     }
 
@@ -722,104 +745,6 @@ impl RenderGraph {
     }
 }
 
-/// Execution context for render passes.
-///
-/// This context is provided to render pass callbacks and gives access to
-/// GPU resources needed for rendering.
-pub struct RenderPassExecutionContext<'a> {
-    /// The WebGPU device.
-    pub device: &'a Device,
-    /// The WebGPU queue.
-    pub queue: &'a Queue,
-    /// The command encoder.
-    pub encoder: &'a mut wgpu::CommandEncoder,
-    /// Texture views indexed by handle.
-    pub textures: &'a HashMap<TextureHandle, TextureResource>,
-    /// Buffers indexed by handle.
-    pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
-    /// The render pass descriptor.
-    pub pass_desc: &'a RenderPassDesc,
-}
-
-impl<'a> RenderPassExecutionContext<'a> {
-    /// Gets a texture view by handle.
-    #[must_use]
-    pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures
-            .get(&handle)
-            .map(|resource| resource.view.as_ref())
-    }
-
-    /// Gets the texture resource by handle.
-    #[must_use]
-    pub fn get_texture_resource(&self, handle: TextureHandle) -> Option<&TextureResource> {
-        self.textures.get(&handle)
-    }
-
-    /// Gets the underlying texture by handle if available.
-    #[must_use]
-    pub fn get_texture_object(&self, handle: TextureHandle) -> Option<&Texture> {
-        self.textures
-            .get(&handle)
-            .and_then(|resource| resource.texture.as_deref())
-    }
-
-    /// Gets a buffer by handle.
-    #[must_use]
-    pub fn get_buffer(&self, handle: BufferHandle) -> Option<&Buffer> {
-        self.buffers.get(&handle).map(|b| b.as_ref())
-    }
-}
-
-/// Execution context for compute passes.
-///
-/// This context is provided to compute pass callbacks and gives access to
-/// GPU resources needed for compute operations.
-pub struct ComputePassExecutionContext<'a> {
-    /// The WebGPU device.
-    pub device: &'a Device,
-    /// The WebGPU queue.
-    pub queue: &'a Queue,
-    /// The command encoder.
-    pub encoder: &'a mut wgpu::CommandEncoder,
-    /// Texture views indexed by handle.
-    pub textures: &'a HashMap<TextureHandle, TextureResource>,
-    /// Buffers indexed by handle.
-    pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
-    /// The compute pass descriptor.
-    pub pass_desc: &'a ComputePassDesc,
-}
-
-impl<'a> ComputePassExecutionContext<'a> {
-    /// Gets a texture view by handle.
-    #[must_use]
-    pub fn get_texture(&self, handle: TextureHandle) -> Option<&TextureView> {
-        self.textures
-            .get(&handle)
-            .map(|resource| resource.view.as_ref())
-    }
-
-    /// Gets the texture resource by handle.
-    #[must_use]
-    pub fn get_texture_resource(&self, handle: TextureHandle) -> Option<&TextureResource> {
-        self.textures.get(&handle)
-    }
-
-    /// Gets the underlying texture by handle if available.
-    #[must_use]
-    pub fn get_texture_object(&self, handle: TextureHandle) -> Option<&Texture> {
-        self.textures
-            .get(&handle)
-            .and_then(|resource| resource.texture.as_deref())
-    }
-
-    /// Gets a buffer by handle.
-    #[must_use]
-    pub fn get_buffer(&self, handle: BufferHandle) -> Option<&Buffer> {
-        self.buffers.get(&handle).map(|b| b.as_ref())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -856,6 +781,31 @@ mod tests {
         assert!(graph.is_buffer_valid(uniform));
         assert!(graph.is_buffer_valid(storage));
         assert_ne!(uniform, storage);
+    }
+
+    #[test]
+    fn resources_made_by_a_pass_order_the_passes_and_hold_nothing() {
+        let mut graph = RenderGraph::new();
+        let maps = graph.declare_pass_texture("shadow_maps");
+        let cascades = graph.declare_pass_buffer("cascades");
+        let read = RenderPassBuilder::new("reader")
+            .read(maps)
+            .read_buffer(cascades);
+        let write = RenderPassBuilder::new("maker")
+            .write(maps)
+            .write_buffer(cascades);
+        graph.add_render_pass(write.build(), |_ctx| {});
+        graph.add_render_pass(read.build(), |_ctx| {});
+
+        let made = (
+            &graph.imported_textures[&maps],
+            &graph.imported_buffers[&cascades],
+        );
+        assert!(made.0.made_by_pass && made.0.view.is_none());
+        assert!(made.1.made_by_pass && made.1.buffer.is_none());
+        let compiled = graph.compile().expect("the graph compiles");
+        let order: Vec<_> = compiled.execution_order().map(PassNode::name).collect();
+        assert_eq!(order, ["maker", "reader"]);
     }
 
     #[test]

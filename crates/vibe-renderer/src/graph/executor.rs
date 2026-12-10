@@ -25,9 +25,8 @@ use thiserror::Error;
 use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureView};
 
 use super::compiler::CompiledGraph;
-use super::graph::{
-    ComputePassExecutionContext, PassNode, RenderPassExecutionContext, TextureResource,
-};
+use super::context::{ComputePassExecutionContext, RenderPassExecutionContext, TextureResource};
+use super::graph::PassNode;
 use super::handle::{BufferHandle, TextureHandle};
 use super::measure::{NoHook, PassHook};
 use crate::timing::PassTimer;
@@ -239,6 +238,9 @@ impl CompiledGraph {
 
         // Add imported resources (execution-time imports override stored imports).
         for (&handle, imported) in &self.imported_textures {
+            if imported.made_by_pass {
+                continue;
+            }
             if let Some(view) = imports.textures.get(&handle) {
                 textures.insert(
                     handle,
@@ -268,6 +270,9 @@ impl CompiledGraph {
         }
 
         for (&handle, imported) in &self.imported_buffers {
+            if imported.made_by_pass {
+                continue;
+            }
             if let Some(buffer) = imports.buffers.get(&handle) {
                 buffers.insert(handle, buffer.clone());
                 continue;

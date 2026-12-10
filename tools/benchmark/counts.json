@@ -10,8 +10,8 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 91,
-        "textures": 60,
+        "buffers": 79,
+        "textures": 59,
         "bind_groups": 77,
         "pipelines": 39,
         "uploaded_bytes": 38332564
@@ -31,8 +31,8 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 91,
-        "textures": 60,
+        "buffers": 79,
+        "textures": 59,
         "bind_groups": 77,
         "pipelines": 39,
         "uploaded_bytes": 38374820
@@ -52,8 +52,8 @@
       "first_frame": {
         "draw_calls": 271,
         "triangles": 1775056,
-        "buffers": 91,
-        "textures": 252,
+        "buffers": 79,
+        "textures": 251,
         "bind_groups": 141,
         "pipelines": 39,
         "uploaded_bytes": 49517204

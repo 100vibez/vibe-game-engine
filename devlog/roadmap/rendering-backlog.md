@@ -25,7 +25,7 @@ These block the most. Each has a recommendation.
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository |
-| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 2 are done (#225, #228, #265); step 3 is open (#274) |
+| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 3 are done (#225, #228, #265, #274) |
 | 3 | ~~Will the engine be published as open source?~~ | Answered: the repository is public under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used, since its license forbids that it ends under an open-source license. Our own denoiser is written from the published descriptions |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
@@ -159,7 +159,7 @@ The crate began with `#![allow(dead_code)]`, which is why the compiler never rep
 
 1. ~~One function of 730 lines, `build_forward_plus_pipeline`, knows every pass~~: it is cut into one function for each pass, in `pipeline_builder/`, and the list `PASSES` holds their order (#265). What stays: the list and the functions are the engine's own, so a second technique for ambient occlusion is still added by editing them. Steps 3 and 4 of ADR-0010 change that.
 2. Features are switches (`ssao: bool`), not choices. There is no place to say which technique does a job.
-3. `PassResources` is one bag with 29 fields that every pass reads. A new technique needs a new field in three places.
+3. ~~Passes hand textures to each other by name, and buffers of 4 bytes force their order~~: what they hand over is typed (`PassOutputs`), and the graph orders the passes by it (#274). What stays: `PassResources` still has 28 fields, and the matrices of the camera, the sky and the light of the view are loose in it, not in the read-only struct of the view.
 4. Contact shadows, clusters, cascades, fog, probes and the sky are all inside one shader of 1,150 lines.
 5. Every feature is off unless a game switches it on, while lighting is deferred by default. What the default frame is should be said in one place.
 6. The four debug passes are part of every frame graph.
