@@ -82,11 +82,7 @@ cargo run -p vibe-benchmark -- counts                                     # writ
 cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json # fails when a count differs
 ```
 
-`counts` draws the smallest size of each generated scene (`objects-2500`, `lights-64`, `materials-64`) at 320×180 with deferred lighting, for one frame and then 30 frames along the path, and measures no time. Its textures are not compressed, because whether they are depends on the GPU. It takes a few seconds on a GPU and is meant for CI, on the software driver. When a change of the renderer changes the counts on purpose, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json` in the same pull request.
-
-## Not there yet
-
-- a run in CI of `counts --check`
+`counts` draws the smallest size of each generated scene (`objects-2500`, `lights-64`, `materials-64`) at 320×180 with deferred lighting, for one frame and then 30 frames along the path, and measures no time. Its textures are not compressed, because whether they are depends on the GPU. It takes a few seconds on a GPU. CI runs `counts --check` on every pull request that changes code, in the job `Renderer counts`, on Mesa's software driver; a failed run has the new `counts.json` in its artifact `renderer-counts`. When a change of the renderer changes the counts on purpose, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json` in the same pull request.
 
 ## Textures
 
