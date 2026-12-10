@@ -50,6 +50,7 @@
 
 mod frame_buffers;
 mod frame_settings;
+mod kept_uniform;
 mod node;
 mod outputs;
 mod targets;

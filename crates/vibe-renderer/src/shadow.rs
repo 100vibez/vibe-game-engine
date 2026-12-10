@@ -1,7 +1,7 @@
 //! Draws objects into shadow maps.
 
 use glam::Mat4;
-use wgpu::{BindGroup, BindGroupLayout, Device, RenderPass, RenderPipeline, TextureFormat};
+use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, RenderPass, RenderPipeline, TextureFormat};
 
 use crate::objects::{create_objects_layout, DrawList, ObjectTable, SurfaceKind};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
@@ -13,6 +13,15 @@ pub use crate::shader::SHADOW_SHADER;
 
 /// Depth texture format used for shadow maps.
 pub const SHADOW_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
+
+/// Size of the buffer of a light: its view and projection.
+pub(crate) const LIGHT_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
+
+/// The contents of the buffer of a light with this view and projection.
+#[must_use]
+pub(crate) fn light_bytes(view_proj: &Mat4) -> [u8; LIGHT_SIZE] {
+    bytemuck::cast(view_proj.to_cols_array_2d())
+}
 
 /// Pipelines that write only the depth of what a light sees.
 ///
@@ -98,14 +107,10 @@ impl ShadowPipeline {
         }
     }
 
-    /// Creates the bind group of a light from its view and projection.
+    /// Creates the bind group of a light from a uniform buffer with its view and projection,
+    /// a matrix of 4 columns.
     #[must_use]
-    pub fn create_light(&self, device: &Device, view_proj: Mat4) -> BindGroup {
-        let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Shadow Light"),
-            contents: bytemuck::bytes_of(&view_proj.to_cols_array_2d()),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+    pub fn create_light(&self, device: &Device, buffer: &Buffer) -> BindGroup {
         device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Light"),
             layout: &self.light_layout,
