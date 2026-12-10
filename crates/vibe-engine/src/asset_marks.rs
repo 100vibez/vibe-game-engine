@@ -11,8 +11,9 @@ use crate::asset_loading::{AssetHandles, AssetWork, Named};
 /// The engine adds and removes it. A game reads it, most often as a filter: a world is ready
 /// to be shown when no entity has this mark.
 ///
-/// An asset that failed does not count: see [`FailedAssets`]. The pictures that the file of a
-/// model names do not count either, only the model.
+/// An asset that failed does not count: see [`FailedAssets`]. A model is loaded when the
+/// pictures that its file names are loaded or failed, so an entity waits for them with its
+/// model.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WaitingForAssets;
 vibe_core::component!(WaitingForAssets);

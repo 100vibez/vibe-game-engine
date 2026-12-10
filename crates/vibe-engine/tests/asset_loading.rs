@@ -22,7 +22,7 @@ fn req_asset_005_the_store_answers_loaded_with_the_data_or_failed_with_the_reaso
     world.spawn(textured("textures/stone.png", Some(MISSING)));
     world.spawn(sky(DAY));
 
-    app.update();
+    settle(&mut app);
 
     let models = app.world().resource::<Assets<GltfScene>>();
     let model = handle::<GltfScene>(&app, MODEL);
@@ -72,12 +72,15 @@ fn req_asset_005_the_state_is_known_in_the_frame_of_the_handle() {
     app.add_system_in(Phase::Update, spawn_watched);
     app.add_system_in(Phase::Collect, look);
 
-    app.update();
+    settle(&mut app);
 
+    // Two states in each frame, from the frame of the handle on. A thread can be so fast
+    // that the first of them is already the last.
     let seen = &app.world().resource::<Seen>().0;
-    assert_eq!(seen.len(), 2);
-    assert_eq!(seen[0], "Loaded");
-    assert!(seen[1].starts_with("Failed"), "{seen:?}");
+    assert!(seen.iter().all(|state| state != "NotLoaded"), "{seen:?}");
+    let last = &seen[seen.len() - 2..];
+    assert_eq!(last[0], "Loaded");
+    assert!(last[1].starts_with("Failed"), "{seen:?}");
 }
 
 /// REQ-ASSET-005, criterion 5.
@@ -92,7 +95,7 @@ fn req_asset_005_a_handle_without_an_entity_can_ask() {
 
     app.world_mut()
         .spawn(textured("./textures//wood.png", None));
-    app.update();
+    settle(&mut app);
 
     let images = app.world().resource::<Assets<EncodedImage>>();
     assert_eq!(images.load_state(&wood), LoadState::Loaded);
@@ -110,6 +113,7 @@ fn req_asset_005_the_loading_system_reads_each_file_once() {
     world.spawn(textured(WOOD, None));
     world.spawn(sky(DAY));
 
+    settle(&mut app);
     for _ in 0..3 {
         app.update();
     }
@@ -164,19 +168,22 @@ fn req_asset_006_each_change_of_state_gives_one_event() {
     world.spawn(textured(WOOD, Some(MISSING)));
     world.spawn(textured("./textures/wood.png", Some(MISSING)));
 
-    app.update();
+    settle(&mut app);
     app.update();
     app.world_mut().spawn(textured(WOOD, Some(MISSING)));
+    settle(&mut app);
     app.update();
 
+    // One event for each asset, in all the frames together. The frames after are silent.
     let heard = &app.world().resource::<Heard>().0;
-    let first = [
+    let mut all = heard.concat();
+    all.sort();
+    let events = [
         "failed textures/missing.png (no such file) true",
         "loaded textures/wood.png Loaded",
     ];
-    assert_eq!(heard[0], first);
-    assert!(heard[1].is_empty(), "{:?}", heard[1]);
-    assert!(heard[2].is_empty(), "{:?}", heard[2]);
+    assert_eq!(all, events);
+    assert!(heard[heard.len() - 1].is_empty());
 }
 
 /// REQ-ASSET-006: an asset that code puts into a store gives the same event.
@@ -213,6 +220,7 @@ fn req_asset_008_a_failed_asset_is_not_read_again() {
     world.spawn(textured("textures/broken.png", Some(MISSING)));
     world.spawn(sky("sky/broken.hdr"));
 
+    settle(&mut app);
     for _ in 0..4 {
         app.update();
     }
@@ -249,8 +257,8 @@ fn req_asset_008_a_model_is_loaded_without_a_picture_that_failed() {
     let mut app = app(&files);
     let entity = app.world_mut().spawn(Mesh::asset(MODEL));
 
-    app.update();
-    app.update();
+    settle(&mut app);
+    settle(&mut app);
 
     let models = app.world().resource::<Assets<GltfScene>>();
     assert_eq!(models.load_state(&handle(&app, MODEL)), LoadState::Loaded);
