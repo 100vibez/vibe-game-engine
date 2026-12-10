@@ -175,3 +175,4 @@ fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {
 - [Post-Processing](post-processing.md): SSAO, SSR, bloom, tone mapping, anti-aliasing and fog
 - [Feature Matrix](feature-matrix.md): all features of a modern rendering engine, and how far Vibe is
 - [Renderer Design](design.md): the renderer that Vibe should grow into
+- [Features and slots](features.md): how a part of the picture is chosen by a setting and added to the frame (step 4 of ADR-0010)

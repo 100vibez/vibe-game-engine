@@ -204,7 +204,7 @@ The graph can measure every pass, because it is the one that starts them.
 
 A feature is a piece of the picture that can be switched on and off: shadows, ambient occlusion, fog, a game's own outline effect. The engine's effects and those of a game use the same interface.
 
-This sketch shows the idea. The interface, the slots that the engine's own features fill, and the steps to get there are in [ADR-0010](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0010-borders-in-the-renderer.md). By that decision, this half of step 5 comes before steps 3 and 4.
+This sketch shows the idea. The interface, the slots that the engine's own features fill, and the steps to get there are in [ADR-0010](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0010-borders-in-the-renderer.md). By that decision, this half of step 5 comes before steps 3 and 4. How step 4 is built, with the names, is on [Features and slots](features.md).
 
 ```rust,ignore
 /// A part of the picture that adds passes to a view.
