@@ -23,7 +23,7 @@ fn req_asset_007_an_entity_waits_until_its_last_asset_is_loaded() {
     let ready = world.spawn((Mesh::asset(MODEL), textured(WOOD, None)));
     let plain = world.spawn((Mesh::cube(), Material::default()));
 
-    app.update();
+    settle(&mut app);
     assert!(has::<WaitingForAssets>(&app, waits));
     assert!(!has::<FailedAssets>(&app, waits));
     for entity in [ready, plain] {
@@ -35,11 +35,11 @@ fn req_asset_007_an_entity_waits_until_its_last_asset_is_loaded() {
     assert_eq!(waiting.iter(world).collect::<Vec<_>>(), [waits]);
 
     arrive(&mut app, first);
-    app.update();
+    settle(&mut app);
     assert!(has::<WaitingForAssets>(&app, waits));
 
     arrive(&mut app, second);
-    app.update();
+    settle(&mut app);
     assert!(!has::<WaitingForAssets>(&app, waits));
 }
 
@@ -52,7 +52,7 @@ fn req_asset_007_the_marks_follow_the_assets_that_an_entity_names() {
     let failed = world.spawn((Mesh::asset("models/none.gltf"), textured(WOOD, None)));
     let both = world.spawn(textured("textures/slow.png", Some(MISSING)));
 
-    app.update();
+    settle(&mut app);
     assert!(has::<FailedAssets>(&app, failed));
     assert!(!has::<WaitingForAssets>(&app, failed));
     assert!(has::<FailedAssets>(&app, both) && has::<WaitingForAssets>(&app, both));
@@ -62,7 +62,7 @@ fn req_asset_007_the_marks_follow_the_assets_that_an_entity_names() {
     *app.world_mut()
         .get_mut::<Material>(both)
         .expect("a material") = textured(WOOD, None);
-    app.update();
+    settle(&mut app);
     for entity in [failed, both] {
         assert!(!has::<FailedAssets>(&app, entity));
         assert!(!has::<WaitingForAssets>(&app, entity));
@@ -72,29 +72,35 @@ fn req_asset_007_the_marks_follow_the_assets_that_an_entity_names() {
     *app.world_mut()
         .get_mut::<Material>(both)
         .expect("a material") = textured(MISSING, None);
-    app.update();
+    settle(&mut app);
     assert!(has::<FailedAssets>(&app, both));
     app.world_mut().remove::<Material>(both);
-    app.update();
+    settle(&mut app);
     assert!(!has::<FailedAssets>(&app, both));
     arrive(&mut app, slow);
 }
 
-/// REQ-ASSET-007, criterion 5.
+/// REQ-ASSET-007, criterion 5: in every frame, from the one in which the entity is spawned,
+/// a system in `Collect` finds a mark on an entity whose assets are not all loaded.
 #[test]
-fn req_asset_007_collect_never_sees_a_failed_asset_without_its_mark() {
-    fn look(mut seen: ResMut<Seen>, watched: Query<Option<&FailedAssets>, With<Watched>>) {
-        seen.0
-            .extend(watched.iter().map(|mark| format!("{}", mark.is_some())));
+fn req_asset_007_collect_never_sees_an_asset_that_is_not_loaded_without_a_mark() {
+    type Marks<'a> = (Option<&'a WaitingForAssets>, Option<&'a FailedAssets>);
+    fn look(mut seen: ResMut<Seen>, watched: Query<Marks<'_>, With<Watched>>) {
+        for (waiting, failed) in watched.iter() {
+            let marks = [waiting.map(|_| "waiting"), failed.map(|_| "failed")];
+            seen.0.push(marks.into_iter().flatten().collect());
+        }
     }
     let mut app = app(&Files::good());
     app.insert_resource(Seen::default());
     app.add_system_in(Phase::Update, spawn_watched);
     app.add_system_in(Phase::Collect, look);
 
-    app.update();
+    settle(&mut app);
 
-    assert_eq!(app.world().resource::<Seen>().0, ["true"]);
+    let seen = &app.world().resource::<Seen>().0;
+    assert!(seen.iter().all(|marks| !marks.is_empty()), "{seen:?}");
+    assert_eq!(seen[seen.len() - 1], "failed");
 }
 
 /// How often a mark was added or removed.
@@ -116,7 +122,9 @@ fn req_asset_007_no_mark_changes_when_nothing_changed() {
         let removed = no_longer_waiting.read().count() + no_longer_failed.read().count();
         changes.0 += (added + removed) as u32;
     }
-    let mut app = app(&Files::good());
+    let files = Files::good();
+    files.close();
+    let mut app = app(&files);
     app.insert_resource(MarkChanges::default());
     app.add_system_in(Phase::Collect, count);
     slow_picture(&mut app, "textures/slow.png");
@@ -124,9 +132,17 @@ fn req_asset_007_no_mark_changes_when_nothing_changed() {
     world.spawn(textured("textures/slow.png", Some(MISSING)));
     world.spawn(textured(WOOD, None));
 
+    // Both entities wait while the files are read. Then the first gets the failed mark and
+    // goes on waiting for the slow picture, and the second waits no longer.
+    app.update();
+    assert_eq!(app.world().resource::<MarkChanges>().0, 2);
+    files.open();
+    settle(&mut app);
+    app.update();
+    assert_eq!(app.world().resource::<MarkChanges>().0, 4);
+
     for _ in 0..4 {
         app.update();
     }
-
-    assert_eq!(app.world().resource::<MarkChanges>().0, 2);
+    assert_eq!(app.world().resource::<MarkChanges>().0, 4);
 }

@@ -1,0 +1,224 @@
+//! Reading the file of an asset, and putting what was read into its store.
+//!
+//! Reading and decoding need no part of the world, so any thread can do them ([`read`]).
+//! Everything else happens where the stores are ([`Loader`]).
+
+use std::path::Path;
+
+use vibe_assets::{
+    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
+    Handle, HdrImage, HdrLoader, LoadState,
+};
+use vibe_core::ecs::{Resource, World};
+
+use crate::asset_loading::{ModelImages, Named};
+use crate::asset_stores::Stores;
+
+/// What the file of an asset holds, read and decoded.
+pub(crate) enum Content {
+    Model(GltfScene),
+    Image(EncodedImage),
+    Sky(HdrImage),
+}
+
+/// Reads and decodes the file of an asset. Any thread can call it.
+pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Content, String> {
+    let bytes = || reader.read(file).map_err(|err| err.to_string());
+    match named {
+        Named::Model(_) => {
+            let scene = GltfLoader::load_with(reader, file);
+            scene.map(Content::Model).map_err(|err| err.to_string())
+        }
+        Named::Image(_) => {
+            let image = EncodedImage::new(bytes()?);
+            image.map(Content::Image).map_err(|err| err.to_string())
+        }
+        Named::Sky(_) => {
+            let picture = HdrLoader::load_from_bytes(&bytes()?);
+            picture.map(Content::Sky).map_err(|err| err.to_string())
+        }
+    }
+}
+
+/// Loads assets into the stores of a world that has no systems. A world without the stores
+/// gets them.
+///
+/// An asset that is loading, loaded or failed is left as it is.
+pub(crate) fn load(world: &mut World, wanted: &[Named]) {
+    let stores = Stores::of(world);
+    let is_new = |named: &&Named| stores.is_new(**named);
+    let wanted: Vec<Named> = wanted.iter().filter(is_new).copied().collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let reader = world.get_resource::<AssetReader>().cloned();
+    let root = world.get_resource::<AssetRoot>().cloned();
+    let mut names: AssetNames = take(world);
+    let mut models: Assets<GltfScene> = take(world);
+    let mut images: Assets<EncodedImage> = take(world);
+    let mut skies: Assets<HdrImage> = take(world);
+    let mut model_images: ModelImages = take(world);
+    let mut loader = Loader {
+        reader: reader.unwrap_or_default(),
+        root: root.unwrap_or_default(),
+        names: &mut names,
+        models: &mut models,
+        images: &mut images,
+        skies: &mut skies,
+        model_images: &mut model_images,
+    };
+    for named in wanted {
+        loader.load(named);
+    }
+    // Nothing reads the changes of a world without systems.
+    models.take_changes();
+    images.take_changes();
+    skies.take_changes();
+    world.insert_resource(names);
+    world.insert_resource(models);
+    world.insert_resource(images);
+    world.insert_resource(skies);
+    world.insert_resource(model_images);
+}
+
+fn take<R: Resource + Default>(world: &mut World) -> R {
+    world.remove_resource::<R>().unwrap_or_default()
+}
+
+/// What loading works with: the files, the table of names and the stores.
+pub(crate) struct Loader<'a> {
+    pub reader: AssetReader,
+    pub root: AssetRoot,
+    pub names: &'a mut AssetNames,
+    pub models: &'a mut Assets<GltfScene>,
+    pub images: &'a mut Assets<EncodedImage>,
+    pub skies: &'a mut Assets<HdrImage>,
+    pub model_images: &'a mut ModelImages,
+}
+
+impl Loader<'_> {
+    /// Loads an asset now: the caller waits for its file. An asset that is loading, loaded
+    /// or failed is left as it is.
+    pub fn load(&mut self, named: Named) {
+        let Some(file) = self.begin(named) else {
+            return;
+        };
+        let content = read(&self.reader, named, &file);
+        if let Some((scene, images)) = self.finish(named, &file, content) {
+            for image in images {
+                self.load(Named::Image(image));
+            }
+            self.insert_model(named.id(), scene);
+        }
+    }
+
+    /// Sets an asset that is new to its store to the state loading, and returns its file.
+    /// `None` for an asset that is not new, and for one without a name, which fails here.
+    pub fn begin(&mut self, named: Named) -> Option<String> {
+        if !Stores::new(self.models, self.images, self.skies).is_new(named) {
+            return None;
+        }
+        self.set_state(named, LoadState::Loading);
+        let name = self.names.name_of(named.id());
+        let file = name.map(|name| self.root.file_of(name.as_str()));
+        if file.is_none() {
+            self.fail(named, "without a name", "the asset has no name".to_string());
+        }
+        file
+    }
+
+    /// Takes what was read from the file of an asset: the asset becomes loaded or failed.
+    ///
+    /// A model is not loaded yet. It is given back with the pictures that its materials name
+    /// as files of their own: the caller loads them, and then gives the model to
+    /// [`Self::insert_model`].
+    pub fn finish(
+        &mut self,
+        named: Named,
+        file: &str,
+        content: Result<Content, String>,
+    ) -> Option<(GltfScene, Vec<AssetId>)> {
+        match content {
+            Err(reason) => self.fail(named, file, reason),
+            Ok(Content::Image(image)) => {
+                self.images.insert_with_id(named.id(), image);
+            }
+            Ok(Content::Sky(picture)) => {
+                self.skies.insert_with_id(named.id(), picture);
+            }
+            Ok(Content::Model(scene)) => {
+                let images = self.images_of(named.id(), &scene);
+                return Some((scene, images));
+            }
+        }
+        None
+    }
+
+    /// Puts a model into its store.
+    pub fn insert_model(&mut self, id: AssetId, scene: GltfScene) {
+        self.models.insert_with_id(id, scene);
+    }
+
+    /// Whether a picture is loaded or failed.
+    pub fn is_done(&self, image: AssetId) -> bool {
+        let state = self.images.load_state(&Handle::new(image));
+        state.is_loaded() || state.is_failed()
+    }
+
+    /// Notes the pictures that the materials of a model name as files of their own, each
+    /// with the handle of its name, and returns them.
+    fn images_of(&mut self, model: AssetId, scene: &GltfScene) -> Vec<AssetId> {
+        let used = used_textures(scene);
+        let mut images = Vec::with_capacity(scene.textures.len());
+        for (index, texture) in scene.textures.iter().enumerate() {
+            let file = texture.path.as_deref().filter(|_| used.contains(&index));
+            let name = file.map(|file| name_under(&self.root, file));
+            images.push(name.map(|name| self.names.handle::<EncodedImage>(&name).id()));
+        }
+        let files = images.iter().flatten().copied().collect();
+        self.model_images.insert(model, images);
+        files
+    }
+
+    fn set_state(&mut self, named: Named, state: LoadState) {
+        match named {
+            Named::Model(id) => self.models.set_load_state(&Handle::new(id), state),
+            Named::Image(id) => self.images.set_load_state(&Handle::new(id), state),
+            Named::Sky(id) => self.skies.set_load_state(&Handle::new(id), state),
+        }
+    }
+
+    /// Sets an asset to failed, and writes the one line to the log: the state keeps the asset
+    /// from being read again (REQ-ASSET-008).
+    fn fail(&mut self, named: Named, file: &str, reason: String) {
+        let kind = match named {
+            Named::Model(_) => "model",
+            Named::Image(_) => "texture",
+            Named::Sky(_) => "sky picture",
+        };
+        log::error!("Failed to load the {kind} '{file}': {reason}");
+        self.set_state(named, LoadState::Failed(reason));
+    }
+}
+
+/// The textures of a file that one of its materials shows.
+fn used_textures(scene: &GltfScene) -> Vec<usize> {
+    let of_material = |material: &vibe_assets::GltfMaterial| {
+        [
+            material.base_color_texture_index,
+            material.metallic_roughness_texture_index,
+            material.normal_texture_index,
+            material.emissive_texture_index,
+            material.occlusion_texture_index,
+        ]
+    };
+    let used = scene.materials.iter().flat_map(of_material);
+    used.flatten().collect()
+}
+
+/// The name of a file: its path against the asset root. A file outside the root keeps its
+/// path.
+fn name_under(root: &AssetRoot, file: &Path) -> String {
+    let name = file.strip_prefix(root.folder()).unwrap_or(file);
+    name.to_string_lossy().into_owned()
+}

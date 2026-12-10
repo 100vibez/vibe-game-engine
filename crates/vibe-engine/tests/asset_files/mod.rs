@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use vibe_engine::ecs::{Entity, World};
 use vibe_engine::prelude::*;
@@ -22,6 +23,8 @@ pub const MISSING: &str = "textures/missing.png";
 pub struct Files {
     contents: Arc<Mutex<HashMap<PathBuf, Vec<u8>>>>,
     reads: Arc<Mutex<HashMap<PathBuf, usize>>>,
+    /// Whether the reader waits, and what wakes it.
+    closed: Arc<(Mutex<bool>, Condvar)>,
 }
 
 impl Files {
@@ -43,12 +46,32 @@ impl Files {
     pub fn reader(&self) -> AssetReader {
         let files = self.clone();
         AssetReader::new(move |file: &Path| {
+            files.wait_until_open();
             let mut reads = files.reads.lock().expect("the count of reads");
             *reads.entry(file.to_path_buf()).or_default() += 1;
             let contents = files.contents.lock().expect("the files");
             let missing = || std::io::Error::new(std::io::ErrorKind::NotFound, "no such file");
             contents.get(file).cloned().ok_or_else(missing)
         })
+    }
+
+    /// Makes every read wait until [`Self::open`].
+    pub fn close(&self) {
+        *self.closed.0.lock().expect("the gate") = true;
+    }
+
+    /// Lets the reads go on.
+    pub fn open(&self) {
+        *self.closed.0.lock().expect("the gate") = false;
+        self.closed.1.notify_all();
+    }
+
+    fn wait_until_open(&self) {
+        let (closed, opened) = &*self.closed;
+        let mut is_closed = closed.lock().expect("the gate");
+        while *is_closed {
+            is_closed = opened.wait(is_closed).expect("the gate");
+        }
     }
 
     pub fn reads_of(&self, file: &str) -> usize {
@@ -192,4 +215,28 @@ pub fn arrive(app: &mut App, picture: Handle<EncodedImage>) {
     let data = EncodedImage::new(png()).expect("a picture");
     let mut images = app.world_mut().resource_mut::<Assets<EncodedImage>>();
     images.insert_with_id(picture.id(), data);
+}
+
+/// Runs frames until no file is being read and no asset waits to be taken. It runs at least
+/// one frame.
+pub fn settle(app: &mut App) {
+    for _ in 0..5000 {
+        app.update();
+        if app.world().resource::<AssetQueue>().is_idle() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    panic!("the assets did not finish loading");
+}
+
+/// Waits, without a frame, until the threads have read `count` files.
+pub fn wait_for_finished(app: &mut App, count: usize) {
+    for _ in 0..5000 {
+        if app.world_mut().resource_mut::<AssetQueue>().finished() == count {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    panic!("the threads did not finish {count} files");
 }

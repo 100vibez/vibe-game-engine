@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-009 |
 | Area | Assets |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #346; decision 8 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -38,3 +38,23 @@ The default of the budget is chosen from that measurement. Until then the requir
 What counts against the budget is the work on the main thread: putting data into the store, and what the renderer uploads for it.
 
 Which threads do the work is chosen in the pull request, together with the loading of cells of ADR-0011.
+
+### As built (issue #388)
+
+The loading system gives the file of each new asset to threads of the engine's own: one for each processor core but one, and four at most. They are threads of the standard library, started when the first asset is asked for. A thread reads the file through the `AssetReader` and decodes it. The resource `AssetQueue` holds what the threads have finished, and gives two counts to a game: the files that are still read, and the assets that wait to be taken.
+
+The loading system takes finished assets into the stores in the phase `Derive`. This is the one point of a frame at which an asset becomes loaded or failed (criterion 6). The budget is the resource `AssetBudget`, with a default of 2 milliseconds. Putting an asset into its store takes far less than that, so the default takes every asset that is finished; the number is not chosen from a measurement yet.
+
+A model that is read asks for the pictures that its file names by path, and becomes loaded when they are loaded or failed. So the marks of REQ-ASSET-007 now wait for those pictures too.
+
+`HeadlessRenderer` loads before it draws, as before. Its pictures and its measurements do not change.
+
+**Open**, so the status is `Implemented`:
+
+- The copies of the renderer. In the frame in which an asset becomes loaded, the system of the phase `Draw` still makes the texture of a picture (mipmaps and compression) and the buffers of a mesh. A large model still makes that frame long. This is the second part of line 5 of ADR-0013 and has its own issue.
+- The measurement by hand that "Verification" asks for, and the default of the budget that is chosen from it. They belong to that second part: the notes above say that the uploads of the renderer count against the budget.
+- While an entity waits for an asset, the renderer makes its table of objects again in every frame.
+
+Criteria 6 and 7 are inspections: one system changes the states, and the engine has no setting that waits.
+
+Tests: `crates/vibe-engine/tests/asset_budget.rs`.

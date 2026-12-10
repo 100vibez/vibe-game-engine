@@ -55,3 +55,7 @@ The renderer makes its copies from the stores (`Stores` in the same file). It no
 **Criterion 6 is open in one part**, so the status is `Implemented`. The system of the phase `Draw` reads no file of an asset. It still reads and writes the folder of compressed textures (`TextureSettings::folder`) when it makes a texture, as before. That work moves out of the frame with REQ-ASSET-009.
 
 Tests: `req_asset_005_*` in `crates/vibe-engine/tests/asset_loading.rs`, in `crates/vibe-assets/src/storage.rs` and in `crates/vibe-engine/src/render/state/scene_objects/tests.rs`.
+
+### As built (issue #388)
+
+The loading system no longer waits for the file (REQ-ASSET-009). An asset is in the state `Loading` from the frame in which an entity names it until a later frame. The open part of criterion 6 stays open: it is the second part of line 5 of ADR-0013.

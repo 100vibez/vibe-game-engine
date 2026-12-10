@@ -18,6 +18,7 @@ use crate::asset_loading::{
     Named,
 };
 use crate::asset_marks::mark_entities;
+use crate::asset_queue::AssetQueue;
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -227,6 +228,7 @@ impl Plugin for AssetPlugin {
         app.insert_resource(Assets::<HdrImage>::default());
         app.insert_resource(ModelImages::default());
         app.insert_resource(AssetWork::default());
+        app.insert_resource(AssetQueue::default());
         app.add_event::<AssetLoaded>();
         app.add_event::<AssetFailed>();
         // They write the table of names, the stores and the notes of the frame, so they run
