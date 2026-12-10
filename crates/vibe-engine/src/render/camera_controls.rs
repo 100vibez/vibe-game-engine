@@ -1,11 +1,11 @@
 //! Simple WASD camera controls for demo usage.
 
-use vibe_core::ecs::{world_system, SystemOrder};
+use vibe_core::ecs::world_system;
 use vibe_core::Plugin;
 use vibe_core::Time;
 use vibe_input::{KeyCode, Keyboard};
-use vibe_renderer::Camera;
 
+use super::extraction::active_camera;
 use crate::core::World;
 use crate::math::Vec3;
 
@@ -60,10 +60,9 @@ impl Plugin for FlyCameraPlugin {
         if !app.world().contains_resource::<FlyCameraSettings>() {
             app.insert_resource(FlyCameraSettings::default());
         }
-        // The camera is moved before the renderer reads it.
-        app.add_system(
-            world_system(fly_camera_system).before(vibe_renderer::systems::camera_update_system),
-        );
+        // In the phase `Update`, before world transforms are computed and the renderer
+        // reads the camera.
+        app.add_system(world_system(fly_camera_system));
     }
 
     fn name(&self) -> &'static str {
@@ -115,14 +114,59 @@ fn fly_camera_system(world: &mut World) {
         settings.speed
     };
 
-    let mut query = world.query::<(&mut vibe_core::Transform, &Camera)>();
-    if let Some((mut transform, _camera)) = query.iter_mut(world).next() {
-        let forward = transform.rotation * Vec3::NEG_Z;
-        let right = transform.rotation * Vec3::X;
-        let up = Vec3::Y;
+    // The camera that the frame is drawn from (REQ-RND-033).
+    let Some(camera) = active_camera(world) else {
+        return;
+    };
+    let Some(mut transform) = world.get_mut::<vibe_core::Transform>(camera) else {
+        return;
+    };
+    let forward = transform.rotation * Vec3::NEG_Z;
+    let right = transform.rotation * Vec3::X;
+    let up = Vec3::Y;
 
-        let delta =
-            (right * move_dir.x + up * move_dir.y + forward * -move_dir.z) * speed * delta_time;
-        transform.position += delta;
+    let delta = (right * move_dir.x + up * move_dir.y + forward * -move_dir.z) * speed * delta_time;
+    transform.position += delta;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vibe_core::Transform;
+    use vibe_renderer::Camera;
+
+    fn camera(world: &mut World, is_active: bool) -> vibe_core::ecs::Entity {
+        let camera = Camera {
+            is_active,
+            ..Default::default()
+        };
+        world.spawn((Transform::default(), camera))
+    }
+
+    fn position(world: &World, entity: vibe_core::ecs::Entity) -> Vec3 {
+        world
+            .get::<Transform>(entity)
+            .expect("camera has a transform")
+            .position
+    }
+
+    // REQ-RND-033, criterion 5
+    #[test]
+    fn req_rnd_033_the_fly_camera_moves_the_active_camera() {
+        let mut world = World::new();
+        let inactive = camera(&mut world, false);
+        let active = camera(&mut world, true);
+        let mut keyboard = Keyboard::new();
+        keyboard.process_key_event(KeyCode::W, true);
+        world.insert_resource(keyboard);
+
+        fly_camera_system(&mut world);
+
+        assert_eq!(position(&world, inactive), Vec3::ZERO);
+        assert!(
+            position(&world, active).z < 0.0,
+            "the active camera did not move forward: {}",
+            position(&world, active)
+        );
     }
 }
