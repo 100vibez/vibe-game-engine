@@ -20,7 +20,7 @@ use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Part of its reach that the camera may move away from the centre of a map before it
@@ -266,8 +266,9 @@ impl Node for ShadowPass {
         }
         ctx.queue
             .upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
-        resources.add_texture_output(resources::SHADOW_ATLAS, Arc::clone(&state.maps.all_layers));
-        resources.add_buffer_output(resources::CSM_UNIFORM, Arc::clone(&self.uniform));
+        let mut outputs = resources.outputs.borrow_mut();
+        outputs.shadow_maps = Some(Arc::clone(&state.maps.all_layers));
+        outputs.cascades = Some(Arc::clone(&self.uniform));
         Ok(())
     }
 

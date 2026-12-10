@@ -64,7 +64,7 @@ use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
-use super::node::{resources, LightBuffers, Node, NodeContext, NodeError, PassResources};
+use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Embedded transparent shader source (reuses PBR forward shader with blend modifications).
@@ -472,11 +472,11 @@ impl Node for TransparentPass {
         let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
         let lighting_bind_group = self.create_lighting_bind_group(ctx.device, &light);
         let contact_shadow_buffer = &resources.scene()?.contact_shadow;
-        let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
+        let shadow_atlas_view = resources.outputs.borrow().shadow_maps.clone();
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
             .unwrap_or(&self.default_shadow_maps_view);
-        let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
+        let csm_uniform_buffer = resources.outputs.borrow().cascades.clone();
         let csm_uniform_buffer = csm_uniform_buffer
             .as_deref()
             .unwrap_or(&self.default_csm_buffer);
@@ -497,9 +497,9 @@ impl Node for TransparentPass {
         );
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
         let fog_buffer = &resources.scene()?.fog;
-        let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
-        let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
-        let probes = resources.probes();
+        let local_shadow_maps = resources.outputs.borrow().lamp_shadow_maps.clone();
+        let local_shadows = resources.outputs.borrow().lamp_shadows.clone();
+        let probes = resources.outputs.borrow().probes.clone();
         // The occlusion texture belongs to the surfaces behind transparent objects.
         let effects = FrameEffects {
             fog: fog_buffer,

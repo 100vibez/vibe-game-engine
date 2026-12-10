@@ -38,7 +38,7 @@ use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
 use super::exposure_pass::create_exposure_buffer;
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Tonemap pass for HDR to SDR conversion.
@@ -298,7 +298,8 @@ impl Node for TonemapPass {
         // Get the bloom texture - use fallback if not available
         // IMPORTANT: When using fallback, we must disable bloom because the
         // fallback texture contains uninitialized (garbage) data!
-        let (bloom_arc, using_fallback) = match resources.get_texture(resources::BLOOM_TEXTURE) {
+        let bloom = resources.outputs.borrow().bloom.clone();
+        let (bloom_arc, using_fallback) = match bloom {
             Some(arc) => (arc, false),
             None => (
                 self.fallback_bloom_view
@@ -323,7 +324,7 @@ impl Node for TonemapPass {
         }
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
-        let automatic = resources.get_buffer(resources::EXPOSURE);
+        let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
 
         // Create bind group
@@ -346,10 +347,6 @@ impl Node for TonemapPass {
         self.set_mode(output.tonemapping);
         self.set_bloom_intensity(settings.config.bloom.intensity);
         self.set_exposure(2.0_f32.powf(output.exposure));
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::BLOOM_TEXTURE]
     }
 
     fn is_enabled(&self) -> bool {
@@ -375,16 +372,6 @@ impl std::fmt::Debug for TonemapPass {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_resource_constants() {
-        // Verify resource constants have expected values
-        assert_eq!(
-            resources::BLOOM_TEXTURE,
-            "bloom_texture",
-            "Bloom texture resource should be named correctly"
-        );
-    }
 
     #[test]
     fn test_mode_conversion() {

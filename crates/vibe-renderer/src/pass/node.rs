@@ -5,15 +5,14 @@
 
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
 use super::frame_buffers::{SceneBuffers, ViewBuffers};
 use super::frame_settings::FrameSettings;
+use super::outputs::PassOutputs;
 use super::targets::TargetViews;
-use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
 
 /// Unique identifier for a node in the pass system.
@@ -85,17 +84,11 @@ pub struct NodeContext<'a> {
 ///
 /// # Interior Mutability
 ///
-/// The `textures` and `buffers` fields use `RefCell` to allow passes to add output
-/// resources during their `run()` method, even though `PassResources` is passed by
-/// immutable reference. This is necessary because passes like `BloomPass` and
-/// `ShadowPass` produce outputs that subsequent passes need to consume.
+/// `outputs` is a `RefCell`, so that a pass can give what it makes to the passes after it
+/// from its `run()` method, which takes `&PassResources`.
 pub struct PassResources {
-    /// Named texture views available to passes.
-    /// Uses RefCell for interior mutability so passes can add outputs during run().
-    pub textures: RefCell<HashMap<String, Arc<TextureView>>>,
-    /// Named buffers available to passes.
-    /// Uses RefCell for interior mutability so passes can add outputs during run().
-    pub buffers: RefCell<HashMap<String, Arc<Buffer>>>,
+    /// What the passes of this frame have made for the passes after them.
+    pub outputs: RefCell<PassOutputs>,
     /// The textures of the frame that the graph makes.
     pub targets: TargetViews,
     /// The buffers made from the camera of the view. The engine fills them before the frame.
@@ -156,8 +149,7 @@ pub struct PassResources {
 impl Default for PassResources {
     fn default() -> Self {
         Self {
-            textures: RefCell::new(HashMap::new()),
-            buffers: RefCell::new(HashMap::new()),
+            outputs: RefCell::default(),
             targets: TargetViews::default(),
             view: None,
             scene: None,
@@ -207,42 +199,6 @@ impl PassResources {
             target_size: (width, height),
             ..Default::default()
         }
-    }
-
-    /// Adds a named texture (mutable version).
-    pub fn add_texture(&mut self, name: impl Into<String>, view: Arc<TextureView>) {
-        self.textures.borrow_mut().insert(name.into(), view);
-    }
-
-    /// Adds a named texture during pass execution (uses interior mutability).
-    ///
-    /// This method allows passes to add output textures during their `run()` method,
-    /// which takes `&PassResources`. This is needed for passes like `BloomPass` that
-    /// produce textures for subsequent passes.
-    pub fn add_texture_output(&self, name: impl Into<String>, view: Arc<TextureView>) {
-        self.textures.borrow_mut().insert(name.into(), view);
-    }
-
-    /// Gets a named texture.
-    #[must_use]
-    pub fn get_texture(&self, name: &str) -> Option<Arc<TextureView>> {
-        self.textures.borrow().get(name).cloned()
-    }
-
-    /// Adds a named buffer.
-    pub fn add_buffer(&mut self, name: impl Into<String>, buffer: Arc<Buffer>) {
-        self.buffers.borrow_mut().insert(name.into(), buffer);
-    }
-
-    /// Gets a named buffer.
-    #[must_use]
-    pub fn get_buffer(&self, name: &str) -> Option<Arc<Buffer>> {
-        self.buffers.borrow().get(name).cloned()
-    }
-
-    /// Adds a named buffer during pass execution (uses interior mutability).
-    pub fn add_buffer_output(&self, name: impl Into<String>, buffer: Arc<Buffer>) {
-        self.buffers.borrow_mut().insert(name.into(), buffer);
     }
 
     /// Returns the render target width.
@@ -335,17 +291,6 @@ impl PassResources {
         self.prev_view_proj
     }
 
-    /// Returns the probes with the indirect light, if there are any.
-    #[must_use]
-    pub fn probes(&self) -> Option<ProbeResources> {
-        Some(ProbeResources {
-            grid: self.get_buffer(resources::PROBE_GRID)?,
-            states: self.get_buffer(resources::PROBE_STATES)?,
-            light: self.get_texture(resources::PROBE_LIGHT)?,
-            depth: self.get_texture(resources::PROBE_DEPTH)?,
-        })
-    }
-
     /// Returns the buffers made from the camera of the view.
     pub fn view(&self) -> Result<&ViewBuffers, NodeError> {
         self.view
@@ -384,50 +329,6 @@ impl PassResources {
     pub fn jitter_offset(&self) -> [f32; 2] {
         self.jitter_offset
     }
-}
-
-/// Well-known resource names used across passes.
-///
-/// Using these constants ensures consistency when sharing resources.
-pub mod resources {
-    // ===== Shadow Resources =====
-
-    /// Shadow atlas texture.
-    pub const SHADOW_ATLAS: &str = "shadow_atlas";
-    /// Base colour and metallic, for deferred lighting.
-    pub const BASE_COLOR: &str = "base_color";
-    /// Light that surfaces send out, for deferred lighting.
-    pub const EMISSIVE: &str = "emissive";
-    /// Place and size of the grid of probes.
-    pub const PROBE_GRID: &str = "probe_grid";
-    /// Which probes can be used.
-    pub const PROBE_STATES: &str = "probe_states";
-    /// Light that probes have measured.
-    pub const PROBE_LIGHT: &str = "probe_light";
-    /// Distances that probes have measured.
-    pub const PROBE_DEPTH: &str = "probe_depth";
-    /// CSM uniform buffer.
-    pub const CSM_UNIFORM: &str = "csm_uniform";
-    /// Depth texture array with the shadow maps of point and spot lights.
-    pub const LOCAL_SHADOW_MAPS: &str = "local_shadow_maps";
-    /// Uniform buffer for sampling [`LOCAL_SHADOW_MAPS`].
-    pub const LOCAL_SHADOWS: &str = "local_shadows";
-
-    // ===== Post-Processing =====
-
-    /// Bloom texture.
-    pub const BLOOM_TEXTURE: &str = "bloom_texture";
-    /// Ambient occlusion texture.
-    pub const AO_TEXTURE: &str = "ao_texture";
-    /// Screen-space reflections texture.
-    pub const SSR_TEXTURE: &str = "ssr_texture";
-
-    // ===== Anti-Aliasing =====
-
-    /// TAA history buffer.
-    pub const TAA_HISTORY: &str = "taa_history";
-    /// Factor for the light, chosen from the brightness of the picture.
-    pub const EXPOSURE: &str = "exposure";
 }
 
 /// A node in the render graph representing a unit of GPU work.
@@ -521,14 +422,6 @@ pub trait Node: Send + Sync + Any {
         // Default: no-op
     }
 
-    /// Returns the input resources this node reads from.
-    ///
-    /// This is used for dependency resolution and execution ordering.
-    /// Override this to declare your node's inputs.
-    fn inputs(&self) -> Vec<&'static str> {
-        Vec::new()
-    }
-
     /// Returns whether this node is currently enabled.
     ///
     /// Disabled nodes are skipped during execution. This allows
@@ -562,10 +455,6 @@ mod tests {
 
         fn is_enabled(&self) -> bool {
             self.enabled
-        }
-
-        fn inputs(&self) -> Vec<&'static str> {
-            vec![resources::SHADOW_ATLAS]
         }
     }
 
@@ -607,7 +496,6 @@ mod tests {
 
         assert_eq!(node.name(), "test");
         assert!(node.is_enabled());
-        assert_eq!(node.inputs(), vec![resources::SHADOW_ATLAS]);
     }
 
     #[test]

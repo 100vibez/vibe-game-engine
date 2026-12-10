@@ -151,9 +151,9 @@ pub use ssr::{
 
 // Render Pass exports (Node-based architecture)
 pub use pass::{
-    resources, AAMode, AAPass, BloomPass, DepthPrepass, Node, NodeContext, NodeError, NodeId,
-    OpaquePass, PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass,
-    TonemapPass, TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
+    AAMode, AAPass, BloomPass, DepthPrepass, Node, NodeContext, NodeError, NodeId, OpaquePass,
+    PassResources, ShadowDebugPass, ShadowPass, SkyboxPass, SsaoPass, SsrPass, TonemapPass,
+    TransparentPass, DEPTH_PREPASS_FORMAT, HDR_FORMAT,
 };
 
 /// Version information for the renderer crate.
