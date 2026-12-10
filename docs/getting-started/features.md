@@ -12,7 +12,7 @@ What the engine can do today. Each section links to the page that describes the 
 | Scenes | Built in code or loaded from a JSON file; a scene cannot be changed for another while the game runs |
 | Assets | glTF models; PNG and JPEG textures |
 
-See [Architecture Overview](../architecture/overview.md) and [Scene Format](../architecture/scene-format.md).
+See [Architecture Overview](../architecture/overview.md) and [Scene Format](../scenes/scene-format.md).
 
 ## Rendering
 
@@ -35,7 +35,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 
-Known input defects and missing parts are recorded as requirements REQ-INPUT-001 to 007 in the [requirements index](../requirements/catalog.md).
+See [Input](../systems/input.md). Known input defects and missing parts are recorded as requirements REQ-INPUT-001 to 007 in the [requirements index](../requirements/catalog.md).
 
 ## Physics
 

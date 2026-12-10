@@ -156,7 +156,7 @@ data.set("speed", serde_json::json!(10.0));
 }
 ```
 
-See [Scene Format Documentation](../../docs/architecture/scene-format.md) for full specification.
+See [Scene Format Documentation](../../docs/scenes/scene-format.md) for full specification.
 
 ## Hierarchy Management
 

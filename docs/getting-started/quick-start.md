@@ -101,7 +101,7 @@ Game::new()
     .run();
 ```
 
-The file format is described in [Scene Format](../architecture/scene-format.md). If the file is missing or invalid, nothing is spawned, the engine logs the error once, and the resource `InitialSceneError` holds it, so that a system of the game can react ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
+The file format is described in [Scene Format](../scenes/scene-format.md). If the file is missing or invalid, nothing is spawned, the engine logs the error once, and the resource `InitialSceneError` holds it, so that a system of the game can react ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
 
 ## Add behaviour
 

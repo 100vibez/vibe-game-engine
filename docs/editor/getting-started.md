@@ -24,36 +24,7 @@ RUST_LOG=debug cargo run -p vibe-editor
 
 ## First launch
 
-The editor opens a window (1280 × 720 the first time) with one new, empty scene, and shows the **project browser**.
-
-| Control | Result |
-|---|---|
-| A project in the list | Click it and press **Open**, or double-click it |
-| **Open Other...** | Choose a folder that contains a `vibe.project.toml` file |
-| **New Project...** | Shows the New Project dialog |
-| **Cancel** or Escape | Closes the browser. The editor runs without a project |
-
-The list holds the projects that were opened before, each with its folder and when it was last opened. Projects whose folder no longer exists are removed from it at startup.
-
-When a project cannot be opened, the browser stays open and says why.
-
-## Creating a project
-
-In the **New Project** dialog, type a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
-
-The editor creates a folder named after the project inside the location:
-
-```text
-<location>/<name>/
-├── vibe.project.toml
-├── Content/
-│   └── Scenes/
-└── Config/
-```
-
-It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
-
-The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
+The editor opens a window (1280 × 720 the first time) with one new, empty scene, and shows the **project browser**, where a project is opened or created. See [Projects and Scenes](projects-and-scenes.md#the-project-browser).
 
 ## A first scene
 
@@ -63,12 +34,6 @@ The dialog stays open and says why when the name is empty, contains `/` or `\`, 
 4. Press Ctrl+S (Cmd+S on macOS). The first save shows a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.scene.json`.
 
 To move the camera, hold Alt and drag in the viewport with the left button (orbit), the middle button (pan) or the right button (zoom). The scroll wheel also zooms.
-
-## Working without a project
-
-If you cancel the project browser, scenes can still be created, opened and saved anywhere on disk. The Assets pane says "No project is open".
-
-To open a project later, use **File > Open Project...**. Opening or creating a project closes the open scenes; the editor [asks first](scene-management.md#unsaved-changes) about scenes with unsaved changes.
 
 ## Settings
 
@@ -87,7 +52,7 @@ There is no preferences dialog. These two settings are changed by editing the fi
 | Setting | Default | Meaning |
 |---|---|---|
 | `project.auto_load_last_project` | `false` | Open the last project at startup instead of showing the project browser |
-| `auto_save_interval_secs` | `300` | Seconds between two rounds of [autosave](scene-management.md#autosave) |
+| `auto_save_interval_secs` | `300` | Seconds between two rounds of [autosave](projects-and-scenes.md#autosave) |
 
 A saved arrangement of panes that cannot be used, for example one from another version of the editor, gives the default arrangement. The other preferences are kept.
 
@@ -99,5 +64,5 @@ A saved arrangement of panes that cannot be used, for example one from another v
 ## Next steps
 
 - [User Interface](user-interface.md)
-- [Scene Management](scene-management.md)
+- [Projects and Scenes](projects-and-scenes.md)
 - [Entity Operations](entity-operations.md)

@@ -213,14 +213,18 @@ mod rendering_guide {
 mod book {
     #[doc = include_str!("../../../docs/architecture/overview.md")]
     mod architecture_overview {}
+    #[doc = include_str!("../../../docs/architecture/app-and-frame-loop.md")]
+    mod architecture_app_and_frame_loop {}
     #[doc = include_str!("../../../docs/architecture/ecs.md")]
     mod architecture_ecs {}
-    #[doc = include_str!("../../../docs/architecture/scene-format.md")]
-    mod architecture_scene_format {}
-    #[doc = include_str!("../../../docs/architecture/scene-driven-games.md")]
-    mod architecture_scene_driven_games {}
+    #[doc = include_str!("../../../docs/scenes/scene-format.md")]
+    mod scenes_scene_format {}
+    #[doc = include_str!("../../../docs/scenes/scene-driven-games.md")]
+    mod scenes_scene_driven_games {}
     #[doc = include_str!("../../../docs/getting-started/quick-start.md")]
     mod getting_started_quick_start {}
+    #[doc = include_str!("../../../docs/systems/input.md")]
+    mod systems_input {}
     #[doc = include_str!("../../../docs/systems/physics.md")]
     mod systems_physics {}
     #[doc = include_str!("../../../docs/reference/api.md")]

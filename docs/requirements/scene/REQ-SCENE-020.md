@@ -35,7 +35,7 @@ Tests named `req_scene_020_*` in `vibe-scene`, on scenes with one and with two l
 
 ## Notes
 
-Not part of this requirement: removing an entity of the source, adding a child to an entity of the source, and changing its parent or its tags. They are named in `docs/architecture/scene-features.md` when they are asked for.
+Not part of this requirement: removing an entity of the source, adding a child to an entity of the source, and changing its parent or its tags. They are named in `docs/scenes/scene-features.md` when they are asked for.
 
 Fields are set at the first level of the data of a component. A component whose data is not a map is replaced whole.
 

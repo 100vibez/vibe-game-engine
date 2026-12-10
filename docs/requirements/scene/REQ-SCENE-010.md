@@ -17,7 +17,7 @@ When the editor adds an entity for a model file, it SHALL give the entity a `Mes
 
 `create_mesh_entity` writes `"Mesh": {"path": "<path>"}`. The engine's `Mesh` (`crates/vibe-renderer/src/mesh.rs`) has no field `path`. The struct has `#[serde(default)]` and does not reject unknown fields, so `SceneSpawner::spawn_components` reads the component without an error, drops `path`, and takes the default `source`, which is `MeshSource::Primitive(PrimitiveType::Cube)`. A game therefore shows a cube where the scene has a model, and no message says so.
 
-The scene builder (`mesh_asset` in `crates/vibe-scene/src/builder.rs`) and `docs/architecture/scene-format.md` already use the `source` form. The editor is the only writer of the `path` form.
+The scene builder (`mesh_asset` in `crates/vibe-scene/src/builder.rs`) and `docs/scenes/scene-format.md` already use the `source` form. The editor is the only writer of the `path` form.
 
 ## Acceptance criteria
 

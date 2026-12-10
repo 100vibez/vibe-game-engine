@@ -23,7 +23,7 @@ The editor has three answers to "which files are scenes":
 
 Nothing in the repository writes or reads a scene with the extension `.vibe`; only `AssetKind::of_file` names it.
 
-The engine does not care about the name of a scene file (`docs/architecture/scene-format.md`), and its example is `main.scene.json`. One ending, the one the editor already suggests, tells scenes apart from other JSON files of a project.
+The engine does not care about the name of a scene file (`docs/scenes/scene-format.md`), and its example is `main.scene.json`. One ending, the one the editor already suggests, tells scenes apart from other JSON files of a project.
 
 ## Acceptance criteria
 

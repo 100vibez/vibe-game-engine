@@ -55,9 +55,11 @@ These keys do nothing when the pointer is over another pane, or while you type i
 | Alt + middle drag | Viewport | Pan the camera |
 | Alt + right drag | Viewport | Zoom the camera |
 | Scroll wheel | Viewport | Zoom the camera |
+| Left click | Hierarchy | Select the entity of the row; on the empty space under the rows, clear the selection |
 | Shift + click | Hierarchy | Select a range |
+| Click the arrow of a row | Hierarchy | Show or hide the children |
 | Double click | Hierarchy | Rename the entity |
-| Drag a row | Hierarchy | Give the entity another parent |
+| Drag a row | Hierarchy | Onto another row: make the entity a child of that entity. Onto the empty space: make it a root |
 | Right click | Hierarchy, Viewport, Assets | Context menu |
 | Double click | Assets | Open a scene file or a folder |
 | Drag | Assets to viewport | Open a scene, or add a model as an entity |

@@ -17,7 +17,7 @@ The editor's viewport SHALL draw an entity that has a `Material` component in th
 
 `EntityRenderer::prepare` reads the field `color` of the `Material` data and nothing else. An entity whose `Material` has no `color` is drawn grey.
 
-The colour field of the format is `base_color` (`Material` in `crates/vibe-renderer/src/material.rs`, `docs/architecture/scene-format.md`). The engine does not read `color`: the field of that name in the struct is deprecated and has `#[serde(skip_deserializing)]`.
+The colour field of the format is `base_color` (`Material` in `crates/vibe-renderer/src/material.rs`, `docs/scenes/scene-format.md`). The engine does not read `color`: the field of that name in the struct is deprecated and has `#[serde(skip_deserializing)]`.
 
 The two programs therefore never agree. A scene that a game draws in colour, such as `examples/game-from-scene/assets/main.scene.json`, is all grey in the editor. A scene that the editor draws in colour, such as `assets/scenes/test_scene.json`, has white materials in a game.
 

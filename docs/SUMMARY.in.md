@@ -18,9 +18,8 @@
 - [Getting Started](editor/getting-started.md)
 - [User Interface](editor/user-interface.md)
 - [Keyboard Shortcuts](editor/keyboard-shortcuts.md)
-- [Scene Management](editor/scene-management.md)
+- [Projects and Scenes](editor/projects-and-scenes.md)
 - [Entity Operations](editor/entity-operations.md)
-- [Transform Tools](editor/transform-tools.md)
 - [Asset Browser](editor/asset-browser.md)
 
 ---
@@ -28,11 +27,17 @@
 # Architecture
 
 - [Overview](architecture/overview.md)
+- [The App and the Frame Loop](architecture/app-and-frame-loop.md)
 - [Entity Component System](architecture/ecs.md)
-- [Scene Format](architecture/scene-format.md)
-- [Scene-Driven Games](architecture/scene-driven-games.md)
-- [Scene Features](architecture/scene-features.md)
 - [ECS Features](architecture/ecs-features.md)
+
+---
+
+# Scenes
+
+- [Scene Format](scenes/scene-format.md)
+- [Scene-Driven Games](scenes/scene-driven-games.md)
+- [Scene Features](scenes/scene-features.md)
 
 ---
 
@@ -52,6 +57,7 @@
 
 # Systems
 
+- [Input](systems/input.md)
 - [Physics](systems/physics.md)
 - [Text](systems/text.md)
 - [User Interface](systems/ui.md)

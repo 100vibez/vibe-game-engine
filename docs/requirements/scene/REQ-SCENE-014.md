@@ -17,7 +17,7 @@ When the data of a component that the spawner knows has a field that the compone
 
 `spawn_components` reads each known component with `ComponentData::to_value`. `Material`, `Mesh` and the light components have `#[serde(default)]` and do not reject unknown fields. A wrong field name is therefore dropped without a message, and the field that was meant takes its default.
 
-Both defects of issue #46 stayed hidden this way. `"Material": {"color": [...]}` gives a white material, and `"Mesh": {"path": "..."}` gives a cube. `docs/architecture/scene-format.md` states the rule: "Fields that the reader does not know are ignored without a message."
+Both defects of issue #46 stayed hidden this way. `"Material": {"color": [...]}` gives a white material, and `"Mesh": {"path": "..."}` gives a cube. `docs/scenes/scene-format.md` states the rule: "Fields that the reader does not know are ignored without a message."
 
 With a report, a scene in an old shape, or a scene with a typing error, says what is wrong when it is loaded.
 

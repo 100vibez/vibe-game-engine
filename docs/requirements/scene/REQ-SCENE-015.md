@@ -17,7 +17,7 @@ Every scene file that is kept in the repository SHALL contain only component nam
 
 The repository has two scene files. `examples/game-from-scene/assets/main.scene.json` uses `Mesh.source` and `Material.base_color` and is drawn by a game as written.
 
-`assets/scenes/test_scene.json` was in the shape of the old editor. Eight of its ten entities had `"Material": {"color": [...]}` and none had a `Mesh`. The editor's viewport showed eight coloured cubes and two grey ones. A game showed nothing: the colours were dropped, and without a `Mesh` no entity is drawn. `docs/architecture/scene-format.md` pointed to this file as an example of a scene from the editor.
+`assets/scenes/test_scene.json` was in the shape of the old editor. Eight of its ten entities had `"Material": {"color": [...]}` and none had a `Mesh`. The editor's viewport showed eight coloured cubes and two grey ones. A game showed nothing: the colours were dropped, and without a `Mesh` no entity is drawn. `docs/scenes/scene-format.md` pointed to this file as an example of a scene from the editor.
 
 A file in the repository is copied as a model for new scenes, so it has to be right.
 

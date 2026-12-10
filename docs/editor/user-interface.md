@@ -33,7 +33,7 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | Close Scene | Closes the active scene |
 | Exit | Closes the editor |
 
-See [Scene Management](scene-management.md) for how these behave.
+See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 
 ### Edit
 
@@ -44,7 +44,7 @@ See [Scene Management](scene-management.md) for how these behave.
 | Duplicate | Copy followed by paste |
 | Delete | Deletes the selected entities |
 | Select All | Selects every entity in the active scene |
-| Autosave | Turns [autosave](scene-management.md#autosave) on or off. Marked while it is on |
+| Autosave | Turns [autosave](projects-and-scenes.md#autosave) on or off. Marked while it is on |
 | Autosave Every | A submenu that sets the interval of autosave: 1, 5, 10 or 30 minutes. The interval in force is marked |
 
 ### Entity
@@ -103,33 +103,22 @@ The viewport shows the active scene from an orbit camera.
 
 | Button | Action |
 |---|---|
-| Select, Move, Rotate, Scale | Choose the [transform tool](transform-tools.md). The active one is highlighted |
-| Local | Makes the handles of the gizmo follow the [rotation of the entity](transform-tools.md#world-and-local-axes). Off at the start |
+| Select, Move, Rotate, Scale | Choose the [transform tool](entity-operations.md#transform-tools). The active one is highlighted |
+| Local | Makes the handles of the gizmo follow the [rotation of the entity](entity-operations.md#world-and-local-axes). Off at the start |
 | Focus | Brings the selected entities into view. Disabled with nothing selected |
-| Play, Pause, Stop | See [Play, Pause and Stop](scene-management.md#play-pause-and-stop) |
+| Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 
 The text next to the buttons says "Editing", "Playing" or "Paused".
 
 ### Camera
 
-| Input | Action |
-|---|---|
-| Alt + left drag | Orbit around the focus point |
-| Alt + middle drag | Pan |
-| Alt + right drag | Zoom |
-| Scroll wheel | Zoom |
-| F, or the Focus button | Make the centre of the selected entities the focus point, at a distance that shows all of them |
-| Home, or Reset Camera in the context menu | Reset the camera |
+The camera orbits around a focus point, and can be panned and zoomed. The keys and mouse inputs that move it are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#with-the-pointer-over-the-viewport).
 
-F and Home work only while the pointer is over the viewport. Focus does not change the direction from which the camera looks. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
+Focus, with F or the Focus button, makes the centre of the selected entities the focus point, at a distance that shows all of them. It does not change the direction from which the camera looks. Reset Camera, with Home or in the context menu, puts the camera back where it is when the editor starts, 10 units from the origin. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
 
 ### Selecting
 
-| Input | Action |
-|---|---|
-| Click a cube | Select that entity only |
-| Click empty space | Clear the selection |
-| Ctrl + click a cube (Cmd on macOS) | Add the entity to the selection or remove it |
+A click on a cube selects that entity only, and a click on empty space clears the selection. Ctrl + click adds an entity to the selection or removes it; see [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
 
 A right click opens the context menu. On a cube that is not selected it selects that entity first.
 
@@ -142,19 +131,7 @@ A click with Alt held does not select. The test follows the cube as it is drawn,
 
 ## Hierarchy
 
-The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent.
-
-| Input | Action |
-|---|---|
-| Click | Select the entity |
-| Ctrl + click (Cmd on macOS) | Add the entity to the selection or remove it |
-| Shift + click | Select a range |
-| Click the empty space under the rows | Clear the selection |
-| Click the arrow | Show or hide the children |
-| Double click | Rename the entity |
-| Drag a row onto another row | Make the entity a child of that entity |
-| Drag a row onto the empty space | Make the entity a root |
-| Right click | Open the context menu |
+The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, and the arrow of a row shows or hides them. The clicks and drags of the Hierarchy are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
 
 A right click on a row that is not selected selects it first.
 
