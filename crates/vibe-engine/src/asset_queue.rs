@@ -58,9 +58,10 @@ struct Threads {
     done: Mutex<Receiver<Done>>,
 }
 
-/// The assets whose files are being read, and those that are read and wait to be taken.
+/// The assets whose files are being read, those that are read and wait to be taken, and the
+/// copies that the renderer is making of loaded assets.
 ///
-/// The engine keeps it. A game reads the two counts, for example to show how far loading is.
+/// The engine keeps it. A game reads the counts, for example to show how far loading is.
 #[derive(Default)]
 pub struct AssetQueue {
     threads: Option<Threads>,
@@ -69,6 +70,10 @@ pub struct AssetQueue {
     finished: VecDeque<Done>,
     /// Models that are read, with the pictures that they wait for.
     models: Vec<(AssetId, GltfScene, Vec<AssetId>)>,
+    /// The time that the loading system used in this frame.
+    spent: Duration,
+    /// Copies that the renderer asked its threads for and has not taken yet.
+    copying: usize,
 }
 vibe_core::resource!(AssetQueue);
 
@@ -86,10 +91,43 @@ impl AssetQueue {
         self.finished.len()
     }
 
-    /// Whether nothing is being read and nothing waits.
+    /// The number of copies that the renderer is making of loaded assets: the textures of a
+    /// picture, and the meshes of a model. Until its copy is made, a loaded asset is not in
+    /// the picture.
+    ///
+    /// The renderer writes the count when it has drawn a frame. So a system in the phase
+    /// `Update` reads the count of the frame before, which fits the states and the marks
+    /// that it reads. A program without a window has no such copies, and the count is 0.
+    #[must_use]
+    pub fn copying(&self) -> usize {
+        self.copying
+    }
+
+    /// Whether nothing is being read, nothing waits and no copy is being made.
     #[must_use]
     pub fn is_idle(&self) -> bool {
-        self.reading == 0 && self.finished.is_empty() && self.models.is_empty()
+        !self.is_loading() && self.copying == 0
+    }
+
+    /// Whether the loading system has work: a file is being read, or an asset waits.
+    pub(crate) fn is_loading(&self) -> bool {
+        self.reading > 0 || !self.finished.is_empty() || !self.models.is_empty()
+    }
+
+    /// The part of the budget that the loading system used in this frame. The renderer has
+    /// the rest for its copies.
+    pub(crate) fn spent(&self) -> Duration {
+        self.spent
+    }
+
+    /// Notes the number of copies that the renderer is making.
+    pub(crate) fn set_copying(&mut self, copying: usize) {
+        self.copying = copying;
+    }
+
+    /// Notes the time that the loading system used in this frame.
+    pub(crate) fn set_spent(&mut self, spent: Duration) {
+        self.spent = spent;
     }
 
     /// Gives a file to the threads. Without a thread, the file is read here.

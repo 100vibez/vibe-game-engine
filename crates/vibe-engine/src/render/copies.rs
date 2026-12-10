@@ -1,0 +1,291 @@
+//! The threads that make the copies of the renderer: the textures of a picture and the
+//! meshes of a model (REQ-ASSET-009).
+//!
+//! Making a copy takes long: a picture is decoded, made smaller for its mipmaps and
+//! compressed, and the vertices of a model are put together. A frame does none of this. It
+//! gives the work to these threads, and takes what they have finished.
+
+use std::collections::{HashSet, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
+use vibe_assets::AssetId;
+
+use super::model::ModelCopies;
+use super::textures::TextureId;
+use crate::asset_loading::{Named, Stores};
+use crate::asset_queue::AssetBudget;
+
+/// Finished copies that may wait for a frame to take them. A thread that has one more waits
+/// itself, which limits the memory that prepared textures need.
+const WAITING_COPIES: usize = 4;
+
+/// What a thread has made.
+pub(super) enum Made {
+    /// The textures of a picture, one for each content that was asked for.
+    Textures {
+        id: TextureId,
+        /// What messages call the picture.
+        name: String,
+        contents: Vec<TextureContent>,
+        textures: Result<Vec<GpuTexture>, String>,
+    },
+    /// The meshes of a model.
+    Model {
+        id: AssetId,
+        /// The path of the model, for messages.
+        file: String,
+        copies: Result<ModelCopies, String>,
+    },
+}
+
+/// How a frame takes the copies that the threads have finished.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum TakeCopies {
+    /// Until this time is used, and at least one, so that loading always moves on.
+    Within(Duration),
+    /// All that were asked for. The frame waits for them.
+    All,
+}
+
+/// What the table of objects waits for. It is made again when one of them is there, and not
+/// in every frame.
+#[derive(Default)]
+pub(super) struct Waits {
+    /// Assets that were not loaded when the table was made.
+    assets: Vec<Named>,
+    /// Whether the table needs a copy that a thread is making.
+    copies: bool,
+    /// Whether a copy was taken since the table was made.
+    arrived: bool,
+}
+
+impl Waits {
+    /// The table needs an asset that is not loaded yet.
+    pub fn for_asset(&mut self, named: Named) {
+        if !self.assets.contains(&named) {
+            self.assets.push(named);
+        }
+    }
+
+    /// The table needs a copy that a thread is making.
+    pub fn for_copy(&mut self) {
+        self.copies = true;
+    }
+
+    /// A frame took a copy.
+    pub fn copy_arrived(&mut self) {
+        self.arrived |= self.copies;
+    }
+
+    /// Whether the table waits for anything.
+    pub fn is_waiting(&self) -> bool {
+        self.copies || !self.assets.is_empty()
+    }
+
+    /// Whether something that the table waits for is there now.
+    pub fn is_over(&self, stores: Stores<'_>) -> bool {
+        let is_here = |named: &Named| !stores.is_waiting(*named);
+        self.arrived || self.assets.iter().any(is_here)
+    }
+}
+
+/// Everything about the copies that are not there yet.
+pub(super) struct Copies {
+    pub makers: Makers,
+    pub waits: Waits,
+    pub take: TakeCopies,
+    /// The models whose meshes a thread is making.
+    pub models: HashSet<AssetId>,
+}
+
+impl Default for Copies {
+    /// Nothing is asked for. A frame takes copies within the default of [`AssetBudget`].
+    fn default() -> Self {
+        Self {
+            makers: Makers::new(),
+            waits: Waits::default(),
+            take: TakeCopies::Within(AssetBudget::default().0),
+            models: HashSet::new(),
+        }
+    }
+}
+
+/// Work for a thread. `lost` is what the thread gives back when the work panics.
+struct Job {
+    work: Box<dyn FnOnce() -> Made + Send>,
+    lost: Made,
+}
+
+/// The threads that make copies, and what they have finished.
+pub(super) struct Makers {
+    jobs: Option<Sender<Job>>,
+    made: Mutex<Receiver<Made>>,
+    finished: SyncSender<Made>,
+    /// Copies that were made on the thread of the frame, because no other thread runs.
+    made_here: VecDeque<Made>,
+    /// Copies that were asked for and not taken yet.
+    pending: usize,
+}
+
+impl Makers {
+    /// Nothing is started until the first copy is asked for.
+    pub fn new() -> Self {
+        let (finished, made) = mpsc::sync_channel(WAITING_COPIES);
+        Self {
+            jobs: None,
+            made: Mutex::new(made),
+            finished,
+            made_here: VecDeque::new(),
+            pending: 0,
+        }
+    }
+
+    /// The number of copies that were asked for and not taken yet.
+    pub fn pending(&self) -> usize {
+        self.pending
+    }
+
+    /// Gives work to the threads. `lost` is taken in its place if the work panics, so that
+    /// a decoder that panics costs one copy, and not the program.
+    pub fn make(&mut self, work: impl FnOnce() -> Made + Send + 'static, lost: Made) {
+        let finished = &self.finished;
+        let jobs = self.jobs.get_or_insert_with(|| start_threads(finished));
+        let job = Job {
+            work: Box::new(work),
+            lost,
+        };
+        self.pending += 1;
+        if let Err(mpsc::SendError(job)) = jobs.send(job) {
+            self.made_here.push_back(run(job));
+        }
+    }
+
+    /// The next finished copy. With `wait`, a copy that is still being made is waited for.
+    pub fn take(&mut self, wait: bool) -> Option<Made> {
+        if self.pending == 0 {
+            return None;
+        }
+        let made = self.made_here.pop_front().or_else(|| {
+            let made = self.made.lock().ok()?;
+            if wait {
+                made.recv().ok()
+            } else {
+                made.try_recv().ok()
+            }
+        })?;
+        self.pending -= 1;
+        Some(made)
+    }
+}
+
+fn run(job: Job) -> Made {
+    catch_unwind(AssertUnwindSafe(job.work)).unwrap_or(job.lost)
+}
+
+/// Starts the threads: one for each processor core but one, and eight at most. They end
+/// when the renderer is dropped.
+fn start_threads(finished: &SyncSender<Made>) -> Sender<Job> {
+    let (jobs, waiting) = mpsc::channel::<Job>();
+    let waiting = Arc::new(Mutex::new(waiting));
+    let cores = std::thread::available_parallelism().map_or(2, usize::from);
+    for index in 0..cores.saturating_sub(1).clamp(1, 8) {
+        let (waiting, finished) = (Arc::clone(&waiting), finished.clone());
+        let work = move || loop {
+            let job = match waiting.lock() {
+                Ok(waiting) => waiting.recv(),
+                Err(_) => return,
+            };
+            let Ok(job) = job else {
+                return;
+            };
+            if finished.send(run(job)).is_err() {
+                return;
+            }
+        };
+        let thread = std::thread::Builder::new().name(format!("vibe-copies-{index}"));
+        if let Err(err) = thread.spawn(work) {
+            log::warn!("A thread for the copies of the renderer could not be started: {err}");
+        }
+    }
+    jobs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn failed(name: &str) -> Made {
+        Made::Model {
+            id: AssetId::generate(),
+            file: name.to_owned(),
+            copies: Err("not made".to_string()),
+        }
+    }
+
+    fn name_of(made: Option<Made>) -> Option<String> {
+        match made? {
+            Made::Model { file, .. } => Some(file),
+            Made::Textures { name, .. } => Some(name),
+        }
+    }
+
+    /// REQ-ASSET-009: the work is done on other threads, and a frame takes what is finished.
+    #[test]
+    fn req_asset_009_copies_are_made_on_other_threads() {
+        let here = std::thread::current().id();
+        let mut makers = Makers::new();
+        assert!(makers.take(true).is_none());
+        let work = move || {
+            assert_ne!(std::thread::current().id(), here);
+            failed("made")
+        };
+        makers.make(work, failed("lost"));
+        assert_eq!(makers.pending(), 1);
+        assert_eq!(name_of(makers.take(true)).as_deref(), Some("made"));
+        assert_eq!(makers.pending(), 0);
+    }
+
+    /// Work that panics costs one copy: the frame takes what was given for that case.
+    #[test]
+    fn work_that_panics_gives_what_was_named_for_that() {
+        let mut makers = Makers::new();
+        makers.make(|| panic!("a decoder that panics"), failed("lost"));
+        makers.make(|| failed("made"), failed("lost too"));
+        let mut names = [name_of(makers.take(true)), name_of(makers.take(true))];
+        names.sort();
+        assert_eq!(names.map(Option::unwrap_or_default), ["lost", "made"]);
+        assert!(makers.take(false).is_none());
+    }
+
+    /// The table is made again when something that it waits for is there, and not before.
+    #[test]
+    fn req_asset_009_the_table_waits_until_a_copy_or_an_asset_is_there() {
+        let models = vibe_assets::Assets::default();
+        let (images, skies) = Default::default();
+        let stores = Stores::new(&models, &images, &skies);
+        let mut waits = Waits::default();
+        // A copy that nobody waits for changes nothing.
+        waits.copy_arrived();
+        assert!(!waits.is_waiting() && !waits.is_over(stores));
+
+        waits.for_copy();
+        assert!(waits.is_waiting() && !waits.is_over(stores));
+        waits.copy_arrived();
+        assert!(waits.is_over(stores));
+
+        // An asset that is not loaded is waited for until its state says more.
+        let mut waits = Waits::default();
+        let model = AssetId::generate();
+        waits.for_asset(Named::Model(model));
+        waits.for_asset(Named::Model(model));
+        assert!(waits.is_waiting() && !waits.is_over(stores));
+        let mut models = vibe_assets::Assets::<vibe_assets::GltfScene>::default();
+        let failed = vibe_assets::LoadState::Failed("no such file".to_string());
+        models.set_load_state(&vibe_assets::Handle::new(model), failed);
+        assert!(waits.is_over(Stores::new(&models, &images, &skies)));
+    }
+}

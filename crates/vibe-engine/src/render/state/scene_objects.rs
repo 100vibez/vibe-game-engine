@@ -12,10 +12,11 @@ use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 
 use super::RenderState;
-use crate::asset_loading::{Found, Stores};
+use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
+use crate::render::copies::Waits;
 use crate::render::extraction::RenderableEntity;
-use crate::render::model::{Loading, Model, ModelPart};
+use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{MaterialTextures, TextureId};
 
 /// An entity whose objects are in the table.
@@ -82,17 +83,17 @@ struct NewTable {
 
 impl RenderState {
     /// Brings the table of objects up to date. `stores` has the models and the pictures that
-    /// the copies of the renderer are made from. The table is made again while an asset that
-    /// it needs is not loaded yet.
-    pub(super) fn update_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
+    /// the copies of the renderer are made from. The table is made again when the entities
+    /// changed, and when an asset or a copy that it waited for is there.
+    fn update_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
         let same = self.known_entities.len() == entities.len()
             && self
                 .known_entities
                 .iter()
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
-        if !same || self.objects_wait {
-            self.objects_wait = false;
+        if !same || self.copies.waits.is_over(stores) {
+            self.copies.waits = Waits::default();
             self.replace_objects(entities, stores);
             return;
         }
@@ -240,8 +241,8 @@ impl RenderState {
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
     }
 
-    /// The meshes that an entity with a `Material` draws. The copies of a model are made on
-    /// first use, without the textures of its file, which such an entity does not show.
+    /// The meshes that an entity with a `Material` draws. It does not show the textures of
+    /// the file of a model, so they are not asked for.
     fn meshes_of(
         &mut self,
         source: &MeshSource,
@@ -253,7 +254,7 @@ impl RenderState {
                 let device = &self.context.device;
                 Arc::new([self.mesh_cache.primitive(device, primitive)])
             }
-            (MeshSource::Asset(file), Some(id)) => match self.model(id, file, stores, false) {
+            (MeshSource::Asset(file), Some(id)) => match self.model(id, file, stores) {
                 Some(model) => model.meshes(),
                 None => Arc::new([]),
             },
@@ -261,54 +262,39 @@ impl RenderState {
         }
     }
 
-    /// Returns the parts of a model, whose copies are made on first use. A model that is not
-    /// loaded has no parts.
+    /// Returns the parts of a model. A model that is not loaded, or whose copies are not
+    /// made yet, has no parts.
     fn model_parts(&mut self, id: AssetId, file: &str, stores: Stores<'_>) -> Arc<[ModelPart]> {
-        if self.model(id, file, stores, true).is_none() {
+        if self.model(id, file, stores).is_none() {
             return Arc::new([]);
         }
-        let with = Loading {
-            device: &self.context.device,
-            queue: &self.context.queue,
-            stores,
-        };
         match self.models.get_mut(&id) {
-            Some(model) => model.parts(&with, &mut self.textures),
+            Some(model) => model.parts(stores, &mut self.textures, &mut self.copies),
             None => Arc::new([]),
         }
     }
 
-    /// The copies of a model, which are made from the store on first use, with the textures
-    /// of its file if `with_textures`. A model that failed has none. One that is not loaded
-    /// yet has none in this frame.
-    fn model(
-        &mut self,
-        id: AssetId,
-        file: &str,
-        stores: Stores<'_>,
-        with_textures: bool,
-    ) -> Option<&Model> {
+    /// The copies of a model. Threads make them from the model in the store when it is first
+    /// used, and until then the model has none. A model that failed never has any.
+    fn model(&mut self, id: AssetId, file: &str, stores: Stores<'_>) -> Option<&Model> {
         if !self.models.contains_key(&id) {
-            let scene = match stores.model(id) {
-                Found::Loaded(scene) => scene,
-                Found::Failed => return None,
-                Found::Waiting => {
-                    self.objects_wait = true;
-                    return None;
+            match stores.shared_model(id) {
+                Some(scene) => {
+                    let device = &self.context.device;
+                    model::request(&mut self.copies, device, (id, file), scene);
+                    self.copies.waits.for_copy();
                 }
-            };
-            let with = Loading {
-                device: &self.context.device,
-                queue: &self.context.queue,
-                stores,
-            };
-            let textures = with_textures.then_some(&mut self.textures);
-            let model = Model::new(&with, (id, file), scene, textures);
-            self.models.insert(id, model);
+                None if stores.is_waiting(Named::Model(id)) => {
+                    self.copies.waits.for_asset(Named::Model(id));
+                }
+                None => {}
+            }
+            return None;
         }
         self.models.get(&id)
     }
 }
 
+mod copies;
 #[cfg(test)]
 mod tests;

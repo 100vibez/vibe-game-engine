@@ -1,6 +1,8 @@
-//! The table of objects and assets that are loaded later than their entity.
+//! The table of objects, assets that are loaded later than their entity, and copies that
+//! threads make.
 
 use std::io::Cursor;
+use std::time::Duration;
 
 use glam::Mat4;
 use vibe_assets::gltf_loader::{GltfMesh, GltfNode, GltfPrimitive};
@@ -47,45 +49,56 @@ fn picture() -> EncodedImage {
     EncodedImage::new(bytes).expect("a picture")
 }
 
-/// Brings the table up to date with the world, and returns the number of its objects.
+/// Does what a frame does for the table of objects: takes finished copies and brings the
+/// table up to date with the world. Returns the number of objects in the table.
 fn update(state: &mut RenderState, world: &mut World) -> usize {
     compute_global_transforms(world);
     let scene = extract_scene_data(world, 1.0);
-    state.update_objects(&scene.entities, Stores::of(world));
+    state.bring_objects_up_to_date(&scene.entities, Stores::of(world));
     let table = state.objects.read().expect("the table of objects");
     table.objects().len()
+}
+
+fn state() -> Option<RenderState> {
+    let context = pollster::block_on(RenderContext::new_headless(64, 64)).ok()?;
+    let config = RenderPipelineConfig::default();
+    let settings = TextureSettings {
+        folder: None,
+        ..Default::default()
+    };
+    Some(RenderState::from_context(context, config, &settings).expect("state"))
+}
+
+fn textured(picture: &str) -> Material {
+    Material {
+        base_color_texture: Some(picture.to_owned()),
+        ..Default::default()
+    }
 }
 
 /// An entity can name an asset after the loading system of its frame ran, so the renderer
 /// meets an asset that is not loaded yet. It draws the entity without it, and makes the
 /// table again in the frame in which the asset is loaded, though no entity changed
 /// (REQ-ASSET-005: "loaded" is the store, and the renderer makes its copy when it needs it).
+///
+/// The renderer waits for its copies here, as `HeadlessRenderer` does.
 #[test]
 fn req_asset_005_an_asset_that_is_loaded_later_is_drawn_from_then_on() {
-    let Some(context) = pollster::block_on(RenderContext::new_headless(64, 64)).ok() else {
+    let Some(mut state) = state() else {
         return;
     };
-    let config = RenderPipelineConfig::default();
-    let settings = TextureSettings {
-        folder: None,
-        ..Default::default()
-    };
-    let mut state = RenderState::from_context(context, config, &settings).expect("state");
+    state.wait_for_copies();
     let mut world = World::new();
     world.spawn((Transform::default(), Mesh::asset("late.gltf")));
-    let textured = Material {
-        base_color_texture: Some("late.png".to_owned()),
-        ..Default::default()
-    };
-    world.spawn((Transform::default(), Mesh::cube(), textured));
+    world.spawn((Transform::default(), Mesh::cube(), textured("late.png")));
 
     // Nothing is loaded: the cube is drawn with the default texture, the model is not.
     let before = update(&mut state, &mut world);
     assert!(before > 0);
-    assert!(state.objects_wait);
+    assert!(state.copies.waits.is_waiting());
     assert!(state.material_bind_group_cache.is_empty());
     assert_eq!(update(&mut state, &mut world), before);
-    assert!(state.objects_wait);
+    assert!(state.copies.waits.is_waiting());
 
     let names = world.resource::<AssetNames>();
     let model = names.find::<GltfScene>("late.gltf").expect("a handle");
@@ -95,14 +108,73 @@ fn req_asset_005_an_asset_that_is_loaded_later_is_drawn_from_then_on() {
     world.insert_resource(models);
     let after_model = update(&mut state, &mut world);
     assert!(after_model > before, "the model is not drawn");
-    assert!(state.objects_wait, "the texture is still missing");
+    assert!(
+        state.copies.waits.is_waiting(),
+        "the texture is still missing"
+    );
 
     let mut images = Assets::<EncodedImage>::default();
     images.insert_with_id(image.id(), picture());
     world.insert_resource(images);
     assert_eq!(update(&mut state, &mut world), after_model);
-    assert!(!state.objects_wait);
+    assert!(!state.copies.waits.is_waiting());
     assert_eq!(state.material_bind_group_cache.len(), 1);
+    assert_eq!(state.pending_copies(), 0);
+}
+
+/// REQ-ASSET-009, criteria 1, 4 and 5, for the copies of the renderer: threads make them
+/// and frames go on. With a budget of zero a frame takes one finished copy. An entity is
+/// drawn without its asset until the copy is taken.
+#[test]
+fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
+    let Some(mut state) = state() else {
+        return;
+    };
+    state.take_copies_within(Duration::ZERO);
+    let mut world = World::new();
+    world.spawn((Transform::default(), Mesh::asset("now.gltf")));
+    let pictures = ["a.png", "b.png", "c.png"];
+    for name in pictures {
+        world.spawn((Transform::default(), Mesh::cube(), textured(name)));
+    }
+    // The handles are made when the world is read. Every asset is loaded before a frame.
+    extract_scene_data(&mut world, 1.0);
+    let names = world.resource::<AssetNames>();
+    let model = names.find::<GltfScene>("now.gltf").expect("a handle");
+    let mut models = Assets::<GltfScene>::default();
+    models.insert_with_id(model.id(), triangle());
+    let mut images = Assets::<EncodedImage>::default();
+    for name in pictures {
+        let image = names.find::<EncodedImage>(name).expect("a handle");
+        images.insert_with_id(image.id(), picture());
+    }
+    world.insert_resource(models);
+    world.insert_resource(images);
+
+    // The frame that asks for the copies does not wait for them.
+    let cubes = update(&mut state, &mut world);
+    assert!(cubes > 0);
+    assert_eq!(state.pending_copies(), 4);
+    assert!(state.material_bind_group_cache.is_empty());
+
+    let mut pending = 4;
+    for _ in 0..5000 {
+        std::thread::sleep(Duration::from_millis(1));
+        update(&mut state, &mut world);
+        let left = state.pending_copies();
+        assert!(pending - left <= 1, "a frame took more than one copy");
+        pending = left;
+        if pending == 0 {
+            break;
+        }
+    }
+    assert_eq!(pending, 0, "the threads did not finish the copies");
+    assert!(
+        update(&mut state, &mut world) > cubes,
+        "the model is not drawn"
+    );
+    assert_eq!(state.material_bind_group_cache.len(), pictures.len());
+    assert!(!state.copies.waits.is_waiting());
 }
 
 /// The same for the picture of the sky: the built-in sky is shown until the picture is

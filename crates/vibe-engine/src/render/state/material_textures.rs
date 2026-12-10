@@ -2,15 +2,17 @@
 
 use std::sync::Arc;
 
+use vibe_assets::gpu_texture::TextureContent;
+use vibe_assets::{AssetId, EncodedImage};
 use vibe_renderer::{create_material_texture_bind_group, Material};
 
 use super::RenderState;
-use crate::asset_loading::{Found, Stores};
-use crate::render::textures::{MaterialTextures, TextureId, MATERIAL_CONTENTS};
+use crate::asset_loading::{Found, Named, Stores};
+use crate::render::textures::{MaterialTextures, PictureSource, TextureId, MATERIAL_CONTENTS};
 
 impl RenderState {
-    /// Makes the textures of a material that are pictures in files of their own, from the
-    /// pictures in the store. Returns whether a picture is not loaded yet.
+    /// Asks the threads for the textures of a material that are pictures in files of their
+    /// own, from the pictures in the store. Returns whether a texture is not there yet.
     fn make_textures(
         &mut self,
         material: &Material,
@@ -31,17 +33,42 @@ impl RenderState {
                 continue;
             };
             let name = path.as_deref().unwrap_or("texture");
-            match stores.image(asset) {
-                Found::Loaded(image) => self.textures.load(id, name, content, image.bytes()),
-                Found::Waiting => waits = true,
-                Found::Failed => {}
-            }
+            waits |= self.ask_for_texture((id, name), content, stores.image(asset), asset);
         }
         waits
     }
 
+    /// Asks the threads for one texture of a picture, if the picture is loaded. Returns
+    /// whether the texture is not there yet and can still come.
+    fn ask_for_texture(
+        &mut self,
+        (id, name): (TextureId, &str),
+        content: TextureContent,
+        picture: Found<&EncodedImage>,
+        asset: AssetId,
+    ) -> bool {
+        let image = match picture {
+            Found::Loaded(image) => image,
+            Found::Waiting => {
+                self.copies.waits.for_asset(Named::Image(asset));
+                return true;
+            }
+            Found::Failed => return false,
+        };
+        let source = PictureSource::File(image.clone());
+        let makers = &mut self.copies.makers;
+        self.textures
+            .request(makers, (id, name), &[content], source);
+        if !self.textures.is_making(id, content) {
+            return false;
+        }
+        self.copies.waits.for_copy();
+        true
+    }
+
     /// Gets or creates the bind group of a material. `textures` says which textures it shows.
-    /// One in a file of its own is made on first use, from the picture in the store.
+    /// One in a file of its own is asked for on first use, and is the default texture until it
+    /// is made.
     ///
     /// Returns `Some(Arc<BindGroup>)` if the material has any textures specified,
     /// or `None` if the material uses only default textures (no custom textures).
@@ -82,9 +109,7 @@ impl RenderState {
             &self.default_textures.sampler,
             "Entity Material Bind Group",
         ));
-        if waits {
-            self.objects_wait = true;
-        } else {
+        if !waits {
             self.material_bind_group_cache
                 .insert(textures, Arc::clone(&bind_group));
         }

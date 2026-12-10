@@ -3,16 +3,20 @@
 use crate::handle::{AssetId, Handle};
 use crate::load_state::LoadState;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// A resource for storing and managing assets of type T.
 ///
 /// `Assets<T>` provides a central storage location for assets, tracking both
 /// the asset data itself and the loading state of each asset.
 ///
-/// An asset has data exactly while its state is `Loaded`. The storage remembers which
+/// An asset has data exactly while its state is `Loaded`. The data is shared:
+/// [`Assets::share`] gives it to a thread without a copy, and a change through
+/// [`Assets::get_mut`] leaves what a thread holds as it was.
+/// The storage remembers which
 /// assets changed their state, until [`Assets::take_changes`] asks.
 pub struct Assets<T> {
-    assets: HashMap<AssetId, T>,
+    assets: HashMap<AssetId, Arc<T>>,
     load_states: HashMap<AssetId, LoadState>,
     /// The assets whose state changed since the last call of `take_changes`.
     changed: Vec<AssetId>,
@@ -43,7 +47,7 @@ impl<T> Assets<T> {
     ///
     /// The asset's load state is automatically set to `Loaded`.
     pub fn insert_with_id(&mut self, id: AssetId, asset: T) -> Handle<T> {
-        self.assets.insert(id, asset);
+        self.assets.insert(id, Arc::new(asset));
         self.load_states.insert(id, LoadState::Loaded);
         self.changed.push(id);
         Handle::new(id)
@@ -51,12 +55,12 @@ impl<T> Assets<T> {
 
     /// Gets an asset by its ID directly (without a handle).
     pub fn get_by_id(&self, id: AssetId) -> Option<&T> {
-        self.assets.get(&id)
+        self.assets.get(&id).map(Arc::as_ref)
     }
 
-    /// Gets a mutable reference to an asset by its ID directly.
-    pub fn get_mut_by_id(&mut self, id: AssetId) -> Option<&mut T> {
-        self.assets.get_mut(&id)
+    /// The data of an asset, to keep or to give to a thread. Nothing is copied.
+    pub fn share(&self, id: AssetId) -> Option<Arc<T>> {
+        self.assets.get(&id).cloned()
     }
 
     /// Checks if an asset with the given ID exists.
@@ -66,20 +70,7 @@ impl<T> Assets<T> {
 
     /// Gets a reference to an asset by its handle.
     pub fn get(&self, handle: &Handle<T>) -> Option<&T> {
-        self.assets.get(&handle.id())
-    }
-
-    /// Gets a mutable reference to an asset by its handle.
-    pub fn get_mut(&mut self, handle: &Handle<T>) -> Option<&mut T> {
-        self.assets.get_mut(&handle.id())
-    }
-
-    /// Removes an asset from storage and returns it.
-    ///
-    /// Also removes the associated load state.
-    pub fn remove(&mut self, handle: &Handle<T>) -> Option<T> {
-        self.load_states.remove(&handle.id());
-        self.assets.remove(&handle.id())
+        self.get_by_id(handle.id())
     }
 
     /// Gets the loading state of an asset.
@@ -120,7 +111,7 @@ impl<T> Assets<T> {
 
     /// Returns an iterator over all assets.
     pub fn iter(&self) -> impl Iterator<Item = (&AssetId, &T)> {
-        self.assets.iter()
+        self.assets.iter().map(|(id, asset)| (id, asset.as_ref()))
     }
 
     /// Returns the number of assets in storage.
@@ -143,6 +134,30 @@ impl<T> Assets<T> {
     /// Returns true if the storage contains an asset with the given handle.
     pub fn contains(&self, handle: &Handle<T>) -> bool {
         self.assets.contains_key(&handle.id())
+    }
+}
+
+impl<T: Clone> Assets<T> {
+    /// Gets a mutable reference to an asset by its ID directly.
+    ///
+    /// If a thread holds the data ([`Assets::share`]), the store gets a copy of its own
+    /// first, and the thread keeps what it has.
+    pub fn get_mut_by_id(&mut self, id: AssetId) -> Option<&mut T> {
+        self.assets.get_mut(&id).map(Arc::make_mut)
+    }
+
+    /// Gets a mutable reference to an asset by its handle. See [`Assets::get_mut_by_id`].
+    pub fn get_mut(&mut self, handle: &Handle<T>) -> Option<&mut T> {
+        self.get_mut_by_id(handle.id())
+    }
+
+    /// Removes an asset from storage and returns it.
+    ///
+    /// Also removes the associated load state. The data is copied if a thread still holds
+    /// it.
+    pub fn remove(&mut self, handle: &Handle<T>) -> Option<T> {
+        self.load_states.remove(&handle.id());
+        self.assets.remove(&handle.id()).map(Arc::unwrap_or_clone)
     }
 }
 
@@ -420,5 +435,27 @@ mod tests {
         let changes = assets.take_changes();
         assert_eq!(changes, vec![loaded.id(), failed.id(), failed.id()]);
         assert!(assets.take_changes().is_empty());
+    }
+
+    #[test]
+    fn shared_data_is_not_copied_and_keeps_its_value() {
+        let mut assets = Assets::new();
+        let handle = assets.add("first".to_string());
+        let shared = assets.share(handle.id()).expect("the data");
+        assert!(std::ptr::eq(
+            shared.as_ref(),
+            assets.get(&handle).expect("the data")
+        ));
+
+        assets
+            .get_mut(&handle)
+            .expect("the data")
+            .push_str(", changed");
+        assert_eq!(*shared, "first");
+        assert_eq!(
+            assets.get(&handle).map(String::as_str),
+            Some("first, changed")
+        );
+        assert!(assets.share(AssetId::generate()).is_none());
     }
 }
