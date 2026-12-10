@@ -88,7 +88,10 @@ pub enum FogMode {
 ///     ..Default::default()
 /// };
 /// ```
+///
+/// In a scene file, a field that is left out takes its value from [`Default`].
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FogSettings {
     /// Whether fog is enabled. When false, no fog calculations are performed.
     pub enabled: bool,

@@ -57,6 +57,7 @@ mod game;
 pub use game::{Game, InitialScene, InitialSceneError, SceneSource};
 
 mod scene_components;
+mod scene_settings;
 pub use scene_components::component_registry;
 
 // Re-export all engine modules

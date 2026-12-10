@@ -11,8 +11,9 @@
 use std::path::{Path, PathBuf};
 
 use vibe_core::World;
-use vibe_renderer::{Material, Mesh, MeshSource, PrimitiveType};
-use vibe_scene::{SceneDocument, SceneSpawner};
+use vibe_renderer::fog::FogSettings;
+use vibe_renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType};
+use vibe_scene::{read_setting, SceneDocument, SceneSpawner};
 
 /// The root of the workspace: two folders above this crate.
 fn workspace_root() -> PathBuf {
@@ -69,6 +70,27 @@ fn req_scene_015_the_scene_files_of_the_repository_spawn_as_written() {
         assert!(
             warnings.is_empty(),
             "{} has fields that the engine does not read: {warnings:#?}",
+            path.display()
+        );
+    }
+}
+
+/// REQ-RND-032: the settings `AmbientLight` and `FogSettings` of every entity of a scene file
+/// read without a warning, as the loader of a game reads them.
+#[test]
+fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
+    for path in &repository_scenes() {
+        let document = SceneDocument::load(path)
+            .unwrap_or_else(|e| panic!("{} does not load: {e}", path.display()));
+        let mut warnings = Vec::new();
+        for entity in &document.entities {
+            let _ambient = read_setting::<AmbientLight>(entity, "AmbientLight", &mut warnings);
+            let _fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
+        }
+        let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
+        assert!(
+            warnings.is_empty(),
+            "{} has settings that do not read as written: {warnings:#?}",
             path.display()
         );
     }

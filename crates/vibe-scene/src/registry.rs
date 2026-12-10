@@ -179,7 +179,8 @@ impl ComponentRegistry {
     }
 
     /// Registers a name that a scene entity may carry and that is not a component: data of
-    /// the whole scene, which the loader reads. The spawner leaves it out without a warning.
+    /// the whole scene, which the loader reads with [`crate::read_setting`]. The spawner
+    /// leaves it out without a warning.
     pub fn register_setting(&mut self, name: &str) {
         self.settings.insert(name.to_string());
     }

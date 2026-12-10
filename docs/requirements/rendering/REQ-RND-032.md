@@ -5,7 +5,7 @@
 | ID | REQ-RND-032 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `scene_setting` in `crates/vibe-engine/src/game.rs` |
 | Crates | `vibe-engine`, `vibe-renderer`, `vibe-scene` |
 
@@ -30,9 +30,7 @@ When a scene is spawned, the settings `AmbientLight` and `FogSettings` SHALL be 
 
 ## Verification
 
-Unit tests named `req_rnd_032_*`, next to the code that reads the settings, cover criteria 1 to 4 and 6. A test over the scene files of the repository, like `crates/vibe-scene/tests/repository_scenes.rs`, covers criterion 5.
-
-No test exists yet.
+Unit tests named `req_rnd_032_*` in `crates/vibe-engine/src/scene_settings.rs`, next to the code that reads the settings, cover criteria 1 to 4 and 6, and the first part of criterion 5. They spawn a scene with `spawn_scene_document` and read the warnings it returns, which are `SpawnWarning` values of REQ-SCENE-014; the settings are read with `vibe_scene::read_setting`. `req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning` in `crates/vibe-scene/tests/repository_scenes.rs` covers the second part of criterion 5.
 
 ## Notes
 

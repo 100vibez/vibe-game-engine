@@ -411,12 +411,11 @@ impl Default for SpotLight {
 
 /// Global ambient light that affects all surfaces equally.
 ///
-/// Ambient light provides a base level of illumination to prevent
-/// completely dark areas in a scene. It simulates indirect lighting
-/// from light bouncing off surfaces.
+/// Ambient light provides a base level of illumination to prevent completely dark areas in
+/// a scene. It simulates indirect lighting from light bouncing off surfaces.
 ///
-/// This is a resource, not a component, as there should only be one
-/// ambient light setting per scene.
+/// This is a resource, not a component: one per scene. In a scene file, a field that is left
+/// out takes its value from [`Default`].
 ///
 /// # Example
 ///
@@ -431,6 +430,7 @@ impl Default for SpotLight {
 /// };
 /// ```
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AmbientLight {
     /// RGB color of the ambient light.
     pub color: Vec3,

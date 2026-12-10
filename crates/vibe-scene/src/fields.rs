@@ -2,8 +2,10 @@
 
 use std::fmt;
 
-use serde::de::{self, Deserialize, Deserializer, Visitor};
+use serde::de::{self, Deserialize, DeserializeOwned, Deserializer, Visitor};
 use uuid::Uuid;
+
+use crate::EntityData;
 
 /// Something in the data of a scene entity that the spawner could not use.
 ///
@@ -55,6 +57,41 @@ impl fmt::Display for SpawnWarning {
                 "entity '{entity}': the data of the component {component} cannot be read \
                  ({reason}); it is left out"
             ),
+        }
+    }
+}
+
+/// Reads the setting `name` of a scene entity as a `T`, with the rules by which the spawner
+/// reads a component that it knows.
+///
+/// A setting is data of the whole scene that an entity carries, such as the ambient light;
+/// the spawner leaves it out ([`crate::ComponentRegistry::register_setting`]) and the loader
+/// of a game reads it with this function. `None` when the entity has no entry `name`, or
+/// when `T` cannot read the data; the latter adds a [`SpawnProblem::InvalidData`] warning.
+/// Each field of the data that `T` does not have adds a [`SpawnProblem::UnknownField`]
+/// warning, and the setting is read from its other fields. A field that is left out takes
+/// its default only when `T` says so, with `#[serde(default)]`.
+pub fn read_setting<T: DeserializeOwned>(
+    entity: &EntityData,
+    name: &str,
+    warnings: &mut Vec<SpawnWarning>,
+) -> Option<T> {
+    let data = entity.components.get(name)?.as_json();
+    let warning = |problem| SpawnWarning {
+        entity_id: entity.id,
+        entity: entity.name.clone(),
+        component: name.to_string(),
+        problem,
+    };
+    match serde_json::from_value::<T>(data.clone()) {
+        Ok(setting) => {
+            let fields = unknown_fields::<T>(data).into_iter();
+            warnings.extend(fields.map(|field| warning(SpawnProblem::UnknownField(field))));
+            Some(setting)
+        }
+        Err(error) => {
+            warnings.push(warning(SpawnProblem::InvalidData(error.to_string())));
+            None
         }
     }
 }
