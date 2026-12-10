@@ -6,13 +6,36 @@ use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
+use vibe_assets::{AssetId, AssetReader};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 
 use super::TextureSettings;
 
-/// A texture is known by its file or name, and by what it is used for. One image can hold
+/// The picture that a texture shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum TextureId {
+    /// A picture in a file of its own, by its handle.
+    File(AssetId),
+    /// A picture of a model, by the handle of the model and the index of the image in it.
+    InModel(AssetId, usize),
+}
+
+/// The textures of a material: base colour, metallic and roughness, normal, emissive and
+/// occlusion.
+pub(super) type MaterialTextures = [Option<TextureId>; 5];
+
+/// What each texture of a material holds, in the order of [`MaterialTextures`].
+pub(super) const MATERIAL_CONTENTS: [TextureContent; 5] = [
+    TextureContent::Color,
+    TextureContent::MetallicRoughness,
+    TextureContent::Normal,
+    TextureContent::Color,
+    TextureContent::Occlusion,
+];
+
+/// A texture is known by its picture, and by what it is used for. One image can hold
 /// roughness and occlusion, for example, and becomes a texture for each.
-type Key = (String, TextureContent);
+type Key = (TextureId, TextureContent);
 
 /// All textures of materials that are loaded.
 pub(super) struct Textures {
@@ -23,7 +46,7 @@ pub(super) struct Textures {
     /// Files that could not be loaded. They are reported once, and not tried again.
     failed: HashSet<Key>,
     /// Average colour of each colour texture.
-    average_colors: HashMap<String, Vec3>,
+    average_colors: HashMap<TextureId, Vec3>,
     /// Memory that the textures need.
     bytes: usize,
     /// Time that loading has taken.
@@ -50,14 +73,14 @@ impl Textures {
     }
 
     /// Returns a loaded texture.
-    pub fn view(&self, name: &str, content: TextureContent) -> Option<&wgpu::TextureView> {
-        let (_, view) = self.loaded.get(&(name.to_string(), content))?;
+    pub fn view(&self, id: TextureId, content: TextureContent) -> Option<&wgpu::TextureView> {
+        let (_, view) = self.loaded.get(&(id, content))?;
         Some(view)
     }
 
     /// The average of a colour texture, in linear light.
-    pub fn average_color(&self, name: &str) -> Option<Vec3> {
-        self.average_colors.get(name).copied()
+    pub fn average_color(&self, id: TextureId) -> Option<Vec3> {
+        self.average_colors.get(&id).copied()
     }
 
     /// Memory of the GPU that all textures need, in bytes.
@@ -75,21 +98,31 @@ impl Textures {
         self.time += time;
     }
 
-    /// Loads an image file. Does nothing if it is loaded, or if that has failed before.
-    pub fn load_file(&mut self, path: &str, content: TextureContent) {
-        let key = (path.to_string(), content);
+    /// Loads an image file through `reader`. Does nothing if it is loaded, or if that has
+    /// failed before.
+    pub fn load_file(
+        &mut self,
+        id: TextureId,
+        path: &str,
+        content: TextureContent,
+        reader: &AssetReader,
+    ) {
+        let key = (id, content);
         if self.loaded.contains_key(&key) || self.failed.contains(&key) {
             return;
         }
         let start = Instant::now();
-        let imported = std::fs::read(path)
+        let imported = reader
+            .read(path)
             .map_err(|err| err.to_string())
             .and_then(|source| {
                 let result = self.importer.import(path, &source, &[content]);
                 result.map_err(|err| err.to_string())
             });
         match imported {
-            Ok(textures) => textures.iter().for_each(|texture| self.add(path, texture)),
+            Ok(textures) => textures
+                .iter()
+                .for_each(|texture| self.add(id, path, texture)),
             Err(err) => {
                 log::warn!("Failed to load texture '{path}': {err}");
                 self.failed.insert(key);
@@ -98,9 +131,10 @@ impl Textures {
         self.time += start.elapsed();
     }
 
-    /// Sends a texture to the GPU. If it does not fit, it is reported and left out.
-    pub fn add(&mut self, name: &str, texture: &GpuTexture) {
-        let key = (name.to_string(), texture.content);
+    /// Sends a texture to the GPU. If it does not fit, it is reported and left out. `name`
+    /// is what messages and the tools of the GPU call it.
+    pub fn add(&mut self, id: TextureId, name: &str, texture: &GpuTexture) {
+        let key = (id, texture.content);
         let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let on_gpu = upload(&self.device, &self.queue, name, texture);
         let error = pollster::block_on(memory.pop());
@@ -111,7 +145,7 @@ impl Textures {
         }
         if texture.content == TextureContent::Color {
             let average = Vec3::from(texture.average_color);
-            self.average_colors.insert(name.to_string(), average);
+            self.average_colors.insert(id, average);
         }
         self.bytes += texture.bytes();
         let view = on_gpu.create_view(&wgpu::TextureViewDescriptor::default());

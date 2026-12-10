@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-004 |
 | Area | Assets |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #346; decision 6 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -36,8 +36,16 @@ The renderer may keep more than one copy of a picture on the GPU when two uses n
 
 A picture that is stored inside a model file has no name of its own and belongs to the model.
 
-### As built so far (issue #365)
+### As built (issues #365 and #369)
 
-The part of criterion 1 in `vibe-assets` is built. `AssetReader` is the value that reads the bytes of a file. Its default reads from the disk. `GltfLoader::load_with` reads a model and its buffers through it, and `GltfTexture::encoded_with` reads a picture of a model through it. The tests are in `crates/vibe-assets/tests/asset_reader.rs`.
+`AssetReader` of `vibe-assets` is the value that reads the bytes of a file. Its default reads the disk. The engine takes it from the resources of the world and reads models, the buffers and pictures of models, the textures of materials and the picture of the sky through it.
 
-The engine does not use the reader yet. Criteria 2 to 6 are open, so the status stays `Proposed`.
+The copies that the renderer gets hold the handle of each asset next to its file. The handle is the one that the table `AssetNames` gives for the text, so it is equal to the one in the handle components of REQ-ASSET-003. The renderer does not read those components: its copy step asks the table itself, so it also works in a world that has no systems, as the one of `HeadlessRenderer`.
+
+The maps of the renderer have the handle as their key: the models, the textures, the bind groups of materials and the picture of the sky. A picture inside a model is known by the handle of the model and the index of the image.
+
+A model is one entry. Its meshes are made once, one for each material that the file uses. An entity with a `Material` draws these meshes with its material, where before it drew one mesh of the whole model. The pictures of the file are made when the first entity without a `Material` draws the model; until then the engine keeps their encoded bytes.
+
+**Criterion 4 is open**, so the status is `Implemented`. A picture that a model file names by path is still known by the model and the index, not by its own handle. A `Material` that names the same file reads it a second time. To give it a handle the code that loads a model needs the table of names, which it gets when loading becomes a system (REQ-ASSET-005 to 008).
+
+Tests: `crates/vibe-assets/tests/asset_reader.rs`, `crates/vibe-engine/tests/render_features/read_once.rs` and `req_asset_004_the_copies_hold_the_handles_of_the_table` in `crates/vibe-engine/src/render/asset_paths.rs`. Criterion 6: the tests of `crates/vibe-engine/tests/render_features/models.rs` pass unchanged.
