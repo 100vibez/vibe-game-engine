@@ -1,24 +1,30 @@
 //! Keeps the renderer's table of objects equal to the entities of the world.
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
+use vibe_assets::{AssetId, AssetReader};
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 
 use super::RenderState;
+use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
-use crate::render::model::{load_model_parts, ModelPart};
+use crate::render::model::{Loading, Model, ModelPart};
+use crate::render::textures::{MaterialTextures, TextureId};
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
     entity: Entity,
     material: Option<Arc<Material>>,
+    textures: TextureIds,
     mesh: Arc<MeshSource>,
+    model: Option<AssetId>,
     transform: Mat4,
     /// One row for each material, and the objects that use it.
     rows: Vec<(u32, Range<usize>)>,
@@ -32,7 +38,9 @@ impl KnownEntity {
             (None, None) => true,
             _ => false,
         };
-        self.entity == other.entity && same_material && Arc::ptr_eq(&self.mesh, &other.mesh)
+        let same_assets = self.textures == other.textures && self.model == other.model;
+        let same_mesh = Arc::ptr_eq(&self.mesh, &other.mesh);
+        self.entity == other.entity && same_material && same_mesh && same_assets
     }
 }
 
@@ -58,6 +66,8 @@ struct Former {
 struct Piece<'a> {
     mesh: GpuMesh,
     material: &'a Material,
+    /// The textures that the material shows.
+    textures: MaterialTextures,
     kind: SurfaceKind,
     double_sided: bool,
 }
@@ -71,8 +81,9 @@ struct NewTable {
 }
 
 impl RenderState {
-    /// Brings the table of objects up to date.
-    pub(super) fn update_objects(&mut self, entities: &[RenderableEntity]) {
+    /// Brings the table of objects up to date. `reader` reads the files of the models and
+    /// textures that are new.
+    pub(super) fn update_objects(&mut self, entities: &[RenderableEntity], reader: &AssetReader) {
         let same = self.known_entities.len() == entities.len()
             && self
                 .known_entities
@@ -80,7 +91,7 @@ impl RenderState {
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
         if !same {
-            self.replace_objects(entities);
+            self.replace_objects(entities, reader);
             return;
         }
         let mut moves = Vec::new();
@@ -95,46 +106,22 @@ impl RenderState {
         table.move_objects(&self.context.queue, moves.into_iter());
     }
 
-    fn replace_objects(&mut self, entities: &[RenderableEntity]) {
+    fn replace_objects(&mut self, entities: &[RenderableEntity], reader: &AssetReader) {
         let former = self.former_entities();
         let mut new = NewTable::default();
         let mut known = Vec::with_capacity(entities.len());
         for entity in entities {
-            let mut rows = Vec::new();
             let before = former.get(&entity.entity).copied().unwrap_or(Former {
                 transform: entity.transform,
                 moving: false,
             });
-            let places = (before, entity.transform);
-            match (&entity.material, entity.mesh.as_ref()) {
-                (Some(material), source) => {
-                    if let Some(mesh) = self.mesh_cache.get(&self.context.device, source) {
-                        let piece = Piece {
-                            mesh,
-                            material,
-                            kind: surface_kind(material),
-                            double_sided: false,
-                        };
-                        rows.push(self.add_piece(&mut new, places, piece));
-                    }
-                }
-                (None, MeshSource::Asset(path)) => {
-                    for part in self.model_parts(path).iter() {
-                        let piece = Piece {
-                            mesh: part.mesh.clone(),
-                            material: &part.material,
-                            kind: part.kind,
-                            double_sided: part.double_sided,
-                        };
-                        rows.push(self.add_piece(&mut new, places, piece));
-                    }
-                }
-                (None, MeshSource::Primitive(_)) => {}
-            }
+            let rows = self.add_entity(&mut new, (before, entity.transform), entity, reader);
             known.push(KnownEntity {
                 entity: entity.entity,
                 material: entity.material.clone(),
+                textures: entity.textures,
                 mesh: Arc::clone(&entity.mesh),
+                model: entity.model,
                 transform: entity.transform,
                 rows,
             });
@@ -142,6 +129,49 @@ impl RenderState {
         self.known_entities = known;
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
+    }
+
+    /// Adds the rows and objects of an entity, and returns where they are.
+    ///
+    /// An entity with a `Material` draws its meshes with it. A model without one is drawn
+    /// with the materials of its file.
+    fn add_entity(
+        &mut self,
+        new: &mut NewTable,
+        places: (Former, Mat4),
+        entity: &RenderableEntity,
+        reader: &AssetReader,
+    ) -> Vec<(u32, Range<usize>)> {
+        let mut rows = Vec::new();
+        match (&entity.material, entity.mesh.as_ref(), entity.model) {
+            (Some(material), source, model) => {
+                let textures = entity.textures.map(|id| id.map(TextureId::File));
+                for mesh in self.meshes_of(source, model, reader).iter() {
+                    let piece = Piece {
+                        mesh: mesh.clone(),
+                        material,
+                        textures,
+                        kind: surface_kind(material),
+                        double_sided: false,
+                    };
+                    rows.push(self.add_piece(new, places, piece, reader));
+                }
+            }
+            (None, MeshSource::Asset(file), Some(model)) => {
+                for part in self.model_parts(model, file, reader).iter() {
+                    let piece = Piece {
+                        mesh: part.mesh.clone(),
+                        material: &part.material,
+                        textures: part.textures,
+                        kind: part.kind,
+                        double_sided: part.double_sided,
+                    };
+                    rows.push(self.add_piece(new, places, piece, reader));
+                }
+            }
+            (None, _, _) => {}
+        }
+        rows
     }
 
     /// Where the known entities were, and whether they moved lately.
@@ -167,20 +197,22 @@ impl RenderState {
         new: &mut NewTable,
         (before, transform): (Former, Mat4),
         piece: Piece<'_>,
+        reader: &AssetReader,
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.move_to(transform);
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
-        let material = self.get_or_create_material_bind_group(piece.material);
+        let material =
+            self.get_or_create_material_bind_group(piece.material, piece.textures, reader);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
                 size: piece.mesh.radius(),
-                albedo: self.average_albedo(piece.material),
+                albedo: self.average_albedo(piece.material, piece.textures[0]),
                 emissive: piece.material.emissive * piece.material.emissive_intensity,
             });
         }
@@ -200,30 +232,55 @@ impl RenderState {
         (row, first..new.objects.len())
     }
 
-    /// The colour of a surface from far away.
-    fn average_albedo(&self, material: &Material) -> Vec3 {
-        let texture = material.base_color_texture.as_ref();
-        let average = texture.and_then(|path| self.textures.average_color(path));
+    /// The colour of a surface from far away. `texture` is its colour texture.
+    fn average_albedo(&self, material: &Material, texture: Option<TextureId>) -> Vec3 {
+        let average = texture.and_then(|texture| self.textures.average_color(texture));
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
     }
 
-    /// Returns the parts of a model, which are loaded on first use. A model
-    /// that cannot be loaded has no parts, and is reported once.
-    fn model_parts(&mut self, path: &str) -> Arc<[ModelPart]> {
-        if let Some(parts) = self.model_cache.get(path) {
-            return Arc::clone(parts);
-        }
+    /// The meshes that an entity with a `Material` draws. A model is loaded on first use,
+    /// without the textures of its file, which such an entity does not show.
+    fn meshes_of(
+        &mut self,
+        source: &MeshSource,
+        model: Option<AssetId>,
+        reader: &AssetReader,
+    ) -> Arc<[GpuMesh]> {
         let (device, queue) = (&self.context.device, &self.context.queue);
-        let loaded = load_model_parts(device, queue, path, &mut self.textures);
-        let parts: Arc<[ModelPart]> = match loaded {
-            Ok(parts) => parts.into(),
-            Err(err) => {
-                log::error!("Failed to load model '{path}': {err}");
-                Arc::new([])
+        match (source, model) {
+            (MeshSource::Primitive(primitive), _) => {
+                Arc::new([self.mesh_cache.primitive(device, primitive)])
             }
+            (MeshSource::Asset(file), Some(id)) => {
+                let with = Loading {
+                    device,
+                    queue,
+                    reader,
+                };
+                let model = self.models.entry(id);
+                model
+                    .or_insert_with(|| Model::load(&with, id, file, None))
+                    .meshes()
+            }
+            (MeshSource::Asset(_), None) => Arc::new([]),
+        }
+    }
+
+    /// Returns the parts of a model, which is loaded on first use. A model that cannot be
+    /// loaded has no parts.
+    fn model_parts(&mut self, id: AssetId, file: &str, reader: &AssetReader) -> Arc<[ModelPart]> {
+        let with = Loading {
+            device: &self.context.device,
+            queue: &self.context.queue,
+            reader,
         };
-        self.model_cache
-            .insert(path.to_string(), Arc::clone(&parts));
-        parts
+        let textures = &mut self.textures;
+        match self.models.entry(id) {
+            Entry::Occupied(model) => model.into_mut().parts(&with, textures),
+            Entry::Vacant(place) => {
+                let model = Model::load(&with, id, file, Some(&mut *textures));
+                place.insert(model).parts(&with, textures)
+            }
+        }
     }
 }

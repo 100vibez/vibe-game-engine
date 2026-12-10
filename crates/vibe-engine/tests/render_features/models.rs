@@ -62,7 +62,7 @@ fn folder() -> PathBuf {
 }
 
 /// Writes a model as `.gltf` with its vertices in a separate file.
-fn write_gltf(name: &str, content: Value) -> String {
+pub(crate) fn write_gltf(name: &str, content: Value) -> String {
     let (mut file, bytes) = two_squares(content);
     file["buffers"][0]["uri"] = json!(format!("{name}.bin"));
     std::fs::write(folder().join(format!("{name}.bin")), bytes).expect("write vertices");
@@ -100,7 +100,7 @@ fn write_glb(name: &str, mut content: Value, image: &[u8]) -> String {
 }
 
 /// Writes an image next to the models and returns its file name.
-fn write_image(name: &str, left: [u8; 4], right: [u8; 4]) -> String {
+pub(crate) fn write_image(name: &str, left: [u8; 4], right: [u8; 4]) -> String {
     let image = image::RgbaImage::from_fn(32, 32, |x, _| {
         image::Rgba(if x < 16 { left } else { right })
     });
@@ -129,7 +129,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// A scene that looks at the origin, with light from the side of the camera.
-fn lit_scene() -> TestScene {
+pub(crate) fn lit_scene() -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
     let direction = Vec3::new(-0.3, -0.4, -1.0).normalize();
     scene.sun(DirectionalLight::new(direction, Vec3::ONE).with_intensity(2.0));
@@ -147,12 +147,12 @@ fn shoot_model(name: &str, path: &str, material: Option<Material>) -> Option<Sho
 }
 
 /// A dull material in the notation of glTF.
-fn dull(color: [f32; 3]) -> Value {
+pub(crate) fn dull(color: [f32; 3]) -> Value {
     let [r, g, b] = color;
     json!({"pbrMetallicRoughness": {"baseColorFactor": [r, g, b, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}})
 }
 
-fn assert_red(color: Vec3) {
+pub(crate) fn assert_red(color: Vec3) {
     assert!(color.x > color.z + 0.2, "expected red, got {color}");
 }
 
@@ -221,7 +221,7 @@ fn assert_same_as_material(
     assert!(difference > 0.002, "{name} has no effect: {difference}");
 }
 
-fn in_folder(file: &str) -> Option<String> {
+pub(crate) fn in_folder(file: &str) -> Option<String> {
     Some(folder().join(file).to_string_lossy().into_owned())
 }
 

@@ -1,6 +1,7 @@
 //! The sky of the scene: its picture, and the maps that are drawn from it.
 
 use vibe_assets::hdr::HdrLoader;
+use vibe_assets::{AssetId, AssetReader};
 use vibe_renderer::{SkyMaps, SkyPicture, SkySource, Skybox};
 use wgpu::{Device, Queue};
 
@@ -16,8 +17,8 @@ enum Shown {
 pub(super) struct SceneSky {
     pub maps: SkyMaps,
     shown: Shown,
-    /// The last picture by its path. `None` if it could not be loaded.
-    picture: Option<(String, Option<SkyPicture>)>,
+    /// The last picture by its handle. `None` if it could not be loaded.
+    picture: Option<(AssetId, Option<SkyPicture>)>,
     /// Changes with the sky.
     pub version: u64,
 }
@@ -36,12 +37,14 @@ impl SceneSky {
         }
     }
 
-    /// Draws the maps again if the sky has changed.
+    /// Draws the maps again if the sky has changed. `picture` is the handle of the picture
+    /// that `sky` names, and `reader` reads its file.
     pub fn update(
         &mut self,
-        device: &Device,
-        queue: &Queue,
+        (device, queue): (&Device, &Queue),
         sky: Option<&Skybox>,
+        picture: Option<AssetId>,
+        reader: &AssetReader,
         uniform: Option<f32>,
     ) {
         let wanted = match uniform {
@@ -56,7 +59,8 @@ impl SceneSky {
                 brightness: *brightness,
             },
             Shown::Scene(sky) => {
-                self.load(device, queue, sky.picture.as_deref());
+                let file = picture.zip(sky.picture.as_deref());
+                self.load(device, queue, file, reader);
                 match &self.picture {
                     Some((_, Some(picture))) => SkySource::Picture {
                         picture,
@@ -75,21 +79,29 @@ impl SceneSky {
     }
 
     /// Loads a picture, if it is another one than before.
-    fn load(&mut self, device: &Device, queue: &Queue, path: Option<&str>) {
-        if self.picture.as_ref().map(|(known, _)| known.as_str()) == path {
+    fn load(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        file: Option<(AssetId, &str)>,
+        reader: &AssetReader,
+    ) {
+        if self.picture.as_ref().map(|(known, _)| *known) == file.map(|(id, _)| id) {
             return;
         }
-        self.picture = path.map(|path| {
-            let picture = HdrLoader::load(path)
-                .map_err(|err| err.to_string())
-                .and_then(|image| {
-                    SkyPicture::new(device, queue, image.width, &image.data)
-                        .ok_or_else(|| "its size is not supported".to_string())
-                });
+        self.picture = file.map(|(id, path)| {
+            let image = reader.read(path).map_err(|err| err.to_string());
+            let image = image.and_then(|bytes| {
+                HdrLoader::load_from_bytes(&bytes).map_err(|err| err.to_string())
+            });
+            let picture = image.and_then(|image| {
+                SkyPicture::new(device, queue, image.width, &image.data)
+                    .ok_or_else(|| "its size is not supported".to_string())
+            });
             if let Err(err) = &picture {
                 log::error!("Cannot use the sky picture '{path}': {err}. The built-in sky is used");
             }
-            (path.to_owned(), picture.ok())
+            (id, picture.ok())
         });
     }
 }

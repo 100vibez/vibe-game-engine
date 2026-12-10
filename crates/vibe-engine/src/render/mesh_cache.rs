@@ -1,43 +1,21 @@
-//! GPU meshes for primitives and imported models.
+//! GPU meshes for primitives, and the mesh data of imported models.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use glam::{Mat3, Mat4, Vec2, Vec3};
-use vibe_assets::gltf_loader::{GltfLoader, GltfPrimitive, GltfScene};
+use vibe_assets::gltf_loader::{GltfPrimitive, GltfScene};
 use vibe_renderer::vertex::Vertex;
-use vibe_renderer::{GpuMesh, MeshData, MeshSource, PrimitiveType};
+use vibe_renderer::{GpuMesh, MeshData, PrimitiveType};
 
-/// Creates GPU meshes on first use and keeps them.
+/// Creates the GPU meshes of primitive shapes on first use and keeps them.
 #[derive(Default)]
 pub struct MeshCache {
     primitives: Vec<(PrimitiveType, GpuMesh)>,
-    /// Imported models by path. `None` if loading failed, to report it once.
-    assets: HashMap<String, Option<GpuMesh>>,
 }
 
 impl MeshCache {
-    /// Returns the GPU mesh for a source, or `None` if it cannot be loaded.
-    pub fn get(&mut self, device: &wgpu::Device, source: &MeshSource) -> Option<GpuMesh> {
-        match source {
-            MeshSource::Primitive(primitive) => Some(self.primitive(device, primitive)),
-            MeshSource::Asset(path) => {
-                if let Some(mesh) = self.assets.get(path) {
-                    return mesh.clone();
-                }
-                let mesh = match load_model(path) {
-                    Ok(data) => Some(GpuMesh::from_mesh_data(device, &data)),
-                    Err(err) => {
-                        log::error!("Failed to load model '{path}': {err}");
-                        None
-                    }
-                };
-                self.assets.insert(path.clone(), mesh.clone());
-                mesh
-            }
-        }
-    }
-
-    fn primitive(&mut self, device: &wgpu::Device, primitive: &PrimitiveType) -> GpuMesh {
+    /// Returns the GPU mesh of a primitive shape.
+    pub fn primitive(&mut self, device: &wgpu::Device, primitive: &PrimitiveType) -> GpuMesh {
         if let Some((_, mesh)) = self.primitives.iter().find(|(key, _)| key == primitive) {
             return mesh.clone();
         }
@@ -45,30 +23,6 @@ impl MeshCache {
         self.primitives.push((primitive.clone(), mesh.clone()));
         mesh
     }
-}
-
-/// Loads a glTF file as a single mesh, drawn with the entity's material.
-fn load_model(path: &str) -> Result<MeshData, String> {
-    let scene = GltfLoader::load_from_file(path).map_err(|err| err.to_string())?;
-    let mesh = merge_scene(&scene);
-    if mesh.indices.is_empty() {
-        return Err("the file contains no triangles".to_string());
-    }
-    Ok(mesh)
-}
-
-fn merge_scene(scene: &GltfScene) -> MeshData {
-    let mut merged = MeshData {
-        vertices: Vec::new(),
-        indices: Vec::new(),
-    };
-    for node in &scene.nodes {
-        let transform = Mat4::from_cols_array_2d(&node.transform);
-        for primitive in &scene.meshes[node.mesh_index].primitives {
-            append_primitive(&mut merged, primitive, transform);
-        }
-    }
-    merged
 }
 
 /// Merges everything that uses the same material, by the index of the material

@@ -120,7 +120,7 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets};
-    pub use crate::assets::{AssetNames, AssetRoot, Handle, LoadState};
+    pub use crate::assets::{AssetNames, AssetReader, AssetRoot, Handle, LoadState};
 
     // ===== AUDIO =====
     pub use crate::audio::AudioEngine;
