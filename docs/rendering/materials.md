@@ -57,7 +57,7 @@ let rock = Material {
 .with_normal_texture("assets/textures/Rock051_1K-PNG_NormalGL.png");
 ```
 
-Paths are relative to the working directory. Textures are loaded when they are first drawn and then kept. A texture that cannot be loaded is reported in the log, and the material is drawn as if that texture were white or flat.
+Paths are read against the [asset root](basics.md#where-files-are-read-from). Textures are loaded when they are first drawn and then kept. A texture that cannot be loaded is reported in the log, and the material is drawn as if that texture were white or flat.
 
 If a texture pack has two versions of a normal map, use the one marked `NormalGL`. With `NormalDX`, bumps are lit from the wrong side.
 

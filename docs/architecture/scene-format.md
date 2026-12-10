@@ -181,7 +181,7 @@ An orthographic camera needs all six fields:
 | `{ "Primitive": { "Sphere": { "subdivisions": 32 } } }` | Sphere |
 | `{ "Primitive": { "Cylinder": { "radius": 0.5, "height": 2.0 } } }` | Cylinder |
 | `{ "Primitive": { "Capsule": { "radius": 0.5, "height": 2.0 } } }` | Capsule |
-| `{ "Asset": "assets/models/crate.glb" }` | `.gltf` or `.glb` file, relative to the working directory |
+| `{ "Asset": "assets/models/crate.glb" }` | `.gltf` or `.glb` file, read against the [asset root](../rendering/basics.md#where-files-are-read-from) |
 
 Without `source`, the mesh is a cube.
 

@@ -101,6 +101,7 @@ pub mod packer;
 mod path;
 pub mod project;
 pub mod registry;
+mod root;
 mod storage;
 pub mod store;
 pub mod texture;
@@ -132,6 +133,7 @@ pub use project::{
 pub use registry::{
     AssetRegistry, AssetRegistryEntry, RegistryError, REGISTRY_MAGIC, REGISTRY_VERSION,
 };
+pub use root::AssetRoot;
 pub use storage::Assets;
 pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};

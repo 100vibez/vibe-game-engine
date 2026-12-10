@@ -41,7 +41,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 
 Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
 
-A file path is relative to the working directory, not to the executable.
+A file path is relative to the working directory, not to the executable. The files that the scene names, such as models and textures, are read against the [asset root](../rendering/basics.md#where-files-are-read-from).
 
 `run` adds `DefaultPlugins` after the game's own plugins, then the system that loads the scene, then the renderer. The window is always resizable.
 

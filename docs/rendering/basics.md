@@ -59,7 +59,26 @@ scene
     .build();
 ```
 
-A model file is loaded with the transforms of its nodes applied. Without a `Material`, each part is drawn with its own material from the file. With a `Material`, the whole model is drawn with that one. [Materials](materials.md#materials-of-models) says what is read from the file. Every other mesh needs a `Material` to be drawn. Paths are relative to the working directory. A file that cannot be loaded is reported once in the log, and the entity is not drawn.
+A model file is loaded with the transforms of its nodes applied. Without a `Material`, each part is drawn with its own material from the file. With a `Material`, the whole model is drawn with that one. [Materials](materials.md#materials-of-models) says what is read from the file. Every other mesh needs a `Material` to be drawn. A file that cannot be loaded is reported once in the log, and the entity is not drawn.
+
+### Where files are read from
+
+The path of a model, of a texture of a `Material` and of the picture of a `Skybox` is read against the **asset root**. A game names the root before it runs:
+
+```rust,ignore
+Game::new()
+    .resource(AssetRoot::new("/opt/chess/assets"))
+    .scene("scenes/board.json")
+    .run();
+```
+
+Without `AssetRoot`, the root is the working directory of the process.
+
+- A path that is absolute is read as it is.
+- Two spellings of one path are one file: `models/king.glb`, `./models/king.glb` and `models\king.glb` are the same. The case of letters counts.
+- A file that a model file names is read against the folder of the model file.
+- The root does not apply to the path of a scene file.
+- Set the root once, before the first frame. A change later does not reach the entities that exist.
 
 ## Parents and children
 
