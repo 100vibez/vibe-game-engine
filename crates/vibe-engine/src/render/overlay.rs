@@ -141,3 +141,4 @@ fn line_position(index: usize, font_size: f32, scale: f32) -> [f32; 2] {
 
 #[cfg(test)]
 mod tests;
+mod times;

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{Mat4, Quat, Vec3};
+use vibe_assets::AssetRoot;
 use vibe_core::ecs::Tick;
 use vibe_core::ecs::{DetectChanges, Entity, Ref, With, World};
 use vibe_core::{GlobalTransform, Transform};
@@ -14,6 +15,8 @@ use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
     Lighting, Material, Mesh, MeshSource, PointLight, SpotLight,
 };
+
+use super::asset_paths;
 
 /// Data needed to render an entity.
 ///
@@ -254,6 +257,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
         .remove_resource::<ExtractionCache>()
         .unwrap_or_default();
     cache.frame += 1;
+    let root = asset_paths::root_of(world);
     let mut query =
         world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
     let entities = query
@@ -267,20 +271,21 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                 .entry(entity)
                 .or_insert_with(|| ExtractedEntity {
                     material: None,
-                    mesh: (mesh.last_changed(), Arc::new(mesh.source.clone())),
+                    mesh: (
+                        mesh.last_changed(),
+                        Arc::new(asset_paths::mesh(&root, &mesh.source)),
+                    ),
                     frame: 0,
                 });
             known.frame = cache.frame;
             if known.mesh.0 != mesh.last_changed() {
-                known.mesh = (mesh.last_changed(), Arc::new(mesh.source.clone()));
+                known.mesh = (
+                    mesh.last_changed(),
+                    Arc::new(asset_paths::mesh(&root, &mesh.source)),
+                );
             }
-            known.material = material.map(|material| {
-                let changed = material.last_changed();
-                match known.material.take() {
-                    Some((tick, copy)) if tick == changed => (tick, copy),
-                    _ => (changed, Arc::new(material.clone())),
-                }
-            });
+            known.material =
+                material.map(|material| copy_of_material(known.material.take(), &material, &root));
             RenderableEntity {
                 entity,
                 transform: world_transform(world, entity),
@@ -298,9 +303,25 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     entities
 }
 
+/// The copy of a material from the frame before, or a new one if the component was changed.
+fn copy_of_material(
+    known: Option<(Tick, Arc<Material>)>,
+    material: &Ref<Material>,
+    root: &AssetRoot,
+) -> (Tick, Arc<Material>) {
+    let changed = material.last_changed();
+    match known {
+        Some((tick, copy)) if tick == changed => (tick, copy),
+        _ => (changed, Arc::new(asset_paths::material(root, material))),
+    }
+}
+
 /// The sky of the scene, if it has one.
 fn get_skybox(world: &mut World) -> Option<Skybox> {
-    world.query::<&Skybox>().iter(world).next().cloned()
+    let root = asset_paths::root_of(world);
+    let mut query = world.query::<&Skybox>();
+    let sky = query.iter(world).next()?;
+    Some(asset_paths::skybox(&root, sky))
 }
 
 // ============================================================================
@@ -421,6 +442,8 @@ pub(crate) struct ExtractedSceneData {
     pub skybox: Option<Skybox>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
+    /// How long reading the world took.
+    pub read_time: std::time::Duration,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -428,6 +451,7 @@ pub(crate) struct ExtractedSceneData {
 /// This is the main entry point for the extraction phase, collecting
 /// camera, lights, and entities in a single pass.
 pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
+    let start = std::time::Instant::now();
     let camera = collect_camera_data(world, aspect);
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
@@ -445,6 +469,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         entities,
         skybox,
         fog,
+        read_time: start.elapsed(),
     }
 }
 

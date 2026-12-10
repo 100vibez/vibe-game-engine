@@ -26,7 +26,7 @@ use vibe_renderer::{
     RenderWorldData, MAX_CASCADES,
 };
 
-mod counts;
+pub(super) mod counts;
 mod scene_objects;
 mod sky;
 mod targets;
@@ -246,7 +246,7 @@ impl RenderState {
             self.context.surface_format(),
             &self.kept_passes,
         ) {
-            Ok(pipeline) => self.graph_pipeline = pipeline,
+            Ok(pipeline) => self.set_graph_pipeline(pipeline),
             Err(err) => {
                 log::warn!("Graph pipeline rebuild failed: {}", err);
             }
@@ -325,7 +325,7 @@ impl RenderState {
             surface_format,
             &self.kept_passes,
         ) {
-            Ok(pipeline) => self.graph_pipeline = pipeline,
+            Ok(pipeline) => self.set_graph_pipeline(pipeline),
             Err(err) => {
                 log::warn!("Graph pipeline rebuild failed: {}", err);
             }
@@ -589,7 +589,7 @@ impl RenderState {
         measure: bool,
     ) -> Result<Vec<PassTime>, GraphExecuteError> {
         let _frame = self.context.work.frame();
-        let prepared = self.prepare_resources(scene_data, delta_time);
+        let prepared = self.prepare_timed(scene_data, delta_time);
         {
             let mut frame_resources = self
                 .graph_pipeline

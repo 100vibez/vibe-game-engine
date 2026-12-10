@@ -14,6 +14,9 @@ use super::extraction::extract_scene_data;
 use super::overlay::DebugOverlay;
 use super::state::RenderState;
 
+mod surface_watch;
+use surface_watch::{Action, SurfaceWatch};
+
 /// Time of a frame while the window is hidden.
 const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 
@@ -22,6 +25,7 @@ const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 /// This replaces `setup_auto_render` with a modular render graph approach.
 pub fn setup_renderer(app: &mut crate::core::App) {
     let mut render_initialized = false;
+    let mut surface_watch = SurfaceWatch::default();
     if let Some(request) = RenderCaptureRequest::from_env() {
         app.insert_resource(request);
     }
@@ -67,12 +71,12 @@ pub fn setup_renderer(app: &mut crate::core::App) {
         }
 
         // Render frame
-        render_frame(world);
+        render_frame(world, &mut surface_watch);
     });
 }
 
 /// Renders a frame using the render graph pipeline.
-fn render_frame(world: &mut World) {
+fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     // Get render state and aspect ratio
     let aspect = {
         let Some(state) = world.get_resource::<RenderState>() else {
@@ -93,9 +97,10 @@ fn render_frame(world: &mut World) {
             font_size: d.font_size,
         });
 
+    let window = world.get_resource::<WindowHandle>().cloned();
     // Read every frame, as the window can move to another display.
-    let scale_factor = world
-        .get_resource::<WindowHandle>()
+    let scale_factor = window
+        .as_ref()
         .map_or(1.0, |handle| handle.window().scale_factor() as f32);
 
     let scene_data = extract_scene_data(world, aspect);
@@ -117,19 +122,8 @@ fn render_frame(world: &mut World) {
         }
     }
 
-    let output = match render_state.context.get_current_texture() {
-        Ok(output) => output,
-        Err(vibe_renderer::SurfaceError::Lost | vibe_renderer::SurfaceError::Outdated) => return,
-        Err(vibe_renderer::SurfaceError::Occluded) => {
-            // Nobody sees the window. The display does not slow the game down now, so this
-            // keeps it from using a whole processor core.
-            std::thread::sleep(HIDDEN_FRAME);
-            return;
-        }
-        Err(e) => {
-            log::error!("Surface error: {:?}", e);
-            return;
-        }
+    let Some(output) = acquire_texture(&mut render_state, window.as_ref(), surface_watch) else {
+        return;
     };
 
     let view = output
@@ -182,6 +176,56 @@ fn render_frame(world: &mut World) {
             resource.captured = true;
         }
     }
+}
+
+/// Asks the surface for the texture of this frame. Without one, does what `wgpu` documents
+/// for the state of the surface and returns `None`; logs only when that state changes.
+fn acquire_texture(
+    render_state: &mut RenderState,
+    window: Option<&WindowHandle>,
+    surface_watch: &mut SurfaceWatch,
+) -> Option<wgpu::SurfaceTexture> {
+    let result = render_state.context.get_current_texture();
+    let (action, note) = surface_watch.next(result.as_ref().err().copied());
+    if let Some(note) = note {
+        note.log();
+    }
+    match action {
+        Action::Draw => return result.ok(),
+        Action::Skip => {}
+        // Nobody sees the window. The display does not slow the game down now, so this
+        // keeps it from using a whole processor core.
+        Action::Rest => std::thread::sleep(HIDDEN_FRAME),
+        Action::Reconfigure => reconfigure_surface(render_state),
+        Action::Recreate => recreate_surface(render_state, window),
+    }
+    None
+}
+
+/// Configures the surface again, at the size the render targets have. A new size of the
+/// window arrives as a resize of its own and changes both.
+fn reconfigure_surface(render_state: &mut RenderState) {
+    let config = &render_state.context.surface_config;
+    let (width, height) = (config.width, config.height);
+    render_state.context.resize(width, height);
+}
+
+/// Creates the surface of the window again and configures it.
+fn recreate_surface(render_state: &mut RenderState, window: Option<&WindowHandle>) {
+    let Some(window) = window else {
+        return;
+    };
+    let context = &mut render_state.context;
+    // The old surface goes first: a window can have only one swapchain at a time.
+    context.surface = None;
+    match context.instance.create_surface(window.window_arc()) {
+        Ok(surface) => context.surface = Some(surface),
+        Err(err) => {
+            log::error!("Failed to create the surface again: {err}");
+            return;
+        }
+    }
+    reconfigure_surface(render_state);
 }
 
 /// Draws the debug overlay over the finished frame, at the size of the display.

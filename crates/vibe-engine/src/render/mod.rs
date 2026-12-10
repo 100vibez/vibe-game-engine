@@ -3,6 +3,7 @@
 //! This module provides the main rendering integration between vibe-engine's ECS
 //! and vibe-renderer's render graph pipeline.
 
+mod asset_paths;
 mod camera_controls;
 mod capture;
 mod config;
@@ -26,5 +27,6 @@ pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;
 pub use overlay::DebugOverlay;
 pub use setup::setup_renderer;
+pub use state::counts::{PREPARE_FRAME, READ_WORLD};
 pub use state::RenderState;
 pub use texture_settings::{TextureCompression, TextureSettings};

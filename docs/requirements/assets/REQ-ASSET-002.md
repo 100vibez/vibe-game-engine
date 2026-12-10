@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-002 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #346; decision 2 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-assets` |
 
@@ -27,10 +27,14 @@ The maps of the renderer use the text of a path as the key. `a/b.glb` and `./a/b
 
 ## Verification
 
-Tests named `req_asset_002_*` in `vibe-assets`, on the function that makes a name from text. They need no file.
+Tests named `req_asset_002_*` in `crates/vibe-assets/tests/asset_names.rs`, on `AssetPath::new`, one for each criterion. They need no file.
 
 ## Notes
 
 Two paths that reach one file through a link of the file system are two names. Criterion 3 is the reason: a name has to work the same for a file in a pack.
 
 A backslash is read as a separator on every platform, so that a scene written on one platform loads on another.
+
+**As built (issue #354).** The name is the type `AssetPath` of `vibe-assets`, which existed and only turned backslashes. The maps of the renderer still have text as their key, and since this issue the text is the file of the name under the asset root, so two spellings are one entry. A handle becomes the key with REQ-ASSET-003.
+
+A `..` at the start of an absolute path is dropped: nothing is above the root of the file system.

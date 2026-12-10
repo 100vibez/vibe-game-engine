@@ -3,33 +3,51 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// A path to an asset file, relative to the assets directory.
+/// The name of an asset: the path of its file, relative to the asset root, in one spelling.
 ///
-/// Asset paths are always stored as forward-slash separated strings,
-/// regardless of the host platform. This ensures portability across
-/// different operating systems and serialization formats.
+/// Two texts that differ only in spelling give the same path, so that one file is one asset
+/// (REQ-ASSET-002). The parts are separated by `/` on every platform, a backslash is read as a
+/// separator, and the parts `.`, `..` and empty ones are worked out. The case of letters is
+/// kept. Only the text is looked at, never the file system.
 ///
 /// # Examples
 ///
 /// ```
 /// use vibe_assets::AssetPath;
 ///
-/// let path = AssetPath::new("models/hero.glb");
+/// let path = AssetPath::new("./models\\old/../hero.glb");
 /// assert_eq!(path.as_str(), "models/hero.glb");
 /// assert_eq!(path.extension(), Some("glb"));
+/// assert_eq!(AssetPath::new("../shared/a.png").as_str(), "../shared/a.png");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AssetPath(String);
 
 impl AssetPath {
-    /// Creates a new asset path from a string.
-    ///
-    /// The path is normalized to use forward slashes.
+    /// Creates the path of a text, in its one spelling.
     pub fn new(path: impl Into<String>) -> Self {
-        let path = path.into();
-        // Normalize backslashes to forward slashes
-        let normalized = path.replace('\\', "/");
-        Self(normalized)
+        let text = path.into().replace('\\', "/");
+        let rooted = text.starts_with('/');
+        let mut parts: Vec<&str> = Vec::new();
+        for part in text.split('/') {
+            match part {
+                "" | "." => {}
+                ".." if parts.last().is_some_and(|last| *last != "..") => {
+                    parts.pop();
+                }
+                // Nothing is above the root of the file system.
+                ".." if rooted => {}
+                _ => parts.push(part),
+            }
+        }
+        let joined = parts.join("/");
+        Self(if rooted { format!("/{joined}") } else { joined })
+    }
+
+    /// Whether the path names a place of the file system and not one under the asset root.
+    #[must_use]
+    pub fn is_absolute(&self) -> bool {
+        self.0.starts_with('/') || Path::new(&self.0).is_absolute()
     }
 
     /// Gets the path as a string slice.
@@ -71,9 +89,12 @@ impl AssetPath {
         }
     }
 
-    /// Converts the asset path to a native `PathBuf` for file system operations.
+    /// The file of the path under the folder `base`. An absolute path is given as it is.
     #[must_use]
     pub fn to_path_buf(&self, base: &Path) -> PathBuf {
+        if self.is_absolute() {
+            return PathBuf::from(&self.0);
+        }
         base.join(&self.0)
     }
 }

@@ -17,6 +17,7 @@ mod indirect_light;
 mod lighting;
 mod materials;
 mod models;
+mod pass_times;
 mod pipeline;
 mod post_processing;
 mod reference;

@@ -9,13 +9,6 @@
 //! - Forward rendering pipeline
 //! - Shader compilation and management
 //!
-//! # High-Level API
-//!
-//! For most users, the high-level types are recommended:
-//! - [`RenderWorld`] - Manages GPU resources with opaque handles
-//! - [`MeshHandle`] / [`TextureHandle`] - Opaque resource references
-//! - [`Renderable`] - Marks entities for automatic rendering
-//!
 //! # Low-Level API
 //!
 //! For advanced use cases, direct wgpu access is available through:
@@ -48,7 +41,6 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod plugin;
-mod render_world;
 mod ssao;
 pub mod ssr;
 mod stored;
@@ -65,11 +57,11 @@ pub mod sky;
 pub mod systems;
 pub mod text;
 pub mod texture_utils;
+pub mod timing;
 pub mod vertex;
 pub mod work;
 
 // High-level exports (recommended)
-pub use render_world::{MeshHandle, RenderWorld, Renderable, TextureHandle};
 
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
