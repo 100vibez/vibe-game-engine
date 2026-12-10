@@ -52,7 +52,7 @@ pub trait RenderFeature: Send + Sync + 'static {
 
     /// Adds the passes of this feature. `targets` offers what earlier features made
     /// and takes what this one makes.
-    fn build(&mut self, frame: &mut FrameBuilder<'_>, targets: &mut FrameTargets);
+    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets);
 }
 ```
 
@@ -102,12 +102,12 @@ The order is fixed and written in one place. The setting of each slot is an enum
 
 Notes on the table:
 
-- **The surface is two halves of one feature**, because shadows, occlusion and contact shadows have to come between its depth and its light. It is one value with one setting; it adds its passes at two places of the order. The pass of the sky belongs to the second half.
+- **The surface is two features from one setting**, `SurfaceDepth` and `SurfaceLight`, because shadows, occlusion and contact shadows have to come between its depth and its light. The one function that turns the configuration into features makes both. The pass of the sky belongs to the second.
 - **Contact shadows** add no pass. They make the surface read the depth pyramid and switch the effect on in its shader. Today they need the shadows of the sun; the slot says so with `need`.
-- **Smoothing** includes the step from the render size to the display size, which today is the pass `scale` after temporal anti-aliasing. FXAA reads the tone mapped picture, so `Fast` adds its pass after tone mapping, as today. A game switches between `Temporal` and `Fast` by changing the setting. Today it can switch without a new frame (`set_anti_aliasing`); afterwards the frame is put together again, and temporal anti-aliasing starts its history again when it is chosen anew.
+- **Smoothing** includes the step from the render size to the display size, which today is the pass `scale` after temporal anti-aliasing. FXAA reads the tone mapped picture, so `Fast` also gives a second feature, `FastSmoothing`, after tone mapping, as today. A game switches between `Temporal` and `Fast` by changing the setting. Today it can switch without a new frame (`set_anti_aliasing`); afterwards the frame is put together again, and temporal anti-aliasing starts its history again when it is chosen anew.
 - **Exposure in stops** (`output.exposure`) stays a setting of the frame, not of a slot: it applies to both versions.
 - **The debug views** become one feature at the end of the frame, added only while a view is chosen (`debug.view`). Today their four passes are part of every frame.
-- **Shared products made on request**: normals and roughness (by the surface), the depth pyramid and motion vectors. The frame builder adds the pass that makes one when some feature's `reads` asks for it. A frame that nobody asks it of does not have it, as today.
+- **Shared products made on request**: normals and roughness (by the surface), the depth pyramid and motion vectors (by the feature `FromDepth`, right after the depth of the surface). Each is made when some feature's `reads` asks for it, and not otherwise. Ambient occlusion does not read the pyramid, so a frame with ambient occlusion and nothing else that reads it no longer makes the pyramid; its picture is the same in every byte.
 - **2D games.** ADR-0014 (proposed) asks that every slot of 3D can be "none", the surface too. The enums allow it: `Surface::None` is added with the first requirement of 2D, and a frame then still has its targets.
 
 ### The configuration
@@ -143,7 +143,7 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 
 ## Order of the pull requests
 
-1. **The trait and the frame builder.** `RenderFeature`, `Reads`, `FrameBuilder`. The 22 functions become features, one for each version of a slot, built from today's configuration by one function. `PASSES` becomes the list of slots. `Plan::needs_gbuffer` and `hiz_enabled` come from `reads`. Features own their passes, and `KeptPasses` goes. No public setting changes.
+1. **The trait and the frame builder.** `RenderFeature`, `Reads`, `FrameBuilder`. The 22 functions become 16 features, built from today's configuration by one function, `FrameFeatures::update`, which also holds their order. Which textures are made on request comes from `reads`. Features own their passes, and `KeptPasses` goes. No public setting changes.
 2. **The configuration.** `RenderConfig` with one enum for each slot replaces `RenderPipelineConfig`. Every example, test and tool that sets `features.*` changes in the same pull request. The settings of each version are told to its feature when they change, and `on_settings_changed` goes.
 3. **The debug views** become a feature that is only in the frame while a view is chosen.
 4. **The checks of REQ-RND-029** that do not exist yet: a version not chosen adds nothing (5), the default frame (2), every version through the same picture tests (4).

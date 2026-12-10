@@ -4,9 +4,9 @@
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
+use super::frame::Slot;
 use super::FrameTargets;
 use crate::graph::{RenderPassCallback, RenderPassExecutionContext, TextureHandle};
-use crate::kept_passes::Slot;
 use crate::pass::{Node, NodeContext, PassResources, TargetViews};
 
 pub(super) fn node_callback<N, F>(

@@ -1,20 +1,35 @@
 //! The two passes that compute a texture from the depth: motion vectors and the pyramid of
-//! depth.
+//! depth. They are made when some feature reads them.
 
 use std::sync::{Arc, Mutex};
 
-use super::frame::Frame;
+use super::frame::{FrameBuilder, Slot};
+use super::FrameTargets;
 use crate::depth_prepass::HizPyramidPipeline;
+use crate::feature::RenderFeature;
 use crate::graph::{ComputePassBuilder, ComputePassExecutionContext, TextureHandle};
-use crate::kept_passes::Slot;
 use crate::pass::{MotionVectorsPass, Node, NodeContext, PassResources};
 
+/// What is computed from the depth of solid objects when a later feature reads it.
+pub(super) struct FromDepth;
+
+impl RenderFeature for FromDepth {
+    fn name(&self) -> &'static str {
+        "made from depth"
+    }
+
+    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
+        motion_vectors(frame, targets);
+        hiz(frame, targets);
+    }
+}
+
 /// How far each pixel moved since the frame before. Temporal anti-aliasing reads it.
-pub(super) fn motion_vectors(frame: &mut Frame<'_>) {
-    let Some(motion) = frame.handles.motion_vectors else {
+fn motion_vectors(frame: &mut FrameBuilder, targets: &FrameTargets) {
+    let Some(motion) = targets.motion_vectors else {
         return;
     };
-    let depth = frame.handles.depth;
+    let depth = targets.depth;
     let (width, height) = (frame.plan.width, frame.plan.height);
     let shared = Arc::clone(&frame.shared);
     let node: Slot<MotionVectorsPass> = Arc::new(Mutex::new(None));
@@ -62,11 +77,11 @@ fn run_motion_vectors(
 }
 
 /// The pyramid of depth, for the passes that march a ray over the picture.
-pub(super) fn hiz(frame: &mut Frame<'_>) {
-    let Some(hiz) = frame.handles.hiz_pyramid else {
+fn hiz(frame: &mut FrameBuilder, targets: &FrameTargets) {
+    let Some(hiz) = targets.hiz_pyramid else {
         return;
     };
-    let depth = frame.handles.depth;
+    let depth = targets.depth;
     let size = (frame.plan.width, frame.plan.height);
     let pipeline: Slot<HizPyramidPipeline> = Arc::new(Mutex::new(None));
     let pass = ComputePassBuilder::new("hiz_generate")

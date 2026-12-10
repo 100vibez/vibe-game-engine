@@ -25,12 +25,12 @@ pub mod csm;
 pub mod culling;
 pub mod depth_prepass;
 mod error;
+mod feature;
 pub mod fog;
 mod fxaa;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
-mod kept_passes;
 mod light;
 mod light_clusters;
 mod light_uniform;
@@ -64,7 +64,7 @@ pub mod work;
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::{RenderError, SurfaceError};
-pub use kept_passes::KeptPasses;
+pub use feature::{Reads, RenderFeature};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
@@ -87,8 +87,8 @@ pub use pbr::{
 };
 pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
-    CompiledPipeline, ForwardPlusBuilder, FrameTargets, PipelineBuildError, PipelineBuilder,
-    RenderWorldData,
+    CompiledPipeline, ForwardPlusBuilder, FrameBuilder, FrameFeatures, FramePlan, FrameTargets,
+    PipelineBuildError, PipelineBuilder, RenderWorldData,
 };
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, FeatureToggles,
