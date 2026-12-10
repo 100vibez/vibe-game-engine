@@ -81,11 +81,12 @@ By hand, on 2026-12-11: Intel Sponza (72 pictures, 1678 MB of textures on the GP
 
 | | Before (`develop`, `aa2b572`) | After, 60 frames in a second |
 |---|---|---|
-| Compressed textures are kept from an earlier run | One frame of 1.8 to 2.0 s (3 runs) | About 180 frames. Longest frame 17 ms CPU, 27 ms with the GPU. No frame over 33 ms (2 runs) |
+| Compressed textures are kept from an earlier run | One frame of 1.8 to 2.0 s (3 runs) | About 190 frames. Longest frame 17 to 22 ms CPU, 26 to 31 ms with the GPU. No frame over 33.3 ms (5 runs) |
 | Nothing is kept: every picture is compressed | One frame of 34.5 s (1 run) | 38 s, 1977 frames. Longest frame 85 ms CPU; 25 frames over 16.7 ms. With the GPU: longest 577 ms, 12 frames over 100 ms (1 run) |
 
 - **What is still long.** Sending one texture of 4096x4096 to the GPU takes 6 to 14 ms on the main thread. It is one copy, so the budget cannot split it. While pictures are compressed, the default encoder uses the GPU, and the frames share the GPU with it: that is where the frames of the second row come from. Both are left as they are.
 - **The default of the budget stays 2 milliseconds.** A small copy takes less than 0.1 ms and a large one more than any budget that fits into a frame, so the number decides only how many small copies a frame takes together. With 2 ms the longest frame was the budget and one large copy.
+- **The row without kept textures** was measured once, before the last change of the code, which made the table of objects once for `HeadlessRenderer` and kept the bind groups of waiting materials. The row with kept textures was measured again after it.
 - **Three runs that are not explained.** Without a limit on the frame rate, 28 of 31 runs with kept textures loaded the scene in 2.3 to 4.6 s with a longest frame of 14 to 28 ms. Three runs took 30 to 60 s: each frame that took a copy needed 0.4 to 0.8 s, and the frames after loading were eight times slower than in the other runs as well. The cause was not found. Other programs used the processor and the GPU of the machine at the time, and the last 20 runs in a row were all fast.
 
 The program that measured is not in the repository.
