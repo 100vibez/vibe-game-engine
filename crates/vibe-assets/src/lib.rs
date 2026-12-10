@@ -96,6 +96,7 @@ mod handle;
 pub mod hdr;
 pub mod index;
 mod load_state;
+mod names;
 pub mod pack;
 pub mod packer;
 mod path;
@@ -119,6 +120,7 @@ pub use handle::{AssetId, Handle, HandleUntyped};
 pub use hdr::{HdrError, HdrImage, HdrLoader};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
+pub use names::AssetNames;
 pub use pack::{
     ChunkHeader, CodecError, CompressionCodec, PackError, PackHeader, PackReader, PackWriter,
     CHUNK_MAGIC, CHUNK_VERSION, DEFAULT_ALIGNMENT, PACK_MAGIC, PACK_VERSION,
