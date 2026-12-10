@@ -143,19 +143,3 @@ pub use vmeta::{
 
 /// Version information for the assets crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Placeholder struct to ensure the crate compiles.
-pub struct AssetManager;
-
-impl AssetManager {
-    /// Creates a new asset manager instance.
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl Default for AssetManager {
-    fn default() -> Self {
-        Self::new()
-    }
-}

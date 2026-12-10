@@ -490,9 +490,6 @@ impl Default for MeshSource {
 pub struct Mesh {
     /// Source of the mesh data
     pub source: MeshSource,
-    /// Runtime GPU mesh ID (not serialized, set during loading)
-    #[serde(skip)]
-    pub gpu_mesh_id: Option<usize>,
 }
 vibe_core::component!(Mesh);
 
@@ -502,7 +499,6 @@ impl Mesh {
     pub fn primitive(primitive: PrimitiveType) -> Self {
         Self {
             source: MeshSource::Primitive(primitive),
-            gpu_mesh_id: None,
         }
     }
 
@@ -510,7 +506,6 @@ impl Mesh {
     pub fn asset(path: impl Into<String>) -> Self {
         Self {
             source: MeshSource::Asset(path.into()),
-            gpu_mesh_id: None,
         }
     }
 

@@ -22,7 +22,7 @@
     "crates/vibe-renderer/src/graph/pass.rs": 786,
     "crates/vibe-renderer/src/light.rs": 583,
     "crates/vibe-renderer/src/material.rs": 779,
-    "crates/vibe-renderer/src/mesh.rs": 577,
+    "crates/vibe-renderer/src/mesh.rs": 568,
     "crates/vibe-renderer/src/objects.rs": 660,
     "crates/vibe-renderer/src/pass/gbuffer_pass.rs": 672,
     "crates/vibe-renderer/src/pass/motion_vectors_pass.rs": 604,
@@ -32,7 +32,7 @@
     "crates/vibe-renderer/src/pbr/bindings.rs": 582,
     "crates/vibe-renderer/src/ssr/pipeline.rs": 521,
     "crates/vibe-renderer/src/tonemapping.rs": 701,
-    "crates/vibe-scene/src/builder.rs": 541,
+    "crates/vibe-scene/src/builder.rs": 538,
     "examples/all-features-demo/src/main.rs": 772,
     "examples/emissive-demo/src/main.rs": 552,
     "examples/multi-light-demo/src/main.rs": 578,
@@ -111,7 +111,6 @@
   },
   "unwrap": {
     "crates/vibe-renderer/src/brdf_lut.rs": 2,
-    "crates/vibe-renderer/src/render_world.rs": 1,
     "examples/scene-test/src/main.rs": 1
   }
 }
