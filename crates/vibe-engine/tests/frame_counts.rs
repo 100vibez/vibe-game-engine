@@ -3,11 +3,13 @@
 //! The scenes are drawn offscreen and only the counts are compared; no picture is read.
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
-use vibe_engine::math::{Vec3, Vec4};
+use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::FrameCounts;
-use vibe_engine::renderer::{DirectionalLight, Material, MeshData, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    DirectionalLight, Material, MeshData, PointLight, RenderPipelineConfig, SpotLight,
+};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 const SIZE: u32 = 64;
@@ -89,6 +91,26 @@ fn many_features() -> RenderPipelineConfig {
     features.taa = true;
     config
 }
+
+/// `cubes`, with a point light and a spot light that cast shadows.
+fn cubes_and_lamps() -> SceneDocument {
+    let mut doc = cubes(3, true);
+    let point = PointLight::new(Vec3::ONE, 12.0).with_shadows(true);
+    doc.spawn("Point")
+        .position(0.0, 6.0, 0.0)
+        .component("PointLight", &point)
+        .build();
+    let spot = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 12.0, 0.6).with_shadows(true);
+    doc.spawn("Spot")
+        .position(2.0, 6.0, 0.0)
+        .component("SpotLight", &spot)
+        .build();
+    doc
+}
+
+/// The buffers of the view and of the scene, which every frame still makes (#382). The
+/// passes make theirs once.
+const VIEW_AND_SCENE_BUFFERS: u64 = 7;
 
 // REQ-RND-013, criterion 1
 #[test]
@@ -205,4 +227,36 @@ fn a_new_size_counts_towards_the_next_frame() {
     renderer.run(1).expect("frame should render");
     let resized = renderer.frame_counts();
     assert!(resized.textures > still.textures, "{still:?} {resized:?}");
+}
+
+// REQ-RND-035, criterion 3, for the buffers that the passes make (#382, part 2). The
+// parameters of the passes are written into buffers that are kept.
+#[test]
+fn later_frames_make_no_buffers_for_the_passes() {
+    let mut config = many_features();
+    config.features.auto_exposure = true;
+    let Some(without_lamps) = later_frame(cubes(3, true), &config) else {
+        return;
+    };
+    let with_lamps = later_frame(cubes_and_lamps(), &config).expect("GPU");
+    assert!(
+        with_lamps.draw_calls > without_lamps.draw_calls,
+        "the lamps draw shadow maps: {without_lamps:?} {with_lamps:?}"
+    );
+    for moving in [false, true] {
+        let mut renderer = renderer(cubes_and_lamps(), &config).expect("GPU");
+        renderer.run(1).expect("frame should render");
+        for frame in 1..4 {
+            if moving {
+                let position = Vec3::new(frame as f32 * 0.5, 2.0, 10.0);
+                renderer.move_camera(position, Quat::from_rotation_y(frame as f32 * 0.05));
+            }
+            renderer.run(1).expect("frame should render");
+            let counts = renderer.frame_counts();
+            assert_eq!(
+                counts.buffers, VIEW_AND_SCENE_BUFFERS,
+                "frame {frame}, camera moving: {moving}, {counts:?}"
+            );
+        }
+    }
 }

@@ -197,6 +197,10 @@ pub struct BloomPipeline {
     downsample_bind_groups: Vec<BindGroup>,
     /// Bind groups for upsample passes.
     upsample_bind_groups: Vec<BindGroup>,
+    /// Parameters of each downsample pass. Made again after a change of the settings or size.
+    downsample_params: Vec<Buffer>,
+    /// Parameters of each upsample pass, by the level it draws.
+    upsample_params: Vec<Buffer>,
     /// Current bloom settings.
     settings: BloomSettings,
     /// Current width.
@@ -386,6 +390,8 @@ impl BloomPipeline {
             mip_views: Vec::new(),
             downsample_bind_groups: Vec::new(),
             upsample_bind_groups: Vec::new(),
+            downsample_params: Vec::new(),
+            upsample_params: Vec::new(),
             settings: *settings,
             width,
             height,
@@ -403,6 +409,8 @@ impl BloomPipeline {
         self.mip_views.clear();
         self.downsample_bind_groups.clear();
         self.upsample_bind_groups.clear();
+        self.downsample_params.clear();
+        self.upsample_params.clear();
 
         let mip_count = self.settings.mip_levels as usize;
 
@@ -474,6 +482,31 @@ impl BloomPipeline {
     /// * `settings` - New bloom settings
     pub fn update_settings(&mut self, settings: &BloomSettings) {
         self.settings = *settings;
+        self.downsample_params.clear();
+        self.upsample_params.clear();
+    }
+
+    /// Creates the parameters of each pass, which depend only on the settings and the size.
+    /// Each pass has a buffer of its own, as they all run in one submission.
+    fn create_params(&mut self, device: &Device) {
+        let settings = self.settings;
+        let half = (self.width / 2, self.height / 2);
+        let create = |level: usize, is_first: bool| {
+            let size = [half.0 >> level, half.1 >> level].map(|side| side.max(1));
+            let params = BloomParams::new(
+                settings.threshold,
+                settings.knee,
+                size.map(|side| 1.0 / side as f32),
+                settings.intensity,
+                level as u32,
+                is_first, // Only the first pass applies the threshold
+            );
+            create_params_buffer(device, &params)
+        };
+        let levels = settings.mip_levels as usize;
+        self.downsample_params = (0..levels).map(|level| create(level, level == 0)).collect();
+        let upsample = 0..levels.saturating_sub(1);
+        self.upsample_params = upsample.map(|level| create(level, false)).collect();
     }
 
     /// Renders the bloom effect.
@@ -510,6 +543,9 @@ impl BloomPipeline {
             // Return the first mip view as a fallback
             return &self.mip_views[0];
         }
+        if self.downsample_params.is_empty() {
+            self.create_params(device);
+        }
 
         // Downsample pass - progressively downsample from source to smallest mip
         for i in 0..mip_count {
@@ -519,32 +555,7 @@ impl BloomPipeline {
                 &self.mip_views[i - 1]
             };
 
-            let target_width = if i == 0 {
-                self.width / 2
-            } else {
-                (self.width / 2) >> i
-            }
-            .max(1);
-            let target_height = if i == 0 {
-                self.height / 2
-            } else {
-                (self.height / 2) >> i
-            }
-            .max(1);
-
-            let texel_size = [1.0 / target_width as f32, 1.0 / target_height as f32];
-
-            // Update params buffer
-            let params = BloomParams::new(
-                self.settings.threshold,
-                self.settings.knee,
-                texel_size,
-                self.settings.intensity,
-                i as u32,
-                i == 0, // Only first pass applies threshold
-            );
-            // Each pass needs its own buffer, as they all run in one submission.
-            let params_buffer = create_params_buffer(device, &params);
+            let params_buffer = &self.downsample_params[i];
 
             // Create bind group for this pass
             let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
@@ -599,21 +610,7 @@ impl BloomPipeline {
         for i in (0..mip_count - 1).rev() {
             let source_view = &self.mip_views[i + 1];
 
-            let target_width = ((self.width / 2) >> i).max(1);
-            let target_height = ((self.height / 2) >> i).max(1);
-            let texel_size = [1.0 / target_width as f32, 1.0 / target_height as f32];
-
-            // Update params buffer
-            let params = BloomParams::new(
-                self.settings.threshold,
-                self.settings.knee,
-                texel_size,
-                self.settings.intensity,
-                i as u32,
-                false,
-            );
-            // Each pass needs its own buffer, as they all run in one submission.
-            let params_buffer = create_params_buffer(device, &params);
+            let params_buffer = &self.upsample_params[i];
 
             // Create bind group for this pass
             let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {

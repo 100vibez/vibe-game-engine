@@ -9,6 +9,7 @@ use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
 use crate::shader;
 
+use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use crate::work::CountedDevice;
@@ -39,12 +40,18 @@ struct History {
     last_frame: u64,
 }
 
+/// What the pass keeps from frame to frame.
+struct State {
+    history: History,
+    params: KeptUniform,
+}
+
 /// Replaces the light of the picture by its mixture with former frames.
 pub struct TemporalPass {
     enabled: bool,
     pipeline: ComputePipeline,
     layout: BindGroupLayout,
-    history: Mutex<History>,
+    state: Mutex<State>,
 }
 
 impl TemporalPass {
@@ -74,7 +81,14 @@ impl TemporalPass {
             enabled: true,
             pipeline,
             layout,
-            history: Mutex::new(History::new(device, width, height)),
+            state: Mutex::new(State {
+                history: History::new(device, width, height),
+                params: KeptUniform::new(
+                    device,
+                    "Temporal Anti-Aliasing",
+                    std::mem::size_of::<Params>(),
+                ),
+            }),
         }
     }
 }
@@ -164,7 +178,8 @@ impl Node for TemporalPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        let mut history = self.history.lock().expect("history lock poisoned");
+        let mut state = self.state.lock().expect("history lock poisoned");
+        let State { history, params } = &mut *state;
         if !self.enabled {
             history.frames = 0;
             return Ok(());
@@ -193,27 +208,21 @@ impl Node for TemporalPass {
         let size = [width as f32, height as f32];
         // The picture is moved against the offset. Its y axis points down.
         let [x, y] = resources.jitter_offset;
-        let params = Params {
+        let values = Params {
             size,
             inverse_size: size.map(f32::recip),
             sample_place: [x * size[0] * 0.5, -y * size[1] * 0.5],
             has_history: u32::from(history.frames > 0 && follows),
             _padding: 0,
         };
-        let params = ctx
-            .device
-            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Temporal Anti-Aliasing"),
-                contents: bytemuck::bytes_of(&params),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
+        params.write(ctx.queue, bytemuck::bytes_of(&values));
         let turn = (history.frames % 2) as usize;
         let (old, new) = (&history.pictures[turn], &history.pictures[1 - turn]);
         let (old_view, new_view) = (view(old), view(new));
         let output = view(&history.output);
         use wgpu::BindingResource::TextureView;
         let bindings = [
-            params.as_entire_binding(),
+            params.buffer().as_entire_binding(),
             TextureView(hdr),
             TextureView(depth),
             TextureView(&motion),

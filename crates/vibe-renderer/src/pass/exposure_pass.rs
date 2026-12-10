@@ -1,7 +1,7 @@
 //! Chooses the exposure from the brightness of the picture.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device};
@@ -9,6 +9,7 @@ use wgpu::{BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device};
 use crate::pipeline_config::AutoExposure;
 use crate::shader;
 
+use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
@@ -40,6 +41,7 @@ pub struct ExposurePass {
     layout: BindGroupLayout,
     count: ComputePipeline,
     choose: ComputePipeline,
+    params: Mutex<KeptUniform>,
     bins: Buffer,
     exposure: Arc<Buffer>,
     is_first: AtomicBool,
@@ -78,6 +80,11 @@ impl ExposurePass {
             count: pipeline("count"),
             choose: pipeline("choose"),
             layout,
+            params: Mutex::new(KeptUniform::new(
+                device,
+                "Exposure Parameters",
+                std::mem::size_of::<Params>(),
+            )),
             bins: device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some("Histogram"),
                 size: Self::BINS * 4,
@@ -148,15 +155,13 @@ impl Node for ExposurePass {
             is_first: u32::from(self.is_first.swap(false, Ordering::Relaxed)),
             _padding: 0,
         };
-        let params = ctx
-            .device
-            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Exposure Parameters"),
-                contents: bytemuck::bytes_of(&params),
-                usage: BufferUsages::UNIFORM,
-            });
+        let mut buffer = self
+            .params
+            .lock()
+            .expect("exposure parameters lock poisoned");
+        buffer.write(ctx.queue, bytemuck::bytes_of(&params));
         let bindings = [
-            params.as_entire_binding(),
+            buffer.buffer().as_entire_binding(),
             wgpu::BindingResource::TextureView(hdr),
             self.bins.as_entire_binding(),
             self.exposure.as_entire_binding(),
