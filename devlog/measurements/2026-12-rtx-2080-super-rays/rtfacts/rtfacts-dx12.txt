@@ -1,0 +1,7 @@
+rc=101 seconds=0.00281405 pid=1179040
+other GPU processes seen: 
+--- stderr
+
+thread 'main' (1179040) panicked at src/main.rs:25:168:
+called `Result::unwrap()` on an `Err` value: NotFound { active_backends: Backends(0x0), requested_backends: Backends(DX12), supported_backends: Backends(VULKAN | GL), no_fallback_backends: Backends(0x0), no_adapter_backends: Backends(0x0), incompatible_surface_backends: Backends(0x0) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

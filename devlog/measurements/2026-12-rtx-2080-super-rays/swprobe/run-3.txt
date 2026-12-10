@@ -1,0 +1,17 @@
+NVIDIA GeForce RTX 2080 SUPER Vulkan
+
+all triangles: 3747018 triangles, tree built on the CPU in 4846 ms, 3834317 nodes, 363 MB
+primary: median 3.50 ms, p95 16.97 ms
+  mean distance of the first hit 10.6296 m over 2072120 pixels
+shadow: median 1.75 ms, p95 2.11 ms
+bounce: median 13.84 ms, p95 13.96 ms
+bounce_lit: median 24.09 ms, p95 24.52 ms
+
+simplified as the engine does for each mesh: 1125217 triangles, tree built on the CPU in 1360 ms, 1123295 nodes, 108 MB
+primary: median 2.48 ms, p95 2.99 ms
+  mean distance of the first hit 10.6510 m over 2072031 pixels
+shadow: median 1.30 ms, p95 1.69 ms
+bounce: median 11.60 ms, p95 11.91 ms
+bounce_lit: median 20.30 ms, p95 20.84 ms
+rc=0 seconds=20.141 pid=1183667
+other GPU processes seen: 

@@ -91,7 +91,7 @@ ADR-0007 asks that such facts come from a device. Asked from an Apple M5 with `w
 | Is the known fault of Metal real ([#9215](https://github.com/gfx-rs/wgpu/issues/9215))? | Yes. When the meshes and the list of objects are built in two submissions without waiting, rays hit nothing: 0 of 20 runs were right. In one call, or with a wait, 20 of 20 |
 | Ray tracing pipelines? | Not there. `wgpu` calls them "in development" |
 
-Not asked from a device yet: DirectX 12 and Vulkan, and the memory that a structure takes. The RTX 2080 Super of the other session can answer both.
+**RTX 2080 Super, Vulkan, 2026-12-10** (issue #184, [measurements of 2026-12-10](../measurements/2026-12-rtx-2080-super-rays/README.md)), with `wgpu` 30.0.2 and the driver 615.78.08: ray queries are reported and work. 0 of 1,500 pixels differ from the CPU. The structure of Sponza is built in 49 to 54 ms. The fault of Metal is not there: two submissions without a wait are right in 20 of 20 runs. The shader rejects hits as on the M5. The OpenGL adapter of the card does not offer ray queries. DirectX 12 was not asked: the machine runs Linux.
 
 ## 3. Candidates
 
@@ -152,7 +152,7 @@ All settings are those of the papers. Nothing was tuned, so no scene was used fo
 | One bounce in a random direction | 3.9 ms | 21.4 ms | 19.4 ms |
 | The bounce and a shadow ray at its end | 7.5 ms | 33.5 ms | 30.0 ms |
 | Building the structure | 0.11 s on the GPU | 1.7 s on the CPU | 0.5 s on the CPU |
-| Memory | not known | 363 MB | 108 MB |
+| Memory | not known on the M5. On an RTX 2080 Super (2026-12-10): at most about 530 MiB for the structures with their scratch memory and the driver's share; the whole program takes 751 MiB | 363 MB | 108 MB |
 
 Rays in random directions are what indirect light needs, and there the hardware is 4.5 to 5.5 times as fast. A simpler copy of the scene helps the software way by a tenth only.
 
@@ -252,7 +252,7 @@ ADR-0007 asks for limits before the code. They become [REQ-RND-027](../../docs/r
 | Limit | Value | Where it comes from | The study program |
 |---|---|---|---|
 | Time of indirect light at 1920×1080 on an Apple M5 | at most 4 ms | The budget of Wright 2022 for 60 frames per second. Wright 2022, Stachowiak and GI-1.0 take 1.9 to 4.1 ms on their machines. Sponza takes 10.7 to 12.2 ms today, so 4 ms keep it at 60 | **10.7 to 12.1 ms.** Missed |
-| The same on an RTX 2080 Super | at most 4 ms, to be confirmed | Not measured. Issue #184 measures the rays there | not known |
+| The same on an RTX 2080 Super | at most 4 ms, to be confirmed | Measured on 2026-12-10 with Vulkan (issue #184, [measurements of 2026-12-10](../measurements/2026-12-rtx-2080-super-rays/README.md)). Each candidate in Sponza costs 1.6 to 2.5 times less time there than in the table of the time of a frame in section 4 | **4.8 to 4.9 ms** in Sponza, 3.7 ms in the room. Missed |
 | Indirect light with a still camera, after 64 frames | at most 8%, in each of the three views | The published techniques reach it without tuning. It is less than half of the probes in Sponza | 7.9%, 5.9%, 4.4% |
 | FLIP of the whole picture, still | at most 0.10 | as above | 0.094, 0.076, 0.080 |
 | Brightness | within 3% | The paths have no bias (100.0%), so the rest is the denoiser's | 99%, 99%, 99% |
@@ -266,7 +266,7 @@ Four of the nine are missed by the program as it is. That is the work, and not a
 ## 7. What is not known
 
 - **Probes on the screen were not compared.** Wright 2022 and GI-1.0 use them, and they are the two fastest systems of section 1. They have to be compared before more work goes into the denoiser, if the limit of 4 ms or the limit for motion is still missed when the first version in the engine has been made as cheap as the sources say it can be (smaller textures, fewer passes).
-- **One machine.** Everything is from an Apple M5. DirectX 12 and Vulkan, and the memory of the structures, are open (issue #184).
+- **One machine.** Everything is from an Apple M5, except the facts of section 2, the memory of the structures and the time of a frame, which were also measured on an RTX 2080 Super with Vulkan on 2026-12-10 (issue #184, [measurements of 2026-12-10](../measurements/2026-12-rtx-2080-super-rays/README.md)). The quality was not measured there. DirectX 12 is still open, and the size of the structures alone is not known.
 - **A simple light.** Each surface has one colour, there are no reflections, no small bright lamps and no glowing surfaces. Small lights are what every source calls hard.
 - **No skinned meshes.** `wgpu` cannot update a structure, so they are rebuilt in each frame. What that costs was not measured.
 - **The reference is ours.** It is a path tracer written for this study, checked against itself only. The engine's comparison with Cycles is the independent one.
