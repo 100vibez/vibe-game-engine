@@ -421,9 +421,7 @@ impl GBufferPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("gbuffer_pipeline".into()))?;
 
-        let camera_buffer = resources
-            .get_buffer(resources::CAMERA)
-            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+        let camera_buffer = &resources.view()?.camera;
 
         let camera_bind_group =
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());

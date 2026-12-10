@@ -4,7 +4,7 @@ use wgpu::{BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureViewDi
 
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass};
 
 /// Clears the HDR image and draws the sky where no object is.
@@ -99,8 +99,7 @@ impl Node for SkyboxPass {
             .ok_or_else(|| missing("hdr_view"))?;
         let depth = res.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
-        let camera = res.get_buffer(resources::SKYBOX);
-        let camera = camera.ok_or_else(|| missing(resources::SKYBOX))?;
+        let camera = &res.view()?.sky;
         let sky = res.sky_view.as_ref().ok_or_else(|| missing("sky_view"))?;
         let sampler = res.ibl_prefilter_sampler.as_ref();
         let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
@@ -151,9 +150,5 @@ impl Node for SkyboxPass {
         pass.set_bind_group(0, &group, &[]);
         pass.draw_counted(0..3, 0..1);
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::SKYBOX]
     }
 }

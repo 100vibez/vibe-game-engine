@@ -19,7 +19,7 @@ use vibe_renderer::{
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
     objects::ObjectTable,
-    pass::{FrameSettings, PassResources, TargetViews},
+    pass::{FrameSettings, PassResources, SceneBuffers, TargetViews, ViewBuffers},
     texture_utils::DefaultTextures,
     AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameTargets, HdrRenderTarget,
     KeptPasses, Lighting, Material, PipelineBuilder, RenderContext, RenderPipelineConfig,
@@ -347,7 +347,6 @@ impl RenderState {
             create_skybox_buffer, find_shadow_casting_light,
         };
         use std::sync::Arc;
-        use vibe_renderer::pass::resources;
         use vibe_renderer::work::CountedDevice;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
 
@@ -444,13 +443,6 @@ impl RenderState {
             .update(device, queue, scene_data.skybox.as_ref(), uniform_sky);
         let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
-        // Add scene buffers to PassResources
-        pass_resources.add_buffer(resources::CAMERA, Arc::new(camera_buffer));
-        pass_resources.add_buffer(resources::LIGHTING, light.lighting);
-        pass_resources.add_buffer(resources::LAMPS, light.lamps);
-        pass_resources.add_buffer(resources::LAMP_LISTS, light.lists);
-        pass_resources.add_buffer(resources::CONTACT_SHADOW, Arc::new(contact_shadow_buffer));
-        pass_resources.add_buffer(resources::SKYBOX, Arc::new(skybox_buffer));
         let fog_buffer = self
             .context
             .device
@@ -459,7 +451,17 @@ impl RenderState {
                 contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        pass_resources.add_buffer(resources::FOG, Arc::new(fog_buffer));
+        pass_resources.view = Some(ViewBuffers {
+            camera: Arc::new(camera_buffer),
+            sky: Arc::new(skybox_buffer),
+            lighting: light.lighting,
+            lamp_lists: light.lists,
+        });
+        pass_resources.scene = Some(SceneBuffers {
+            lamps: light.lamps,
+            fog: Arc::new(fog_buffer),
+            contact_shadow: Arc::new(contact_shadow_buffer),
+        });
 
         let sky = &self.sky.maps;
         pass_resources.set_ibl_bind_group(Arc::clone(sky.light()));
@@ -744,7 +746,9 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
     target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.settings = source.settings.clone();
-    target.buffers = std::cell::RefCell::new(source.buffers.borrow().clone());
+    target.view.clone_from(&source.view);
+    target.scene.clone_from(&source.scene);
+    target.buffers.borrow_mut().clear();
     target.targets = TargetViews::default();
     target.textures.borrow_mut().clear();
 
