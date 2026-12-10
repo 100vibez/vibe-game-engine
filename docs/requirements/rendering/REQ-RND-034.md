@@ -5,7 +5,7 @@
 | ID | REQ-RND-034 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #51; `RenderContext::new` in `crates/vibe-renderer/src/context.rs` |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-core` |
 
@@ -32,12 +32,10 @@ When `WindowConfig::vsync` is false, the window's surface SHALL present frames w
 
 | Criterion | How |
 |---|---|
-| 1 to 3 | Unit tests named `req_rnd_034_*` in `vibe-renderer` of the choice of the present mode from the value of `vsync` and the list of modes that a surface offers |
-| 4 | A unit test or review of `RenderContext::resize` |
-| 5 | A unit test of `Game::into_app` that reads `WindowConfig` from the app |
+| 1 to 3 | Unit tests named `req_rnd_034_*` in `crates/vibe-renderer/src/context/present_mode.rs` of the choice of the present mode from the value of `vsync` and the list of modes that a surface offers. `RenderContext::set_vsync` makes the choice and writes the warning; the renderer of `vibe-engine` calls it once, when it creates the surface |
+| 4 | Review of `RenderContext::resize`: it changes only the size in `surface_config`, which holds the chosen mode. Configuring the surface again after `Outdated` or `Lost` goes through `resize` |
+| 5 | Tests named `req_rnd_034_*` in `crates/vibe-engine/tests/window_config.rs` that read `WindowConfig` from the app of `Game::into_app` |
 | 6 | By hand, on a machine with a window; the result is written in the pull request |
-
-No test exists yet.
 
 ## Notes
 
