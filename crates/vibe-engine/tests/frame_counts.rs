@@ -3,6 +3,7 @@
 //! The scenes are drawn offscreen and only the counts are compared; no picture is read.
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+use vibe_engine::core::Transform;
 use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::mesh::PrimitiveType;
@@ -107,10 +108,6 @@ fn cubes_and_lamps() -> SceneDocument {
         .build();
     doc
 }
-
-/// The buffers of the view and of the scene, which every frame still makes (#382). The
-/// passes make theirs once.
-const VIEW_AND_SCENE_BUFFERS: u64 = 7;
 
 // REQ-RND-013, criterion 1
 #[test]
@@ -229,10 +226,10 @@ fn a_new_size_counts_towards_the_next_frame() {
     assert!(resized.textures > still.textures, "{still:?} {resized:?}");
 }
 
-// REQ-RND-035, criterion 3, for the buffers that the passes make (#382, part 2). The
-// parameters of the passes are written into buffers that are kept.
+// REQ-RND-035, criterion 3, for the buffers (#382, parts 1 and 2). The parameters of the
+// passes, and the data of the view and the scene, are written into buffers that are kept.
 #[test]
-fn later_frames_make_no_buffers_for_the_passes() {
+fn later_frames_make_no_buffers() {
     let mut config = many_features();
     config.features.auto_exposure = true;
     let Some(without_lamps) = later_frame(cubes(3, true), &config) else {
@@ -254,9 +251,48 @@ fn later_frames_make_no_buffers_for_the_passes() {
             renderer.run(1).expect("frame should render");
             let counts = renderer.frame_counts();
             assert_eq!(
-                counts.buffers, VIEW_AND_SCENE_BUFFERS,
+                counts.buffers, 0,
                 "frame {frame}, camera moving: {moving}, {counts:?}"
             );
         }
     }
+}
+
+/// Runs one frame and returns how many buffers it made.
+fn buffers_of_a_frame(renderer: &mut HeadlessRenderer) -> u64 {
+    renderer.run(1).expect("frame should render");
+    renderer.frame_counts().buffers
+}
+
+// REQ-RND-035, criterion 4, for the buffers (#382, part 1). A new size, a new setting or more
+// lamps than before may make buffers in the next frame, but not in the frame after it.
+#[test]
+fn buffers_are_made_again_only_in_the_frame_after_a_change() {
+    let config = many_features();
+    let Some(mut renderer) = renderer(cubes_and_lamps(), &config) else {
+        return;
+    };
+    renderer.run(2).expect("frame should render");
+
+    renderer.resize(SIZE * 2, SIZE);
+    assert!(buffers_of_a_frame(&mut renderer) > 0, "a new size");
+    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after a new size");
+
+    let mut changed = config;
+    changed.bloom.intensity *= 2.0;
+    changed.features.ssr = true;
+    renderer.set_config(changed);
+    buffers_of_a_frame(&mut renderer);
+    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after a new setting");
+
+    // Many more lamps than the buffer of the lamps holds.
+    for index in 0..64 {
+        let position = Vec3::new(index as f32 * 0.25 - 8.0, 1.0, 0.0);
+        let lamp = PointLight::new(Vec3::ONE, 4.0);
+        renderer
+            .world_mut()
+            .spawn((Transform::from_position(position), lamp));
+    }
+    assert!(buffers_of_a_frame(&mut renderer) > 0, "more lamps");
+    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after more lamps");
 }
