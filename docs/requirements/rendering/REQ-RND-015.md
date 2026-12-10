@@ -43,7 +43,7 @@ State on 2026-12-10:
 | 5 | Times, times per pass, loading time, and the counts of the first frame and of all measured frames |
 | 6 | Commit, machine, GPU, driver, API, size, lighting and texture encoder, as JSON |
 | 7 | `vibe-benchmark compare A B`, which also prints the counts that changed |
-| 8 | `vibe-benchmark counts --check tools/benchmark/counts.json` checks the counts of the smallest size of each generated scene. CI does not run it yet (#91) |
+| 8 | `vibe-benchmark counts --check tools/benchmark/counts.json` checks the counts of the smallest size of each generated scene. The CI job `Renderer counts` runs it on every pull request that changes code |
 
 The status becomes `Verified` when CI runs criterion 8 and every criterion has its recorded run.
 

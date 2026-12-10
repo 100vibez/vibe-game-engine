@@ -321,6 +321,22 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 ---
 
+### 7.6 Counts of the Renderer's Work
+
+**Tool:** `vibe-benchmark counts`, in `tools/benchmark/`
+
+The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`.
+
+CI:
+
+```bash
+cargo run --all-features --bin vibe-benchmark -- counts --check tools/benchmark/counts.json
+```
+
+The check writes what it counted to `target/benchmark/counts.json`; in CI that file is in the artifact `renderer-counts` of a failed run. When a change of the counts is intended, for example fewer objects created per frame, run the check locally, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json`, and say in the pull request which counts changed and why. A count that changed without an intended change is a defect, not a reason to update the file.
+
+---
+
 ## 8. Dependency & Supply Chain Governance
 
 ### 8.1 Vulnerability Scanning
@@ -419,6 +435,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 4. `cargo doc -D warnings`
 5. `cargo audit`
 6. `cargo deny check`
+7. `vibe-benchmark counts --check tools/benchmark/counts.json` (section 7.6)
 
 ### 10.2 Scheduled / Nightly Jobs
 
