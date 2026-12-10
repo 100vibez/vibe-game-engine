@@ -42,9 +42,7 @@ use wgpu::{
     TextureView,
 };
 
-use crate::contact_shadows::ContactShadowUniform;
 use crate::csm::CsmUniform;
-use crate::fog::FogUniform;
 use crate::gi::ProbeResources;
 use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
@@ -96,12 +94,8 @@ pub struct OpaquePass {
     shadow_sampler: Sampler,
     /// Default depth sampler for contact shadows.
     depth_sampler: Sampler,
-    /// Default contact shadow buffer.
-    default_contact_shadow_buffer: Buffer,
     /// Default CSM buffer.
     default_csm_buffer: Buffer,
-    /// Default fog buffer.
-    default_fog_buffer: Buffer,
     /// Fallback shadow maps, which are never sampled.
     default_shadow_maps_view: TextureView,
     /// Fallback buffer for point and spot light shadows.
@@ -341,25 +335,10 @@ impl OpaquePass {
             ..Default::default()
         });
 
-        // Default contact shadow buffer (disabled)
-        let default_contact_shadow_buffer =
-            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Default Contact Shadow Buffer"),
-                contents: bytemuck::bytes_of(&ContactShadowUniform::default()),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-
         // Default CSM buffer
         let default_csm_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Default CSM Buffer"),
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
-
-        // Default fog buffer (no fog)
-        let default_fog_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Default Fog Buffer"),
-            contents: bytemuck::bytes_of(&FogUniform::default()),
             usage: wgpu::BufferUsages::UNIFORM,
         });
 
@@ -381,9 +360,7 @@ impl OpaquePass {
             default_shadow_view,
             shadow_sampler,
             depth_sampler,
-            default_contact_shadow_buffer,
             default_csm_buffer,
-            default_fog_buffer,
             default_shadow_maps_view,
             default_local_shadow_buffer,
             no_probes: ProbeResources::none(device),
@@ -457,9 +434,7 @@ impl Node for OpaquePass {
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
         // Get scene buffers from PassResources
-        let camera_buffer = resources
-            .get_buffer(resources::CAMERA)
-            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+        let camera_buffer = &resources.view()?.camera;
 
         let light = resources.light_buffers()?;
 
@@ -500,10 +475,7 @@ impl Node for OpaquePass {
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
         let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
 
-        let contact_shadow_buffer = resources.get_buffer(resources::CONTACT_SHADOW);
-        let contact_shadow_buffer = contact_shadow_buffer
-            .as_deref()
-            .unwrap_or(&self.default_contact_shadow_buffer);
+        let contact_shadow_buffer = &resources.scene()?.contact_shadow;
         let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
@@ -535,8 +507,7 @@ impl Node for OpaquePass {
         );
 
         // Create fog bind group
-        let fog_buffer = resources.get_buffer(resources::FOG);
-        let fog_buffer = fog_buffer.as_deref().unwrap_or(&self.default_fog_buffer);
+        let fog_buffer = &resources.scene()?.fog;
         let occlusion_view = resources.get_texture(resources::AO_TEXTURE);
         let occlusion_view = occlusion_view
             .as_deref()

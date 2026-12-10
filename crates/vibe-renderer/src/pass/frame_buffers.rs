@@ -1,0 +1,29 @@
+//! What belongs to the view and to the scene, as the passes read it (ADR-0010, section 2).
+
+use std::sync::Arc;
+
+use wgpu::Buffer;
+
+/// The buffers made from the camera of the view that is drawn.
+#[derive(Debug, Clone)]
+pub struct ViewBuffers {
+    /// `CameraUniform`: view, projection and position of the camera.
+    pub camera: Arc<Buffer>,
+    /// `SkyboxUniform`: the sky as the camera sees it.
+    pub sky: Arc<Buffer>,
+    /// `LightingUniform`: the sun and the ambient light, with the clusters of this view.
+    pub lighting: Arc<Buffer>,
+    /// The lamps in each cluster of this view. See `LightClusters::lists`.
+    pub lamp_lists: Arc<Buffer>,
+}
+
+/// The buffers that are the same for every view of the scene.
+#[derive(Debug, Clone)]
+pub struct SceneBuffers {
+    /// Array of `LampUniform`.
+    pub lamps: Arc<Buffer>,
+    /// `FogUniform`.
+    pub fog: Arc<Buffer>,
+    /// `ContactShadowUniform`.
+    pub contact_shadow: Arc<Buffer>,
+}

@@ -37,7 +37,7 @@ use crate::objects::{create_objects_layout, DrawObject};
 use crate::shader;
 use crate::vertex::Vertex;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
 /// Depth format used for the prepass.
@@ -275,9 +275,7 @@ impl DepthPrepass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_prepass_pipeline".into()))?;
 
-        let camera_buffer = resources
-            .get_buffer(resources::CAMERA)
-            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+        let camera_buffer = &resources.view()?.camera;
 
         let camera_bind_group =
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());

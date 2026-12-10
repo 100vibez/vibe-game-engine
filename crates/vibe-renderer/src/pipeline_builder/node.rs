@@ -154,7 +154,7 @@ mod tests {
             }
 
             fn inputs(&self) -> Vec<&'static str> {
-                vec![resources::CAMERA, resources::LIGHTING]
+                vec![resources::SHADOW_ATLAS, resources::BLOOM_TEXTURE]
             }
         }
 

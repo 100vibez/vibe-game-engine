@@ -10,6 +10,7 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
+use super::frame_buffers::{SceneBuffers, ViewBuffers};
 use super::frame_settings::FrameSettings;
 use super::targets::TargetViews;
 use crate::gi::ProbeResources;
@@ -97,6 +98,10 @@ pub struct PassResources {
     pub buffers: RefCell<HashMap<String, Arc<Buffer>>>,
     /// The textures of the frame that the graph makes.
     pub targets: TargetViews,
+    /// The buffers made from the camera of the view. The engine fills them before the frame.
+    pub view: Option<ViewBuffers>,
+    /// The buffers that are the same for every view. The engine fills them before the frame.
+    pub scene: Option<SceneBuffers>,
     /// Render target dimensions.
     pub target_size: (u32, u32),
     /// Current frame index.
@@ -154,6 +159,8 @@ impl Default for PassResources {
             textures: RefCell::new(HashMap::new()),
             buffers: RefCell::new(HashMap::new()),
             targets: TargetViews::default(),
+            view: None,
+            scene: None,
             target_size: (1, 1),
             frame_index: 0,
             delta_time: 0.0,
@@ -339,16 +346,27 @@ impl PassResources {
         })
     }
 
-    /// Returns the buffers with the light of the scene.
+    /// Returns the buffers made from the camera of the view.
+    pub fn view(&self) -> Result<&ViewBuffers, NodeError> {
+        self.view
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("view".into()))
+    }
+
+    /// Returns the buffers that are the same for every view.
+    pub fn scene(&self) -> Result<&SceneBuffers, NodeError> {
+        self.scene
+            .as_ref()
+            .ok_or_else(|| NodeError::MissingResource("scene".into()))
+    }
+
+    /// Returns the buffers with the light of the scene, as this view sees it.
     pub fn light_buffers(&self) -> Result<LightBuffers, NodeError> {
-        let buffer = |name: &str| {
-            self.get_buffer(name)
-                .ok_or_else(|| NodeError::MissingResource(name.into()))
-        };
+        let (view, scene) = (self.view()?, self.scene()?);
         Ok(LightBuffers {
-            lighting: buffer(resources::LIGHTING)?,
-            lamps: buffer(resources::LAMPS)?,
-            lists: buffer(resources::LAMP_LISTS)?,
+            lighting: Arc::clone(&view.lighting),
+            lamps: Arc::clone(&scene.lamps),
+            lists: Arc::clone(&view.lamp_lists),
         })
     }
 
@@ -372,27 +390,6 @@ impl PassResources {
 ///
 /// Using these constants ensures consistency when sharing resources.
 pub mod resources {
-    // ===== Scene Data Buffers =====
-
-    /// Camera uniform buffer (view, projection, view_proj, position).
-    pub const CAMERA: &str = "camera";
-    /// Lighting uniform buffer (ambient, directional, point, spot lights).
-    pub const LIGHTING: &str = "lighting";
-    /// Point and spot lights.
-    pub const LAMPS: &str = "lamps";
-    /// The lamps of each block of the view.
-    pub const LAMP_LISTS: &str = "lamp_lists";
-    /// Entity instance buffer (transforms and material data).
-    pub const ENTITIES: &str = "entities";
-    /// Shadow data uniform buffer (light view-proj, bias, resolution).
-    pub const SHADOW_DATA: &str = "shadow_data";
-    /// Contact shadow uniform buffer.
-    pub const CONTACT_SHADOW: &str = "contact_shadow";
-    /// Skybox uniform buffer (inv_view_proj, camera position, params).
-    pub const SKYBOX: &str = "skybox";
-    /// Fog settings uniform buffer.
-    pub const FOG: &str = "fog";
-
     // ===== Shadow Resources =====
 
     /// Shadow atlas texture.
@@ -409,8 +406,6 @@ pub mod resources {
     pub const PROBE_LIGHT: &str = "probe_light";
     /// Distances that probes have measured.
     pub const PROBE_DEPTH: &str = "probe_depth";
-    /// Shadow uniform buffer.
-    pub const SHADOW_UNIFORM: &str = "shadow_uniform";
     /// CSM uniform buffer.
     pub const CSM_UNIFORM: &str = "csm_uniform";
     /// Depth texture array with the shadow maps of point and spot lights.
@@ -570,7 +565,7 @@ mod tests {
         }
 
         fn inputs(&self) -> Vec<&'static str> {
-            vec![resources::CAMERA]
+            vec![resources::SHADOW_ATLAS]
         }
     }
 
@@ -612,7 +607,7 @@ mod tests {
 
         assert_eq!(node.name(), "test");
         assert!(node.is_enabled());
-        assert_eq!(node.inputs(), vec![resources::CAMERA]);
+        assert_eq!(node.inputs(), vec![resources::SHADOW_ATLAS]);
     }
 
     #[test]

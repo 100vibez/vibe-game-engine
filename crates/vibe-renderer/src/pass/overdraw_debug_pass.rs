@@ -13,7 +13,7 @@ use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 use crate::vertex::Vertex;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
 /// Embedded overdraw debug shader source.
@@ -166,9 +166,7 @@ impl Node for OverdrawDebugPass {
         let hdr_view = targets.hdr.as_ref().ok_or_else(|| missing("hdr"))?;
         let depth_view = targets.depth.as_ref().ok_or_else(|| missing("depth"))?;
 
-        let camera_buffer = resources
-            .get_buffer(resources::CAMERA)
-            .ok_or_else(|| NodeError::MissingResource("camera buffer".into()))?;
+        let camera_buffer = &resources.view()?.camera;
         let camera_bind_group = self
             .pipeline
             .create_camera_bind_group(ctx.device, camera_buffer.as_ref());
