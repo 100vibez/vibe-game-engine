@@ -1,0 +1,8 @@
+NVIDIA GeForce RTX 2080 SUPER/PCIe/SSE2 Gl; ray query reported: false
+rc=101 seconds=0.0983319 pid=1179086
+other GPU processes seen: 
+--- stderr
+
+thread 'main' (1179086) panicked at src/main.rs:28:270:
+called `Result::unwrap()` on an `Err` value: RequestDeviceError { inner: Core(UnsupportedFeature(Features { features_wgpu: FeaturesWGPU(EXPERIMENTAL_RAY_QUERY), features_webgpu: FeaturesWebGPU(0x0) })) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

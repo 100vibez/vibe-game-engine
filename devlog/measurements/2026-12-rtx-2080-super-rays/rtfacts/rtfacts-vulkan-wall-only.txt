@@ -1,0 +1,14 @@
+NVIDIA GeForce RTX 2080 SUPER Vulkan; ray query reported: true
+
+1. Structures built without waiting (wgpu issue 9215)
+  wall of 2 triangles, one call for both: 20 of 20 runs see all 11008 pixels
+  wall of 2 triangles, two submissions, no wait: 20 of 20 runs see all 11008 pixels
+  wall of 2 triangles, two submissions, wait in between: 20 of 20 runs see all 11008 pixels
+
+2. Surfaces with holes: candidates that the shader accepts or rejects
+  nothing confirmed: 0 pixels hit, 0 expected; 0 with a wrong distance; 0 with a wrong candidate distance or barycentric
+  everything confirmed: 11008 pixels hit, 11008 expected; 0 with a wrong distance; 0 with a wrong candidate distance or barycentric
+  confirmed where the first barycentric is above 0.5: 2774 pixels hit, 2774 expected; 0 with a wrong distance; 0 with a wrong candidate distance or barycentric
+  ray forces opaque: 11008 pixels hit, 11008 expected; 0 with a wrong distance; 0 with a wrong candidate distance or barycentric
+rc=0 seconds=0.471239 pid=1273384
+other GPU processes seen: 

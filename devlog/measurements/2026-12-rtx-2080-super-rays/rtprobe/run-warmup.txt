@@ -1,0 +1,11 @@
+3747018 triangles in 115 instances
+NVIDIA GeForce RTX 2080 SUPER Vulkan 615.78.08
+BLAS builds: 54 ms
+TLAS build with wait: 0.29 ms
+primary: median 1.87 ms, p95 1.88 ms
+against brute force on the CPU: 0 of 1500 pixels differ []
+shadow: median 1.00 ms, p95 12.21 ms
+bounce: median 2.84 ms, p95 3.64 ms
+bounce_lit: median 4.24 ms, p95 4.75 ms
+rc=0 seconds=8.75534 pid=1179156
+other GPU processes seen: 
