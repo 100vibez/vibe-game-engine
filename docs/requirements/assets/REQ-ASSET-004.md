@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-004 |
 | Area | Assets |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #346; decision 6 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -46,6 +46,12 @@ The maps of the renderer have the handle as their key: the models, the textures,
 
 A model is one entry. Its meshes are made once, one for each material that the file uses. An entity with a `Material` draws these meshes with its material, where before it drew one mesh of the whole model. The pictures of the file are made when the first entity without a `Material` draws the model; until then the engine keeps their encoded bytes.
 
-**Criterion 4 is open**, so the status is `Implemented`. A picture that a model file names by path is still known by the model and the index, not by its own handle. A `Material` that names the same file reads it a second time. To give it a handle the code that loads a model needs the table of names, which it gets when loading becomes a system (REQ-ASSET-005 to 008).
-
 Tests: `crates/vibe-assets/tests/asset_reader.rs`, `crates/vibe-engine/tests/render_features/read_once.rs` and `req_asset_004_the_copies_hold_the_handles_of_the_table` in `crates/vibe-engine/src/render/asset_paths.rs`. Criterion 6: the tests of `crates/vibe-engine/tests/render_features/models.rs` pass unchanged.
+
+### As built (issue #383)
+
+Loading is a system now (REQ-ASSET-005), and it has the table of names. A picture that a model file names by path gets the handle of its own name, and is read once into the store of pictures. A `Material` that names the same file gets the same handle, so the file is read once and the texture on the GPU is made once. This closes criterion 4: `req_asset_004_a_picture_of_a_model_and_of_a_material_is_read_once`.
+
+"Decoded once" of criterion 4 holds for the texture on the GPU. The store keeps the content of the file, not its pixels (see REQ-ASSET-005, "As built").
+
+Two sentences above are no longer true. The renderer reads no file: it makes its copies from the stores. And the pictures that a model file names by path are read with the model, also when no entity shows them yet; the textures on the GPU are still made when the first entity without a `Material` draws the model.

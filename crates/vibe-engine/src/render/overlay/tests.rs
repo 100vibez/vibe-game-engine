@@ -6,6 +6,7 @@ use vibe_core::ecs::World;
 use vibe_renderer::{RenderContext, RenderPipelineConfig};
 
 use super::OverlayText;
+use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
@@ -203,9 +204,10 @@ fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let scene = extract_scene_data(&mut World::new(), state.aspect_ratio());
+    let mut world = World::new();
+    let scene = extract_scene_data(&mut world, state.aspect_ratio());
     state
-        .render_graph_frame(&view, &scene, 1.0 / 60.0)
+        .render_graph_frame(&view, &scene, Stores::of(&world), 1.0 / 60.0)
         .expect("frame");
     let lines = ["Hx".to_string(), "Hx".to_string()];
     let state = &mut state;

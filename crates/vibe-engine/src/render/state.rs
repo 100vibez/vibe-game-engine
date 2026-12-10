@@ -7,14 +7,15 @@ use self::sky::SceneSky;
 use super::mesh_cache::MeshCache;
 use super::model::Model;
 use super::overlay::OverlayText;
-use super::textures::{MaterialTextures, TextureId, Textures, MATERIAL_CONTENTS};
+use super::textures::{MaterialTextures, Textures};
 use super::TextureSettings;
+use crate::asset_loading::Stores;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
-use vibe_assets::{AssetId, AssetReader};
+use vibe_assets::AssetId;
 use vibe_renderer::{
-    create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    create_material_texture_bind_group_layout,
     fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
@@ -22,11 +23,12 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources, SceneBuffers, TargetViews, ViewBuffers},
     texture_utils::DefaultTextures,
     AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameTargets, HdrRenderTarget,
-    KeptPasses, Lighting, Material, PipelineBuilder, RenderContext, RenderPipelineConfig,
-    RenderWorldData, MAX_CASCADES,
+    KeptPasses, Lighting, PipelineBuilder, RenderContext, RenderPipelineConfig, RenderWorldData,
+    MAX_CASCADES,
 };
 
 pub(super) mod counts;
+mod material_textures;
 mod scene_objects;
 mod sky;
 mod targets;
@@ -71,6 +73,8 @@ pub struct RenderState {
     objects: Arc<RwLock<ObjectTable>>,
     /// The entities that the table was made from.
     known_entities: Vec<scene_objects::KnownEntity>,
+    /// Whether the table was made without an asset that can still become loaded.
+    objects_wait: bool,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -184,6 +188,7 @@ impl RenderState {
             models: HashMap::new(),
             objects,
             known_entities: Vec::new(),
+            objects_wait: false,
             default_textures,
             textures,
             material_bind_group_cache: HashMap::new(),
@@ -318,6 +323,7 @@ impl RenderState {
     pub(crate) fn prepare_resources(
         &mut self,
         scene_data: &super::extraction::ExtractedSceneData,
+        stores: Stores<'_>,
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{
@@ -418,9 +424,8 @@ impl RenderState {
         let uniform_sky = self.pipeline_config.debug.uniform_sky;
         let (device, queue) = (&self.context.device, &self.context.queue);
         let (sky, picture) = (scene_data.skybox.as_ref(), scene_data.sky_picture);
-        let reader = &scene_data.reader;
         self.sky
-            .update((device, queue), sky, picture, reader, uniform_sky);
+            .update((device, queue), sky, picture, stores, uniform_sky);
         let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
         let fog_buffer = self
@@ -449,7 +454,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
         pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
-        self.update_objects(&scene_data.entities, &scene_data.reader);
+        self.update_objects(&scene_data.entities, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving
@@ -481,64 +486,6 @@ impl RenderState {
         pass_resources
     }
 
-    /// Gets or creates the bind group of a material. `textures` says which textures it shows.
-    /// One in a file of its own is read on first use, from the path in `material`.
-    ///
-    /// Returns `Some(Arc<BindGroup>)` if the material has any textures specified,
-    /// or `None` if the material uses only default textures (no custom textures).
-    fn get_or_create_material_bind_group(
-        &mut self,
-        material: &Material,
-        textures: MaterialTextures,
-        reader: &AssetReader,
-    ) -> Option<Arc<wgpu::BindGroup>> {
-        if textures.iter().all(Option::is_none) {
-            return None;
-        }
-        if let Some(bind_group) = self.material_bind_group_cache.get(&textures) {
-            return Some(Arc::clone(bind_group));
-        }
-
-        let paths = [
-            &material.base_color_texture,
-            &material.metallic_roughness_texture,
-            &material.normal_texture,
-            &material.emissive_texture,
-            &material.ao_texture,
-        ];
-        let textures_of = textures.into_iter().zip(MATERIAL_CONTENTS);
-        for ((id, content), path) in textures_of.clone().zip(paths) {
-            if let (Some(id @ TextureId::File(_)), Some(path)) = (id, path) {
-                self.textures.load_file(id, path, content, reader);
-            }
-        }
-
-        // Textures that are not set or failed to load use the fallback.
-        let mut views = self.default_textures.material_views();
-        let slots = [
-            &mut views.base_color,
-            &mut views.metallic_roughness,
-            &mut views.normal,
-            &mut views.emissive,
-            &mut views.occlusion,
-        ];
-        for (slot, (id, content)) in slots.into_iter().zip(textures_of) {
-            let view = id.and_then(|id| self.textures.view(id, content));
-            *slot = view.unwrap_or(slot);
-        }
-
-        let bind_group = Arc::new(create_material_texture_bind_group(
-            &self.context.device,
-            &self.material_bind_group_layout,
-            &views,
-            &self.default_textures.sampler,
-            "Entity Material Bind Group",
-        ));
-        self.material_bind_group_cache
-            .insert(textures, Arc::clone(&bind_group));
-        Some(bind_group)
-    }
-
     /// Increments the frame counter.
     pub fn next_frame(&mut self) {
         self.frame_index = self.frame_index.wrapping_add(1);
@@ -553,9 +500,10 @@ impl RenderState {
         &mut self,
         output_view: &wgpu::TextureView,
         scene_data: &super::extraction::ExtractedSceneData,
+        stores: Stores<'_>,
         delta_time: f32,
     ) -> Result<(), GraphExecuteError> {
-        self.run_graph(output_view, scene_data, delta_time, false)
+        self.run_graph(output_view, (scene_data, stores), delta_time, false)
             .map(|_| ())
     }
 
@@ -563,12 +511,12 @@ impl RenderState {
     pub(crate) fn run_graph(
         &mut self,
         output_view: &wgpu::TextureView,
-        scene_data: &super::extraction::ExtractedSceneData,
+        (scene_data, stores): (&super::extraction::ExtractedSceneData, Stores<'_>),
         delta_time: f32,
         measure: bool,
     ) -> Result<Vec<PassTime>, GraphExecuteError> {
         let _frame = self.context.work.frame();
-        let prepared = self.prepare_timed(scene_data, delta_time);
+        let prepared = self.prepare_timed(scene_data, stores, delta_time);
         {
             let mut frame_resources = self
                 .graph_pipeline

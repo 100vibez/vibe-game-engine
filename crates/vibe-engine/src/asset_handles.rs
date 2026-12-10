@@ -5,13 +5,19 @@
 //! entity, with the handles of the assets that the text names. A game reads it and never
 //! writes it. The pattern is that of `Transform` and `GlobalTransform`.
 
-use vibe_assets::{AssetNames, GltfScene, Handle, HdrImage, Texture};
+use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
 };
 use vibe_core::{App, Phase, Plugin};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox};
+
+use crate::asset_loading::{
+    load_assets, note_changed, AssetFailed, AssetHandles, AssetLoaded, AssetWork, ModelImages,
+    Named,
+};
+use crate::asset_marks::mark_entities;
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -37,42 +43,42 @@ impl MeshAssets {
 /// texture has no `MaterialAssets`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialAssets {
-    base_color: Option<Handle<Texture>>,
-    metallic_roughness: Option<Handle<Texture>>,
-    normal: Option<Handle<Texture>>,
-    emissive: Option<Handle<Texture>>,
-    ao: Option<Handle<Texture>>,
+    base_color: Option<Handle<EncodedImage>>,
+    metallic_roughness: Option<Handle<EncodedImage>>,
+    normal: Option<Handle<EncodedImage>>,
+    emissive: Option<Handle<EncodedImage>>,
+    ao: Option<Handle<EncodedImage>>,
 }
 vibe_core::component!(MaterialAssets);
 
 impl MaterialAssets {
     /// The texture of `Material::base_color_texture`.
     #[must_use]
-    pub fn base_color(&self) -> Option<Handle<Texture>> {
+    pub fn base_color(&self) -> Option<Handle<EncodedImage>> {
         self.base_color
     }
 
     /// The texture of `Material::metallic_roughness_texture`.
     #[must_use]
-    pub fn metallic_roughness(&self) -> Option<Handle<Texture>> {
+    pub fn metallic_roughness(&self) -> Option<Handle<EncodedImage>> {
         self.metallic_roughness
     }
 
     /// The texture of `Material::normal_texture`.
     #[must_use]
-    pub fn normal(&self) -> Option<Handle<Texture>> {
+    pub fn normal(&self) -> Option<Handle<EncodedImage>> {
         self.normal
     }
 
     /// The texture of `Material::emissive_texture`.
     #[must_use]
-    pub fn emissive(&self) -> Option<Handle<Texture>> {
+    pub fn emissive(&self) -> Option<Handle<EncodedImage>> {
         self.emissive
     }
 
     /// The texture of `Material::ao_texture`.
     #[must_use]
-    pub fn ao(&self) -> Option<Handle<Texture>> {
+    pub fn ao(&self) -> Option<Handle<EncodedImage>> {
         self.ao
     }
 }
@@ -91,6 +97,33 @@ impl SkyboxAssets {
     #[must_use]
     pub fn picture(&self) -> Handle<HdrImage> {
         self.picture
+    }
+}
+
+impl AssetHandles for MeshAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Model(self.model.id()));
+    }
+}
+
+impl AssetHandles for MaterialAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        let textures = [
+            self.base_color,
+            self.metallic_roughness,
+            self.normal,
+            self.emissive,
+            self.ao,
+        ];
+        for texture in textures.into_iter().flatten() {
+            each(Named::Image(texture.id()));
+        }
+    }
+}
+
+impl AssetHandles for SkyboxAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Sky(self.picture.id()));
     }
 }
 
@@ -174,22 +207,41 @@ fn derive_handles<T: NamesAssets>(
     }
 }
 
-/// Adds the table of asset names and the systems that derive the handle components.
+/// Adds what the assets of a game need: the table of names, the stores, the events, and the
+/// systems that derive the handle components, load the assets and mark the entities.
 ///
-/// The systems run in the phase `Derive`, so a system in `Collect` or later sees the handle of
-/// a name in the frame in which the name was written.
+/// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
+/// pictures of materials and `Assets<HdrImage>` for sky pictures. Each answers for a handle
+/// with the state of the asset, and with its data when it is loaded.
+///
+/// The systems run in the phase `Derive`, in this order: handles, loading, events, marks. So a
+/// system in `Collect` or later sees, in the frame in which a name was written, the handle of
+/// the name, the state of its asset and the marks of the entity.
 pub struct AssetPlugin;
 
 impl Plugin for AssetPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(AssetNames::default());
-        // All three write the table of names, so they run in a row.
+        app.insert_resource(Assets::<GltfScene>::default());
+        app.insert_resource(Assets::<EncodedImage>::default());
+        app.insert_resource(Assets::<HdrImage>::default());
+        app.insert_resource(ModelImages::default());
+        app.insert_resource(AssetWork::default());
+        app.add_event::<AssetLoaded>();
+        app.add_event::<AssetFailed>();
+        // They write the table of names, the stores and the notes of the frame, so they run
+        // in a row.
         app.add_system_in(
             Phase::Derive,
             (
                 derive_handles::<Mesh>,
                 derive_handles::<Material>,
                 derive_handles::<Skybox>,
+                note_changed::<MeshAssets>,
+                note_changed::<MaterialAssets>,
+                note_changed::<SkyboxAssets>,
+                load_assets,
+                mark_entities,
             )
                 .chain(),
         );

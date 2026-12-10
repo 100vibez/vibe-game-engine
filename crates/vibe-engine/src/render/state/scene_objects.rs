@@ -1,18 +1,18 @@
 //! Keeps the renderer's table of objects equal to the entities of the world.
 
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
-use vibe_assets::{AssetId, AssetReader};
+use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 
 use super::RenderState;
+use crate::asset_loading::{Found, Stores};
 use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::{Loading, Model, ModelPart};
@@ -81,17 +81,19 @@ struct NewTable {
 }
 
 impl RenderState {
-    /// Brings the table of objects up to date. `reader` reads the files of the models and
-    /// textures that are new.
-    pub(super) fn update_objects(&mut self, entities: &[RenderableEntity], reader: &AssetReader) {
+    /// Brings the table of objects up to date. `stores` has the models and the pictures that
+    /// the copies of the renderer are made from. The table is made again while an asset that
+    /// it needs is not loaded yet.
+    pub(super) fn update_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
         let same = self.known_entities.len() == entities.len()
             && self
                 .known_entities
                 .iter()
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
-        if !same {
-            self.replace_objects(entities, reader);
+        if !same || self.objects_wait {
+            self.objects_wait = false;
+            self.replace_objects(entities, stores);
             return;
         }
         let mut moves = Vec::new();
@@ -106,7 +108,7 @@ impl RenderState {
         table.move_objects(&self.context.queue, moves.into_iter());
     }
 
-    fn replace_objects(&mut self, entities: &[RenderableEntity], reader: &AssetReader) {
+    fn replace_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
         let former = self.former_entities();
         let mut new = NewTable::default();
         let mut known = Vec::with_capacity(entities.len());
@@ -115,7 +117,7 @@ impl RenderState {
                 transform: entity.transform,
                 moving: false,
             });
-            let rows = self.add_entity(&mut new, (before, entity.transform), entity, reader);
+            let rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
             known.push(KnownEntity {
                 entity: entity.entity,
                 material: entity.material.clone(),
@@ -140,13 +142,13 @@ impl RenderState {
         new: &mut NewTable,
         places: (Former, Mat4),
         entity: &RenderableEntity,
-        reader: &AssetReader,
+        stores: Stores<'_>,
     ) -> Vec<(u32, Range<usize>)> {
         let mut rows = Vec::new();
         match (&entity.material, entity.mesh.as_ref(), entity.model) {
             (Some(material), source, model) => {
                 let textures = entity.textures.map(|id| id.map(TextureId::File));
-                for mesh in self.meshes_of(source, model, reader).iter() {
+                for mesh in self.meshes_of(source, model, stores).iter() {
                     let piece = Piece {
                         mesh: mesh.clone(),
                         material,
@@ -154,11 +156,11 @@ impl RenderState {
                         kind: surface_kind(material),
                         double_sided: false,
                     };
-                    rows.push(self.add_piece(new, places, piece, reader));
+                    rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
             (None, MeshSource::Asset(file), Some(model)) => {
-                for part in self.model_parts(model, file, reader).iter() {
+                for part in self.model_parts(model, file, stores).iter() {
                     let piece = Piece {
                         mesh: part.mesh.clone(),
                         material: &part.material,
@@ -166,7 +168,7 @@ impl RenderState {
                         kind: part.kind,
                         double_sided: part.double_sided,
                     };
-                    rows.push(self.add_piece(new, places, piece, reader));
+                    rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
             (None, _, _) => {}
@@ -197,7 +199,7 @@ impl RenderState {
         new: &mut NewTable,
         (before, transform): (Former, Mat4),
         piece: Piece<'_>,
-        reader: &AssetReader,
+        stores: Stores<'_>,
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
@@ -205,7 +207,7 @@ impl RenderState {
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
         let material =
-            self.get_or_create_material_bind_group(piece.material, piece.textures, reader);
+            self.get_or_create_material_bind_group(piece.material, piece.textures, stores);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
             new.traced.push(TraceObject {
@@ -238,49 +240,75 @@ impl RenderState {
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
     }
 
-    /// The meshes that an entity with a `Material` draws. A model is loaded on first use,
-    /// without the textures of its file, which such an entity does not show.
+    /// The meshes that an entity with a `Material` draws. The copies of a model are made on
+    /// first use, without the textures of its file, which such an entity does not show.
     fn meshes_of(
         &mut self,
         source: &MeshSource,
         model: Option<AssetId>,
-        reader: &AssetReader,
+        stores: Stores<'_>,
     ) -> Arc<[GpuMesh]> {
-        let (device, queue) = (&self.context.device, &self.context.queue);
         match (source, model) {
             (MeshSource::Primitive(primitive), _) => {
+                let device = &self.context.device;
                 Arc::new([self.mesh_cache.primitive(device, primitive)])
             }
-            (MeshSource::Asset(file), Some(id)) => {
-                let with = Loading {
-                    device,
-                    queue,
-                    reader,
-                };
-                let model = self.models.entry(id);
-                model
-                    .or_insert_with(|| Model::load(&with, id, file, None))
-                    .meshes()
-            }
+            (MeshSource::Asset(file), Some(id)) => match self.model(id, file, stores, false) {
+                Some(model) => model.meshes(),
+                None => Arc::new([]),
+            },
             (MeshSource::Asset(_), None) => Arc::new([]),
         }
     }
 
-    /// Returns the parts of a model, which is loaded on first use. A model that cannot be
+    /// Returns the parts of a model, whose copies are made on first use. A model that is not
     /// loaded has no parts.
-    fn model_parts(&mut self, id: AssetId, file: &str, reader: &AssetReader) -> Arc<[ModelPart]> {
+    fn model_parts(&mut self, id: AssetId, file: &str, stores: Stores<'_>) -> Arc<[ModelPart]> {
+        if self.model(id, file, stores, true).is_none() {
+            return Arc::new([]);
+        }
         let with = Loading {
             device: &self.context.device,
             queue: &self.context.queue,
-            reader,
+            stores,
         };
-        let textures = &mut self.textures;
-        match self.models.entry(id) {
-            Entry::Occupied(model) => model.into_mut().parts(&with, textures),
-            Entry::Vacant(place) => {
-                let model = Model::load(&with, id, file, Some(&mut *textures));
-                place.insert(model).parts(&with, textures)
-            }
+        match self.models.get_mut(&id) {
+            Some(model) => model.parts(&with, &mut self.textures),
+            None => Arc::new([]),
         }
     }
+
+    /// The copies of a model, which are made from the store on first use, with the textures
+    /// of its file if `with_textures`. A model that failed has none. One that is not loaded
+    /// yet has none in this frame.
+    fn model(
+        &mut self,
+        id: AssetId,
+        file: &str,
+        stores: Stores<'_>,
+        with_textures: bool,
+    ) -> Option<&Model> {
+        if !self.models.contains_key(&id) {
+            let scene = match stores.model(id) {
+                Found::Loaded(scene) => scene,
+                Found::Failed => return None,
+                Found::Waiting => {
+                    self.objects_wait = true;
+                    return None;
+                }
+            };
+            let with = Loading {
+                device: &self.context.device,
+                queue: &self.context.queue,
+                stores,
+            };
+            let textures = with_textures.then_some(&mut self.textures);
+            let model = Model::new(&with, (id, file), scene, textures);
+            self.models.insert(id, model);
+        }
+        self.models.get(&id)
+    }
 }
+
+#[cfg(test)]
+mod tests;

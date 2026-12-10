@@ -8,6 +8,7 @@ use vibe_renderer::work::FrameCounts;
 
 use super::super::extraction::ExtractedSceneData;
 use super::{GraphPipelineState, RenderState};
+use crate::asset_loading::Stores;
 
 /// The name of the step that reads the scene from the world, in [`FrameTimes::steps`].
 pub const READ_WORLD: &str = "read world";
@@ -58,10 +59,11 @@ impl RenderState {
     pub(super) fn prepare_timed(
         &mut self,
         scene_data: &ExtractedSceneData,
+        stores: Stores<'_>,
         delta_time: f32,
     ) -> PassResources {
         let start = Instant::now();
-        let prepared = self.prepare_resources(scene_data, delta_time);
+        let prepared = self.prepare_resources(scene_data, stores, delta_time);
         let prepare = start.elapsed();
         let frame = self.frame_index();
         let timer = self.graph_pipeline.executor.timer_mut();
