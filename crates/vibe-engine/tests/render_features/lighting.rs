@@ -5,14 +5,15 @@ use vibe_engine::math::Vec3;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::Skybox;
 use vibe_engine::renderer::{
-    AmbientLight, DirectionalLight, PointLight, RenderPipelineConfig, SpotLight,
+    AmbientLight, AutoExposure, DirectionalLight, Exposure, IndirectLight, PointLight,
+    RenderConfig, SpotLight,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
 const EYE: Vec3 = Vec3::new(0.0, 8.0, 10.0);
 
-fn config() -> RenderPipelineConfig {
-    RenderPipelineConfig::default()
+fn config() -> RenderConfig {
+    RenderConfig::default()
 }
 
 /// A floor with only a very weak light, to compare other lights against.
@@ -402,8 +403,8 @@ fn the_brightest_sun_that_a_picture_can_have_does_not_spoil_the_light() {
     let sky = Skybox::from_picture(path.to_string_lossy()).with_intensity(2.0);
     scene.doc.spawn("Sky").component("Skybox", &sky).build();
     let mut config = config();
-    config.features.indirect_light = true;
-    config.features.auto_exposure = true;
+    config.indirect_light = IndirectLight::Probes;
+    config.exposure = Exposure::Adapting(AutoExposure::default());
     let mut renderer = require_gpu!(scene.renderer(&config));
     let light = renderer.render_hdr(8).expect("frames should render");
     let broken = light.pixels().flat_map(|p| p.0).filter(|v| !v.is_finite());

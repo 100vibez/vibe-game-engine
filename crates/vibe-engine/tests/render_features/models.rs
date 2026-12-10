@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::renderer::{DirectionalLight, Material, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
@@ -143,7 +143,7 @@ fn shoot_model(name: &str, path: &str, material: Option<Material>) -> Option<Sho
         model = model.material(material);
     }
     let _ = model.build();
-    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    scene.shoot(name, &RenderConfig::default(), 1)
 }
 
 /// A dull material in the notation of glTF.
@@ -174,7 +174,7 @@ fn models_show_the_materials_of_their_file() {
         }
         let _ = model.build();
     }
-    let shot = require_gpu!(scene.shoot("model_materials", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("model_materials", &RenderConfig::default(), 1));
     assert_red(shot.color(LEFT + Vec3::Y));
     assert_blue(shot.color(RIGHT + Vec3::Y));
     for part in [LEFT, RIGHT] {
@@ -399,7 +399,7 @@ fn shoot_alpha(name: &str, alpha: u8, factor: f32, mode: Value) -> Option<Shot> 
     let wall = matte(0.02, 0.02, 0.8);
     scene.cube(Vec3::new(0.0, 0.0, -1.0), Vec3::new(8.0, 8.0, 0.1), wall);
     let _ = scene.doc.spawn("Model").mesh_asset(path).build();
-    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    scene.shoot(name, &RenderConfig::default(), 1)
 }
 
 /// Points on the solid and on the other half of the left square.
@@ -478,8 +478,7 @@ fn double_sided_materials_are_visible_and_lit_from_both_sides() {
     );
     // The light comes from behind the squares, where the camera is, too.
     let shoot = |name: &str, side: f32, effects: bool| {
-        let mut config = RenderPipelineConfig::default();
-        (config.features.ssao, config.features.ssr) = (effects, effects);
+        let config = screen_effects(effects);
         let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 6.0 * side), Vec3::ZERO);
         let light = DirectionalLight::new(Vec3::new(0.0, 0.0, -side), Vec3::ONE);
         scene.sun(light.with_intensity(3.0));

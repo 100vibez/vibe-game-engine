@@ -3,12 +3,16 @@
 use crate::common::*;
 use vibe_engine::ecs::With;
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{DirectionalLight, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    AutoExposure, Bloom, BloomSettings, DirectionalLight, Exposure, RenderConfig,
+};
 use vibe_engine::scene::SceneBuilderExt;
 
-fn config(auto: bool) -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
-    config.features.auto_exposure = auto;
+fn config(auto: bool) -> RenderConfig {
+    let mut config = RenderConfig::default();
+    if auto {
+        config.exposure = Exposure::Adapting(AutoExposure::default());
+    }
     // Only the sun gives light, so that its brightness is that of the scene.
     config.debug.uniform_sky = Some(0.0);
     config
@@ -63,10 +67,13 @@ fn a_small_lamp_does_not_darken_the_picture() {
 fn exposure_follows_the_light_after_a_moment_and_keeps_its_limits() {
     let scene = scene(1.0);
     let mut config = config(true);
-    config.output.auto_exposure.highest = 5.0;
-    // Faster than the default, so that fewer frames are enough.
-    config.output.auto_exposure.speed_to_bright = 12.0;
-    config.output.auto_exposure.speed_to_dark = 12.0;
+    config.exposure = Exposure::Adapting(AutoExposure {
+        highest: 5.0,
+        // Faster than the default, so that fewer frames are enough.
+        speed_to_bright: 12.0,
+        speed_to_dark: 12.0,
+        ..AutoExposure::default()
+    });
     let mut renderer = require_gpu!(scene.renderer(&config));
     let mut look = |sun: Option<f32>, frames: u32| {
         if let Some(sun) = sun {
@@ -102,7 +109,9 @@ fn what_glows_depends_on_the_exposure() {
         glow.base_color = Vec4::new(0.0, 0.0, 0.0, 1.0);
         scene.sphere(Vec3::new(0.0, 1.5, 0.0), 1.0, glow);
         let mut config = config(true);
-        config.features.bloom = bloom;
+        if bloom {
+            config.bloom = Bloom::Glow(BloomSettings::default());
+        }
         let shot = scene.shoot(&format!("exposure_bloom_{sun}_{bloom}"), &config, 1)?;
         Some(shot.luma(Vec3::new(0.8, 1.5, 0.0)))
     };

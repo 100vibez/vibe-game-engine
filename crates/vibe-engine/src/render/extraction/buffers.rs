@@ -6,8 +6,8 @@ use bytemuck::Zeroable;
 use vibe_renderer::pass::LightBuffers;
 use vibe_renderer::work::CountedDevice;
 use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, LampUniform, LightClusters, Lighting,
-    RenderPipelineConfig, SkyboxUniform,
+    contact_shadows::ContactShadowUniform, CameraUniformPbr, ContactShadowSettings, ContactShadows,
+    LampUniform, LightClusters, Lighting, RenderConfig, SkyboxUniform, SunShadows,
 };
 use wgpu::{Buffer, Device};
 
@@ -77,12 +77,16 @@ pub(crate) fn create_light_buffers(
 }
 
 /// Creates a GPU buffer containing contact shadow parameters.
-pub(crate) fn create_contact_shadow_buffer(
-    device: &Device,
-    config: &RenderPipelineConfig,
-) -> Buffer {
-    let mut contact = ContactShadowUniform::from(&config.shadows.contact);
-    contact.enabled = u32::from(config.features.shadows && config.features.contact_shadows);
+pub(crate) fn create_contact_shadow_buffer(device: &Device, config: &RenderConfig) -> Buffer {
+    let sun = matches!(config.sun_shadows, SunShadows::Cascades(_));
+    let contact = match config.contact_shadows {
+        ContactShadows::ScreenSpace(settings) if sun => ContactShadowUniform::from(&settings),
+        _ => {
+            let mut off = ContactShadowUniform::from(&ContactShadowSettings::default());
+            off.enabled = 0;
+            off
+        }
+    };
 
     device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Contact Shadow Uniform Buffer"),

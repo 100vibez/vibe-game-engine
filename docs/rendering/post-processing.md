@@ -4,15 +4,14 @@ These effects are applied to the whole image. Each is off by default, except ton
 
 ```rust,no_run
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::QualityTier;
+use vibe_engine::renderer::{Bloom, BloomSettings, Occlusion, QualityTier, Reflections, Smoothing};
 
-let mut config = RenderPipelineConfig::default();
-config.features.ssao = true;
-config.features.ssr = true;
-config.features.bloom = true;
-config.features.taa = true;
-config.ssr = QualityTier::High.ssr_settings();
-config.output.tonemapping = Tonemapping::ACES;
+let mut config = RenderConfig::default();
+config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+config.reflections = Reflections::ScreenSpace(QualityTier::High.ssr_settings());
+config.bloom = Bloom::Glow(BloomSettings::default());
+config.smoothing = Smoothing::Temporal;
+config.tonemapping = Tonemapping::ACES;
 config.output.exposure = 0.5;
 ```
 
@@ -34,7 +33,7 @@ It is computed for a quarter of the pixels, smoothed, and brought to the full re
 
 Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, the reflection of the sky is replaced with it. Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
 
-At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `taa`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
+At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `Smoothing::Temporal`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
 
 | Tier | Steps | Resolution | Highest roughness |
 |---|---|---|---|
@@ -49,7 +48,7 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 Parts of the image brighter than a threshold spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow.
 
-| Field of `config.bloom` | Default | Meaning |
+| Field of `BloomSettings`, in `Bloom::Glow` | Default | Meaning |
 |---|---|---|
 | `threshold` | `1.0` | Brightness above which a pixel glows |
 | `knee` | `0.0` | Width of a soft start below the threshold. `0.0` is a hard edge |
@@ -68,22 +67,25 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::None` | Cuts off everything above 1.0 |
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
-`exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
+`config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
 
 ## Automatic exposure
 
-With `auto_exposure`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.
+With `Exposure::Adapting`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::{AutoExposure, Exposure};
 
-let mut config = RenderPipelineConfig::default();
-config.features.auto_exposure = true;
-config.output.auto_exposure.highest = 3.0; // dark places stay darker
+let mut config = RenderConfig::default();
+config.exposure = Exposure::Adapting(AutoExposure {
+    highest: 3.0, // dark places stay darker
+    ..AutoExposure::default()
+});
 config.output.exposure = 0.5; // a little brighter than what was measured
 ```
 
-| Field of `output.auto_exposure` | Default | Meaning |
+| Field of `AutoExposure`, in `Exposure::Adapting` | Default | Meaning |
 |---|---|---|
 | `lowest` | `-8.0` | Smallest exposure in stops, for bright pictures |
 | `highest` | `4.0` | Largest exposure in stops, for dark pictures |
@@ -101,7 +103,9 @@ The darkest and the brightest tenth of the picture do not count, so a small lamp
 | Moving camera | No side effects | Follows the motion |
 | Moving objects | No side effects | Follows the motion. Edges are a little softer |
 
-TAA does not know how transparent objects moved. If both are enabled, the game starts with TAA, and `RenderState::set_fxaa_enabled` switches to FXAA while it runs.
+`config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
+
+TAA does not know how transparent objects moved.
 
 ## Fog
 

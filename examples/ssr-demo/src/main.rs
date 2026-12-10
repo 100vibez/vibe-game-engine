@@ -17,19 +17,21 @@
 //! Reflections follow their quality in the configuration:
 //! ```ignore
 //! use vibe_engine::prelude::*;
+//! use vibe_engine::renderer::{QualityTier, Reflections};
 //!
-//! let mut config = RenderPipelineConfig::default();
-//! config.features.ssr = true;
-//! config.ssr = vibe_engine::renderer::QualityTier::High.ssr_settings();
+//! let mut config = RenderConfig::default();
+//! config.reflections = Reflections::ScreenSpace(QualityTier::High.ssr_settings());
 //! ```
 
 use std::f32::consts::PI;
 use vibe_engine::advanced::render_settings::DebugVisualization;
 use vibe_engine::core::World;
 use vibe_engine::prelude::*;
-use vibe_engine::render::{DebugOverlay, RenderPipelineConfigResource};
-use vibe_engine::renderer::FeatureToggles;
+use vibe_engine::render::{DebugOverlay, RenderConfigResource};
 use vibe_engine::renderer::Material;
+use vibe_engine::renderer::{
+    FxaaSettings, LampShadows, QualityTier, Reflections, Smoothing, SunShadows,
+};
 
 fn main() {
     env_logger::init();
@@ -267,17 +269,20 @@ fn create_ssr_scene() -> SceneDocument {
     scene
 }
 
-fn ssr_pipeline_config() -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
-    config.features = FeatureToggles {
-        shadows: true,
-        ssr: true,
-        taa: false, // Disabled for debugging - TAA jitter can interfere with SSR position reconstruction
-        ..FeatureToggles::default()
-    };
-    // Use high quality (full resolution) SSR to debug stretching issue
-    config.ssr = vibe_engine::renderer::QualityTier::High.ssr_settings();
-    config
+fn ssr_pipeline_config() -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        reflections: ssr_on(),
+        // No TAA, for debugging: its jitter can interfere with SSR position reconstruction.
+        smoothing: Smoothing::None,
+        ..Default::default()
+    }
+}
+
+/// Reflections on the screen of high quality (full resolution), to debug stretching.
+fn ssr_on() -> Reflections {
+    Reflections::ScreenSpace(QualityTier::High.ssr_settings())
 }
 
 /// Plugin that toggles SSR/HiZ/TAA at runtime.
@@ -308,31 +313,29 @@ fn ssr_toggle_system(world: &mut World) {
         return;
     }
 
-    let Some(mut config_resource) = world.get_resource_mut::<RenderPipelineConfigResource>() else {
-        log::warn!("Could not get RenderPipelineConfigResource!");
+    let Some(mut config_resource) = world.get_resource_mut::<RenderConfigResource>() else {
+        log::warn!("Could not get RenderConfigResource!");
         return;
     };
     let mut config = config_resource.config().clone();
     let mut rebuild = false;
 
     if a_pressed {
-        let (next_taa, next_fxaa, next_label) = if config.features.taa {
-            (false, true, "FXAA")
-        } else if config.features.fxaa {
-            (false, false, "Off")
-        } else {
-            (true, false, "TAA")
+        let (next, next_label) = match config.smoothing {
+            Smoothing::Temporal => (Smoothing::Fast(FxaaSettings::default()), "FXAA"),
+            Smoothing::Fast(_) => (Smoothing::None, "Off"),
+            Smoothing::None => (Smoothing::Temporal, "TAA"),
         };
-        config.features.taa = next_taa;
-        config.features.fxaa = next_fxaa;
+        config.smoothing = next;
         rebuild = true;
         log::info!("AA mode: {}", next_label);
     }
 
     if r_pressed {
-        config.features.ssr = !config.features.ssr;
+        let on = config.reflections == Reflections::SkyOnly;
+        config.reflections = if on { ssr_on() } else { Reflections::SkyOnly };
         rebuild = true;
-        log::info!("SSR: {}", if config.features.ssr { "ON" } else { "OFF" });
+        log::info!("SSR: {}", if on { "ON" } else { "OFF" });
     }
 
     if h_pressed {
@@ -366,20 +369,18 @@ fn ssr_toggle_system(world: &mut World) {
 
 fn update_overlay_system(world: &mut World) {
     let (aa_mode, ssr_enabled, hiz_enabled, ssr_debug_mode) = {
-        let Some(config_resource) = world.get_resource::<RenderPipelineConfigResource>() else {
+        let Some(config_resource) = world.get_resource::<RenderConfigResource>() else {
             return;
         };
         let config = config_resource.config();
-        let aa_mode = if config.features.taa {
-            "TAA"
-        } else if config.features.fxaa {
-            "FXAA"
-        } else {
-            "Off"
+        let aa_mode = match config.smoothing {
+            Smoothing::Temporal => "TAA",
+            Smoothing::Fast(_) => "FXAA",
+            Smoothing::None => "Off",
         };
         (
             aa_mode,
-            config.features.ssr,
+            matches!(config.reflections, Reflections::ScreenSpace(_)),
             matches!(config.debug.mode, Some(DebugVisualization::HiZ)),
             config.debug.ssr_debug_mode,
         )

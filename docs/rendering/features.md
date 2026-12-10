@@ -144,7 +144,8 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 ## Order of the pull requests
 
 1. **The trait and the frame builder.** `RenderFeature`, `Reads`, `FrameBuilder`. The 22 functions become 16 features, built from today's configuration by one function, `FrameFeatures::update`, which also holds their order. Which textures are made on request comes from `reads`. Features own their passes, and `KeptPasses` goes. No public setting changes.
-2. **The configuration.** `RenderConfig` with one enum for each slot replaces `RenderPipelineConfig`. Every example, test and tool that sets `features.*` changes in the same pull request. The settings of each version are told to its feature when they change, and `on_settings_changed` goes.
+2. **The configuration.** `RenderConfig` with one enum for each slot replaces `RenderPipelineConfig`. Every example, test and tool that sets `features.*` changes in the same pull request. The shadows of the sun and of lamps, one switch until then, become two slots. The `enabled` fields inside the settings of a version stay for one more pull request; the engine sets them from the slot.
+2b. **Settings reach the features.** Each feature keeps its passes while its version stays chosen and the size is the same, and is told new settings when they change. `on_settings_changed` in every frame, the special case for tone mapping and the `enabled` fields go. A change of a setting then costs no new pipeline, which also makes switching `smoothing` while the game runs cheap.
 3. **The debug views** become a feature that is only in the frame while a view is chosen.
 4. **The checks of REQ-RND-029** that do not exist yet: a version not chosen adds nothing (5), the default frame (2), every version through the same picture tests (4).
 

@@ -23,8 +23,8 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources, SceneBuffers, TargetViews, ViewBuffers},
     texture_utils::DefaultTextures,
     AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets,
-    HdrRenderTarget, Lighting, PipelineBuilder, RenderContext, RenderPipelineConfig,
-    RenderWorldData, MAX_CASCADES,
+    HdrRenderTarget, LampShadows, Lighting, PipelineBuilder, QualityTier, RenderConfig,
+    RenderContext, RenderWorldData, Smoothing, SunShadows, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -94,7 +94,7 @@ pub struct RenderState {
     /// The configuration that the passes draw with, and what follows from it.
     settings: FrameSettings,
     /// Pipeline configuration used to build the render graph.
-    pub pipeline_config: RenderPipelineConfig,
+    pub pipeline_config: RenderConfig,
     /// Render graph pipeline state (executor + handles).
     graph_pipeline: GraphPipelineState,
     /// The features of the frame. Those that stay chosen go on in a new graph.
@@ -118,7 +118,7 @@ impl RenderState {
     /// Creates a new render state from a window.
     pub fn new(
         window: &winit::window::Window,
-        pipeline_config: RenderPipelineConfig,
+        pipeline_config: RenderConfig,
         textures: &TextureSettings,
     ) -> Result<Self, String> {
         let context = pollster::block_on(RenderContext::new(window))
@@ -129,7 +129,7 @@ impl RenderState {
     /// Creates a new render state from an existing render context.
     pub fn from_context(
         context: RenderContext,
-        pipeline_config: RenderPipelineConfig,
+        pipeline_config: RenderConfig,
         textures: &TextureSettings,
     ) -> Result<Self, String> {
         let width = context.surface_config.width;
@@ -263,14 +263,14 @@ impl RenderState {
     }
 
     /// Updates the pipeline configuration and returns whether a rebuild is needed.
-    pub fn update_pipeline_config(&mut self, config: RenderPipelineConfig) -> bool {
+    pub fn update_pipeline_config(&mut self, config: RenderConfig) -> bool {
         if self.pipeline_config == config {
             return false;
         }
 
         // Tone mapping is read every frame, so it needs no new pipeline.
         let mut rebuilt = self.pipeline_config.clone();
-        rebuilt.output.tonemapping = config.output.tonemapping;
+        rebuilt.tonemapping = config.tonemapping;
         rebuilt.output.exposure = config.output.exposure;
         let needs_rebuild = rebuilt != config;
 
@@ -355,7 +355,7 @@ impl RenderState {
         }
 
         // Warn only when the mismatch starts, not on every frame it lasts.
-        let shadow_mismatch = !self.settings.config.features.shadows
+        let shadow_mismatch = self.settings.config.sun_shadows == SunShadows::None
             && scene_data
                 .lights
                 .directional
@@ -393,7 +393,7 @@ impl RenderState {
             self.mixes_frames(),
         );
         let mut lighting = scene_data.lighting.clone();
-        if self.settings.config.features.shadows {
+        if self.settings.config.lamp_shadows != LampShadows::None {
             pass_resources.local_shadow_matrices = assign_local_shadows(
                 &mut lighting.lamps,
                 &scene_data.lights.point,
@@ -560,7 +560,7 @@ impl RenderState {
     /// Whether frames are drawn with their samples at other places, and mixed. The passes
     /// for that exist only if the configuration asks for them.
     fn mixes_frames(&self) -> bool {
-        self.is_taa_enabled() && self.pipeline_config.features.taa
+        self.is_taa_enabled() && self.pipeline_config.smoothing == Smoothing::Temporal
     }
 
     /// Returns true if TAA is enabled.
@@ -573,7 +573,7 @@ impl RenderState {
         matches!(self.settings.anti_aliasing, AntiAliasingMode::FXAA)
     }
 
-    /// Enables or disables TAA. Has an effect only if `features.taa` is on in the configuration.
+    /// Enables or disables TAA. Has an effect only if `smoothing` is `Smoothing::Temporal`.
     ///
     /// When TAA is enabled, FXAA is automatically disabled.
     /// When TAA is disabled, falls back to Off (use `set_fxaa_enabled` to enable FXAA).
@@ -586,8 +586,7 @@ impl RenderState {
         self.settings.anti_aliasing = new_mode;
     }
 
-    /// Enables or disables FXAA. Has an effect only if `features.fxaa` is on in the
-    /// configuration.
+    /// Enables or disables FXAA. Has an effect only if `smoothing` is `Smoothing::Fast`.
     ///
     /// When FXAA is enabled, TAA is automatically disabled.
     /// When FXAA is disabled, falls back to Off.
@@ -614,7 +613,7 @@ impl RenderState {
 fn build_graph_pipeline(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    config: &RenderPipelineConfig,
+    config: &RenderConfig,
     width: u32,
     height: u32,
     surface_format: wgpu::TextureFormat,
@@ -685,7 +684,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
 
 /// What the passes draw with: the configuration, the debug view that the environment asks
 /// for, the way to smooth edges that the game starts with, and the shadow cascades.
-fn frame_settings(config: &RenderPipelineConfig) -> FrameSettings {
+fn frame_settings(config: &RenderConfig) -> FrameSettings {
     let mut config = config.clone();
     if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
         config.debug.mode = match mode.to_ascii_lowercase().as_str() {
@@ -702,16 +701,13 @@ fn frame_settings(config: &RenderPipelineConfig) -> FrameSettings {
             config.debug.hiz_mip = mip;
         }
     }
-    let anti_aliasing = if config.features.taa {
-        AntiAliasingMode::TAA
-    } else if config.features.fxaa {
-        AntiAliasingMode::FXAA
-    } else {
-        AntiAliasingMode::Off
+    let cascades = match config.sun_shadows {
+        SunShadows::Cascades(cascades) => cascades,
+        SunShadows::None => QualityTier::default().csm_config(),
     };
     FrameSettings {
-        anti_aliasing,
-        cascades: config.shadows.cascades,
+        anti_aliasing: config.anti_aliasing(),
+        cascades,
         config,
     }
 }
@@ -721,31 +717,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn frame_settings_start_with_fxaa_when_only_it_is_configured() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.fxaa = true;
-
-        let settings = frame_settings(&config);
-
-        assert_eq!(settings.anti_aliasing, AntiAliasingMode::FXAA);
-        assert_eq!(settings.config.features, config.features);
-    }
-
-    #[test]
-    fn frame_settings_prefer_taa_over_fxaa() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
-        config.features.fxaa = true;
-
+    fn frame_settings_smooth_edges_as_the_configuration_says() {
+        let mut config = RenderConfig::default();
+        config.smoothing = Smoothing::Fast(vibe_renderer::FxaaSettings::default());
+        assert_eq!(
+            frame_settings(&config).anti_aliasing,
+            AntiAliasingMode::FXAA
+        );
+        config.smoothing = Smoothing::Temporal;
         assert_eq!(frame_settings(&config).anti_aliasing, AntiAliasingMode::TAA);
     }
 
     #[test]
-    fn frame_settings_take_the_cascades_of_the_shadow_quality() {
-        let config = RenderPipelineConfig::default();
+    fn frame_settings_take_the_cascades_of_the_shadows_of_the_sun() {
+        let mut config = RenderConfig::default();
+        let cascades = QualityTier::Low.csm_config();
+        config.sun_shadows = SunShadows::Cascades(cascades);
 
-        let settings = frame_settings(&config);
-
-        assert_eq!(settings.cascades, config.shadows.cascades);
+        assert_eq!(frame_settings(&config).cascades, cascades);
     }
 }

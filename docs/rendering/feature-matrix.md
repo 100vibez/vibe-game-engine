@@ -45,7 +45,7 @@ How passes work together, and what a game can change.
 
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
-| Forward shading | With a depth pass first | ✅&nbsp;Yes | For transparent objects, and for all with `PipelineTemplate::ForwardPlus` |
+| Forward shading | With a depth pass first | ✅&nbsp;Yes | For transparent objects, and for all with `Surface::Forward` |
 | Deferred shading | Surface data in textures, light afterwards | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) |
 | Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Geffroy et al. 2020) | ✅&nbsp;Yes | 16×9×24 blocks, sorted on the CPU |
 | Render graph | Passes declare what they read and write; memory is shared | 🟡&nbsp;Partly | Orders passes. Resources are found by name, and memory is not shared. Step 5 |
@@ -171,7 +171,7 @@ After the scene is lit.
 | Automatic exposure | Histogram, with a mask | ✅&nbsp;Yes | Histogram. No mask |
 | Physical camera | Aperture, shutter, sensitivity | ❌&nbsp;No | Step 7. Study on shading |
 | Colour grading | Curves and 3D tables | ❌&nbsp;No | In the design, without a step yet |
-| Bloom | With lens dirt | 🟡&nbsp;Partly | Threshold, knee, strength and number of blur levels in `config.bloom`. No lens dirt |
+| Bloom | With lens dirt | 🟡&nbsp;Partly | Threshold, knee, strength and number of blur levels in `Bloom::Glow`. No lens dirt |
 | Depth of field | Bokeh shapes | ❌&nbsp;No | Step 11 |
 | Motion blur | From motion vectors | ❌&nbsp;No | Step 11 |
 | Lens effects | Vignette, chromatic aberration, flares, film grain | ❌&nbsp;No | Not planned yet |
@@ -184,7 +184,7 @@ After the scene is lit.
 
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
-| FXAA |  | ✅&nbsp;Yes | Four quality levels (`FxaaQuality`) and the thresholds of edges, in `config.fxaa` |
+| FXAA |  | ✅&nbsp;Yes | Four quality levels (`FxaaQuality`) and the thresholds of edges, in `Smoothing::Fast` |
 | SMAA |  | ❌&nbsp;No | Not planned yet |
 | MSAA |  | ❌&nbsp;No | Not planned yet |
 | Temporal anti-aliasing | On HDR, before tone mapping, with the motion of every object | ✅&nbsp;Yes | `vibe-reference motion` compares a moving camera with still pictures. Flicker between frames was measured once, with code that was not kept |

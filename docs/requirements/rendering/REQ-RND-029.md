@@ -15,7 +15,7 @@ For each job of the frame that ADR-0010 names as a slot, the technique that does
 
 ## Rationale
 
-Studies give more than one good answer for the same job: two encoders for textures, several ways to gather indirect light. Today a feature is a switch (`FeatureToggles` in `pipeline_config.rs`), and passes hand textures to each other through maps with names as keys. Every pass was named in one function of 730 lines (`build_forward_plus_pipeline`); since pull request #270 that function is 18 lines that call one function for each pass, in the order of `PASSES` in `pipeline_builder.rs`. A second technique for a job can only be added by editing that list and the shader of every surface.
+Studies give more than one good answer for the same job: two encoders for textures, several ways to gather indirect light. A feature used to be a switch that was on or off; `RenderConfig` in `pipeline_config.rs` now has one setting for each slot. Passes hand textures to each other through maps with names as keys. Every pass was named in one function of 730 lines (`build_forward_plus_pipeline`); since pull request #270 that function is 18 lines that call one function for each pass, in the order of `PASSES` in `pipeline_builder.rs`. A second technique for a job can only be added by editing that list and the shader of every surface.
 
 ## Acceptance criteria
 

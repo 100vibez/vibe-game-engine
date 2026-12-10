@@ -11,7 +11,7 @@
 
 ## Requirement
 
-With `features.indirect_light` on, the light of the sky SHALL reach a surface only as far as the still objects of the scene leave a way for it, and the light of all sources SHALL reach surfaces again after it was reflected by still objects.
+With `indirect_light` set to `IndirectLight::Probes`, the light of the sky SHALL reach a surface only as far as the still objects of the scene leave a way for it, and the light of all sources SHALL reach surfaces again after it was reflected by still objects.
 
 ## Rationale
 

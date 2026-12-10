@@ -14,18 +14,18 @@
 //!
 //! # Configuration
 //!
-//! The cascades follow the quality of shadows in the configuration:
+//! The cascades are the settings of the shadows of the sun in the configuration:
 //! ```ignore
 //! use vibe_engine::prelude::*;
+//! use vibe_engine::renderer::{QualityTier, SunShadows};
 //!
-//! let mut config = RenderPipelineConfig::default();
-//! config.features.shadows = true;
-//! config.shadows = vibe_engine::renderer::ShadowSettings::of(vibe_engine::renderer::QualityTier::High);
+//! let mut config = RenderConfig::default();
+//! config.sun_shadows = SunShadows::of(QualityTier::High);
 //! ```
 
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::Material;
+use vibe_engine::renderer::{LampShadows, Material, QualityTier, SunShadows};
 
 fn main() {
     env_logger::init();
@@ -39,8 +39,11 @@ fn main() {
     log::info!("  - Ultra: 4 cascades, 500m distance, 4096px");
 
     let scene = create_csm_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..Default::default()
+    };
 
     Game::new()
         .title("CSM Demo - Cascaded Shadow Maps")

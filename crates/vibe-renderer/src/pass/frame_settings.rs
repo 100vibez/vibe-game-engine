@@ -1,13 +1,13 @@
 //! What the passes of one frame are drawn with.
 
 use crate::csm::CsmConfig;
-use crate::pipeline_config::{AntiAliasingMode, RenderPipelineConfig};
+use crate::pipeline_config::{AntiAliasingMode, RenderConfig};
 
 /// What the passes of one frame are drawn with.
 #[derive(Debug, Clone, Default)]
 pub struct FrameSettings {
     /// The configuration of the renderer.
-    pub config: RenderPipelineConfig,
+    pub config: RenderConfig,
     /// How edges are smoothed in this frame. A game can switch between the ways that the
     /// configuration has built.
     pub anti_aliasing: AntiAliasingMode,

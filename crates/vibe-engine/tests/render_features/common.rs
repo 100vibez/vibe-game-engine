@@ -4,7 +4,10 @@ use std::path::PathBuf;
 
 use vibe_engine::math::{Mat4, Vec3, Vec4};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
-use vibe_engine::renderer::{DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    DirectionalLight, LampShadows, Material, Occlusion, QualityTier, Reflections, RenderConfig,
+    SunShadows,
+};
 use vibe_engine::scene::SceneBuilderExt;
 use vibe_engine::scene::SceneDocument;
 
@@ -77,13 +80,13 @@ impl TestScene {
     }
 
     /// Renders the scene, or returns `None` if there is no GPU to test on.
-    pub fn shoot(&self, name: &str, config: &RenderPipelineConfig, frames: u32) -> Option<Shot> {
+    pub fn shoot(&self, name: &str, config: &RenderConfig, frames: u32) -> Option<Shot> {
         let mut renderer = self.renderer(config)?;
         Some(self.shoot_with(&mut renderer, name, frames))
     }
 
     /// Creates a renderer for the scene, or `None` if there is no GPU.
-    pub fn renderer(&self, config: &RenderPipelineConfig) -> Option<HeadlessRenderer> {
+    pub fn renderer(&self, config: &RenderConfig) -> Option<HeadlessRenderer> {
         self.renderer_with(config, TextureCompression::default())
     }
 
@@ -91,7 +94,7 @@ impl TestScene {
     /// in files, so that every run tests the encoder.
     pub fn renderer_with(
         &self,
-        config: &RenderPipelineConfig,
+        config: &RenderConfig,
         compression: TextureCompression,
     ) -> Option<HeadlessRenderer> {
         let textures = TextureSettings {
@@ -242,6 +245,25 @@ pub fn glowing(color: Vec3, intensity: f32) -> Material {
 /// A white light shining down at an angle.
 pub fn sun_light() -> DirectionalLight {
     DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3).normalize(), Vec3::ONE).with_intensity(2.0)
+}
+
+/// Turns on the shadows of the sun and of lamps, with the settings of the high tier.
+pub fn cast_shadows(config: &mut RenderConfig) {
+    config.sun_shadows = SunShadows::of(QualityTier::High);
+    config.lamp_shadows = LampShadows::of(QualityTier::High);
+}
+
+/// Ambient occlusion and reflections on the screen, with the settings of the medium tier,
+/// if `on`; the default configuration otherwise.
+pub fn screen_effects(on: bool) -> RenderConfig {
+    if !on {
+        return RenderConfig::default();
+    }
+    RenderConfig {
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+        ..Default::default()
+    }
 }
 
 /// Writes a two-colour texture (left half, right half) and returns its path.

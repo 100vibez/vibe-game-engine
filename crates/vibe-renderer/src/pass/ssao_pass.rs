@@ -210,7 +210,7 @@ impl Node for SsaoPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = settings.config.features.ssao;
+        self.enabled = matches!(settings.config.occlusion, crate::Occlusion::ScreenSpace(_));
         self.settings.enabled = self.enabled;
     }
 

@@ -3,11 +3,11 @@
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::DebugVisualization;
-use vibe_engine::renderer::{QualityTier, RenderPipelineConfig};
+use vibe_engine::renderer::{LampShadows, QualityTier, RenderConfig, SunShadows};
 
 fn view(scene: &TestScene, mode: DebugVisualization) -> Option<Shot> {
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let mut config = RenderConfig::default();
+    cast_shadows(&mut config);
     config.debug.mode = Some(mode);
     scene.shoot(&format!("debug_{mode:?}"), &config, 2)
 }
@@ -55,11 +55,11 @@ fn cascade_view_shows_the_nearest_cascade_at_the_bottom() {
 fn shadow_map_view_shows_the_casters() {
     let mut scene = TestScene::with_floor(Vec3::new(0.0, 2.0, 6.0), Vec3::ZERO);
     scene.sun(sun_light().with_shadows(true));
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let mut config = RenderConfig::default();
     config.debug.mode = Some(DebugVisualization::ShadowAtlas);
     // Two cascades.
-    config.shadows = vibe_engine::renderer::ShadowSettings::of(QualityTier::Medium);
+    config.sun_shadows = SunShadows::of(QualityTier::Medium);
+    config.lamp_shadows = LampShadows::of(QualityTier::Medium);
     let shot = require_gpu!(scene.shoot("shadow_atlas", &config, 1));
     // The first cascade is the top left quarter, and the fourth is unused.
     let first = shot.color_at(WIDTH / 4, HEIGHT / 4);
@@ -90,7 +90,7 @@ fn debug_views_are_shown_when_the_render_size_is_smaller() {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 6.0), Vec3::ZERO);
     scene.cube(cube, Vec3::ONE, matte(0.5, 0.5, 0.5));
     let full = require_gpu!(view(&scene, DebugVisualization::Depth));
-    let mut config = RenderPipelineConfig::default();
+    let mut config = RenderConfig::default();
     config.debug.mode = Some(DebugVisualization::Depth);
     config.output.scale = 0.5;
     let half = require_gpu!(scene.shoot("debug_depth_half", &config, 2));

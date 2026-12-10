@@ -12,7 +12,7 @@
 use image::RgbaImage;
 use vibe_engine::math::{Mat4, Quat, Vec3};
 use vibe_engine::render::{HeadlessRenderer, TextureSettings};
-use vibe_engine::renderer::{AmbientLight, RenderPipelineConfig};
+use vibe_engine::renderer::{AmbientLight, Smoothing};
 
 use crate::engine;
 use crate::flip::{self, Picture};
@@ -96,10 +96,10 @@ pub(crate) fn renderer(
     taa: bool,
     scale: u32,
 ) -> std::result::Result<HeadlessRenderer, String> {
-    let mut config = RenderPipelineConfig::default();
-    config.debug.uniform_sky = Some(scene.sky);
-    config.features.shadows = scene.shadows;
-    config.features.taa = taa;
+    let mut config = engine::config(scene);
+    if taa {
+        config.smoothing = Smoothing::Temporal;
+    }
     let [width, height] = scene.size.map(|side| side * scale);
     let textures = TextureSettings::default();
     let mut renderer =

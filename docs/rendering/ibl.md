@@ -19,13 +19,14 @@ Occlusion maps and SSAO dim this light. Shadow maps do not.
 
 ## Indirect light
 
-By default, the sky lights every surface as if it stood in the open, also inside of buildings. Turn on `indirect_light` to change that:
+By default, the sky lights every surface as if it stood in the open, also inside of buildings. Set `indirect_light` to `IndirectLight::Probes` to change that:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::IndirectLight;
 
-let mut config = RenderPipelineConfig::default();
-config.features.indirect_light = true;
+let mut config = RenderConfig::default();
+config.indirect_light = IndirectLight::Probes;
 ```
 
 The engine then places a grid of probes in the scene. Each measures with rays how much light arrives at its place: from the sky, and from surfaces that lamps or the sun light. Closed rooms are dark without lamps, light comes in through windows, and a red wall colours the floor next to it.

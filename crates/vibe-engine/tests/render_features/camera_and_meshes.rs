@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::RenderPipelineConfig;
+use vibe_engine::renderer::RenderConfig;
 use vibe_engine::scene::SceneBuilderExt;
 
 const RED: Vec3 = Vec3::new(1.0, 0.0, 0.0);
@@ -16,7 +16,7 @@ fn camera_looks_at_its_target() {
     let target = Vec3::new(20.0, 1.0, 0.0);
     let mut scene = TestScene::new(Vec3::new(20.0, 3.0, 10.0), target);
     scene.sphere(target, 2.0, glowing(RED, 1.0));
-    let shot = require_gpu!(scene.shoot("camera_target", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("camera_target", &RenderConfig::default(), 1));
     let center = shot.color_at(WIDTH / 2, HEIGHT / 2);
     assert!(
         is_red(center),
@@ -36,7 +36,7 @@ fn child_entities_follow_their_parent() {
         .mesh_sphere()
         .material(glowing(RED, 1.0))
         .build();
-    let shot = require_gpu!(scene.shoot("parenting", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("parenting", &RenderConfig::default(), 1));
     let color = shot.color(Vec3::new(3.0, 1.0, 0.0));
     assert!(is_red(color), "child ignored its parent: {color}");
 }
@@ -71,7 +71,7 @@ fn every_primitive_mesh_is_drawn() {
         .mesh_capsule(0.5, 1.0)
         .material(red())
         .build();
-    let shot = require_gpu!(scene.shoot("primitives", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("primitives", &RenderConfig::default(), 1));
     let names = ["cube", "sphere", "plane", "cylinder", "capsule"];
     let missing: Vec<_> = names
         .iter()
@@ -123,7 +123,7 @@ fn imported_gltf_mesh_is_drawn() {
         .mesh_asset(path.to_string_lossy())
         .material(glowing(RED, 1.0))
         .build();
-    let shot = require_gpu!(scene.shoot("gltf_mesh", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("gltf_mesh", &RenderConfig::default(), 1));
     let color = shot.color(Vec3::ZERO);
     assert!(is_red(color), "imported mesh is not drawn: {color}");
 }

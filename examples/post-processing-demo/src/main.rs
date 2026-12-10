@@ -19,17 +19,21 @@
 
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::Material;
+use vibe_engine::renderer::{
+    Bloom, BloomSettings, FxaaSettings, Material, Occlusion, QualityTier, Smoothing,
+};
 
 fn main() {
     env_logger::init();
     log::info!("Post-Processing Demo - HDR, Bloom, Tone Mapping, SSAO, FXAA");
 
     let scene = create_postfx_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features.ssao = true;
-    config.features.bloom = true;
-    config.features.fxaa = true;
+    let config = RenderConfig {
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+        bloom: Bloom::Glow(BloomSettings::default()),
+        smoothing: Smoothing::Fast(FxaaSettings::default()),
+        ..Default::default()
+    };
 
     Game::new()
         .title("Post-Processing Demo")

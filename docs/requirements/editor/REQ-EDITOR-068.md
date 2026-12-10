@@ -43,6 +43,6 @@ What blocks it, as of `develop` at `1528638`:
 
 This replaces the drawing of `EntityRenderer`. When it is implemented: REQ-EDITOR-003 (Notes), REQ-EDITOR-024 (criterion 5, the cube), REQ-EDITOR-028 (criterion 1, the cubes) and REQ-EDITOR-061 (the flat colour and its brightening) are changed or superseded in the same pull request. Picking and the gizmo follow REQ-EDITOR-069, the marking of the selection REQ-EDITOR-071.
 
-The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderPipelineConfig`. Taking it from the project is a separate requirement.
+The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderConfig`. Taking it from the project is a separate requirement.
 
 The work is tracked in issue #321.

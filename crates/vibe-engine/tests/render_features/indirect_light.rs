@@ -2,7 +2,9 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{AmbientLight, DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    AmbientLight, DirectionalLight, IndirectLight, Material, QualityTier, Reflections, RenderConfig,
+};
 
 use crate::common::*;
 
@@ -22,10 +24,14 @@ fn renderer_with(
     sky: f32,
     reflections: bool,
 ) -> Option<HeadlessRenderer> {
-    let mut config = RenderPipelineConfig::default();
-    config.features.indirect_light = indirect;
-    config.features.shadows = true;
-    config.features.ssr = reflections;
+    let mut config = RenderConfig::default();
+    if indirect {
+        config.indirect_light = IndirectLight::Probes;
+    }
+    cast_shadows(&mut config);
+    if reflections {
+        config.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
+    }
     config.debug.uniform_sky = Some(sky);
     let mut renderer = scene.renderer(&config)?;
     renderer.world_mut().insert_resource(AmbientLight {

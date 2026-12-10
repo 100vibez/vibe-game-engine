@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::TextureCompression;
-use vibe_engine::renderer::{DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::renderer::{DirectionalLight, Material, RenderConfig};
 
 const LEFT: Vec3 = Vec3::new(-0.5, 0.0, 1.0);
 const RIGHT: Vec3 = Vec3::new(0.5, 0.0, 1.0);
@@ -40,7 +40,7 @@ fn shoot(name: &str, side: u32, compression: TextureCompression) -> Option<Shot>
     let light = DirectionalLight::new(Vec3::new(-0.4, -0.5, -1.0).normalize(), Vec3::ONE);
     scene.sun(light.with_intensity(2.0));
     scene.cube(Vec3::ZERO, Vec3::splat(2.0), material);
-    let mut renderer = scene.renderer_with(&RenderPipelineConfig::default(), compression)?;
+    let mut renderer = scene.renderer_with(&RenderConfig::default(), compression)?;
     Some(scene.shoot_with(&mut renderer, name, 1))
 }
 

@@ -10,7 +10,7 @@ use vibe_engine::assets::AssetReader;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Material, Mesh, RenderPipelineConfig, Skybox};
+use vibe_engine::renderer::{Material, Mesh, RenderConfig, Skybox};
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
@@ -40,7 +40,7 @@ impl Reads {
 
 /// A renderer of the scene that reads its assets through a reader that counts.
 fn counting(scene: &TestScene) -> Option<(HeadlessRenderer, Reads)> {
-    let mut renderer = scene.renderer(&RenderPipelineConfig::default())?;
+    let mut renderer = scene.renderer(&RenderConfig::default())?;
     let reads = Reads::default();
     renderer.world_mut().insert_resource(reads.reader());
     Some((renderer, reads))

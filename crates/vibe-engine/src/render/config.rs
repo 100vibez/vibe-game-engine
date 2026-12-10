@@ -1,27 +1,27 @@
 //! Render pipeline configuration resource.
 
-use vibe_renderer::RenderPipelineConfig;
+use vibe_renderer::RenderConfig;
 
 /// ECS resource wrapper for render pipeline configuration.
 #[derive(Clone)]
-pub struct RenderPipelineConfigResource(pub RenderPipelineConfig);
-vibe_core::resource!(RenderPipelineConfigResource);
+pub struct RenderConfigResource(pub RenderConfig);
+vibe_core::resource!(RenderConfigResource);
 
-impl Default for RenderPipelineConfigResource {
+impl Default for RenderConfigResource {
     fn default() -> Self {
-        Self(RenderPipelineConfig::default())
+        Self(RenderConfig::default())
     }
 }
 
-impl RenderPipelineConfigResource {
+impl RenderConfigResource {
     /// Returns the inner configuration.
     #[must_use]
-    pub fn config(&self) -> &RenderPipelineConfig {
+    pub fn config(&self) -> &RenderConfig {
         &self.0
     }
 
     /// Replaces the inner configuration.
-    pub fn set(&mut self, config: RenderPipelineConfig) {
+    pub fn set(&mut self, config: RenderConfig) {
         self.0 = config;
     }
 }

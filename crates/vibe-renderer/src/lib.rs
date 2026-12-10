@@ -40,6 +40,7 @@ mod pbr;
 mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
+mod slots;
 mod ssao;
 pub mod ssr;
 mod stored;
@@ -91,9 +92,12 @@ pub use pipeline_builder::{
     PipelineBuildError, PipelineBuilder, RenderWorldData,
 };
 pub use pipeline_config::{
-    AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, FeatureToggles,
-    OutputSettings, PipelineTemplate, QualityTier, RenderPipelineConfig, ShadowSettings,
-    Tonemapping,
+    AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, OutputSettings,
+    QualityTier, RenderConfig, Tonemapping,
+};
+pub use slots::{
+    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
+    SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

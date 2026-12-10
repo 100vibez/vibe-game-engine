@@ -8,7 +8,7 @@ use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, HdrImage};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::{Material, Mesh, RenderContext, RenderPipelineConfig, Skybox};
+use vibe_renderer::{Material, Mesh, RenderConfig, RenderContext, Skybox};
 
 use super::RenderState;
 use crate::asset_loading::Stores;
@@ -65,7 +65,7 @@ fn req_asset_005_an_asset_that_is_loaded_later_is_drawn_from_then_on() {
     let Some(context) = pollster::block_on(RenderContext::new_headless(64, 64)).ok() else {
         return;
     };
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let settings = TextureSettings {
         folder: None,
         ..Default::default()
@@ -112,7 +112,7 @@ fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
     let Some(context) = pollster::block_on(RenderContext::new_headless(64, 64)).ok() else {
         return;
     };
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let mut state =
         RenderState::from_context(context, config, &TextureSettings::default()).expect("state");
     let mut world = World::new();

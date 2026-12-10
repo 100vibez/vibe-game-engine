@@ -38,7 +38,7 @@ brings in what most games need:
 | Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Color` |
 | App | `App`, `Plugin`, `CorePlugin`, `Phase`, `Game`, `Time`, `FixedTime`, `WindowConfig`, `DefaultPlugins` |
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
-| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderPipelineConfig`, `FlyCameraPlugin` |
+| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |

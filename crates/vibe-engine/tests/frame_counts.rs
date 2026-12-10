@@ -8,7 +8,8 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
-    DirectionalLight, Material, MeshData, PointLight, RenderPipelineConfig, SpotLight,
+    AutoExposure, Bloom, BloomSettings, DirectionalLight, Exposure, LampShadows, Material,
+    MeshData, Occlusion, PointLight, QualityTier, RenderConfig, Smoothing, SpotLight, SunShadows,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -50,7 +51,7 @@ fn cubes(count: usize, sun_casts_shadows: bool) -> SceneDocument {
     doc
 }
 
-fn renderer(doc: SceneDocument, config: &RenderPipelineConfig) -> Option<HeadlessRenderer> {
+fn renderer(doc: SceneDocument, config: &RenderConfig) -> Option<HeadlessRenderer> {
     match HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE) {
         Ok(renderer) => Some(renderer),
         Err(err) if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() => {
@@ -62,11 +63,7 @@ fn renderer(doc: SceneDocument, config: &RenderPipelineConfig) -> Option<Headles
 }
 
 /// The counts of each of the first frames.
-fn frames(
-    doc: SceneDocument,
-    config: &RenderPipelineConfig,
-    frames: u32,
-) -> Option<Vec<FrameCounts>> {
+fn frames(doc: SceneDocument, config: &RenderConfig, frames: u32) -> Option<Vec<FrameCounts>> {
     let mut renderer = renderer(doc, config)?;
     let counts = (0..frames)
         .map(|_| {
@@ -78,17 +75,27 @@ fn frames(
 }
 
 /// The counts of a frame after the first ones, when everything that is made once exists.
-fn later_frame(doc: SceneDocument, config: &RenderPipelineConfig) -> Option<FrameCounts> {
+fn later_frame(doc: SceneDocument, config: &RenderConfig) -> Option<FrameCounts> {
     frames(doc, config, 3)?.pop()
 }
 
-fn many_features() -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
-    let features = &mut config.features;
-    features.shadows = true;
-    features.ssao = true;
-    features.bloom = true;
-    features.taa = true;
+/// Shadows, ambient occlusion and bloom, with the settings of the high and medium tiers.
+fn shadows_occlusion_and_bloom(config: &mut RenderConfig) {
+    with_shadows(config);
+    config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+    config.bloom = Bloom::Glow(BloomSettings::default());
+}
+
+/// The shadows of the sun and of lamps, of the high tier.
+fn with_shadows(config: &mut RenderConfig) {
+    config.sun_shadows = SunShadows::of(QualityTier::High);
+    config.lamp_shadows = LampShadows::of(QualityTier::High);
+}
+
+fn many_features() -> RenderConfig {
+    let mut config = RenderConfig::default();
+    shadows_occlusion_and_bloom(&mut config);
+    config.smoothing = Smoothing::Temporal;
     config
 }
 
@@ -153,7 +160,7 @@ fn the_same_scene_gives_the_same_counts_in_two_runs() {
 // REQ-RND-013, criterion 4
 #[test]
 fn one_more_object_adds_its_triangles_in_every_pass_that_draws_it() {
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let cube = triangles(&PrimitiveType::Cube);
     let Some(two) = later_frame(cubes(2, false), &config) else {
         return;
@@ -174,7 +181,7 @@ fn one_more_object_adds_its_triangles_in_every_pass_that_draws_it() {
     // In the first frame the sun draws its shadow maps, each with one draw call for the
     // cubes. A cube adds its triangles to each of them, and to the pass of the materials.
     let mut shadows = config;
-    shadows.features.shadows = true;
+    with_shadows(&mut shadows);
     let plain = frames(cubes(2, false), &shadows, 1).expect("GPU")[0];
     let two = frames(cubes(2, true), &shadows, 1).expect("GPU")[0];
     let three = frames(cubes(3, true), &shadows, 1).expect("GPU")[0];
@@ -191,25 +198,16 @@ fn one_more_object_adds_its_triangles_in_every_pass_that_draws_it() {
 // REQ-RND-013, criterion 5
 #[test]
 fn passes_that_are_switched_off_are_not_counted() {
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let Some(off) = later_frame(cubes(3, true), &config) else {
         return;
     };
-    // The settings of features that are off do not matter.
-    let mut tuned = config.clone();
-    tuned.ssao.radius *= 2.0;
-    tuned.bloom.intensity *= 2.0;
-    tuned.shadows.lamp_resolution *= 2;
-    let tuned_off = later_frame(cubes(3, true), &tuned).expect("GPU");
-    assert_eq!(tuned_off, off);
     // A light that casts shadows changes nothing while shadows are off.
     let no_casting = later_frame(cubes(3, false), &config).expect("GPU");
     assert_eq!(no_casting, off);
 
     let mut on = config;
-    on.features.shadows = true;
-    on.features.ssao = true;
-    on.features.bloom = true;
+    shadows_occlusion_and_bloom(&mut on);
     let on = later_frame(cubes(3, true), &on).expect("GPU");
     assert!(on.draw_calls > off.draw_calls, "{off:?} {on:?}");
     assert!(on.triangles > off.triangles, "{off:?} {on:?}");
@@ -218,7 +216,7 @@ fn passes_that_are_switched_off_are_not_counted() {
 // REQ-RND-013, criterion 6: what the size of the picture makes counts too.
 #[test]
 fn a_new_size_counts_towards_the_next_frame() {
-    let Some(mut renderer) = renderer(cubes(1, false), &RenderPipelineConfig::default()) else {
+    let Some(mut renderer) = renderer(cubes(1, false), &RenderConfig::default()) else {
         return;
     };
     renderer.run(2).expect("frame should render");
@@ -234,7 +232,7 @@ fn a_new_size_counts_towards_the_next_frame() {
 #[test]
 fn later_frames_make_no_buffers_for_the_passes() {
     let mut config = many_features();
-    config.features.auto_exposure = true;
+    config.exposure = Exposure::Adapting(AutoExposure::default());
     let Some(without_lamps) = later_frame(cubes(3, true), &config) else {
         return;
     };

@@ -187,7 +187,7 @@ use vibe_engine::render::HeadlessRenderer;
 let mut scene = SceneDocument::new("Offscreen");
 scene.spawn_cube().build();
 
-let config = RenderPipelineConfig::default();
+let config = RenderConfig::default();
 let mut renderer = HeadlessRenderer::new(scene, config, 640, 360)?;
 let image = renderer.render(1)?; // draws one frame
 image.save("cube.png").map_err(|err| err.to_string())?;

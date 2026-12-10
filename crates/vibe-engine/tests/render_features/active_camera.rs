@@ -4,7 +4,7 @@ use crate::common::*;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, RenderPipelineConfig};
+use vibe_engine::renderer::{Camera, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
 const RED: Vec3 = Vec3::new(1.0, 0.0, 0.0);
@@ -93,7 +93,7 @@ fn activate(renderer: &mut HeadlessRenderer, target: Vec3) {
 // REQ-RND-033, criterion 1
 #[test]
 fn req_rnd_033_the_frame_is_drawn_from_the_active_camera_in_either_order() {
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let orders = [
         [
             ("Off", LEFT, Some(camera(false))),
@@ -119,7 +119,7 @@ fn req_rnd_033_switching_is_active_switches_the_camera() {
         ("Left", LEFT, Some(camera(true))),
         ("Right", RIGHT, Some(camera(false))),
     ]);
-    let mut renderer = require_gpu!(scene.renderer(&RenderPipelineConfig::default()));
+    let mut renderer = require_gpu!(scene.renderer(&RenderConfig::default()));
     assert_eq!(centre(&scene, &mut renderer, "req_rnd_033_left"), Seen::Red);
 
     activate(&mut renderer, RIGHT);
@@ -138,7 +138,7 @@ fn req_rnd_033_switching_is_active_switches_the_camera() {
 // REQ-RND-033, criterion 3
 #[test]
 fn req_rnd_033_no_active_camera_draws_as_no_camera() {
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let inactive = scene(&[
         ("Left", LEFT, Some(camera(false))),
         ("Right", RIGHT, Some(camera(false))),
@@ -164,7 +164,7 @@ fn req_rnd_033_several_active_cameras_give_a_stable_frame() {
         ("Left", LEFT, Some(camera(true))),
         ("Right", RIGHT, Some(camera(true))),
     ]);
-    let mut renderer = require_gpu!(scene.renderer(&RenderPipelineConfig::default()));
+    let mut renderer = require_gpu!(scene.renderer(&RenderConfig::default()));
 
     let first = centre(&scene, &mut renderer, "req_rnd_033_several");
     assert!(

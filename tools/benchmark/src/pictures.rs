@@ -11,7 +11,8 @@ use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::DebugVisualization;
 use vibe_engine::renderer::{
-    Material, PipelineTemplate, PointLight, RenderPipelineConfig, SpotLight, Tonemapping,
+    Bloom, ContactShadows, Exposure, FxaaSettings, IndirectLight, LampShadows, Material, Occlusion,
+    PointLight, Reflections, RenderConfig, Smoothing, SpotLight, SunShadows, Surface, Tonemapping,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -26,11 +27,11 @@ const FRAMES: u32 = 40;
 /// One picture of the set: a name, and the settings it is drawn with.
 struct Shot {
     name: String,
-    config: RenderPipelineConfig,
+    config: RenderConfig,
 }
 
-fn shot(name: &str, change: impl FnOnce(&mut RenderPipelineConfig)) -> Shot {
-    let mut config = crate::config(PipelineTemplate::Deferred);
+fn shot(name: &str, change: impl FnOnce(&mut RenderConfig)) -> Shot {
+    let mut config = crate::config(Surface::Deferred);
     change(&mut config);
     Shot {
         name: name.to_string(),
@@ -41,32 +42,7 @@ fn shot(name: &str, change: impl FnOnce(&mut RenderPipelineConfig)) -> Shot {
 /// Every feature off once, both ways to light solid objects, every curve of tone mapping and
 /// every debug view.
 fn shots() -> Vec<Shot> {
-    let mut shots = vec![
-        shot("all", |_| {}),
-        shot("all-forward", |c| {
-            c.template = PipelineTemplate::ForwardPlus;
-        }),
-        Shot {
-            name: "default".to_string(),
-            config: RenderPipelineConfig::default(),
-        },
-        shot("no-shadows", |c| {
-            c.features.shadows = false;
-            c.features.contact_shadows = false;
-        }),
-        shot("no-contact-shadows", |c| c.features.contact_shadows = false),
-        shot("no-ssao", |c| c.features.ssao = false),
-        shot("no-indirect-light", |c| c.features.indirect_light = false),
-        shot("no-ssr", |c| c.features.ssr = false),
-        shot("no-bloom", |c| c.features.bloom = false),
-        shot("no-auto-exposure", |c| c.features.auto_exposure = false),
-        shot("no-taa", |c| c.features.taa = false),
-        shot("fxaa", |c| {
-            c.features.taa = false;
-            c.features.fxaa = true;
-        }),
-        shot("scale-half", |c| c.output.scale = 0.5),
-    ];
+    let mut shots = feature_shots();
     let curves = [
         ("none", Tonemapping::None),
         ("reinhard", Tonemapping::Reinhard),
@@ -75,7 +51,7 @@ fn shots() -> Vec<Shot> {
     ];
     for (name, curve) in curves {
         shots.push(shot(&format!("tone-{name}"), |c| {
-            c.output.tonemapping = curve;
+            c.tonemapping = curve;
         }));
     }
     let views = [
@@ -91,6 +67,41 @@ fn shots() -> Vec<Shot> {
         }));
     }
     shots
+}
+
+/// All features, both ways to light solid objects, the default configuration, every feature
+/// off once, and half the resolution.
+fn feature_shots() -> Vec<Shot> {
+    vec![
+        shot("all", |_| {}),
+        shot("all-forward", |c| {
+            c.surface = Surface::Forward;
+        }),
+        Shot {
+            name: "default".to_string(),
+            config: RenderConfig::default(),
+        },
+        shot("no-shadows", |c| {
+            c.sun_shadows = SunShadows::None;
+            c.lamp_shadows = LampShadows::None;
+            c.contact_shadows = ContactShadows::None;
+        }),
+        shot("no-contact-shadows", |c| {
+            c.contact_shadows = ContactShadows::None;
+        }),
+        shot("no-ssao", |c| c.occlusion = Occlusion::None),
+        shot("no-indirect-light", |c| {
+            c.indirect_light = IndirectLight::SkyOnly;
+        }),
+        shot("no-ssr", |c| c.reflections = Reflections::SkyOnly),
+        shot("no-bloom", |c| c.bloom = Bloom::None),
+        shot("no-auto-exposure", |c| c.exposure = Exposure::Fixed),
+        shot("no-taa", |c| c.smoothing = Smoothing::None),
+        shot("fxaa", |c| {
+            c.smoothing = Smoothing::Fast(FxaaSettings::default());
+        }),
+        shot("scale-half", |c| c.output.scale = 0.5),
+    ]
 }
 
 /// A small scene in which every feature has something to show: metal and rough surfaces, a
@@ -189,7 +200,7 @@ fn lamps(doc: &mut SceneDocument) {
         .build();
 }
 
-fn draw(scene: &Scene, config: &RenderPipelineConfig) -> Result<RgbaImage, String> {
+fn draw(scene: &Scene, config: &RenderConfig) -> Result<RgbaImage, String> {
     let mut renderer =
         HeadlessRenderer::new(scene.document.clone(), config.clone(), SIZE.0, SIZE.1)?;
     for frame in 0..FRAMES - 1 {
@@ -222,7 +233,7 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
     for mut scene in scenes::all(sponza)? {
         let middle = scenes::camera_at_points(&scene.path, 0.3, 0.33);
         scene.path = middle;
-        let config = crate::config(PipelineTemplate::Deferred);
+        let config = crate::config(Surface::Deferred);
         save(&format!("scene-{}", scene.name), draw(&scene, &config)?)?;
     }
     Ok(())

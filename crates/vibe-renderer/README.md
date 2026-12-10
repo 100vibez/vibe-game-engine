@@ -9,8 +9,8 @@ Most games do not use this crate directly. `vibe-engine` collects cameras, meshe
 | Module or type | Contents |
 |---|---|
 | `Camera`, `Mesh`, `Material`, `DirectionalLight`, `PointLight`, `SpotLight`, `AmbientLight` | Components and resources that describe a scene |
-| `RenderPipelineConfig` | Which effects to use, and at what quality |
-| `ForwardPlusBuilder` | Turns a configuration into a list of passes |
+| `RenderConfig` | One setting for each slot of the frame: which version does each job, with its settings |
+| `RenderFeature`, `FrameFeatures`, `ForwardPlusBuilder` | A part of the picture that adds passes; the features of a frame, chosen from the configuration; the builder that puts them together |
 | `graph` | Runs passes in order and manages their textures |
 | `pass` | One type per pass, such as `OpaquePass` or `SsaoPass` |
 | `csm`, `local_shadows`, `contact_shadows` | Shadows of the sun, of point and spot lights, and where objects touch |
@@ -32,7 +32,7 @@ Most games do not use this crate directly. `vibe-engine` collects cameras, meshe
 ## Adding or changing a feature
 
 1. Add or change a test in `crates/vibe-engine/tests/render_features/`. It should fail without your change.
-2. Add the pass in `pipeline_builder.rs`, and declare what it reads and writes. Passes run in the order they are added.
+2. Add the pass to its feature in `pipeline_builder/`, and declare what it reads and writes. A new version of a slot is a variant of its setting (`slots.rs`) and a feature, chosen in `FrameFeatures::update`. See [Features and slots](../../docs/rendering/features.md).
 3. Update the rendering guide and [rendering status](../../devlog/status/rendering.md).
 
 ## License

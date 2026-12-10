@@ -1,6 +1,6 @@
 # Rendering Overview
 
-Vibe draws scenes with a physically based renderer built on `wgpu`. A game chooses which effects to use through `RenderPipelineConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
+Vibe draws scenes with a physically based renderer built on `wgpu`. A game chooses which effects to use through `RenderConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
 
 This guide describes what the engine does today. For a list of every feature with the test that proves it, and for known gaps, see [`devlog/status/rendering.md`](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/status/rendering.md).
 
@@ -8,6 +8,7 @@ This guide describes what the engine does today. For a list of every feature wit
 
 ```rust,no_run
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::{FxaaSettings, LampShadows, QualityTier, Smoothing, SunShadows};
 
 fn main() {
     let mut scene = SceneDocument::new("First scene");
@@ -37,9 +38,10 @@ fn main() {
         .material(Material::red())
         .build();
 
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
-    config.features.fxaa = true;
+    let mut config = RenderConfig::default();
+    config.sun_shadows = SunShadows::of(QualityTier::High);
+    config.lamp_shadows = LampShadows::of(QualityTier::High);
+    config.smoothing = Smoothing::Fast(FxaaSettings::default());
 
     Game::new()
         .title("First scene")
@@ -51,46 +53,56 @@ fn main() {
 
 ## Choosing effects
 
-Every effect is off by default. Turn on what the game needs in `config.features`:
+The configuration has one field for each job of the frame. Each field chooses one of the engine's versions of that job, and the version holds its settings. "None" is a version like any other: it adds no pass and costs nothing. By default every effect is off.
 
-| Field | Effect |
-|---|---|
-| `shadows` | Shadow maps for lights that cast shadows |
-| `contact_shadows` | Short shadows where objects touch. Needs `shadows` |
-| `ssao` | Darkens corners and crevices |
-| `indirect_light` | Light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light) |
-| `ssr` | Reflects objects that are visible on screen |
-| `bloom` | Glow around very bright areas |
-| `auto_exposure` | Adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure) |
-| `taa` | Temporal anti-aliasing |
-| `fxaa` | Fast anti-aliasing. With `taa` as well, the game starts with `taa` and can switch while it runs |
-
-Each feature has its settings in the configuration. A change takes effect while the game runs.
-
-| Field | Settings of | Examples |
+| Field | Versions | Default |
 |---|---|---|
-| `shadows.cascades` | The shadow maps of the sun | `cascade_count`, `shadow_distance`, `cascade_resolution`, `depth_bias`, `pcf_kernel_size` |
-| `shadows.lamp_resolution` | The shadow maps of point and spot lights | |
-| `shadows.contact` | Contact shadows | `max_distance`, `thickness`, `steps`, `intensity` |
-| `ssao` | Ambient occlusion | `radius`, `thickness`, `intensity`, `slices`, `steps`, `half_resolution` |
-| `ssr` | Reflections on the screen | `max_distance`, `max_steps`, `roughness_threshold`, `half_resolution`, `intensity` |
-| `bloom` | Bloom | `threshold`, `intensity`, `knee`, `mip_levels` |
-| `fxaa` | Fast anti-aliasing | `quality`, `edge_threshold`, `subpixel_quality` |
+| `sun_shadows` | `Cascades(CsmConfig)`: shadow maps of the sun in cascades. `None` | `None` |
+| `lamp_shadows` | `SharedMaps { resolution }`: shadow maps of point and spot lights. `None` | `None` |
+| `contact_shadows` | `ScreenSpace(ContactShadowSettings)`: short shadows where objects touch. They show only with `sun_shadows`. `None` | `None` |
+| `occlusion` | `ScreenSpace(SsaoSettings)`: darkens corners and crevices. `None` | `None` |
+| `indirect_light` | `Probes`: light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light). `SkyOnly` | `SkyOnly` |
+| `reflections` | `ScreenSpace(SsrSettings)`: reflects objects that are visible on screen. `SkyOnly` | `SkyOnly` |
+| `surface` | `Deferred`, `Forward`. See below | `Deferred` |
+| `transparent` | `SortedBlended`, `None` | `SortedBlended` |
+| `smoothing` | `Temporal`: temporal anti-aliasing. `Fast(FxaaSettings)`: fast anti-aliasing. `None` | `None` |
+| `exposure` | `Adapting(AutoExposure)`: adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure). `Fixed` | `Fixed` |
+| `bloom` | `Glow(BloomSettings)`: glow around very bright areas. `None` | `None` |
+| `tonemapping` | `None`, `Reinhard`, `ACES`, `Filmic`, `AgX`: the curve that converts HDR colours for the display | `ACES` |
+
+The settings of a version are inside it. A change takes effect while the game runs.
+
+| Settings | Of | Examples |
+|---|---|---|
+| `CsmConfig` | The shadow maps of the sun | `cascade_count`, `shadow_distance`, `cascade_resolution`, `depth_bias`, `pcf_kernel_size` |
+| `resolution` of `SharedMaps` | The shadow maps of point and spot lights | |
+| `ContactShadowSettings` | Contact shadows | `max_distance`, `thickness`, `steps`, `intensity` |
+| `SsaoSettings` | Ambient occlusion | `radius`, `thickness`, `intensity`, `slices`, `steps`, `half_resolution` |
+| `SsrSettings` | Reflections on the screen | `max_distance`, `max_steps`, `roughness_threshold`, `half_resolution`, `intensity` |
+| `BloomSettings` | Bloom | `threshold`, `intensity`, `knee`, `mip_levels` |
+| `FxaaSettings` | Fast anti-aliasing | `quality`, `edge_threshold`, `subpixel_quality` |
+| `AutoExposure` | The automatic exposure | `lowest`, `highest`, `speed_to_bright`, `speed_to_dark` |
 
 A quality tier (`Low`, `Medium`, `High` or `Ultra`) gives a ready set of values:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{QualityTier, ShadowSettings};
+use vibe_engine::renderer::{
+    Bloom, BloomSettings, LampShadows, Occlusion, QualityTier, Reflections, SunShadows,
+};
 
-let mut config = RenderPipelineConfig::default();
-config.shadows = ShadowSettings::of(QualityTier::Ultra);    // default: High
-config.ssao = QualityTier::High.ssao_settings();            // default: Medium
-config.ssr = QualityTier::High.ssr_settings();              // default: Medium
-config.bloom.intensity = 0.1;                               // one value on top
+let mut config = RenderConfig::default();
+config.sun_shadows = SunShadows::of(QualityTier::Ultra);
+config.lamp_shadows = LampShadows::of(QualityTier::Ultra);
+config.occlusion = Occlusion::ScreenSpace(QualityTier::High.ssao_settings());
+config.reflections = Reflections::ScreenSpace(QualityTier::High.ssr_settings());
+config.bloom = Bloom::Glow(BloomSettings {
+    intensity: 0.1, // one value on top
+    ..BloomSettings::default()
+});
 ```
 
-Whether a feature is on is decided by `config.features` alone. The fields `enabled` inside these settings, and `jitter_enabled` and `debug_mode` of `ssr`, are set by the renderer.
+The fields `enabled` inside these settings, and `jitter_enabled` and `debug_mode` of `SsrSettings`, are set by the renderer.
 
 Temporal anti-aliasing and indirect light have no settings yet.
 
@@ -99,11 +111,9 @@ Temporal anti-aliasing and indirect light have no settings yet.
 | Field | Default | Meaning |
 |---|---|---|
 | `scale` | `1.0` | Size of the rendered image relative to the window |
-| `tonemapping` | `Tonemapping::ACES` | Curve that converts HDR colours for the display |
 | `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
-| `auto_exposure` | | Limits and speed of the automatic exposure |
 
-`config.template` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `ForwardPlus` computes it while objects are drawn. The picture does not change.
+`config.surface` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `Forward` computes it while objects are drawn. The picture does not change.
 
 ## Changing settings while the game runs
 
@@ -112,7 +122,7 @@ The configuration is a resource. Systems can change it, and the next frame uses 
 ```rust,no_run
 use vibe_engine::prelude::*;
 
-fn brighten(keyboard: Res<Keyboard>, mut config: ResMut<RenderPipelineConfigResource>) {
+fn brighten(keyboard: Res<Keyboard>, mut config: ResMut<RenderConfigResource>) {
     if keyboard.just_pressed(KeyCode::E) {
         let mut new_config = config.config().clone();
         new_config.output.exposure += 0.5;
@@ -127,7 +137,7 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 
 1. Shadow maps: the sun's, if something in them changed, then those of point and spot lights
 2. Indirect light, if it is on: rays are sent, and the probes that need it are updated
-3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `ForwardPlus`, only depth, and the surface if SSAO or SSR needs it
+3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `Surface::Forward`, only depth, and the surface if SSAO or SSR needs it
 4. Motion of the camera and of objects, if TAA is on
 5. Depth pyramid, if SSR, SSAO or contact shadows need it
 6. SSAO

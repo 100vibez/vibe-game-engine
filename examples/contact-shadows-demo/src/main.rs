@@ -12,16 +12,21 @@
 //! Look for subtle shadows where objects meet the ground!
 
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::Material;
+use vibe_engine::renderer::{
+    ContactShadowSettings, ContactShadows, LampShadows, Material, QualityTier, SunShadows,
+};
 
 fn main() {
     env_logger::init();
     log::info!("Contact Shadows Demo - Fine Shadow Detail");
 
     let scene = create_contact_shadows_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
-    config.features.contact_shadows = true;
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
+        ..Default::default()
+    };
 
     Game::new()
         .title("Contact Shadows Demo")
