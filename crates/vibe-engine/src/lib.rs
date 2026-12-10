@@ -89,9 +89,7 @@ pub mod prelude {
     };
 
     // ===== RENDERER (High-level) =====
-    pub use crate::renderer::{
-        Camera, Material, Mesh, MeshSource, PrimitiveType, Projection, RenderPlugin,
-    };
+    pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderPipelineConfigResource};

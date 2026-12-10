@@ -40,7 +40,6 @@ mod pbr;
 mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
-mod plugin;
 mod ssao;
 pub mod ssr;
 mod stored;
@@ -73,7 +72,6 @@ pub use light_uniform::{
 };
 pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
-pub use plugin::RenderPlugin;
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
