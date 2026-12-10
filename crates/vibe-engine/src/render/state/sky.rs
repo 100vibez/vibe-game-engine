@@ -1,9 +1,10 @@
 //! The sky of the scene: its picture, and the maps that are drawn from it.
 
-use vibe_assets::hdr::HdrLoader;
-use vibe_assets::{AssetId, AssetReader};
+use vibe_assets::AssetId;
 use vibe_renderer::{SkyMaps, SkyPicture, SkySource, Skybox};
 use wgpu::{Device, Queue};
+
+use crate::asset_loading::{Found, Stores};
 
 /// What the sky shows now.
 #[derive(Clone, PartialEq)]
@@ -19,6 +20,8 @@ pub(super) struct SceneSky {
     shown: Shown,
     /// The last picture by its handle. `None` if it could not be loaded.
     picture: Option<(AssetId, Option<SkyPicture>)>,
+    /// Whether the picture that the sky names is not loaded yet.
+    waiting: bool,
     /// Changes with the sky.
     pub version: u64,
 }
@@ -33,25 +36,29 @@ impl SceneSky {
             maps: SkyMaps::new(device, queue, &source),
             shown: Shown::Scene(sky),
             picture: None,
+            waiting: false,
             version: 0,
         }
     }
 
     /// Draws the maps again if the sky has changed. `picture` is the handle of the picture
-    /// that `sky` names, and `reader` reads its file.
+    /// that `sky` names, and `stores` has its data. A picture that is not loaded yet is
+    /// shown from the frame in which it is.
     pub fn update(
         &mut self,
         (device, queue): (&Device, &Queue),
         sky: Option<&Skybox>,
         picture: Option<AssetId>,
-        reader: &AssetReader,
+        stores: Stores<'_>,
         uniform: Option<f32>,
     ) {
         let wanted = match uniform {
             Some(brightness) => Shown::Uniform(brightness),
             None => Shown::Scene(sky.cloned().unwrap_or_default()),
         };
-        if wanted == self.shown {
+        let is_here = |id| !matches!(stores.sky(id), Found::Waiting);
+        let arrived = self.waiting && picture.is_some_and(is_here);
+        if wanted == self.shown && !arrived {
             return;
         }
         let source = match &wanted {
@@ -60,7 +67,7 @@ impl SceneSky {
             },
             Shown::Scene(sky) => {
                 let file = picture.zip(sky.picture.as_deref());
-                self.load(device, queue, file, reader);
+                self.load(device, queue, file, stores);
                 match &self.picture {
                     Some((_, Some(picture))) => SkySource::Picture {
                         picture,
@@ -78,30 +85,36 @@ impl SceneSky {
         self.version += 1;
     }
 
-    /// Loads a picture, if it is another one than before.
+    /// Makes the picture of the sky, if it is another one than before.
     fn load(
         &mut self,
         device: &Device,
         queue: &Queue,
         file: Option<(AssetId, &str)>,
-        reader: &AssetReader,
+        stores: Stores<'_>,
     ) {
+        self.waiting = false;
         if self.picture.as_ref().map(|(known, _)| *known) == file.map(|(id, _)| id) {
             return;
         }
-        self.picture = file.map(|(id, path)| {
-            let image = reader.read(path).map_err(|err| err.to_string());
-            let image = image.and_then(|bytes| {
-                HdrLoader::load_from_bytes(&bytes).map_err(|err| err.to_string())
-            });
-            let picture = image.and_then(|image| {
-                SkyPicture::new(device, queue, image.width, &image.data)
-                    .ok_or_else(|| "its size is not supported".to_string())
-            });
-            if let Err(err) = &picture {
-                log::error!("Cannot use the sky picture '{path}': {err}. The built-in sky is used");
+        self.picture = file.and_then(|(id, path)| {
+            let image = match stores.sky(id) {
+                Found::Loaded(image) => image,
+                // The store has reported why.
+                Found::Failed => return Some((id, None)),
+                Found::Waiting => {
+                    self.waiting = true;
+                    return None;
+                }
+            };
+            let picture = SkyPicture::new(device, queue, image.width, &image.data);
+            if picture.is_none() {
+                log::error!(
+                    "Cannot use the sky picture '{path}': its size is not supported. The \
+                     built-in sky is used"
+                );
             }
-            (id, picture.ok())
+            Some((id, picture))
         });
     }
 }

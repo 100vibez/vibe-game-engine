@@ -119,11 +119,11 @@ fn req_asset_004_a_model_with_and_without_a_material_is_read_once() {
     assert_eq!(reads.of(&vertices_of(&model)), 1);
 }
 
-/// An entity with a `Material` does not show the pictures of the file of its model, so they
-/// are not read for it. An entity without a `Material` that comes later reads each of them
-/// once, and the model is not read again.
+/// The pictures that the file of a model names are read with the model, once, also when the
+/// first entity draws the model with a `Material` and does not show them. An entity without a
+/// `Material` that comes later shows them, and nothing is read again.
 #[test]
-fn req_asset_004_the_pictures_of_a_model_are_read_when_they_are_shown() {
+fn req_asset_004_the_pictures_of_a_model_are_read_once_with_it() {
     let (model, image) = model_with_image("read_once_later");
     let mut scene = lit_scene();
     let with = scene.doc.spawn("With").position(0.0, 1.2, 0.0);
@@ -133,7 +133,7 @@ fn req_asset_004_the_pictures_of_a_model_are_read_when_they_are_shown() {
         .build();
     let (mut renderer, reads) = require_gpu!(counting(&scene));
     scene.shoot_with(&mut renderer, "read_once_later_before", 2);
-    assert_eq!((reads.of(&model), reads.of(&image)), (1, 0));
+    assert_eq!((reads.of(&model), reads.of(&image)), (1, 1));
 
     for y in [0.0, -1.2] {
         let place = Transform::from_position(Vec3::new(0.0, y, 0.0));
@@ -145,6 +145,28 @@ fn req_asset_004_the_pictures_of_a_model_are_read_when_they_are_shown() {
     assert_red(shot.color(Vec3::new(-1.5, -1.2, 0.0)));
     assert_eq!((reads.of(&model), reads.of(&image)), (1, 1));
     assert_eq!(reads.of(&vertices_of(&model)), 1);
+}
+
+/// Criterion 4: a picture that the file of a model names by path and that a `Material` names
+/// is read once. Both show it.
+#[test]
+fn req_asset_004_a_picture_of_a_model_and_of_a_material_is_read_once() {
+    let (model, image) = model_with_image("read_once_shared");
+    let mut scene = lit_scene();
+    let entity = scene.doc.spawn("Model").position(0.0, 1.2, 0.0);
+    let _ = entity.mesh_asset(model.as_str()).build();
+    let material = Material {
+        base_color_texture: Some(image.replace("/read_once_shared", "/./read_once_shared")),
+        ..matte(1.0, 1.0, 1.0)
+    };
+    scene.cube(Vec3::new(0.0, -1.2, 0.0), Vec3::ONE, material);
+    let (mut renderer, reads) = require_gpu!(counting(&scene));
+    let shot = scene.shoot_with(&mut renderer, "read_once_shared", 2);
+
+    // The left half of the picture is red, on the model and on the cube.
+    assert_red(shot.color(Vec3::new(-1.5, 1.2, 0.0)));
+    assert_red(shot.color(Vec3::new(-0.3, -1.2, 0.5)));
+    assert_eq!((reads.of(&model), reads.of(&image)), (1, 1));
 }
 
 /// A texture that two materials name, however they spell its path, is read once.
@@ -203,4 +225,35 @@ fn req_asset_004_a_missing_file_is_asked_for_once() {
     let (mut renderer, reads) = require_gpu!(counting(&scene));
     scene.shoot_with(&mut renderer, "read_once_missing", 3);
     assert_eq!((reads.of(&model), reads.of(&texture)), (1, 1));
+}
+
+/// REQ-ASSET-008, criteria 4 and 5: an entity whose model failed is not drawn, and one whose
+/// texture failed is drawn with the default texture. The other entities are drawn.
+#[test]
+fn req_asset_008_a_failed_model_is_not_drawn_and_a_failed_texture_is_replaced() {
+    let model = in_folder("failed_assets_missing.gltf").expect("a path");
+    let texture = in_folder("failed_assets_missing.png").expect("a path");
+    let mut scene = lit_scene();
+    let entity = scene.doc.spawn("Model").position(-1.5, 0.0, 0.0);
+    let _ = entity.mesh_asset(model.as_str()).build();
+    let material = Material {
+        base_color_texture: Some(texture),
+        ..matte(0.8, 0.02, 0.02)
+    };
+    scene.cube(Vec3::new(1.5, 0.0, 0.0), Vec3::ONE, material);
+    scene.cube(Vec3::new(0.0, 1.5, 0.0), Vec3::ONE, matte(0.8, 0.02, 0.02));
+    let (mut renderer, _) = require_gpu!(counting(&scene));
+    let shot = scene.shoot_with(&mut renderer, "failed_assets", 3);
+
+    assert_red(shot.color(Vec3::new(1.5, 0.0, 0.5)));
+    assert_red(shot.color(Vec3::new(0.0, 1.5, 0.5)));
+    let (at_model, empty) = (
+        shot.color(Vec3::new(-1.5, 0.0, 0.0)),
+        // The sky changes with the height, so the empty place is at the same height.
+        shot.color(Vec3::ZERO),
+    );
+    assert!(
+        (at_model - empty).length() < 0.05,
+        "something is drawn for the failed model: {at_model} and {empty} beside it"
+    );
 }

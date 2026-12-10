@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{Mat4, Quat, Vec3};
-use vibe_assets::{AssetId, AssetNames, AssetReader, AssetRoot};
+use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
 use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::{GlobalTransform, Transform};
@@ -17,6 +17,7 @@ use vibe_renderer::{
 };
 
 use super::asset_paths::{self, TextureIds};
+use crate::asset_loading::Named;
 
 mod active_camera;
 mod buffers;
@@ -56,6 +57,8 @@ struct ExtractedEntity {
 struct ExtractionCache {
     entities: HashMap<Entity, ExtractedEntity>,
     frame: u64,
+    /// The assets that the copies name which were made in this frame.
+    named: Vec<Named>,
 }
 vibe_core::resource!(ExtractionCache);
 
@@ -270,8 +273,9 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
         .unwrap_or_default();
     cache.frame += 1;
     let root = asset_paths::root_of(world);
+    let mut named = std::mem::take(&mut cache.named);
     let entities = with_names(world, |world, names| {
-        let mut assets = (&root, names);
+        let mut assets = (&root, names, &mut named);
         let mut query =
             world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
         let drawn = query.iter(world).filter(|(_, mesh, material)| {
@@ -311,12 +315,14 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     // Changes from now on are newer than what was read. Systems do this on their own, and a
     // world without any would stand still.
     world.increment_change_tick();
+    cache.named = named;
     world.insert_resource(cache);
     entities
 }
 
-/// The asset root and the table of names, which the copies of a component are made with.
-type Assets<'a> = (&'a AssetRoot, &'a mut AssetNames);
+/// The asset root and the table of names, which the copies of a component are made with, and
+/// the list that takes the assets that the new copies name.
+type Assets<'a> = (&'a AssetRoot, &'a mut AssetNames, &'a mut Vec<Named>);
 
 /// Runs `read` with the table of asset names of the world. A world without one gets one.
 fn with_names<T>(world: &mut World, read: impl FnOnce(&mut World, &mut AssetNames) -> T) -> T {
@@ -329,9 +335,10 @@ fn with_names<T>(world: &mut World, read: impl FnOnce(&mut World, &mut AssetName
 /// A new copy of a mesh, with the handle of its model.
 fn copy_of_mesh(
     mesh: &Ref<Mesh>,
-    (root, names): &mut Assets<'_>,
+    (root, names, named): &mut Assets<'_>,
 ) -> (Tick, Arc<MeshSource>, Option<AssetId>) {
     let model = asset_paths::model_id(names, &mesh.source);
+    named.extend(model.map(Named::Model));
     let copy = Arc::new(asset_paths::mesh(root, &mesh.source));
     (mesh.last_changed(), copy, model)
 }
@@ -340,13 +347,14 @@ fn copy_of_mesh(
 fn copy_of_material(
     known: Option<(Tick, Arc<Material>, TextureIds)>,
     material: &Ref<Material>,
-    (root, names): &mut Assets<'_>,
+    (root, names, named): &mut Assets<'_>,
 ) -> (Tick, Arc<Material>, TextureIds) {
     let changed = material.last_changed();
     match known {
         Some(known) if known.0 == changed => known,
         _ => {
             let textures = asset_paths::texture_ids(names, material);
+            named.extend(textures.into_iter().flatten().map(Named::Image));
             let copy = Arc::new(asset_paths::material(root, material));
             (changed, copy, textures)
         }
@@ -381,8 +389,9 @@ pub(crate) struct ExtractedSceneData {
     pub skybox: Option<Skybox>,
     /// The handle of the picture of the sky, if it has one.
     pub sky_picture: Option<AssetId>,
-    /// What reads the files of assets.
-    pub reader: AssetReader,
+    /// The assets that the copies name which were made in this frame. A world without the
+    /// systems of the assets loads them from this list.
+    pub named: Vec<Named>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
     /// How long reading the world took.
@@ -400,7 +409,11 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let lighting = build_lighting(&lights);
     let entities = collect_renderable_entities(world);
     let (skybox, sky_picture) = get_skybox(world).unzip();
-    let reader = world.get_resource::<AssetReader>().cloned();
+    let mut named = match world.get_resource_mut::<ExtractionCache>() {
+        Some(mut cache) => std::mem::take(&mut cache.named),
+        None => Vec::new(),
+    };
+    named.extend(sky_picture.flatten().map(Named::Sky));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -413,7 +426,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         entities,
         skybox,
         sky_picture: sky_picture.flatten(),
-        reader: reader.unwrap_or_default(),
+        named,
         fog,
         read_time: start.elapsed(),
     }

@@ -16,9 +16,10 @@ use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_hdr_texture, read_texture};
-use super::extraction::extract_scene_data;
+use super::extraction::{extract_scene_data, ExtractedSceneData};
 use super::state::RenderState;
 use super::TextureSettings;
+use crate::asset_loading::{self, Stores};
 
 /// Fixed time step, so that offscreen renders are reproducible.
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
@@ -179,14 +180,24 @@ impl HeadlessRenderer {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
-        compute_global_transforms(&mut self.world);
-        let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
+        let scene_data = self.read_world();
+        let stores = Stores::of(&self.world);
         let times = self
             .state
-            .run_graph(&view, &scene_data, FRAME_SECONDS, true)
+            .run_graph(&view, (&scene_data, stores), FRAME_SECONDS, true)
             .map_err(|err| err.to_string())?;
         self.state.next_frame();
         Ok(times)
+    }
+
+    /// Reads the world for a frame. The world has no systems, so what the systems of a game
+    /// do before a frame is drawn happens here: the transforms, and loading the assets that
+    /// are new.
+    fn read_world(&mut self) -> ExtractedSceneData {
+        compute_global_transforms(&mut self.world);
+        let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
+        asset_loading::load(&mut self.world, &scene_data.named);
+        scene_data
     }
 
     fn draw(&mut self, frames: u32) -> Result<(), String> {
@@ -195,10 +206,10 @@ impl HeadlessRenderer {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         for _ in 0..frames.max(1) {
-            compute_global_transforms(&mut self.world);
-            let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
+            let scene_data = self.read_world();
+            let stores = Stores::of(&self.world);
             self.state
-                .render_graph_frame(&view, &scene_data, FRAME_SECONDS)
+                .render_graph_frame(&view, &scene_data, stores, FRAME_SECONDS)
                 .map_err(|err| err.to_string())?;
             self.state.next_frame();
         }

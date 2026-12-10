@@ -17,9 +17,10 @@ use wgpu::{
 use super::frame_settings::FrameSettings;
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
-use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
+use crate::shadow::{light_bytes, ShadowPipeline, LIGHT_SIZE, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
+use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -48,6 +49,8 @@ struct State {
     to_light: Vec3,
     maps: Maps,
     kept: [Option<KeptCascade>; MAX_CASCADES],
+    /// The view and projection of each map, for drawing it.
+    lights: [KeptUniform; MAX_CASCADES],
 }
 
 /// Draws the shadow maps of the first directional light that casts shadows.
@@ -78,6 +81,9 @@ impl ShadowPass {
                 to_light: Vec3::ZERO,
                 maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
+                lights: std::array::from_fn(|_| {
+                    KeptUniform::new(device, "Sun Shadow Light", LIGHT_SIZE)
+                }),
             }),
         }
     }
@@ -110,7 +116,9 @@ impl ShadowPass {
         let cascade = kept.cascade;
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
 
-        let light = self.pipeline.create_light(ctx.device, cascade.view_proj);
+        let buffer = &mut state.lights[layer];
+        buffer.write(ctx.queue, &light_bytes(&cascade.view_proj));
+        let light = self.pipeline.create_light(ctx.device, buffer.buffer());
         if redraw {
             let target = layer_view(&state.maps.still, layer);
             self.draw(ctx, table, &target, &light, LoadOp::Clear(1.0), |object| {

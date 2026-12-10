@@ -2,11 +2,13 @@
 //!
 //! A game writes the path of a model, a texture or a sky picture against the asset root
 //! (REQ-ASSET-001). The copies that the renderer gets hold the file instead: the path in its
-//! one spelling (REQ-ASSET-002), under the root. So the renderer opens the right file.
+//! one spelling (REQ-ASSET-002), under the root. The renderer names the asset by it in its
+//! messages. It opens no file: the loading system has read it into a store (REQ-ASSET-005).
 //!
 //! Next to the file, the copies hold the handle of each asset (REQ-ASSET-004). The renderer
-//! finds what it has made from an asset by the handle. It is the handle that the table of
-//! names gives for the text, so it is the one in the handle components of REQ-ASSET-003.
+//! finds the asset in its store, and what it has made from it, by the handle. It is the
+//! handle that the table of names gives for the text, so it is the one in the handle
+//! components of REQ-ASSET-003.
 
 use vibe_assets::{AssetId, AssetNames, AssetRoot, GltfScene, HdrImage, Texture};
 use vibe_core::ecs::World;
