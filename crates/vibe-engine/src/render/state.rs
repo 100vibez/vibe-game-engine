@@ -22,9 +22,9 @@ use vibe_renderer::{
     objects::ObjectTable,
     pass::{FrameSettings, PassResources, SceneBuffers, TargetViews, ViewBuffers},
     texture_utils::DefaultTextures,
-    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameTargets, HdrRenderTarget,
-    KeptPasses, Lighting, PipelineBuilder, RenderContext, RenderPipelineConfig, RenderWorldData,
-    MAX_CASCADES,
+    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets,
+    HdrRenderTarget, Lighting, PipelineBuilder, RenderContext, RenderPipelineConfig,
+    RenderWorldData, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -97,8 +97,8 @@ pub struct RenderState {
     pub pipeline_config: RenderPipelineConfig,
     /// Render graph pipeline state (executor + handles).
     graph_pipeline: GraphPipelineState,
-    /// What goes on when a new graph is built.
-    kept_passes: KeptPasses,
+    /// The features of the frame. Those that stay chosen go on in a new graph.
+    features: FrameFeatures,
 
     /// Frame counter.
     frame_index: u64,
@@ -140,7 +140,7 @@ impl RenderState {
 
         let sky = SceneSky::new(&context.device, &context.queue);
 
-        let kept_passes = KeptPasses::default();
+        let mut features = FrameFeatures::default();
         let graph_pipeline = build_graph_pipeline(
             &context.device,
             &context.queue,
@@ -148,7 +148,7 @@ impl RenderState {
             width,
             height,
             surface_format,
-            &kept_passes,
+            &mut features,
         )
         .map_err(|err| {
             log::warn!("Graph pipeline build failed: {}", err);
@@ -197,7 +197,7 @@ impl RenderState {
             settings,
             pipeline_config,
             graph_pipeline,
-            kept_passes,
+            features,
             frame_index: 0,
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
@@ -227,7 +227,7 @@ impl RenderState {
             width,
             height,
             self.context.surface_format(),
-            &self.kept_passes,
+            &mut self.features,
         ) {
             Ok(pipeline) => self.set_graph_pipeline(pipeline),
             Err(err) => {
@@ -306,7 +306,7 @@ impl RenderState {
             surface_width,
             surface_height,
             surface_format,
-            &self.kept_passes,
+            &mut self.features,
         ) {
             Ok(pipeline) => self.set_graph_pipeline(pipeline),
             Err(err) => {
@@ -618,18 +618,18 @@ fn build_graph_pipeline(
     width: u32,
     height: u32,
     surface_format: wgpu::TextureFormat,
-    kept: &KeptPasses,
+    features: &mut FrameFeatures,
 ) -> Result<GraphPipelineState, String> {
     let builder = ForwardPlusBuilder::default();
     let world = RenderWorldData {
         frame_index: 0,
         target_size: (width, height),
         surface_format,
-        kept: kept.clone(),
     };
 
+    let config = frame_settings(config).config;
     let pipeline = builder
-        .build(device, queue, &frame_settings(config).config, &world)
+        .build(device, queue, &config, &world, features)
         .map_err(|err| err.to_string())?;
 
     Ok(GraphPipelineState {

@@ -3,25 +3,26 @@
 //! The pipeline builder translates a validated configuration into a render graph
 //! definition and compiles it into an executable graph.
 //!
-//! The frame is put together by one function for each pass. `PASSES` holds their order.
+//! The frame is put together by its features (`FrameFeatures`), each of which adds its passes.
 
 use std::sync::{Arc, Mutex};
 
 use thiserror::Error;
 
 use crate::graph::{BufferHandle, CompiledGraph, TextureHandle};
-use crate::kept_passes::KeptPasses;
 use crate::pass::PassResources;
 use crate::pipeline_config::{ConfigError, RenderPipelineConfig};
 
 mod compute;
 mod debug;
+mod features;
 mod frame;
 mod node;
 mod post;
 mod scene;
 
-use frame::Frame;
+pub use features::FrameFeatures;
+pub use frame::{FrameBuilder, FramePlan};
 
 /// Minimal extracted render data required by pipeline builders.
 ///
@@ -32,8 +33,6 @@ pub struct RenderWorldData {
     pub frame_index: u64,
     pub target_size: (u32, u32),
     pub surface_format: wgpu::TextureFormat,
-    /// Passes of the graph before this one that go on.
-    pub kept: KeptPasses,
 }
 
 impl Default for RenderWorldData {
@@ -42,7 +41,6 @@ impl Default for RenderWorldData {
             frame_index: 0,
             target_size: (0, 0),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
-            kept: KeptPasses::default(),
         }
     }
 }
@@ -117,12 +115,15 @@ pub enum PipelineBuildError {
 
 /// Builder interface for render pipelines.
 pub trait PipelineBuilder {
+    /// Puts a frame together from the features of `config`. `features` lives as long as the
+    /// renderer, so that the features that stay chosen keep what they measured.
     fn build(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         config: &RenderPipelineConfig,
         world: &RenderWorldData,
+        features: &mut FrameFeatures,
     ) -> Result<CompiledPipeline, PipelineBuildError>;
 }
 
@@ -137,42 +138,24 @@ impl PipelineBuilder for ForwardPlusBuilder {
         _queue: &wgpu::Queue,
         config: &RenderPipelineConfig,
         world: &RenderWorldData,
+        features: &mut FrameFeatures,
     ) -> Result<CompiledPipeline, PipelineBuildError> {
-        build_forward_plus_pipeline(config, world)
+        build_forward_plus_pipeline(config, world, features)
     }
 }
 
-/// The passes of the frame, in the order in which they are added to the graph.
-///
-/// Each function adds its pass, or nothing if the configuration does not ask for it.
-const PASSES: [fn(&mut Frame<'_>); 22] = [
-    scene::shadows,
-    scene::local_shadows,
-    scene::indirect_light,
-    scene::depth,
-    compute::motion_vectors,
-    compute::hiz,
-    scene::ssao,
-    scene::skybox,
-    scene::opaque,
-    scene::ssr,
-    scene::transparent,
-    post::taa,
-    post::scale,
-    post::exposure,
-    post::bloom,
-    debug::depth_debug,
-    debug::hiz_debug,
-    debug::shadow_debug,
-    debug::overdraw_debug,
-    debug::scale,
-    post::tonemap,
-    post::anti_aliasing,
-];
+impl FrameTargets {
+    /// Whether the picture is drawn at a size other than that of the display.
+    #[must_use]
+    pub fn scales(&self) -> bool {
+        self.display_hdr != self.hdr
+    }
+}
 
 fn build_forward_plus_pipeline(
     config: &RenderPipelineConfig,
     world: &RenderWorldData,
+    features: &mut FrameFeatures,
 ) -> Result<CompiledPipeline, PipelineBuildError> {
     config.validate()?;
 
@@ -181,18 +164,18 @@ fn build_forward_plus_pipeline(
         return Err(PipelineBuildError::InvalidTargetSize(width, height));
     }
 
-    world.kept.prepare(config);
-
-    let mut frame = Frame::new(config, world);
-    for add_pass in PASSES {
-        add_pass(&mut frame);
+    features.update(config);
+    let (mut frame, mut targets) = FrameBuilder::new(config, world, features.reads());
+    for feature in features.in_order() {
+        feature.build(&mut frame, &mut targets);
     }
-    frame.finish()
+    frame.finish(targets)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::feature::{Reads, RenderFeature};
 
     #[test]
     fn forward_plus_builder_compiles_minimal_graph() {
@@ -201,10 +184,10 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
-            ..Default::default()
         };
 
-        let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        let pipeline = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
+            .expect("pipeline builds");
 
         assert_eq!(pipeline.graph.pass_count(), 9);
         assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
@@ -217,12 +200,13 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
-            ..Default::default()
         };
         let mut config = RenderPipelineConfig::default();
-        let without = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        let without = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
+            .expect("pipeline builds");
         config.features.fxaa = true;
-        let with = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        let with = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
+            .expect("pipeline builds");
 
         assert_eq!(with.graph.pass_count(), without.graph.pass_count() + 1);
         assert!(without.resources.ldr_output.is_none());
@@ -237,10 +221,10 @@ mod tests {
             frame_index: 0,
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
-            ..Default::default()
         };
 
-        let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        let pipeline = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
+            .expect("pipeline builds");
         assert!(pipeline.resources.motion_vectors.is_some());
     }
 
@@ -262,7 +246,8 @@ mod tests {
             ..Default::default()
         };
 
-        let pipeline = build_forward_plus_pipeline(&config, &world).expect("pipeline builds");
+        let pipeline = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
+            .expect("pipeline builds");
         let order: Vec<_> = pipeline.graph.execution_order().map(|p| p.name()).collect();
 
         let expected = "shadows local_shadows indirect_light gbuffer motion_vectors hiz_generate \
@@ -279,12 +264,15 @@ mod tests {
             target_size: (1280, 720),
             ..Default::default()
         };
-        let mut frame = Frame::new(&config, &world);
-        frame.handles.normals = None;
+        let (mut frame, mut targets) = FrameBuilder::new(&config, &world, Reads::NOTHING);
+        let mut occlusion = scene::Occlusion {
+            settings: config.ssao.clone(),
+        };
 
-        scene::ssao(&mut frame);
+        occlusion.build(&mut frame, &mut targets);
 
-        let error = frame.finish().err().expect("the frame is not put together");
+        let error = frame.finish(targets).err();
+        let error = error.expect("the frame is not put together");
         assert!(matches!(
             error,
             PipelineBuildError::MissingInput {
@@ -292,5 +280,24 @@ mod tests {
                 input: "normals"
             }
         ));
+    }
+
+    #[test]
+    fn the_pyramid_of_depth_is_made_only_when_a_feature_reads_it() {
+        let world = RenderWorldData {
+            target_size: (1280, 720),
+            ..Default::default()
+        };
+        let has_pyramid = |config: &RenderPipelineConfig| {
+            let features = &mut FrameFeatures::default();
+            let pipeline = build_forward_plus_pipeline(config, &world, features).expect("builds");
+            let mut passes = pipeline.graph.execution_order().map(|pass| pass.name());
+            passes.any(|name| name == "hiz_generate")
+        };
+        let mut config = RenderPipelineConfig::default();
+        config.features.ssao = true;
+        assert!(!has_pyramid(&config), "ambient occlusion does not read it");
+        config.features.ssr = true;
+        assert!(has_pyramid(&config), "reflections read it");
     }
 }
