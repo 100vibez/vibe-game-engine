@@ -60,10 +60,9 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 | Plugin | What it adds |
 |---|---|
 | `CorePlugin` | The `propagate_transforms` system, in the phase `Derive` |
-| `RenderPlugin` | Adds no system. Drawing is done by the system that `setup_renderer` adds, not by this plugin |
 | `PhysicsPlugin` | The physics resources, and the systems of physics in the phase `FixedStep` |
 | `InputPlugin` | The input resources, and the systems that write them in the phase `Input` |
-| `DefaultPlugins` | `CorePlugin`, `InputPlugin`, `RenderPlugin` and `PhysicsPlugin` |
+| `DefaultPlugins` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
 | `FlyCameraPlugin` | Keyboard movement for the first camera |
 
 ## The frame

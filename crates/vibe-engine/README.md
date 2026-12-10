@@ -23,7 +23,6 @@ use vibe_engine::prelude::*;
 fn main() {
     App::new()
         .add_plugin(CorePlugin)
-        .add_plugin(RenderPlugin)
         .add_startup_system(setup)
         .run();
 }
@@ -120,7 +119,6 @@ component!(Rotator);
 fn main() {
     App::new()
         .add_plugin(CorePlugin)
-        .add_plugin(RenderPlugin)
         .add_startup_system(setup)
         .add_system(Stage::Update, rotate)
         .run();

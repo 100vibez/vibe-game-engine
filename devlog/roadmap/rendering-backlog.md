@@ -30,7 +30,7 @@ These block the most. Each has a recommendation.
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
 | 6 | ADR-0004 (text) and ADR-0009 (rays) are still proposed | ADR-0004: accept, it is independent of the rest. ADR-0009: the part about rays can be accepted when #184 is measured |
-| 7 | Old code that is public but unused: `RenderWorld`, `RenderPlugin`, `UnlitPipeline` (used by one example and by the editor) | Remove the first two. Keep `UnlitPipeline` until the editor draws with the engine's renderer |
+| 7 | Old code that is public but unused: `RenderWorld`, `RenderPlugin`, `UnlitPipeline` (used by one example and by the editor) | Remove the first two. Keep `UnlitPipeline` until the editor draws with the engine's renderer. Both are removed; `RenderPlugin` in #374 |
 
 ## 3. Open issues and pull requests
 
