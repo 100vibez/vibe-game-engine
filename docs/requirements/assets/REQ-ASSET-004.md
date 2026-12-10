@@ -35,3 +35,9 @@ Tests named `req_asset_004_*` in `vibe-engine`, with a reader that counts the re
 The renderer may keep more than one copy of a picture on the GPU when two uses need different forms, for example colour and plain numbers. This requirement is about reading and decoding.
 
 A picture that is stored inside a model file has no name of its own and belongs to the model.
+
+### As built so far (issue #365)
+
+The part of criterion 1 in `vibe-assets` is built. `AssetReader` is the value that reads the bytes of a file. Its default reads from the disk. `GltfLoader::load_with` reads a model and its buffers through it, and `GltfTexture::encoded_with` reads a picture of a model through it. The tests are in `crates/vibe-assets/tests/asset_reader.rs`.
+
+The engine does not use the reader yet. Criteria 2 to 6 are open, so the status stays `Proposed`.
