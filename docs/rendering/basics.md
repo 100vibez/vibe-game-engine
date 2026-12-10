@@ -100,7 +100,7 @@ A game names an asset by text. For each entity the engine keeps a second compone
 The engine reads the file of a model, of a texture and of the picture of the sky once, however many entities name it and however they spell its path.
 
 - A model that one entity draws with a `Material` and another without one is read once, and both draw the same meshes.
-- The pictures of a model file are read when the first entity without a `Material` draws the model. An entity with a `Material` does not show them.
+- The pictures that a model file names are read with the model. A `Material` that names one of them shows the same picture, and the file is read once.
 - A file that cannot be read is reported once and is not asked for again.
 
 The engine reads every such file through the resource `AssetReader`. Without one it reads the disk. A game or a test can give another one, for example one that reads from memory:
@@ -114,9 +114,27 @@ Game::new()
 Set the reader before the first frame. The reader gets the file under the asset root.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
 
-The handle says which asset an entity uses. It does not say yet whether the asset is loaded: the renderer still loads a file when it first draws it.
-
 `AssetPlugin` adds this. It is one of the `DefaultPlugins`.
+
+### Whether an asset is loaded
+
+The engine loads an asset in the frame in which an entity names it, in the phase `Derive`. The frame waits for the file. A system in `Collect` or later sees the result in the same frame.
+
+- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials and `Assets<HdrImage>` for sky pictures. `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
+- **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
+- **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
+
+```rust,ignore
+fn show_the_world(waiting: Query<(), With<WaitingForAssets>>, mut screen: ResMut<Screen>) {
+    if waiting.is_empty() {
+        *screen = Screen::Game;
+    }
+}
+```
+
+A model that failed is not drawn. A texture that failed is replaced by the default texture. Each failure is written to the log once, and the file is not read again while the program runs.
+
+A handle that no entity has named has the state `NotLoaded`.
 
 ## Parents and children
 

@@ -5,9 +5,10 @@
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
 use super::{RenderPipelineConfigResource, TextureSettings};
-use vibe_core::ecs::World;
+use vibe_core::ecs::{Mut, World};
 use vibe_core::{PendingResize, Phase};
 
+use crate::asset_loading::Stores;
 use crate::core::WindowHandle;
 
 use super::extraction::extract_scene_data;
@@ -115,69 +116,63 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
 
     let capture_request = world.get_resource::<RenderCaptureRequest>().cloned();
 
-    // Get mutable render state, acquire surface texture, and prepare resources
-    let Some(mut render_state) = world.get_resource_mut::<RenderState>() else {
-        return;
-    };
-
-    if let Some(config) = pipeline_config {
-        if render_state.update_pipeline_config(config.0) {
-            render_state.rebuild_pipeline();
-        }
-    }
-
-    let Some(output) = acquire_texture(&mut render_state, window.as_ref(), surface_watch) else {
-        return;
-    };
-
-    let view = output
-        .texture
-        .create_view(&wgpu::TextureViewDescriptor::default());
-
-    if let Err(err) = render_state.render_graph_frame(&view, &scene_data, delta_time) {
-        log::warn!("Render graph execution error: {}", err);
-    }
-
-    // Render debug overlay
-    if let Some(overlay) = overlay {
-        render_debug_overlay(&mut render_state, &view, &overlay, scale_factor);
-    }
-
-    let mut capture_completed = false;
-    if let Some(request) = capture_request {
-        if request.should_capture(render_state.frame_index()) {
-            match capture_surface_texture(
-                &render_state.context.device,
-                &render_state.context.queue,
-                &output.texture,
-                &request.path,
-            ) {
-                Ok(()) => {
-                    log::info!(
-                        "Captured frame {} -> {:?}",
-                        render_state.frame_index(),
-                        request.path
-                    );
-                    capture_completed = true;
-                }
-                Err(err) => {
-                    log::error!(
-                        "Failed to capture frame {}: {}",
-                        render_state.frame_index(),
-                        err
-                    );
-                }
+    // The render state leaves the world while it draws, so that it can read the stores of
+    // the assets.
+    let captured = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
+        let render_state = &mut *render_state;
+        if let Some(config) = pipeline_config {
+            if render_state.update_pipeline_config(config.0) {
+                render_state.rebuild_pipeline();
             }
         }
-    }
 
-    render_state.context.queue.present(output);
-    render_state.next_frame();
+        let output = acquire_texture(render_state, window.as_ref(), surface_watch)?;
+        let view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
 
-    drop(render_state);
-    if capture_completed {
+        let stores = Stores::of(world);
+        if let Err(err) = render_state.render_graph_frame(&view, &scene_data, stores, delta_time) {
+            log::warn!("Render graph execution error: {}", err);
+        }
+
+        // Render debug overlay
+        if let Some(overlay) = overlay {
+            render_debug_overlay(render_state, &view, &overlay, scale_factor);
+        }
+
+        let frame = render_state.frame_index();
+        let wanted = capture_request.filter(|request| request.should_capture(frame));
+        let captured = wanted.map(|request| capture(render_state, &output.texture, &request));
+
+        render_state.context.queue.present(output);
+        render_state.next_frame();
+        captured
+    });
+
+    if captured == Some(true) {
         if let Some(mut resource) = world.get_resource_mut::<RenderCaptureRequest>() {
             resource.captured = true;
+        }
+    }
+}
+
+/// Writes the picture of the frame to the file of the request. Returns whether it is written.
+fn capture(
+    render_state: &RenderState,
+    texture: &wgpu::Texture,
+    request: &RenderCaptureRequest,
+) -> bool {
+    let (device, queue) = (&render_state.context.device, &render_state.context.queue);
+    let frame = render_state.frame_index();
+    match capture_surface_texture(device, queue, texture, &request.path) {
+        Ok(()) => {
+            log::info!("Captured frame {} -> {:?}", frame, request.path);
+            true
+        }
+        Err(err) => {
+            log::error!("Failed to capture frame {}: {}", frame, err);
+            false
         }
     }
 }

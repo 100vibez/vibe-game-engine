@@ -43,6 +43,8 @@ pub mod math;
 
 // Convenience module
 mod asset_handles;
+mod asset_loading;
+mod asset_marks;
 mod convenience;
 pub use convenience::DefaultPlugins;
 
@@ -118,7 +120,11 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets};
-    pub use crate::assets::{AssetNames, AssetReader, AssetRoot, Handle, LoadState};
+    pub use crate::asset_loading::{AssetFailed, AssetLoaded};
+    pub use crate::asset_marks::{FailedAssets, WaitingForAssets};
+    pub use crate::assets::{
+        AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, LoadState,
+    };
 
     // ===== AUDIO =====
     pub use crate::audio::AudioEngine;

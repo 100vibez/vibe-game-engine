@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-007 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #346; decision 10 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine` |
 
@@ -30,10 +30,20 @@ The state of REQ-ASSET-005 answers for an asset. A game more often asks about en
 
 ## Verification
 
-Tests named `req_asset_007_*` in `vibe-engine`, with a reader that the test opens and closes, so that an asset stays in the state loading for as many frames as the test wants.
+Tests named `req_asset_007_*` in `vibe-engine`. Until loading leaves the main thread (REQ-ASSET-009) the loading system never leaves an asset in the state loading at the end of a frame. So a test sets that state in the store by hand before an entity names the asset, and gives the data some frames later. The test with a reader that the test opens and closes comes with REQ-ASSET-009.
 
 ## Notes
 
 Decision 9 of ADR-0013 names this mark as the way for a game to wait: it shows its world when no entity has the waiting mark.
 
 An entity can have both marks, when one of its assets failed and another is still loading.
+
+### As built (issue #383)
+
+The marks are the components `WaitingForAssets` and `FailedAssets` of `vibe-engine`. The system `mark_entities` in `crates/vibe-engine/src/asset_marks.rs` runs in the phase `Derive`, after the loading system.
+
+It looks at the entities whose handle components were written or removed in the frame. In a frame in which an asset changed its state it also looks at the entities that have the waiting mark.
+
+The marks look at the assets in the handle components of the entity. The pictures that the file of a model names are not among them: an entity whose model is loaded has no mark, also when one of those pictures failed.
+
+Tests: `crates/vibe-engine/tests/asset_marks.rs`.

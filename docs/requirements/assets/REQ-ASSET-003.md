@@ -40,7 +40,7 @@ Tests named `req_asset_003_*` in `crates/vibe-engine/tests/asset_handles.rs`, wi
 
 A handle is made from the name (REQ-ASSET-002), not from the file under the asset root. A `Material` that names no texture and a `Skybox` without a picture have no handle component, as a `Mesh` of a primitive shape has none.
 
-The kinds of the handles are `Handle<GltfScene>` for a model, `Handle<Texture>` for a texture and `Handle<HdrImage>` for a sky picture. They are the types that the loaders of `vibe-assets` give today. The store of REQ-ASSET-005 may ask for other kinds.
+The kinds of the handles are `Handle<GltfScene>` for a model, `Handle<EncodedImage>` for a texture and `Handle<HdrImage>` for a sky picture. They are the kinds of the stores of REQ-ASSET-005. The kind of a texture was `Handle<Texture>` until issue #383: the store keeps the content of the picture file, not its pixels.
 
 The renderer finds its copies by the same handles since REQ-ASSET-004. It asks the table of names for them and does not read these components.
 

@@ -8,7 +8,7 @@
     "crates/vibe-assets/src/vmeta.rs": 728,
     "crates/vibe-editor/src/entity_renderer.rs": 519,
     "crates/vibe-editor/src/grid.rs": 501,
-    "crates/vibe-engine/src/render/state.rs": 826,
+    "crates/vibe-engine/src/render/state.rs": 751,
     "crates/vibe-engine/tests/render_features/models.rs": 505,
     "crates/vibe-physics/src/components.rs": 610,
     "crates/vibe-renderer/src/bloom.rs": 763,

@@ -1,0 +1,96 @@
+//! The marks on entities whose assets are not all loaded (REQ-ASSET-007).
+
+use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
+use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
+
+use crate::asset_handles::{MaterialAssets, MeshAssets, SkyboxAssets};
+use crate::asset_loading::{AssetHandles, AssetWork, Named};
+
+/// Marks an entity that names at least one asset that is not loaded yet.
+///
+/// The engine adds and removes it. A game reads it, most often as a filter: a world is ready
+/// to be shown when no entity has this mark.
+///
+/// An asset that failed does not count: see [`FailedAssets`]. The pictures that the file of a
+/// model names do not count either, only the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WaitingForAssets;
+vibe_core::component!(WaitingForAssets);
+
+/// Marks an entity that names at least one asset that failed.
+///
+/// The engine adds and removes it. The state of the asset in its store holds the reason.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FailedAssets;
+vibe_core::component!(FailedAssets);
+
+/// The handle components and the marks of an entity.
+type Marked<'a> = (
+    Option<&'a MeshAssets>,
+    Option<&'a MaterialAssets>,
+    Option<&'a SkyboxAssets>,
+    Option<&'a WaitingForAssets>,
+    Option<&'a FailedAssets>,
+);
+
+/// The stores that the states are read from.
+type Stores<'w> = (
+    Res<'w, Assets<GltfScene>>,
+    Res<'w, Assets<EncodedImage>>,
+    Res<'w, Assets<HdrImage>>,
+);
+
+/// Keeps the marks of the entities in step with the states of their assets.
+///
+/// It looks at the entities whose handle components changed in this frame. When an asset
+/// changed its state, it also looks at the entities that wait. It writes only where a mark
+/// differs.
+pub(crate) fn mark_entities(
+    mut work: ResMut<AssetWork>,
+    waiting: Query<Entity, With<WaitingForAssets>>,
+    entities: Query<Marked<'_>>,
+    stores: Stores<'_>,
+    mut commands: Commands,
+) {
+    if work.entities.is_empty() && !work.states_changed {
+        return;
+    }
+    let mut look_at = std::mem::take(&mut work.entities);
+    if std::mem::take(&mut work.states_changed) {
+        look_at.extend(waiting.iter());
+    }
+    look_at.sort_unstable();
+    look_at.dedup();
+    for entity in look_at {
+        let Some((mesh, material, sky, is_waiting, is_failed)) = entities.get(entity) else {
+            continue;
+        };
+        let (mut waits, mut failed) = (false, false);
+        let mut count = |named| match state_of(&stores, named) {
+            LoadState::Loaded => {}
+            LoadState::Failed(_) => failed = true,
+            LoadState::NotLoaded | LoadState::Loading => waits = true,
+        };
+        mesh.inspect(|handles| handles.named(&mut count));
+        material.inspect(|handles| handles.named(&mut count));
+        sky.inspect(|handles| handles.named(&mut count));
+        match (waits, is_waiting.is_some()) {
+            (true, false) => commands.insert(entity, WaitingForAssets),
+            (false, true) => commands.remove::<WaitingForAssets>(entity),
+            _ => {}
+        }
+        match (failed, is_failed.is_some()) {
+            (true, false) => commands.insert(entity, FailedAssets),
+            (false, true) => commands.remove::<FailedAssets>(entity),
+            _ => {}
+        }
+    }
+}
+
+fn state_of((models, images, skies): &Stores<'_>, named: Named) -> LoadState {
+    match named {
+        Named::Model(id) => models.load_state(&Handle::new(id)),
+        Named::Image(id) => images.load_state(&Handle::new(id)),
+        Named::Sky(id) => skies.load_state(&Handle::new(id)),
+    }
+}

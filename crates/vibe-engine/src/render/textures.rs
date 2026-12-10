@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::{AssetId, AssetReader};
+use vibe_assets::AssetId;
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 
 use super::TextureSettings;
@@ -43,7 +43,8 @@ pub(super) struct Textures {
     queue: wgpu::Queue,
     importer: Arc<TextureImporter>,
     loaded: HashMap<Key, (wgpu::Texture, wgpu::TextureView)>,
-    /// Files that could not be loaded. They are reported once, and not tried again.
+    /// Pictures that could not be made into textures. They are reported once, and not tried
+    /// again.
     failed: HashSet<Key>,
     /// Average colour of each colour texture.
     average_colors: HashMap<TextureId, Vec3>,
@@ -98,28 +99,22 @@ impl Textures {
         self.time += time;
     }
 
-    /// Loads an image file through `reader`. Does nothing if it is loaded, or if that has
-    /// failed before.
-    pub fn load_file(
-        &mut self,
-        id: TextureId,
-        path: &str,
-        content: TextureContent,
-        reader: &AssetReader,
-    ) {
+    /// Whether a texture is made, or could not be made.
+    pub fn knows(&self, id: TextureId, content: TextureContent) -> bool {
         let key = (id, content);
-        if self.loaded.contains_key(&key) || self.failed.contains(&key) {
+        self.loaded.contains_key(&key) || self.failed.contains(&key)
+    }
+
+    /// Makes a texture from `source`, the content of a picture file. Does nothing if the
+    /// texture is made, or if that has failed before. `path` is for messages.
+    pub fn load(&mut self, id: TextureId, path: &str, content: TextureContent, source: &[u8]) {
+        let key = (id, content);
+        if self.knows(id, content) {
             return;
         }
         let start = Instant::now();
-        let imported = reader
-            .read(path)
-            .map_err(|err| err.to_string())
-            .and_then(|source| {
-                let result = self.importer.import(path, &source, &[content]);
-                result.map_err(|err| err.to_string())
-            });
-        match imported {
+        let imported = self.importer.import(path, source, &[content]);
+        match imported.map_err(|err| err.to_string()) {
             Ok(textures) => textures
                 .iter()
                 .for_each(|texture| self.add(id, path, texture)),

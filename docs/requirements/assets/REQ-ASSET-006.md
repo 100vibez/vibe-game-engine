@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-006 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #346; decision 10 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -28,3 +28,11 @@ A system that waits for an asset would have to ask in every frame. Rule 5 of ADR
 ## Verification
 
 Tests named `req_asset_006_*` in `vibe-engine`, with a system that collects the events of each frame.
+
+### As built (issue #383)
+
+The events are `AssetLoaded` and `AssetFailed` of `vibe-engine`. Each holds the handle as `HandleUntyped` and the name as `Option<AssetPath>`; `AssetFailed` also holds the reason.
+
+A store remembers which assets changed their state (`Assets::take_changes`). The loading system sends the events from that list, after it has loaded. So an asset that code puts into a store, without a file, gives the same event; it has no name.
+
+Tests: `req_asset_006_*` in `crates/vibe-engine/tests/asset_loading.rs` and in `crates/vibe-assets/src/storage.rs`.

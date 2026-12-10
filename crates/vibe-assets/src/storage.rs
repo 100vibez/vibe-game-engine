@@ -8,9 +8,14 @@ use std::collections::HashMap;
 ///
 /// `Assets<T>` provides a central storage location for assets, tracking both
 /// the asset data itself and the loading state of each asset.
+///
+/// An asset has data exactly while its state is `Loaded`. The storage remembers which
+/// assets changed their state, until [`Assets::take_changes`] asks.
 pub struct Assets<T> {
     assets: HashMap<AssetId, T>,
     load_states: HashMap<AssetId, LoadState>,
+    /// The assets whose state changed since the last call of `take_changes`.
+    changed: Vec<AssetId>,
 }
 vibe_core::resource!(<T> Assets<T>);
 
@@ -20,6 +25,7 @@ impl<T> Assets<T> {
         Self {
             assets: HashMap::new(),
             load_states: HashMap::new(),
+            changed: Vec::new(),
         }
     }
 
@@ -27,10 +33,7 @@ impl<T> Assets<T> {
     ///
     /// The asset's load state is automatically set to `Loaded`.
     pub fn add(&mut self, asset: T) -> Handle<T> {
-        let id = AssetId::generate();
-        self.assets.insert(id, asset);
-        self.load_states.insert(id, LoadState::Loaded);
-        Handle::new(id)
+        self.insert_with_id(AssetId::generate(), asset)
     }
 
     /// Inserts an asset with a specific ID and returns a handle to it.
@@ -42,6 +45,7 @@ impl<T> Assets<T> {
     pub fn insert_with_id(&mut self, id: AssetId, asset: T) -> Handle<T> {
         self.assets.insert(id, asset);
         self.load_states.insert(id, LoadState::Loaded);
+        self.changed.push(id);
         Handle::new(id)
     }
 
@@ -89,8 +93,29 @@ impl<T> Assets<T> {
     }
 
     /// Sets the loading state of an asset.
+    ///
+    /// Any state but `Loaded` removes the data of the asset. To make an asset loaded, give
+    /// its data to [`Assets::insert_with_id`].
     pub fn set_load_state(&mut self, handle: &Handle<T>, state: LoadState) {
+        if self.load_state(handle) == state {
+            return;
+        }
+        if !state.is_loaded() {
+            self.assets.remove(&handle.id());
+        }
         self.load_states.insert(handle.id(), state);
+        self.changed.push(handle.id());
+    }
+
+    /// Whether a state changed since the last call of [`Assets::take_changes`].
+    pub fn has_changes(&self) -> bool {
+        !self.changed.is_empty()
+    }
+
+    /// The assets whose state changed since the last call, in the order of the changes.
+    /// An asset that changed twice is there twice.
+    pub fn take_changes(&mut self) -> Vec<AssetId> {
+        std::mem::take(&mut self.changed)
     }
 
     /// Returns an iterator over all assets.
@@ -112,6 +137,7 @@ impl<T> Assets<T> {
     pub fn clear(&mut self) {
         self.assets.clear();
         self.load_states.clear();
+        self.changed.clear();
     }
 
     /// Returns true if the storage contains an asset with the given handle.
@@ -266,7 +292,7 @@ mod tests {
         let handle1 = assets.add(1);
         let handle2 = assets.add(2);
 
-        assets.set_load_state(&handle1, LoadState::Loading);
+        assets.set_load_state(&handle2, LoadState::Loaded);
 
         assert_eq!(assets.len(), 2);
         assets.clear();
@@ -361,5 +387,38 @@ mod tests {
             Some(&"asset from guid".to_string())
         );
         assert_eq!(assets.get(&handle), Some(&"asset from guid".to_string()));
+    }
+
+    // REQ-ASSET-005, criterion 4
+    #[test]
+    fn req_asset_005_an_asset_has_data_only_while_it_is_loaded() {
+        let mut assets = Assets::new();
+        let handle = assets.add("data".to_string());
+        assert_eq!(assets.get(&handle), Some(&"data".to_string()));
+
+        assets.set_load_state(&handle, LoadState::Failed("gone".to_string()));
+        assert_eq!(assets.get(&handle), None);
+        assert_eq!(assets.load_state(&handle).error(), Some("gone"));
+
+        assets.insert_with_id(handle.id(), "again".to_string());
+        assert!(assets.load_state(&handle).is_loaded());
+        assert_eq!(assets.get(&handle), Some(&"again".to_string()));
+    }
+
+    // REQ-ASSET-006, criteria 3 and 5
+    #[test]
+    fn req_asset_006_each_change_of_state_is_remembered_once() {
+        let mut assets = Assets::new();
+        assert!(assets.take_changes().is_empty());
+
+        let loaded = assets.add(1);
+        let failed: Handle<i32> = Handle::new(AssetId::generate());
+        assets.set_load_state(&failed, LoadState::Loading);
+        assets.set_load_state(&failed, LoadState::Loading);
+        assets.set_load_state(&failed, LoadState::Failed("no file".to_string()));
+
+        let changes = assets.take_changes();
+        assert_eq!(changes, vec![loaded.id(), failed.id(), failed.id()]);
+        assert!(assets.take_changes().is_empty());
     }
 }

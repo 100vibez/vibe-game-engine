@@ -88,6 +88,7 @@
 //! | [`equirect`] | Equirectangular to cubemap conversion |
 
 // Module declarations
+mod encoded_image;
 pub mod equirect;
 pub mod gltf_loader;
 pub mod gpu_texture;
@@ -111,6 +112,7 @@ mod uri;
 pub mod vmeta;
 
 // Re-exports
+pub use encoded_image::EncodedImage;
 pub use equirect::{equirect_to_cubemap, CubeFace, Cubemap};
 pub use gltf_loader::{
     GltfAlphaMode, GltfError, GltfLoader, GltfMaterial, GltfMesh, GltfPrimitive, GltfScene,
