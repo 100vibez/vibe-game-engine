@@ -80,6 +80,26 @@ Without `AssetRoot`, the root is the working directory of the process.
 - The root does not apply to the path of a scene file.
 - Set the root once, before the first frame. A change later does not reach the entities that exist.
 
+### The handle of an asset
+
+A game names an asset by text. For each entity the engine keeps a second component with the **handle** of every asset that the text names. A handle is a small value that is copied and compared.
+
+| The game writes | The engine keeps | With |
+|---|---|---|
+| `Mesh` that names a model | `MeshAssets` | `model()` |
+| `Material` that names a texture | `MaterialAssets` | `base_color()`, `metallic_roughness()`, `normal()`, `emissive()`, `ao()` |
+| `Skybox` that names a picture | `SkyboxAssets` | `picture()` |
+
+- Two entities that name the same file have equal handles, however the path is spelled.
+- The handle is there from the frame in which the name is written, for a system in the phase `Collect` or later. It follows the name when the name changes, and goes when the component goes.
+- A `Mesh` of a primitive shape, a `Material` without a texture and a `Skybox` without a picture have no handle component.
+- A game reads these components and does not write them. They are not part of a scene file.
+- The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
+
+The handle says which asset an entity uses. It does not say yet whether the asset is loaded: the renderer still loads a file when it first draws it.
+
+`AssetPlugin` adds this. It is one of the `DefaultPlugins`.
+
 ## Parents and children
 
 A child is placed relative to its parent. This applies to meshes, cameras and lights:

@@ -35,6 +35,7 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(CorePlugin);
         app.add_plugin(vibe_input::InputPlugin);
         app.add_plugin(RenderPlugin);
+        app.add_plugin(crate::asset_handles::AssetPlugin);
         app.add_plugin(PhysicsPlugin);
     }
 

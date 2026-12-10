@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-003 |
 | Area | Assets |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #346; decision 4 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -32,10 +32,16 @@ No part of the engine can ask which asset an entity uses, except by reading text
 
 ## Verification
 
-Tests named `req_asset_003_*` in `vibe-engine`, with a `vibe_core::App` and no window. They spawn and change entities, run frames and read the handle components. Criterion 9 is tested with the change flag of the handle component.
+Tests named `req_asset_003_*` in `crates/vibe-engine/tests/asset_handles.rs`, with the `App` of a `Game` and no window. They spawn and change entities, run frames and read the handle components. Criterion 8 is tested with a system in `Update` that spawns and one in `Collect` that looks. Criterion 9 is tested with the change flag of the handle component. Criterion 10 is an inspection: the handle components have no text form and are not in the registry of scene components.
 
 ## Notes
 
-A game does not write the handle component. What happens when it does is not stated.
+**As built (issue #359).** The handle components are `MeshAssets`, `MaterialAssets` and `SkyboxAssets` in `crates/vibe-engine/src/asset_handles.rs`. One system for each runs in the phase `Derive`; `AssetPlugin` adds them, and it is one of the `DefaultPlugins`. The table from a name to a handle is the resource `AssetNames` of `vibe-assets`.
 
-The names of the handle components are chosen in the pull request and listed there for the maintainer.
+A handle is made from the name (REQ-ASSET-002), not from the file under the asset root. A `Material` that names no texture and a `Skybox` without a picture have no handle component, as a `Mesh` of a primitive shape has none.
+
+The kinds of the handles are `Handle<GltfScene>` for a model, `Handle<Texture>` for a texture and `Handle<HdrImage>` for a sky picture. They are the types that the loaders of `vibe-assets` give today. The store of REQ-ASSET-005 may ask for other kinds.
+
+Nothing reads the handles yet. The renderer uses them with REQ-ASSET-004.
+
+A game does not write the handle component: its fields are private. A game can still remove it; what happens then is not stated.

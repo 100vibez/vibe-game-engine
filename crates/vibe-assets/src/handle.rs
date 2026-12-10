@@ -44,12 +44,12 @@ impl AssetId {
 
 /// A typed handle that references an asset by ID.
 ///
-/// Handles are lightweight references to assets stored in `Assets<T>`.
-/// They can be cloned cheaply and used to access assets from storage.
+/// Handles are lightweight references to assets stored in `Assets<T>`. A handle is a small
+/// value that is copied, and it can be sent between threads whatever `T` is.
 #[derive(Debug)]
 pub struct Handle<T> {
     id: AssetId,
-    _phantom: PhantomData<T>,
+    _phantom: PhantomData<fn() -> T>,
 }
 
 impl<T> Handle<T> {
@@ -86,12 +86,11 @@ impl<T> Handle<T> {
 
 impl<T> Clone for Handle<T> {
     fn clone(&self) -> Self {
-        Self {
-            id: self.id,
-            _phantom: PhantomData,
-        }
+        *self
     }
 }
+
+impl<T> Copy for Handle<T> {}
 
 impl<T> PartialEq for Handle<T> {
     fn eq(&self, other: &Self) -> bool {
