@@ -2,13 +2,10 @@
 
 use vibe_core::Plugin;
 
-use crate::systems::camera_update_system;
-
-/// Plugin that adds rendering capabilities to the engine.
+/// Plugin that marks an app as one that renders.
 ///
-/// This plugin adds:
-/// - Camera update system
-/// - (Future: render system, resource management)
+/// It adds no system: the frame is drawn by the system that `setup_renderer` of
+/// `vibe-engine` adds, which also chooses the camera.
 ///
 /// # Example
 ///
@@ -22,10 +19,7 @@ use crate::systems::camera_update_system;
 pub struct RenderPlugin;
 
 impl Plugin for RenderPlugin {
-    fn build(&self, app: &mut vibe_core::App) {
-        // Add the camera update system
-        app.add_system(camera_update_system);
-
+    fn build(&self, _app: &mut vibe_core::App) {
         log::info!("RenderPlugin initialized");
     }
 

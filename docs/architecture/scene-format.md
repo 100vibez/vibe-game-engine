@@ -168,7 +168,7 @@ An orthographic camera needs all six fields:
 }
 ```
 
-`is_active` (default `true`) is read but has no effect: the renderer uses the first camera it finds. See [Rendering Basics](../rendering/basics.md).
+`is_active` (default `true`) chooses the camera that the frame is drawn from, and that `FlyCameraPlugin` moves. A camera whose `is_active` is false is never drawn from. With no active camera, the renderer uses a default view from above the origin. When several cameras are active, it uses the same one of them in every frame and writes a warning once (REQ-RND-033). See [Rendering Basics](../rendering/basics.md).
 
 ### Mesh
 

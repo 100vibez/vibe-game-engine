@@ -18,6 +18,9 @@ use vibe_renderer::{
 
 use super::asset_paths;
 
+mod active_camera;
+pub(crate) use active_camera::active_camera;
+
 /// Data needed to render an entity.
 ///
 /// The material and the mesh are shared with the frame before as long as their
@@ -193,14 +196,15 @@ pub(crate) struct CameraData {
     pub far: f32,
 }
 
-/// Collects camera data from the world.
+/// Collects the data of the camera that the frame is drawn from (see [`active_camera`]).
 ///
 /// The `aspect` ratio is passed explicitly to avoid coupling with render state.
-/// If no camera is found, returns a default camera looking at the origin.
+/// If no camera is active, returns a default camera looking at the origin.
 pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
     let camera_data: Option<CameraData> = {
-        let mut query = world.query_filtered::<(Entity, &Camera), With<Transform>>();
-        query.iter(world).next().map(|(entity, camera)| {
+        let entity = active_camera(world);
+        entity.and_then(|entity| {
+            let camera = world.get::<Camera>(entity)?;
             // The camera looks along its local -Z axis. Scale does not apply.
             let (_, rotation, position) =
                 world_transform(world, entity).to_scale_rotation_translation();
@@ -222,13 +226,13 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
                     *far,
                 ),
             };
-            CameraData {
+            Some(CameraData {
                 view,
                 projection,
                 position,
                 near,
                 far,
-            }
+            })
         })
     };
 

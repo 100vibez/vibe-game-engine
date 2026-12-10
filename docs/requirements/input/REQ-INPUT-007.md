@@ -40,4 +40,4 @@ Design choice: the camera turns while a button is held, so the cursor stays free
 
 The turn reads `Mouse::delta`, so it is only correct once REQ-INPUT-002 holds.
 
-`fly_camera_system` moves the first entity that has a `Camera`, whatever its `is_active` value. Which camera counts as active belongs to the renderer requirements (issue #86).
+`fly_camera_system` moves the camera that the frame is drawn from, which REQ-RND-033 defines: an active camera, chosen by the same function as the renderer's.

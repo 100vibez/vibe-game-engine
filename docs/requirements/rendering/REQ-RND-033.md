@@ -5,8 +5,8 @@
 | ID | REQ-RND-033 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #51; `collect_camera_data` in `crates/vibe-engine/src/render/extraction.rs`; `camera_update_system` in `crates/vibe-renderer/src/systems/camera.rs` |
+| Status | Verified |
+| Source | Issue #51; `collect_camera_data` in `crates/vibe-engine/src/render/extraction.rs`; `camera_update_system` in `vibe-renderer` (removed by #319) |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
 ## Requirement
@@ -32,11 +32,10 @@ The only code that reads `is_active` is `camera_update_system`, which `RenderPlu
 
 | Criterion | How |
 |---|---|
-| 1 to 4 | Picture tests named `req_rnd_033_*` with the headless renderer in `crates/vibe-engine/tests/`, which read the color at the centre of the frame |
-| 5 | A unit test in `crates/vibe-engine/src/render/camera_controls.rs` with an inactive camera spawned before the active one |
-| 6 | Review |
-
-No test exists yet.
+| 1 to 4 | Picture tests named `req_rnd_033_*` with the headless renderer in `crates/vibe-engine/tests/render_features/active_camera.rs`, which read the color at the centre of the frame |
+| 4 (the warning) | `the_warning_is_due_once_for_each_set_of_active_cameras` in `crates/vibe-engine/src/render/extraction/active_camera.rs` |
+| 5 | `req_rnd_033_the_fly_camera_moves_the_active_camera` in `crates/vibe-engine/src/render/camera_controls.rs`, with an inactive camera spawned before the active one |
+| 6 | Review: `camera_update_system` is removed, and `RenderPlugin` adds no system |
 
 ## Notes
 
@@ -44,4 +43,4 @@ Drawing several cameras into one frame, or into several targets, is not part of 
 
 `HeadlessRenderer::move_camera` moves every camera, so it is not affected.
 
-When this is implemented, the sentence of `docs/architecture/scene-format.md` quoted above changes with it.
+The camera is chosen by `active_camera` in `crates/vibe-engine/src/render/extraction/active_camera.rs`, which both `collect_camera_data` and `fly_camera_system` call: of the active cameras with a `Transform`, the first in the order of entities. `camera_update_system` was removed rather than made the source of the choice: it ran in the frame's systems, while the renderer reads the world after them and the headless renderer runs no systems at all, so a shared function is the one place both can use. The sentence of `docs/architecture/scene-format.md` quoted above was changed with it.
