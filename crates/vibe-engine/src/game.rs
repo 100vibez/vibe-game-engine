@@ -34,7 +34,8 @@ use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::{RenderPipelineConfigResource, TextureSettings};
-use crate::scene::{ComponentRegistry, EntityData, SceneDocument, SceneError, SceneSpawner};
+use crate::scene::{ComponentRegistry, SceneDocument, SceneError, SceneSpawner, SpawnWarning};
+use crate::scene_settings::insert_scene_settings;
 use std::path::PathBuf;
 use vibe_core::ecs::{Component, Resource, World};
 use vibe_renderer::RenderPipelineConfig;
@@ -269,7 +270,7 @@ fn load_initial_scene(world: &mut World) {
     };
     let loaded = read_scene(source).and_then(|scene| spawn_scene_document(world, scene));
     match loaded {
-        Ok(()) => log::info!("Initial scene spawned successfully"),
+        Ok(_) => log::info!("Initial scene spawned successfully"),
         Err(error) => {
             log::error!("The initial scene is not loaded: {error}");
             world.insert_resource(InitialSceneError { error });
@@ -290,59 +291,30 @@ fn read_scene(source: SceneSource) -> Result<SceneDocument, SceneError> {
 }
 
 /// Spawns a scene's entities and inserts its global settings as resources.
+///
+/// Returns what the spawner could not use, in the components and in the settings
+/// (`AmbientLight`, `FogSettings`) of the entities; each is also written to the log.
 pub(crate) fn spawn_scene_document(
     world: &mut World,
     scene_doc: SceneDocument,
-) -> Result<(), SceneError> {
+) -> Result<Vec<SpawnWarning>, SceneError> {
     // Spawn all entities from the scene into the ECS world
-    let id_map = SceneSpawner::spawn(world, &scene_doc)?;
+    let (id_map, mut warnings) = SceneSpawner::spawn_reporting(world, &scene_doc)?;
     log::info!(
         "Spawned {} entities from scene '{}'",
         id_map.len(),
         scene_doc.name
     );
-    // AmbientLight and FogSettings are resources of the world, not components. They are read
-    // from the entities that were spawned: a disabled entity gives none.
-    let spawned = |entity: &&EntityData| id_map.get_entity(entity.id).is_some();
-    let ambient = scene_setting::<vibe_renderer::AmbientLight>(&scene_doc, "AmbientLight", spawned);
-    let fog = scene_setting::<vibe_renderer::fog::FogSettings>(&scene_doc, "FogSettings", spawned);
-    if let Some(ambient) = ambient {
-        log::info!(
-            "Inserting AmbientLight as resource: color={:?}, intensity={}",
-            ambient.color,
-            ambient.intensity
-        );
-        world.insert_resource(ambient);
-    }
-    if let Some(fog) = fog {
-        log::info!(
-            "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
-            fog.enabled,
-            fog.mode,
-            fog.density
-        );
-        world.insert_resource(fog);
+    warnings.extend(insert_scene_settings(world, &scene_doc, &id_map));
+    for warning in &warnings {
+        log::warn!("Scene '{}': {warning}", scene_doc.name);
     }
 
     // Store the ID map for later reference
     world.insert_resource(id_map);
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
-    Ok(())
-}
-
-/// The first component named `name`, on an entity that passes `spawned`, that reads as a `T`.
-fn scene_setting<T: serde::de::DeserializeOwned>(
-    scene: &SceneDocument,
-    name: &str,
-    spawned: impl Fn(&&EntityData) -> bool,
-) -> Option<T> {
-    scene
-        .entities
-        .iter()
-        .filter(spawned)
-        .filter_map(|entity| entity.components.get(name))
-        .find_map(|data| data.to_value::<T>().ok())
+    Ok(warnings)
 }
 
 #[cfg(test)]

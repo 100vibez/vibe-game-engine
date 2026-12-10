@@ -1,0 +1,212 @@
+//! The settings of a scene: data of the whole scene that an entity carries, which become
+//! resources of the world when the scene is spawned (REQ-RND-032).
+
+use serde::de::DeserializeOwned;
+use vibe_core::ecs::World;
+use vibe_renderer::fog::FogSettings;
+use vibe_renderer::AmbientLight;
+use vibe_scene::{read_setting, EntityData, EntityIdMap, SceneDocument, SpawnWarning};
+
+/// Reads `AmbientLight` and `FogSettings` from the spawned entities of `scene` and inserts
+/// each as a resource of the world.
+///
+/// The first spawned entity whose setting reads gives the resource. The settings of every
+/// spawned entity are read, so a problem with any of them is in the returned warnings. An
+/// entity that is not spawned (REQ-SCENE-004) is not read.
+pub(crate) fn insert_scene_settings(
+    world: &mut World,
+    scene: &SceneDocument,
+    id_map: &EntityIdMap,
+) -> Vec<SpawnWarning> {
+    let spawned: Vec<&EntityData> = scene
+        .entities
+        .iter()
+        .filter(|entity| id_map.get_entity(entity.id).is_some())
+        .collect();
+    let mut warnings = Vec::new();
+    if let Some(ambient) = first_setting::<AmbientLight>(&spawned, "AmbientLight", &mut warnings) {
+        log::info!(
+            "Inserting AmbientLight as resource: color={:?}, intensity={}",
+            ambient.color,
+            ambient.intensity
+        );
+        world.insert_resource(ambient);
+    }
+    if let Some(fog) = first_setting::<FogSettings>(&spawned, "FogSettings", &mut warnings) {
+        log::info!(
+            "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
+            fog.enabled,
+            fog.mode,
+            fog.density
+        );
+        world.insert_resource(fog);
+    }
+    warnings
+}
+
+/// The setting `name` of the first of `entities` on which it reads. Every entity's setting
+/// is read, and adds its warnings.
+fn first_setting<T: DeserializeOwned>(
+    entities: &[&EntityData],
+    name: &str,
+    warnings: &mut Vec<SpawnWarning>,
+) -> Option<T> {
+    let mut first = None;
+    for entity in entities {
+        let setting = read_setting::<T>(entity, name, warnings);
+        if first.is_none() {
+            first = setting;
+        }
+    }
+    first
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+    use vibe_scene::{ComponentData, SpawnProblem};
+
+    use super::*;
+    use crate::game::spawn_scene_document;
+
+    /// A scene with one entity, "Environment", that carries `name` with `data`.
+    fn scene_with(name: &str, data: Value) -> SceneDocument {
+        let mut scene = SceneDocument::new("Settings");
+        let id = scene.create_entity("Environment");
+        scene
+            .get_entity_mut(id)
+            .expect("the entity was created")
+            .components
+            .insert(name.to_string(), ComponentData::from(data));
+        scene
+    }
+
+    /// Spawns `scene` into a new world and returns the world and the warnings.
+    fn spawn(scene: SceneDocument) -> (World, Vec<SpawnWarning>) {
+        let mut world = World::new();
+        let warnings = spawn_scene_document(&mut world, scene).expect("the scene spawns");
+        (world, warnings)
+    }
+
+    #[test]
+    fn req_rnd_032_fog_with_two_fields_takes_the_default_of_the_others() {
+        let (world, warnings) = spawn(scene_with(
+            "FogSettings",
+            json!({ "enabled": true, "density": 0.05 }),
+        ));
+
+        assert_eq!(warnings, []);
+        let fog = world.get_resource::<FogSettings>().expect("fog");
+        let default = FogSettings::default();
+        assert!(fog.enabled);
+        assert!((fog.density - 0.05).abs() < f32::EPSILON);
+        assert_eq!(fog.mode, default.mode);
+        assert_eq!(fog.color, default.color);
+        assert_eq!(
+            [fog.start, fog.end, fog.height_falloff, fog.base_height],
+            [
+                default.start,
+                default.end,
+                default.height_falloff,
+                default.base_height
+            ]
+        );
+    }
+
+    #[test]
+    fn req_rnd_032_ambient_light_with_intensity_takes_the_default_color() {
+        let (world, warnings) = spawn(scene_with("AmbientLight", json!({ "intensity": 0.5 })));
+
+        assert_eq!(warnings, []);
+        let ambient = world.get_resource::<AmbientLight>().expect("ambient light");
+        assert!((ambient.intensity - 0.5).abs() < f32::EPSILON);
+        assert_eq!(ambient.color, AmbientLight::default().color);
+    }
+
+    #[test]
+    fn req_rnd_032_unreadable_ambient_light_is_reported_and_not_inserted() {
+        let scene = scene_with("AmbientLight", json!({ "intensity": "bright" }));
+        let entity_id = scene.entities[0].id;
+
+        let (world, warnings) = spawn(scene);
+
+        assert!(world.get_resource::<AmbientLight>().is_none());
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        let warning = &warnings[0];
+        assert_eq!(
+            (warning.entity_id, warning.entity.as_str()),
+            (entity_id, "Environment")
+        );
+        assert_eq!(warning.component, "AmbientLight");
+        let SpawnProblem::InvalidData(reason) = &warning.problem else {
+            panic!("not invalid data: {warning:?}");
+        };
+        assert!(reason.contains("bright"), "{reason}");
+        let text = warning.to_string();
+        assert!(text.contains("Environment") && text.contains("AmbientLight"));
+    }
+
+    #[test]
+    fn req_rnd_032_unknown_fog_field_is_reported_and_the_rest_is_read() {
+        let scene = scene_with(
+            "FogSettings",
+            json!({ "enabled": true, "colour": [1.0, 0.0, 0.0] }),
+        );
+        let entity_id = scene.entities[0].id;
+
+        let (world, warnings) = spawn(scene);
+
+        let expected = SpawnWarning {
+            entity_id,
+            entity: "Environment".to_string(),
+            component: "FogSettings".to_string(),
+            problem: SpawnProblem::UnknownField("colour".to_string()),
+        };
+        assert_eq!(warnings, [expected]);
+        let fog = world.get_resource::<FogSettings>().expect("fog");
+        assert!(fog.enabled);
+        assert_eq!(fog.color, FogSettings::default().color);
+    }
+
+    #[test]
+    fn req_rnd_032_known_readable_settings_give_no_warning() {
+        let mut scene = scene_with(
+            "AmbientLight",
+            json!({ "color": [1, 1, 1], "intensity": 1 }),
+        );
+        scene.entities[0].components.insert(
+            "FogSettings".to_string(),
+            ComponentData::from_value(&FogSettings::default()).expect("fog is data"),
+        );
+
+        let (world, warnings) = spawn(scene);
+
+        assert_eq!(warnings, []);
+        assert!(world.get_resource::<AmbientLight>().is_some());
+        assert!(world.get_resource::<FogSettings>().is_some());
+    }
+
+    #[test]
+    fn req_rnd_032_the_first_readable_setting_is_used_and_every_one_is_checked() {
+        let mut scene = scene_with("AmbientLight", json!({ "intensity": "bright" }));
+        let second = scene.create_entity("Second");
+        let third = scene.create_entity("Third");
+        for (id, data) in [
+            (second, json!({ "intensity": 0.75 })),
+            (third, json!({ "intensity": 0.25, "colour": [1, 0, 0] })),
+        ] {
+            scene
+                .get_entity_mut(id)
+                .expect("the entity was created")
+                .components
+                .insert("AmbientLight".to_string(), ComponentData::from(data));
+        }
+
+        let (world, warnings) = spawn(scene);
+
+        let ambient = world.get_resource::<AmbientLight>().expect("ambient light");
+        assert!((ambient.intensity - 0.75).abs() < f32::EPSILON);
+        let entities: Vec<_> = warnings.iter().map(|w| w.entity.as_str()).collect();
+        assert_eq!(entities, ["Environment", "Third"]);
+    }
+}
