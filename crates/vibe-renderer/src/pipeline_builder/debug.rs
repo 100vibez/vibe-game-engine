@@ -35,8 +35,8 @@ pub(super) fn shadow_debug(frame: &mut Frame<'_>) {
         .add_color_attachment(hdr, BLACK)
         .read(hdr)
         .read(frame.handles.depth);
-    if let Some(order) = frame.order.shadow {
-        pass = pass.read_buffer(order);
+    if let (Some(maps), Some(cascades)) = (frame.handles.shadow_maps, frame.handles.cascades) {
+        pass = pass.read(maps).read_buffer(cascades);
     }
     frame.add(pass, |ctx| ShadowDebugPass::new(ctx.device, HDR_FORMAT));
 }
@@ -61,7 +61,6 @@ pub(super) fn scale(frame: &mut Frame<'_>) {
     }
     let pass = RenderPassBuilder::new("debug_scale")
         .read(frame.handles.hdr)
-        .read_buffer(frame.order.last)
         .add_color_attachment(frame.handles.display_hdr, None)
         .write(frame.handles.display_hdr);
     frame.add_into_display(pass, |ctx| {

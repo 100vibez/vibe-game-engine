@@ -115,6 +115,7 @@
 //! - **Debugging**: Named resources and passes for easy debugging
 
 mod compiler;
+mod context;
 mod executor;
 mod graph;
 mod handle;
@@ -137,10 +138,10 @@ pub use pass::{
 };
 
 // Re-export graph types
+pub use context::{ComputePassExecutionContext, RenderPassExecutionContext, TextureResource};
 pub use graph::{
-    ComputePassCallback, ComputePassExecutionContext, ComputePassNode, ImportedBuffer,
-    ImportedTexture, PassNode, RenderGraph, RenderPassCallback, RenderPassExecutionContext,
-    RenderPassNode, TextureResource, TransientBuffer, TransientTexture,
+    ComputePassCallback, ComputePassNode, ImportedBuffer, ImportedTexture, PassNode, RenderGraph,
+    RenderPassCallback, RenderPassNode, TransientBuffer, TransientTexture,
 };
 
 // Re-export compiler types

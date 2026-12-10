@@ -5,14 +5,17 @@
 
 use vibe_core::{App, CorePlugin, Plugin};
 use vibe_physics::PhysicsPlugin;
-use vibe_renderer::RenderPlugin;
 
 /// A bundle of default plugins for most games.
 ///
 /// This includes:
 /// - [`CorePlugin`] - Core engine functionality (transforms, game loop)
-/// - [`RenderPlugin`] - Rendering capabilities
+/// - [`InputPlugin`](vibe_input::InputPlugin) - The input resources and the systems that write them
+/// - `AssetPlugin` - The table of asset names and the systems that derive the handles
 /// - [`PhysicsPlugin`] - Physics simulation
+///
+/// Drawing needs no plugin: `Game` adds the system that draws the frame with
+/// `setup_renderer`.
 ///
 /// # Example
 ///
@@ -34,7 +37,6 @@ impl Plugin for DefaultPlugins {
     fn build(&self, app: &mut App) {
         app.add_plugin(CorePlugin);
         app.add_plugin(vibe_input::InputPlugin);
-        app.add_plugin(RenderPlugin);
         app.add_plugin(crate::asset_handles::AssetPlugin);
         app.add_plugin(PhysicsPlugin);
     }

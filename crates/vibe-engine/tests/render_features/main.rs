@@ -21,6 +21,7 @@ mod models;
 mod pass_times;
 mod pipeline;
 mod post_processing;
+mod read_once;
 mod reference;
 mod settings;
 mod shadows;

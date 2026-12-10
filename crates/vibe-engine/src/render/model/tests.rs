@@ -13,7 +13,7 @@ fn values_of_a_file_are_used_as_they_are() {
         emissive: [0.7, 0.8, 0.9],
         ..Default::default()
     };
-    let material = to_material(&source, |_, _| None);
+    let (material, _) = to_material(&source, |_, _| None);
     assert_eq!(material.base_color, Vec4::new(0.1, 0.2, 0.3, 0.4));
     assert_eq!((material.metallic, material.roughness), (0.5, 0.6));
     let emitted = material.emissive * material.emissive_intensity;
@@ -23,7 +23,7 @@ fn values_of_a_file_are_used_as_they_are() {
 // REQ-RND-009, criterion 3
 #[test]
 fn a_part_without_a_material_uses_the_default_of_gltf() {
-    let material = to_material(&GltfMaterial::default(), |_, _| None);
+    let (material, _) = to_material(&GltfMaterial::default(), |_, _| None);
     assert_eq!(material.base_color, Vec4::ONE);
     assert_eq!((material.metallic, material.roughness), (1.0, 1.0));
     assert_eq!(material.emissive, Vec3::ZERO);

@@ -243,7 +243,7 @@ fn sky_intensity_changes_the_background_and_its_light() {
 
 /// A dark sky with a coloured quarter around each direction: -Z red, +X green, +Z blue, and
 /// -X yellow.
-fn write_sky(name: &str) -> String {
+pub(crate) fn write_sky(name: &str) -> String {
     let colors = [
         [0.0, 0.0, 2.0],
         [2.0, 2.0, 0.0],

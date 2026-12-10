@@ -89,9 +89,7 @@ pub mod prelude {
     };
 
     // ===== RENDERER (High-level) =====
-    pub use crate::renderer::{
-        Camera, Material, Mesh, MeshSource, PrimitiveType, Projection, RenderPlugin,
-    };
+    pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderPipelineConfigResource};
@@ -120,7 +118,7 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets};
-    pub use crate::assets::{AssetNames, AssetRoot, Handle, LoadState};
+    pub use crate::assets::{AssetNames, AssetReader, AssetRoot, Handle, LoadState};
 
     // ===== AUDIO =====
     pub use crate::audio::AudioEngine;

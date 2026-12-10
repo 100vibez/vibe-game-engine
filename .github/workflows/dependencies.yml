@@ -1,0 +1,36 @@
+name: Dependencies
+
+# Every week, reports which dependencies are behind their newest version: to the summary of
+# the run and into one issue, "Dependencies: weekly report of versions behind", which each
+# run edits. Nothing is changed in the repository. How the report is used: CONTRIBUTING.md,
+# section 8.3.
+on:
+  schedule:
+    # Mondays at 05:00 UTC.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    name: Versions behind
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # `cargo metadata` and `cargo update --dry-run` build nothing, so no system
+      # packages are needed.
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Write the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 scripts/dependency_report.py --output report.md --issue
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

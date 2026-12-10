@@ -42,6 +42,6 @@ A handle is made from the name (REQ-ASSET-002), not from the file under the asse
 
 The kinds of the handles are `Handle<GltfScene>` for a model, `Handle<Texture>` for a texture and `Handle<HdrImage>` for a sky picture. They are the types that the loaders of `vibe-assets` give today. The store of REQ-ASSET-005 may ask for other kinds.
 
-Nothing reads the handles yet. The renderer uses them with REQ-ASSET-004.
+The renderer finds its copies by the same handles since REQ-ASSET-004. It asks the table of names for them and does not read these components.
 
 A game does not write the handle component: its fields are private. A game can still remove it; what happens then is not stated.

@@ -2,10 +2,13 @@
 //!
 //! A game writes the path of a model, a texture or a sky picture against the asset root
 //! (REQ-ASSET-001). The copies that the renderer gets hold the file instead: the path in its
-//! one spelling (REQ-ASSET-002), under the root. So the renderer opens the right file, and two
-//! spellings of one path are one entry in its maps.
+//! one spelling (REQ-ASSET-002), under the root. So the renderer opens the right file.
+//!
+//! Next to the file, the copies hold the handle of each asset (REQ-ASSET-004). The renderer
+//! finds what it has made from an asset by the handle. It is the handle that the table of
+//! names gives for the text, so it is the one in the handle components of REQ-ASSET-003.
 
-use vibe_assets::AssetRoot;
+use vibe_assets::{AssetId, AssetNames, AssetRoot, GltfScene, HdrImage, Texture};
 use vibe_core::ecs::World;
 use vibe_renderer::{Material, MeshSource, Skybox};
 
@@ -15,6 +18,35 @@ pub(super) fn root_of(world: &World) -> AssetRoot {
         .get_resource::<AssetRoot>()
         .cloned()
         .unwrap_or_default()
+}
+
+/// The handles of the textures of a material: base colour, metallic and roughness, normal,
+/// emissive and occlusion.
+pub(crate) type TextureIds = [Option<AssetId>; 5];
+
+/// The handle of the model that a mesh source names.
+pub(super) fn model_id(names: &mut AssetNames, source: &MeshSource) -> Option<AssetId> {
+    match source {
+        MeshSource::Asset(path) => Some(names.handle::<GltfScene>(path).id()),
+        MeshSource::Primitive(_) => None,
+    }
+}
+
+/// The handles of the textures that a material names.
+pub(super) fn texture_ids(names: &mut AssetNames, material: &Material) -> TextureIds {
+    [
+        &material.base_color_texture,
+        &material.metallic_roughness_texture,
+        &material.normal_texture,
+        &material.emissive_texture,
+        &material.ao_texture,
+    ]
+    .map(|path| Some(names.handle::<Texture>(path.as_deref()?).id()))
+}
+
+/// The handle of the picture that a sky names.
+pub(super) fn picture_id(names: &mut AssetNames, sky: &Skybox) -> Option<AssetId> {
+    Some(names.handle::<HdrImage>(sky.picture.as_deref()?).id())
 }
 
 /// A copy of a mesh source with the file of its model.
@@ -141,5 +173,34 @@ mod tests {
             |mesh| matches!(&mesh.source, MeshSource::Asset(path) if path == "./models//hero.glb"),
         );
         assert!(written);
+    }
+
+    /// REQ-ASSET-004, criterion 5: the copies that the renderer gets hold the handle that the
+    /// table of names gives. Two spellings of a path are one handle.
+    #[test]
+    fn req_asset_004_the_copies_hold_the_handles_of_the_table() {
+        let mut world = world_with_assets();
+        world.spawn((Transform::default(), Mesh::asset("models/hero.glb")));
+        let scene = extract_scene_data(&mut world, 1.0);
+        let names = world.get_resource::<AssetNames>().expect("the table");
+
+        let hero = names.find::<GltfScene>("models/hero.glb").map(|h| h.id());
+        let models: Vec<_> = scene.entities.iter().map(|entity| entity.model).collect();
+        assert!(hero.is_some());
+        assert_eq!(models.iter().filter(|model| **model == hero).count(), 2);
+
+        let textured = scene
+            .entities
+            .iter()
+            .find(|entity| entity.material.is_some());
+        let textures = textured.expect("an entity with a material").textures;
+        let wood = names.find::<Texture>("textures/wood.png").map(|h| h.id());
+        let wood_normals = names.find::<Texture>("textures/wood_n.png").map(|h| h.id());
+        assert_eq!(textures, [wood, None, wood_normals, None, None]);
+        assert!(wood.is_some() && wood_normals.is_some());
+
+        let sky = names.find::<HdrImage>("sky/day.hdr").map(|h| h.id());
+        assert_eq!(scene.sky_picture, sky);
+        assert!(sky.is_some());
     }
 }

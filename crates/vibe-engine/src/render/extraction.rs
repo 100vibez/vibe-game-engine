@@ -7,19 +7,23 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{Mat4, Quat, Vec3};
-use vibe_assets::AssetRoot;
+use vibe_assets::{AssetId, AssetNames, AssetReader, AssetRoot};
 use vibe_core::ecs::Tick;
-use vibe_core::ecs::{DetectChanges, Entity, Ref, With, World};
+use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::{GlobalTransform, Transform};
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
-    Lighting, Material, Mesh, MeshSource, PointLight, SpotLight,
+    Lighting, Material, Mesh, MeshSource, PointLight, Skybox, SpotLight,
 };
 
-use super::asset_paths;
+use super::asset_paths::{self, TextureIds};
 
 mod active_camera;
+mod buffers;
 pub(crate) use active_camera::active_camera;
+pub(crate) use buffers::{
+    create_camera_buffer, create_contact_shadow_buffer, create_light_buffers, create_skybox_buffer,
+};
 
 /// Data needed to render an entity.
 ///
@@ -32,13 +36,17 @@ pub(crate) struct RenderableEntity {
     pub transform: Mat4,
     /// `None` for a model that is drawn with the materials of its file.
     pub material: Option<Arc<Material>>,
+    /// The handles of the textures that the material names.
+    pub textures: TextureIds,
     pub mesh: Arc<MeshSource>,
+    /// The handle of the model, if the mesh is one.
+    pub model: Option<AssetId>,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
 struct ExtractedEntity {
-    material: Option<(Tick, Arc<Material>)>,
-    mesh: (Tick, Arc<MeshSource>),
+    material: Option<(Tick, Arc<Material>, TextureIds)>,
+    mesh: (Tick, Arc<MeshSource>, Option<AssetId>),
     /// Frame in which the entity was seen last.
     frame: u64,
 }
@@ -262,42 +270,42 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
         .unwrap_or_default();
     cache.frame += 1;
     let root = asset_paths::root_of(world);
-    let mut query =
-        world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
-    let entities = query
-        .iter(world)
-        .filter(|(_, mesh, material)| {
+    let entities = with_names(world, |world, names| {
+        let mut assets = (&root, names);
+        let mut query =
+            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
+        let drawn = query.iter(world).filter(|(_, mesh, material)| {
             material.is_some() || matches!(mesh.source, MeshSource::Asset(_))
-        })
-        .map(|(entity, mesh, material)| {
-            let known = cache
-                .entities
-                .entry(entity)
-                .or_insert_with(|| ExtractedEntity {
-                    material: None,
-                    mesh: (
-                        mesh.last_changed(),
-                        Arc::new(asset_paths::mesh(&root, &mesh.source)),
-                    ),
-                    frame: 0,
+        });
+        drawn
+            .map(|(entity, mesh, material)| {
+                let known = cache
+                    .entities
+                    .entry(entity)
+                    .or_insert_with(|| ExtractedEntity {
+                        material: None,
+                        mesh: copy_of_mesh(&mesh, &mut assets),
+                        frame: 0,
+                    });
+                known.frame = cache.frame;
+                if known.mesh.0 != mesh.last_changed() {
+                    known.mesh = copy_of_mesh(&mesh, &mut assets);
+                }
+                known.material = material.map(|material| {
+                    copy_of_material(known.material.take(), &material, &mut assets)
                 });
-            known.frame = cache.frame;
-            if known.mesh.0 != mesh.last_changed() {
-                known.mesh = (
-                    mesh.last_changed(),
-                    Arc::new(asset_paths::mesh(&root, &mesh.source)),
-                );
-            }
-            known.material =
-                material.map(|material| copy_of_material(known.material.take(), &material, &root));
-            RenderableEntity {
-                entity,
-                transform: world_transform(world, entity),
-                material: known.material.as_ref().map(|(_, copy)| Arc::clone(copy)),
-                mesh: Arc::clone(&known.mesh.1),
-            }
-        })
-        .collect();
+                let material = known.material.as_ref();
+                RenderableEntity {
+                    entity,
+                    transform: world_transform(world, entity),
+                    material: material.map(|(_, copy, _)| Arc::clone(copy)),
+                    textures: material.map_or([None; 5], |(_, _, textures)| *textures),
+                    mesh: Arc::clone(&known.mesh.1),
+                    model: known.mesh.2,
+                }
+            })
+            .collect()
+    });
     let frame = cache.frame;
     cache.entities.retain(|_, known| known.frame == frame);
     // Changes from now on are newer than what was read. Systems do this on their own, and a
@@ -307,125 +315,52 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     entities
 }
 
+/// The asset root and the table of names, which the copies of a component are made with.
+type Assets<'a> = (&'a AssetRoot, &'a mut AssetNames);
+
+/// Runs `read` with the table of asset names of the world. A world without one gets one.
+fn with_names<T>(world: &mut World, read: impl FnOnce(&mut World, &mut AssetNames) -> T) -> T {
+    if !world.contains_resource::<AssetNames>() {
+        world.insert_resource(AssetNames::default());
+    }
+    world.resource_scope(|world, mut names: Mut<AssetNames>| read(world, &mut names))
+}
+
+/// A new copy of a mesh, with the handle of its model.
+fn copy_of_mesh(
+    mesh: &Ref<Mesh>,
+    (root, names): &mut Assets<'_>,
+) -> (Tick, Arc<MeshSource>, Option<AssetId>) {
+    let model = asset_paths::model_id(names, &mesh.source);
+    let copy = Arc::new(asset_paths::mesh(root, &mesh.source));
+    (mesh.last_changed(), copy, model)
+}
+
 /// The copy of a material from the frame before, or a new one if the component was changed.
 fn copy_of_material(
-    known: Option<(Tick, Arc<Material>)>,
+    known: Option<(Tick, Arc<Material>, TextureIds)>,
     material: &Ref<Material>,
-    root: &AssetRoot,
-) -> (Tick, Arc<Material>) {
+    (root, names): &mut Assets<'_>,
+) -> (Tick, Arc<Material>, TextureIds) {
     let changed = material.last_changed();
     match known {
-        Some((tick, copy)) if tick == changed => (tick, copy),
-        _ => (changed, Arc::new(asset_paths::material(root, material))),
+        Some(known) if known.0 == changed => known,
+        _ => {
+            let textures = asset_paths::texture_ids(names, material);
+            let copy = Arc::new(asset_paths::material(root, material));
+            (changed, copy, textures)
+        }
     }
 }
 
-/// The sky of the scene, if it has one.
-fn get_skybox(world: &mut World) -> Option<Skybox> {
+/// The sky of the scene, if it has one, and the handle of its picture.
+fn get_skybox(world: &mut World) -> Option<(Skybox, Option<AssetId>)> {
     let root = asset_paths::root_of(world);
-    let mut query = world.query::<&Skybox>();
-    let sky = query.iter(world).next()?;
-    Some(asset_paths::skybox(&root, sky))
-}
-
-// ============================================================================
-// GPU Buffer Creation
-// ============================================================================
-
-use bytemuck::Zeroable;
-use vibe_renderer::pass::LightBuffers;
-use vibe_renderer::work::CountedDevice;
-use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, LightClusters, RenderPipelineConfig,
-    Skybox, SkyboxUniform,
-};
-use wgpu::{Buffer, Device};
-
-/// Creates a GPU buffer containing the camera uniform data.
-///
-/// The buffer contains view, projection, view_proj matrices and camera position,
-/// ready to be bound to the PBR shader's camera bind group.
-pub(crate) fn create_camera_buffer(
-    device: &Device,
-    camera_data: &CameraData,
-    mixes_frames: bool,
-) -> Buffer {
-    let mut uniform = CameraUniformPbr::from_matrices(
-        camera_data.view,
-        camera_data.projection,
-        camera_data.position,
-    );
-    // The material shaders read the bias from the unused fourth part of the position.
-    uniform.camera_position[3] = if mixes_frames { TEXTURE_LOD_BIAS } else { 0.0 };
-
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Camera Uniform Buffer"),
-        contents: bytemuck::bytes_of(&uniform),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
-}
-
-/// Sends the lights to the GPU, sorted for a camera.
-pub(crate) fn create_light_buffers(
-    device: &Device,
-    lighting: &Lighting,
-    camera: &CameraData,
-) -> LightBuffers {
-    let clusters = LightClusters::new(
-        &lighting.lamps,
-        &camera.view,
-        &camera.projection,
-        camera.near,
-    );
-    let mut uniform = lighting.uniform;
-    uniform.clusters = clusters.uniform;
-    let create = |label, contents, usage| {
-        Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents,
-            usage,
-        }))
-    };
-    // A buffer cannot be empty.
-    let no_lamp = [LampUniform::zeroed()];
-    let lamps = match lighting.lamps.as_slice() {
-        [] => &no_lamp,
-        lamps => lamps,
-    };
-    let storage = wgpu::BufferUsages::STORAGE;
-    LightBuffers {
-        lighting: create(
-            "Lighting",
-            bytemuck::bytes_of(&uniform),
-            wgpu::BufferUsages::UNIFORM,
-        ),
-        lamps: create("Lamps", bytemuck::cast_slice(lamps), storage),
-        lists: create("Lamp Lists", bytemuck::cast_slice(&clusters.lists), storage),
-    }
-}
-
-/// Creates a GPU buffer containing contact shadow parameters.
-pub(crate) fn create_contact_shadow_buffer(
-    device: &Device,
-    config: &RenderPipelineConfig,
-) -> Buffer {
-    let mut contact = ContactShadowUniform::from(&config.shadows.contact);
-    contact.enabled = u32::from(config.features.shadows && config.features.contact_shadows);
-
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Contact Shadow Uniform Buffer"),
-        contents: bytemuck::bytes_of(&contact),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
-}
-
-/// Creates a GPU buffer with the data for drawing the sky.
-pub(crate) fn create_skybox_buffer(device: &Device, camera: &CameraData, visible: bool) -> Buffer {
-    let uniform = SkyboxUniform::new(camera.view, camera.projection, camera.position, visible);
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Skybox Uniform Buffer"),
-        contents: bytemuck::bytes_of(&uniform),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    with_names(world, |world, names| {
+        let mut query = world.query::<&Skybox>();
+        let sky = query.iter(world).next()?;
+        let picture = asset_paths::picture_id(names, sky);
+        Some((asset_paths::skybox(&root, sky), picture))
     })
 }
 
@@ -444,6 +379,10 @@ pub(crate) struct ExtractedSceneData {
     pub entities: Vec<RenderableEntity>,
     /// The sky, if the scene describes one.
     pub skybox: Option<Skybox>,
+    /// The handle of the picture of the sky, if it has one.
+    pub sky_picture: Option<AssetId>,
+    /// What reads the files of assets.
+    pub reader: AssetReader,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
     /// How long reading the world took.
@@ -460,7 +399,8 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
     let entities = collect_renderable_entities(world);
-    let skybox = get_skybox(world);
+    let (skybox, sky_picture) = get_skybox(world).unzip();
+    let reader = world.get_resource::<AssetReader>().cloned();
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -472,6 +412,8 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         lights,
         entities,
         skybox,
+        sky_picture: sky_picture.flatten(),
+        reader: reader.unwrap_or_default(),
         fog,
         read_time: start.elapsed(),
     }

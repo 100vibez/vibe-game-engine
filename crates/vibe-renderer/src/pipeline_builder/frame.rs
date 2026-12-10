@@ -8,8 +8,7 @@ use super::node::node_callback;
 use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
 use crate::graph::{
-    BufferDesc, BufferHandle, RenderGraph, RenderPassBuilder, RenderPassExecutionContext,
-    TextureDesc, TextureHandle,
+    RenderGraph, RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
 use crate::kept_passes::Slot;
 use crate::pass::{Node, PassResources, MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
@@ -68,56 +67,6 @@ impl Plan {
     }
 }
 
-/// The buffers that hold no data and only put two passes in an order.
-///
-/// A pass that writes one runs before every pass that reads it.
-pub(super) struct Order {
-    pub shadow: Option<BufferHandle>,
-    pub local_shadows: Option<BufferHandle>,
-    pub indirect_light: Option<BufferHandle>,
-    /// Written by the pass of depth, read by the sky and by ambient occlusion.
-    pub skybox: BufferHandle,
-    pub opaque: BufferHandle,
-    pub transparent: BufferHandle,
-    pub post: BufferHandle,
-    pub ssao: Option<BufferHandle>,
-    pub ssr: Option<BufferHandle>,
-    pub bloom: BufferHandle,
-    /// Written by the last pass that changed the picture. The next one reads it.
-    pub last: BufferHandle,
-    /// Says to the tone mapping that the bloom ran.
-    pub bloom_tag: Option<TextureHandle>,
-}
-
-impl Order {
-    fn new(graph: &mut RenderGraph, config: &RenderPipelineConfig) -> Self {
-        let features = &config.features;
-        let mut link = |name: &'static str| graph.create_buffer(name, BufferDesc::uniform(4));
-        let shadow = features.shadows.then(|| link("order_shadow"));
-        let skybox = link("order_skybox");
-        let opaque = link("order_opaque");
-        let transparent = link("order_transparent");
-        let post = link("order_post");
-        let ssao = features.ssao.then(|| link("order_ssao"));
-        let ssr = features.ssr.then(|| link("order_ssr"));
-        let bloom = link("order_bloom");
-        Self {
-            shadow,
-            local_shadows: None,
-            indirect_light: None,
-            skybox,
-            opaque,
-            transparent,
-            post,
-            ssao,
-            ssr,
-            bloom,
-            last: transparent,
-            bloom_tag: None,
-        }
-    }
-}
-
 /// One frame while it is put together.
 pub(super) struct Frame<'a> {
     pub graph: RenderGraph,
@@ -125,9 +74,10 @@ pub(super) struct Frame<'a> {
     pub world: &'a RenderWorldData,
     pub plan: Plan,
     pub handles: FrameTargets,
-    pub order: Order,
     /// What the passes of one frame give to each other.
     pub shared: Arc<Mutex<PassResources>>,
+    /// The first input that a pass needed and no pass before it made.
+    missing: Option<PipelineBuildError>,
 }
 
 impl<'a> Frame<'a> {
@@ -135,21 +85,29 @@ impl<'a> Frame<'a> {
         let plan = Plan::new(config, world);
         let mut graph = RenderGraph::new();
         let handles = create_targets(&mut graph, config, &plan);
-        let order = Order::new(&mut graph, config);
         Self {
             graph,
             config,
             world,
             plan,
             handles,
-            order,
             shared: Arc::new(Mutex::new(PassResources::new(plan.width, plan.height))),
+            missing: None,
         }
     }
 
-    /// Makes a buffer that puts two passes in an order.
-    pub fn link(&mut self, name: &'static str) -> BufferHandle {
-        self.graph.create_buffer(name, BufferDesc::uniform(4))
+    /// What `pass` needs as its `input`. If no pass before it made that, the frame is not put
+    /// together, and [`Self::finish`] says which pass needed what.
+    pub fn need<T>(
+        &mut self,
+        pass: &'static str,
+        input: &'static str,
+        made: Option<T>,
+    ) -> Option<T> {
+        if made.is_none() && self.missing.is_none() {
+            self.missing = Some(PipelineBuildError::MissingInput { pass, input });
+        }
+        made
     }
 
     /// Whether the picture is drawn at a size other than that of the display.
@@ -220,6 +178,9 @@ impl<'a> Frame<'a> {
     }
 
     pub fn finish(self) -> Result<CompiledPipeline, PipelineBuildError> {
+        if let Some(missing) = self.missing {
+            return Err(missing);
+        }
         let graph = self
             .graph
             .compile()
@@ -263,18 +224,11 @@ fn create_targets(
             .with_mip_levels(hiz_mip_count(plan.width, plan.height));
         graph.create_texture("hiz_pyramid", desc)
     });
-    let normals = plan.needs_gbuffer.then(|| {
-        let desc = sized(NORMALS_FORMAT)
-            .with_label("normals")
-            .with_usage(attachment);
-        graph.create_texture("normals", desc)
-    });
-    let roughness = plan.needs_gbuffer.then(|| {
-        let desc = sized(ROUGHNESS_FORMAT)
-            .with_label("roughness")
-            .with_usage(attachment);
-        graph.create_texture("roughness", desc)
-    });
+    let [normals, roughness] =
+        [("normals", NORMALS_FORMAT), ("roughness", ROUGHNESS_FORMAT)].map(|(name, format)| {
+            let desc = sized(format).with_label(name).with_usage(attachment);
+            plan.needs_gbuffer.then(|| graph.create_texture(name, desc))
+        });
 
     FrameTargets {
         output,
@@ -286,6 +240,16 @@ fn create_targets(
         ldr_output,
         normals,
         roughness,
+        shadow_maps: None,
+        cascades: None,
+        lamp_shadow_maps: None,
+        lamp_shadows: None,
+        probes: None,
+        occlusion: None,
+        base_color: None,
+        emissive: None,
+        bloom: None,
+        exposure: None,
     }
 }
 

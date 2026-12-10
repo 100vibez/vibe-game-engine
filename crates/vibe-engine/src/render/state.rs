@@ -5,14 +5,14 @@
 
 use self::sky::SceneSky;
 use super::mesh_cache::MeshCache;
-use super::model::ModelPart;
+use super::model::Model;
 use super::overlay::OverlayText;
-use super::textures::Textures;
+use super::textures::{MaterialTextures, TextureId, Textures, MATERIAL_CONTENTS};
 use super::TextureSettings;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
-use vibe_assets::gpu_texture::TextureContent;
+use vibe_assets::{AssetId, AssetReader};
 use vibe_renderer::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     fog::FogUniform,
@@ -40,28 +40,6 @@ struct GraphPipelineState {
     frame_resources: Arc<Mutex<PassResources>>,
 }
 
-/// Material cache key for bind group lookups.
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub struct MaterialKey {
-    pub base_color_texture: Option<String>,
-    pub metallic_roughness_texture: Option<String>,
-    pub normal_texture: Option<String>,
-    pub emissive_texture: Option<String>,
-    pub ao_texture: Option<String>,
-}
-
-impl From<&Material> for MaterialKey {
-    fn from(material: &Material) -> Self {
-        Self {
-            base_color_texture: material.base_color_texture.clone(),
-            metallic_roughness_texture: material.metallic_roughness_texture.clone(),
-            normal_texture: material.normal_texture.clone(),
-            emissive_texture: material.emissive_texture.clone(),
-            ao_texture: material.ao_texture.clone(),
-        }
-    }
-}
-
 /// Render state resource using the render graph executor.
 ///
 /// This is a slim wrapper around GPU resources that delegates actual rendering
@@ -83,11 +61,11 @@ pub struct RenderState {
     /// Light at the size of the display, if the render size is another.
     display_hdr: Option<HdrRenderTarget>,
 
-    /// Meshes of primitives and imported models.
+    /// Meshes of primitives.
     mesh_cache: MeshCache,
 
-    /// Models that are drawn with the materials of their file, by path.
-    model_cache: HashMap<String, Arc<[ModelPart]>>,
+    /// The models, by their handles.
+    models: HashMap<AssetId, Model>,
 
     /// Everything that can be drawn.
     objects: Arc<RwLock<ObjectTable>>,
@@ -100,8 +78,8 @@ pub struct RenderState {
     /// Textures of materials.
     textures: Textures,
 
-    /// Cached material bind groups.
-    pub material_bind_group_cache: HashMap<MaterialKey, Arc<wgpu::BindGroup>>,
+    /// Cached material bind groups, by the textures that they show.
+    material_bind_group_cache: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
 
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,
@@ -203,7 +181,7 @@ impl RenderState {
             hdr_target: targets.hdr,
             display_hdr: targets.display_hdr,
             mesh_cache: MeshCache::default(),
-            model_cache: HashMap::new(),
+            models: HashMap::new(),
             objects,
             known_entities: Vec::new(),
             default_textures,
@@ -439,8 +417,10 @@ impl RenderState {
 
         let uniform_sky = self.pipeline_config.debug.uniform_sky;
         let (device, queue) = (&self.context.device, &self.context.queue);
+        let (sky, picture) = (scene_data.skybox.as_ref(), scene_data.sky_picture);
+        let reader = &scene_data.reader;
         self.sky
-            .update(device, queue, scene_data.skybox.as_ref(), uniform_sky);
+            .update((device, queue), sky, picture, reader, uniform_sky);
         let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
         let fog_buffer = self
@@ -469,7 +449,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
         pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
-        self.update_objects(&scene_data.entities);
+        self.update_objects(&scene_data.entities, &scene_data.reader);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving
@@ -501,36 +481,35 @@ impl RenderState {
         pass_resources
     }
 
-    /// Gets or creates a material bind group for the given material.
+    /// Gets or creates the bind group of a material. `textures` says which textures it shows.
+    /// One in a file of its own is read on first use, from the path in `material`.
     ///
     /// Returns `Some(Arc<BindGroup>)` if the material has any textures specified,
     /// or `None` if the material uses only default textures (no custom textures).
     fn get_or_create_material_bind_group(
         &mut self,
         material: &Material,
+        textures: MaterialTextures,
+        reader: &AssetReader,
     ) -> Option<Arc<wgpu::BindGroup>> {
-        let textures = [
-            (&material.base_color_texture, TextureContent::Color),
-            (
-                &material.metallic_roughness_texture,
-                TextureContent::MetallicRoughness,
-            ),
-            (&material.normal_texture, TextureContent::Normal),
-            (&material.emissive_texture, TextureContent::Color),
-            (&material.ao_texture, TextureContent::Occlusion),
-        ];
-        if textures.iter().all(|(path, _)| path.is_none()) {
+        if textures.iter().all(Option::is_none) {
             return None;
         }
-
-        let key = MaterialKey::from(material);
-        if let Some(bind_group) = self.material_bind_group_cache.get(&key) {
+        if let Some(bind_group) = self.material_bind_group_cache.get(&textures) {
             return Some(Arc::clone(bind_group));
         }
 
-        for (path, content) in textures {
-            if let Some(path) = path {
-                self.textures.load_file(path, content);
+        let paths = [
+            &material.base_color_texture,
+            &material.metallic_roughness_texture,
+            &material.normal_texture,
+            &material.emissive_texture,
+            &material.ao_texture,
+        ];
+        let textures_of = textures.into_iter().zip(MATERIAL_CONTENTS);
+        for ((id, content), path) in textures_of.clone().zip(paths) {
+            if let (Some(id @ TextureId::File(_)), Some(path)) = (id, path) {
+                self.textures.load_file(id, path, content, reader);
             }
         }
 
@@ -543,10 +522,8 @@ impl RenderState {
             &mut views.emissive,
             &mut views.occlusion,
         ];
-        for (slot, (path, content)) in slots.into_iter().zip(textures) {
-            let view = path
-                .as_ref()
-                .and_then(|path| self.textures.view(path, content));
+        for (slot, (id, content)) in slots.into_iter().zip(textures_of) {
+            let view = id.and_then(|id| self.textures.view(id, content));
             *slot = view.unwrap_or(slot);
         }
 
@@ -558,7 +535,7 @@ impl RenderState {
             "Entity Material Bind Group",
         ));
         self.material_bind_group_cache
-            .insert(key, Arc::clone(&bind_group));
+            .insert(textures, Arc::clone(&bind_group));
         Some(bind_group)
     }
 
