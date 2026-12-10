@@ -2,12 +2,12 @@
 //! textures of the frame, and run it.
 
 use std::borrow::Cow;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use super::FrameTargets;
 use crate::graph::{RenderPassCallback, RenderPassExecutionContext, TextureHandle};
 use crate::kept_passes::Slot;
-use crate::pass::{Node, NodeContext, NodeError, PassResources, TargetViews};
+use crate::pass::{Node, NodeContext, PassResources, TargetViews};
 
 pub(super) fn node_callback<N, F>(
     pass_name: Cow<'static, str>,
@@ -29,14 +29,6 @@ where
 
         let mut node_guard = node.lock().expect("graph pass lock poisoned");
         let node_ref = node_guard.get_or_insert_with(|| init(ctx));
-
-        if validation_enabled() && node_ref.is_enabled() {
-            if let Err(err) = validate_pass_inputs(pass_name, node_ref, &resources) {
-                log::error!("{}", err);
-                debug_assert!(false, "{err}");
-                return;
-            }
-        }
 
         let mut node_ctx = NodeContext {
             device: ctx.device,
@@ -95,73 +87,4 @@ fn update_pass_resources(
         normals: view(handles.normals),
         roughness: view(handles.roughness),
     };
-}
-
-fn validate_pass_inputs(
-    pass_name: &str,
-    node: &dyn Node,
-    resources: &PassResources,
-) -> Result<(), NodeError> {
-    let missing: Vec<&'static str> = node
-        .inputs()
-        .into_iter()
-        .filter(|name| !resource_present(resources, name))
-        .collect();
-
-    if missing.is_empty() {
-        return Ok(());
-    }
-
-    let missing_list = missing.join(", ");
-    Err(NodeError::MissingResource(format!(
-        "pass '{pass_name}' missing inputs: {missing_list}"
-    )))
-}
-
-fn resource_present(resources: &PassResources, name: &str) -> bool {
-    resources.get_texture(name).is_some() || resources.get_buffer(name).is_some()
-}
-
-fn validation_enabled() -> bool {
-    if !cfg!(debug_assertions) {
-        return false;
-    }
-
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("VIBE_VALIDATE_PASSES").is_some())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::pass::resources;
-
-    #[test]
-    fn validate_pass_inputs_reports_missing() {
-        struct TestNode;
-
-        impl Node for TestNode {
-            fn name(&self) -> &str {
-                "test"
-            }
-
-            fn run(
-                &self,
-                _ctx: &mut NodeContext<'_>,
-                _resources: &PassResources,
-            ) -> Result<(), NodeError> {
-                Ok(())
-            }
-
-            fn inputs(&self) -> Vec<&'static str> {
-                vec![resources::SHADOW_ATLAS, resources::BLOOM_TEXTURE]
-            }
-        }
-
-        let resources = PassResources::default();
-        let error = validate_pass_inputs("test", &TestNode, &resources)
-            .expect_err("expected missing resource error");
-
-        assert!(matches!(error, NodeError::MissingResource(_)));
-    }
 }

@@ -34,7 +34,7 @@ use super::frame_settings::FrameSettings;
 use crate::bloom::{BloomPipeline, BloomSettings};
 
 use super::exposure_pass::create_exposure_buffer;
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// Bloom pass for HDR glow extraction and blur.
 ///
@@ -111,7 +111,7 @@ impl Node for BloomPass {
 
         // Execute the bloom pipeline using interior mutability
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
-        let automatic = resources.get_buffer(resources::EXPOSURE);
+        let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
         let _bloom_result = pipeline.render(ctx.device, ctx.encoder, hdr_view, exposure);
 
@@ -119,9 +119,8 @@ impl Node for BloomPass {
         // so that TonemapPass can consume it
         let bloom_view_arc = pipeline.result_view_arc();
 
-        // Register the bloom output texture for subsequent passes (TonemapPass)
-        // Uses interior mutability via add_texture_output
-        resources.add_texture_output(resources::BLOOM_TEXTURE, bloom_view_arc);
+        // The tone mapping reads it.
+        resources.outputs.borrow_mut().bloom = Some(bloom_view_arc);
 
         Ok(())
     }

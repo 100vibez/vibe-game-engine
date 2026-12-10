@@ -13,7 +13,7 @@ use crate::objects::SurfaceKind;
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
 /// Renders one depth layer for each entry of
@@ -81,8 +81,11 @@ impl Node for LocalShadowPass {
             dimension: Some(TextureViewDimension::D2Array),
             ..Default::default()
         });
-        resources.add_buffer_output(resources::LOCAL_SHADOWS, Arc::new(uniform_buffer));
-        resources.add_texture_output(resources::LOCAL_SHADOW_MAPS, Arc::new(all_layers));
+        {
+            let mut outputs = resources.outputs.borrow_mut();
+            outputs.lamp_shadows = Some(Arc::new(uniform_buffer));
+            outputs.lamp_shadow_maps = Some(Arc::new(all_layers));
+        }
 
         let table = resources.object_table()?;
         let untextured = self

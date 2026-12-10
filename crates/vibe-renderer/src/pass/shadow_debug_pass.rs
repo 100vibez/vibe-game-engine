@@ -13,7 +13,7 @@ use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded shadow debug shader source.
@@ -315,7 +315,10 @@ impl Node for ShadowDebugPass {
             .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
 
         let depth_view = resources.targets.depth.as_deref();
-        let csm_uniform = resources.get_buffer(resources::CSM_UNIFORM);
+        let (shadow_maps, csm_uniform) = {
+            let outputs = resources.outputs.borrow();
+            (outputs.shadow_maps.clone(), outputs.cascades.clone())
+        };
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Shadow Debug Pass"),
@@ -335,7 +338,7 @@ impl Node for ShadowDebugPass {
         });
 
         if matches!(debug_mode, Some(DebugVisualization::ShadowAtlas)) {
-            let shadow_arc = match resources.get_texture(resources::SHADOW_ATLAS) {
+            let shadow_arc = match shadow_maps.clone() {
                 Some(arc) => arc,
                 None => {
                     log::debug!("Skipping shadow atlas debug pass: shadow atlas not available");
@@ -369,7 +372,7 @@ impl Node for ShadowDebugPass {
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw_counted(0..3, 0..1);
         } else {
-            let shadow_arc = match resources.get_texture(resources::SHADOW_ATLAS) {
+            let shadow_arc = match shadow_maps.clone() {
                 Some(arc) => arc,
                 None => {
                     log::debug!("Skipping shadow debug pass: shadow atlas not available");

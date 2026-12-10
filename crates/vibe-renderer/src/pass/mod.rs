@@ -51,6 +51,7 @@
 mod frame_buffers;
 mod frame_settings;
 mod node;
+mod outputs;
 mod targets;
 
 // Pass implementations
@@ -79,7 +80,8 @@ mod transparent_pass;
 // Re-export the Node trait and related types
 pub use frame_buffers::{SceneBuffers, ViewBuffers};
 pub use frame_settings::FrameSettings;
-pub use node::{resources, LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
+pub use node::{LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
+pub use outputs::PassOutputs;
 pub use targets::TargetViews;
 
 // Re-export pass implementations

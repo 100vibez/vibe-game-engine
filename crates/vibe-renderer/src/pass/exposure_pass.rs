@@ -9,7 +9,7 @@ use wgpu::{BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device};
 use crate::pipeline_config::AutoExposure;
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
 /// The numbers of a frame as the shader reads them.
@@ -184,7 +184,7 @@ impl Node for ExposurePass {
             pass.set_pipeline(&self.choose);
             pass.dispatch_workgroups(1, 1, 1);
         }
-        resources.add_buffer_output(resources::EXPOSURE, Arc::clone(&self.exposure));
+        resources.outputs.borrow_mut().exposure = Some(Arc::clone(&self.exposure));
         Ok(())
     }
 }

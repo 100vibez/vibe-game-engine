@@ -1,0 +1,36 @@
+//! What passes make for the passes after them in the same frame.
+
+use std::sync::Arc;
+
+use wgpu::{Buffer, TextureView};
+
+use crate::gi::ProbeResources;
+
+/// What the passes of one frame make for the passes after them.
+///
+/// The pass that makes a field fills it when it runs. A field is `None` until then, and in a
+/// frame without the pass that makes it. The fields are empty again at the start of each frame.
+#[derive(Default)]
+pub struct PassOutputs {
+    /// The shadow maps of the sun, one layer for each cascade. Made by the shadows of the sun.
+    pub shadow_maps: Option<Arc<TextureView>>,
+    /// `CsmUniform`: how the cascades of the sun are read. Made by the shadows of the sun.
+    pub cascades: Option<Arc<Buffer>>,
+    /// The shadow maps of point and spot lights. Made by the shadows of lamps.
+    pub lamp_shadow_maps: Option<Arc<TextureView>>,
+    /// How [`Self::lamp_shadow_maps`] are read. Made by the shadows of lamps.
+    pub lamp_shadows: Option<Arc<Buffer>>,
+    /// The probes with the indirect light. Made by the pass of indirect light.
+    pub probes: Option<ProbeResources>,
+    /// Ambient occlusion. Made by its pass.
+    pub occlusion: Option<Arc<TextureView>>,
+    /// Base colour and metallic, for deferred lighting. Made by the G-buffer.
+    pub base_color: Option<Arc<TextureView>>,
+    /// Light that surfaces send out, for deferred lighting. Made by the G-buffer.
+    pub emissive: Option<Arc<TextureView>>,
+    /// Bloom, for the tone mapping. Made by its pass.
+    pub bloom: Option<Arc<TextureView>>,
+    /// The factor for the light, chosen from the brightness of the picture. Made by the
+    /// automatic exposure.
+    pub exposure: Option<Arc<Buffer>>,
+}

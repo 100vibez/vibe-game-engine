@@ -50,7 +50,7 @@ use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
 use crate::texture_utils::DefaultTextures;
 use crate::{shader, work::prelude::*};
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// HDR texture format for the opaque pass output.
 pub const HDR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -63,7 +63,8 @@ pub const HDR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 ///
 /// # Inputs
 ///
-/// - `resources::SHADOW_ATLAS`: Shadow map texture
+/// - The shadow maps of the sun and of lamps, ambient occlusion and the probes, from
+///   `PassResources::outputs`
 /// - The depth of the frame, from the prepass
 ///
 /// # Outputs
@@ -187,20 +188,20 @@ impl DeferredLighting {
         depth_view: &TextureView,
         groups: &[(u32, &BindGroup)],
     ) -> Result<(), NodeError> {
+        let outputs = resources.outputs.borrow();
         let targets = &resources.targets;
-        let normals = targets
-            .normals
-            .clone()
-            .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
-        let roughness = targets
-            .roughness
-            .clone()
-            .ok_or_else(|| NodeError::MissingResource("roughness".into()))?;
-        let mut pictures = vec![normals, roughness];
-        for name in [resources::BASE_COLOR, resources::EMISSIVE] {
-            let picture = resources.get_texture(name);
-            pictures.push(picture.ok_or_else(|| NodeError::MissingResource(name.into()))?);
-        }
+        let pictures = [
+            ("normals", &targets.normals),
+            ("roughness", &targets.roughness),
+            ("base_color", &outputs.base_color),
+            ("emissive", &outputs.emissive),
+        ]
+        .map(|(name, picture)| picture.clone().ok_or(name));
+        let missing = |name: &str| NodeError::MissingResource(name.into());
+        let pictures: Vec<_> = pictures
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .map_err(missing)?;
         let views = pictures.iter().map(AsRef::as_ref).chain([depth_view]);
         let entries: Vec<_> = (2..)
             .zip(views)
@@ -476,13 +477,13 @@ impl Node for OpaquePass {
         let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
 
         let contact_shadow_buffer = &resources.scene()?.contact_shadow;
-        let shadow_atlas_view = resources.get_texture(resources::SHADOW_ATLAS);
+        let shadow_atlas_view = resources.outputs.borrow().shadow_maps.clone();
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
             .unwrap_or(&self.default_shadow_maps_view);
         let hiz_view = resources.targets.hiz_pyramid.clone();
         let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
-        let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
+        let csm_uniform_buffer = resources.outputs.borrow().cascades.clone();
         let csm_uniform_buffer = csm_uniform_buffer
             .as_deref()
             .unwrap_or(&self.default_csm_buffer);
@@ -508,13 +509,13 @@ impl Node for OpaquePass {
 
         // Create fog bind group
         let fog_buffer = &resources.scene()?.fog;
-        let occlusion_view = resources.get_texture(resources::AO_TEXTURE);
+        let occlusion_view = resources.outputs.borrow().occlusion.clone();
         let occlusion_view = occlusion_view
             .as_deref()
             .unwrap_or(&self.default_textures.white_view);
-        let local_shadow_maps = resources.get_texture(resources::LOCAL_SHADOW_MAPS);
-        let local_shadows = resources.get_buffer(resources::LOCAL_SHADOWS);
-        let probes = resources.probes();
+        let local_shadow_maps = resources.outputs.borrow().lamp_shadow_maps.clone();
+        let local_shadows = resources.outputs.borrow().lamp_shadows.clone();
+        let probes = resources.outputs.borrow().probes.clone();
         let effects = FrameEffects {
             fog: fog_buffer,
             occlusion: occlusion_view,
@@ -598,10 +599,6 @@ impl Node for OpaquePass {
         });
 
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::SHADOW_ATLAS]
     }
 
     fn is_enabled(&self) -> bool {

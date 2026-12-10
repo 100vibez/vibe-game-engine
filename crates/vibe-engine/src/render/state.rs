@@ -748,9 +748,8 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.settings = source.settings.clone();
     target.view.clone_from(&source.view);
     target.scene.clone_from(&source.scene);
-    target.buffers.borrow_mut().clear();
     target.targets = TargetViews::default();
-    target.textures.borrow_mut().clear();
+    target.outputs = std::cell::RefCell::default();
 
     // Copy camera history for motion vectors
     target.prev_view = source.prev_view;

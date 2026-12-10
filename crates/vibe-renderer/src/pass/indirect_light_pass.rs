@@ -1,6 +1,6 @@
 //! Measures the indirect light of the scene. See [`crate::gi`].
 
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::thread::JoinHandle;
 
 use wgpu::Device;
@@ -8,7 +8,7 @@ use wgpu::Device;
 use crate::gi::{scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule};
 use crate::objects::ObjectTable;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 struct State {
     probes: Probes,
@@ -130,11 +130,7 @@ impl Node for IndirectLightPass {
             state.probes.disable(ctx.queue);
         }
 
-        let probes = state.probes.resources();
-        resources.add_buffer_output(resources::PROBE_GRID, Arc::clone(&probes.grid));
-        resources.add_buffer_output(resources::PROBE_STATES, Arc::clone(&probes.states));
-        resources.add_texture_output(resources::PROBE_LIGHT, Arc::clone(&probes.light));
-        resources.add_texture_output(resources::PROBE_DEPTH, Arc::clone(&probes.depth));
+        resources.outputs.borrow_mut().probes = Some(state.probes.resources().clone());
         Ok(())
     }
 }

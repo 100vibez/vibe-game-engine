@@ -31,7 +31,7 @@ use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 use crate::{shader, work::CountedDevice};
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// Normals texture format (view-space normals in Rgba16Float).
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -439,8 +439,9 @@ impl GBufferPass {
         let mut targets = vec![(normals_view, black), (roughness_view, sky_reflectance)];
         if let Some([base_color, emissive]) = &self.material_views {
             targets.extend([(base_color, black), (emissive, black)]);
-            resources.add_texture_output(resources::BASE_COLOR, Arc::new(base_color.clone()));
-            resources.add_texture_output(resources::EMISSIVE, Arc::new(emissive.clone()));
+            let mut outputs = resources.outputs.borrow_mut();
+            outputs.base_color = Some(Arc::new(base_color.clone()));
+            outputs.emissive = Some(Arc::new(emissive.clone()));
         }
         let attachments: Vec<_> = targets
             .into_iter()

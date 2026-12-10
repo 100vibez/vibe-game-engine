@@ -33,7 +33,7 @@ use wgpu::{Device, Queue, TextureView};
 use super::frame_settings::FrameSettings;
 use crate::ssao::{SsaoCameraUniform, SsaoPipeline, SsaoSettings};
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// SSAO pass for computing screen-space ambient occlusion.
 ///
@@ -204,7 +204,7 @@ impl Node for SsaoPass {
 
         // The opaque pass reads the result to dim indirect light.
         let ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);
-        resources.add_texture_output(resources::AO_TEXTURE, Arc::new(ao_view.clone()));
+        resources.outputs.borrow_mut().occlusion = Some(Arc::new(ao_view.clone()));
 
         Ok(())
     }
