@@ -57,6 +57,7 @@ pub mod sky;
 pub mod systems;
 pub mod text;
 pub mod texture_utils;
+pub mod timing;
 pub mod vertex;
 pub mod work;
 
