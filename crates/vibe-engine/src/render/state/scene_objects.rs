@@ -14,7 +14,6 @@ use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 use super::RenderState;
 use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
-use crate::render::copies::Waits;
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{MaterialTextures, TextureId};
@@ -86,14 +85,8 @@ impl RenderState {
     /// the copies of the renderer are made from. The table is made again when the entities
     /// changed, and when an asset or a copy that it waited for is there.
     fn update_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
-        let same = self.known_entities.len() == entities.len()
-            && self
-                .known_entities
-                .iter()
-                .zip(entities)
-                .all(|(known, entity)| known.is_same(entity));
-        if !same || self.copies.waits.is_over(stores) {
-            self.copies.waits = Waits::default();
+        if self.objects_changed(entities, stores) {
+            self.copies.begin_table();
             self.replace_objects(entities, stores);
             return;
         }
@@ -107,6 +100,18 @@ impl RenderState {
         }
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.move_objects(&self.context.queue, moves.into_iter());
+    }
+
+    /// Whether the table has to be made again: an entity is not as it is known, or an asset
+    /// or a copy that the table waited for is there.
+    fn objects_changed(&self, entities: &[RenderableEntity], stores: Stores<'_>) -> bool {
+        let same = self.known_entities.len() == entities.len()
+            && self
+                .known_entities
+                .iter()
+                .zip(entities)
+                .all(|(known, entity)| known.is_same(entity));
+        !same || self.copies.waits.is_over(stores)
     }
 
     fn replace_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {

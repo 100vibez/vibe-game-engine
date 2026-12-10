@@ -13,7 +13,7 @@ use crate::render::textures::{MaterialTextures, PictureSource, TextureId, MATERI
 impl RenderState {
     /// Asks the threads for the textures of a material that are pictures in files of their
     /// own, from the pictures in the store. Returns whether a texture is not there yet.
-    fn make_textures(
+    pub(super) fn make_textures(
         &mut self,
         material: &Material,
         textures: MaterialTextures,
@@ -81,7 +81,8 @@ impl RenderState {
         if textures.iter().all(Option::is_none) {
             return None;
         }
-        if let Some(bind_group) = self.material_bind_group_cache.get(&textures) {
+        let kept = self.material_bind_group_cache.get(&textures);
+        if let Some(bind_group) = kept.or_else(|| self.copies.bind_groups.get(&textures)) {
             return Some(Arc::clone(bind_group));
         }
 
@@ -109,10 +110,12 @@ impl RenderState {
             &self.default_textures.sampler,
             "Entity Material Bind Group",
         ));
-        if !waits {
-            self.material_bind_group_cache
-                .insert(textures, Arc::clone(&bind_group));
-        }
+        let cache = if waits {
+            &mut self.copies.bind_groups
+        } else {
+            &mut self.material_bind_group_cache
+        };
+        cache.insert(textures, Arc::clone(&bind_group));
         Some(bind_group)
     }
 }

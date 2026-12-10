@@ -5,7 +5,7 @@
 //! compressed, and the vertices of a model are put together. A frame does none of this. It
 //! gives the work to these threads, and takes what they have finished.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
@@ -15,7 +15,7 @@ use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
 use vibe_assets::AssetId;
 
 use super::model::ModelCopies;
-use super::textures::TextureId;
+use super::textures::{MaterialTextures, TextureId};
 use crate::asset_loading::{Named, Stores};
 use crate::asset_queue::AssetBudget;
 
@@ -100,6 +100,17 @@ pub(super) struct Copies {
     pub take: TakeCopies,
     /// The models whose meshes a thread is making.
     pub models: HashSet<AssetId>,
+    /// The bind groups of materials that wait for a texture. They show the default texture
+    /// in its place, and are forgotten when the table is made again.
+    pub bind_groups: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
+}
+
+impl Copies {
+    /// A new table of objects is made: it waits for nothing yet.
+    pub fn begin_table(&mut self) {
+        self.waits = Waits::default();
+        self.bind_groups.clear();
+    }
 }
 
 impl Default for Copies {
@@ -110,6 +121,7 @@ impl Default for Copies {
             waits: Waits::default(),
             take: TakeCopies::Within(AssetBudget::default().0),
             models: HashSet::new(),
+            bind_groups: HashMap::new(),
         }
     }
 }
