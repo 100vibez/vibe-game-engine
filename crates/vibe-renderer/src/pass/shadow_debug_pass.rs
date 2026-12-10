@@ -309,11 +309,12 @@ impl Node for ShadowDebugPass {
         }
 
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
 
-        let depth_view = resources.depth_view.as_deref();
+        let depth_view = resources.targets.depth.as_deref();
         let csm_uniform = resources.get_buffer(resources::CSM_UNIFORM);
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {

@@ -1,18 +1,16 @@
-//! Depth Prepass for early-Z culling and `HiZ` pyramid generation.
+//! Depth Prepass for early-Z culling.
 //!
 //! The `DepthPrepass` renders all opaque geometry to a depth buffer before
 //! the main color pass. This enables:
 //!
 //! - **Early-Z Rejection**: Fragments occluded by closer geometry are culled
 //!   before expensive shading calculations
-//! - **`HiZ` Pyramid**: Hierarchical depth buffer for GPU occlusion culling and
-//!   screen-space effects (SSR, SSAO)
+//! - **Depth for later passes**: the pyramid of depth (a pass of its own) and the
+//!   screen-space effects (SSR, SSAO) read it
 //!
 //! # Features
 //!
 //! - Depth-only rendering (no color output)
-//! - Optional `HiZ` pyramid generation via compute shader
-//! - Integrates with existing `depth_prepass::HizPyramid` infrastructure
 //!
 //! # Usage
 //!
@@ -23,7 +21,6 @@
 //!     &device,
 //!     width,
 //!     height,
-//!     true,
 //!     wgpu::TextureFormat::Depth32Float,
 //! );
 //! manager.add_pass(depth_prepass);
@@ -36,7 +33,6 @@ use wgpu::{
     RenderPassDescriptor, RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
 };
 
-use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::shader;
 use crate::vertex::Vertex;
@@ -154,32 +150,23 @@ impl DepthPrepassPipeline {
     }
 }
 
-/// Depth prepass for early-Z culling and `HiZ` pyramid generation.
+/// Depth prepass for early-Z culling.
 ///
 /// This pass renders all opaque geometry to a depth buffer before the main
 /// color pass. The resulting depth buffer is used for:
 ///
 /// - Early fragment rejection in subsequent passes
-/// - `HiZ` pyramid for GPU occlusion culling
+/// - The pyramid of depth, made by a pass of its own
 /// - Screen-space effects (SSR, SSAO, contact shadows)
 ///
-/// # Outputs
-///
-/// - `resources::DEPTH`: Main depth buffer
-/// - `resources::HIZ_PYRAMID`: Hierarchical-Z texture (if enabled)
+/// It draws into the depth of the frame (`TargetViews::depth`).
 pub struct DepthPrepass {
     /// Whether the depth prepass is enabled.
     enabled: bool,
-    /// Whether `HiZ` pyramid generation is enabled.
-    hiz_enabled: bool,
     /// The depth texture.
     depth_texture: Option<Texture>,
     /// View of the depth texture.
     depth_view: Option<TextureView>,
-    /// `HiZ` pyramid (if enabled).
-    hiz_pyramid: Option<HizPyramid>,
-    /// `HiZ` generation pipeline (if enabled).
-    hiz_pipeline: Option<HizPyramidPipeline>,
     /// Depth-only pipeline.
     depth_pipeline: Option<DepthPrepassPipeline>,
     /// Depth buffer format.
@@ -197,22 +184,12 @@ impl DepthPrepass {
     /// * `device` - The wgpu device
     /// * `width` - Render target width
     /// * `height` - Render target height
-    /// * `enable_hiz` - Whether to generate `HiZ` pyramid
     #[must_use]
-    pub fn new(
-        device: &Device,
-        width: u32,
-        height: u32,
-        enable_hiz: bool,
-        depth_format: TextureFormat,
-    ) -> Self {
+    pub fn new(device: &Device, width: u32, height: u32, depth_format: TextureFormat) -> Self {
         let mut pass = Self {
             enabled: true,
-            hiz_enabled: enable_hiz,
             depth_texture: None,
             depth_view: None,
-            hiz_pyramid: None,
-            hiz_pipeline: None,
             depth_pipeline: None,
             width,
             height,
@@ -251,12 +228,6 @@ impl DepthPrepass {
         self.depth_texture = Some(depth_texture);
         self.depth_view = Some(depth_view);
 
-        // Create `HiZ` resources if enabled
-        if self.hiz_enabled {
-            self.hiz_pyramid = Some(HizPyramid::new(device, self.width, self.height));
-            self.hiz_pipeline = Some(HizPyramidPipeline::new(device));
-        }
-
         if self.depth_pipeline.is_none() {
             self.depth_pipeline = Some(DepthPrepassPipeline::new(device, self.depth_format));
         }
@@ -273,27 +244,10 @@ impl DepthPrepass {
         self.enabled = enabled;
     }
 
-    /// Returns whether `HiZ` generation is enabled.
-    #[must_use]
-    pub fn is_hiz_enabled(&self) -> bool {
-        self.hiz_enabled
-    }
-
-    /// Sets whether `HiZ` generation is enabled.
-    pub fn set_hiz_enabled(&mut self, enabled: bool) {
-        self.hiz_enabled = enabled;
-    }
-
     /// Returns the depth texture view.
     #[must_use]
     pub fn depth_view(&self) -> Option<&TextureView> {
         self.depth_view.as_ref()
-    }
-
-    /// Returns the `HiZ` pyramid.
-    #[must_use]
-    pub fn hiz_pyramid(&self) -> Option<&HizPyramid> {
-        self.hiz_pyramid.as_ref()
     }
 
     /// Returns the current dimensions.
@@ -309,7 +263,8 @@ impl DepthPrepass {
         resources: &PassResources,
     ) -> Result<(), NodeError> {
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
             .map(Arc::as_ref)
             .or_else(|| self.depth_view.as_ref())
@@ -350,39 +305,6 @@ impl DepthPrepass {
 
         Ok(())
     }
-
-    /// Generates the `HiZ` pyramid from the depth buffer.
-    fn generate_hiz(
-        &self,
-        ctx: &mut NodeContext<'_>,
-        resources: &PassResources,
-    ) -> Result<(), NodeError> {
-        let depth_view = resources
-            .depth_view
-            .as_ref()
-            .map(Arc::as_ref)
-            .or_else(|| self.depth_view.as_ref())
-            .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
-
-        let hiz_pyramid = self
-            .hiz_pyramid
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("hiz_pyramid".into()))?;
-
-        let hiz_pipeline = self
-            .hiz_pipeline
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("hiz_pipeline".into()))?;
-
-        // Generate `HiZ` pyramid using compute shader
-        hiz_pipeline.generate(ctx.encoder, ctx.device, ctx.queue, depth_view, hiz_pyramid);
-        resources.add_texture_output(
-            resources::HIZ_PYRAMID,
-            Arc::new(hiz_pyramid.full_view.clone()),
-        );
-
-        Ok(())
-    }
 }
 
 impl Node for DepthPrepass {
@@ -398,17 +320,7 @@ impl Node for DepthPrepass {
         // Render depth
         self.render_depth(ctx, resources)?;
 
-        // Generate `HiZ` pyramid if enabled
-        if self.hiz_enabled {
-            self.generate_hiz(ctx, resources)?;
-        }
-
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        // Depth prepass runs first (after shadows), no inputs
-        vec![]
     }
 
     fn is_enabled(&self) -> bool {
@@ -420,13 +332,10 @@ impl std::fmt::Debug for DepthPrepass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DepthPrepass")
             .field("enabled", &self.enabled)
-            .field("hiz_enabled", &self.hiz_enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_depth_texture", &self.depth_texture.is_some())
             .field("has_depth_view", &self.depth_view.is_some())
-            .field("has_hiz_pyramid", &self.hiz_pyramid.is_some())
-            .field("has_hiz_pipeline", &self.hiz_pipeline.is_some())
             .finish()
     }
 }
@@ -434,16 +343,6 @@ impl std::fmt::Debug for DepthPrepass {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_depth_prepass_outputs_without_hiz() {
-        // Without GPU we can't fully test, but we can verify the logic
-        let outputs_no_hiz = [resources::DEPTH];
-        let outputs_with_hiz = [resources::DEPTH, resources::HIZ_PYRAMID];
-
-        assert_eq!(outputs_no_hiz.len(), 1);
-        assert_eq!(outputs_with_hiz.len(), 2);
-    }
 
     #[test]
     fn test_depth_prepass_format() {

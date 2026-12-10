@@ -90,7 +90,7 @@ pub use pbr::{
 };
 pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
-    CompiledPipeline, ForwardPlusBuilder, PipelineBuildError, PipelineBuilder, PipelineResources,
+    CompiledPipeline, ForwardPlusBuilder, FrameTargets, PipelineBuildError, PipelineBuilder,
     RenderWorldData,
 };
 pub use pipeline_config::{

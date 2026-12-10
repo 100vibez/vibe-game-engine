@@ -10,10 +10,10 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 111,
-        "textures": 61,
+        "buffers": 95,
+        "textures": 60,
         "bind_groups": 77,
-        "pipelines": 41,
+        "pipelines": 39,
         "uploaded_bytes": 38332756
       },
       "frames": {
@@ -31,10 +31,10 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 111,
-        "textures": 61,
+        "buffers": 95,
+        "textures": 60,
         "bind_groups": 77,
-        "pipelines": 41,
+        "pipelines": 39,
         "uploaded_bytes": 38375012
       },
       "frames": {
@@ -52,10 +52,10 @@
       "first_frame": {
         "draw_calls": 271,
         "triangles": 1775056,
-        "buffers": 111,
-        "textures": 253,
+        "buffers": 95,
+        "textures": 252,
         "bind_groups": 141,
-        "pipelines": 41,
+        "pipelines": 39,
         "uploaded_bytes": 49517396
       },
       "frames": {

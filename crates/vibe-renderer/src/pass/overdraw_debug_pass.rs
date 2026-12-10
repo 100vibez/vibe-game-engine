@@ -161,14 +161,10 @@ impl Node for OverdrawDebugPass {
             return Ok(());
         }
 
-        let hdr_view = resources
-            .hdr_view
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
-        let depth_view = resources
-            .depth_view
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
+        let missing = |name: &str| NodeError::MissingResource(name.into());
+        let targets = &resources.targets;
+        let hdr_view = targets.hdr.as_ref().ok_or_else(|| missing("hdr"))?;
+        let depth_view = targets.depth.as_ref().ok_or_else(|| missing("depth"))?;
 
         let camera_buffer = resources
             .get_buffer(resources::CAMERA)

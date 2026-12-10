@@ -19,10 +19,10 @@ use vibe_renderer::{
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
     objects::ObjectTable,
-    pass::{FrameSettings, PassResources},
+    pass::{FrameSettings, PassResources, TargetViews},
     texture_utils::DefaultTextures,
-    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, HdrRenderTarget, KeptPasses,
-    Lighting, Material, PipelineBuilder, PipelineResources, RenderContext, RenderPipelineConfig,
+    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameTargets, HdrRenderTarget,
+    KeptPasses, Lighting, Material, PipelineBuilder, RenderContext, RenderPipelineConfig,
     RenderWorldData, MAX_CASCADES,
 };
 
@@ -36,7 +36,7 @@ use self::targets::{scaled_dimensions, Targets};
 #[allow(dead_code)]
 struct GraphPipelineState {
     executor: GraphExecutor,
-    resources: PipelineResources,
+    resources: FrameTargets,
     frame_resources: Arc<Mutex<PassResources>>,
 }
 
@@ -339,7 +339,6 @@ impl RenderState {
     /// It also creates material bind groups for entities with custom textures.
     pub(crate) fn prepare_resources(
         &mut self,
-        surface_view: &wgpu::TextureView,
         scene_data: &super::extraction::ExtractedSceneData,
         delta_time: f32,
     ) -> PassResources {
@@ -371,21 +370,6 @@ impl RenderState {
             let csm = &mut pass_resources.settings.cascades;
             csm.shadow_distance = csm.shadow_distance.min(light.shadow_distance);
         }
-
-        // Set core views
-        pass_resources.surface_view = Some(Arc::new(surface_view.clone()));
-        pass_resources.depth_view = Some(Arc::new(self.depth_view.clone()));
-        pass_resources.hdr_view = Some(Arc::new(self.hdr_target.view.clone()));
-
-        // Add texture views to named textures for passes that need them
-        pass_resources.textures.borrow_mut().insert(
-            resources::HDR_COLOR.to_string(),
-            Arc::new(self.hdr_target.view.clone()),
-        );
-        pass_resources.textures.borrow_mut().insert(
-            resources::DEPTH.to_string(),
-            Arc::new(self.depth_view.clone()),
-        );
 
         // Warn only when the mismatch starts, not on every frame it lasts.
         let shadow_mismatch = !self.settings.config.features.shadows
@@ -605,7 +589,7 @@ impl RenderState {
         measure: bool,
     ) -> Result<Vec<PassTime>, GraphExecuteError> {
         let _frame = self.context.work.frame();
-        let prepared = self.prepare_timed(output_view, scene_data, delta_time);
+        let prepared = self.prepare_timed(scene_data, delta_time);
         {
             let mut frame_resources = self
                 .graph_pipeline
@@ -761,9 +745,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.settings = source.settings.clone();
     target.buffers = std::cell::RefCell::new(source.buffers.borrow().clone());
-    target.surface_view = None;
-    target.depth_view = None;
-    target.hdr_view = None;
+    target.targets = TargetViews::default();
     target.textures.borrow_mut().clear();
 
     // Copy camera history for motion vectors

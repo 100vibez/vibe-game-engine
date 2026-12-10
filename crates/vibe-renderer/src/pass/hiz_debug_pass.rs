@@ -13,7 +13,7 @@ use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded HiZ debug shader source.
@@ -178,7 +178,7 @@ impl Node for HizDebugPass {
             return Ok(());
         }
 
-        let hiz_arc = match resources.get_texture(resources::HIZ_PYRAMID) {
+        let hiz_arc = match resources.targets.hiz_pyramid.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping HiZ debug pass: hiz_pyramid not available");
@@ -188,9 +188,10 @@ impl Node for HizDebugPass {
         let hiz_view: &wgpu::TextureView = &hiz_arc;
 
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
 
         let pipeline = &self.pipeline;
 
@@ -223,10 +224,6 @@ impl Node for HizDebugPass {
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.refresh_from_settings(settings);
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HIZ_PYRAMID]
     }
 
     fn is_enabled(&self) -> bool {

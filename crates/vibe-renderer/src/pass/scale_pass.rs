@@ -7,7 +7,7 @@
 use wgpu::{BindGroupLayout, Device, RenderPipeline, Sampler};
 
 use super::frame_settings::FrameSettings;
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
@@ -120,9 +120,13 @@ impl Node for ScalePass {
             return Ok(());
         }
         let missing = |name: &str| NodeError::MissingResource(name.into());
-        let source = resources.hdr_view.as_ref().ok_or_else(|| missing("hdr"))?;
+        let source = resources
+            .targets
+            .hdr
+            .as_ref()
+            .ok_or_else(|| missing("hdr"))?;
         // The builder gives this pass the light at the size of the display as its target.
-        let target = resources.surface_view.as_ref();
+        let target = resources.targets.surface.as_ref();
         let target = target.ok_or_else(|| missing("display"))?;
         let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Scale to Display"),
@@ -165,9 +169,5 @@ impl Node for ScalePass {
             ScaleSource::Frame => true,
             ScaleSource::DebugView => settings.config.debug.mode.is_some(),
         };
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
     }
 }

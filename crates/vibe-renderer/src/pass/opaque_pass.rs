@@ -66,11 +66,11 @@ pub const HDR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// # Inputs
 ///
 /// - `resources::SHADOW_ATLAS`: Shadow map texture
-/// - `resources::DEPTH`: Depth buffer from prepass
+/// - The depth of the frame, from the prepass
 ///
 /// # Outputs
 ///
-/// - `resources::HDR_COLOR`: HDR render target
+/// - The light of the frame (`TargetViews::hdr`)
 pub struct OpaquePass {
     /// Whether the opaque pass is enabled.
     enabled: bool,
@@ -193,14 +193,17 @@ impl DeferredLighting {
         depth_view: &TextureView,
         groups: &[(u32, &BindGroup)],
     ) -> Result<(), NodeError> {
-        let names = [
-            resources::NORMALS,
-            resources::ROUGHNESS,
-            resources::BASE_COLOR,
-            resources::EMISSIVE,
-        ];
-        let mut pictures = Vec::new();
-        for name in names {
+        let targets = &resources.targets;
+        let normals = targets
+            .normals
+            .clone()
+            .ok_or_else(|| NodeError::MissingResource("normals".into()))?;
+        let roughness = targets
+            .roughness
+            .clone()
+            .ok_or_else(|| NodeError::MissingResource("roughness".into()))?;
+        let mut pictures = vec![normals, roughness];
+        for name in [resources::BASE_COLOR, resources::EMISSIVE] {
             let picture = resources.get_texture(name);
             pictures.push(picture.ok_or_else(|| NodeError::MissingResource(name.into()))?);
         }
@@ -442,12 +445,14 @@ impl Node for OpaquePass {
 
         // Get required resources
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
@@ -503,7 +508,7 @@ impl Node for OpaquePass {
         let shadow_atlas_view = shadow_atlas_view
             .as_deref()
             .unwrap_or(&self.default_shadow_maps_view);
-        let hiz_view = resources.get_texture(resources::HIZ_PYRAMID);
+        let hiz_view = resources.targets.hiz_pyramid.clone();
         let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
         let csm_uniform_buffer = resources.get_buffer(resources::CSM_UNIFORM);
         let csm_uniform_buffer = csm_uniform_buffer
@@ -625,11 +630,7 @@ impl Node for OpaquePass {
     }
 
     fn inputs(&self) -> Vec<&'static str> {
-        vec![
-            resources::SHADOW_ATLAS,
-            resources::DEPTH,
-            resources::HIZ_PYRAMID,
-        ]
+        vec![resources::SHADOW_ATLAS]
     }
 
     fn is_enabled(&self) -> bool {
@@ -798,21 +799,6 @@ fn create_default_ibl_bind_group(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_opaque_pass_inputs() {
-        let expected_inputs = [resources::SHADOW_ATLAS, resources::DEPTH];
-        assert_eq!(expected_inputs.len(), 2);
-        assert!(expected_inputs.contains(&resources::SHADOW_ATLAS));
-        assert!(expected_inputs.contains(&resources::DEPTH));
-    }
-
-    #[test]
-    fn test_opaque_pass_outputs() {
-        let expected_outputs = [resources::HDR_COLOR];
-        assert_eq!(expected_outputs.len(), 1);
-        assert!(expected_outputs.contains(&resources::HDR_COLOR));
-    }
 
     #[test]
     fn test_hdr_format() {

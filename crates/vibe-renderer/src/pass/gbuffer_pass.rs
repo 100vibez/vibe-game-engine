@@ -25,7 +25,6 @@ use wgpu::{
     RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
 };
 
-use crate::depth_prepass::{HizPyramid, HizPyramidPipeline};
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::texture_utils::DefaultTextures;
@@ -179,20 +178,12 @@ impl GBufferPipeline {
 /// GBuffer pass for rendering deferred data.
 ///
 /// This pass outputs view-space normals and roughness textures needed by
-/// deferred effects like SSAO and SSR. It also writes depth and can generate
-/// a HiZ pyramid.
+/// deferred effects like SSAO and SSR. It also writes depth.
 ///
-/// # Outputs
-///
-/// - `resources::DEPTH`: Main depth buffer
-/// - `resources::NORMALS`: View-space normals (Rgba16Float)
-/// - `resources::ROUGHNESS`: Material roughness (R8Unorm)
-/// - `resources::HIZ_PYRAMID`: Hierarchical-Z texture (if enabled)
+/// It draws into the depth, normals and roughness of the frame (`TargetViews`).
 pub struct GBufferPass {
     /// Whether the GBuffer pass is enabled.
     enabled: bool,
-    /// Whether HiZ pyramid generation is enabled.
-    hiz_enabled: bool,
     /// Depth texture.
     depth_texture: Option<Texture>,
     /// View of the depth texture.
@@ -208,10 +199,6 @@ pub struct GBufferPass {
     /// Base colour and emissive light, for deferred lighting.
     material_views: Option<[TextureView; 2]>,
     deferred: bool,
-    /// HiZ pyramid (if enabled).
-    hiz_pyramid: Option<HizPyramid>,
-    /// HiZ generation pipeline (if enabled).
-    hiz_pipeline: Option<HizPyramidPipeline>,
     /// GBuffer render pipeline.
     gbuffer_pipeline: Option<GBufferPipeline>,
     /// Fallback textures for materials without any.
@@ -232,7 +219,6 @@ impl GBufferPass {
     /// * `queue` - The wgpu queue, for uploading fallback textures
     /// * `width` - Render target width
     /// * `height` - Render target height
-    /// * `enable_hiz` - Whether to generate HiZ pyramid
     /// * `deferred` - Whether to draw what deferred lighting needs
     #[must_use]
     pub fn new(
@@ -240,13 +226,11 @@ impl GBufferPass {
         queue: &Queue,
         width: u32,
         height: u32,
-        enable_hiz: bool,
         depth_format: TextureFormat,
         deferred: bool,
     ) -> Self {
         let mut pass = Self {
             enabled: true,
-            hiz_enabled: enable_hiz,
             depth_texture: None,
             depth_view: None,
             normals_texture: None,
@@ -255,8 +239,6 @@ impl GBufferPass {
             roughness_view: None,
             material_views: None,
             deferred,
-            hiz_pyramid: None,
-            hiz_pipeline: None,
             gbuffer_pipeline: None,
             default_textures: DefaultTextures::new(device, queue),
             width,
@@ -364,12 +346,6 @@ impl GBufferPass {
         self.roughness_texture = Some(roughness_texture);
         self.roughness_view = Some(roughness_view);
 
-        // Create HiZ resources if enabled
-        if self.hiz_enabled {
-            self.hiz_pyramid = Some(HizPyramid::new(device, self.width, self.height));
-            self.hiz_pipeline = Some(HizPyramidPipeline::new(device));
-        }
-
         if self.gbuffer_pipeline.is_none() {
             self.gbuffer_pipeline = Some(GBufferPipeline::new(
                 device,
@@ -390,17 +366,6 @@ impl GBufferPass {
         self.enabled = enabled;
     }
 
-    /// Returns whether HiZ generation is enabled.
-    #[must_use]
-    pub fn is_hiz_enabled(&self) -> bool {
-        self.hiz_enabled
-    }
-
-    /// Sets whether HiZ generation is enabled.
-    pub fn set_hiz_enabled(&mut self, enabled: bool) {
-        self.hiz_enabled = enabled;
-    }
-
     /// Returns the depth texture view.
     #[must_use]
     pub fn depth_view(&self) -> Option<&TextureView> {
@@ -419,12 +384,6 @@ impl GBufferPass {
         self.roughness_view.as_ref()
     }
 
-    /// Returns the HiZ pyramid.
-    #[must_use]
-    pub fn hiz_pyramid(&self) -> Option<&HizPyramid> {
-        self.hiz_pyramid.as_ref()
-    }
-
     /// Returns the current dimensions.
     #[must_use]
     pub fn dimensions(&self) -> (u32, u32) {
@@ -438,19 +397,20 @@ impl GBufferPass {
         resources: &PassResources,
     ) -> Result<(), NodeError> {
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
             .map(Arc::as_ref)
             .or(self.depth_view.as_ref())
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
-        let normals_arc = resources.get_texture(resources::NORMALS);
+        let normals_arc = resources.targets.normals.clone();
         let normals_view = normals_arc
             .as_deref()
             .or(self.normals_view.as_ref())
             .ok_or_else(|| NodeError::MissingResource("normals_view".into()))?;
 
-        let roughness_arc = resources.get_texture(resources::ROUGHNESS);
+        let roughness_arc = resources.targets.roughness.clone();
         let roughness_view = roughness_arc
             .as_deref()
             .or(self.roughness_view.as_ref())
@@ -526,66 +486,6 @@ impl GBufferPass {
 
         Ok(())
     }
-
-    /// Generates the HiZ pyramid from the depth buffer.
-    fn generate_hiz(
-        &self,
-        ctx: &mut NodeContext<'_>,
-        resources: &PassResources,
-    ) -> Result<(), NodeError> {
-        let depth_view = resources
-            .depth_view
-            .as_ref()
-            .map(Arc::as_ref)
-            .or(self.depth_view.as_ref())
-            .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
-
-        let hiz_pyramid = self
-            .hiz_pyramid
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("hiz_pyramid".into()))?;
-
-        let hiz_pipeline = self
-            .hiz_pipeline
-            .as_ref()
-            .ok_or_else(|| NodeError::MissingResource("hiz_pipeline".into()))?;
-
-        // Generate HiZ pyramid using compute shader
-        hiz_pipeline.generate(ctx.encoder, ctx.device, ctx.queue, depth_view, hiz_pyramid);
-
-        Ok(())
-    }
-
-    /// Exports the GBuffer textures to PassResources.
-    fn export_textures(&self, resources: &PassResources) {
-        if resources.get_texture(resources::DEPTH).is_none() {
-            if let Some(depth_view) = &self.depth_view {
-                resources.add_texture_output(resources::DEPTH, Arc::new(depth_view.clone()));
-            }
-        }
-
-        if resources.get_texture(resources::NORMALS).is_none() {
-            if let Some(normals_view) = &self.normals_view {
-                resources.add_texture_output(resources::NORMALS, Arc::new(normals_view.clone()));
-            }
-        }
-
-        if resources.get_texture(resources::ROUGHNESS).is_none() {
-            if let Some(roughness_view) = &self.roughness_view {
-                resources
-                    .add_texture_output(resources::ROUGHNESS, Arc::new(roughness_view.clone()));
-            }
-        }
-
-        if resources.get_texture(resources::HIZ_PYRAMID).is_none() {
-            if let Some(hiz_pyramid) = &self.hiz_pyramid {
-                resources.add_texture_output(
-                    resources::HIZ_PYRAMID,
-                    Arc::new(hiz_pyramid.full_view.clone()),
-                );
-            }
-        }
-    }
 }
 
 impl Node for GBufferPass {
@@ -601,20 +501,7 @@ impl Node for GBufferPass {
         // Render GBuffer (depth + normals + roughness)
         self.render_gbuffer(ctx, resources)?;
 
-        // Generate HiZ pyramid if enabled
-        if self.hiz_enabled && resources.get_texture(resources::HIZ_PYRAMID).is_none() {
-            self.generate_hiz(ctx, resources)?;
-        }
-
-        // Export textures to PassResources for subsequent passes
-        self.export_textures(resources);
-
         Ok(())
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        // GBuffer pass runs first, no inputs
-        vec![]
     }
 
     fn is_enabled(&self) -> bool {
@@ -626,13 +513,11 @@ impl std::fmt::Debug for GBufferPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GBufferPass")
             .field("enabled", &self.enabled)
-            .field("hiz_enabled", &self.hiz_enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_depth_texture", &self.depth_texture.is_some())
             .field("has_normals_texture", &self.normals_texture.is_some())
             .field("has_roughness_texture", &self.roughness_texture.is_some())
-            .field("has_hiz_pyramid", &self.hiz_pyramid.is_some())
             .finish()
     }
 }
@@ -646,23 +531,6 @@ mod tests {
         assert_eq!(NORMALS_FORMAT, TextureFormat::Rgba16Float);
         assert_eq!(ROUGHNESS_FORMAT, TextureFormat::Rgba8Unorm);
         assert_eq!(GBUFFER_DEPTH_FORMAT, TextureFormat::Depth32Float);
-    }
-
-    #[test]
-    fn test_gbuffer_outputs_without_hiz() {
-        let outputs_no_hiz = [resources::DEPTH, resources::NORMALS, resources::ROUGHNESS];
-        assert_eq!(outputs_no_hiz.len(), 3);
-    }
-
-    #[test]
-    fn test_gbuffer_outputs_with_hiz() {
-        let outputs_with_hiz = [
-            resources::DEPTH,
-            resources::NORMALS,
-            resources::ROUGHNESS,
-            resources::HIZ_PYRAMID,
-        ];
-        assert_eq!(outputs_with_hiz.len(), 4);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use wgpu::TextureUsages;
 
 use super::node::node_callback;
-use super::{CompiledPipeline, PipelineBuildError, PipelineResources, RenderWorldData};
+use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
 use crate::graph::{
     BufferDesc, BufferHandle, RenderGraph, RenderPassBuilder, RenderPassExecutionContext,
@@ -124,7 +124,7 @@ pub(super) struct Frame<'a> {
     pub config: &'a RenderPipelineConfig,
     pub world: &'a RenderWorldData,
     pub plan: Plan,
-    pub handles: PipelineResources,
+    pub handles: FrameTargets,
     pub order: Order,
     /// What the passes of one frame give to each other.
     pub shared: Arc<Mutex<PassResources>>,
@@ -203,7 +203,7 @@ impl<'a> Frame<'a> {
         pass: RenderPassBuilder,
         node: Slot<N>,
         init: F,
-        handles: PipelineResources,
+        handles: FrameTargets,
     ) where
         N: Node + 'static,
         F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
@@ -237,7 +237,7 @@ fn create_targets(
     graph: &mut RenderGraph,
     config: &RenderPipelineConfig,
     plan: &Plan,
-) -> PipelineResources {
+) -> FrameTargets {
     let output = graph.import_texture_placeholder("output");
     let depth = graph.import_texture_placeholder("depth");
     let hdr = graph.import_texture_placeholder("hdr");
@@ -276,7 +276,7 @@ fn create_targets(
         graph.create_texture("roughness", desc)
     });
 
-    PipelineResources {
+    FrameTargets {
         output,
         hdr,
         display_hdr,

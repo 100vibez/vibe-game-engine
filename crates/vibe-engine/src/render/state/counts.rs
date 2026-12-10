@@ -57,12 +57,11 @@ impl RenderState {
     /// took, if measuring is on.
     pub(super) fn prepare_timed(
         &mut self,
-        output_view: &wgpu::TextureView,
         scene_data: &ExtractedSceneData,
         delta_time: f32,
     ) -> PassResources {
         let start = Instant::now();
-        let prepared = self.prepare_resources(output_view, scene_data, delta_time);
+        let prepared = self.prepare_resources(scene_data, delta_time);
         let prepare = start.elapsed();
         let frame = self.frame_index();
         let timer = self.graph_pipeline.executor.timer_mut();

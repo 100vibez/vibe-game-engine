@@ -37,7 +37,7 @@ use crate::ssr::{
 };
 use crate::HDR_FORMAT;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
 /// SSR pass for computing screen-space reflections.
@@ -228,13 +228,14 @@ impl Node for SsrPass {
 
         // Get required resources
         let depth_view = resources
-            .depth_view
+            .targets
+            .depth
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::DEPTH.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("depth".into()))?;
 
         // Get HiZ pyramid texture (required for efficient ray marching)
         // Skip SSR if HiZ pyramid isn't available
-        let hiz_arc = match resources.get_texture(resources::HIZ_PYRAMID) {
+        let hiz_arc = match resources.targets.hiz_pyramid.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping SSR pass: HiZ pyramid not available");
@@ -245,7 +246,7 @@ impl Node for SsrPass {
 
         // Get normal texture from G-buffer (required for reflection direction)
         // Skip SSR if normals aren't available (scene doesn't have G-buffer)
-        let normal_arc = match resources.get_texture("normals") {
+        let normal_arc = match resources.targets.normals.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping SSR pass: normals texture not available");
@@ -256,7 +257,7 @@ impl Node for SsrPass {
 
         // Get roughness texture from G-buffer (required for blur/quality)
         // Skip SSR if roughness isn't available
-        let roughness_arc = match resources.get_texture("roughness") {
+        let roughness_arc = match resources.targets.roughness.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping SSR pass: roughness texture not available");
@@ -315,9 +316,10 @@ impl Node for SsrPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ssr_resolve_pipeline".into()))?;
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
-            .ok_or_else(|| NodeError::MissingResource(resources::HDR_COLOR.into()))?;
+            .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
         let scene_copy_view = self
             .scene_copy_view
             .as_ref()
@@ -384,14 +386,6 @@ impl Node for SsrPass {
         self.enabled = self.settings.enabled;
     }
 
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![
-            resources::HDR_COLOR,
-            resources::DEPTH,
-            resources::HIZ_PYRAMID,
-        ]
-    }
-
     fn is_enabled(&self) -> bool {
         self.enabled
     }
@@ -432,24 +426,6 @@ impl std::fmt::Debug for SsrPass {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_ssr_pass_inputs_outputs() {
-        // Verify declared inputs and outputs match expected resources
-        // Actual creation requires GPU device
-
-        // Inputs should include color, depth, and HiZ
-        let expected_inputs = [
-            resources::HDR_COLOR,
-            resources::DEPTH,
-            resources::HIZ_PYRAMID,
-        ];
-        assert_eq!(expected_inputs.len(), 3);
-
-        // Outputs should include SSR texture
-        let expected_outputs = [resources::SSR_TEXTURE];
-        assert_eq!(expected_outputs.len(), 1);
-    }
 
     #[test]
     fn test_ssr_settings_quality_presets() {

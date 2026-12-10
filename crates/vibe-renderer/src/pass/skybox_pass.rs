@@ -92,8 +92,12 @@ impl Node for SkyboxPass {
 
     fn run(&self, ctx: &mut NodeContext<'_>, res: &PassResources) -> Result<(), NodeError> {
         let missing = |name: &str| NodeError::MissingResource(name.into());
-        let hdr = res.hdr_view.as_ref().ok_or_else(|| missing("hdr_view"))?;
-        let depth = res.depth_view.as_ref();
+        let hdr = res
+            .targets
+            .hdr
+            .as_ref()
+            .ok_or_else(|| missing("hdr_view"))?;
+        let depth = res.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
         let camera = res.get_buffer(resources::SKYBOX);
         let camera = camera.ok_or_else(|| missing(resources::SKYBOX))?;
@@ -150,6 +154,6 @@ impl Node for SkyboxPass {
     }
 
     fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::DEPTH, resources::SKYBOX]
+        vec![resources::SKYBOX]
     }
 }

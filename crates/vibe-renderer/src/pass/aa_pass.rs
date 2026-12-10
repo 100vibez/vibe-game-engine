@@ -10,7 +10,7 @@ use crate::blit::BlitPipeline;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::pipeline_config::AntiAliasingMode;
 
-use super::node::{resources, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// Anti-aliasing mode selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,7 +143,7 @@ impl Node for AAPass {
         // Get the LDR input (produced by tonemap pass when AA is enabled)
         // If ldr_output isn't available, tonemap is rendering directly to surface
         // so we skip AA processing
-        let ldr_arc = match resources.get_texture(resources::LDR_OUTPUT) {
+        let ldr_arc = match resources.targets.ldr_output.clone() {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping AA pass: ldr_output not available (tonemap renders directly to surface)");
@@ -154,7 +154,8 @@ impl Node for AAPass {
 
         // Get the surface output
         let surface_view = resources
-            .surface_view
+            .targets
+            .surface
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
@@ -184,13 +185,6 @@ impl Node for AAPass {
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
         self.set_mode(settings.anti_aliasing);
-    }
-
-    fn inputs(&self) -> Vec<&'static str> {
-        match self.mode {
-            AAMode::FXAA => vec![resources::LDR_OUTPUT],
-            AAMode::Off => vec![],
-        }
     }
 
     fn is_enabled(&self) -> bool {
@@ -226,15 +220,5 @@ mod tests {
     #[test]
     fn test_aa_mode_default() {
         assert_eq!(AAMode::default(), AAMode::FXAA);
-    }
-
-    #[test]
-    fn test_aa_pass_inputs() {
-        // Verify resource names
-        assert_eq!(
-            resources::LDR_OUTPUT,
-            "ldr_output",
-            "Input should be LDR output"
-        );
     }
 }

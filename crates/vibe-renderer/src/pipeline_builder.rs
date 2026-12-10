@@ -50,13 +50,16 @@ impl Default for RenderWorldData {
 /// Compiled pipeline output from a builder.
 pub struct CompiledPipeline {
     pub graph: CompiledGraph,
-    pub resources: PipelineResources,
+    pub resources: FrameTargets,
     pub frame_resources: Arc<Mutex<PassResources>>,
 }
 
-/// Key resource handles produced by a pipeline build.
+/// The textures of the frame that the graph makes, as handles of the graph.
+///
+/// The builder makes them when the frame is put together. Before each pass, the graph gives the
+/// pass their views as `TargetViews`.
 #[derive(Debug, Clone)]
-pub struct PipelineResources {
+pub struct FrameTargets {
     pub output: TextureHandle,
     pub hdr: TextureHandle,
     /// Light at the size of the display, after temporal anti-aliasing. The same handle as

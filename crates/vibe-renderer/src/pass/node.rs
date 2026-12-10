@@ -11,6 +11,7 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFormat, TextureView};
 
 use super::frame_settings::FrameSettings;
+use super::targets::TargetViews;
 use crate::gi::ProbeResources;
 use crate::objects::{CameraLists, ObjectTable};
 
@@ -94,12 +95,8 @@ pub struct PassResources {
     /// Named buffers available to passes.
     /// Uses RefCell for interior mutability so passes can add outputs during run().
     pub buffers: RefCell<HashMap<String, Arc<Buffer>>>,
-    /// The swapchain/surface texture view for final output.
-    pub surface_view: Option<Arc<TextureView>>,
-    /// Main depth buffer view.
-    pub depth_view: Option<Arc<TextureView>>,
-    /// HDR render target view.
-    pub hdr_view: Option<Arc<TextureView>>,
+    /// The textures of the frame that the graph makes.
+    pub targets: TargetViews,
     /// Render target dimensions.
     pub target_size: (u32, u32),
     /// Current frame index.
@@ -156,9 +153,7 @@ impl Default for PassResources {
         Self {
             textures: RefCell::new(HashMap::new()),
             buffers: RefCell::new(HashMap::new()),
-            surface_view: None,
-            depth_view: None,
-            hdr_view: None,
+            targets: TargetViews::default(),
             target_size: (1, 1),
             frame_index: 0,
             delta_time: 0.0,
@@ -205,21 +200,6 @@ impl PassResources {
             target_size: (width, height),
             ..Default::default()
         }
-    }
-
-    /// Sets the surface view.
-    pub fn set_surface_view(&mut self, view: Arc<TextureView>) {
-        self.surface_view = Some(view);
-    }
-
-    /// Sets the depth view.
-    pub fn set_depth_view(&mut self, view: Arc<TextureView>) {
-        self.depth_view = Some(view);
-    }
-
-    /// Sets the HDR view.
-    pub fn set_hdr_view(&mut self, view: Arc<TextureView>) {
-        self.hdr_view = Some(view);
     }
 
     /// Adds a named texture (mutable version).
@@ -438,27 +418,6 @@ pub mod resources {
     /// Uniform buffer for sampling [`LOCAL_SHADOW_MAPS`].
     pub const LOCAL_SHADOWS: &str = "local_shadows";
 
-    // ===== Depth Resources =====
-
-    /// Main depth buffer.
-    pub const DEPTH: &str = "depth";
-    /// Hierarchical-Z pyramid.
-    pub const HIZ_PYRAMID: &str = "hiz_pyramid";
-
-    // ===== GBuffer Resources =====
-
-    /// View-space normals texture (Rgba16Float).
-    pub const NORMALS: &str = "normals";
-    /// Material roughness texture (R8Unorm).
-    pub const ROUGHNESS: &str = "roughness";
-
-    // ===== Color Targets =====
-
-    /// HDR color target.
-    pub const HDR_COLOR: &str = "hdr_color";
-    /// LDR output (post-tonemap).
-    pub const LDR_OUTPUT: &str = "ldr_output";
-
     // ===== Post-Processing =====
 
     /// Bloom texture.
@@ -472,8 +431,6 @@ pub mod resources {
 
     /// TAA history buffer.
     pub const TAA_HISTORY: &str = "taa_history";
-    /// Motion vectors.
-    pub const MOTION_VECTORS: &str = "motion_vectors";
     /// Factor for the light, chosen from the brightness of the picture.
     pub const EXPOSURE: &str = "exposure";
 }
@@ -502,7 +459,7 @@ pub mod resources {
 ///         resources: &PassResources,
 ///     ) -> Result<(), NodeError> {
 ///         // Get resources
-///         let hdr_view = resources.hdr_view.as_ref()
+///         let hdr_view = resources.targets.hdr.as_deref()
 ///             .ok_or(NodeError::MissingResource("hdr_view".into()))?;
 ///
 ///         // Create render pass
@@ -613,7 +570,7 @@ mod tests {
         }
 
         fn inputs(&self) -> Vec<&'static str> {
-            vec![resources::DEPTH]
+            vec![resources::CAMERA]
         }
     }
 
@@ -655,7 +612,7 @@ mod tests {
 
         assert_eq!(node.name(), "test");
         assert!(node.is_enabled());
-        assert_eq!(node.inputs(), vec![resources::DEPTH]);
+        assert_eq!(node.inputs(), vec![resources::CAMERA]);
     }
 
     #[test]

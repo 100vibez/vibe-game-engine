@@ -104,7 +104,8 @@ impl Node for BloomPass {
 
         // Get the HDR color view
         let hdr_view = resources
-            .hdr_view
+            .targets
+            .hdr
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
@@ -129,10 +130,6 @@ impl Node for BloomPass {
         self.enabled = settings.config.features.bloom;
     }
 
-    fn inputs(&self) -> Vec<&'static str> {
-        vec![resources::HDR_COLOR]
-    }
-
     fn is_enabled(&self) -> bool {
         self.enabled
     }
@@ -145,16 +142,5 @@ impl std::fmt::Debug for BloomPass {
             .field("width", &self.width)
             .field("height", &self.height)
             .finish_non_exhaustive()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_bloom_pass_inputs_outputs() {
-        assert_eq!(resources::HDR_COLOR, "hdr_color");
-        assert_eq!(resources::BLOOM_TEXTURE, "bloom_texture");
     }
 }
