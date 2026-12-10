@@ -101,6 +101,7 @@ pub mod pack;
 pub mod packer;
 mod path;
 pub mod project;
+mod reader;
 pub mod registry;
 mod root;
 mod storage;
@@ -132,6 +133,7 @@ pub use project::{
     ProjectPathsConfig, ResolvedPaths, StartupConfig, TargetConfig, TargetConfigs,
     CURRENT_SCHEMA_VERSION, PROJECT_FILE_NAME,
 };
+pub use reader::AssetReader;
 pub use registry::{
     AssetRegistry, AssetRegistryEntry, RegistryError, REGISTRY_MAGIC, REGISTRY_VERSION,
 };

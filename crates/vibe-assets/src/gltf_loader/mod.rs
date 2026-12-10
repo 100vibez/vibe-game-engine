@@ -3,10 +3,13 @@
 //! Provides structures and loaders for parsing GLTF and GLB files,
 //! extracting mesh data, materials, and embedded textures.
 
+mod buffers;
 mod materials;
 
 use std::path::Path;
 use thiserror::Error;
+
+use crate::AssetReader;
 
 pub use materials::{GltfAlphaMode, GltfMaterial, GltfTexture};
 
@@ -117,13 +120,24 @@ impl GltfLoader {
     ///
     /// A `GltfScene` containing all loaded meshes, materials, and textures.
     pub fn load_from_file(path: impl AsRef<Path>) -> Result<GltfScene, GltfError> {
+        Self::load_with(&AssetReader::default(), path)
+    }
+
+    /// Loads a GLTF or GLB file, and reads it through `reader` (REQ-ASSET-004).
+    ///
+    /// Buffers in separate files are read through `reader`, too. Images in separate files
+    /// are read later, by [`GltfTexture::encoded_with`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file or one of its buffers cannot be read, or if it is not
+    /// a valid GLTF file.
+    pub fn load_with(reader: &AssetReader, path: impl AsRef<Path>) -> Result<GltfScene, GltfError> {
         let path = path.as_ref();
-        let bytes = std::fs::read(path)?;
+        let bytes = reader.read(path)?;
         let gltf =
             gltf::Gltf::from_slice(&bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
-        // Buffers can be separate files next to the GLTF file.
-        let buffers = gltf::import_buffers(&gltf.document, path.parent(), gltf.blob)
-            .map_err(|e| GltfError::ParseError(e.to_string()))?;
+        let buffers = buffers::read(&gltf.document, gltf.blob, path.parent(), reader)?;
         Self::parse_gltf_document(gltf.document, buffers, path.parent())
     }
 

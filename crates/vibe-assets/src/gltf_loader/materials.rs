@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::GltfError;
 use crate::texture::{Texture, TextureError, TextureLoader};
+use crate::AssetReader;
 
 /// A texture embedded in or referenced by a GLTF file.
 #[derive(Debug, Clone, Default)]
@@ -28,14 +29,24 @@ pub struct GltfTexture {
 
 impl GltfTexture {
     /// Returns the encoded image, such as the contents of a PNG file. An image in a file
-    /// of its own is read.
+    /// of its own is read from the disk.
     ///
     /// # Errors
     ///
     /// Returns an error if the file cannot be read.
     pub fn encoded(&self) -> Result<Cow<'_, [u8]>, TextureError> {
+        self.encoded_with(&AssetReader::default())
+    }
+
+    /// Returns the encoded image, as [`Self::encoded`] does. An image in a file of its own
+    /// is read through `reader` (REQ-ASSET-004).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read.
+    pub fn encoded_with(&self, reader: &AssetReader) -> Result<Cow<'_, [u8]>, TextureError> {
         Ok(match &self.path {
-            Some(path) => Cow::Owned(std::fs::read(path)?),
+            Some(path) => Cow::Owned(reader.read(path)?),
             None => Cow::Borrowed(&self.data),
         })
     }
@@ -233,7 +244,7 @@ pub(super) fn parse_texture(
 }
 
 /// Splits `[<mime-type>][;base64],<data>` into the type and the decoded data.
-fn parse_data_uri(uri: &str) -> Option<(Option<String>, Vec<u8>)> {
+pub(super) fn parse_data_uri(uri: &str) -> Option<(Option<String>, Vec<u8>)> {
     let (header, data) = uri.split_once(',')?;
     let data = if header.contains("base64") {
         base64_decode(data).ok()?
