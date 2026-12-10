@@ -213,6 +213,7 @@ impl PhysicsWorld {
 
     /// Casts a ray and returns the first hit.
     #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[must_use]
     pub fn ray_cast(
         &self,
         origin: Vec2,
@@ -222,21 +223,31 @@ impl PhysicsWorld {
     ) -> Option<RayHit> {
         let ray = Ray::new(vec2_to_point(origin), vec2_to_na(direction));
 
-        // Create a temporary query pipeline
-        let query_pipeline = QueryPipeline::new(&self.bodies, &self.colliders);
+        // The same search as the 3D version: every collider, the nearest hit.
+        let mut closest_hit: Option<(ColliderHandle, f32)> = None;
 
-        query_pipeline
-            .cast_ray(&ray, max_distance, solid, QueryFilter::default())
-            .and_then(|(handle, toi)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                let point = origin + direction * toi;
-                Some(RayHit {
-                    entity: *entity,
-                    distance: toi,
-                    point,
-                    normal: Vec2::ZERO,
-                })
+        for (handle, collider) in self.colliders.iter() {
+            if let Some(toi) =
+                collider
+                    .shape()
+                    .cast_ray(collider.position(), &ray, max_distance, solid)
+            {
+                if closest_hit.is_none_or(|(_, closest)| toi < closest) {
+                    closest_hit = Some((handle, toi));
+                }
+            }
+        }
+
+        closest_hit.and_then(|(handle, toi)| {
+            let entity = self.collider_to_entity.get(&handle)?;
+            let point = origin + direction * toi;
+            Some(RayHit {
+                entity: *entity,
+                distance: toi,
+                point,
+                normal: Vec2::ZERO,
             })
+        })
     }
 
     /// Casts a ray and returns the first hit.
