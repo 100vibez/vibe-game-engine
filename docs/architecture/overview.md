@@ -77,13 +77,12 @@ Each time the window asks to be redrawn, the engine does this:
 
 The systems of `Input` start the frame. The first writes `Time` from the resource `Clock`. The systems of `vibe-input` clear the per-frame input state, such as `just_pressed`, and write `Keyboard`, `Mouse` and `Touches` from the reports. A new size becomes the resource `PendingResize`.
 
-With `Game`, the system of `Draw` creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. See [Rendering Overview](../rendering/overview.md).
+With `Game`, the system of `Draw` creates the renderer on the first frame, applies a pending resize, reads cameras, lights and meshes from the world, and draws them. The surface waits for the display's vertical blank unless `WindowConfig::vsync` is false; then it presents without waiting if it offers a way to ([REQ-RND-034](../requirements/rendering/REQ-RND-034.md)). See [Rendering Overview](../rendering/overview.md).
 
 What is missing:
 
 - The drawn pose of a body is that of the last fixed step; it is not interpolated ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
-- `WindowConfig::vsync` is not read. The renderer always asks for vertical sync.
 
 ## Threads
 

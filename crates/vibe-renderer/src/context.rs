@@ -9,6 +9,9 @@ use winit::window::Window;
 use crate::error::{RenderError, SurfaceError};
 use crate::work::WorkCounter;
 
+mod present_mode;
+use present_mode::choose_present_mode;
+
 /// Manages the GPU resources and rendering surface.
 ///
 /// This struct holds the wgpu instance, adapter, device, queue, surface, and surface configuration.
@@ -102,13 +105,14 @@ impl RenderContext {
         // Get the window size
         let size = window.inner_size();
 
-        // Configure the surface
+        // Configure the surface. Frames wait for the vertical blank until `set_vsync` says
+        // otherwise.
         let surface_config = SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             format: surface_format,
             width: size.width,
             height: size.height,
-            present_mode: wgpu::PresentMode::AutoVsync,
+            present_mode: choose_present_mode(true, &surface_caps.present_modes).mode,
             alpha_mode: surface_caps.alpha_modes[0],
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
@@ -171,7 +175,30 @@ impl RenderContext {
         })
     }
 
+    /// Turns waiting for the display's vertical blank on or off, and configures the surface
+    /// again with the present mode that follows (REQ-RND-034).
+    ///
+    /// With `vsync` true the surface uses `Fifo`. With `vsync` false it uses `Immediate` or
+    /// `Mailbox` if the surface offers one of them; otherwise it keeps `Fifo` and writes a
+    /// warning that names the modes it offers. The mode is kept when the surface is
+    /// configured again, as on a resize. Without a surface this does nothing.
+    pub fn set_vsync(&mut self, vsync: bool) {
+        let Some(surface) = &self.surface else {
+            return;
+        };
+        let offered = surface.get_capabilities(&self.adapter).present_modes;
+        let choice = choose_present_mode(vsync, &offered);
+        if let Some(warning) = &choice.warning {
+            log::warn!("{warning}");
+        }
+        log::info!("Surface present mode: {:?}", choice.mode);
+        self.surface_config.present_mode = choice.mode;
+        surface.configure(&self.device, &self.surface_config);
+    }
+
     /// Handles window resize by reconfiguring the surface.
+    ///
+    /// Only the size changes: the present mode chosen by [`Self::set_vsync`] is kept.
     ///
     /// # Arguments
     ///

@@ -42,8 +42,12 @@ pub fn setup_renderer(app: &mut crate::core::App) {
                     .get_resource::<TextureSettings>()
                     .cloned()
                     .unwrap_or_default();
+                let vsync = world
+                    .get_resource::<vibe_core::WindowConfig>()
+                    .is_none_or(|window| window.vsync);
                 match RenderState::new(window_handle.window(), config.0, &textures) {
-                    Ok(state) => {
+                    Ok(mut state) => {
+                        state.context.set_vsync(vsync);
                         world.insert_resource(state);
                         render_initialized = true;
                         log::info!("RenderGraph-based renderer initialized");

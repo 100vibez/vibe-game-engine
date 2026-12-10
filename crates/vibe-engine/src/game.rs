@@ -202,16 +202,22 @@ impl Game {
     /// [`Game::run`] runs this app. A test, or a program with a loop of its own, calls
     /// `App::update` on it: the first update loads the initial scene and runs the startup
     /// systems, and nothing is drawn.
+    ///
+    /// A [`WindowConfig`] that the game gave with [`Game::resource`] is kept as it is, for
+    /// example to turn vertical sync off; [`Game::title`] and [`Game::window_size`] then do
+    /// not apply. Without one, the window has the title and size of the builder.
     #[must_use]
     pub fn into_app(mut self) -> App {
-        // Configure window
-        self.app.insert_resource(WindowConfig {
-            title: self.title,
-            width: self.width,
-            height: self.height,
-            resizable: true,
-            vsync: true,
-        });
+        // Configure the window, unless the game did
+        if self.app.world().get_resource::<WindowConfig>().is_none() {
+            self.app.insert_resource(WindowConfig {
+                title: self.title,
+                width: self.width,
+                height: self.height,
+                resizable: true,
+                vsync: true,
+            });
+        }
 
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);
