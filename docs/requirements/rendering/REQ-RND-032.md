@@ -17,7 +17,7 @@ When a scene is spawned, the settings `AmbientLight` and `FogSettings` SHALL be 
 
 `spawn_scene_document` reads the two settings with `scene_setting`, which calls `ComponentData::to_value(...).ok()`. A value that does not read is dropped without a message. Neither `AmbientLight` (`crates/vibe-renderer/src/light.rs`) nor `FogSettings` (`crates/vibe-renderer/src/fog.rs`) has `#[serde(default)]`, so one missing field drops the whole entry: `"FogSettings": {"enabled": true, "density": 0.05}` gives no fog, and nothing says why.
 
-`docs/architecture/scene-format.md` states it: "All fields are required. If one is missing, the entry is ignored without a message." The light components (`DirectionalLight`, `PointLight`, `SpotLight`) and `Camera` take defaults for missing fields, and the spawner reports unknown fields and unreadable data of components (REQ-SCENE-014). The settings are skipped by the spawner (`ComponentRegistry::is_setting`) and are therefore checked by neither rule.
+`docs/scenes/scene-format.md` states it: "All fields are required. If one is missing, the entry is ignored without a message." The light components (`DirectionalLight`, `PointLight`, `SpotLight`) and `Camera` take defaults for missing fields, and the spawner reports unknown fields and unreadable data of components (REQ-SCENE-014). The settings are skipped by the spawner (`ComponentRegistry::is_setting`) and are therefore checked by neither rule.
 
 ## Acceptance criteria
 
@@ -36,4 +36,4 @@ Unit tests named `req_rnd_032_*` in `crates/vibe-engine/src/scene_settings.rs`, 
 
 Which entity's setting is used when several entities have one is not changed: the first spawned entity that has a readable one. A setting on an entity that is not spawned is not read (REQ-SCENE-004).
 
-When this is implemented, the paragraph of `docs/architecture/scene-format.md` quoted above changes with it.
+When this is implemented, the paragraph of `docs/scenes/scene-format.md` quoted above changes with it.

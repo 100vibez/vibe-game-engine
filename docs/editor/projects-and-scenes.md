@@ -1,6 +1,49 @@
-# Scene Management
+# Projects and Scenes
 
-A scene is one JSON file. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../architecture/scene-format.md).
+A project is a folder with a `vibe.project.toml` file. The Assets pane shows its content folder, `Content/` in a project made by the editor. The editor works with one project at a time, or with none.
+
+## The project browser
+
+The editor shows the project browser when it starts, unless the setting `project.auto_load_last_project` of the [preferences file](getting-started.md#settings) opens the last project instead, and on **File > Open Project...**.
+
+| Control | Result |
+|---|---|
+| A project in the list | Click it and press **Open**, or double-click it |
+| **Open Other...** | Choose a folder that contains a `vibe.project.toml` file |
+| **New Project...** | Shows the New Project dialog |
+| **Cancel** or Escape | Closes the browser. The editor runs without a project |
+
+The list holds the projects that were opened before, each with its folder and when it was last opened. Projects whose folder no longer exists are removed from it at startup.
+
+When a project cannot be opened, the browser stays open and says why.
+
+## Creating a project
+
+In the **New Project** dialog, type a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
+
+The editor creates a folder named after the project inside the location:
+
+```text
+<location>/<name>/
+├── vibe.project.toml
+├── Content/
+│   └── Scenes/
+└── Config/
+```
+
+It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
+
+The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
+
+## Working without a project
+
+If you cancel the project browser, scenes can still be created, opened and saved anywhere on disk. The Assets pane says "No project is open".
+
+To open a project later, use **File > Open Project...**. Opening or creating a project closes the open scenes; the editor [asks first](#unsaved-changes) about scenes with unsaved changes.
+
+## Scenes
+
+A scene is one JSON file. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../scenes/scene-format.md).
 
 Several scenes can be open at once. Each has a tab under the menu bar, and its own selection, undo history and unsaved-changes flag.
 

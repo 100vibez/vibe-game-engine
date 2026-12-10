@@ -110,4 +110,4 @@ fn main() {
 
 The engine has no ready-made behaviours such as a character controller or a trigger zone. The only one is `FlyCameraPlugin`, which moves the camera with the keyboard.
 
-Entities can also be created while the game runs. An entity with a `Transform`, a `Mesh` and a `Material` is drawn; no marker component is needed. See [Entity Component System](ecs.md).
+Entities can also be created while the game runs. An entity with a `Transform`, a `Mesh` and a `Material` is drawn; no marker component is needed. See [Entity Component System](../architecture/ecs.md).

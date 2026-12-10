@@ -23,13 +23,13 @@ This page describes what the code does today.
 
 `vibe-audio` cannot play sound yet.
 
-The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](scene-format.md#scenes-from-the-editor).
+The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](../scenes/scene-format.md#scenes-from-the-editor).
 
 `vibe-engine` exposes the other crates as modules: `vibe_engine::core`, `input`, `renderer`, `physics`, `assets`, `audio` and `scene`. `vibe_engine::prelude` holds the types most games need.
 
 ## Two ways to start
 
-`Game` is the short way. It opens a window, adds the default plugins, loads a scene and draws it. See [Scene-Driven Games](scene-driven-games.md).
+`Game` is the short way. It opens a window, adds the default plugins, loads a scene and draws it. See [Scene-Driven Games](../scenes/scene-driven-games.md).
 
 `App` is the layer below. It owns the world and the systems and runs the frame loop, but it draws nothing by itself:
 

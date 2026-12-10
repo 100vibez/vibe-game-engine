@@ -15,7 +15,7 @@ The renderer SHALL draw the frame from a camera whose `is_active` is true, and S
 
 ## Rationale
 
-`Camera` has the field `is_active` (default `true`), and a scene can set it, but `collect_camera_data` takes the first entity with a `Camera` that its query returns, whatever the value. A scene with a camera for a cut scene that is switched off, next to the camera of the player, may therefore be drawn from the wrong one, and switching cameras by setting `is_active` has no effect. `docs/architecture/scene-format.md` says so: "`is_active` (default `true`) is read but has no effect: the renderer uses the first camera it finds."
+`Camera` has the field `is_active` (default `true`), and a scene can set it, but `collect_camera_data` takes the first entity with a `Camera` that its query returns, whatever the value. A scene with a camera for a cut scene that is switched off, next to the camera of the player, may therefore be drawn from the wrong one, and switching cameras by setting `is_active` has no effect. `docs/scenes/scene-format.md` says so: "`is_active` (default `true`) is read but has no effect: the renderer uses the first camera it finds."
 
 The only code that reads `is_active` is `camera_update_system`, which `RenderPlugin` adds. It skips inactive cameras, computes a view-projection matrix and discards it. It has no effect on the frame. `FlyCameraPlugin` orders its system before it, and `fly_camera_system` moves the first entity with a `Camera`, again whatever its `is_active` (see the Notes of REQ-INPUT-007). So three places choose a camera, and only one of them affects what is drawn.
 
@@ -43,4 +43,4 @@ Drawing several cameras into one frame, or into several targets, is not part of 
 
 `HeadlessRenderer::move_camera` moves every camera, so it is not affected.
 
-The camera is chosen by `active_camera` in `crates/vibe-engine/src/render/extraction/active_camera.rs`, which both `collect_camera_data` and `fly_camera_system` call: of the active cameras with a `Transform`, the first in the order of entities. `camera_update_system` was removed rather than made the source of the choice: it ran in the frame's systems, while the renderer reads the world after them and the headless renderer runs no systems at all, so a shared function is the one place both can use. The sentence of `docs/architecture/scene-format.md` quoted above was changed with it.
+The camera is chosen by `active_camera` in `crates/vibe-engine/src/render/extraction/active_camera.rs`, which both `collect_camera_data` and `fly_camera_system` call: of the active cameras with a `Transform`, the first in the order of entities. `camera_update_system` was removed rather than made the source of the choice: it ran in the frame's systems, while the renderer reads the world after them and the headless renderer runs no systems at all, so a shared function is the one place both can use. The sentence of `docs/scenes/scene-format.md` quoted above was changed with it.

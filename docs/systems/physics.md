@@ -60,7 +60,7 @@ The plugin runs these systems in this order, in every fixed step:
 
 **Place in the world.** A body or a collider is created where its entity is in the world: the `Transform` of the entity and those of its parents are multiplied. An entity without a `Transform` is where its parent is, or at the origin. The pose of a body is written back only to an entity that has a `Transform`.
 
-**From a scene file.** A scene gives an entity `RigidBody` and `Collider` entries, which a game reads as `RigidBodyType` and `Collider` ([Scene Format](../architecture/scene-format.md#physics), [REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
+**From a scene file.** A scene gives an entity `RigidBody` and `Collider` entries, which a game reads as `RigidBodyType` and `Collider` ([Scene Format](../scenes/scene-format.md#physics), [REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)).
 
 **Any order.** `RigidBodyType` and `Collider` can be added and removed in any order, in the same frame or in different ones. After the systems ran, an entity with both has a collider attached to its body, an entity with only a `Collider` has a collider without a body, and an entity with neither has nothing in Rapier ([REQ-PHYS-011](../requirements/physics/REQ-PHYS-011.md)).
 

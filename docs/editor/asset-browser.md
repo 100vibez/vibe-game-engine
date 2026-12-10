@@ -62,7 +62,7 @@ The editor does not load the model: in the viewport the entity is a grey cube. T
 "Mesh": { "source": { "Asset": "Content/Models/robot.glb" } }
 ```
 
-It gets no `Material`, so a game draws the model with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](scene-management.md#scenes-in-a-game).
+It gets no `Material`, so a game draws the model with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
 
 ## Thumbnails
 

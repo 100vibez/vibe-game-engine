@@ -10,12 +10,12 @@ The behaviour of the editor is stated by the [editor requirements](../requiremen
 
 | Area | What you can do | Page |
 |---|---|---|
-| Starting | Run the editor, create or open a project | [Getting Started](getting-started.md) |
+| Starting | Run the editor, a first scene, the preferences file | [Getting Started](getting-started.md) |
 | Window | Menus, scene tabs, five panes that can be docked, a status bar | [User Interface](user-interface.md) |
 | Shortcuts | File, edit, tool and camera shortcuts | [Keyboard Shortcuts](keyboard-shortcuts.md) |
-| Scenes | Several scenes open in tabs; new, open, save, save as, close | [Scene Management](scene-management.md) |
+| Projects and scenes | Create or open a project; several scenes open in tabs; new, open, save, save as, close, autosave | [Projects and Scenes](projects-and-scenes.md) |
 | Entities | Create, select, rename, reparent, copy, paste, delete; change values; undo and redo | [Entity Operations](entity-operations.md) |
-| Transforms | Move, rotate and scale the selected entities along the X, Y or Z axis of the world or of the entity | [Transform Tools](transform-tools.md) |
+| Transforms | Move, rotate and scale the selected entities along the X, Y or Z axis of the world or of the entity | [Entity Operations](entity-operations.md#transform-tools) |
 | Assets | Browse the project's content folder with pictures of images and models, search it, open scenes, drop models into the viewport | [Asset Browser](asset-browser.md) |
 
 ## Known limitations
@@ -30,7 +30,7 @@ Each page has its own list. The most important ones are here.
 
 ### What a scene made in the editor lacks
 
-- The shapes Cube, Plane and Sphere and a dropped model are saved in the form that a game reads, and a game draws them. See [Scenes in a game](scene-management.md#scenes-in-a-game).
+- The shapes Cube, Plane and Sphere and a dropped model are saved in the form that a game reads, and a game draws them. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
 - The Inspector adds the components that a game reads: camera, lights, sky, mesh and material. It cannot add physics bodies, and it cannot change a value that is not a flag, a number, a text or a list of numbers, such as the shape of a mesh.
 
 Such values have to be written in the JSON file by hand or by code. The editor keeps components that are already in a file.

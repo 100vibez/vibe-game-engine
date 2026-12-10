@@ -2,7 +2,7 @@
 
 An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, and components stored as JSON.
 
-All operations act on the active scene. One must be open: use File > New Scene first. In [play mode](scene-management.md#play-pause-and-stop) the scene cannot be changed.
+All operations act on the active scene. One must be open: use File > New Scene first. In [play mode](projects-and-scenes.md#play-pause-and-stop) the scene cannot be changed.
 
 ## Creating
 
@@ -40,9 +40,60 @@ Spaces around the name are dropped. An empty name is refused. Two entities may h
 
 ## Changing values
 
-Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, and the values of its components. The [transform tools](transform-tools.md) change the transform in the viewport.
+Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, and the values of its components. The [transform tools](#transform-tools) change the transform in the viewport.
 
 A disabled entity is not drawn in the viewport.
+
+## Transform tools
+
+The transform tools change the position, rotation and scale of the selected entities by dragging a gizmo in the viewport. The same values can be typed or dragged in the [Inspector](user-interface.md#inspector).
+
+### Choosing a tool
+
+| Tool | Key | Gizmo |
+|---|---|---|
+| Select | Q | None |
+| Move | W | Three arrows |
+| Rotate | E | Three rings |
+| Scale | R | Three lines that end in a small square |
+
+The buttons are in the toolbar of the viewport. The keys work only while the pointer is over the viewport. The Move tool is active when the editor starts, and the active tool's button is highlighted.
+
+### Using a gizmo
+
+1. Select an entity. The gizmo appears at its position.
+2. Move the pointer over a handle. The handle becomes brighter.
+3. Hold the left button and drag. Release to finish, or press Escape to give up the drag and put everything back.
+
+Red is the X axis, green is Y and blue is Z.
+
+| Tool | Handle | Effect |
+|---|---|---|
+| Move | An arrow | Moves the entity along that axis |
+| Rotate | A ring | Rotates the entity around that axis, through the entity's position |
+| Scale | A line or its square | Multiplies the scale value of that axis. One drag can change it by a factor between 0.1 and 10 |
+
+A click in the viewport that does not hit a handle selects the entity under the pointer, or clears the selection.
+
+No gizmo is shown with the Select tool, with nothing selected, or in [play mode](projects-and-scenes.md#play-pause-and-stop).
+
+Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
+
+### World and local axes
+
+The handles point along the world axes. The button **Local** in the toolbar, after the tools, makes them point along the axes of the entity instead, turned by its rotation. A second click goes back to the world axes. The choice is not kept when the editor is closed.
+
+With Local on, Move moves the entity along its own axis, Rotate turns it around its own axis, and the Scale handle points in the direction in which the entity grows.
+
+### Several entities
+
+With several entities selected, the gizmo is placed on the first one, and a drag changes all of them. With Local on, the handles follow that first entity:
+
+- Move moves each by the same distance.
+- Rotate turns each by the same angle, around its own position. The entities do not turn around a common point.
+- Scale multiplies the scale of each by the same factor.
+
+A selected entity whose parent, or a parent further up, is also selected does not change, and the gizmo is not placed on it. Its values are relative to its parent, so in a game it follows the parent.
 
 ## Components
 
@@ -110,8 +161,12 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 
 - **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text. A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
 - **No physics components.** A game reads `RigidBody` and `Collider` from a scene, but the Inspector does not offer them yet.
-- **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](transform-tools.md#several-entities).
-- **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. Moving a parent does not move its children on screen.
+- **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
+- **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. The gizmo is placed at those values too. Moving a parent does not move its children on screen, although they follow it in a game.
 - **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
+- **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
+- **World axes and scale.** With the world axes, the Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows. Use Local for that.
+- **No common pivot.** Several entities cannot be rotated or scaled around one point.
+- **No snapping** to a grid or to angle steps.
 - The order of entities under one parent cannot be changed.
 - There is no box selection in the viewport.
