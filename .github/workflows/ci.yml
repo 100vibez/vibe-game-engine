@@ -204,6 +204,47 @@ jobs:
             crates/**/tests/snapshots/**/*.diff.png
           if-no-files-found: ignore
 
+  # REQ-RND-015, criterion 8: draws the smallest generated scenes on Mesa's software
+  # driver and compares the work of the renderer (REQ-RND-013) with
+  # tools/benchmark/counts.json. Counts do not depend on the speed of the machine;
+  # no time is judged. A job of its own, so that it runs beside the tests.
+  counts:
+    name: Renderer counts
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev mesa-vulkan-drivers
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          # Reuses the cache saved by the test job, which builds the
+          # dependencies with the same features, and never saves its own.
+          shared-key: test
+          save-if: false
+
+      # Without a package selected, the features are those of the whole
+      # workspace, as in the test job, so the dependencies are not built again.
+      - name: Check the counts
+        run: cargo run --all-features --bin vibe-benchmark -- counts --check tools/benchmark/counts.json
+
+      # What the check counted, to compare or to copy over the expected file.
+      - name: Upload the counts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-counts
+          path: target/benchmark/counts.json
+          if-no-files-found: ignore
+
   doctest:
     name: Doctests
     needs: changes
