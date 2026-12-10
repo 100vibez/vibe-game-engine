@@ -357,14 +357,35 @@ CI:
 cargo deny check
 ```
 
+Every exception in `deny.toml` (an ignored advisory, an extra license, a skipped duplicate,
+an allowed git source) names something in `Cargo.lock`. When `cargo deny check` reports an
+exception as not encountered, the exception is removed. No dependency comes from git: a new
+one needs its own entry in `deny.toml`, under its own issue.
+
 ---
 
 ### 8.3 Dependency Hygiene
 
-Optional but recommended:
+- **Unused dependencies.** The nightly workflow runs `cargo +nightly udeps --all-targets`.
+  An unused dependency is removed.
+- **Versions behind.** The workflow `.github/workflows/dependencies.yml` runs every Monday,
+  and by hand from the Actions tab. `scripts/dependency_report.py` lists the direct
+  dependencies that have a newer version, and the packages that `cargo update` would move. The
+  report goes to the summary of the run and into one issue, "Dependencies: weekly report of
+  versions behind", which each run edits. The same script runs locally:
+  `python3 scripts/dependency_report.py`.
 
-- `cargo-udeps` (unused dependencies)
-- `cargo-outdated` (scheduled)
+The maintainer reads the report once a week and plans from it:
+
+- The compatible updates of `Cargo.lock` are taken together, in one pull request that runs
+  `cargo update`. A yanked version in the report is taken that week.
+- Each breaking upgrade of a direct dependency gets its own issue and pull request, with the
+  changes of code it needs. Crates that are released together (`rapier2d` and `rapier3d`) are
+  one upgrade.
+- An upgrade of `wgpu` is larger than the others: it changes the API that the renderer and the
+  editor use, and it can change what the renderer draws. It is planned as its own piece of work,
+  waits for an `egui-wgpu` release on the same `wgpu` version, and is checked on the GPU with
+  `scripts/same_pictures.sh`.
 
 ---
 
