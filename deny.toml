@@ -69,11 +69,8 @@ feature-depth = 1
 #db-urls = ["https://github.com/rustsec/advisory-db"]
 # A list of advisory IDs to ignore. Note that ignored advisories will still
 # output a note when they are encountered.
-ignore = [
-    # paste is unmaintained but is a transitive dependency from wgpu, rapier3d, etc.
-    # No action we can take until upstream updates their dependencies.
-    { id = "RUSTSEC-2024-0436", reason = "transitive dependency from wgpu/rapier/simba - waiting for upstream update" },
-]
+# An entry is removed as soon as `cargo deny check` reports it as not encountered.
+ignore = []
 # If this is true, then cargo deny will use the git executable to fetch advisory database.
 # If this is false, then it uses a built-in git library.
 # Setting this to true can be helpful if you have special authentication requirements that cargo-deny does not support.
@@ -97,7 +94,6 @@ allow = [
     "ISC",
     "CC0-1.0",
     "Zlib",
-    "MPL-2.0",
     "Unicode-3.0",
     "NCSA",
 ]
@@ -233,19 +229,18 @@ skip-tree = [
 # in the allow list is encountered
 unknown-registry = "warn"
 # Lint level for what to happen when a crate from a git repository that is not
-# in the allow list is encountered
-unknown-git = "allow"
+# in the allow list is encountered. No dependency comes from git: a new one is
+# allowed here by name, under its own issue.
+unknown-git = "deny"
 # List of URLs for allowed crate registries. Defaults to the crates.io index
 # if not specified. If it is specified but empty, no registries are allowed.
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # List of URLs for allowed Git repositories
-allow-git = [
-    "https://github.com/grovesNL/glyphon",
-]
+allow-git = []
 
 [sources.allow-org]
 # github.com organizations to allow git sources for
-github = ["grovesNL"]
+github = []
 # gitlab.com organizations to allow git sources for
 gitlab = []
 # bitbucket.org organizations to allow git sources for
