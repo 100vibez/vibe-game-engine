@@ -35,7 +35,6 @@ struct Delivered {
     cascades: Option<Arc<Buffer>>,
     lamp_maps: Option<Arc<TextureView>>,
     lamp_matrices: Option<Arc<Buffer>>,
-    occlusion: Option<Arc<TextureView>>,
     probes: Option<ProbeResources>,
 }
 
@@ -53,13 +52,15 @@ fn chosen<'a, T>(
         .ok_or_else(|| NodeError::MissingResource(name.into()))
 }
 
-/// Groups 3 and 6 for `shader`, from what the frame has made.
+/// Groups 3 and 6 for `shader`, from what the frame has made. `occlusion` is the texture of
+/// ambient occlusion, which the pass finds by its handle.
 pub(crate) fn surface_groups(
     device: &Device,
     shader: SurfaceShader,
     layouts: &SurfaceLayouts<'_>,
     samplers: &SurfaceSamplers<'_>,
     resources: &PassResources,
+    occlusion: Option<&TextureView>,
 ) -> Result<[BindGroup; 2], NodeError> {
     let outputs = resources.outputs.borrow();
     let made = Delivered {
@@ -68,7 +69,6 @@ pub(crate) fn surface_groups(
         cascades: outputs.cascades.clone(),
         lamp_maps: outputs.lamp_shadow_maps.clone(),
         lamp_matrices: outputs.lamp_shadows.clone(),
-        occlusion: outputs.occlusion.clone(),
         probes: outputs.probes.clone(),
     };
     drop(outputs);
@@ -100,7 +100,7 @@ pub(crate) fn surface_groups(
     )?;
     let effects = FrameEffects {
         fog: &scene.fog,
-        occlusion: chosen(shader.occlusion, made.occlusion.as_deref(), "occlusion")?,
+        occlusion: chosen(shader.occlusion, occlusion, "occlusion")?,
         lamp_shadows: lamp_maps
             .zip(matrices)
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),

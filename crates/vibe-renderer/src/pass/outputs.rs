@@ -1,10 +1,12 @@
 //! What passes make for the passes after them in the same frame.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use wgpu::{Buffer, TextureView};
 
 use crate::gi::ProbeResources;
+use crate::graph::TextureHandle;
 
 /// What the passes of one frame make for the passes after them.
 ///
@@ -22,8 +24,6 @@ pub struct PassOutputs {
     pub lamp_shadows: Option<Arc<Buffer>>,
     /// The probes with the indirect light. Made by the pass of indirect light.
     pub probes: Option<ProbeResources>,
-    /// Ambient occlusion. Made by its pass.
-    pub occlusion: Option<Arc<TextureView>>,
     /// Base colour and metallic, for deferred lighting. Made by the G-buffer.
     pub base_color: Option<Arc<TextureView>>,
     /// Light that surfaces send out, for deferred lighting. Made by the G-buffer.
@@ -33,4 +33,6 @@ pub struct PassOutputs {
     /// The factor for the light, chosen from the brightness of the picture. Made by the
     /// automatic exposure.
     pub exposure: Option<Arc<Buffer>>,
+    /// The textures that passes made and gave by their handles, with `PassResources::give`.
+    pub(crate) given: HashMap<TextureHandle, Arc<TextureView>>,
 }

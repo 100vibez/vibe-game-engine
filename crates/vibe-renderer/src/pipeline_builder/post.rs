@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use super::frame::{FrameBuilder, KeptPass, Slot, Version};
+use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::bloom::BloomSettings;
 use crate::feature::{Reads, RenderFeature};
@@ -34,26 +34,26 @@ impl RenderFeature for SmoothingAndScale {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         if self.settings {
-            let node = self.passes.0.slot(frame.plan, &());
+            let node = self.passes.0.node(frame.plan(), &());
             taa(frame, targets, node);
         } else {
             // Its history would be old when temporal anti-aliasing is chosen again.
             self.passes.0 = KeptPass::default();
         }
         if targets.scales() {
-            let node = self.passes.1.slot(frame.plan, &());
+            let node = self.passes.1.node(frame.plan(), &());
             scale(frame, targets, node);
         }
     }
 }
 
-fn taa(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<TemporalPass>) {
+fn taa(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<TemporalPass>) {
     let motion = targets.motion_vectors;
     let Some(motion) = frame.need("taa", "motion vectors", motion) else {
         return;
     };
     let hdr = targets.hdr;
-    let (width, height) = (frame.plan.width, frame.plan.height);
+    let (width, height) = (frame.plan().width, frame.plan().height);
     let pass = RenderPassBuilder::new("taa")
         .read_many([hdr, targets.depth, motion])
         .write(hdr);
@@ -63,7 +63,7 @@ fn taa(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<TemporalPass
 }
 
 /// From the render size to the size of the display, after temporal anti-aliasing.
-fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<ScalePass>) {
+fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScalePass>) {
     let pass = RenderPassBuilder::new("scale")
         .read(targets.hdr)
         .add_color_attachment(targets.display_hdr, None)
@@ -75,7 +75,7 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<ScalePass>
 /// frame is put together again, for another size or other settings.
 pub(super) struct AdaptingExposure {
     settings: AutoExposure,
-    node: Slot<ExposurePass>,
+    node: KeptNode<ExposurePass>,
 }
 
 impl AdaptingExposure {
@@ -110,7 +110,7 @@ impl RenderFeature for AdaptingExposure {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let exposure = frame.graph.declare_pass_buffer("exposure");
+        let exposure = frame.declare_buffer("exposure");
         let settings = self.settings;
         let node = Arc::clone(&self.node);
         let pass = RenderPassBuilder::new("exposure")
@@ -137,14 +137,14 @@ impl RenderFeature for Glow {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let bloom = frame.graph.declare_pass_texture("bloom");
+        let bloom = frame.declare_texture("bloom");
         let settings = self.settings;
-        let (width, height) = (frame.plan.display_width, frame.plan.display_height);
+        let (width, height) = (frame.plan().display_width, frame.plan().display_height);
         let pass = RenderPassBuilder::new("bloom")
             .read(targets.display_hdr)
             .write(bloom);
         let pass = read_exposure(pass, targets);
-        let node = self.passes.slot(frame.plan, &settings);
+        let node = self.passes.node(frame.plan(), &settings);
         frame.add_display(pass, targets, node, move |ctx| {
             BloomPass::new(ctx.device, width, height, &settings)
         });
@@ -206,7 +206,7 @@ impl RenderFeature for ToneCurve {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let target = targets.ldr_output.unwrap_or(targets.output);
-        let plan = frame.plan;
+        let plan = frame.plan();
         let read = [Some(targets.display_hdr), targets.bloom];
         let pass = RenderPassBuilder::new("tonemap")
             .add_color_attachment(target, None)
@@ -214,7 +214,7 @@ impl RenderFeature for ToneCurve {
             .write(target);
         let pass = read_exposure(pass, targets);
         let settings = self.settings;
-        let node = self.passes.slot(plan, &());
+        let node = self.passes.node(plan, &());
         if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
             settings.apply(kept);
         }
@@ -257,10 +257,10 @@ impl RenderFeature for FastSmoothing {
         let Some(ldr) = frame.need("aa", "the tone mapped picture", ldr) else {
             return;
         };
-        let plan = frame.plan;
+        let plan = frame.plan();
         let settings = self.settings;
         let pass = RenderPassBuilder::new("aa").read(ldr).write(targets.output);
-        let node = self.passes.slot(plan, &settings);
+        let node = self.passes.node(plan, &settings);
         frame.add_kept(pass, targets, node, move |ctx| {
             AAPass::new(
                 ctx.device,

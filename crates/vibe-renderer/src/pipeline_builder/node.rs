@@ -2,72 +2,140 @@
 //! textures of the frame, and run it.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use super::frame::Slot;
-use super::FrameTargets;
-use crate::graph::{RenderPassCallback, RenderPassExecutionContext, TextureHandle};
-use crate::pass::{Node, NodeContext, PassResources, TargetViews};
+use wgpu::{CommandEncoder, Device, Queue};
 
-pub(super) fn node_callback<N, F>(
-    pass_name: Cow<'static, str>,
-    frame_resources: Arc<Mutex<PassResources>>,
-    handles: FrameTargets,
-    node: Slot<N>,
-    init: F,
-) -> RenderPassCallback
+use super::frame::KeptNode;
+use super::FrameTargets;
+use crate::graph::{
+    ComputePassCallback, ComputePassExecutionContext, RenderPassCallback,
+    RenderPassExecutionContext, TextureHandle, TextureResource,
+};
+use crate::pass::{NodeContext, NodeError, PassResources, TargetViews};
+
+/// The textures that a pass declares, as read or written, with their names.
+pub(crate) type Declared = HashMap<TextureHandle, String>;
+
+/// What a pass runs with, in every frame.
+pub(super) struct PassParts<N, R> {
+    pub name: Cow<'static, str>,
+    pub shared: Arc<Mutex<PassResources>>,
+    /// The handles of the frame that the pass was added to.
+    pub handles: FrameTargets,
+    pub declared: Arc<Declared>,
+    pub node: KeptNode<N>,
+    pub run: R,
+}
+
+/// The device, the encoder and the textures of the graph while a pass runs.
+struct Running<'a> {
+    device: &'a Device,
+    queue: &'a Queue,
+    encoder: &'a mut CommandEncoder,
+    textures: &'a HashMap<TextureHandle, TextureResource>,
+}
+
+impl<N, R> PassParts<N, R>
 where
-    N: Node + 'static,
-    F: for<'a> Fn(&RenderPassExecutionContext<'a>) -> N + Send + Sync + 'static,
+    R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>,
 {
-    Box::new(move |ctx| {
-        let pass_name: &str = &pass_name;
-        let mut resources = frame_resources
+    /// Makes the node, if this is the first time the pass runs.
+    fn make(&self, init: impl FnOnce() -> N) {
+        let mut node = self.node.lock().expect("graph pass lock poisoned");
+        if node.is_none() {
+            *node = Some(init());
+        }
+    }
+
+    fn execute(&self, running: Running<'_>) {
+        let name: &str = &self.name;
+        let mut resources = self
+            .shared
             .lock()
             .expect("graph frame resources lock poisoned");
-        update_pass_resources(&mut resources, ctx, &handles, pass_name);
-
-        let mut node_guard = node.lock().expect("graph pass lock poisoned");
-        let node_ref = node_guard.get_or_insert_with(|| init(ctx));
-
+        update_pass_resources(&mut resources, &running, self, name);
+        let node = self.node.lock().expect("graph pass lock poisoned");
+        let Some(node) = node.as_ref() else {
+            return;
+        };
         let mut node_ctx = NodeContext {
-            device: ctx.device,
-            queue: ctx.queue,
-            encoder: ctx.encoder,
+            device: running.device,
+            queue: running.queue,
+            encoder: running.encoder,
             frame_index: resources.frame_index,
             delta_time: resources.delta_time,
             surface_format: resources.surface_format,
         };
-
-        if let Err(err) = node_ref.run(&mut node_ctx, &resources) {
-            log::warn!("Render graph pass '{}' failed: {}", pass_name, err);
+        if let Err(err) = (self.run)(node, &mut node_ctx, &resources) {
+            log::warn!("Render graph pass '{}' failed: {}", name, err);
         }
+    }
+}
+
+pub(super) fn render_callback<N, F, R>(parts: PassParts<N, R>, init: F) -> RenderPassCallback
+where
+    N: Send + 'static,
+    F: for<'a> Fn(&RenderPassExecutionContext<'a>) -> N + Send + Sync + 'static,
+    R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
+        + Send
+        + Sync
+        + 'static,
+{
+    Box::new(move |ctx| {
+        parts.make(|| init(ctx));
+        parts.execute(Running {
+            device: ctx.device,
+            queue: ctx.queue,
+            encoder: ctx.encoder,
+            textures: ctx.textures,
+        });
     })
 }
 
-fn view_of(
-    ctx: &RenderPassExecutionContext<'_>,
-    handle: TextureHandle,
-) -> Option<Arc<wgpu::TextureView>> {
-    ctx.get_texture_resource(handle)
-        .map(|resource| Arc::clone(&resource.view))
+pub(super) fn compute_callback<N, F, R>(parts: PassParts<N, R>, init: F) -> ComputePassCallback
+where
+    N: Send + 'static,
+    F: for<'a> Fn(&ComputePassExecutionContext<'a>) -> N + Send + Sync + 'static,
+    R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
+        + Send
+        + Sync
+        + 'static,
+{
+    Box::new(move |ctx| {
+        parts.make(|| init(ctx));
+        parts.execute(Running {
+            device: ctx.device,
+            queue: ctx.queue,
+            encoder: ctx.encoder,
+            textures: ctx.textures,
+        });
+    })
 }
 
 /// Gives the pass the views of the textures of this frame.
-fn update_pass_resources(
+fn update_pass_resources<N, R>(
     pass_resources: &mut PassResources,
-    ctx: &RenderPassExecutionContext<'_>,
-    handles: &FrameTargets,
+    running: &Running<'_>,
+    parts: &PassParts<N, R>,
     pass_name: &str,
 ) {
-    let view = |handle: Option<TextureHandle>| handle.and_then(|handle| view_of(ctx, handle));
+    let view_of = |handle: TextureHandle| {
+        running
+            .textures
+            .get(&handle)
+            .map(|resource| Arc::clone(&resource.view))
+    };
+    let view = |handle: Option<TextureHandle>| handle.and_then(view_of);
     let required = |handle: TextureHandle, what: &str| {
-        let view = view_of(ctx, handle);
+        let view = view_of(handle);
         if view.is_none() {
             log::warn!("Render graph pass '{pass_name}' missing {what} view");
         }
         view
     };
+    let handles = &parts.handles;
     let ldr_output = view(handles.ldr_output);
     let output = required(handles.output, "output");
     // The tone mapping draws into the picture that anti-aliasing reads, if there is one.
@@ -75,6 +143,11 @@ fn update_pass_resources(
         Some(ldr) if output.is_some() && pass_name == "tonemap" => Some(Arc::clone(ldr)),
         _ => output,
     };
+    let graph = parts
+        .declared
+        .keys()
+        .filter_map(|&handle| Some((handle, running.textures.get(&handle)?.clone())))
+        .collect();
     pass_resources.targets = TargetViews {
         surface,
         hdr: required(handles.hdr, "HDR"),
@@ -84,5 +157,7 @@ fn update_pass_resources(
         ldr_output,
         normals: view(handles.normals),
         roughness: view(handles.roughness),
+        declared: Arc::clone(&parts.declared),
+        graph,
     };
 }

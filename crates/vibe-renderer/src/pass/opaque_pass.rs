@@ -49,7 +49,7 @@ use crate::pbr::{PbrPipeline, SurfaceEntry, SurfaceShader};
 use crate::texture_utils::DefaultTextures;
 use crate::{shader, work::prelude::*};
 
-use super::node::{Node, NodeContext, NodeError, PassResources};
+use super::node::{NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 
 /// HDR texture format for the opaque pass output.
@@ -329,14 +329,15 @@ impl OpaquePass {
     pub fn surface_format(&self) -> TextureFormat {
         self.surface_format
     }
-}
 
-impl Node for OpaquePass {
-    fn name(&self) -> &str {
-        "opaque"
-    }
-
-    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+    /// Draws the light of solid surfaces. `occlusion` is the texture of ambient occlusion, when
+    /// the shader reads one.
+    pub fn draw(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        occlusion: Option<&TextureView>,
+    ) -> Result<(), NodeError> {
         let pipeline = self
             .pipeline
             .as_ref()
@@ -409,6 +410,7 @@ impl Node for OpaquePass {
                 probes: &self.default_textures.sampler,
             },
             resources,
+            occlusion,
         )?;
 
         // Create default material texture bind group
@@ -654,11 +656,5 @@ mod tests {
     #[test]
     fn test_hdr_format() {
         assert_eq!(HDR_FORMAT, TextureFormat::Rgba16Float);
-    }
-
-    #[test]
-    fn test_opaque_pass_name() {
-        // Verify the pass name matches what pass_priority expects
-        assert_eq!("opaque", "opaque");
     }
 }

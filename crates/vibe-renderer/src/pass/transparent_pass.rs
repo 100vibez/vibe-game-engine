@@ -393,6 +393,7 @@ impl Node for TransparentPass {
                 probes: &self.default_textures.sampler,
             },
             resources,
+            None,
         )?;
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
 
@@ -633,11 +634,5 @@ mod tests {
 
         let sorted = TransparentPass::sort_back_to_front(camera, &objects);
         assert_eq!(sorted, vec![0]);
-    }
-
-    #[test]
-    fn test_transparent_pass_name() {
-        // Verify the pass name matches what pass_priority expects
-        assert_eq!("transparent", "transparent");
     }
 }
