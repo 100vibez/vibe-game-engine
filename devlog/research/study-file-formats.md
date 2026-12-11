@@ -4,7 +4,7 @@
 |---|---|
 | Issue | #463 |
 | Date | 2026-12-11 |
-| State | Written. Nothing is decided; the options are listed for the maintainer |
+| State | Written. The maintainer answered on 2026-12-12; the decision is in [ADR-0017](../../docs/decisions/ADR-0017-file-formats.md) |
 
 ## Question
 
