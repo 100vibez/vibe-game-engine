@@ -14,6 +14,7 @@ mod entity;
 mod error;
 mod fields;
 mod registry;
+mod spawned;
 mod spawner;
 mod tags;
 mod validate;
@@ -24,6 +25,7 @@ pub use entity::{ComponentData, Components, EntityData};
 pub use error::SceneError;
 pub use fields::{read_setting, SpawnProblem, SpawnWarning};
 pub use registry::ComponentRegistry;
+pub use spawned::{InScene, SceneHandle};
 pub use spawner::{EntityIdMap, SceneSpawner};
 pub use tags::Tags;
 

@@ -13,16 +13,12 @@ use vibe_scene::{read_setting, EntityData, EntityIdMap, SceneDocument, SpawnWarn
 /// The first spawned entity whose setting reads gives the resource. The settings of every
 /// spawned entity are read, so a problem with any of them is in the returned warnings. An
 /// entity that is not spawned (REQ-SCENE-004) is not read.
-pub(crate) fn insert_scene_settings(
-    world: &mut World,
-    scene: &SceneDocument,
-    id_map: &EntityIdMap,
-) -> Vec<SpawnWarning> {
-    let spawned: Vec<&EntityData> = scene
-        .entities
-        .iter()
-        .filter(|entity| id_map.get_entity(entity.id).is_some())
-        .collect();
+pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) -> Vec<SpawnWarning> {
+    let is_spawned = |entity: &&EntityData| {
+        let ids = world.get_resource::<EntityIdMap>();
+        ids.is_some_and(|ids| ids.get_entity(entity.id).is_some())
+    };
+    let spawned: Vec<&EntityData> = scene.entities.iter().filter(is_spawned).collect();
     let mut warnings = Vec::new();
     if let Some(ambient) = first_setting::<AmbientLight>(&spawned, "AmbientLight", &mut warnings) {
         log::info!(

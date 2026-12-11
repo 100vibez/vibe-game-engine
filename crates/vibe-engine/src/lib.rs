@@ -116,7 +116,8 @@ pub mod prelude {
 
     // ===== SCENE (High-level) =====
     pub use crate::scene::{
-        ComponentRegistry, EntityBuilder, EntityData, SceneBuilderExt, SceneDocument, SceneSpawner,
+        ComponentRegistry, EntityBuilder, EntityData, EntityIdMap, InScene, SceneBuilderExt,
+        SceneDocument, SceneHandle, SceneSpawner,
     };
     // Scene builder types (for EntityBuilder API)
     pub use crate::scene::{

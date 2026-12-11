@@ -319,11 +319,12 @@ fn main() -> Result<(), SceneError> {
     scene.save("copy.scene.json")?;
 
     let mut world = World::new();
-    let ids = SceneSpawner::spawn(&mut world, &scene)?;
+    let level = SceneSpawner::spawn(&mut world, &scene)?;
     if let Some(camera) = scene.find_entity_by_name("MainCamera") {
-        let entity = ids.get_entity(camera.id);
+        let entity = world.resource::<EntityIdMap>().get_entity(camera.id);
         println!("camera entity: {entity:?}");
     }
+    SceneSpawner::despawn(&mut world, level)?;
     Ok(())
 }
 ```
@@ -333,9 +334,18 @@ fn main() -> Result<(), SceneError> {
 | `SceneDocument::load(path)`, `save(path)` | Read or write a file |
 | `SceneDocument::from_json(text)` | Read a string |
 | `to_json()`, `to_json_compact()` | Write a string, indented or on one line |
-| `SceneSpawner::spawn(&mut world, &scene)` | Create the entities. Returns an `EntityIdMap` |
+| `SceneSpawner::spawn(&mut world, &scene)` | Create the entities. Returns the `SceneHandle` of the spawn |
 | `SceneSpawner::spawn_reporting(&mut world, &scene)` | The same, and returns the fields that were not read as `SpawnWarning` values |
-| `SceneSpawner::despawn(&mut world, &ids)` | Remove them again |
+| `SceneSpawner::entities(&world, handle)` | The entities of a spawn that are alive |
+| `SceneSpawner::despawn(&mut world, handle)` | Remove the entities of a spawn, and no others |
+
+A world can hold several scenes ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)):
+
+- Each spawn has a handle. Every entity of the spawn carries it in the component `InScene`. An entity that a game makes in code has no `InScene`.
+- The resource `EntityIdMap` of the world has the entity of each id, for all scenes.
+- A scene with an id that an entity of the world has already is refused with `SceneError::IdInWorld`, and nothing is spawned. So the same scene cannot be in a world two times.
+- `despawn` removes the entities of the spawn that are alive, and their entries of the map. An entity of another scene or one made in code that is a child of a removed entity stays, without a parent.
+- A handle whose spawn was removed gives `SceneError::NotSpawned`.
 
 The spawner gives each entity `EntityId`, `Name`, `Transform` (and with it `GlobalTransform`), `ParentId`, `ChildrenIds` and `Tags`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`. `ChildrenIds` holds the ids of the spawned children in the order of the file, as `Children` holds their entities ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)).
 

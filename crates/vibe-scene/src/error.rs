@@ -61,6 +61,19 @@ pub enum SceneError {
         name: String,
     },
 
+    /// An entity of a scene has an id that an entity of the world has already.
+    #[error("Entity '{name}' has the id {entity}, which an entity of the world has already")]
+    IdInWorld {
+        /// The id that is in the world.
+        entity: uuid::Uuid,
+        /// The name of the entity of the scene with that id.
+        name: String,
+    },
+
+    /// A handle names no spawn of the world: the spawn was removed.
+    #[error("The scene with the handle {0} is not in the world: it was removed")]
+    NotSpawned(crate::SceneHandle),
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),

@@ -69,7 +69,8 @@ impl Spawned {
         ));
         let document = SceneDocument::load(path).expect("the saved scene loads");
         let mut world = World::new();
-        let ids = SceneSpawner::spawn(&mut world, &document).expect("the saved scene spawns");
+        SceneSpawner::spawn(&mut world, &document).expect("the saved scene spawns");
+        let ids = world.resource::<EntityIdMap>().clone();
         Self {
             world,
             ids,

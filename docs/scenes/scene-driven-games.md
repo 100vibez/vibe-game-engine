@@ -72,7 +72,7 @@ After the scene is spawned, two resources are available:
 | Resource | Contents |
 |---|---|
 | `SceneDocument` | The scene as loaded |
-| `vibe_engine::scene::EntityIdMap` | The `Entity` for each entity `id` in the file, and the reverse |
+| `vibe_engine::scene::EntityIdMap` | The `Entity` for each entity `id` of every spawned scene, and the reverse |
 
 Limits:
 

@@ -7,7 +7,7 @@ use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
 use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
-use vibe_scene::{ComponentData, EntityData, SceneSpawner};
+use vibe_scene::{ComponentData, EntityData, EntityIdMap, SceneSpawner};
 
 use crate::support::*;
 
@@ -76,7 +76,8 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     let document = session.active_document().expect("a scene is active");
 
     let mut world = vibe_core::World::new();
-    let (ids, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
+    let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     // "Health" is a component of a game, which is not registered here (REQ-SCENE-006). No
     // component that the editor adds gives a warning.

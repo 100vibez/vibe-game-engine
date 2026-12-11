@@ -209,7 +209,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 | `PendingResize` | From a resize until the renderer handles it | New width and height |
 | `RenderConfigResource` | With `Game` | Renderer settings |
 | `AmbientLight`, `FogSettings` | If the scene or the game inserts them | Global light and fog |
-| `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID |
+| `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID of every spawned scene |
 
 `InputPlugin` inserts an empty `InputActions`. A game that wants named actions binds them in it and passes the three input resources to each call, as in `actions.pressed("Jump", &keyboard, &mouse, &touches)`.
 
