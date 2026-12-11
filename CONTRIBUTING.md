@@ -400,9 +400,16 @@ The maintainer reads the report once a week and plans from it:
   one upgrade.
 - An upgrade of `wgpu` is larger than the others: it changes the API that the renderer and the
   editor use, and it can change what the renderer draws. It is planned as its own piece of work,
-  changes the editor's egui painter (`crates/vibe-editor/src/window/egui_painter/`, ADR-0015) in
-  the same pull request, and is checked on the GPU with `scripts/same_pictures.sh` and the
-  editor's picture snapshots.
+  changes the editor's egui painter (`crates/vibe-editor/src/window/egui_painter/`, ADR-0015) and
+  the GPU texture encoder (`crates/vibe-engine/src/render/gpu_encoder/`, ADR-0016) in the same
+  pull request, and is checked on the GPU with `scripts/same_pictures.sh`, the encoder's tests
+  and the editor's picture snapshots.
+
+**No dependency from outside the workspace depends on `wgpu`** (ADR-0016), so that a `wgpu`
+upgrade waits for no other crate: `cargo tree -i wgpu --all-features -e normal,build,dev` lists
+only crates of the workspace. When a new dependency would take the engine's `wgpu` types, its
+GPU part is brought into the workspace, with its licence notice, or the dependency is not taken.
+The weekly report names every package from outside the workspace that depends on `wgpu`.
 
 ---
 

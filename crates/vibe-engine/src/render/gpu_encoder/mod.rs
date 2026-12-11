@@ -1,8 +1,44 @@
-//! Compressing textures on the GPU with the `block_compression` library.
+//! Compressing colour textures on the GPU with the BC7 shader of the `block_compression`
+//! library.
+//!
+//! The engine runs the shader on its own device, so that no crate from outside the
+//! workspace takes its `wgpu` types (ADR-0016). The rest of the library (the encoder on the
+//! processor, `CompressionVariant` and `BC7Settings`) is used without its `wgpu` feature.
+//!
+//! When wgpu is upgraded, this module changes in the same pull request as the renderer, and
+//! its tests show whether the compressed bytes stay the same.
+//!
+//! `bc7.wgsl` is the file of the same name of block_compression 0.11.0
+//! (<https://github.com/hasenbanck/block_compression>), unchanged, and `bc7.rs` is adapted
+//! from its `src/block_compressor.rs`. The library is licensed MIT:
+//!
+//! > Copyright (c) 2025, Nils Hasenbanck
+//! >
+//! > Copyright (c) 2016-2024, Intel Corporation
+//! >
+//! > Permission is hereby granted, free of charge, to any person obtaining a copy of this
+//! > software and associated documentation files (the "Software"), to deal in the Software
+//! > without restriction, including without limitation the rights to use, copy, modify,
+//! > merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+//! > permit persons to whom the Software is furnished to do so, subject to the following
+//! > conditions:
+//! >
+//! > The above copyright notice and this permission notice shall be included in all copies
+//! > or substantial portions of the Software.
+//! >
+//! > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+//! > INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+//! > PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+//! > HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+//! > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+//! > THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+mod bc7;
 
 use std::sync::{mpsc, Mutex, PoisonError};
 
-use block_compression::{CompressionVariant, GpuBlockCompressor};
+use bc7::{Bc7Compressor, Part};
+use block_compression::{BC7Settings, CompressionVariant};
 use vibe_assets::gpu_texture::block_compression_encoder::ID;
 use vibe_assets::gpu_texture::{
     blocks_of_level, is_close_enough, variant, BlockCompressionEncoder, EncodeError, Level,
@@ -29,7 +65,7 @@ pub struct GpuTextureEncoder {
     device: wgpu::Device,
     queue: wgpu::Queue,
     /// Created when it is needed, because that can take seconds.
-    compressor: Mutex<Option<GpuBlockCompressor>>,
+    compressor: Mutex<Option<Bc7Compressor>>,
 }
 
 impl GpuTextureEncoder {
@@ -84,14 +120,17 @@ impl GpuTextureEncoder {
         levels: &[Level],
         variant: CompressionVariant,
     ) -> Result<Vec<Vec<u8>>, String> {
+        let CompressionVariant::BC7(settings) = variant else {
+            return Err(format!(
+                "only BC7 is compressed on the GPU, not {variant:?}"
+            ));
+        };
         // One texture at a time, which also limits the memory.
         let mut compressor = self
             .compressor
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let compressor = compressor.get_or_insert_with(|| {
-            GpuBlockCompressor::new(self.device.clone(), self.queue.clone())
-        });
+        let compressor = compressor.get_or_insert_with(|| Bc7Compressor::new(&self.device));
 
         let source = self.upload(levels);
         let sizes = levels
@@ -110,7 +149,7 @@ impl GpuTextureEncoder {
         let result = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
         let readable = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
 
-        self.add_commands(compressor, &source, levels, variant, &result);
+        self.add_commands(compressor, &source, levels, settings, &result);
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
         encoder.copy_buffer_to_buffer(&result, 0, &readable, 0, total);
@@ -130,12 +169,13 @@ impl GpuTextureEncoder {
     /// Compresses the levels of `source` into `result`, one after the other.
     fn add_commands(
         &self,
-        compressor: &mut GpuBlockCompressor,
+        compressor: &Bc7Compressor,
         source: &wgpu::Texture,
         levels: &[Level],
-        variant: CompressionVariant,
+        settings: BC7Settings,
         result: &wgpu::Buffer,
     ) {
+        let variant = CompressionVariant::BC7(settings);
         let mut start = 0;
         for (i, level) in levels.iter().enumerate() {
             let view = source.create_view(&wgpu::TextureViewDescriptor {
@@ -146,19 +186,16 @@ impl GpuTextureEncoder {
             let step = (PIXELS_AT_ONCE / level.width).max(4) / 4 * 4;
             for row in (0..level.height).step_by(step as usize) {
                 let rows = step.min(level.height - row);
-                let offset = start + variant.blocks_byte_size(level.width, row);
-                compressor.add_compression_task(
-                    variant,
-                    &view,
-                    level.width,
+                let part = Part {
+                    source: &view,
+                    width: level.width,
+                    first_row: row,
                     rows,
                     result,
-                    Some(row),
-                    Some(offset as u32),
-                );
-                let mut encoder = self.device.create_command_encoder(&Default::default());
-                compressor.compress(&mut encoder.begin_compute_pass(&Default::default()));
-                self.queue.submit([encoder.finish()]);
+                    offset: (start + variant.blocks_byte_size(level.width, row)) as u32,
+                    settings,
+                };
+                compressor.compress(&self.device, &self.queue, &part);
             }
             start += variant.blocks_byte_size(level.width, level.height);
         }
@@ -243,3 +280,6 @@ fn size_of(level: &Level) -> wgpu::Extent3d {
         depth_or_array_layers: 1,
     }
 }
+
+#[cfg(test)]
+mod tests;
