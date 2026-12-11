@@ -6,7 +6,7 @@ use vibe_core::{App, Phase};
 
 use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
-use crate::events::{CollisionStarted, CollisionStopped, ContactForceEvent};
+use crate::events::{CollisionStarted, CollisionStopped};
 use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
 use crate::step::physics_step;
 use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
@@ -81,8 +81,7 @@ fn add_physics(app: &mut App) {
     }
     app.world_mut().insert_resource(SystemsAdded);
     app.add_event::<CollisionStarted>()
-        .add_event::<CollisionStopped>()
-        .add_event::<ContactForceEvent>();
+        .add_event::<CollisionStopped>();
     app.add_system_in(
         Phase::FixedStep,
         (
@@ -123,7 +122,6 @@ mod tests {
             let world = app.world_mut();
             world.send_event(CollisionStarted::new(pair.0, pair.1));
             world.send_event(CollisionStopped::new(pair.0, pair.1));
-            world.send_event(ContactForceEvent::new(pair.0, pair.1, 1.0));
 
             for _ in 0..3 {
                 let step = Duration::from_secs(1) / 60;
@@ -134,7 +132,6 @@ mod tests {
             let world = app.world();
             assert_eq!(world.event_count::<CollisionStarted>(), 0);
             assert_eq!(world.event_count::<CollisionStopped>(), 0);
-            assert_eq!(world.event_count::<ContactForceEvent>(), 0);
         }
     }
 

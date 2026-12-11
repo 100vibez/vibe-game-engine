@@ -25,7 +25,7 @@ Parts of the engine are to meet through data (decision 4), and an event is the d
 4. An event that is sent in `FixedStep` reaches a reader in `Update` when the fixed step ran several times in the frame, and when it ran zero times in the frames after.
 5. A reader in `FixedStep` gets each event once, whether the fixed step runs zero, one or several times in a frame.
 6. A system that reads or writes an event type that was not added fails at the first update, with an error that names the type and the call of criterion 1.
-7. The three event types of physics are added in this way.
+7. The event types of physics are added in this way.
 
 ## Verification
 
