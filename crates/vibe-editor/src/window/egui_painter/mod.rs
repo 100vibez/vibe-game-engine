@@ -8,7 +8,7 @@
 //! When wgpu is upgraded, this module changes in the same pull request as the renderer.
 //!
 //! The module is adapted from `renderer.rs` and `egui.wgsl` of egui-wgpu 0.38.0
-//! (https://github.com/emilk/egui), licensed MIT OR Apache-2.0 and used here under the MIT
+//! (<https://github.com/emilk/egui>), licensed MIT OR Apache-2.0 and used here under the MIT
 //! licence:
 //!
 //! > Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>

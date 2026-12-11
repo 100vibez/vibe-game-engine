@@ -1,6 +1,6 @@
 //! The render pipeline, the uniforms and the layouts that egui's meshes are drawn with.
 //!
-//! Adapted from `Renderer::new` of egui-wgpu 0.38.0 (https://github.com/emilk/egui),
+//! Adapted from `Renderer::new` of egui-wgpu 0.38.0 (<https://github.com/emilk/egui>),
 //! Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>, used under the MIT
 //! licence; its text is in `mod.rs`.
 

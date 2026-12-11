@@ -1,7 +1,7 @@
 //! The vertex and index buffers that hold the meshes of one frame.
 //!
 //! Adapted from `SlicedBuffer` and `Renderer::update_buffers` of egui-wgpu 0.38.0
-//! (https://github.com/emilk/egui), Copyright (c) 2018-2021 Emil Ernerfeldt
+//! (<https://github.com/emilk/egui>), Copyright (c) 2018-2021 Emil Ernerfeldt
 //! <emil.ernerfeldt@gmail.com>, used under the MIT licence; its text is in `mod.rs`.
 
 use std::ops::Range;

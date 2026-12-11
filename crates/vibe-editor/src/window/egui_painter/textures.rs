@@ -2,7 +2,7 @@
 //! ones the editor registers from its own wgpu textures (the viewport).
 //!
 //! Adapted from `Renderer::update_texture`, `register_native_texture` and the texture flags
-//! of egui-wgpu 0.38.0 (https://github.com/emilk/egui), Copyright (c) 2018-2021 Emil
+//! of egui-wgpu 0.38.0 (<https://github.com/emilk/egui>), Copyright (c) 2018-2021 Emil
 //! Ernerfeldt <emil.ernerfeldt@gmail.com>, used under the MIT licence; its text is in
 //! `mod.rs`.
 
