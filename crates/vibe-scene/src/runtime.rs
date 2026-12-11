@@ -1,0 +1,147 @@
+//! The runtime scene: the form of a scene that a game loads (REQ-SCENE-026).
+//!
+//! A text scene is what people edit. A runtime scene is built from it: the entities that
+//! are spawned, with no instance left to put in, and each component in the binary encoding
+//! of its type (REQ-SCENE-027).
+
+mod build;
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use vibe_core::Transform;
+
+pub use build::{BuiltScene, KeptAsText};
+
+use crate::{EncodedComponent, SceneError};
+
+/// The version of the form of a runtime scene. It changes when [`RuntimeScene`] or
+/// [`RuntimeEntity`] changes; older bytes are then refused and the scene is built again.
+pub const RUNTIME_SCENE_VERSION: u32 = 1;
+
+/// The first bytes of a runtime scene.
+const MAGIC: &[u8; 4] = b"VSCN";
+/// The encoding of the bytes after the header, and its version.
+const ENCODING: &str = "postcard";
+const ENCODING_VERSION: u32 = 1;
+
+/// A scene in the form that a game loads.
+///
+/// [`RuntimeScene::build`] makes it from a text scene.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RuntimeScene {
+    /// The id of the text scene.
+    pub id: Uuid,
+    /// The name of the text scene.
+    pub name: String,
+    /// The entities that are spawned, in the order of the text scene, with the entities of
+    /// every instance put in.
+    pub entities: Vec<RuntimeEntity>,
+}
+
+/// An entity of a runtime scene.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RuntimeEntity {
+    /// The id of the entity. For an entity of an instance it is the derived id.
+    pub id: Uuid,
+    /// The name of the entity.
+    pub name: String,
+    /// The id of the parent, which is an entity of the same runtime scene.
+    pub parent: Option<Uuid>,
+    /// The transform, relative to the parent.
+    pub transform: Transform,
+    /// The tags, in the order of the text scene.
+    pub tags: Vec<String>,
+    /// The components and the settings of the scene that the entity carries, by name, in
+    /// the order of the names.
+    pub components: Vec<(String, EncodedComponent)>,
+}
+
+impl PartialEq for RuntimeEntity {
+    fn eq(&self, other: &Self) -> bool {
+        // `Transform` has no `PartialEq`, so its parts are compared.
+        let parts = |entity: &Self| {
+            let transform = entity.transform;
+            let placed = (transform.position, transform.rotation, transform.scale);
+            (entity.id, entity.parent, placed)
+        };
+        parts(self) == parts(other)
+            && self.name == other.name
+            && self.tags == other.tags
+            && self.components == other.components
+    }
+}
+
+fn unreadable(why: impl Into<String>) -> SceneError {
+    SceneError::RuntimeScene(why.into())
+}
+
+impl RuntimeScene {
+    /// Writes the runtime scene as bytes: a header that names the version of the form, the
+    /// encoding and the version of the encoding, and then the scene.
+    ///
+    /// The same scene gives the same bytes.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::RuntimeScene`] when the encoding refuses the scene.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, SceneError> {
+        let mut bytes = MAGIC.to_vec();
+        bytes.extend(RUNTIME_SCENE_VERSION.to_le_bytes());
+        bytes.push(ENCODING.len() as u8);
+        bytes.extend(ENCODING.as_bytes());
+        bytes.extend(ENCODING_VERSION.to_le_bytes());
+        postcard::to_extend(self, bytes)
+            .map_err(|error| unreadable(format!("it cannot be written: {error}")))
+    }
+
+    /// Reads a runtime scene from the bytes of [`Self::to_bytes`].
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::RuntimeScene`] for bytes that are not a runtime scene, that have
+    /// another version of the form or another encoding than this engine reads, or that are
+    /// damaged. A scene with another version is built again from its text.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, SceneError> {
+        let mut rest = bytes;
+        if take(&mut rest, MAGIC.len()) != Some(MAGIC) {
+            return Err(unreadable("the bytes are not a runtime scene"));
+        }
+        let cut = || unreadable("the header is cut short");
+        let version = take_u32(&mut rest).ok_or_else(cut)?;
+        if version != RUNTIME_SCENE_VERSION {
+            return Err(unreadable(format!(
+                "it has the version {version} and this engine reads {RUNTIME_SCENE_VERSION}; \
+                 build it again"
+            )));
+        }
+        let length = take(&mut rest, 1).ok_or_else(cut)?[0];
+        let encoding = take(&mut rest, usize::from(length)).ok_or_else(cut)?;
+        let encoding_version = take_u32(&mut rest).ok_or_else(cut)?;
+        if encoding != ENCODING.as_bytes() || encoding_version != ENCODING_VERSION {
+            let encoding = String::from_utf8_lossy(encoding);
+            return Err(unreadable(format!(
+                "it has the encoding '{encoding}' {encoding_version} and this engine reads \
+                 '{ENCODING}' {ENCODING_VERSION}; build it again"
+            )));
+        }
+        let (scene, left) = postcard::take_from_bytes::<Self>(rest)
+            .map_err(|error| unreadable(format!("it is damaged: {error}")))?;
+        if left.is_empty() {
+            Ok(scene)
+        } else {
+            Err(unreadable(format!("{} bytes are left over", left.len())))
+        }
+    }
+}
+
+/// Takes the first `count` bytes off `rest`.
+fn take<'a>(rest: &mut &'a [u8], count: usize) -> Option<&'a [u8]> {
+    let (taken, left) = rest.split_at_checked(count)?;
+    *rest = left;
+    Some(taken)
+}
+
+fn take_u32(rest: &mut &[u8]) -> Option<u32> {
+    let bytes = take(rest, 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(bytes))
+}
