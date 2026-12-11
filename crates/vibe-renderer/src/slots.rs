@@ -7,6 +7,7 @@ use crate::bloom::BloomSettings;
 use crate::contact_shadows::ContactShadowSettings;
 use crate::csm::CsmConfig;
 use crate::fxaa::FxaaSettings;
+use crate::game_feature::GameFeature;
 use crate::pipeline_config::{AutoExposure, QualityTier};
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -91,6 +92,9 @@ pub enum Occlusion {
     /// From the depth and normals on the screen. [`QualityTier::ssao_settings`] gives ready
     /// sets.
     ScreenSpace(SsaoSettings),
+    /// A version of the game. It puts a texture at `targets.occlusion`, at the render size,
+    /// with the open part of each pixel in red, as the engine's version does.
+    Custom(GameFeature),
     /// Every pixel is open.
     #[default]
     None,

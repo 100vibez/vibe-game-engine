@@ -28,6 +28,7 @@ mod error;
 mod feature;
 pub mod fog;
 mod fxaa;
+mod game_feature;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
@@ -66,6 +67,7 @@ pub mod work;
 pub use camera::{Camera, CameraUniform, Projection};
 pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
+pub use game_feature::{Added, GameFeature, Point};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{

@@ -406,6 +406,14 @@ REQ-RND-031 applies to every pull request: the engine's own frames do not change
 2. **The public interface.** What becomes public, `add_pass`, `add_compute`, the textures by their handles, and the engine's ambient occlusion through `give`. No picture changes.
 3. **The game's features.** `GameFeature`, `Added`, `Point`, `Occlusion::Custom`, `replace_picture`, the copy at the end, and the tests of REQ-RND-030. Then REQ-RND-030 is Verified, and ADR-0010 is done.
 
+### What the code showed
+
+- **The engine hands its own textures to the graph by handle:** the display, the picture, the picture at the size of the display, and depth. It now uses the handles that the frame started with (`CompiledPipeline::resources`). The handles at the end of the frame would name the game's texture after `replace_picture`.
+- **The engine's HDR texture holds the picture only up to the first feature that replaces it.** What reads the picture after the frame, as `HeadlessRenderer::render_hdr` does, sees it from before that feature. The display is not affected.
+- **A feature belongs to one renderer.** Its passes keep pipelines made on the device of that renderer, so two renderers each get a feature of their own. The documentation of `GameFeature` says so.
+- **Two more public methods:** `FrameBuilder::picture_desc` and `tone_mapped_desc`. They describe a texture that can take the place of the picture. A texture without the usages of the engine's picture (temporal smoothing and reflections copy from it) would fail later in the frame, far from the feature that made it.
+- **The copy to the display at the end** is the AA pass with smoothing off, which already copied the tone mapped picture when FXAA was switched off while the game ran.
+
 ### What is not decided here
 
 - **A game's code in the shader of surfaces,** for the slots whose border is a function there (above).
