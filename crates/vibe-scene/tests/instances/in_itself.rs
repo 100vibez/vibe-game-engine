@@ -34,9 +34,9 @@ fn refused_chain<P: AsRef<str> + Clone>(
 /// Criteria 1 and 3: a scene with an instance of itself.
 #[test]
 fn req_scene_021_a_scene_in_itself_is_not_spawned() {
-    let scenes = vec![("a.scene.json", with_instances_of("A", &["a.scene.json"]))];
-    let chain = refused_chain(scenes, "a.scene.json");
-    assert_eq!(chain, ["a.scene.json", "a.scene.json"]);
+    let scenes = vec![("a.vscene", with_instances_of("A", &["a.vscene"]))];
+    let chain = refused_chain(scenes, "a.vscene");
+    assert_eq!(chain, ["a.vscene", "a.vscene"]);
 }
 
 /// Criteria 2 and 3: a chain of two and a chain of three. The error names the scenes in
@@ -44,24 +44,19 @@ fn req_scene_021_a_scene_in_itself_is_not_spawned() {
 #[test]
 fn req_scene_021_a_scene_in_itself_through_others_is_not_spawned() {
     let two = vec![
-        ("a.scene.json", with_instances_of("A", &["b.scene.json"])),
-        ("b.scene.json", with_instances_of("B", &["a.scene.json"])),
+        ("a.vscene", with_instances_of("A", &["b.vscene"])),
+        ("b.vscene", with_instances_of("B", &["a.vscene"])),
     ];
-    let chain = refused_chain(two, "a.scene.json");
-    assert_eq!(chain, ["b.scene.json", "a.scene.json", "b.scene.json"]);
+    let chain = refused_chain(two, "a.vscene");
+    assert_eq!(chain, ["b.vscene", "a.vscene", "b.vscene"]);
 
     let three = vec![
-        ("a.scene.json", with_instances_of("A", &["b.scene.json"])),
-        ("b.scene.json", with_instances_of("B", &["c.scene.json"])),
-        ("c.scene.json", with_instances_of("C", &["a.scene.json"])),
+        ("a.vscene", with_instances_of("A", &["b.vscene"])),
+        ("b.vscene", with_instances_of("B", &["c.vscene"])),
+        ("c.vscene", with_instances_of("C", &["a.vscene"])),
     ];
-    let chain = refused_chain(three, "a.scene.json");
-    let expected = [
-        "b.scene.json",
-        "c.scene.json",
-        "a.scene.json",
-        "b.scene.json",
-    ];
+    let chain = refused_chain(three, "a.vscene");
+    let expected = ["b.vscene", "c.vscene", "a.vscene", "b.vscene"];
     assert_eq!(chain, expected);
     let text = SceneError::SceneInItself { chain }.to_string();
     assert!(text.contains(&expected.join(" -> ")), "{text}");
@@ -71,11 +66,11 @@ fn req_scene_021_a_scene_in_itself_through_others_is_not_spawned() {
 #[test]
 fn req_scene_021_a_path_written_in_another_way_is_the_same_scene() {
     let scenes = vec![(
-        "levels/a.scene.json",
-        with_instances_of("A", &["levels/../levels/./a.scene.json"]),
+        "levels/a.vscene",
+        with_instances_of("A", &["levels/../levels/./a.vscene"]),
     )];
-    let chain = refused_chain(scenes, "levels/a.scene.json");
-    assert_eq!(chain, ["levels/a.scene.json", "levels/a.scene.json"]);
+    let chain = refused_chain(scenes, "levels/a.vscene");
+    assert_eq!(chain, ["levels/a.vscene", "levels/a.vscene"]);
 }
 
 /// Criterion 4: a scene with two instances of one source, and a scene whose two sources
@@ -87,11 +82,11 @@ fn req_scene_021_using_a_scene_twice_is_not_a_cycle() {
     SceneSpawner::spawn(&mut first, &twice).expect("two instances of one source spawn");
     assert_eq!(count(&mut first), 3 + 2 * 2);
 
-    let top = with_instances_of("Top", &["left.scene.json", "right.scene.json"]);
+    let top = with_instances_of("Top", &["left.vscene", "right.vscene"]);
     let mut second = world(vec![
         (TREE, tree()),
-        ("left.scene.json", with_instances_of("Left", &[TREE])),
-        ("right.scene.json", with_instances_of("Right", &[TREE])),
+        ("left.vscene", with_instances_of("Left", &[TREE])),
+        ("right.vscene", with_instances_of("Right", &[TREE])),
     ]);
     SceneSpawner::spawn(&mut second, &top).expect("a source that two sources use spawns");
     assert_eq!(count(&mut second), 3 + 2 * (2 + 2));
@@ -101,7 +96,7 @@ fn req_scene_021_using_a_scene_twice_is_not_a_cycle() {
 /// is spawned, and the same chain closed into a ring is refused.
 #[test]
 fn req_scene_021_the_check_does_not_depend_on_a_limit_of_depth() {
-    let path = |index: usize| format!("{index}.scene.json");
+    let path = |index: usize| format!("{index}.vscene");
     let chain_of = |last: Option<String>| -> Vec<(String, SceneDocument)> {
         let scene_at = |index: usize| {
             let next = if index < 199 {
@@ -120,6 +115,6 @@ fn req_scene_021_the_check_does_not_depend_on_a_limit_of_depth() {
     assert_eq!(count(&mut world), 199 * 2 + 1);
 
     let ring = chain_of(Some(path(0)));
-    let chain = refused_chain(ring, "0.scene.json");
+    let chain = refused_chain(ring, "0.vscene");
     assert_eq!(chain.len(), 201);
 }

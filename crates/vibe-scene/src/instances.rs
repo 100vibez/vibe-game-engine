@@ -237,19 +237,13 @@ mod tests {
 
     #[test]
     fn req_scene_021_two_ways_to_write_a_path_are_one_scene() {
-        assert_eq!(normal_path("a/../b.scene.json"), "b.scene.json");
+        assert_eq!(normal_path("a/../b.vscene"), "b.vscene");
+        assert_eq!(normal_path("./levels//one.vscene"), "levels/one.vscene");
+        assert_eq!(normal_path("levels\\one.vscene"), "levels/one.vscene");
         assert_eq!(
-            normal_path("./levels//one.scene.json"),
-            "levels/one.scene.json"
+            normal_path("../shared/tree.vscene"),
+            "../shared/tree.vscene"
         );
-        assert_eq!(
-            normal_path("levels\\one.scene.json"),
-            "levels/one.scene.json"
-        );
-        assert_eq!(
-            normal_path("../shared/tree.scene.json"),
-            "../shared/tree.scene.json"
-        );
-        assert_eq!(normal_path("/abs/./x.scene.json"), "/abs/x.scene.json");
+        assert_eq!(normal_path("/abs/./x.vscene"), "/abs/x.vscene");
     }
 }

@@ -34,7 +34,7 @@ fn req_editor_044_no_scene_is_created_or_opened_in_play_mode() {
     let mut session = session(&dir);
     session.new_scene();
     session.create_entity("Saved");
-    let file = dir.path().join("saved.scene.json");
+    let file = dir.path().join("saved.vscene");
     session.save_active_scene_as(&file, Instant::now());
     session.new_scene();
     session.create_entity("Cube");
@@ -165,7 +165,7 @@ fn req_editor_045_stop_keeps_the_unsaved_state_and_the_undo_history() {
     );
     assert_eq!(session.unsaved_scenes().len(), 1);
 
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     session.save_active_scene_as(&file, Instant::now());
     assert!(session.play());
     assert!(session.pause());
@@ -221,7 +221,7 @@ fn req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode() {
     let mut session = session_with_entities(&dir);
     session.preferences.auto_save = true;
     session.preferences.auto_save_interval_secs = 300;
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     let start = Instant::now();
     let after = |seconds: u64| start + Duration::from_secs(seconds);
 
@@ -254,7 +254,7 @@ fn req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode() {
 fn req_editor_046_the_first_change_is_not_saved_at_once() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session_with_entities(&dir);
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     session.save_active_scene_as(&file, Instant::now());
 
     let mut reopened = EditorSession::with_preferences_path(dir.path().join("other.json"));

@@ -67,10 +67,10 @@ The scene opens in a new tab and becomes the active scene. If the file is alread
 | Action | Result |
 |---|---|
 | **File > Save Scene** or Ctrl+S | Writes the active scene to its file. A scene with no file gets the Save As dialog |
-| **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.scene.json`. A name without that ending gets it: `level.json` and `level` are both written as `level.scene.json`, and the Console names the file |
+| **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.vscene`. A name without that ending gets it: `level` is written as `level.vscene`, and the Console names the file |
 | **File > Save Project** | Saves every changed scene that already has a file, then `vibe.project.toml` and the asset registry |
 
-Saving sets the scene's name to the file name without `.json` and `.scene`. For example, `level1.scene.json` gives the name "level1".
+Saving sets the scene's name to the file name without `.vscene`. For example, `level1.vscene` gives the name "level1".
 
 Save Project skips scenes with no file. The Console then says how many scenes still need Save As.
 
@@ -102,7 +102,7 @@ Closing a scene discards its undo history.
 
 **Edit > Autosave** turns autosave on and off. It is off at first, and the choice is kept.
 
-When it is on, every five minutes at first, the editor writes a copy of each scene that has unsaved changes and a file. The copy goes to a hidden file next to the scene, such as `.level.scene.json.autosave`. The scene file itself is not written, so you can still close a scene without its changes.
+When it is on, every five minutes at first, the editor writes a copy of each scene that has unsaved changes and a file. The copy goes to a hidden file next to the scene, such as `.level.vscene.autosave`. The scene file itself is not written, so you can still close a scene without its changes.
 
 A copy is removed when its scene is saved or closed. If the editor did not close in order, the copy is still there: when you open the scene again, the editor asks whether to **Recover** the autosaved changes or **Discard** them. Recovered changes are unsaved until you save the scene.
 

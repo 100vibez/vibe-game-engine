@@ -15,8 +15,8 @@ struct Body {
 }
 component!(Body);
 
-const CRATE: &str = "crate.scene.json";
-const SHELF: &str = "shelf.scene.json";
+const CRATE: &str = "crate.vscene";
+const SHELF: &str = "shelf.vscene";
 
 /// The scene of a crate: a box (11) with a body and health, and a lid (12) on it.
 fn crate_scene(mass: u32) -> SceneDocument {
@@ -80,7 +80,7 @@ const WITH_CHANGES: &str = r#"{
         "id": "00000000-0000-0000-0000-000000000001",
         "name": "Shelf",
         "instance": {
-            "scene": "shelf.scene.json",
+            "scene": "shelf.vscene",
             "overrides": [
                 {
                     "entity": ["00000000-0000-0000-0000-000000000015", "00000000-0000-0000-0000-00000000000b"],

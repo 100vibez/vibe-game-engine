@@ -118,7 +118,7 @@ fn req_scene_016_version_0_and_values_that_are_not_a_version_are_refused() {
 
 #[test]
 fn req_scene_016_a_newer_file_is_refused_when_loaded_from_disk() {
-    let path = std::env::temp_dir().join(format!("vibe-{}-newer.scene.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("vibe-{}-newer.vscene", std::process::id()));
     std::fs::write(&path, scene_text(Some("99"))).expect("the file is written");
 
     let result = SceneDocument::load(&path);

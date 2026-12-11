@@ -137,7 +137,7 @@ fn level() -> SceneDocument {
         ComponentData::from(json!({ "current": 7 })),
     );
     let maple = entity(2, "Maple")
-        .with_instance("tree.scene.json")
+        .with_instance("tree.vscene")
         .with_override(change);
     scene(
         "Level",
@@ -151,7 +151,7 @@ fn level() -> SceneDocument {
 #[test]
 fn req_scene_026_the_entities_of_an_instance_are_in_the_runtime_scene() {
     let level = level();
-    let built = build(&level, &sources(vec![("tree.scene.json", tree())]));
+    let built = build(&level, &sources(vec![("tree.vscene", tree())]));
 
     assert_eq!(
         (built.scene.id, built.scene.name.as_str()),
@@ -177,7 +177,7 @@ fn req_scene_026_the_entities_of_an_instance_are_in_the_runtime_scene() {
 /// bytes is the one that was built, and it names no scene.
 #[test]
 fn req_scene_026_the_bytes_give_the_runtime_scene_back() {
-    let built = build(&level(), &sources(vec![("tree.scene.json", tree())]));
+    let built = build(&level(), &sources(vec![("tree.vscene", tree())]));
 
     let bytes = built.scene.to_bytes().expect("the scene is written");
     let back = RuntimeScene::from_bytes(&bytes).expect("the scene is read");
@@ -247,10 +247,7 @@ fn req_scene_026_a_scene_that_is_not_valid_is_not_built() {
     let none = sources(Vec::new());
     let twice = scene("Twice", vec![entity(1, "A"), entity(1, "B")]);
     let orphan = scene("Orphan", vec![entity(1, "A").with_parent(id(9))]);
-    let lost = scene(
-        "Lost",
-        vec![entity(1, "A").with_instance("none.scene.json")],
-    );
+    let lost = scene("Lost", vec![entity(1, "A").with_instance("none.vscene")]);
 
     let twice = RuntimeScene::build(&twice, &none, &registry);
     let orphan = RuntimeScene::build(&orphan, &none, &registry);
@@ -283,14 +280,14 @@ fn req_scene_026_the_warnings_of_the_spawner_are_values() {
         .set
         .insert("Health".to_owned(), ComponentData::from(health(1)));
     let maple = entity(2, "Maple")
-        .with_instance("tree.scene.json")
+        .with_instance("tree.vscene")
         .with_override(change);
     let level = scene("Level", vec![hero, maple]);
-    let built = build(&level, &sources(vec![("tree.scene.json", tree())]));
+    let built = build(&level, &sources(vec![("tree.vscene", tree())]));
 
     // They are the warnings of the spawner for the same scene, in the same order.
     let mut world = World::new();
-    world.insert_resource(sources(vec![("tree.scene.json", tree())]));
+    world.insert_resource(sources(vec![("tree.vscene", tree())]));
     let (_, spawned) = SceneSpawner::spawn_with(&mut world, &level, &registry()).expect("spawned");
     assert_eq!(built.warnings, spawned);
     let problems = problems(&built);
@@ -356,7 +353,7 @@ fn req_scene_026_the_same_scene_gives_the_same_bytes() {
     let level = level();
     let before = level.to_json().expect("the scene is written");
     let bytes = || {
-        let built = build(&level, &sources(vec![("tree.scene.json", tree())]));
+        let built = build(&level, &sources(vec![("tree.vscene", tree())]));
         built
             .scene
             .to_bytes()

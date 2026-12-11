@@ -89,9 +89,9 @@ fn req_scene_019_an_instance_inside_an_instance_derives_at_each_level() {
     let grove = scene("Grove", vec![entity(21, "Old tree").with_instance(TREE)]);
     let park = scene(
         "Park",
-        vec![entity(1, "Grove").with_instance("grove.scene.json")],
+        vec![entity(1, "Grove").with_instance("grove.vscene")],
     );
-    let mut world = world(vec![(TREE, tree()), ("grove.scene.json", grove)]);
+    let mut world = world(vec![(TREE, tree()), ("grove.vscene", grove)]);
     SceneSpawner::spawn(&mut world, &park).expect("the park spawns");
 
     let inner = derived_id(id(1), &[id(21)]);

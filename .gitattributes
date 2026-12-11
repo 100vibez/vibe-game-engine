@@ -1,0 +1,2 @@
+# A scene file is JSON inside (REQ-SCENE-032). This line makes the web view colour it.
+*.vscene linguist-language=JSON

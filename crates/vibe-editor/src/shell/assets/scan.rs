@@ -19,7 +19,7 @@ pub(super) enum AssetKind {
     Model,
     /// An image: `.png`, `.jpg` or `.jpeg`.
     Image,
-    /// A scene: a file whose name ends in `.scene.json`.
+    /// A scene: a file whose name ends in `.vscene`.
     Scene,
     /// Any other file.
     Other,

@@ -207,7 +207,7 @@ fn test_find_by_tab_id() {
 #[test]
 fn test_open_scene_from_file() {
     let temp_dir = TempDir::new().unwrap();
-    let scene_path = temp_dir.path().join("test.scene.json");
+    let scene_path = temp_dir.path().join("test.vscene");
 
     // Create a test scene file
     let scene = vibe_scene::SceneDocument::new("Test Scene");
@@ -227,7 +227,7 @@ fn test_open_scene_from_file() {
 #[test]
 fn test_open_same_scene_twice() {
     let temp_dir = TempDir::new().unwrap();
-    let scene_path = temp_dir.path().join("test.scene.json");
+    let scene_path = temp_dir.path().join("test.vscene");
 
     // Create a test scene file
     let scene = vibe_scene::SceneDocument::new("Test Scene");

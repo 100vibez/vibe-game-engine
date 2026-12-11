@@ -103,7 +103,7 @@ impl EditorShell {
     }
 
     /// The request for the file of the open scene `tab_id`: it starts in the scene's own
-    /// folder, or in the project's scene folder, and suggests `<name>.scene.json`.
+    /// folder, or in the project's scene folder, and suggests `<name>.vscene`.
     fn save_request(&self, tab_id: u64) -> FileRequest {
         let scene = self
             .session

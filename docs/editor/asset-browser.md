@@ -12,7 +12,7 @@ Files of every type are listed. Names that start with a dot and the asset regist
 |---|---|---|
 | `.gltf`, `.glb` | Model | Meshes |
 | `.png`, `.jpg`, `.jpeg` | Image | Textures |
-| A name that ends in `.scene.json` | Scene | Scenes |
+| A name that ends in `.vscene` | Scene | Scenes |
 | Anything else | File | Other |
 
 Folders come first, then files, each sorted by name.

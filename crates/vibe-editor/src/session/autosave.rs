@@ -25,7 +25,7 @@ pub struct RecoverableScene {
 }
 
 /// The file that holds the autosaved copy of the scene file `scene`: in the same folder,
-/// with a dot before the name and `.autosave` after it, as `.level.scene.json.autosave`.
+/// with a dot before the name and `.autosave` after it, as `.level.vscene.autosave`.
 #[must_use]
 pub fn autosave_path(scene: &Path) -> PathBuf {
     let name = scene.file_name().unwrap_or_default().to_string_lossy();

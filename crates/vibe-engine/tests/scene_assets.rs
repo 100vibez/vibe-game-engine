@@ -17,7 +17,7 @@ use vibe_engine::scene::{
 use vibe_engine::{assets_of_scenes, SceneAssets, SceneAssetsError};
 
 const STONE: &str = "textures/stone.png";
-const LEVEL: &str = "level.scene.json";
+const LEVEL: &str = "level.vscene";
 
 fn id(number: u128) -> Uuid {
     Uuid::from_u128(number)
@@ -156,14 +156,11 @@ fn req_asset_012_the_assets_of_an_instance_are_found_with_its_changes() {
     let red = ComponentData(serde_json::json!({ "base_color_texture": "textures/red.png" }));
     change.set.insert("Material".to_owned(), red);
     let instance = entity(1, "Maple")
-        .with_instance("tree.scene.json")
+        .with_instance("tree.vscene")
         .with_override(change);
     let level = scene("Level", vec![instance]);
 
-    let assets = found(
-        &Files::good(),
-        vec![(LEVEL, level), ("tree.scene.json", tree)],
-    );
+    let assets = found(&Files::good(), vec![(LEVEL, level), ("tree.vscene", tree)]);
     let assets = assets.expect("the assets are found");
 
     assert_eq!(names(&assets), ["textures/bark.png", "textures/red.png"]);

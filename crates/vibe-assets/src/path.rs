@@ -234,9 +234,7 @@ impl AssetType {
         match ext.to_lowercase().as_str() {
             "gltf" | "glb" => Self::Mesh,
             "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" => Self::Texture,
-            "mat" | "material" => Self::Material,
-            "scene" | "scn" => Self::Scene,
-            "rhai" => Self::Script,
+            "vscene" => Self::Scene,
             "ogg" | "wav" | "mp3" | "flac" => Self::Audio,
             _ => Self::Unknown,
         }
@@ -339,8 +337,25 @@ mod tests {
         assert_eq!(AssetType::from_extension("GLTF"), AssetType::Mesh);
         assert_eq!(AssetType::from_extension("png"), AssetType::Texture);
         assert_eq!(AssetType::from_extension("ogg"), AssetType::Audio);
-        assert_eq!(AssetType::from_extension("rhai"), AssetType::Script);
         assert_eq!(AssetType::from_extension("xyz"), AssetType::Unknown);
+    }
+
+    #[test]
+    fn req_scene_032_a_scene_is_known_from_its_ending() {
+        assert_eq!(AssetType::from_extension("vscene"), AssetType::Scene);
+        assert_eq!(AssetType::from_extension("VSCENE"), AssetType::Scene);
+        let of = |path: &str| AssetType::from_path(&AssetPath::new(path));
+        assert_eq!(of("scenes/level.vscene"), AssetType::Scene);
+        // The ending of before is general JSON, and not a scene.
+        assert_eq!(of("scenes/level.scene.json"), AssetType::Unknown);
+        // Endings that nothing reads or writes are not known.
+        for ending in ["scene", "scn", "mat", "material", "rhai", "json"] {
+            assert_eq!(
+                AssetType::from_extension(ending),
+                AssetType::Unknown,
+                "{ending}"
+            );
+        }
     }
 
     #[test]

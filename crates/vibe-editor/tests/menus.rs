@@ -101,7 +101,7 @@ fn req_editor_040_the_edit_menu_changes_the_selected_entities() {
 fn req_editor_040_a_recent_scene_is_opened_from_the_file_menu() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session_with_entities(&dir);
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     session.save_active_scene_as(&file, Instant::now());
     let tab_id = session.scenes.active_scene().expect("scene").tab_id();
     assert!(session.close_scene(tab_id));
@@ -111,7 +111,7 @@ fn req_editor_040_a_recent_scene_is_opened_from_the_file_menu() {
     open_menu(&mut harness, "File");
     harness.get_by_label("Open Recent Scene").click();
     harness.run();
-    click(&mut harness, "level.scene.json");
+    click(&mut harness, "level.vscene");
     assert_eq!(entity_names(&harness), ["Cube", "Sphere"]);
 }
 
@@ -179,11 +179,11 @@ fn req_editor_041_shortcuts_do_what_their_menu_items_do() {
     press(&mut harness, Modifiers::NONE, Key::Backspace);
     assert!(!entity_names(&harness).contains(&"Sphere".to_string()));
 
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     picker.answer(Some(&file));
     press(&mut harness, command, Key::S);
     assert!(file.is_file());
-    let other = dir.path().join("other.scene.json");
+    let other = dir.path().join("other.vscene");
     picker.answer(Some(&other));
     press(&mut harness, command_shift, Key::S);
     assert!(other.is_file(), "Ctrl+Shift+S is Save As, not Save");
@@ -264,7 +264,7 @@ fn req_editor_041_typing_in_a_text_field_keeps_its_keys() {
     assert!(harness.state().session.clipboard().is_empty());
     assert!(harness.query_by_label("Console").is_some());
 
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     picker.answer(Some(&file));
     press(&mut harness, Modifiers::COMMAND, Key::S);
     assert!(file.is_file(), "the scene file shortcuts still work");

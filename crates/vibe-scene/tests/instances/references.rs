@@ -27,13 +27,13 @@ fn door(number: u128, switch: u128) -> EntityData {
     entity(number, "Door").with_component("Door", data)
 }
 
-/// The scene `room.scene.json`: a door (21) that names the switch (22), which is written
+/// The scene `room.vscene`: a door (21) that names the switch (22), which is written
 /// after it.
 fn room() -> SceneDocument {
     scene("Room", vec![door(21, 22), entity(22, "Switch")])
 }
 
-const ROOM: &str = "room.scene.json";
+const ROOM: &str = "room.vscene";
 
 /// The id of the entity that the door with this id names.
 fn switch_of(world: &World, door: Uuid) -> Uuid {
@@ -91,12 +91,12 @@ fn req_scene_022_each_instance_names_its_own_entity() {
 #[test]
 fn req_scene_022_an_instance_inside_an_instance_names_its_own_entity() {
     let house = scene("House", vec![entity(5, "Room").with_instance(ROOM)]);
-    let mut world = world_with_door(vec![(ROOM, room()), ("house.scene.json", house)]);
+    let mut world = world_with_door(vec![(ROOM, room()), ("house.vscene", house)]);
     let street = scene(
         "Street",
         vec![
-            entity(1, "First").with_instance("house.scene.json"),
-            entity(2, "Second").with_instance("house.scene.json"),
+            entity(1, "First").with_instance("house.vscene"),
+            entity(2, "Second").with_instance("house.vscene"),
         ],
     );
 
@@ -146,11 +146,11 @@ fn req_scene_022_an_unknown_id_gives_one_warning_and_no_component() {
 #[test]
 fn req_scene_022_an_id_that_is_not_of_the_source_is_left_as_it_is() {
     let lone = scene("Lone", vec![door(21, 3)]);
-    let mut world = world_with_door(vec![("lone.scene.json", lone)]);
+    let mut world = world_with_door(vec![("lone.vscene", lone)]);
     let outer = scene(
         "Outer",
         vec![
-            entity(1, "Instance").with_instance("lone.scene.json"),
+            entity(1, "Instance").with_instance("lone.vscene"),
             entity(3, "Switch"),
         ],
     );

@@ -1,6 +1,6 @@
 //! REQ-SCENE-015: the scene files of the repository use the format that the spawner reads.
 //!
-//! The tests find every file of the workspace whose name ends in `.scene.json` and spawn it.
+//! The tests find every file of the workspace whose name ends in `.vscene` and spawn it.
 //! A scene file with a field that the engine does not read makes them fail.
 //!
 //! They read files of the repository, which Miri does not allow, so they are not built under
@@ -37,7 +37,7 @@ fn scene_files(dir: &Path, found: &mut Vec<PathBuf>) {
             if name != "target" && !name.starts_with('.') {
                 scene_files(&path, found);
             }
-        } else if name.ends_with(".scene.json") {
+        } else if name.ends_with(".vscene") {
             found.push(path);
         }
     }
@@ -57,8 +57,8 @@ fn req_scene_015_the_scene_files_of_the_repository_spawn_as_written() {
         .iter()
         .filter_map(|path| path.file_name()?.to_str())
         .collect();
-    assert!(names.contains(&"main.scene.json"), "found {names:?}");
-    assert!(names.contains(&"test.scene.json"), "found {names:?}");
+    assert!(names.contains(&"main.vscene"), "found {names:?}");
+    assert!(names.contains(&"test.vscene"), "found {names:?}");
 
     for path in &scenes {
         let document = SceneDocument::load(path)
@@ -98,7 +98,7 @@ fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
 
 #[test]
 fn req_scene_014_the_example_scene_spawns_without_a_warning() {
-    let path = workspace_root().join("examples/game-from-scene/assets/main.scene.json");
+    let path = workspace_root().join("examples/game-from-scene/assets/main.vscene");
     let document = SceneDocument::load(&path).expect("the example scene loads");
     let mut world = World::new();
 
@@ -112,7 +112,7 @@ fn req_scene_014_the_example_scene_spawns_without_a_warning() {
 
 #[test]
 fn req_scene_015_the_red_cube_of_the_test_scene_is_a_red_cube() {
-    let path = workspace_root().join("assets/scenes/test.scene.json");
+    let path = workspace_root().join("assets/scenes/test.vscene");
     let document = SceneDocument::load(&path).expect("the test scene loads");
     let mut world = World::new();
     SceneSpawner::spawn(&mut world, &document).expect("the test scene spawns");

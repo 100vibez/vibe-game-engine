@@ -25,7 +25,7 @@ fn req_editor_034_unsaved_scenes_leave_out_blank_untitled_scenes() {
     );
 
     session.create_entity("Cube");
-    let file = dir.path().join("first.scene.json");
+    let file = dir.path().join("first.vscene");
     session.save_active_scene_as(&file, Instant::now());
     assert!(session.unsaved_scenes().is_empty(), "saved");
 
@@ -43,7 +43,7 @@ fn req_editor_034_unsaved_scenes_leave_out_blank_untitled_scenes() {
 fn req_editor_034_a_scene_is_saved_by_its_tab_whether_active_or_not() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
-    let file = dir.path().join("first.scene.json");
+    let file = dir.path().join("first.vscene");
     session.new_scene();
     session.save_active_scene_as(&file, Instant::now());
     session.create_entity("Cube");
@@ -64,7 +64,7 @@ fn req_editor_034_a_scene_is_saved_by_its_tab_whether_active_or_not() {
         SaveOutcome::NeedsPath
     );
 
-    let missing = dir.path().join("missing").join("second.scene.json");
+    let missing = dir.path().join("missing").join("second.vscene");
     assert_eq!(
         session.save_scene_as(second, &missing, Instant::now()),
         SaveOutcome::Failed
@@ -73,7 +73,7 @@ fn req_editor_034_a_scene_is_saved_by_its_tab_whether_active_or_not() {
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.message.starts_with("Failed to save scene"));
 
-    let second_file = dir.path().join("second.scene.json");
+    let second_file = dir.path().join("second.vscene");
     assert_eq!(
         session.save_scene_as(second, &second_file, Instant::now()),
         SaveOutcome::Saved
@@ -111,9 +111,9 @@ fn req_editor_031_switching_project_replaces_the_scenes_unless_it_fails() {
     assert_eq!(session.recent_projects.projects()[0].path, root);
 
     let mut project = ProjectState::load(&root).expect("project loads");
-    project.descriptor.startup.default_scene = Some("Scenes/main.scene.json".to_string());
+    project.descriptor.startup.default_scene = Some("Scenes/main.vscene".to_string());
     project.save().expect("project is saved");
-    let main = root.join("Content").join("Scenes").join("main.scene.json");
+    let main = root.join("Content").join("Scenes").join("main.vscene");
     session.save_active_scene_as(&main, Instant::now());
     session.new_scene();
     session.switch_project(&root).expect("project opens again");

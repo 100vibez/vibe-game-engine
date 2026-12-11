@@ -119,7 +119,7 @@ fn req_scene_010_a_dropped_model_spawns_as_an_asset_mesh() {
     );
     assert!(mesh.get("path").is_none());
 
-    let game = Spawned::from_saved(&mut session, &root.join("level.scene.json"));
+    let game = Spawned::from_saved(&mut session, &root.join("level.vscene"));
     let mesh = game.mesh("robot").expect("a Mesh is spawned");
     assert!(matches!(&mesh.source, MeshSource::Asset(path) if path == "Content/Models/robot.glb"));
 
@@ -210,7 +210,7 @@ fn req_scene_012_a_dropped_model_has_no_material() {
     assert!(robot.components.contains_key("Mesh"));
     assert!(!robot.components.contains_key("Material"));
 
-    let game = Spawned::from_saved(&mut session, &root.join("level.scene.json"));
+    let game = Spawned::from_saved(&mut session, &root.join("level.vscene"));
     assert!(game.mesh("robot").is_some());
     assert!(game.material("robot").is_none());
 }
@@ -219,7 +219,7 @@ fn req_scene_012_a_dropped_model_has_no_material() {
 fn req_scene_012_a_material_in_the_file_is_kept() {
     let dir = TempDir::new().expect("temp dir");
     let (mut session, root) = session_in(&dir, "demo");
-    let path = root.join("level.scene.json");
+    let path = root.join("level.vscene");
 
     let mut written = SceneDocument::new("level");
     written
@@ -294,7 +294,7 @@ fn req_scene_013_the_shapes_spawn_with_a_mesh_and_a_material() {
         assert!(session.create(kind));
     }
 
-    let game = Spawned::from_saved(&mut session, &root.join("level.scene.json"));
+    let game = Spawned::from_saved(&mut session, &root.join("level.vscene"));
     let source = |name: &str| {
         assert!(game.material(name).is_some(), "{name} has a Material");
         &game

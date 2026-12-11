@@ -17,10 +17,10 @@ type Read = dyn Fn(&str) -> Result<SceneDocument, SceneError> + Send + Sync;
 /// const TREE: &str = r#"{ "id": "00000000-0000-0000-0000-000000000001", "name": "Tree" }"#;
 ///
 /// let sources = SceneSources::new(|path| match path {
-///     "tree.scene.json" => SceneDocument::from_json(TREE),
+///     "tree.vscene" => SceneDocument::from_json(TREE),
 ///     _ => Err(SceneError::Io(std::io::ErrorKind::NotFound.into())),
 /// });
-/// assert_eq!(sources.read("tree.scene.json").expect("the scene").name, "Tree");
+/// assert_eq!(sources.read("tree.vscene").expect("the scene").name, "Tree");
 /// ```
 pub struct SceneSources(Box<Read>);
 vibe_core::resource!(SceneSources);

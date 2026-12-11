@@ -101,7 +101,7 @@ fn req_editor_001_copy_and_paste_select_the_copy() {
 #[test]
 fn req_editor_001_save_and_load_round_trip() {
     let dir = TempDir::new().expect("temp dir");
-    let scene_path = dir.path().join("level.scene.json");
+    let scene_path = dir.path().join("level.vscene");
     let mut session = session(&dir);
     session.new_scene();
     session.create_entity("Cube");
@@ -138,7 +138,7 @@ fn req_editor_001_failures_are_reported_as_notices() {
         session.save_active_scene(Instant::now()),
         SaveOutcome::NoScene
     );
-    assert!(!session.open_scene(Path::new("/nonexistent/missing.scene.json")));
+    assert!(!session.open_scene(Path::new("/nonexistent/missing.vscene")));
 
     let notices = session.take_notices();
     assert_eq!(notices.len(), 2);
@@ -151,7 +151,7 @@ fn req_editor_001_failures_are_reported_as_notices() {
 #[test]
 fn req_editor_001_autosave_waits_for_the_interval() {
     let dir = TempDir::new().expect("temp dir");
-    let scene_path = dir.path().join("level.scene.json");
+    let scene_path = dir.path().join("level.vscene");
     let mut session = session(&dir);
     session.preferences.auto_save = true;
     session.preferences.auto_save_interval_secs = 60;
@@ -261,7 +261,7 @@ fn req_editor_001_open_and_save_a_project() {
         Some(root.clone())
     );
 
-    let scene_path = root.join("level.scene.json");
+    let scene_path = root.join("level.vscene");
     session.new_scene();
     session.create_entity("Cube");
     session.save_active_scene_as(&scene_path, Instant::now());

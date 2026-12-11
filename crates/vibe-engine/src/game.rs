@@ -129,7 +129,7 @@ impl Game {
     /// Use this with `include_str!` for release builds:
     /// ```rust,ignore
     /// Game::new()
-    ///     .scene_embedded(include_str!("../assets/main.scene.json"))
+    ///     .scene_embedded(include_str!("../assets/main.vscene"))
     ///     .run();
     /// ```
     pub fn scene_embedded(mut self, json: &'static str) -> Self {
@@ -211,7 +211,7 @@ impl Game {
     ///
     /// Game::new()
     ///     .asset_pack("game.vpack", "game.vidx")
-    ///     .scene("assets/main.scene.json")
+    ///     .scene("assets/main.vscene")
     ///     .run();
     /// ```
     #[must_use]

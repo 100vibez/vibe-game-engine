@@ -23,7 +23,7 @@ Until issue #124, with nothing saved yet in the run, the first check counted the
 
 1. Autosave writes only when it is on in the preferences and the editor is not in play mode.
 2. A round writes one copy for each open scene that has unsaved changes and a file, active or not. A scene without a file, or without unsaved changes, gets none.
-3. The copy is in the folder of the scene file, named with a dot before the file name and `.autosave` after it: `.level.scene.json.autosave` for `level.scene.json`.
+3. The copy is in the folder of the scene file, named with a dot before the file name and `.autosave` after it: `.level.vscene.autosave` for `level.vscene`.
 4. The scene file is not written, and the scene keeps its unsaved changes.
 5. The interval is counted from the last save of a scene by the user or the last autosave round. When there was none, it is counted from the first check with autosave on. Before it has passed, nothing is written.
 6. A round adds a message for the Console for each copy, and an error for each copy that could not be written.

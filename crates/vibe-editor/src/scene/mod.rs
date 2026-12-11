@@ -20,7 +20,7 @@
 //! manager.new_scene();
 //!
 //! // Open an existing scene
-//! manager.open_scene(Path::new("Content/Scenes/Main.scene.json"))?;
+//! manager.open_scene(Path::new("Content/Scenes/Main.vscene"))?;
 //!
 //! // Switch between scenes
 //! manager.set_active(0);
