@@ -41,7 +41,7 @@ See [Input](../systems/input.md). Known input defects and missing parts are reco
 
 Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts. Bodies and colliders can come from a scene file.
 
-Not there yet: the drawn pose is not interpolated between two steps, `ContactForceEvent` is never sent, and there are no joints or character controller. See [Physics](../systems/physics.md).
+Not there yet: the drawn pose is not interpolated between two steps, no event reports the force of a contact, and there are no joints or character controller. See [Physics](../systems/physics.md).
 
 ## Audio
 
