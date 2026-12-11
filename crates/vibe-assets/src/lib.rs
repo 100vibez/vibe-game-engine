@@ -100,6 +100,7 @@ mod load_state;
 mod names;
 pub mod pack;
 mod pack_build;
+mod pack_read;
 pub mod packer;
 mod path;
 pub mod project;
