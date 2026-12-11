@@ -5,6 +5,8 @@ use crate::grid::GridRenderer;
 use crate::shell::EditorShell;
 use crate::viewport::OrbitCamera;
 
+use super::egui_painter::EguiPainter;
+
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -21,11 +23,10 @@ pub struct ViewportTarget {
 
 impl ViewportTarget {
     /// Creates the targets and registers the colour texture with egui.
-    pub fn new(device: &wgpu::Device, egui_renderer: &mut egui_wgpu::Renderer) -> Self {
+    pub fn new(device: &wgpu::Device, painter: &mut EguiPainter) -> Self {
         let size = [64, 64];
         let (color_texture, color, depth) = create_views(device, size);
-        let texture_id =
-            egui_renderer.register_native_texture(device, &color, wgpu::FilterMode::Linear);
+        let texture_id = painter.register_native_texture(device, &color, wgpu::FilterMode::Linear);
         Self {
             grid: GridRenderer::new(device, COLOR_FORMAT),
             entities: EntityRenderer::new(device, COLOR_FORMAT),
@@ -42,14 +43,14 @@ impl ViewportTarget {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        egui_renderer: &mut egui_wgpu::Renderer,
+        painter: &mut EguiPainter,
         shell: &mut EditorShell,
     ) {
         let wanted = shell.viewport.size_px;
         if wanted != self.size && wanted[0] > 0 && wanted[1] > 0 {
             self.size = wanted;
             (self.color_texture, self.color, self.depth) = create_views(device, wanted);
-            egui_renderer.update_egui_texture_from_wgpu_texture(
+            painter.update_native_texture(
                 device,
                 &self.color,
                 wgpu::FilterMode::Linear,

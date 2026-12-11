@@ -74,7 +74,7 @@ Three rules come with the decision:
 
 ## Consequences
 
-- The engine's wgpu version is tied to egui's release cycle. A wgpu upgrade waits for the egui release that supports it; so far that has been a matter of weeks.
+- The engine's wgpu version is tied to egui's release cycle. A wgpu upgrade waits for the egui release that supports it; so far that has been a matter of weeks. Changed by [ADR-0015](ADR-0015-editor-egui-painter.md) on 2026-12-11: the editor draws egui with a painter of its own, so a wgpu upgrade no longer waits for egui.
 - About 16,000 lines of editor interface code are rewritten, panel by panel. The spike suggests the result is several times smaller, but it built four simple panes, not the asset browser or the console.
 - `vibe-engine` uses `vibe-ui` to draw the text of its debug overlay. That needs a replacement before `vibe-ui` can be removed.
 - Issue #49 (requirements for `vibe-ui`) is closed as not planned. The editor requirements (#45, #47) describe behaviour and do not name the toolkit.

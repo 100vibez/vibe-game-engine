@@ -9,6 +9,8 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+pub mod painter;
+
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;

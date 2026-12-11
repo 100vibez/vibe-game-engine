@@ -3,6 +3,7 @@
 //! Everything the user can do is in [`crate::shell`] and [`crate::session`]; this module only
 //! gives them a window, input and a GPU.
 
+mod egui_painter;
 mod file_picker;
 mod gpu;
 mod viewport_target;
@@ -20,6 +21,7 @@ use crate::shell::{install_fonts, EditorShell};
 
 use gpu::Gpu;
 
+pub use egui_painter::{EguiPainter, PainterOptions, Screen};
 pub use viewport_target::ViewportTarget;
 
 /// How to run the editor window.
