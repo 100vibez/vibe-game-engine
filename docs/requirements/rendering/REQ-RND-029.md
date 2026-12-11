@@ -51,9 +51,8 @@ Criteria 1 to 8 and 10 have tests since #384 (step 4 of ADR-0010), and 9 since #
 | 7 | `a_pass_without_its_input_stops_the_frame_with_its_name` in `pipeline_builder.rs` |
 | 9 | `the_shader_of_a_surface_contains_the_chosen_versions_only` in `crates/vibe-renderer/src/pbr/surface_shader.rs`, for all 32 choices of the five slots that reach into the shader of surfaces; `every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings` beside it validates each with naga and compares its bindings with its layouts |
 | 8, 10 | `settings.rs`, for the features named above |
+| 8, for `output.depth_format`, `debug.ssr_debug_mode` and `debug.hiz_mip` | `the_format_of_depth_changes_the_picture` and `every_debug_mode_of_reflections_changes_the_picture` in `render_features/settings.rs`, and `the_level_of_the_hiz_view_is_a_setting` in `render_features/debug_views.rs` |
 | 1, 3 | Review: `RenderConfig` in `pipeline_config.rs` and `slots.rs`; `FrameFeatures::update` is the one place that turns the configuration into features |
-
-**Not covered by a test yet (#474):** criterion 8: the settings `output.depth_format`, `debug.hiz_mip` and `debug.ssr_debug_mode` of `RenderConfig`. No test shows their effect.
 
 ## Notes
 
