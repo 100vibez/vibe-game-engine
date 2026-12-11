@@ -17,7 +17,7 @@ use vibe_assets::AssetId;
 use vibe_renderer::{
     create_material_texture_bind_group_layout,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
-    local_shadows::assign_local_shadows,
+    local_shadows::{assign_local_shadows, MAX_LOCAL_SHADOW_LAYERS},
     objects::ObjectTable,
     pass::{FrameSettings, PassResources, TargetViews},
     texture_utils::DefaultTextures,
@@ -441,8 +441,8 @@ impl RenderState {
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving
-            // objects), and one for each layer of the other lights.
-            let lists = 2 + 2 * MAX_CASCADES + pass_resources.local_shadow_matrices.len();
+            // objects), and one for each layer that the other lights can get.
+            let lists = 2 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,

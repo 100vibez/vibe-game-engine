@@ -8,7 +8,7 @@ use wgpu::{
 };
 
 use crate::culling::Frustum;
-use crate::local_shadows::LocalShadowUniform;
+use crate::local_shadows::{layers_to_keep, LocalShadowUniform};
 use crate::objects::SurfaceKind;
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
@@ -96,11 +96,12 @@ impl Node for LocalShadowPass {
         let matrices = &resources.local_shadow_matrices;
         let mut state = self.state.lock().expect("local shadow maps lock poisoned");
         let state = &mut *state;
-        if state.maps.depth_or_array_layers() < matrices.len() as u32 {
-            let layers = matrices.len() as u32;
-            (state.maps, state.all_layers) = create_maps(ctx.device, self.resolution, layers);
+        let layers = layers_to_keep(matrices.len());
+        if state.maps.depth_or_array_layers() < layers as u32 {
+            (state.maps, state.all_layers) =
+                create_maps(ctx.device, self.resolution, layers as u32);
         }
-        while state.lights.len() < matrices.len() {
+        while state.lights.len() < layers {
             let light = self.pipeline.create_light(ctx.device, "Local Shadow Light");
             state.lights.push(light);
         }

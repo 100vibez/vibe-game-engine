@@ -325,6 +325,33 @@ fn later_frames_make_no_gpu_objects() {
     }
 }
 
+// REQ-RND-035, criterion 3: with more lamps than shadow maps, the place of the camera decides
+// which lamps cast shadows, and how many maps they use.
+#[test]
+fn a_camera_that_moves_to_other_lamps_makes_no_shadow_maps() {
+    let mut doc = cubes(3, true);
+    // Near the spot light: it and three point lights, 19 maps. Far from it: four point lights, 24.
+    for index in 0..4 {
+        let lamp = PointLight::new(Vec3::ONE, 12.0).with_shadows(true);
+        doc.spawn("Point")
+            .position(index as f32, 3.0, 0.0)
+            .component("PointLight", &lamp)
+            .build();
+    }
+    let spot = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 12.0, 0.6).with_shadows(true);
+    doc.spawn("Spot")
+        .position(0.0, 3.0, 20.0)
+        .component("SpotLight", &spot)
+        .build();
+    let Some(mut renderer) = renderer(doc, &many_features()) else {
+        return;
+    };
+    renderer.move_camera(Vec3::new(0.0, 2.0, 20.0), Quat::IDENTITY);
+    assert_ne!(made_in_a_frame(&mut renderer), NOTHING);
+    renderer.move_camera(Vec3::new(0.0, 2.0, 5.0), Quat::IDENTITY);
+    assert_eq!(made_in_a_frame(&mut renderer), NOTHING, "other lamps");
+}
+
 // REQ-RND-035, criterion 4: a new size, a new setting or more lamps than before may make
 // objects in the next frame, but not in the frame after it. `KeptBindGroups` has a test that
 // what is no longer used is dropped.
