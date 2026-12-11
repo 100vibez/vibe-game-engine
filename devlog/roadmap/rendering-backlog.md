@@ -29,7 +29,7 @@ These block the most. Each has a recommendation.
 | 3 | ~~Will the engine be published as open source?~~ | Answered: the repository is public under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used, since its license forbids that it ends under an open-source license. Our own denoiser is written from the published descriptions |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | ~~Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are?~~ | Answered on 2026-12-09: 015 and 021 to 024 are accepted and have their status (PR #341). Only REQ-RND-020 still waits for the decision on indirect light |
-| 6 | ADR-0004 (text) and ADR-0009 (rays) are still proposed | ADR-0004: accept, it is independent of the rest. ADR-0009: the part about rays can be accepted when #184 is measured |
+| 6 | ~~ADR-0004 (text)~~ and ADR-0009 (rays) are still proposed | ADR-0004 is accepted (recorded on 2026-12-09, #334, PR #341). ADR-0009 is still proposed: its part about rays can be accepted, since #184 is measured. The rest waits for #201 |
 | 7 | Old code that is public but unused: `RenderWorld`, `RenderPlugin`, `UnlitPipeline` (used by one example and by the editor) | Remove the first two. Keep `UnlitPipeline` until the editor draws with the engine's renderer. Both are removed; `RenderPlugin` in #374 |
 
 ## 3. Open issues and pull requests
@@ -53,19 +53,22 @@ These block the most. Each has a recommendation.
 
 ## 4. Requirements
 
-### Written, with a state that is behind
+### Written, with their state
 
 | Requirement | State in the file | In fact |
 |---|---|---|
-| REQ-RND-013, 014 | Proposed | Not built (#89, #90) |
-| REQ-RND-015 | Proposed | Built in `tools/benchmark`, except scenes with many materials, counters and CI |
-| REQ-RND-016 | Proposed | Sponza is drawn and measured. The script that fetches it is missing |
-| REQ-RND-017 | Accepted | Built. 1.4 ms where 1.2 ms is allowed. The limit stays |
-| REQ-RND-019 | Accepted | Built, except moving cameras |
-| REQ-RND-020 to 023 | Proposed | Built and tested with #156, before they were accepted |
-| REQ-RND-024 | Proposed | Built. 1.1 ms where 1 ms is allowed. The limit stays |
-| REQ-RND-027 | Proposed | Nothing built. Waits for #184 |
-| REQ-RND-028 | Proposed | Limits withdrawn in PR #202 |
+| REQ-RND-013 | Implemented | Built (#89) |
+| REQ-RND-014 | Implemented | Built (#90). The times were not seen in the overlay of the viewer, which does not exist yet |
+| REQ-RND-015 | Implemented | Built in `tools/benchmark`, with scenes with many materials, counters and CI. The test that two runs draw the same pictures is missing |
+| REQ-RND-016 | Proposed | Sponza is drawn and measured, and `scripts/fetch_sponza.py` fetches it. The viewer is missing |
+| REQ-RND-017 | Implemented | Built. 1.4 ms where 1.2 ms is allowed. The limit stays |
+| REQ-RND-019 | Implemented | Built, except indirect light alone (#201) and flicker between frames |
+| REQ-RND-020 | Proposed | Built and tested with #156. Waits for the decision on indirect light |
+| REQ-RND-021 | Implemented | Built and tested with #156. On smooth scenes of `vibe-reference`, criterion 1 is not met |
+| REQ-RND-022, 023 | Verified | Built and tested with #156 |
+| REQ-RND-024 | Implemented | Built. 1.1 ms where 1 ms is allowed. The limit stays |
+| REQ-RND-027 | Proposed | Nothing built. The rays are measured on both machines (#184) |
+| REQ-RND-028 | Rejected | Limits withdrawn in PR #202. New ones come with #201, as a new requirement |
 
 ### Promised in the design or in a decision, without a requirement
 

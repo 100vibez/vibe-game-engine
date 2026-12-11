@@ -26,7 +26,7 @@ Most games do not use this crate directly. `vibe-engine` collects cameras, meshe
 
 - Right-handed world space with +Y up. Cameras look along -Z.
 - Depth runs from 0 at the near plane to 1 at the far plane. Depth values are not linear, so shaders convert them to distances before comparing them.
-- Shading uses linear HDR colours. Tone mapping runs last, before anti-aliasing.
+- Shading uses linear HDR colours. TAA works on them, before tone mapping. FXAA works on the finished picture, after it.
 - A struct shared with a shader needs the same layout on both sides. The Rust definitions have tests for their size.
 
 ## Adding or changing a feature

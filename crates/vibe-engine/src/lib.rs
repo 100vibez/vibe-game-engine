@@ -247,3 +247,8 @@ mod book {
     #[doc = include_str!("../../../docs/reference/api.md")]
     mod reference_api {}
 }
+
+/// Compiles the code samples of the README.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}

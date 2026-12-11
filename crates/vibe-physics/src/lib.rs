@@ -81,3 +81,8 @@ pub use step::physics_step;
 pub use sync::*;
 pub use systems::*;
 pub use world::*;
+
+/// Compiles the code samples of the README, which are for 3D.
+#[cfg(all(doctest, feature = "3d"))]
+#[doc = include_str!("../README.md")]
+mod readme {}
