@@ -13,14 +13,8 @@ use crate::objects::create_objects_layout;
 use crate::{shader, vertex::Vertex};
 
 use super::bindings::{self, ShadowInputs};
+use super::{SurfaceEntry, SurfaceShader};
 use crate::work::CountedDevice;
-
-/// Embedded PBR forward shader source.
-pub const PBR_FORWARD_SHADER: &str = concat!(
-    include_str!("../shaders/pbr_forward.wgsl"),
-    include_str!("../shaders/probes.wgsl"),
-    include_str!("../shaders/probe_common.wgsl")
-);
 
 /// PBR forward rendering pipeline.
 ///
@@ -36,10 +30,10 @@ pub const PBR_FORWARD_SHADER: &str = concat!(
 /// - Group 0: Camera uniform buffer
 /// - Group 1: Lighting uniform buffer
 /// - Group 2: Model uniform buffer
-/// - Group 3: Shadow data (texture, sampler, uniform)
+/// - Group 3: The shadows of the sun and contact shadows, when chosen
 /// - Group 4: Material textures (base_color, metallic_roughness, normal, sampler)
 /// - Group 5: Skybox cubemap for IBL reflections
-/// - Group 6: Fog uniform buffer
+/// - Group 6: Fog, and ambient occlusion, lamp shadows and probes when chosen
 ///
 /// # Example
 ///
@@ -49,6 +43,7 @@ pub const PBR_FORWARD_SHADER: &str = concat!(
 ///     surface_format,
 ///     Some(wgpu::TextureFormat::Depth32Float),
 ///     true,
+///     SurfaceShader::default(),
 /// );
 ///
 /// // During rendering
@@ -79,6 +74,8 @@ pub struct PbrPipeline {
     pub skybox_bind_group_layout: BindGroupLayout,
     /// Bind group layout for fog uniform (group 6).
     pub fog_bind_group_layout: BindGroupLayout,
+    /// The versions of the slots that its shader contains.
+    shader: SurfaceShader,
 }
 
 /// What all variants of the pipeline have in common.
@@ -90,6 +87,29 @@ struct PipelineSource {
 }
 
 impl PipelineSource {
+    /// The layout of the seven groups, and the shader of `surface` for drawing objects.
+    fn new(
+        device: &Device,
+        layouts: [&BindGroupLayout; 7],
+        surface: SurfaceShader,
+        color_format: TextureFormat,
+        depth_format: Option<TextureFormat>,
+    ) -> Self {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("PBR Pipeline Layout"),
+            bind_group_layouts: &layouts.map(Some),
+            immediate_size: 0,
+        });
+        let source = surface.source(SurfaceEntry::Forward);
+        let shader = shader::create_shader_module(device, &source, "PBR Forward Shader");
+        Self {
+            layout,
+            shader,
+            color_format,
+            depth_format,
+        }
+    }
+
     fn create(&self, device: &Device, writes_depth: bool, double_sided: bool) -> RenderPipeline {
         let depth_stencil = self.depth_format.map(|format| wgpu::DepthStencilState {
             format,
@@ -178,6 +198,7 @@ impl PbrPipeline {
         surface_format: TextureFormat,
         depth_format: Option<TextureFormat>,
         depth_write_enabled: bool,
+        surface: SurfaceShader,
     ) -> Self {
         // Create bind group layouts
         let camera_bind_group_layout =
@@ -185,8 +206,11 @@ impl PbrPipeline {
         let lighting_bind_group_layout =
             bindings::create_lighting_bind_group_layout(device, "PBR Lighting Bind Group Layout");
         let model_bind_group_layout = create_objects_layout(device);
-        let shadow_bind_group_layout =
-            bindings::create_shadow_bind_group_layout(device, "PBR Shadow Bind Group Layout");
+        let shadow_bind_group_layout = bindings::create_shadow_bind_group_layout(
+            device,
+            "PBR Shadow Bind Group Layout",
+            surface,
+        );
         let material_texture_bind_group_layout =
             bindings::create_material_texture_bind_group_layout(
                 device,
@@ -194,33 +218,18 @@ impl PbrPipeline {
             );
         let skybox_bind_group_layout = bindings::create_ibl_bind_group_layout(device);
         let fog_bind_group_layout =
-            bindings::create_fog_bind_group_layout(device, "PBR Fog Bind Group Layout");
+            bindings::create_fog_bind_group_layout(device, "PBR Fog Bind Group Layout", surface);
 
-        // Create pipeline layout with 7 bind groups
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("PBR Pipeline Layout"),
-            bind_group_layouts: &[
-                Some(&camera_bind_group_layout),
-                Some(&lighting_bind_group_layout),
-                Some(&model_bind_group_layout),
-                Some(&shadow_bind_group_layout),
-                Some(&material_texture_bind_group_layout),
-                Some(&skybox_bind_group_layout),
-                Some(&fog_bind_group_layout),
-            ],
-            immediate_size: 0,
-        });
-
-        // Compile the PBR shader
-        let shader_module =
-            shader::create_shader_module(device, PBR_FORWARD_SHADER, "PBR Forward Shader");
-
-        let source = PipelineSource {
-            layout: pipeline_layout,
-            shader: shader_module,
-            color_format: surface_format,
-            depth_format,
-        };
+        let layouts = [
+            &camera_bind_group_layout,
+            &lighting_bind_group_layout,
+            &model_bind_group_layout,
+            &shadow_bind_group_layout,
+            &material_texture_bind_group_layout,
+            &skybox_bind_group_layout,
+            &fog_bind_group_layout,
+        ];
+        let source = PipelineSource::new(device, layouts, surface, surface_format, depth_format);
         let pipeline = source.create(device, depth_write_enabled, false);
 
         Self {
@@ -233,7 +242,14 @@ impl PbrPipeline {
             material_texture_bind_group_layout,
             skybox_bind_group_layout,
             fog_bind_group_layout,
+            shader: surface,
         }
+    }
+
+    /// The versions of the slots that its shader contains.
+    #[must_use]
+    pub fn shader(&self) -> SurfaceShader {
+        self.shader
     }
 
     /// Creates a camera bind group for the given buffer.

@@ -8,9 +8,10 @@ use super::post::{
 };
 use super::scene::{
     Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
-    SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
+    SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight, SurfaceSettings,
 };
 use crate::feature::{Reads, RenderFeature};
+use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
     Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Smoothing, SunShadows,
@@ -111,10 +112,19 @@ impl FrameFeatures {
             &mut self.contact_shadows,
             (sun.is_some() && contact).then_some(()),
         );
-        set(&mut self.surface_light, Some(deferred));
+        let shader = surface_shader(config);
+        set(
+            &mut self.surface_light,
+            Some(SurfaceSettings { deferred, shader }),
+        );
         set(&mut self.reflections, config.ssr_settings());
         let transparent = config.transparent == Transparent::SortedBlended;
-        set(&mut self.transparent, transparent.then_some(()));
+        // The occlusion belongs to the surfaces behind transparent objects.
+        let blended = SurfaceShader {
+            occlusion: false,
+            ..shader
+        };
+        set(&mut self.transparent, transparent.then_some(blended));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -169,6 +179,20 @@ fn chosen<F: RenderFeature>(feature: &mut Option<F>) -> Option<&mut dyn RenderFe
 impl std::fmt::Debug for FrameFeatures {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FrameFeatures").finish_non_exhaustive()
+    }
+}
+
+/// The versions of the slots that the shader of surfaces contains.
+fn surface_shader(config: &RenderConfig) -> SurfaceShader {
+    let sun_shadows = matches!(config.sun_shadows, SunShadows::Cascades(_));
+    SurfaceShader {
+        sun_shadows,
+        lamp_shadows: matches!(config.lamp_shadows, LampShadows::SharedMaps { .. }),
+        // Contact shadows follow the sun.
+        contact_shadows: sun_shadows
+            && matches!(config.contact_shadows, ContactShadows::ScreenSpace(_)),
+        occlusion: matches!(config.occlusion, Occlusion::ScreenSpace(_)),
+        probes: config.indirect_light == IndirectLight::Probes,
     }
 }
 
