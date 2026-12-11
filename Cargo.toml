@@ -45,10 +45,10 @@ serde_json = "1.0"
 uuid = { version = "1.0", features = ["v4", "serde"] }
 
 # ECS
-bevy_ecs = "0.15"
+bevy_ecs = { version = "0.15", default-features = false }
 
 # Math (with serde support)
-glam = { version = "0.30", features = ["serde"] }
+glam = { version = "0.33", features = ["serde"] }
 
 # Graphics
 wgpu = { version = "30", features = ["wgsl"] }
@@ -73,12 +73,12 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 rapier2d = "0.31"
 rapier3d = "0.31"
 
-pollster = "0.4"
+pollster = "1"
 
 # Compression & hashing
 xxhash-rust = { version = "0.8", features = ["xxh64", "xxh3"] }
-zstd = "0.13"
-lz4_flex = "0.11"
+zstd = "0.14"
+lz4_flex = "0.14"
 ktx2 = "0.5"
 
 # Compressing textures (ADR-0008)

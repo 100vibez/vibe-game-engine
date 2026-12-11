@@ -1,7 +1,9 @@
 //! Draws a scene with the engine.
 
 use image::Rgba32FImage;
-use vibe_engine::math::{Mat4, Vec3};
+use vibe_engine::advanced::math::camera::rh::proj::directx;
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
+use vibe_engine::math::Vec3;
 use vibe_engine::render::{HeadlessRenderer, TextureSettings};
 use vibe_engine::renderer::{
     AmbientLight, DirectionalLight, IndirectLight, LampShadows, Material, Occlusion, PointLight,
@@ -100,12 +102,12 @@ pub(crate) fn config(scene: &Scene) -> RenderConfig {
 /// The pixel in which a place is seen.
 pub fn pixel(scene: &Scene, place: [f32; 3]) -> (u32, u32) {
     let [width, height] = scene.size;
-    let view = Mat4::look_at_rh(
+    let view = look_at_mat4(
         Vec3::from(scene.camera.eye),
         Vec3::from(scene.camera.target),
         Vec3::Y,
     );
-    let projection = Mat4::perspective_rh(
+    let projection = directx::perspective(
         scene.camera.fov_degrees.to_radians(),
         width as f32 / height as f32,
         0.1,

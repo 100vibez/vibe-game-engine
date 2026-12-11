@@ -1,3 +1,4 @@
+use glam::camera::rh::proj::directx;
 use glam::Mat4;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -183,14 +184,14 @@ impl Camera {
     #[must_use]
     pub fn projection_matrix(&self) -> Mat4 {
         // Return projection matrix based on projection type
-        // Use glam::Mat4::perspective_rh or orthographic_rh
+        // Right-handed, with depth from 0 to 1 as wgpu expects (`glam::camera::rh::proj::directx`)
         match self.projection {
             Projection::Perspective {
                 fov,
                 aspect,
                 near,
                 far,
-            } => Mat4::perspective_rh(fov, aspect, near, far),
+            } => directx::perspective(fov, aspect, near, far),
             Projection::Orthographic {
                 left,
                 right,
@@ -198,7 +199,7 @@ impl Camera {
                 top,
                 near,
                 far,
-            } => Mat4::orthographic_rh(left, right, bottom, top, near, far),
+            } => directx::orthographic(left, right, bottom, top, near, far),
         }
     }
 

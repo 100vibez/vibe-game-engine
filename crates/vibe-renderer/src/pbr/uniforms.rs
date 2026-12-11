@@ -299,6 +299,8 @@ impl Default for ModelUniformPbr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::camera::rh::proj::directx;
+    use glam::camera::rh::view::look_at_mat4;
 
     #[test]
     fn test_camera_uniform_pbr_default() {
@@ -311,13 +313,12 @@ mod tests {
 
     #[test]
     fn test_camera_uniform_pbr_from_matrices() {
-        let view = glam::Mat4::look_at_rh(
+        let view = look_at_mat4(
             glam::Vec3::new(0.0, 5.0, 10.0),
             glam::Vec3::ZERO,
             glam::Vec3::Y,
         );
-        let projection =
-            glam::Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
+        let projection = directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
         let position = glam::Vec3::new(0.0, 5.0, 10.0);
 
         let uniform = CameraUniformPbr::from_matrices(view, projection, position);
@@ -330,12 +331,12 @@ mod tests {
     #[test]
     fn test_camera_uniform_pbr_update() {
         let mut uniform = CameraUniformPbr::new();
-        let view = glam::Mat4::look_at_rh(
+        let view = look_at_mat4(
             glam::Vec3::new(1.0, 2.0, 3.0),
             glam::Vec3::ZERO,
             glam::Vec3::Y,
         );
-        let projection = glam::Mat4::perspective_rh(1.0, 1.0, 0.1, 100.0);
+        let projection = directx::perspective(1.0, 1.0, 0.1, 100.0);
         let position = glam::Vec3::new(1.0, 2.0, 3.0);
 
         uniform.update(view, projection, position);

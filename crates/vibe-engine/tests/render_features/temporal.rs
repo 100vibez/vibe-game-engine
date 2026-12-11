@@ -2,7 +2,8 @@
 
 use crate::common::*;
 use crate::post_processing::{blended_pixels, edge_scene};
-use vibe_engine::math::{Mat4, Quat, Vec3};
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
+use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{RenderConfig, Smoothing};
@@ -149,7 +150,7 @@ fn taa_smooths_objects_that_move_and_leaves_no_trail() {
 fn taa_smooths_while_the_camera_moves() {
     let (mut start, end) = (edge_scene(0.0), edge_scene(0.0));
     start.eye.x += 1.0;
-    let view = Mat4::look_at_rh(end.eye, end.target, Vec3::Y).inverse();
+    let view = look_at_mat4(end.eye, end.target, Vec3::Y).inverse();
     let rotation = Quat::from_mat4(&view);
     check_in_motion("taa_camera", &start, &end, |renderer, step| {
         let eye = start.eye.lerp(end.eye, step as f32 / 20.0);

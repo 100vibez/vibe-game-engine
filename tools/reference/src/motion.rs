@@ -10,7 +10,8 @@
 //! of anti-aliasing would look blurred against it.
 
 use image::RgbaImage;
-use vibe_engine::math::{Mat4, Quat, Vec3};
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
+use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::{HeadlessRenderer, TextureSettings};
 use vibe_engine::renderer::{AmbientLight, Smoothing};
 
@@ -120,7 +121,7 @@ fn camera_at(frame: u32) -> (Vec3, Quat) {
     let (from, to) = (PATH[index], PATH[index + 1]);
     let eye = Vec3::from(from.0).lerp(Vec3::from(to.0), between);
     let target = Vec3::from(from.1).lerp(Vec3::from(to.1), between);
-    let view = Mat4::look_at_rh(eye, target, Vec3::Y);
+    let view = look_at_mat4(eye, target, Vec3::Y);
     (eye, Quat::from_mat4(&view.inverse()))
 }
 

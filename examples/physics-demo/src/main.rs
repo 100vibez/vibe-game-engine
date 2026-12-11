@@ -14,7 +14,8 @@
 //! - UP/DOWN: Adjust gravity
 //! - G: Reset gravity to default
 
-use rand::Rng;
+use glam::camera::rh::{proj::directx, view::look_at_mat4};
+use rand::RngExt;
 use vibe_engine::prelude::*;
 
 use vibe_engine::physics::{Collider, PhysicsConfig, Velocity};
@@ -264,12 +265,8 @@ fn render_frame(world: &mut World) {
     // Update camera
     let aspect = render_state.context.surface_config.width as f32
         / render_state.context.surface_config.height as f32;
-    let projection = Mat4::perspective_rh(45.0_f32.to_radians(), aspect, 0.1, 100.0);
-    let view_matrix = Mat4::look_at_rh(
-        Vec3::new(15.0, 12.0, 15.0),
-        Vec3::new(0.0, 2.0, 0.0),
-        Vec3::Y,
-    );
+    let projection = directx::perspective(45.0_f32.to_radians(), aspect, 0.1, 100.0);
+    let view_matrix = look_at_mat4(Vec3::new(15.0, 12.0, 15.0), 2.0 * Vec3::Y, Vec3::Y);
 
     let camera_uniform = CameraUniform {
         view_proj: (projection * view_matrix).to_cols_array_2d(),

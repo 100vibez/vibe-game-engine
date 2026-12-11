@@ -162,6 +162,8 @@ fn to_lists(entries: &[(u32, u32)]) -> Vec<u32> {
 mod tests {
     use super::*;
     use crate::light::{PointLight, SpotLight};
+    use glam::camera::rh::proj::directx;
+    use glam::camera::rh::view::look_at_mat4;
 
     /// The lamps that the shader finds at a place in the world.
     fn lamps_at(clusters: &LightClusters, view: &Mat4, projection: &Mat4, place: Vec3) -> Vec<u32> {
@@ -216,9 +218,9 @@ mod tests {
     #[test]
     fn every_place_finds_the_lamps_that_reach_it() {
         let lamps = lamps();
-        let view = Mat4::look_at_rh(Vec3::new(10.0, 5.0, 25.0), Vec3::ZERO, Vec3::Y);
-        let perspective = Mat4::perspective_rh(1.2, 1.6, 0.1, 500.0);
-        let orthographic = Mat4::orthographic_rh(-20.0, 20.0, -12.0, 12.0, 0.1, 500.0);
+        let view = look_at_mat4(Vec3::new(10.0, 5.0, 25.0), Vec3::ZERO, Vec3::Y);
+        let perspective = directx::perspective(1.2, 1.6, 0.1, 500.0);
+        let orthographic = directx::orthographic(-20.0, 20.0, -12.0, 12.0, 0.1, 500.0);
         for projection in [perspective, orthographic] {
             let clusters = LightClusters::new(&lamps, &view, &projection, 0.1);
             let back = (projection * view).inverse();
@@ -248,8 +250,8 @@ mod tests {
     fn a_lamp_without_a_limit_reaches_everything() {
         let lamp = PointLight::new(Vec3::ONE, f32::INFINITY);
         let lamps = [LampUniform::from_point(&lamp, Vec3::ZERO)];
-        let view = Mat4::look_at_rh(Vec3::Z * 5.0, Vec3::ZERO, Vec3::Y);
-        let projection = Mat4::perspective_rh(1.2, 1.6, 0.1, 500.0);
+        let view = look_at_mat4(Vec3::Z * 5.0, Vec3::ZERO, Vec3::Y);
+        let projection = directx::perspective(1.2, 1.6, 0.1, 500.0);
         let clusters = LightClusters::new(&lamps, &view, &projection, 0.1);
         for place in [Vec3::ZERO, Vec3::new(1.0, 1.0, -50.0), Vec3::Z * 4.5] {
             assert_eq!(

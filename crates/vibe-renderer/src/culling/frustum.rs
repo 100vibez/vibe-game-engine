@@ -372,12 +372,12 @@ impl Frustum {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Mat4;
+    use glam::{camera::rh::proj::directx, camera::rh::view::look_at_mat4, Mat4};
     use std::f32::consts::PI;
 
     fn create_test_view_proj() -> Mat4 {
-        let projection = Mat4::perspective_rh(PI / 4.0, 16.0 / 9.0, 0.1, 100.0);
-        let view = Mat4::look_at_rh(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO, Vec3::Y);
+        let projection = directx::perspective(PI / 4.0, 16.0 / 9.0, 0.1, 100.0);
+        let view = look_at_mat4(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO, Vec3::Y);
         projection * view
     }
 

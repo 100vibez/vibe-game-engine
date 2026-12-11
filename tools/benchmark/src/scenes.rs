@@ -1,5 +1,6 @@
 //! The scenes, and the path of the camera through each.
 
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::renderer::{DirectionalLight, Material, PointLight};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
@@ -23,7 +24,7 @@ pub fn camera_at(path: &Path, part: f32) -> (Vec3, Quat) {
     let (from, to) = (path[index], path[index + 1]);
     let eye = from.0.lerp(to.0, between);
     let target = from.1.lerp(to.1, between);
-    let view = vibe_engine::math::Mat4::look_at_rh(eye, target, Vec3::Y);
+    let view = look_at_mat4(eye, target, Vec3::Y);
     (eye, Quat::from_mat4(&view.inverse()))
 }
 

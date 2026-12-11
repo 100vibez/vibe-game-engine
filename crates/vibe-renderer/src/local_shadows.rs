@@ -7,6 +7,8 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bytemuck::{Pod, Zeroable};
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
 use crate::light::{PointLight, SpotLight};
@@ -105,7 +107,7 @@ pub fn assign_local_shadows(
 }
 
 fn projection(field_of_view: f32, range: f32) -> Mat4 {
-    Mat4::perspective_rh(
+    directx::perspective(
         field_of_view + FIELD_OF_VIEW_MARGIN,
         1.0,
         NEAR_PLANE,
@@ -115,7 +117,7 @@ fn projection(field_of_view: f32, range: f32) -> Mat4 {
 
 fn point_light_matrices(position: Vec3, range: f32) -> [Mat4; POINT_LIGHT_LAYERS] {
     let projection = projection(FRAC_PI_2, range);
-    FACES.map(|(direction, up)| projection * Mat4::look_to_rh(position, direction, up))
+    FACES.map(|(direction, up)| projection * look_to_mat4(position, direction, up))
 }
 
 fn spot_light_matrix(position: Vec3, light: &SpotLight) -> Mat4 {
@@ -126,7 +128,7 @@ fn spot_light_matrix(position: Vec3, light: &SpotLight) -> Mat4 {
         Vec3::Y
     };
     let field_of_view = (light.outer_angle * 2.0).clamp(0.02, 3.0);
-    projection(field_of_view, light.range) * Mat4::look_to_rh(position, direction, up)
+    projection(field_of_view, light.range) * look_to_mat4(position, direction, up)
 }
 
 #[cfg(test)]
