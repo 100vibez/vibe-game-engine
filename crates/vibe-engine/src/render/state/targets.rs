@@ -1,7 +1,7 @@
 //! The pictures that a frame is drawn into.
 
 use vibe_renderer::work::CountedDevice;
-use vibe_renderer::{HdrRenderTarget, RenderPipelineConfig};
+use vibe_renderer::{HdrRenderTarget, RenderConfig};
 
 /// Depth and light at the size that is drawn, and light at the size of the display.
 pub(super) struct Targets {
@@ -14,12 +14,7 @@ pub(super) struct Targets {
 
 impl Targets {
     /// For a display of the given size.
-    pub fn new(
-        device: &wgpu::Device,
-        config: &RenderPipelineConfig,
-        width: u32,
-        height: u32,
-    ) -> Self {
+    pub fn new(device: &wgpu::Device, config: &RenderConfig, width: u32, height: u32) -> Self {
         let (render_width, render_height) = scaled_dimensions(width, height, config.output.scale);
         let (depth_texture, depth_view) = create_depth_texture(
             device,

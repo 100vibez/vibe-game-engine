@@ -3,7 +3,7 @@
 
 use image::RgbaImage;
 use vibe_core::ecs::World;
-use vibe_renderer::{RenderContext, RenderPipelineConfig};
+use vibe_renderer::{RenderConfig, RenderContext};
 
 use super::OverlayText;
 use crate::asset_loading::Stores;
@@ -184,7 +184,7 @@ fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
     let Some(context) = pollster::block_on(RenderContext::new_headless(WIDTH, HEIGHT)).ok() else {
         return;
     };
-    let mut config = RenderPipelineConfig::default();
+    let mut config = RenderConfig::default();
     config.output.scale = 0.5;
     let mut state =
         RenderState::from_context(context, config, &TextureSettings::default()).expect("state");

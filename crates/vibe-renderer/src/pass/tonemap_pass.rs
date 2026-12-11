@@ -343,10 +343,14 @@ impl Node for TonemapPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        let output = &settings.config.output;
-        self.set_mode(output.tonemapping);
-        self.set_bloom_intensity(settings.config.bloom.intensity);
-        self.set_exposure(2.0_f32.powf(output.exposure));
+        let config = &settings.config;
+        self.set_mode(config.tonemapping);
+        let bloom = match config.bloom {
+            crate::Bloom::Glow(bloom) => bloom,
+            crate::Bloom::None => crate::BloomSettings::default(),
+        };
+        self.set_bloom_intensity(bloom.intensity);
+        self.set_exposure(2.0_f32.powf(config.output.exposure));
     }
 
     fn is_enabled(&self) -> bool {

@@ -2,14 +2,16 @@
 
 use super::compute::FromDepth;
 use super::debug::DebugViews;
-use super::post::{Bloom, Exposure, FastSmoothing, Smoothing, Tonemapping};
+use super::post::{AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToneCurve};
 use super::scene::{
-    ContactShadows, IndirectLight, LampShadows, Occlusion, Reflections, SunShadows, SurfaceDepth,
-    SurfaceLight, Transparent,
+    Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
+    SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
 };
 use crate::feature::{Reads, RenderFeature};
-use crate::pipeline_config::{
-    AntiAliasingMode, DebugVisualization, PipelineTemplate, RenderPipelineConfig,
+use crate::pipeline_config::{AntiAliasingMode, DebugVisualization, RenderConfig};
+use crate::slots::{
+    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Smoothing, SunShadows,
+    Surface, Transparent,
 };
 
 /// The features of the frame, in the order in which they add their passes.
@@ -19,21 +21,21 @@ use crate::pipeline_config::{
 /// place that turns the configuration into features.
 #[derive(Default)]
 pub struct FrameFeatures {
-    sun_shadows: Option<SunShadows>,
-    lamp_shadows: Option<LampShadows>,
-    indirect_light: Option<IndirectLight>,
+    sun_shadows: Option<Cascades>,
+    lamp_shadows: Option<SharedLampMaps>,
+    indirect_light: Option<Probes>,
     surface_depth: Option<SurfaceDepth>,
     from_depth: Option<FromDepth>,
-    occlusion: Option<Occlusion>,
-    contact_shadows: Option<ContactShadows>,
+    occlusion: Option<ScreenSpaceOcclusion>,
+    contact_shadows: Option<ScreenSpaceContactShadows>,
     surface_light: Option<SurfaceLight>,
-    reflections: Option<Reflections>,
-    transparent: Option<Transparent>,
-    smoothing: Option<Smoothing>,
-    exposure: Option<Exposure>,
-    bloom: Option<Bloom>,
+    reflections: Option<ScreenSpaceReflections>,
+    transparent: Option<SortedBlended>,
+    smoothing: Option<SmoothingAndScale>,
+    exposure: Option<AdaptingExposure>,
+    bloom: Option<Glow>,
     debug_views: Option<DebugViews>,
-    tonemapping: Option<Tonemapping>,
+    tonemapping: Option<ToneCurve>,
     fast_smoothing: Option<FastSmoothing>,
 }
 
@@ -41,63 +43,69 @@ impl FrameFeatures {
     /// Chooses the features of `config`. A feature that stays chosen is kept with what it
     /// measured; one that is no longer chosen is dropped, since it would miss what changes
     /// until it is chosen again.
-    pub fn update(&mut self, config: &RenderPipelineConfig) {
+    pub fn update(&mut self, config: &RenderConfig) {
         self.update_scene(config);
-        let features = &config.features;
-        self.smoothing = Some(Smoothing {
-            temporal: features.taa,
-        });
-        match (features.auto_exposure, self.exposure.as_mut()) {
-            (false, _) => self.exposure = None,
-            (true, Some(exposure)) => exposure.configure(config.output.auto_exposure),
-            (true, None) => self.exposure = Some(Exposure::new(config.output.auto_exposure)),
+        let temporal = config.smoothing == Smoothing::Temporal;
+        self.smoothing = Some(SmoothingAndScale { temporal });
+        match (config.exposure, self.exposure.as_mut()) {
+            (Exposure::Fixed, _) => self.exposure = None,
+            (Exposure::Adapting(settings), Some(exposure)) => exposure.configure(settings),
+            (Exposure::Adapting(settings), None) => {
+                self.exposure = Some(AdaptingExposure::new(settings));
+            }
         }
-        self.bloom = features.bloom.then(|| Bloom {
-            settings: config.bloom.clone(),
-        });
+        self.bloom = match config.bloom {
+            Bloom::Glow(settings) => Some(Glow { settings }),
+            Bloom::None => None,
+        };
         self.debug_views = Some(DebugViews {
             depth_pyramid: config.debug.mode == Some(DebugVisualization::HiZ),
         });
-        self.tonemapping = Some(Tonemapping);
-        let mode = if features.taa {
-            AntiAliasingMode::TAA
-        } else {
-            AntiAliasingMode::FXAA
+        self.tonemapping = Some(ToneCurve);
+        self.fast_smoothing = match config.smoothing {
+            Smoothing::Fast(settings) => Some(FastSmoothing {
+                settings,
+                mode: AntiAliasingMode::FXAA,
+            }),
+            Smoothing::Temporal | Smoothing::None => None,
         };
-        self.fast_smoothing = features.fxaa.then_some(FastSmoothing {
-            settings: config.fxaa,
-            mode,
-        });
     }
 
     /// The features from the shadows to the transparent objects.
-    fn update_scene(&mut self, config: &RenderPipelineConfig) {
-        let features = &config.features;
-        let shadows = &config.shadows;
-        let deferred = config.template == PipelineTemplate::Deferred;
-        self.sun_shadows = features.shadows.then_some(SunShadows {
-            cascades: shadows.cascades,
-        });
-        self.lamp_shadows = features.shadows.then_some(LampShadows {
-            resolution: shadows.lamp_resolution,
-        });
-        if !features.indirect_light {
-            self.indirect_light = None;
-        } else if self.indirect_light.is_none() {
-            self.indirect_light = Some(IndirectLight::default());
+    fn update_scene(&mut self, config: &RenderConfig) {
+        let deferred = config.surface == Surface::Deferred;
+        self.sun_shadows = match config.sun_shadows {
+            SunShadows::Cascades(cascades) => Some(Cascades { cascades }),
+            SunShadows::None => None,
+        };
+        self.lamp_shadows = match config.lamp_shadows {
+            LampShadows::SharedMaps { resolution } => Some(SharedLampMaps { resolution }),
+            LampShadows::None => None,
+        };
+        match config.indirect_light {
+            IndirectLight::SkyOnly => self.indirect_light = None,
+            IndirectLight::Probes if self.indirect_light.is_none() => {
+                self.indirect_light = Some(Probes::default());
+            }
+            IndirectLight::Probes => {}
         }
         self.surface_depth = Some(SurfaceDepth { deferred });
         self.from_depth = Some(FromDepth);
-        self.occlusion = features.ssao.then(|| Occlusion {
-            settings: config.ssao.clone(),
-        });
-        let contact_shadows = features.shadows && features.contact_shadows;
-        self.contact_shadows = contact_shadows.then_some(ContactShadows);
+        self.occlusion = match &config.occlusion {
+            Occlusion::ScreenSpace(settings) => Some(ScreenSpaceOcclusion {
+                settings: settings.clone(),
+            }),
+            Occlusion::None => None,
+        };
+        let sun = config.sun_shadows != SunShadows::None;
+        let contact = matches!(config.contact_shadows, ContactShadows::ScreenSpace(_));
+        self.contact_shadows = (sun && contact).then_some(ScreenSpaceContactShadows);
         self.surface_light = Some(SurfaceLight { deferred });
-        self.reflections = features.ssr.then(|| Reflections {
-            settings: config.ssr_settings(),
-        });
-        self.transparent = Some(Transparent);
+        self.reflections = config
+            .ssr_settings()
+            .map(|settings| ScreenSpaceReflections { settings });
+        self.transparent =
+            (config.transparent == Transparent::SortedBlended).then_some(SortedBlended);
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -153,15 +161,17 @@ mod tests {
 
     #[test]
     fn a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.auto_exposure = true;
-        config.features.indirect_light = true;
+        let mut config = RenderConfig::default();
+        let mut adapting = crate::AutoExposure::default();
+        config.exposure = Exposure::Adapting(adapting);
+        config.indirect_light = IndirectLight::Probes;
         let mut features = FrameFeatures::default();
         features.update(&config);
         let probes = Arc::clone(&features.indirect_light.as_ref().expect("chosen").node());
 
-        config.output.auto_exposure.speed_to_dark = 2.0;
-        config.features.bloom = true;
+        adapting.speed_to_dark = 2.0;
+        config.exposure = Exposure::Adapting(adapting);
+        config.bloom = Bloom::Glow(crate::BloomSettings::default());
         features.update(&config);
         let kept = features
             .indirect_light
@@ -172,7 +182,7 @@ mod tests {
         let exposure = features.exposure.as_ref().expect("still chosen");
         assert_eq!(exposure.settings().speed_to_dark, 2.0);
 
-        config.features.indirect_light = false;
+        config.indirect_light = IndirectLight::SkyOnly;
         features.update(&config);
         assert!(features.indirect_light.is_none());
     }

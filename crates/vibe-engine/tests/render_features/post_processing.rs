@@ -2,19 +2,22 @@
 
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{FeatureToggles, QualityTier, Tonemapping};
-use vibe_engine::renderer::{Material, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    Bloom, BloomSettings, FxaaSettings, Occlusion, QualityTier, Reflections, Smoothing, Tonemapping,
+};
+use vibe_engine::renderer::{Material, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
-fn config(features: FeatureToggles) -> RenderPipelineConfig {
-    RenderPipelineConfig {
-        features,
-        ..Default::default()
-    }
+fn off() -> RenderConfig {
+    RenderConfig::default()
 }
 
-fn off() -> RenderPipelineConfig {
-    config(FeatureToggles::default())
+/// Reflections on the screen with the settings of `tier`, and nothing else.
+fn reflections(tier: QualityTier) -> RenderConfig {
+    RenderConfig {
+        reflections: Reflections::ScreenSpace(tier.ssr_settings()),
+        ..off()
+    }
 }
 
 fn corner_scene() -> TestScene {
@@ -31,10 +34,10 @@ fn corner_scene() -> TestScene {
 fn ssao_darkens_corners_but_not_open_floor() {
     let scene = corner_scene();
     let without = require_gpu!(scene.shoot("ssao_off", &off(), 1));
-    let on = config(FeatureToggles {
-        ssao: true,
-        ..Default::default()
-    });
+    let on = RenderConfig {
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+        ..off()
+    };
     let with = require_gpu!(scene.shoot("ssao_on", &on, 1));
     let corner = Vec3::new(0.0, 0.0, -0.95);
     let open = Vec3::new(0.0, 0.0, 0.3);
@@ -74,11 +77,7 @@ fn ssr_reflects_objects_at_every_quality() {
         QualityTier::High,
         QualityTier::Ultra,
     ] {
-        let mut on = config(FeatureToggles {
-            ssr: true,
-            ..Default::default()
-        });
-        on.ssr = tier.ssr_settings();
+        let on = reflections(tier);
         let with = require_gpu!(scene.shoot(&format!("ssr_{tier:?}"), &on, 1));
         let color = with.color(REFLECTION);
         let cube = with.color(Vec3::new(0.0, 1.5, -1.0));
@@ -98,12 +97,10 @@ fn reflections_reach_the_edge_of_a_mirror_with_one_ray_for_four_pixels() {
     floor.material(matte(0.02, 0.02, 0.02)).build();
     scene.sphere(Vec3::new(0.0, 1.2, 0.0), 2.0, mirror(Vec3::ONE));
     let shoot = |tier: QualityTier| {
-        let mut config = config(FeatureToggles {
-            ssr: true,
-            taa: true,
-            ..Default::default()
-        });
-        config.ssr = tier.ssr_settings();
+        let config = RenderConfig {
+            smoothing: Smoothing::Temporal,
+            ..reflections(tier)
+        };
         scene.shoot(&format!("ssr_edges_{tier:?}"), &config, 32)
     };
     let coarse = require_gpu!(shoot(QualityTier::Medium));
@@ -121,10 +118,7 @@ fn ssr_is_tinted_by_metal_colour() {
         Vec3::splat(2.0),
         glowing(Vec3::ONE, 1.0),
     );
-    let on = config(FeatureToggles {
-        ssr: true,
-        ..Default::default()
-    });
+    let on = reflections(QualityTier::Medium);
     let color = require_gpu!(scene.shoot("ssr_tint", &on, 1)).color(REFLECTION);
     assert!(
         color.z > color.x + 0.2,
@@ -151,10 +145,7 @@ fn ssr_is_weak_on_matte_plastic() {
         glowing(Vec3::X, 1.0),
     );
     let without = require_gpu!(scene.shoot("ssr_plastic_off", &off(), 1));
-    let on = config(FeatureToggles {
-        ssr: true,
-        ..Default::default()
-    });
+    let on = reflections(QualityTier::Medium);
     let with = require_gpu!(scene.shoot("ssr_plastic_on", &on, 1));
     // Plastic reflects about 4-10% of the light at this angle.
     let change = (0..9)
@@ -174,10 +165,10 @@ fn bloom_spreads_light_around_bright_objects() {
     );
     scene.sphere(Vec3::ZERO, 1.0, glowing(Vec3::ONE, 10.0));
     let without = require_gpu!(scene.shoot("bloom_off", &off(), 1));
-    let on = config(FeatureToggles {
-        bloom: true,
-        ..Default::default()
-    });
+    let on = RenderConfig {
+        bloom: Bloom::Glow(BloomSettings::default()),
+        ..off()
+    };
     let with = require_gpu!(scene.shoot("bloom_on", &on, 1));
     let halo = Vec3::new(0.75, 0.0, 0.0);
     let gain = with.luma(halo) - without.luma(halo);
@@ -219,10 +210,10 @@ pub fn edge_scene(place: f32) -> TestScene {
 fn fxaa_softens_edges() {
     let scene = edge_scene(0.0);
     let without = require_gpu!(scene.shoot("fxaa_off", &off(), 1));
-    let on = config(FeatureToggles {
-        fxaa: true,
-        ..Default::default()
-    });
+    let on = RenderConfig {
+        smoothing: Smoothing::Fast(FxaaSettings::default()),
+        ..off()
+    };
     let with = require_gpu!(scene.shoot("fxaa_on", &on, 1));
     let (before, after) = (blended_pixels(&without), blended_pixels(&with));
     assert!(before < 20, "scene is not black and white: {before}");
@@ -234,7 +225,7 @@ fn glow_with(curve: Tonemapping, color: Vec3, intensity: f32) -> Option<Vec3> {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO);
     scene.cube(Vec3::ZERO, Vec3::splat(2.0), glowing(color, intensity));
     let mut config = off();
-    config.output.tonemapping = curve;
+    config.tonemapping = curve;
     config.debug.uniform_sky = Some(0.0);
     let shot = scene.shoot(&format!("curve_{curve:?}_{intensity}"), &config, 1)?;
     Some(shot.color(Vec3::new(0.0, 0.0, 1.0)))
@@ -303,10 +294,11 @@ fn ssr_does_not_shine_through_what_covers_the_mirror() {
             ..matte(0.0, 0.0, 0.0)
         };
         scene.cube(Vec3::Y * 0.05, Vec3::new(20.0, 0.02, 20.0), cover);
-        let on = config(FeatureToggles {
-            ssr,
-            ..Default::default()
-        });
+        let on = if ssr {
+            reflections(QualityTier::Medium)
+        } else {
+            off()
+        };
         Some(
             scene
                 .shoot(&format!("ssr_covered_{ssr}"), &on, 1)?

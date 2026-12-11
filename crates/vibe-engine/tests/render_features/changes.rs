@@ -6,7 +6,10 @@ use vibe_engine::core::Transform;
 use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{DirectionalLight, Material, Mesh, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    AutoExposure, DirectionalLight, Exposure, IndirectLight, Material, Mesh, RenderConfig,
+    Smoothing,
+};
 
 const LEFT: Vec3 = Vec3::new(-3.0, 0.0, 0.0);
 const RIGHT: Vec3 = Vec3::new(3.0, 0.0, 0.0);
@@ -21,9 +24,9 @@ fn shadow_scene(material: Material) -> TestScene {
     scene
 }
 
-fn shadows() -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+fn shadows() -> RenderConfig {
+    let mut config = RenderConfig::default();
+    cast_shadows(&mut config);
     config
 }
 
@@ -158,8 +161,8 @@ fn a_panel_that_begins_to_glow_lights_the_scene() {
         Vec3::new(3.0, 0.2, 3.0),
         glowing(Vec3::ONE, 0.0),
     );
-    let mut config = RenderPipelineConfig::default();
-    config.features.indirect_light = true;
+    let mut config = RenderConfig::default();
+    config.indirect_light = IndirectLight::Probes;
     config.debug.uniform_sky = Some(0.0);
     let mut renderer = require_gpu!(scene.renderer(&config));
     let place = Vec3::new(0.0, 0.0, 0.5);
@@ -190,8 +193,8 @@ fn what_is_seen_through_a_moving_hole_does_not_smear() {
             ..matte(1.0, 1.0, 1.0)
         };
         scene.cube(Vec3::new(0.0, 50.0, 1.0), Vec3::new(6.0, 106.0, 0.1), pane);
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
+        let mut config = RenderConfig::default();
+        config.smoothing = Smoothing::Temporal;
         let mut renderer = scene.renderer(&config)?;
         renderer.run(16).expect("frames should render");
         let pane = highest(&mut renderer);
@@ -224,8 +227,8 @@ fn indirect_light_stays_when_the_size_of_the_window_changes() {
     scene.sun(sun_light().with_intensity(0.0));
     let glow = glowing(Vec3::ONE, 20.0);
     scene.cube(Vec3::new(0.0, 1.5, -2.0), Vec3::new(4.0, 2.0, 0.5), glow);
-    let mut config = RenderPipelineConfig::default();
-    config.features.indirect_light = true;
+    let mut config = RenderConfig::default();
+    config.indirect_light = IndirectLight::Probes;
     config.debug.uniform_sky = Some(0.0);
     let mut renderer = require_gpu!(scene.renderer(&config));
     let before = scene.shoot_with(&mut renderer, "resize_light_before", 24);
@@ -245,8 +248,8 @@ fn indirect_light_stays_when_the_size_of_the_window_changes() {
 fn the_exposure_stays_when_the_size_of_the_window_changes() {
     let mut scene = TestScene::with_floor(Vec3::new(0.0, 6.0, 6.0), Vec3::ZERO);
     scene.sun(sun_light().with_intensity(1.0));
-    let mut config = RenderPipelineConfig::default();
-    config.features.auto_exposure = true;
+    let mut config = RenderConfig::default();
+    config.exposure = Exposure::Adapting(AutoExposure::default());
     let mut renderer = require_gpu!(scene.renderer(&config));
     renderer.run(2).expect("frames should render");
     let world = renderer.world_mut();

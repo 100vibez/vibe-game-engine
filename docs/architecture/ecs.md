@@ -207,7 +207,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 | `WindowConfig` | From `run`, or earlier if the game inserts it | Title, size, `resizable`, `vsync` |
 | `WindowHandle` | After the window is created | The `winit` window |
 | `PendingResize` | From a resize until the renderer handles it | New width and height |
-| `RenderPipelineConfigResource` | With `Game` | Renderer settings |
+| `RenderConfigResource` | With `Game` | Renderer settings |
 | `AmbientLight`, `FogSettings` | If the scene or the game inserts them | Global light and fog |
 | `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID |
 

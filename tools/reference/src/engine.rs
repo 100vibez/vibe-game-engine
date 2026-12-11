@@ -4,7 +4,8 @@ use image::Rgba32FImage;
 use vibe_engine::math::{Mat4, Vec3};
 use vibe_engine::render::{HeadlessRenderer, TextureSettings};
 use vibe_engine::renderer::{
-    AmbientLight, DirectionalLight, Material, PointLight, RenderPipelineConfig,
+    AmbientLight, DirectionalLight, IndirectLight, LampShadows, Material, Occlusion, PointLight,
+    QualityTier, RenderConfig, SunShadows,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -62,11 +63,13 @@ fn render(
     scale: u32,
     textures: &TextureSettings,
 ) -> Result<Rgba32FImage, String> {
-    let mut config = RenderPipelineConfig::default();
-    config.debug.uniform_sky = Some(scene.sky);
-    config.features.shadows = scene.shadows;
-    config.features.ssao = occlusion;
-    config.features.indirect_light = scene.bounces > 0;
+    let mut config = config(scene);
+    if occlusion {
+        config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+    }
+    if scene.bounces > 0 {
+        config.indirect_light = IndirectLight::Probes;
+    }
 
     let [width, height] = scene.size.map(|side| side * scale);
     let mut renderer =
@@ -80,6 +83,18 @@ fn render(
         renderer.run(SETTLE_FRAMES)?;
     }
     renderer.render_hdr(1)
+}
+
+/// The configuration of every picture of `scene`: its sky, and shadows of the high tier if
+/// the scene has them.
+pub(crate) fn config(scene: &Scene) -> RenderConfig {
+    let mut config = RenderConfig::default();
+    config.debug.uniform_sky = Some(scene.sky);
+    if scene.shadows {
+        config.sun_shadows = SunShadows::of(QualityTier::High);
+        config.lamp_shadows = LampShadows::of(QualityTier::High);
+    }
+    config
 }
 
 /// The pixel in which a place is seen.

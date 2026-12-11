@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use vibe_engine::render::{TextureCompression, TextureSettings};
-use vibe_engine::renderer::PipelineTemplate;
+use vibe_engine::renderer::Surface;
 
 /// Lights solid objects while they are drawn.
 const FORWARD: &str = "--forward";
@@ -16,7 +16,7 @@ const TEXTURES: &str = "--textures=";
 const FOLDER: &str = "target/benchmark/textures";
 
 pub struct Options {
-    pub template: PipelineTemplate,
+    pub surface: Surface,
     pub lighting: &'static str,
     pub textures: TextureSettings,
     /// Name of the encoder for textures.
@@ -29,7 +29,7 @@ pub struct Options {
 impl Options {
     pub fn read(arguments: &[String]) -> Result<Self, String> {
         let mut options = Self {
-            template: PipelineTemplate::Deferred,
+            surface: Surface::Deferred,
             lighting: "deferred",
             textures: TextureSettings {
                 compression: TextureCompression::default(),
@@ -41,7 +41,7 @@ impl Options {
         };
         for argument in arguments {
             if argument == FORWARD {
-                options.template = PipelineTemplate::ForwardPlus;
+                options.surface = Surface::Forward;
                 options.lighting = "forward";
             } else if argument == FIRST_START {
                 options.first_start = true;

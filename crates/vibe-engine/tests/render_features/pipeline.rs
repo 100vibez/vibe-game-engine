@@ -2,8 +2,10 @@
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::RenderPipelineConfig;
-use vibe_engine::renderer::{FeatureToggles, PipelineTemplate};
+use vibe_engine::renderer::{
+    AutoExposure, Bloom, BloomSettings, ContactShadows, Exposure, FxaaSettings, Occlusion,
+    QualityTier, Reflections, RenderConfig, Smoothing, Surface,
+};
 
 fn sample_scene() -> TestScene {
     let mut scene = TestScene::with_floor(Vec3::new(3.0, 4.0, 9.0), Vec3::ZERO);
@@ -37,35 +39,49 @@ fn every_feature_combination_renders_with_taa() {
 fn check_feature_combinations(fxaa: bool, taa: bool) {
     let scene = sample_scene();
     for bits in 0..16_u32 {
-        let on = |bit: u32| bits & (1 << bit) != 0;
-        let mut config = RenderPipelineConfig::default();
-        config.features = FeatureToggles {
-            shadows: on(0),
-            contact_shadows: on(0),
-            ssao: on(1),
-            ssr: on(2),
-            bloom: on(3),
-            // With bloom, which reads the exposure.
-            auto_exposure: on(3),
-            indirect_light: false,
-            taa,
-            fxaa,
-        };
+        let config = combination(bits, fxaa, taa);
         let name = format!("combination_{fxaa}_{taa}");
         let shot = require_gpu!(scene.shoot(&name, &config, 2));
         let cube = shot.color(Vec3::new(-1.5, 1.0, 1.0));
         assert!(
             cube.x > cube.y + 0.1,
-            "{:?} lost the red cube: {cube}",
-            config.features
+            "{config:?} lost the red cube: {cube}"
         );
     }
+}
+
+/// The effects whose bits are set in `bits`: shadows and contact shadows, ambient
+/// occlusion, reflections, and bloom with the exposure that adapts.
+fn combination(bits: u32, fxaa: bool, taa: bool) -> RenderConfig {
+    let on = |bit: u32| bits & (1 << bit) != 0;
+    let mut config = RenderConfig::default();
+    if on(0) {
+        cast_shadows(&mut config);
+        config.contact_shadows = ContactShadows::ScreenSpace(Default::default());
+    }
+    if on(1) {
+        config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+    }
+    if on(2) {
+        config.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
+    }
+    if on(3) {
+        config.bloom = Bloom::Glow(BloomSettings::default());
+        // With bloom, which reads the exposure.
+        config.exposure = Exposure::Adapting(AutoExposure::default());
+    }
+    if taa {
+        config.smoothing = Smoothing::Temporal;
+    } else if fxaa {
+        config.smoothing = Smoothing::Fast(FxaaSettings::default());
+    }
+    config
 }
 
 #[test]
 fn rendering_is_reproducible() {
     let scene = sample_scene();
-    let config = RenderPipelineConfig::default();
+    let config = RenderConfig::default();
     let first = require_gpu!(scene.shoot("repeat_a", &config, 1));
     let second = require_gpu!(scene.shoot("repeat_b", &config, 1));
     assert!(first.difference(&second) < 0.0001);
@@ -74,17 +90,17 @@ fn rendering_is_reproducible() {
 #[test]
 fn templates_render_the_same_scene() {
     let scene = sample_scene();
-    let shoot = |template| {
-        let mut config = RenderPipelineConfig {
-            template,
+    let shoot = |surface| {
+        let mut config = RenderConfig {
+            surface,
+            occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
             ..Default::default()
         };
-        config.features.shadows = true;
-        config.features.ssao = true;
-        scene.shoot(&format!("template_{template:?}"), &config, 1)
+        cast_shadows(&mut config);
+        scene.shoot(&format!("template_{surface:?}"), &config, 1)
     };
-    let forward = require_gpu!(shoot(PipelineTemplate::ForwardPlus));
-    let deferred = require_gpu!(shoot(PipelineTemplate::Deferred));
+    let forward = require_gpu!(shoot(Surface::Forward));
+    let deferred = require_gpu!(shoot(Surface::Deferred));
     let difference = forward.difference(&deferred);
     assert!(difference < 0.002, "deferred differs by {difference}");
 }
@@ -92,9 +108,9 @@ fn templates_render_the_same_scene() {
 #[test]
 fn render_scale_keeps_the_picture() {
     let scene = sample_scene();
-    let reference = require_gpu!(scene.shoot("scale_1", &RenderPipelineConfig::default(), 1));
+    let reference = require_gpu!(scene.shoot("scale_1", &RenderConfig::default(), 1));
     for scale in [0.5, 2.0] {
-        let mut config = RenderPipelineConfig::default();
+        let mut config = RenderConfig::default();
         config.output.scale = scale;
         let shot = require_gpu!(scene.shoot(&format!("scale_{scale}"), &config, 1));
         let difference = reference.difference(&shot);

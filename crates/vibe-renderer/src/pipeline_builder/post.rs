@@ -13,13 +13,13 @@ use crate::pass::{
 };
 use crate::pipeline_config::{AntiAliasingMode, AutoExposure};
 
-/// Smoothing of edges, and the step from the render size to the size of the display.
-pub(super) struct Smoothing {
+/// SmoothingAndScale of edges, and the step from the render size to the size of the display.
+pub(super) struct SmoothingAndScale {
     /// Temporal anti-aliasing: the picture is mixed with the pictures before it.
     pub temporal: bool,
 }
 
-impl RenderFeature for Smoothing {
+impl RenderFeature for SmoothingAndScale {
     fn name(&self) -> &'static str {
         "smoothing"
     }
@@ -69,12 +69,12 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets) {
 
 /// The exposure follows the brightness of the picture. What it measured is kept when the
 /// frame is put together again.
-pub(super) struct Exposure {
+pub(super) struct AdaptingExposure {
     settings: AutoExposure,
     node: Slot<ExposurePass>,
 }
 
-impl Exposure {
+impl AdaptingExposure {
     pub fn new(settings: AutoExposure) -> Self {
         Self {
             settings,
@@ -96,7 +96,7 @@ impl Exposure {
     }
 }
 
-impl RenderFeature for Exposure {
+impl RenderFeature for AdaptingExposure {
     fn name(&self) -> &'static str {
         "exposure"
     }
@@ -116,11 +116,11 @@ impl RenderFeature for Exposure {
 }
 
 /// A glow around bright parts of the picture.
-pub(super) struct Bloom {
+pub(super) struct Glow {
     pub settings: BloomSettings,
 }
 
-impl RenderFeature for Bloom {
+impl RenderFeature for Glow {
     fn name(&self) -> &'static str {
         "bloom"
     }
@@ -150,9 +150,9 @@ fn read_exposure(pass: RenderPassBuilder, targets: &FrameTargets) -> RenderPassB
 
 /// From the range of light of the scene to the range of the screen. The curve is read in
 /// every frame.
-pub(super) struct Tonemapping;
+pub(super) struct ToneCurve;
 
-impl RenderFeature for Tonemapping {
+impl RenderFeature for ToneCurve {
     fn name(&self) -> &'static str {
         "tone mapping"
     }

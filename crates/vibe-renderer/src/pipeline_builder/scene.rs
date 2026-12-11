@@ -16,11 +16,11 @@ use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
 /// The shadows of the sun, in cascades.
-pub(super) struct SunShadows {
+pub(super) struct Cascades {
     pub cascades: CsmConfig,
 }
 
-impl RenderFeature for SunShadows {
+impl RenderFeature for Cascades {
     fn name(&self) -> &'static str {
         "shadows of the sun"
     }
@@ -41,11 +41,11 @@ impl RenderFeature for SunShadows {
 }
 
 /// The shadows of point and spot lights, in maps that they share.
-pub(super) struct LampShadows {
+pub(super) struct SharedLampMaps {
     pub resolution: u32,
 }
 
-impl RenderFeature for LampShadows {
+impl RenderFeature for SharedLampMaps {
     fn name(&self) -> &'static str {
         "shadows of lamps"
     }
@@ -68,18 +68,18 @@ impl RenderFeature for LampShadows {
 /// Indirect light from probes in a grid. The probes keep the light they gathered when the
 /// frame is put together again.
 #[derive(Default)]
-pub(super) struct IndirectLight {
+pub(super) struct Probes {
     node: Slot<IndirectLightPass>,
 }
 
 #[cfg(test)]
-impl IndirectLight {
+impl Probes {
     pub fn node(&self) -> Slot<IndirectLightPass> {
         Arc::clone(&self.node)
     }
 }
 
-impl RenderFeature for IndirectLight {
+impl RenderFeature for Probes {
     fn name(&self) -> &'static str {
         "indirect light"
     }
@@ -139,11 +139,11 @@ impl RenderFeature for SurfaceDepth {
 
 /// Ambient occlusion on the screen. It dims indirect light, so it runs before the surfaces
 /// are lit.
-pub(super) struct Occlusion {
+pub(super) struct ScreenSpaceOcclusion {
     pub settings: SsaoSettings,
 }
 
-impl RenderFeature for Occlusion {
+impl RenderFeature for ScreenSpaceOcclusion {
     fn name(&self) -> &'static str {
         "ambient occlusion"
     }
@@ -174,9 +174,9 @@ impl RenderFeature for Occlusion {
 
 /// Short shadows on the screen where objects touch. They add no pass: the surface reads the
 /// pyramid of depth and switches the effect on in its shader.
-pub(super) struct ContactShadows;
+pub(super) struct ScreenSpaceContactShadows;
 
-impl RenderFeature for ContactShadows {
+impl RenderFeature for ScreenSpaceContactShadows {
     fn name(&self) -> &'static str {
         "contact shadows"
     }
@@ -271,12 +271,12 @@ fn read_light_buffers(mut pass: RenderPassBuilder, t: &FrameTargets) -> RenderPa
     pass
 }
 
-/// Reflections from the picture itself. They only know the solid surfaces.
-pub(super) struct Reflections {
+/// ScreenSpaceReflections from the picture itself. They only know the solid surfaces.
+pub(super) struct ScreenSpaceReflections {
     pub settings: SsrSettings,
 }
 
-impl RenderFeature for Reflections {
+impl RenderFeature for ScreenSpaceReflections {
     fn name(&self) -> &'static str {
         "reflections"
     }
@@ -311,9 +311,9 @@ impl RenderFeature for Reflections {
 }
 
 /// The surfaces that show what is behind them, sorted and blended. After the reflections.
-pub(super) struct Transparent;
+pub(super) struct SortedBlended;
 
-impl RenderFeature for Transparent {
+impl RenderFeature for SortedBlended {
     fn name(&self) -> &'static str {
         "transparent objects"
     }

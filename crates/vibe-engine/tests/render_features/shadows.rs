@@ -5,14 +5,25 @@ use vibe_engine::core::Transform;
 use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::{Mat4, Vec3};
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{DirectionalLight, PointLight, RenderPipelineConfig, SpotLight};
-use vibe_engine::renderer::{Mesh, QualityTier};
+use vibe_engine::renderer::{ContactShadows, LampShadows, Mesh, QualityTier, SunShadows};
+use vibe_engine::renderer::{DirectionalLight, PointLight, RenderConfig, SpotLight};
 use vibe_engine::scene::SceneBuilderExt;
 
-fn config(shadows: bool) -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = shadows;
+fn config(shadows: bool) -> RenderConfig {
+    let mut config = RenderConfig::default();
+    if shadows {
+        cast_shadows(&mut config);
+    }
     config
+}
+
+/// Shadows of the sun and of lamps with the settings of `tier`.
+fn shadows_of(tier: QualityTier) -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(tier),
+        lamp_shadows: LampShadows::of(tier),
+        ..Default::default()
+    }
 }
 
 /// A floating cube lit from straight above, so its shadow is right below it.
@@ -70,11 +81,7 @@ fn shadows_work_far_from_the_world_origin() {
 #[test]
 fn shadow_quality_tiers_differ() {
     let scene = floating_cube(Vec3::ZERO, Vec3::new(0.0, 4.0, 12.0));
-    let shoot = |name: &str, tier| {
-        let mut config = config(true);
-        config.shadows = vibe_engine::renderer::ShadowSettings::of(tier);
-        scene.shoot(name, &config, 1)
-    };
+    let shoot = |name: &str, tier| scene.shoot(name, &shadows_of(tier), 1);
     let low = require_gpu!(shoot("shadow_low", QualityTier::Low));
     let ultra = require_gpu!(shoot("shadow_ultra", QualityTier::Ultra));
     let changed = low.changed_pixels(&ultra);
@@ -184,10 +191,9 @@ fn contact_shadows_add_detail_the_shadow_map_misses() {
         let position = Vec3::new(x as f32 * 0.2, 0.025, 0.0);
         scene.cube(position, Vec3::splat(0.05), matte(0.5, 0.5, 0.5));
     }
-    let mut low = config(true);
-    low.shadows = vibe_engine::renderer::ShadowSettings::of(QualityTier::Low);
+    let mut low = shadows_of(QualityTier::Low);
     let plain = require_gpu!(scene.shoot("contact_off", &low, 1));
-    low.features.contact_shadows = true;
+    low.contact_shadows = ContactShadows::ScreenSpace(Default::default());
     let contact = require_gpu!(scene.shoot("contact_on", &low, 1));
 
     let open = Vec3::new(0.0, 0.0, 0.4);

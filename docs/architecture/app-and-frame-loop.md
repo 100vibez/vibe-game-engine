@@ -71,7 +71,7 @@ No plugin draws. `vibe_engine::setup_renderer(&mut app)` adds the system of the 
 
 1. A `WindowConfig` with the title and size of the builder, resizable and with vertical sync, unless the game gave one with `Game::resource`.
 2. `DefaultPlugins`.
-3. The renderer settings, `RenderPipelineConfigResource`, from `render_pipeline_config` or the defaults.
+3. The renderer settings, `RenderConfigResource`, from `render_pipeline_config` or the defaults.
 4. The components that a scene of the game can have, `ComponentRegistry`.
 5. With a scene: the system that loads it, as a system that runs before the startup systems ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)).
 6. The system that draws, with `setup_renderer`.
@@ -114,7 +114,7 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 
 The system of `Draw` does this:
 
-- In the first frame in which there is a `WindowHandle`, it creates the renderer from `RenderPipelineConfigResource`, `TextureSettings` and the `vsync` of `WindowConfig`, and draws nothing. When that fails, it writes the error to the log and tries again in the next frame.
+- In the first frame in which there is a `WindowHandle`, it creates the renderer from `RenderConfigResource`, `TextureSettings` and the `vsync` of `WindowConfig`, and draws nothing. When that fails, it writes the error to the log and tries again in the next frame.
 - In every later frame, it applies a `PendingResize` and removes it, reads cameras, lights and meshes from the world, draws them and presents the picture. See [Rendering Overview](../rendering/overview.md).
 - When the window gives no picture to draw into, the frame is not drawn. When the surface reports the window as hidden from view, the frame also waits 10 ms, so that the loop does not use a whole processor core.
 

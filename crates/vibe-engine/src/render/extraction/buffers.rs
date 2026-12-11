@@ -7,8 +7,8 @@ use vibe_renderer::fog::{FogSettings, FogUniform};
 use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
-    CameraUniformPbr, ContactShadowUniform, LampUniform, LightClusters, Lighting, LightingUniform,
-    RenderPipelineConfig, SkyboxUniform,
+    CameraUniformPbr, ContactShadowSettings, ContactShadowUniform, ContactShadows, LampUniform,
+    LightClusters, Lighting, LightingUniform, RenderConfig, SkyboxUniform, SunShadows,
 };
 use wgpu::{Buffer, BufferUsages, Device, Queue};
 
@@ -29,7 +29,7 @@ pub(crate) struct FrameData<'a> {
     /// The fog of the scene.
     pub fog: &'a FogSettings,
     /// The configuration that the passes draw with.
-    pub config: &'a RenderPipelineConfig,
+    pub config: &'a RenderConfig,
 }
 
 /// The buffers of the view and the scene, kept from frame to frame.
@@ -136,9 +136,7 @@ impl<'a> Contents<'a> {
         lighting.clusters = clusters.uniform;
 
         let sky = data.sky_camera;
-        let mut contact_shadow = ContactShadowUniform::from(&data.config.shadows.contact);
-        let features = &data.config.features;
-        contact_shadow.enabled = u32::from(features.shadows && features.contact_shadows);
+        let contact_shadow = contact_shadow(data.config);
 
         Self {
             camera: camera_uniform,
@@ -245,4 +243,18 @@ fn make_buffer(device: &Device, label: &str, usage: BufferUsages, len: usize) ->
         usage,
         mapped_at_creation: false,
     }))
+}
+
+/// The contact shadows of `config`. They darken the light of the sun, so they are off without
+/// its shadows.
+fn contact_shadow(config: &RenderConfig) -> ContactShadowUniform {
+    let sun = matches!(config.sun_shadows, SunShadows::Cascades(_));
+    match config.contact_shadows {
+        ContactShadows::ScreenSpace(settings) if sun => ContactShadowUniform::from(&settings),
+        _ => {
+            let mut off = ContactShadowUniform::from(&ContactShadowSettings::default());
+            off.enabled = 0;
+            off
+        }
+    }
 }

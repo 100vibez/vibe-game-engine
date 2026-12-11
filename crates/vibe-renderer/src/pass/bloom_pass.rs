@@ -15,7 +15,7 @@
 //! ```ignore
 //! use vibe_renderer::pass::BloomPass;
 //!
-//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &config.bloom);
+//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &BloomSettings::default());
 //! ```
 //!
 //! # Inputs
@@ -126,7 +126,7 @@ impl Node for BloomPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = settings.config.features.bloom;
+        self.enabled = matches!(settings.config.bloom, crate::Bloom::Glow(_));
     }
 
     fn is_enabled(&self) -> bool {

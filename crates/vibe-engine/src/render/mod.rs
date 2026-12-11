@@ -22,7 +22,7 @@ mod textures;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use capture::RenderCaptureRequest;
-pub use config::RenderPipelineConfigResource;
+pub use config::RenderConfigResource;
 #[cfg(feature = "encoder-block-compression")]
 pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;

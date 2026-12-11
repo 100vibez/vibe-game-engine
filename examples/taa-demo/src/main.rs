@@ -23,8 +23,8 @@
 
 use vibe_engine::core::World;
 use vibe_engine::prelude::*;
-use vibe_engine::render::{DebugOverlay, RenderState};
-use vibe_engine::renderer::Material;
+use vibe_engine::render::DebugOverlay;
+use vibe_engine::renderer::{FxaaSettings, Material, Smoothing};
 
 fn main() {
     env_logger::init();
@@ -34,9 +34,10 @@ fn main() {
     log::info!("  F - Toggle FXAA on/off");
 
     let scene = create_taa_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features.taa = true;
-    config.features.fxaa = true;
+    let config = RenderConfig {
+        smoothing: Smoothing::Temporal,
+        ..Default::default()
+    };
 
     Game::new()
         .title("TAA Demo - [T] Toggle TAA | [F] Toggle FXAA")
@@ -59,7 +60,8 @@ impl Plugin for TaaTogglePlugin {
     }
 }
 
-/// System that toggles TAA and FXAA based on keyboard input.
+/// System that toggles TAA and FXAA based on keyboard input. Each changes the way edges are
+/// smoothed in the configuration, which builds the passes of the other anew.
 fn taa_toggle_system(world: &mut World) {
     // Check keyboard input
     let (t_pressed, f_pressed) = {
@@ -78,29 +80,36 @@ fn taa_toggle_system(world: &mut World) {
 
     log::info!("Key press detected: T={t_pressed}, F={f_pressed}");
 
-    // Get render state and toggle
-    let Some(mut render_state) = world.get_resource_mut::<RenderState>() else {
-        log::warn!("Could not get RenderState!");
+    // Get the configuration and toggle
+    let Some(mut config_resource) = world.get_resource_mut::<RenderConfigResource>() else {
+        log::warn!("Could not get RenderConfigResource!");
         return;
     };
+    let mut config = config_resource.config().clone();
 
     if t_pressed {
-        let taa_enabled = render_state.is_taa_enabled();
-        let new_taa = !taa_enabled;
-        render_state.set_taa_enabled(new_taa);
+        let new_taa = config.smoothing != Smoothing::Temporal;
+        config.smoothing = if new_taa {
+            Smoothing::Temporal
+        } else {
+            Smoothing::None
+        };
         log::info!("TAA: {}", if new_taa { "ON" } else { "OFF" });
     }
 
     if f_pressed {
-        let fxaa_enabled = render_state.is_fxaa_enabled();
-        let new_fxaa = !fxaa_enabled;
-        render_state.set_fxaa_enabled(new_fxaa);
+        let new_fxaa = !matches!(config.smoothing, Smoothing::Fast(_));
+        config.smoothing = if new_fxaa {
+            Smoothing::Fast(FxaaSettings::default())
+        } else {
+            Smoothing::None
+        };
         log::info!("FXAA: {}", if new_fxaa { "ON" } else { "OFF" });
     }
 
     // Log current state
-    let taa = render_state.is_taa_enabled();
-    let fxaa = render_state.is_fxaa_enabled();
+    let (taa, fxaa) = smoothing_state(&config);
+    config_resource.set(config);
     log::info!(
         "Current AA: TAA={}, FXAA={}",
         if taa { "ON" } else { "OFF" },
@@ -112,13 +121,10 @@ fn taa_toggle_system(world: &mut World) {
 fn update_overlay_system(world: &mut World) {
     // Get current AA state
     let (taa_enabled, fxaa_enabled) = {
-        let Some(render_state) = world.get_resource::<RenderState>() else {
+        let Some(config_resource) = world.get_resource::<RenderConfigResource>() else {
             return;
         };
-        (
-            render_state.is_taa_enabled(),
-            render_state.is_fxaa_enabled(),
-        )
+        smoothing_state(config_resource.config())
     };
 
     // Update debug overlay
@@ -139,6 +145,14 @@ fn update_overlay_system(world: &mut World) {
     ));
     overlay.add_line("");
     overlay.add_line("Look at thin poles and diagonal edges");
+}
+
+/// Whether TAA and FXAA are on in `config`.
+fn smoothing_state(config: &RenderConfig) -> (bool, bool) {
+    (
+        config.smoothing == Smoothing::Temporal,
+        matches!(config.smoothing, Smoothing::Fast(_)),
+    )
 }
 
 /// Creates a scene specifically designed to demonstrate TAA anti-aliasing.

@@ -4,11 +4,15 @@
 
 ```rust,no_run
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::{LampShadows, QualityTier, SunShadows};
 
 fn main() {
     // The sun in the scene casts shadows, so the renderer has to draw them.
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..Default::default()
+    };
 
     Game::new()
         .title("Game From Scene Demo")

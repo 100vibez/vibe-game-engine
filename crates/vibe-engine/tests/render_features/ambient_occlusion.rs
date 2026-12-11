@@ -4,16 +4,22 @@
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    AmbientLight, FeatureToggles, QualityTier, RenderPipelineConfig, DEFAULT_SSAO_RADIUS,
+    AmbientLight, Occlusion, QualityTier, RenderConfig, SsaoSettings, DEFAULT_SSAO_RADIUS,
 };
 
 use crate::common::*;
 
-fn config(ssao: bool) -> RenderPipelineConfig {
-    RenderPipelineConfig {
-        features: FeatureToggles {
-            ssao,
-            ..Default::default()
+fn config(ssao: bool) -> RenderConfig {
+    with_settings(ssao, QualityTier::Medium.ssao_settings())
+}
+
+/// Ambient occlusion with `settings` if `ssao` is on, and none otherwise.
+fn with_settings(ssao: bool, settings: SsaoSettings) -> RenderConfig {
+    RenderConfig {
+        occlusion: if ssao {
+            Occlusion::ScreenSpace(settings)
+        } else {
+            Occlusion::None
         },
         ..Default::default()
     }
@@ -89,7 +95,7 @@ fn occlusion_has_no_visible_pattern() {
     let scene = corner();
     let mut config = config(true);
     for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
-        config.ssao = tier.ssao_settings();
+        config.occlusion = Occlusion::ScreenSpace(tier.ssao_settings());
         let shot = require_gpu!(scene.shoot(&format!("ao_pattern_{tier:?}"), &config, 1));
         // Every row of the picture is at one distance from the corner.
         for z in [-0.95, -0.9, -0.8, -0.6] {
@@ -149,8 +155,7 @@ fn visible(scene: &mut TestScene, points: &[Vec3]) -> Option<Vec<f32>> {
     // Without any light, the engine adds one of its own.
     scene.sun(sun_light().with_intensity(0.0));
     let draw = |ssao| {
-        let mut config = config(ssao);
-        config.ssao = QualityTier::High.ssao_settings();
+        let mut config = with_settings(ssao, QualityTier::High.ssao_settings());
         config.debug.uniform_sky = Some(1.0);
         let mut renderer = scene.renderer(&config)?;
         renderer.world_mut().insert_resource(AmbientLight {

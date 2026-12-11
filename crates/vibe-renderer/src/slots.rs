@@ -1,0 +1,150 @@
+//! The settings of the slots of a frame: one for each job, with the engine's versions of it.
+//!
+//! "None" is a version like any other: it adds no pass and costs nothing. See the page
+//! "Features and slots" (`docs/rendering/features.md`).
+
+use crate::bloom::BloomSettings;
+use crate::contact_shadows::ContactShadowSettings;
+use crate::csm::CsmConfig;
+use crate::fxaa::FxaaSettings;
+use crate::pipeline_config::{AutoExposure, QualityTier};
+use crate::ssao::SsaoSettings;
+use crate::ssr::SsrSettings;
+
+/// How solid objects are lit. Transparent ones are always lit when they are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Surface {
+    /// Objects draw their materials first, and all of them are lit at once afterwards. It is
+    /// much faster with detailed models, and needs a little more memory.
+    #[default]
+    Deferred,
+    /// Objects are lit when they are drawn.
+    Forward,
+}
+
+/// The shadows of the sun.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum SunShadows {
+    /// Shadow maps in cascades, each farther from the camera and coarser.
+    Cascades(CsmConfig),
+    /// The sun lights everything it faces.
+    #[default]
+    None,
+}
+
+impl SunShadows {
+    /// The cascades of a quality tier.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        Self::Cascades(tier.csm_config())
+    }
+}
+
+/// The shadows of point and spot lights.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum LampShadows {
+    /// Shadow maps that all lamps share.
+    SharedMaps {
+        /// The size of the map of each lamp, in pixels.
+        resolution: u32,
+    },
+    /// Lamps light everything they face.
+    #[default]
+    None,
+}
+
+impl LampShadows {
+    /// The size of the maps of a quality tier.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        Self::SharedMaps {
+            resolution: tier.local_shadow_resolution(),
+        }
+    }
+}
+
+/// Short shadows on the screen, where objects touch. They darken the light of the sun, so
+/// they show only with [`SunShadows::Cascades`].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ContactShadows {
+    /// Rays marched over the picture towards the sun.
+    ScreenSpace(ContactShadowSettings),
+    /// None.
+    #[default]
+    None,
+}
+
+/// Light that arrives from around a place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IndirectLight {
+    /// Light from the sky as far as it reaches a place, and light that bounces, gathered in
+    /// probes in a grid.
+    Probes,
+    /// The sky lights everything, indoors as well.
+    #[default]
+    SkyOnly,
+}
+
+/// Ambient occlusion: how open each pixel is to the light around it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Occlusion {
+    /// From the depth and normals on the screen. [`QualityTier::ssao_settings`] gives ready
+    /// sets.
+    ScreenSpace(SsaoSettings),
+    /// Every pixel is open.
+    #[default]
+    None,
+}
+
+/// Reflections of the surroundings in smooth surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Reflections {
+    /// From the picture itself, where it shows what is reflected, and from the sky where not.
+    /// [`QualityTier::ssr_settings`] gives ready sets.
+    ScreenSpace(SsrSettings),
+    /// From the sky only.
+    #[default]
+    SkyOnly,
+}
+
+/// Objects that show what is behind them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Transparent {
+    /// Sorted from back to front and blended.
+    #[default]
+    SortedBlended,
+    /// Not drawn.
+    None,
+}
+
+/// How edges are smoothed, and how the picture reaches the size of the display.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Smoothing {
+    /// Each frame is mixed with the ones before it.
+    Temporal,
+    /// In the finished picture (FXAA).
+    Fast(FxaaSettings),
+    /// Not at all.
+    #[default]
+    None,
+}
+
+/// How bright the picture is made.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Exposure {
+    /// Follows the brightness of the picture, as an eye does.
+    Adapting(AutoExposure),
+    /// Only the exposure in stops of the output.
+    #[default]
+    Fixed,
+}
+
+/// A glow around bright parts of the picture.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Bloom {
+    /// Blurred copies of the bright parts, added to the picture.
+    Glow(BloomSettings),
+    /// None.
+    #[default]
+    None,
+}

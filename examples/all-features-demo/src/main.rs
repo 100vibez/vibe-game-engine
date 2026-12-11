@@ -35,7 +35,9 @@
 use std::f32::consts::{PI, TAU};
 use vibe_engine::advanced::math::EulerRot;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{FeatureToggles, Material, Skybox};
+use vibe_engine::renderer::{Bloom, ContactShadows, Exposure, IndirectLight, LampShadows};
+use vibe_engine::renderer::{Material, Occlusion, QualityTier, Reflections, Skybox};
+use vibe_engine::renderer::{Smoothing, SunShadows};
 
 /// What gold reflects (linear). Without any blue, it would mirror a blue sky as green.
 const GOLD: Vec4 = Vec4::new(1.0, 0.77, 0.34, 1.0);
@@ -58,18 +60,16 @@ fn main() {
     log::info!("");
 
     let scene = create_museum_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features = FeatureToggles {
-        shadows: true,
-        contact_shadows: true,
-        ssao: true,
-        indirect_light: true,
-        ssr: true,
-        bloom: true,
-        auto_exposure: true,
-        taa: true,
-        fxaa: false,
-    };
+    let mut config = RenderConfig::default();
+    config.sun_shadows = SunShadows::of(QualityTier::High);
+    config.lamp_shadows = LampShadows::of(QualityTier::High);
+    config.contact_shadows = ContactShadows::ScreenSpace(Default::default());
+    config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+    config.indirect_light = IndirectLight::Probes;
+    config.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
+    config.bloom = Bloom::Glow(Default::default());
+    config.exposure = Exposure::Adapting(Default::default());
+    config.smoothing = Smoothing::Temporal;
 
     Game::new()
         .title("All Features Demo - Vibe Engine Showcase")

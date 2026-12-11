@@ -5,13 +5,15 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    FeatureToggles, FxaaQuality, PointLight, RenderPipelineConfig, SpotLight,
+    Bloom, BloomSettings, ContactShadowSettings, ContactShadows, CsmConfig, FxaaQuality,
+    FxaaSettings, LampShadows, Occlusion, PointLight, QualityTier, Reflections, RenderConfig,
+    Smoothing, SpotLight, SsaoSettings, SsrSettings, SunShadows,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
 
-type Change = (&'static str, fn(&mut RenderPipelineConfig));
+type Change = (&'static str, fn(&mut RenderConfig));
 
 /// A shiny floor, things that stand on it and near each other, a glowing ball, thin bars,
 /// and lamps that cast shadows.
@@ -53,18 +55,14 @@ fn scene() -> TestScene {
     scene
 }
 
-/// Draws the scene once with `features` and once for each change, and returns the names of
-/// the changes that left the picture as it was.
+/// Draws the scene once with `base` and once for each change, and returns the names of the
+/// changes that left the picture as it was.
 fn without_effect(
     group: &str,
-    features: FeatureToggles,
+    base: RenderConfig,
     changes: &[Change],
 ) -> Option<Vec<&'static str>> {
     let scene = scene();
-    let base = RenderPipelineConfig {
-        features,
-        ..Default::default()
-    };
     let before = scene.shoot(&format!("settings_{group}"), &base, 2)?;
     let mut same = Vec::new();
     for (name, change) in changes {
@@ -79,128 +77,179 @@ fn without_effect(
     Some(same)
 }
 
+/// The settings of the chosen version of each slot. A test that asks for a version that is
+/// not chosen is wrong.
+fn cascades(c: &mut RenderConfig) -> &mut CsmConfig {
+    match &mut c.sun_shadows {
+        SunShadows::Cascades(cascades) => cascades,
+        SunShadows::None => panic!("the sun casts shadows in this test"),
+    }
+}
+
+fn contact(c: &mut RenderConfig) -> &mut ContactShadowSettings {
+    match &mut c.contact_shadows {
+        ContactShadows::ScreenSpace(settings) => settings,
+        ContactShadows::None => panic!("contact shadows are on in this test"),
+    }
+}
+
+fn ssao(c: &mut RenderConfig) -> &mut SsaoSettings {
+    match &mut c.occlusion {
+        Occlusion::ScreenSpace(settings) => settings,
+        Occlusion::None => panic!("ambient occlusion is on in this test"),
+    }
+}
+
+fn ssr(c: &mut RenderConfig) -> &mut SsrSettings {
+    match &mut c.reflections {
+        Reflections::ScreenSpace(settings) => settings,
+        Reflections::SkyOnly => panic!("reflections are on in this test"),
+    }
+}
+
+fn bloom(c: &mut RenderConfig) -> &mut BloomSettings {
+    match &mut c.bloom {
+        Bloom::Glow(settings) => settings,
+        Bloom::None => panic!("bloom is on in this test"),
+    }
+}
+
+fn fxaa(c: &mut RenderConfig) -> &mut FxaaSettings {
+    match &mut c.smoothing {
+        Smoothing::Fast(settings) => settings,
+        _ => panic!("FXAA is on in this test"),
+    }
+}
+
+/// The shadows of the sun and of lamps, of the high tier.
+fn shadows() -> RenderConfig {
+    let mut config = RenderConfig::default();
+    cast_shadows(&mut config);
+    config
+}
+
 // REQ-RND-029
 #[test]
 fn every_setting_of_the_sun_shadows_changes_the_picture() {
-    let features = FeatureToggles {
-        shadows: true,
-        ..Default::default()
-    };
     let changes: &[Change] = &[
-        ("cascade_count", |c| c.shadows.cascades.cascade_count = 1),
+        ("cascade_count", |c| cascades(c).cascade_count = 1),
         ("shadow_distance", |c| {
-            c.shadows.cascades.shadow_distance = 6.0;
+            cascades(c).shadow_distance = 6.0;
         }),
-        ("split_lambda", |c| c.shadows.cascades.split_lambda = 0.1),
+        ("split_lambda", |c| cascades(c).split_lambda = 0.1),
         ("cascade_resolution", |c| {
-            c.shadows.cascades.cascade_resolution = 256;
+            cascades(c).cascade_resolution = 256;
         }),
-        ("depth_bias", |c| c.shadows.cascades.depth_bias = 0.3),
-        ("max_slope", |c| c.shadows.cascades.max_slope = 0.2),
+        ("depth_bias", |c| cascades(c).depth_bias = 0.3),
+        ("max_slope", |c| cascades(c).max_slope = 0.2),
         ("blend_enabled", |c| {
-            c.shadows.cascades.blend_enabled = false;
+            cascades(c).blend_enabled = false;
         }),
         ("pcf_kernel_size", |c| {
-            c.shadows.cascades.pcf_kernel_size = 1;
+            cascades(c).pcf_kernel_size = 1;
         }),
-        ("lamp_resolution", |c| c.shadows.lamp_resolution = 128),
+        ("lamp_resolution", |c| {
+            c.lamp_shadows = LampShadows::SharedMaps { resolution: 128 };
+        }),
     ];
-    let same = require_gpu!(without_effect("shadows", features, changes));
+    let same = require_gpu!(without_effect("shadows", shadows(), changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
 // REQ-RND-029
 #[test]
 fn every_setting_of_contact_shadows_changes_the_picture() {
-    let features = FeatureToggles {
-        shadows: true,
-        contact_shadows: true,
-        ..Default::default()
+    let base = RenderConfig {
+        contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
+        ..shadows()
     };
     let changes: &[Change] = &[
-        ("max_distance", |c| c.shadows.contact.max_distance = 3.0),
-        ("thickness", |c| c.shadows.contact.thickness = 1.0),
-        ("steps", |c| c.shadows.contact.steps = 2),
-        ("intensity", |c| c.shadows.contact.intensity = 1.0),
+        ("max_distance", |c| contact(c).max_distance = 3.0),
+        ("thickness", |c| contact(c).thickness = 1.0),
+        ("steps", |c| contact(c).steps = 2),
+        ("intensity", |c| contact(c).intensity = 1.0),
     ];
-    let same = require_gpu!(without_effect("contact", features, changes));
+    let same = require_gpu!(without_effect("contact", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
 // REQ-RND-029
 #[test]
 fn every_setting_of_ambient_occlusion_changes_the_picture() {
-    let features = FeatureToggles {
-        ssao: true,
+    let base = RenderConfig {
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
         ..Default::default()
     };
     let changes: &[Change] = &[
-        ("radius", |c| c.ssao.radius = 2.0),
-        ("thickness", |c| c.ssao.thickness = 1.5),
-        ("intensity", |c| c.ssao.intensity = 3.0),
-        ("slices", |c| c.ssao.slices = 4),
-        ("steps", |c| c.ssao.steps = 2),
-        ("blur_passes", |c| c.ssao.blur_passes = 0),
-        ("half_resolution", |c| c.ssao.half_resolution = false),
+        ("radius", |c| ssao(c).radius = 2.0),
+        ("thickness", |c| ssao(c).thickness = 1.5),
+        ("intensity", |c| ssao(c).intensity = 3.0),
+        ("slices", |c| ssao(c).slices = 4),
+        ("steps", |c| ssao(c).steps = 2),
+        ("blur_passes", |c| ssao(c).blur_passes = 0),
+        ("half_resolution", |c| ssao(c).half_resolution = false),
     ];
-    let same = require_gpu!(without_effect("ssao", features, changes));
+    let same = require_gpu!(without_effect("ssao", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
 // REQ-RND-029
 #[test]
 fn every_setting_of_reflections_changes_the_picture() {
-    let features = FeatureToggles {
-        ssr: true,
+    let base = RenderConfig {
+        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
         ..Default::default()
     };
     let changes: &[Change] = &[
-        ("max_distance", |c| c.ssr.max_distance = 1.0),
-        ("thickness", |c| c.ssr.thickness = 3.0),
-        ("max_steps", |c| c.ssr.max_steps = 4),
-        ("refinement_steps", |c| c.ssr.refinement_steps = 0),
+        ("max_distance", |c| ssr(c).max_distance = 1.0),
+        ("thickness", |c| ssr(c).thickness = 3.0),
+        ("max_steps", |c| ssr(c).max_steps = 4),
+        ("refinement_steps", |c| ssr(c).refinement_steps = 0),
         ("half_resolution", |c| {
-            c.ssr.half_resolution = !c.ssr.half_resolution;
+            let settings = ssr(c);
+            settings.half_resolution = !settings.half_resolution;
         }),
-        ("roughness_threshold", |c| c.ssr.roughness_threshold = 0.05),
-        ("edge_fade_distance", |c| c.ssr.edge_fade_distance = 0.45),
-        ("intensity", |c| c.ssr.intensity = 0.2),
+        ("roughness_threshold", |c| ssr(c).roughness_threshold = 0.05),
+        ("edge_fade_distance", |c| ssr(c).edge_fade_distance = 0.45),
+        ("intensity", |c| ssr(c).intensity = 0.2),
     ];
-    let same = require_gpu!(without_effect("ssr", features, changes));
+    let same = require_gpu!(without_effect("ssr", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
 // REQ-RND-029
 #[test]
 fn every_setting_of_bloom_changes_the_picture() {
-    let features = FeatureToggles {
-        bloom: true,
+    let base = RenderConfig {
+        bloom: Bloom::Glow(BloomSettings::default()),
         ..Default::default()
     };
     let changes: &[Change] = &[
-        ("threshold", |c| c.bloom.threshold = 0.2),
-        ("intensity", |c| c.bloom.intensity = 1.0),
-        ("knee", |c| c.bloom.knee = 0.9),
-        ("mip_levels", |c| c.bloom.mip_levels = 2),
+        ("threshold", |c| bloom(c).threshold = 0.2),
+        ("intensity", |c| bloom(c).intensity = 1.0),
+        ("knee", |c| bloom(c).knee = 0.9),
+        ("mip_levels", |c| bloom(c).mip_levels = 2),
     ];
-    let same = require_gpu!(without_effect("bloom", features, changes));
+    let same = require_gpu!(without_effect("bloom", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
 // REQ-RND-029
 #[test]
 fn every_setting_of_fxaa_changes_the_picture() {
-    let features = FeatureToggles {
-        fxaa: true,
+    let base = RenderConfig {
+        smoothing: Smoothing::Fast(FxaaSettings::default()),
         ..Default::default()
     };
     let changes: &[Change] = &[
-        ("quality", |c| c.fxaa.quality = FxaaQuality::Low),
-        ("edge_threshold", |c| c.fxaa.edge_threshold = 0.333),
-        ("edge_threshold_min", |c| c.fxaa.edge_threshold_min = 0.0312),
-        ("subpixel_quality", |c| c.fxaa.subpixel_quality = 0.0),
+        ("quality", |c| fxaa(c).quality = FxaaQuality::Low),
+        ("edge_threshold", |c| fxaa(c).edge_threshold = 0.333),
+        ("edge_threshold_min", |c| {
+            fxaa(c).edge_threshold_min = 0.0312;
+        }),
+        ("subpixel_quality", |c| fxaa(c).subpixel_quality = 0.0),
     ];
-    let same = require_gpu!(without_effect("fxaa", features, changes));
+    let same = require_gpu!(without_effect("fxaa", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
@@ -208,12 +257,14 @@ fn every_setting_of_fxaa_changes_the_picture() {
 #[test]
 fn a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start() {
     let scene = scene();
-    let mut start = RenderPipelineConfig::default();
-    start.features.bloom = true;
-    start.features.ssao = true;
+    let start = RenderConfig {
+        bloom: Bloom::Glow(BloomSettings::default()),
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+        ..Default::default()
+    };
     let mut changed = start.clone();
-    changed.bloom.intensity = 1.0;
-    changed.ssao.radius = 2.0;
+    bloom(&mut changed).intensity = 1.0;
+    ssao(&mut changed).radius = 2.0;
 
     let mut renderer = require_gpu!(scene.renderer(&start));
     let before = scene.shoot_with(&mut renderer, "settings_live_before", 2);
@@ -229,7 +280,7 @@ fn a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start() {
     // Another part of the configuration changes: the settings stay.
     let mut more = changed.clone();
     more.output.exposure = 0.0;
-    more.features.fxaa = true;
+    more.smoothing = Smoothing::Fast(FxaaSettings::default());
     renderer.set_config(more.clone());
     let kept = scene.shoot_with(&mut renderer, "settings_live_kept", 2);
     let fresh = scene

@@ -97,8 +97,8 @@ pub mod prelude {
     pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
     // ===== RENDER SETTINGS =====
-    pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderPipelineConfigResource};
-    pub use crate::renderer::{AntiAliasingMode, RenderPipelineConfig, Tonemapping};
+    pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
+    pub use crate::renderer::{AntiAliasingMode, RenderConfig, Tonemapping};
 
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};

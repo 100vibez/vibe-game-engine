@@ -7,7 +7,7 @@
 use vibe_engine::math::Vec3;
 use vibe_engine::render::{HeadlessRenderer, PREPARE_FRAME, READ_WORLD};
 use vibe_engine::renderer::timing::FrameTimes;
-use vibe_engine::renderer::{FeatureToggles, RenderPipelineConfig};
+use vibe_engine::renderer::{Bloom, BloomSettings, Occlusion, QualityTier, RenderConfig};
 
 use crate::common::*;
 
@@ -18,16 +18,16 @@ fn scene() -> TestScene {
     scene
 }
 
-fn config(ssao: bool) -> RenderPipelineConfig {
-    RenderPipelineConfig {
-        features: FeatureToggles {
-            shadows: true,
-            ssao,
-            bloom: true,
-            ..Default::default()
-        },
+fn config(ssao: bool) -> RenderConfig {
+    let mut config = RenderConfig {
+        bloom: Bloom::Glow(BloomSettings::default()),
         ..Default::default()
+    };
+    cast_shadows(&mut config);
+    if ssao {
+        config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
     }
+    config
 }
 
 /// Draws frames that each wait for the GPU, until a report has arrived.

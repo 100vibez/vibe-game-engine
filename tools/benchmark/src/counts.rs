@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::work::FrameCounts;
-use vibe_engine::renderer::PipelineTemplate;
+use vibe_engine::renderer::Surface;
 
 use crate::scenes::{self, Scene};
 
@@ -179,7 +179,7 @@ fn count(scene: Scene) -> Result<SceneCounts, String> {
         compression: TextureCompression::Off,
         folder: None,
     };
-    let config = crate::config(PipelineTemplate::Deferred);
+    let config = crate::config(Surface::Deferred);
     let mut renderer =
         HeadlessRenderer::with_textures(scene.document, config, &textures, SIZE.0, SIZE.1)?;
     let move_to = |part: f32, renderer: &mut HeadlessRenderer| {

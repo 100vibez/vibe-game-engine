@@ -281,7 +281,7 @@ impl Node for ShadowPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = settings.config.features.shadows;
+        self.enabled = matches!(settings.config.sun_shadows, crate::SunShadows::Cascades(_));
     }
 
     fn is_enabled(&self) -> bool {

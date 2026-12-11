@@ -5,13 +5,14 @@ use crate::post_processing::{blended_pixels, edge_scene};
 use vibe_engine::math::{Mat4, Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{FeatureToggles, RenderPipelineConfig};
+use vibe_engine::renderer::{RenderConfig, Smoothing};
 
-fn config(taa: bool) -> RenderPipelineConfig {
-    RenderPipelineConfig {
-        features: FeatureToggles {
-            taa,
-            ..Default::default()
+fn config(taa: bool) -> RenderConfig {
+    RenderConfig {
+        smoothing: if taa {
+            Smoothing::Temporal
+        } else {
+            Smoothing::None
         },
         ..Default::default()
     }

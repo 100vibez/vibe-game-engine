@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{Material, RenderPipelineConfig};
+use vibe_engine::renderer::{Bloom, BloomSettings, Material, RenderConfig, Smoothing};
 use vibe_engine::scene::SceneBuilderExt;
 
 /// Renders one cube that fills the middle of the screen with the material.
@@ -14,7 +14,7 @@ fn shoot(name: &str, material: Material) -> Option<Shot> {
     );
     scene.sun(light.with_intensity(2.0));
     scene.cube(Vec3::ZERO, Vec3::splat(2.0), material);
-    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    scene.shoot(name, &RenderConfig::default(), 1)
 }
 
 const LEFT: Vec3 = Vec3::new(-0.5, 0.0, 1.0);
@@ -50,7 +50,7 @@ fn roughness_and_metallic_change_shading() {
             ..matte(0.3, 0.3, 0.3)
         };
         scene.sphere(Vec3::ZERO, 2.0, material);
-        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+        scene.shoot(name, &RenderConfig::default(), 1)
     };
     let rough = require_gpu!(shoot("rough", 0.0, 0.9));
     let smooth = require_gpu!(shoot("smooth", 0.0, 0.2));
@@ -71,7 +71,7 @@ fn sphere_in_the_sun(name: &str, material: Material, sun: f32) -> Option<Shot> {
     let light = vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE);
     scene.sun(light.with_intensity(sun));
     scene.sphere(Vec3::ZERO, 2.0, material);
-    scene.shoot(name, &RenderPipelineConfig::default(), 1)
+    scene.shoot(name, &RenderConfig::default(), 1)
 }
 
 #[test]
@@ -101,9 +101,13 @@ fn extreme_highlights_do_not_spoil_the_picture() {
     scene.sun(light.with_intensity(1000.0));
     scene.sphere(Vec3::ZERO, 2.0, mirror(Vec3::ONE));
     for taa in [false, true] {
-        let mut config = RenderPipelineConfig::default();
-        config.features.bloom = true;
-        config.features.taa = taa;
+        let mut config = RenderConfig {
+            bloom: Bloom::Glow(BloomSettings::default()),
+            ..Default::default()
+        };
+        if taa {
+            config.smoothing = Smoothing::Temporal;
+        }
         let shot = require_gpu!(scene.shoot(&format!("extreme_{taa}"), &config, 4));
         let highlight = shot.luma(Vec3::new(0.0, 0.0, 1.0));
         assert!(highlight > 0.9, "the highlight is {highlight}");
@@ -232,7 +236,7 @@ fn transparent_material_shows_what_is_behind() {
             ..matte(1.0, 0.0, 0.0)
         };
         scene.cube(Vec3::new(0.0, 0.0, 1.0), Vec3::new(2.0, 2.0, 0.1), glass);
-        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+        scene.shoot(name, &RenderConfig::default(), 1)
     };
     let point = Vec3::new(0.0, 0.0, 1.05);
     let opaque = require_gpu!(shoot("alpha_opaque", 1.0)).color(point);
@@ -259,7 +263,7 @@ fn normal_maps_follow_the_gltf_convention() {
             .scale(6.0, 1.0, 6.0)
             .material(matte(0.5, 0.5, 0.5).with_normal_texture(path.clone()))
             .build();
-        scene.shoot(name, &RenderPipelineConfig::default(), 1)
+        scene.shoot(name, &RenderConfig::default(), 1)
     };
     let from_top = require_gpu!(shoot("normal_from_top", Vec3::new(0.0, -0.5, 1.0)));
     let from_bottom = require_gpu!(shoot("normal_from_bottom", Vec3::new(0.0, -0.5, -1.0)));
@@ -288,7 +292,7 @@ fn detailed_textures_do_not_shimmer_in_the_distance() {
 
     let mut scene = TestScene::new(Vec3::new(0.0, 0.3, 30.0), Vec3::ZERO);
     scene.cube(Vec3::ZERO, Vec3::splat(8.0), pattern);
-    let shot = require_gpu!(scene.shoot("mipmaps", &RenderPipelineConfig::default(), 1));
+    let shot = require_gpu!(scene.shoot("mipmaps", &RenderConfig::default(), 1));
     let (x, y) = shot.pixel(Vec3::new(0.0, 0.0, 4.0));
     let values: Vec<_> = (0..40)
         .flat_map(|i| (0..40).map(move |j| (i, j)))
@@ -304,7 +308,7 @@ fn detailed_textures_do_not_shimmer_in_the_distance() {
     // Averaging has to happen in linear light: half of it, not half of the code.
     let mut plain = TestScene::new(Vec3::new(0.0, 0.3, 30.0), Vec3::ZERO);
     plain.cube(Vec3::ZERO, Vec3::splat(8.0), glowing(Vec3::splat(0.5), 1.0));
-    let even = require_gpu!(plain.shoot("mipmaps_even", &RenderPipelineConfig::default(), 1));
+    let even = require_gpu!(plain.shoot("mipmaps_even", &RenderConfig::default(), 1));
     let point = Vec3::new(0.0, 0.0, 4.0);
     let error = (shot.luma(point) - even.luma(point)).abs();
     assert!(error < 0.02, "average brightness is off by {error}");

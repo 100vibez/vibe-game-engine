@@ -382,7 +382,9 @@ impl Node for SsrPass {
     }
 
     fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.settings = settings.config.ssr_settings();
+        if let Some(ssr) = settings.config.ssr_settings() {
+            self.settings = ssr;
+        }
         self.enabled = self.settings.enabled;
     }
 

@@ -11,7 +11,7 @@ use thiserror::Error;
 
 use crate::graph::{BufferHandle, CompiledGraph, TextureHandle};
 use crate::pass::PassResources;
-use crate::pipeline_config::{ConfigError, RenderPipelineConfig};
+use crate::pipeline_config::{ConfigError, RenderConfig};
 
 mod compute;
 mod debug;
@@ -88,7 +88,7 @@ pub struct FrameTargets {
     pub base_color: Option<TextureHandle>,
     /// Light that surfaces send out, for deferred lighting.
     pub emissive: Option<TextureHandle>,
-    /// Bloom, for the tone mapping.
+    /// Glow, for the tone mapping.
     pub bloom: Option<TextureHandle>,
     /// The factor for the light, chosen from the brightness of the picture.
     pub exposure: Option<BufferHandle>,
@@ -121,7 +121,7 @@ pub trait PipelineBuilder {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        config: &RenderPipelineConfig,
+        config: &RenderConfig,
         world: &RenderWorldData,
         features: &mut FrameFeatures,
     ) -> Result<CompiledPipeline, PipelineBuildError>;
@@ -136,7 +136,7 @@ impl PipelineBuilder for ForwardPlusBuilder {
         &self,
         _device: &wgpu::Device,
         _queue: &wgpu::Queue,
-        config: &RenderPipelineConfig,
+        config: &RenderConfig,
         world: &RenderWorldData,
         features: &mut FrameFeatures,
     ) -> Result<CompiledPipeline, PipelineBuildError> {
@@ -153,7 +153,7 @@ impl FrameTargets {
 }
 
 fn build_forward_plus_pipeline(
-    config: &RenderPipelineConfig,
+    config: &RenderConfig,
     world: &RenderWorldData,
     features: &mut FrameFeatures,
 ) -> Result<CompiledPipeline, PipelineBuildError> {
@@ -176,10 +176,31 @@ fn build_forward_plus_pipeline(
 mod tests {
     use super::*;
     use crate::feature::{Reads, RenderFeature};
+    use crate::{
+        Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, QualityTier,
+        Reflections, Smoothing, SunShadows,
+    };
+
+    /// Every slot with the engine's version that does the most.
+    fn everything() -> RenderConfig {
+        let tier = QualityTier::Medium;
+        RenderConfig {
+            sun_shadows: SunShadows::of(tier),
+            lamp_shadows: LampShadows::of(tier),
+            indirect_light: IndirectLight::Probes,
+            occlusion: Occlusion::ScreenSpace(tier.ssao_settings()),
+            contact_shadows: ContactShadows::ScreenSpace(crate::ContactShadowSettings::default()),
+            reflections: Reflections::ScreenSpace(tier.ssr_settings()),
+            smoothing: Smoothing::Temporal,
+            exposure: Exposure::Adapting(crate::AutoExposure::default()),
+            bloom: Bloom::Glow(crate::BloomSettings::default()),
+            ..RenderConfig::default()
+        }
+    }
 
     #[test]
     fn forward_plus_builder_compiles_minimal_graph() {
-        let config = RenderPipelineConfig::default();
+        let config = RenderConfig::default();
         let world = RenderWorldData {
             frame_index: 0,
             target_size: (1280, 720),
@@ -201,10 +222,10 @@ mod tests {
             target_size: (1280, 720),
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
         };
-        let mut config = RenderPipelineConfig::default();
+        let mut config = RenderConfig::default();
         let without = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
             .expect("pipeline builds");
-        config.features.fxaa = true;
+        config.smoothing = Smoothing::Fast(crate::FxaaSettings::default());
         let with = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
             .expect("pipeline builds");
 
@@ -215,8 +236,8 @@ mod tests {
 
     #[test]
     fn temporal_anti_aliasing_gets_motion_vectors() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.taa = true;
+        let mut config = RenderConfig::default();
+        config.smoothing = Smoothing::Temporal;
         let world = RenderWorldData {
             frame_index: 0,
             target_size: (1280, 720),
@@ -230,16 +251,7 @@ mod tests {
 
     #[test]
     fn the_order_of_the_passes_follows_from_what_they_read_and_write() {
-        let mut config = RenderPipelineConfig::default();
-        let f = &mut config.features;
-        (
-            f.shadows,
-            f.contact_shadows,
-            f.ssao,
-            f.indirect_light,
-            f.ssr,
-        ) = (true, true, true, true, true);
-        (f.bloom, f.auto_exposure, f.taa, f.fxaa) = (true, true, true, true);
+        let mut config = everything();
         config.output.scale = 0.5;
         let world = RenderWorldData {
             target_size: (1280, 720),
@@ -252,22 +264,20 @@ mod tests {
 
         let expected = "shadows local_shadows indirect_light gbuffer motion_vectors hiz_generate \
             ssao skybox opaque ssr transparent taa scale exposure depth_debug bloom hiz_debug \
-            shadow_debug overdraw_debug debug_scale tonemap aa";
+            shadow_debug overdraw_debug debug_scale tonemap";
         assert_eq!(order.join(" "), expected);
     }
 
     #[test]
     fn a_pass_without_its_input_stops_the_frame_with_its_name() {
-        let mut config = RenderPipelineConfig::default();
-        config.features.ssao = true;
+        let config = everything();
         let world = RenderWorldData {
             target_size: (1280, 720),
             ..Default::default()
         };
         let (mut frame, mut targets) = FrameBuilder::new(&config, &world, Reads::NOTHING);
-        let mut occlusion = scene::Occlusion {
-            settings: config.ssao.clone(),
-        };
+        let settings = crate::QualityTier::Medium.ssao_settings();
+        let mut occlusion = scene::ScreenSpaceOcclusion { settings };
 
         occlusion.build(&mut frame, &mut targets);
 
@@ -288,16 +298,16 @@ mod tests {
             target_size: (1280, 720),
             ..Default::default()
         };
-        let has_pyramid = |config: &RenderPipelineConfig| {
+        let has_pyramid = |config: &RenderConfig| {
             let features = &mut FrameFeatures::default();
             let pipeline = build_forward_plus_pipeline(config, &world, features).expect("builds");
             let mut passes = pipeline.graph.execution_order().map(|pass| pass.name());
             passes.any(|name| name == "hiz_generate")
         };
-        let mut config = RenderPipelineConfig::default();
-        config.features.ssao = true;
+        let mut config = RenderConfig::default();
+        config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
         assert!(!has_pyramid(&config), "ambient occlusion does not read it");
-        config.features.ssr = true;
+        config.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
         assert!(has_pyramid(&config), "reflections read it");
     }
 }

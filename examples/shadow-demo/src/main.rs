@@ -13,15 +13,18 @@
 
 use std::f32::consts::PI;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::Material;
+use vibe_engine::renderer::{LampShadows, Material, QualityTier, SunShadows};
 
 fn main() {
     env_logger::init();
     log::info!("Shadow Demo - Shadow Mapping Showcase");
 
     let scene = create_shadow_scene();
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..Default::default()
+    };
 
     Game::new()
         .title("Shadow Demo")

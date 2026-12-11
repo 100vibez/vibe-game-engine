@@ -6,10 +6,11 @@
 
 use thiserror::Error;
 
-use crate::bloom::BloomSettings;
-use crate::contact_shadows::ContactShadowSettings;
 use crate::csm::CsmConfig;
-use crate::fxaa::FxaaSettings;
+use crate::slots::{
+    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
+    SunShadows, Surface, Transparent,
+};
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
@@ -54,39 +55,6 @@ pub enum DebugVisualization {
     ShadowAtlas,
     /// How often each pixel is drawn.
     Overdraw,
-}
-
-/// How solid objects are lit. Transparent ones are always lit when they are drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum PipelineTemplate {
-    /// Objects are lit when they are drawn.
-    ForwardPlus,
-    /// Objects draw their materials first, and all of them are lit at once afterwards. It
-    /// is much faster with detailed models, and needs a little more memory.
-    #[default]
-    Deferred,
-}
-
-/// Feature toggles for the render pipeline.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct FeatureToggles {
-    pub shadows: bool,
-    /// Short screen-space shadows where objects touch. Needs `shadows`.
-    pub contact_shadows: bool,
-    pub ssao: bool,
-    /// Light from the sky as far as it reaches a place, and light that bounces. Without it,
-    /// the sky lights everything, indoors as well.
-    pub indirect_light: bool,
-    pub ssr: bool,
-    pub bloom: bool,
-    /// Adapts the exposure to the brightness of the picture. See
-    /// [`OutputSettings::auto_exposure`].
-    pub auto_exposure: bool,
-    /// Temporal anti-aliasing: mixes each frame with the ones before it.
-    pub taa: bool,
-    /// Smooths edges in the finished picture. With `taa` as well, the game starts with temporal
-    /// anti-aliasing and can switch between the two while it runs.
-    pub fxaa: bool,
 }
 
 /// Quality tiers for major features.
@@ -150,48 +118,14 @@ impl Default for QualityTier {
     }
 }
 
-/// The settings of all shadows.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ShadowSettings {
-    /// The cascades of the sun.
-    pub cascades: CsmConfig,
-    /// Size of each shadow map of a point or spot light.
-    pub lamp_resolution: u32,
-    /// Short shadows on the screen, where objects touch. `enabled` is set by
-    /// `features.contact_shadows`.
-    pub contact: ContactShadowSettings,
-}
-
-impl ShadowSettings {
-    /// The settings of a quality tier.
-    #[must_use]
-    pub fn of(tier: QualityTier) -> Self {
-        Self {
-            cascades: tier.csm_config(),
-            lamp_resolution: tier.local_shadow_resolution(),
-            contact: ContactShadowSettings::default(),
-        }
-    }
-}
-
-impl Default for ShadowSettings {
-    fn default() -> Self {
-        Self::of(QualityTier::High)
-    }
-}
-
 /// Output settings for the renderer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputSettings {
     pub scale: f32,
     pub depth_format: wgpu::TextureFormat,
-    /// Curve used to convert HDR colours for the display.
-    pub tonemapping: Tonemapping,
-    /// Exposure in stops. Each step doubles the brightness. With `auto_exposure`, it is added
-    /// to the one that was found.
+    /// Exposure in stops. Each step doubles the brightness. With [`Exposure::Adapting`], it is
+    /// added to the one that was found.
     pub exposure: f32,
-    /// Limits and speed of the automatic exposure.
-    pub auto_exposure: AutoExposure,
 }
 
 /// How the exposure follows the brightness of the picture.
@@ -224,46 +158,62 @@ impl Default for OutputSettings {
         Self {
             scale: 1.0,
             depth_format: wgpu::TextureFormat::Depth32Float,
-            tonemapping: Tonemapping::ACES,
             exposure: 0.0,
-            auto_exposure: AutoExposure::default(),
         }
     }
 }
 
-/// Render pipeline configuration used to build a render graph.
+/// The configuration of the renderer: one setting for each slot of the frame, and the output.
+///
+/// Each slot holds one of the engine's versions of its job, with the settings of that version.
+/// [`RenderConfig::default`] is the frame that a game gets without saying anything.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RenderPipelineConfig {
-    pub template: PipelineTemplate,
-    /// Which features are on. A feature that is off costs nothing, whatever its settings say.
-    pub features: FeatureToggles,
-    /// Settings of the shadows. A quality tier gives a ready set: `ShadowSettings::of`.
-    pub shadows: ShadowSettings,
-    /// Settings of ambient occlusion. `QualityTier::ssao_settings` gives a ready set.
-    /// `enabled` is set by `features.ssao`.
-    pub ssao: SsaoSettings,
-    /// Settings of reflections on the screen. `QualityTier::ssr_settings` gives a ready set.
-    /// `enabled` is set by `features.ssr`, `jitter_enabled` by `features.taa` and
-    /// `debug_mode` by `debug.ssr_debug_mode`.
-    pub ssr: SsrSettings,
-    /// Settings of bloom.
-    pub bloom: BloomSettings,
-    /// Settings of the fast smoothing of edges (FXAA).
-    pub fxaa: FxaaSettings,
+pub struct RenderConfig {
+    /// The shadows of the sun.
+    pub sun_shadows: SunShadows,
+    /// The shadows of point and spot lights.
+    pub lamp_shadows: LampShadows,
+    /// Light that arrives from around a place.
+    pub indirect_light: IndirectLight,
+    /// How solid objects are lit.
+    pub surface: Surface,
+    /// Ambient occlusion.
+    pub occlusion: Occlusion,
+    /// Short shadows where objects touch.
+    pub contact_shadows: ContactShadows,
+    /// Reflections in smooth surfaces.
+    pub reflections: Reflections,
+    /// Objects that show what is behind them.
+    pub transparent: Transparent,
+    /// How edges are smoothed.
+    pub smoothing: Smoothing,
+    /// How bright the picture is made.
+    pub exposure: Exposure,
+    /// A glow around bright parts.
+    pub bloom: Bloom,
+    /// The curve that turns the light of the picture into colours for the display.
+    pub tonemapping: Tonemapping,
     pub output: OutputSettings,
     pub debug: DebugSettings,
 }
 
-impl Default for RenderPipelineConfig {
+impl Default for RenderConfig {
+    /// The default frame: solid objects lit afterwards, transparent objects, and ACES. Every
+    /// other slot is "none", "sky only" or "fixed".
     fn default() -> Self {
         Self {
-            template: PipelineTemplate::default(),
-            features: FeatureToggles::default(),
-            shadows: ShadowSettings::default(),
-            ssao: QualityTier::Medium.ssao_settings(),
-            ssr: QualityTier::Medium.ssr_settings(),
-            bloom: BloomSettings::default(),
-            fxaa: FxaaSettings::default(),
+            sun_shadows: SunShadows::None,
+            lamp_shadows: LampShadows::None,
+            indirect_light: IndirectLight::SkyOnly,
+            surface: Surface::Deferred,
+            occlusion: Occlusion::None,
+            contact_shadows: ContactShadows::None,
+            reflections: Reflections::SkyOnly,
+            transparent: Transparent::SortedBlended,
+            smoothing: Smoothing::None,
+            exposure: Exposure::Fixed,
+            bloom: Bloom::None,
+            tonemapping: Tonemapping::ACES,
             output: OutputSettings::default(),
             debug: DebugSettings::default(),
         }
@@ -300,15 +250,28 @@ pub enum ConfigError {
     InvalidOutputScale,
 }
 
-impl RenderPipelineConfig {
-    /// Returns the settings of reflections on the screen that follow from this configuration.
+impl RenderConfig {
+    /// The settings of reflections on the screen, if they are chosen, with what follows from
+    /// the rest of the configuration.
     #[must_use]
-    pub fn ssr_settings(&self) -> SsrSettings {
-        let mut settings = self.ssr;
-        settings.enabled = self.features.ssr;
+    pub fn ssr_settings(&self) -> Option<SsrSettings> {
+        let Reflections::ScreenSpace(mut settings) = self.reflections else {
+            return None;
+        };
+        settings.enabled = true;
         settings.debug_mode = self.debug.ssr_debug_mode;
-        settings.jitter_enabled = self.features.taa;
-        settings
+        settings.jitter_enabled = self.smoothing == Smoothing::Temporal;
+        Some(settings)
+    }
+
+    /// How edges are smoothed, as the passes name it.
+    #[must_use]
+    pub fn anti_aliasing(&self) -> AntiAliasingMode {
+        match self.smoothing {
+            Smoothing::Temporal => AntiAliasingMode::TAA,
+            Smoothing::Fast(_) => AntiAliasingMode::FXAA,
+            Smoothing::None => AntiAliasingMode::Off,
+        }
     }
 
     /// Validates the configuration for internal consistency.
@@ -327,7 +290,7 @@ mod tests {
 
     #[test]
     fn validate_rejects_zero_scale() {
-        let mut config = RenderPipelineConfig::default();
+        let mut config = RenderConfig::default();
         config.output.scale = 0.0;
 
         assert_eq!(config.validate(), Err(ConfigError::InvalidOutputScale));
@@ -335,7 +298,7 @@ mod tests {
 
     #[test]
     fn validate_accepts_default() {
-        let config = RenderPipelineConfig::default();
+        let config = RenderConfig::default();
         assert_eq!(config.validate(), Ok(()));
     }
 }

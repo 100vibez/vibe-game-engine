@@ -23,14 +23,18 @@
 //!    ```
 
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::{LampShadows, QualityTier, SunShadows};
 
 fn main() {
     env_logger::init();
     log::info!("Game From Scene Example - Scene-Driven Development");
 
     // The sun in the scene casts shadows, so the renderer has to draw them.
-    let mut config = RenderPipelineConfig::default();
-    config.features.shadows = true;
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..Default::default()
+    };
 
     // Option 1: Load scene from file (development workflow)
     // The scene file is read once, when the game starts. A change to the file shows at the

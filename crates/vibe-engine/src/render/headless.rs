@@ -12,7 +12,7 @@ use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
-use vibe_renderer::{Camera, RenderContext, RenderPipelineConfig};
+use vibe_renderer::{Camera, RenderConfig, RenderContext};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_hdr_texture, read_texture};
@@ -38,7 +38,7 @@ impl HeadlessRenderer {
     /// the render pipeline cannot be created.
     pub fn new(
         scene: SceneDocument,
-        config: RenderPipelineConfig,
+        config: RenderConfig,
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
@@ -48,7 +48,7 @@ impl HeadlessRenderer {
     /// The same as [`Self::new`], with settings for the textures of materials.
     pub fn with_textures(
         scene: SceneDocument,
-        config: RenderPipelineConfig,
+        config: RenderConfig,
         textures: &TextureSettings,
         width: u32,
         height: u32,
@@ -127,7 +127,7 @@ impl HeadlessRenderer {
     }
 
     /// Changes the configuration of the renderer, as a game does while it runs.
-    pub fn set_config(&mut self, config: RenderPipelineConfig) {
+    pub fn set_config(&mut self, config: RenderConfig) {
         if self.state.update_pipeline_config(config) {
             self.state.rebuild_pipeline();
         }

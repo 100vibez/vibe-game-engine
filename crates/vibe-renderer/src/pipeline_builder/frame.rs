@@ -12,7 +12,7 @@ use crate::graph::{
     RenderGraph, RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
 use crate::pass::{Node, PassResources, MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
-use crate::pipeline_config::RenderPipelineConfig;
+use crate::pipeline_config::RenderConfig;
 
 /// A pass that is made the first time it runs. A feature that keeps it hands it to the
 /// frame each time the frame is put together.
@@ -36,7 +36,7 @@ pub struct FramePlan {
 }
 
 impl FramePlan {
-    fn new(config: &RenderPipelineConfig, world: &RenderWorldData) -> Self {
+    fn new(config: &RenderConfig, world: &RenderWorldData) -> Self {
         let (width, height) = world.target_size;
         Self {
             width: ((width as f32) * config.output.scale).round().max(1.0) as u32,
@@ -62,7 +62,7 @@ pub struct FrameBuilder {
 impl FrameBuilder {
     /// Starts a frame, with the textures that every frame has and those that `reads` asks for.
     pub(crate) fn new(
-        config: &RenderPipelineConfig,
+        config: &RenderConfig,
         world: &RenderWorldData,
         reads: Reads,
     ) -> (Self, FrameTargets) {

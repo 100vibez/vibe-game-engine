@@ -11,7 +11,7 @@
 
 ## Requirement
 
-With `features.auto_exposure` on, the renderer SHALL choose the exposure so that dark and bright scenes are both shown in a middle brightness, and SHALL reach it gradually when the brightness changes.
+With `exposure` set to `Exposure::Adapting`, the renderer SHALL choose the exposure so that dark and bright scenes are both shown in a middle brightness, and SHALL reach it gradually when the brightness changes.
 
 ## Rationale
 

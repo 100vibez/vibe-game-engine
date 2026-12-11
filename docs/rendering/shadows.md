@@ -1,16 +1,19 @@
 # Shadows
 
-Two settings have to be on: the renderer's `shadows` feature, and `with_shadows(true)` on each light that should cast shadows. If a directional light casts shadows but the feature is off, the engine logs a warning.
+Two settings have to be on: shadows in the renderer's configuration, and `with_shadows(true)` on each light that should cast shadows. The configuration has one setting for the shadows of the sun, `sun_shadows`, and one for those of point and spot lights, `lamp_shadows`. If a directional light casts shadows but `sun_shadows` is `None`, the engine logs a warning.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{QualityTier, ShadowSettings};
+use vibe_engine::renderer::{
+    ContactShadowSettings, ContactShadows, LampShadows, QualityTier, SunShadows,
+};
 
-let mut config = RenderPipelineConfig::default();
-config.features.shadows = true;
-config.features.contact_shadows = true;
-config.shadows = ShadowSettings::of(QualityTier::Ultra);
-config.shadows.cascades.shadow_distance = 120.0;
+let mut cascades = QualityTier::Ultra.csm_config();
+cascades.shadow_distance = 120.0;
+let mut config = RenderConfig::default();
+config.sun_shadows = SunShadows::Cascades(cascades);
+config.lamp_shadows = LampShadows::of(QualityTier::Ultra);
+config.contact_shadows = ContactShadows::ScreenSpace(ContactShadowSettings::default());
 
 let sun = DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3), Vec3::ONE)
     .with_shadows(true)

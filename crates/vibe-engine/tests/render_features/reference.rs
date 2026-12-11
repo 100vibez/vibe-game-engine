@@ -1,7 +1,7 @@
 //! The parts of the engine that comparing with a reference needs.
 
 use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::renderer::{AmbientLight, DirectionalLight, Material, RenderPipelineConfig};
+use vibe_engine::renderer::{AmbientLight, DirectionalLight, Material, RenderConfig};
 
 use crate::common::*;
 
@@ -11,7 +11,7 @@ fn light_from_sphere(material: Material, sky: f32, sun: f32) -> Option<Vec3> {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
     scene.sun(DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE).with_intensity(sun));
     scene.sphere(Vec3::ZERO, 2.0, material);
-    let mut config = RenderPipelineConfig::default();
+    let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(sky);
     let mut renderer = scene.renderer(&config)?;
     renderer.world_mut().insert_resource(AmbientLight {

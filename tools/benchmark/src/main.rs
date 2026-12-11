@@ -18,7 +18,11 @@ use options::Options;
 use report::{Pass, Report, Run};
 use scenes::Scene;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{PipelineTemplate, RenderPipelineConfig};
+use vibe_engine::renderer::{
+    AutoExposure, Bloom, BloomSettings, ContactShadowSettings, ContactShadows, Exposure,
+    IndirectLight, LampShadows, Occlusion, QualityTier, Reflections, RenderConfig, Smoothing,
+    SunShadows, Surface,
+};
 
 /// Path of the glTF file of Intel Sponza.
 const SPONZA: &str = "VIBE_SPONZA";
@@ -84,28 +88,29 @@ fn run(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Everything is on, as in a game with the default quality.
-fn config(template: PipelineTemplate) -> RenderPipelineConfig {
-    let mut config = RenderPipelineConfig {
-        template,
+/// Everything is on, as in a game with the default quality: shadows of the high tier, ambient
+/// occlusion and reflections of the medium tier, and the defaults of the rest.
+fn config(surface: Surface) -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
+        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+        indirect_light: IndirectLight::Probes,
+        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+        bloom: Bloom::Glow(BloomSettings::default()),
+        exposure: Exposure::Adapting(AutoExposure::default()),
+        smoothing: Smoothing::Temporal,
+        surface,
         ..Default::default()
-    };
-    config.features.shadows = true;
-    config.features.contact_shadows = true;
-    config.features.ssao = true;
-    config.features.indirect_light = true;
-    config.features.ssr = true;
-    config.features.bloom = true;
-    config.features.auto_exposure = true;
-    config.features.taa = true;
-    config
+    }
 }
 
 fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, String> {
     let start = Instant::now();
     let mut renderer = HeadlessRenderer::with_textures(
         scene.document,
-        config(options.template),
+        config(options.surface),
         &options.textures,
         report.width,
         report.height,

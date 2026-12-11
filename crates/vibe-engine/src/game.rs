@@ -33,12 +33,12 @@
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
-use crate::render::{RenderPipelineConfigResource, TextureSettings};
+use crate::render::{RenderConfigResource, TextureSettings};
 use crate::scene::{ComponentRegistry, SceneDocument, SceneError, SceneSpawner, SpawnWarning};
 use crate::scene_settings::insert_scene_settings;
 use std::path::PathBuf;
 use vibe_core::ecs::{Component, Resource, World};
-use vibe_renderer::RenderPipelineConfig;
+use vibe_renderer::RenderConfig;
 
 /// Source of scene data.
 #[derive(Clone)]
@@ -66,7 +66,7 @@ pub struct Game {
     width: u32,
     height: u32,
     initial_scene: Option<SceneSource>,
-    pipeline_config: Option<RenderPipelineConfig>,
+    pipeline_config: Option<RenderConfig>,
     components: ComponentRegistry,
 }
 
@@ -181,7 +181,7 @@ impl Game {
     }
 
     /// Sets the render pipeline configuration used at startup.
-    pub fn render_pipeline_config(mut self, config: RenderPipelineConfig) -> Self {
+    pub fn render_pipeline_config(mut self, config: RenderConfig) -> Self {
         self.pipeline_config = Some(config);
         self
     }
@@ -224,8 +224,7 @@ impl Game {
         self.app.add_plugin(DefaultPlugins);
 
         let config = self.pipeline_config.take().unwrap_or_default();
-        self.app
-            .insert_resource(RenderPipelineConfigResource(config));
+        self.app.insert_resource(RenderConfigResource(config));
 
         // The components that a scene of this game can have
         self.app.insert_resource(self.components);

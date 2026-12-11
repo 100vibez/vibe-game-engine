@@ -4,7 +4,7 @@
 //! render graph executor with vibe-engine's game loop.
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
-use super::{RenderPipelineConfigResource, TextureSettings};
+use super::{RenderConfigResource, TextureSettings};
 use vibe_core::ecs::{Mut, World};
 use vibe_core::{PendingResize, Phase};
 
@@ -37,7 +37,7 @@ pub fn setup_renderer(app: &mut crate::core::App) {
         if !render_initialized {
             if let Some(window_handle) = world.get_resource::<WindowHandle>() {
                 let config = world
-                    .get_resource::<RenderPipelineConfigResource>()
+                    .get_resource::<RenderConfigResource>()
                     .cloned()
                     .unwrap_or_default();
                 let textures = world
@@ -91,9 +91,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         state.aspect_ratio()
     };
 
-    let pipeline_config = world
-        .get_resource::<RenderPipelineConfigResource>()
-        .cloned();
+    let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
 
     let overlay: Option<DebugOverlay> = world
         .get_resource::<DebugOverlay>()
