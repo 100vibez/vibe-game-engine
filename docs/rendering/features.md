@@ -1,6 +1,6 @@
 # Features and slots
 
-How step 4 of [ADR-0010](../decisions/ADR-0010-borders-in-the-renderer.md) is built: the trait of a feature, the slots with their settings, and the order of the work. The ADR decided the shape and left the names "to the first pull request that adds it". This page settles them before the code, so that the pull requests of step 4 only carry them out.
+How steps 4 and 5 of [ADR-0010](../decisions/ADR-0010-borders-in-the-renderer.md) are built: the trait of a feature, the slots with their settings, the shader of surfaces cut along the slots, and the order of the work. The ADR decided the shape and left the names "to the first pull request that adds it". This page settles them before the code, so that the pull requests only carry them out.
 
 It serves REQ-RND-029 (each job has a slot, chosen by a setting with a default) and prepares REQ-RND-030 (a game adds its own feature), which is step 6.
 
@@ -138,7 +138,7 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 | 6. A setting changed while the game runs shows in the next frame, and kept features keep what they measured | `settings.rs`, and a test that changes the setting of bloom while the exposure adapts |
 | 7. A missing input is reported with the names | Done in #377; a test for each `need` |
 | 8. Every public setting has an effect that a test shows | `settings.rs`, extended to every setting that remains |
-| 9. Shaders contain the chosen versions only | Step 5 |
+| 9. Shaders contain the chosen versions only | Step 5, [below](#step-5-the-shader-of-surfaces) |
 | 10. Every value read as a setting can be reached, and a change takes effect | `settings.rs` |
 
 ## Order of the pull requests
@@ -152,6 +152,117 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 All four are done (#390, #405, #412, and the checks in the pull request that closes #384).
 
 The first two are the large ones. 3 and 4 may join them if they stay small.
+
+## Step 5: the shader of surfaces
+
+REQ-RND-029, criterion 9: "The shader of a surface contains the code of the chosen versions only." ADR-0010, "4. Shaders", decides the border: a set of WGSL functions with fixed names and arguments, one file for each version, joined into the shader of a surface. This section settles the files, the names and how the bindings follow. Issue #421.
+
+### What is there on `develop` of 2026-12-11
+
+- `pbr_forward.wgsl` (1,152 lines), with `probes.wgsl` and `probe_common.wgsl` joined to its end, is the shader of every lit surface. Three passes compile it: the opaque pass (`fs_solid`), deferred lighting (the same text with `deferred.wgsl`, `fs_deferred`) and transparent objects (`fs_main`).
+- Five slots reach into it. A version that is not chosen is still compiled, bound and run, and made to do nothing by what it is given:
+
+| Slot | Its code in the shader | Its bindings | When it is not chosen |
+|---|---|---|---|
+| Sun shadows | `sample_csm` and two helpers | group 3: 6 maps, 7 comparison sampler, 8 cascades | `CsmUniform::disabled()`: no cascade, so all light arrives |
+| Lamp shadows | `sample_local_shadow`, `point_shadow_face` | group 6: 2 maps, 3 matrices; and the sampler of the sun at group 3, 7 | No lamp has a layer, so the code is not reached; a 1×1 map is bound |
+| Contact shadows | `contact_shadow_ray_march` and two helpers | group 3: 3 settings, 4 depth pyramid; 5 a sampler that no code uses | `enabled = 0` in its settings |
+| Ambient occlusion | Two lines in `light_of` | group 6: 1 | A 1×1 white texture |
+| Indirect light | `light_from_probes` in `probes.wgsl`, and its use in `light_around` | group 6: 4 to 8 | `ProbeGrid::enabled = 0`, from `ProbeResources::none` |
+
+- The opaque and the transparent pass each keep their own set of these stand-ins: a 1×1 depth texture, a 1×1 map array, a buffer of disabled cascades, a buffer of lamp matrices and a resource set of empty probes.
+- Fog, the lights, their clusters, the sky's light and the material are not slots. They stay in the shared part.
+
+### Other engines
+
+From their documentation and source code (December 2026):
+
+| Engine | How a lit shader gets an optional technique | The bindings of a technique that is off |
+|---|---|---|
+| Bevy | Text: `#ifdef` of `naga_oil` up to 0.18, `@if` of WESL since 0.20, from flags of `MeshPipelineKey` | Up to 0.16 always declared, with a stand-in image. Since May 2026 (#23982) the layout of the view is made on demand from `MeshPipelineViewLayoutKey` (bits for ambient occlusion, contact shadows, irradiance volumes and more), and a binding is declared under the same `@if` as its code. The reason given: the old layout "uses too many bindings even if features like ssr, environment map are unused" |
+| Unity URP | Keywords (`multi_compile`, `shader_feature`): one program for each combination. Programs of a feature that a project does not use are stripped (`_MAIN_LIGHT_SHADOWS`, `_SCREEN_SPACE_OCCLUSION`) | Not documented |
+| Unreal 5 | Permutations (`TShaderPermutationDomain`), compiled as defines; `ShouldCompilePermutation` leaves out those not needed | A resource that the compiled permutation does not bind is cleared from the pass (`ClearUnusedGraphResources`) |
+| Godot 4 | Defines for large modes, specialization constants for small ones, and since 4.4 an ubershader that reads them from push constants while the specialized pipeline compiles. Ambient occlusion, contact shadows and reflections are flags in a uniform buffer, read at run time | Always bound; a black texture when ambient occlusion is off |
+
+What WGSL and wgpu allow:
+
+- **A binding belongs in the layout only if an entry point uses it.** WebGPU checks each binding that is "statically used by entryPoint", and a variable is statically used if its name appears in a function that the entry point calls. A file that is not joined, or a function that is not called, needs no binding.
+- **Constants that a pipeline overrides (`override`) do not help.** A binding read inside `if` on such a constant is statically used whatever its value. naga 30 replaces the constant and folds expressions, but does not remove a branch that cannot be taken, so its code reaches Metal.
+- **WGSL has no conditional compilation.** WESL's `@if` is a proposal (gpuweb #5140). Joining files is what remains in WGSL itself.
+
+What this section takes from them: **text, as all four do for their large choices, and a layout made from the same key, as Bevy does since May 2026.** Not Godot's run-time flags, since our choice changes only when the frame is put together, and not Unreal's and Unity's lists of precompiled permutations, since five slots with two versions give 32 shaders at most, and a frame makes one of them when it is put together.
+
+### The border
+
+Each of the five slots has one function that the shared part calls, and one file for each version that defines it. Every file declares the bindings it uses, at fixed numbers. Names are of what the function answers, not of the technique:
+
+| Slot | Function | Versions (files in `shaders/surface/`) | Bindings of the version that has some |
+|---|---|---|---|
+| Sun shadows | `fn sun_reaches(position: vec3<f32>, normal: vec3<f32>) -> f32` | `sun_cascades.wgsl`, `sun_none.wgsl` | group 3: 6 maps, 7 comparison sampler, 8 cascades |
+| Lamp shadows | `fn lamp_reaches(lamp: Lamp, position: vec3<f32>, normal: vec3<f32>, to_lamp: vec3<f32>) -> f32` | `lamps_shared_maps.wgsl`, `lamps_none.wgsl` | group 6: 2 maps, 3 matrices, 9 a comparison sampler of its own |
+| Contact shadows | `fn contact_reaches(position: vec3<f32>, normal: vec3<f32>, to_light: vec3<f32>) -> f32` | `contact_screen_space.wgsl`, `contact_none.wgsl` | group 3: 3 settings, 4 depth pyramid |
+| Ambient occlusion | `fn screen_occlusion_at(pixel: vec2<i32>) -> f32` | `occlusion_screen_space.wgsl`, `occlusion_none.wgsl` | group 6: 1 |
+| Indirect light | `fn light_around(position, normal, viewer, reflected: vec3<f32>, roughness: f32) -> Surroundings` | `indirect_probes.wgsl` (with `probes.wgsl`), `indirect_sky_only.wgsl` | group 6: 4 to 8 |
+
+- **"None" returns what the stand-ins give today:** `1.0` for the four that answer how much arrives, and the light of the sky alone for indirect light. The code of the other versions is moved, not changed, except for the checks that only the stand-ins needed (below).
+- **The lamp's test for a layer moves into `lamp_reaches`,** so that the shared part only multiplies by its answer.
+- **Lamp shadows get their own comparison sampler** (group 6, 9), so that they no longer read the sampler of the sun. It is the same sampler object, so the result is the same.
+- **The shared part** is `pbr_forward.wgsl` without the code above: the camera, lights and their clusters, the BRDF, the light of the sky, fog, the material, `light_of`. `oct_encode` and `oct_decode` (in `probe_common.wgsl`) stay shared, since deferred lighting reads its normals with them. The entry points are in two files: `surface_forward.wgsl` (`vs_main`, `fs_solid`, `fs_main`) and the present `deferred.wgsl`.
+- **The binding numbers stay as they are,** so that a layout with some numbers missing is still valid, and nothing is renumbered.
+
+### The key, the shader and the layouts
+
+```rust,ignore
+/// Which version of each slot the shader of a surface contains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SurfaceShader {
+    pub sun_shadows: bool,
+    pub lamp_shadows: bool,
+    pub contact_shadows: bool,
+    pub occlusion: bool,
+    pub probes: bool,
+}
+
+impl SurfaceShader {
+    /// The text, joined from the shared part, the file of each chosen version and the
+    /// entry points of `entry`.
+    pub fn source(self, entry: SurfaceEntry) -> String;
+    /// The entries of groups 3 and 6, with the bindings of the chosen versions only.
+    pub fn shadow_entries(self) -> Vec<wgpu::BindGroupLayoutEntry>;
+    pub fn effect_entries(self) -> Vec<wgpu::BindGroupLayoutEntry>;
+}
+```
+
+- `FrameFeatures::update` makes the key from the configuration, the one place that turns settings into features. It becomes part of the settings of the two features that draw surfaces, `SurfaceLight` and `SortedBlended`. Their kept passes are kept while the key stays the same (`KeptPass<OpaquePass, (bool, SurfaceShader)>`), so choosing another version makes new pipelines for those two passes, and changing a setting of a version does not, as today.
+- The bind groups are made from the same key. A resource of a version that is not chosen is not asked for. The stand-ins of both passes go, and so do `CsmUniform::disabled()` and `ProbeResources::none()`. The `enabled` fields of `ContactShadowUniform` and `ProbeGrid` were 0 only in a stand-in, so they go with the checks of them in the shader.
+- `PBR_FORWARD_SHADER`, a public constant, goes; `SurfaceShader::source` takes its place.
+
+### What changes in a picture
+
+Nothing should, but it cannot be promised. The "none" versions return exactly what the stand-ins give, so the same arithmetic remains. Metal, however, compiles with relaxed or fast math, which wgpu does not change (wgpu #10867 asks for a setting): it may contract and reorder the arithmetic that remains in another way, once the code around it is gone. This is the case that REQ-RND-031, criterion 3, was written for: a change that touches a shader may differ by 1 of 255 in a channel, with a mean difference of at most 0.01%. The pull request reports which pictures are equal in every byte and which are not.
+
+### What is checked
+
+| What | Checked by |
+|---|---|
+| Criterion 9 | A unit test joins the shader for each of the 32 keys and each entry, and finds in the text the names of the chosen versions only (`sun_shadow_maps`, `local_shadow_maps`, `contact_shadow`, `screen_occlusion`, `probe_grid`) |
+| Every shader is valid | The same test parses and validates each with naga, without a GPU |
+| The layouts fit the shaders | The same test compares, for each key, the bindings that naga finds in groups 3 and 6 with the entries of the layout |
+| Pictures and speed | REQ-RND-031: `scripts/same_pictures.sh`, and the speed procedure of criterion 5 |
+| What a frame makes | `tools/benchmark/counts.json`, changed as far as the stand-ins that go were counted |
+
+### Order of the pull requests
+
+1. **This section** (docs).
+2. **The cut.** The files, `SurfaceShader`, the layouts from the key, the stand-ins and `enabled` fields that go, and the test of criterion 9. It moves WGSL more than it writes any, so it is one pull request. Every criterion of REQ-RND-029 then has its test, so the requirement becomes Verified, and step 5 is done.
+
+### What is not decided here
+
+- **The material.** Textures of a material and its flags stay as they are: a material is not a slot.
+- **A shader library** (modules, variants from a key, pipelines kept across frames), step 4 of the design. It can replace the joining later without changing a border.
+- **A feature of a game that adds code to the shader of surfaces.** Step 6 adds features with their own passes; one with its own shader code needs a border of its own, decided then.
+
+Sources: [Bevy `mesh_view_bindings.rs` on main](https://github.com/bevyengine/bevy/blob/main/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [the same in 0.16](https://github.com/bevyengine/bevy/blob/v0.16.0/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [Bevy #23982](https://github.com/bevyengine/bevy/pull/23982), [Bevy #25088 (WESL)](https://github.com/bevyengine/bevy/pull/25088), [Unity: declaring keywords](https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/shaders/writing-custom/shader-writing/sl-multiple-program-variants/declare), [URP stripping](https://docs.unity.com/en-us/engine/current/manual/materials-and-shaders/built-in/shaders-in-universalrp/shader-stripping/features-and-keywords), [Unreal `FShaderPermutationBool`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/FShaderPermutationBool), [Unreal `ClearUnusedGraphResources`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/ClearUnusedGraphResources), [Godot #90400 (ubershader)](https://github.com/godotengine/godot/pull/90400), [Godot `render_forward_clustered.cpp`](https://github.com/godotengine/godot/blob/master/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp), [WebGPU: statically used](https://www.w3.org/TR/webgpu/#gpuprogrammablestage), [WGSL: statically accessed](https://www.w3.org/TR/WGSL/#statically-accessed), [WGSL: reassociation and fusion](https://www.w3.org/TR/WGSL/#reassociation-and-fusion), [naga 30 `pipeline_constants.rs`](https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/back/pipeline_constants.rs), [gpuweb #5140](https://github.com/gpuweb/gpuweb/issues/5140), [Apple `fastMathEnabled`](https://developer.apple.com/documentation/metal/mtlcompileoptions/fastmathenabled), [Apple `MTLMathMode.relaxed`](https://developer.apple.com/documentation/metal/mtlmathmode/relaxed), [wgpu #10867](https://github.com/gfx-rs/wgpu/issues/10867).
 
 ## Open questions
 
