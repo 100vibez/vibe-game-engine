@@ -65,8 +65,10 @@ impl ActionBindings {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use vibe_input::{InputActions, ActionBindings, KeyCode, MouseButton};
+/// ```
+/// use vibe_input::{
+///     ActionBindings, InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches,
+/// };
 ///
 /// let mut actions = InputActions::new();
 /// actions.add_action(
@@ -75,13 +77,16 @@ impl ActionBindings {
 ///         .with_key(KeyCode::Space)
 ///         .with_key(KeyCode::W)
 ///         .with_mouse_button(MouseButton::Left)
-///         .with_touch()
+///         .with_touch(),
 /// );
 ///
-/// // In a system:
-/// if actions.pressed("Jump", &keyboard, &mouse, &touches) {
-///     // Jump!
-/// }
+/// // A system takes these three as resources, which `InputPlugin` writes.
+/// let mut keyboard = Keyboard::new();
+/// let (mouse, touches) = (Mouse::new(), Touches::new());
+/// assert!(!actions.pressed("Jump", &keyboard, &mouse, &touches));
+///
+/// keyboard.process_key_event(KeyCode::Space, true);
+/// assert!(actions.pressed("Jump", &keyboard, &mouse, &touches));
 /// ```
 #[derive(Default)]
 pub struct InputActions {

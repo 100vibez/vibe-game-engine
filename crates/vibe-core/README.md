@@ -1,138 +1,70 @@
 # vibe-core
 
-Core foundation crate for the Vibe game engine.
+The base of the Vibe game engine: the app and its frame, the entity component system, transforms and the window.
 
-## Overview
+## What it offers
 
-`vibe-core` provides the fundamental building blocks for Vibe:
+| Type or module | What it is |
+|------|------------|
+| `App` | The world, the systems of each phase of the frame, and the loop that runs them |
+| `Plugin` | Adds systems, resources and event types to an app. `CorePlugin` adds the system that computes world transforms |
+| `Phase` | The six phases of a frame: `Input`, `FixedStep`, `Update`, `Derive`, `Collect` and `Draw` |
+| `ecs` | `World`, `Entity`, `Query`, `Commands`, `Res`, `ResMut`, events, the order of systems, and the macros `component!`, `resource!`, `event!` and `system_group!` |
+| `Transform`, `GlobalTransform` | Components: the place of an entity under its parent, and in the world |
+| `Parent`, `Children` | Components: the hierarchy. A game writes `Parent`, and the engine keeps `Children` |
+| `Name`, `EntityId`, `ParentId`, `ChildrenIds` | Components: the name of an entity, and the ids that a scene file keeps |
+| `Time`, `Clock`, `FixedTime` | Resources: the time of the frame, where its length comes from, and the fixed step |
+| `WindowConfig`, `WindowHandle` | Resources: the settings of the window, and the window once it is open |
+| `WindowReport` | Event: a key, the pointer, a touch, a new size or a change of focus, as the window reported it |
 
-- **ECS** - The module `ecs`: the one place that names the library `bevy_ecs`, and the macros that declare components, resources and events
-- **Game Loop** - A frame of six phases (`Phase`) for each frame of the window, with `winit`, a fixed step (`FixedTime`) and events
-- **Transforms** - Position, rotation, scale with hierarchy support
-- **Time Management** - Delta time, elapsed time, frame counting
-- **Plugin System** - Modular feature extension
+`ecs` is the only module of the engine that names the library under it, `bevy_ecs`. Every other crate, and a game, takes its ECS names from here.
 
-## Features
+## Example
 
-### Components
-
-| Component | Description |
-|-----------|-------------|
-| `Transform` | Local position, rotation (quaternion), scale |
-| `GlobalTransform` | Computed world-space transform |
-| `Name` | Debug name for entities |
-| `Parent` | Runtime parent entity reference |
-| `Children` | Runtime children entity list |
-| `EntityId` | Persistent UUID for serialization |
-| `ParentId` | Serializable parent UUID |
-| `ChildrenIds` | Serializable children UUIDs |
-
-### Resources
-
-| Resource | Description |
-|----------|-------------|
-| `Time` | Frame timing information |
-| `Clock` | Where the length of a frame comes from. A test sets it |
-
-### Systems
-
-| System | Description |
-|--------|-------------|
-| `propagate_transforms` | Computes `GlobalTransform` from the hierarchy, for what changed |
-
-## Usage
-
-### Basic Setup
+`App::update` runs one frame without a window, as a test does. `App::run` opens the window and runs frames until it is closed.
 
 ```rust
-use vibe_core::prelude::*;
+use std::time::Duration;
+use vibe_core::ecs::{component, Query, Res, With};
+use vibe_core::{App, Clock, CorePlugin, GlobalTransform, Parent, Time, Transform};
 
-fn main() {
-    App::new()
-        .add_plugin(CorePlugin)
-        .add_startup_system(setup)
-        .add_system(Stage::Update, my_system)
-        .run();
+struct Car;
+component!(Car);
+
+/// Moves every car by 10 units in each second.
+fn drive(time: Res<Time>, mut cars: Query<&mut Transform, With<Car>>) {
+    for mut transform in &mut cars {
+        transform.position.x += 10.0 * time.delta_secs();
+    }
 }
 
-fn setup(mut commands: Commands) {
-    commands.spawn((
-        Name::new("Player"),
-        Transform::from_xyz(0.0, 1.0, 0.0),
-    ));
-}
+let mut app = App::new();
+app.add_plugin(CorePlugin)
+    // Frames of a fixed length. Without this, the app reads the clock of the machine.
+    .insert_resource(Clock::with_frames_of(Duration::from_millis(100)))
+    .add_system(drive);
+
+let world = app.world_mut();
+let car = world.spawn((Car, Transform::default()));
+let wheel = world.spawn((Transform::from_xyz(2.0, 0.0, 0.0), Parent::new(car)));
+
+app.update();
+
+// The wheel moved with the car.
+let place = app.world().get::<GlobalTransform>(wheel).expect("added with `Transform`");
+assert_eq!(place.position().x, 3.0);
 ```
 
-### Transform Operations
+## Not there yet
 
-```rust
-// Create transforms
-let t = Transform::default();
-let t = Transform::from_xyz(1.0, 2.0, 3.0);
-let t = Transform::from_rotation(Quat::from_rotation_y(0.5));
-let t = Transform::from_scale(Vec3::splat(2.0));
+- A system cannot end the loop. Only closing the window does.
+- `WindowConfig` has no full screen mode, and a change after the window is open has no effect.
+- A game cannot add a phase.
 
-// Combine
-let t = Transform::from_xyz(0.0, 1.0, 0.0)
-    .with_rotation(Quat::from_rotation_y(PI))
-    .with_scale(Vec3::new(1.0, 2.0, 1.0));
+## Documentation
 
-// Look at target
-let t = Transform::from_xyz(0.0, 5.0, 10.0)
-    .looking_at(Vec3::ZERO);
-
-// Get matrix
-let matrix = transform.compute_matrix();
-```
-
-### Time Access
-
-```rust
-fn update(time: Res<Time>) {
-    let dt = time.delta_seconds();
-    let elapsed = time.elapsed_seconds();
-    let frame = time.frame_count();
-}
-```
-
-### Entity Hierarchy
-
-```rust
-fn setup(mut commands: Commands) {
-    // Create parent
-    let parent = commands.spawn((
-        Name::new("Parent"),
-        Transform::default(),
-    ));
-
-    // Create child
-    commands.spawn((
-        Name::new("Child"),
-        Transform::from_xyz(1.0, 0.0, 0.0),
-        Parent(parent),
-    ));
-}
-```
-
-## Serialization
-
-All components support JSON serialization:
-
-```rust
-use serde_json;
-
-let transform = Transform::from_xyz(1.0, 2.0, 3.0);
-let json = serde_json::to_string(&transform)?;
-let loaded: Transform = serde_json::from_str(&json)?;
-```
-
-## Dependencies
-
-- `bevy_ecs` - Entity Component System
-- `glam` - Math library (vectors, matrices, quaternions)
-- `winit` - Window and event handling
-- `serde` - Serialization
-- `uuid` - Unique identifiers
+- [The App and the Frame Loop](../../docs/architecture/app-and-frame-loop.md)
+- [Entity Component System](../../docs/architecture/ecs.md)
 
 ## License
 

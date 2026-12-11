@@ -29,3 +29,8 @@ impl Default for AudioEngine {
         Self::new()
     }
 }
+
+/// Compiles the code samples of the README.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}

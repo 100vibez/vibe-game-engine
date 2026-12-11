@@ -1,216 +1,98 @@
 # vibe-scene
 
-Scene serialization and spawning for the Vibe game engine.
+Scenes for the Vibe game engine: their JSON format, building them in code, and spawning them into a world.
 
-## Overview
+## What it offers
 
-`vibe-scene` provides scene management:
-
-- **Scene Document** - JSON-based scene format
-- **Entity Serialization** - Save/load entity hierarchies
-- **Scene Spawning** - Convert scenes to ECS entities
-- **Component Data** - Generic component serialization
-
-## Features
-
-### Types
-
-| Type | Description |
-|------|-------------|
-| `SceneDocument` | Root scene container |
-| `EntityData` | Serialized entity data |
-| `ComponentData` | JSON component wrapper |
-| `SceneSpawner` | Spawns scenes into ECS |
-| `EntityIdMap` | UUID to Entity mapping, a resource of the world |
+| Type | What it is |
+|------|------------|
+| `SceneDocument` | A scene: a list of entities, with functions to read, write and change it |
+| `EntityData`, `ComponentData` | One entity of a scene, and the data of one of its components as JSON |
+| `SceneBuilderExt`, `EntityBuilder` | Build entities in code: `scene.spawn_cube().position(0.0, 1.0, 0.0).build()` |
+| `InstanceData`, `OverrideData` | A scene inside a scene, and the changes of one instance |
+| `SceneSpawner` | Makes the entities of a scene in a world, and removes them again |
 | `SceneHandle`, `InScene` | One spawn of a scene, and the component that says which spawn an entity came from |
+| `EntityIdMap` | Resource: the entity of each id, for all spawned scenes |
+| `EntityRef` | A field of a component that names another entity of its scene |
+| `Tags` | Component: the labels of an entity |
+| `ComponentRegistry` | Which component type each name in a scene stands for |
 
-## Usage
+A `Game` loads and spawns its scene itself. This crate is for code that works with scenes directly, such as tools and tests.
 
-### Creating Scenes
-
-```rust
-use vibe_scene::prelude::*;
-
-// Create empty scene
-let mut scene = SceneDocument::new("My Level");
-
-// Add entities
-let player_id = scene.create_entity("Player");
-let camera_id = scene.create_entity("Camera");
-
-// Create hierarchy
-let parent_id = scene.create_entity("Parent");
-let child_id = scene.create_child_entity(parent_id, "Child")?;
-```
-
-### Modifying Entities
+## Example
 
 ```rust
-// Get entity
-let entity = scene.get_entity_mut(player_id).unwrap();
+use vibe_core::ecs::World;
+use vibe_core::Transform;
+use vibe_scene::{EntityIdMap, SceneBuilderExt, SceneDocument, SceneError, SceneSpawner};
 
-// Set transform
-entity.transform = Transform::from_xyz(0.0, 1.0, 0.0);
+fn main() -> Result<(), SceneError> {
+    let mut scene = SceneDocument::new("Level 1");
+    scene.spawn_camera().position(0.0, 3.0, 6.0).build();
+    let table = scene.spawn_cube().position(0.0, 0.5, 0.0).build();
+    scene.spawn_sphere().position(0.0, 1.0, 0.0).parent(table).tag("ball").build();
 
-// Add component
-scene.set_component(player_id, "Material", &Material::new([1.0, 0.0, 0.0, 1.0]))?;
+    // A scene is JSON. `save` and `load` do the same with a file.
+    let text = scene.to_json()?;
+    let scene = SceneDocument::from_json(&text)?;
 
-// Remove entity
-scene.remove_entity(enemy_id);
+    let mut world = World::new();
+    let level = SceneSpawner::spawn(&mut world, &scene)?;
+    assert_eq!(world.entity_count(), 3);
 
-// Remove with children
-scene.remove_entity_recursive(parent_id);
-```
+    // An entity keeps its id, so it is found again after loading.
+    let entity = world.resource::<EntityIdMap>().get_entity(table).expect("it was spawned");
+    assert_eq!(world.get::<Transform>(entity).map(|place| place.position.y), Some(0.5));
 
-### Save/Load
-
-```rust
-// Save to file
-scene.save("levels/level1.vibe")?;
-
-// Load from file
-let scene = SceneDocument::load("levels/level1.vibe")?;
-
-// From JSON string
-let scene = SceneDocument::from_json(json_string)?;
-
-// To JSON string
-let json = scene.to_json()?;
-let compact = scene.to_json_compact()?;
-```
-
-### Spawning into ECS
-
-```rust
-use vibe_scene::{SceneSpawner, EntityIdMap};
-
-fn load_level(world: &mut World) {
-    let scene = SceneDocument::load("levels/level1.vibe").unwrap();
-
-    // Spawn all entities. The handle names this spawn.
-    let level = SceneSpawner::spawn(world, &scene).unwrap();
-
-    // Access spawned entities by persistent ID, in the map of the world
-    if let Some(player_entity) = world.resource::<EntityIdMap>().get_entity(player_uuid) {
-        // Do something with player
-    }
-
-    // Remove the entities of this spawn, and no others
-    SceneSpawner::despawn(world, level).unwrap();
+    // Removes the entities of this spawn, and no others.
+    SceneSpawner::despawn(&mut world, level)?;
+    assert_eq!(world.entity_count(), 0);
+    Ok(())
 }
 ```
 
-### Entity ID Mapping
+A component type of a game is registered under the name that scenes use for it:
 
 ```rust
-let mut id_map = EntityIdMap::new();
+use serde::{Deserialize, Serialize};
+use vibe_core::ecs::World;
+use vibe_scene::{ComponentRegistry, SceneBuilderExt, SceneDocument, SceneError, SceneSpawner};
 
-// Insert mapping
-id_map.insert(uuid, entity);
+#[derive(Serialize, Deserialize)]
+struct Health {
+    points: u32,
+}
+vibe_core::component!(Health);
 
-// Lookup
-let entity = id_map.get_entity(uuid);
-let uuid = id_map.get_id(entity);
+fn main() -> Result<(), SceneError> {
+    let mut registry = ComponentRegistry::with_builtins();
+    registry.register::<Health>("Health");
 
-// Remove
-id_map.remove_by_id(uuid);
-id_map.remove_by_entity(entity);
-```
+    let mut world = World::new();
+    world.insert_resource(registry);
 
-### Component Data
+    let mut scene = SceneDocument::new("Arena");
+    scene.spawn("Hero").component("Health", &Health { points: 10 }).build();
+    let arena = SceneSpawner::spawn(&mut world, &scene)?;
 
-```rust
-use vibe_scene::ComponentData;
-
-// From value
-let data = ComponentData::from_value(&my_component)?;
-
-// To value
-let component: MyComponent = data.to_value()?;
-
-// Access JSON
-let json = data.as_json();
-
-// Get/set fields
-let speed = data.get("speed");
-data.set("speed", serde_json::json!(10.0));
-```
-
-## Scene Format
-
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Level 1",
-  "entities": [
-    {
-      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "name": "Player",
-      "transform": {
-        "position": [0.0, 1.0, 0.0],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [1.0, 1.0, 1.0]
-      },
-      "components": {
-        "Mesh": { "source": { "Primitive": "Cube" } },
-        "Material": { "color": [1.0, 0.0, 0.0, 1.0] }
-      }
-    }
-  ]
+    let hero = SceneSpawner::entities(&world, arena)?[0];
+    assert_eq!(world.get::<Health>(hero).map(|health| health.points), Some(10));
+    Ok(())
 }
 ```
 
-See [Scene Format Documentation](../../docs/scenes/scene-format.md) for full specification.
+A game does this with `Game::register_component`.
 
-## Hierarchy Management
+## Not there yet
 
-```rust
-// Create hierarchy
-let parent = scene.create_entity("Parent");
-let child1 = scene.create_child_entity(parent, "Child1")?;
-let child2 = scene.create_child_entity(parent, "Child2")?;
+- There are no settings of a whole scene other than ambient light and fog.
+- A scene file that changes on disk is not loaded again by itself.
 
-// Reparent
-scene.reparent_entity(child1, Some(other_parent))?;
-scene.reparent_entity(child2, None)?;  // Make root
+## Documentation
 
-// Query hierarchy
-let roots: Vec<_> = scene.root_entities().collect();
-let children: Vec<_> = scene.children_of(parent).collect();
-
-// Circular reference detection
-let result = scene.reparent_entity(parent, Some(child1));
-assert!(matches!(result, Err(SceneError::CircularReference(_))));
-```
-
-## Error Handling
-
-```rust
-use vibe_scene::SceneError;
-
-match scene.create_child_entity(invalid_id, "Child") {
-    Ok(id) => println!("Created: {}", id),
-    Err(SceneError::EntityNotFound(id)) => println!("Parent not found: {}", id),
-    Err(SceneError::CircularReference(id)) => println!("Would create cycle: {}", id),
-    Err(e) => println!("Error: {:?}", e),
-}
-```
-
-## Integration with Editor
-
-The scene format is designed for the Vibe Editor:
-
-1. **UUID Persistence** - Entities keep their IDs across save/load
-2. **JSON Format** - Human-readable, easy to diff
-3. **Component Flexibility** - Any serializable component supported
-4. **Hierarchy Support** - Parent-child relationships preserved
-
-## Dependencies
-
-- `serde`, `serde_json` - JSON serialization
-- `uuid` - Unique identifiers
-- `vibe-core` - Core components
-- `vibe-renderer` - Render components
+- [Scene Format](../../docs/scenes/scene-format.md): every field, the checks of the spawner, scenes inside scenes
+- [Scene-Driven Games](../../docs/scenes/scene-driven-games.md): the scene of a `Game`, and loading more while it runs
+- [Scene Features](../../docs/scenes/scene-features.md): what exists and what is planned
 
 ## License
 
