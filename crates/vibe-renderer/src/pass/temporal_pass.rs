@@ -105,6 +105,7 @@ impl History {
                 format,
                 usage: wgpu::TextureUsages::STORAGE_BINDING | usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
         };
         let pictures = [0, 1].map(|_| {

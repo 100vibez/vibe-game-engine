@@ -189,6 +189,7 @@ impl Maps {
                 format: SHADOW_DEPTH_FORMAT,
                 usage: usage | Usage::RENDER_ATTACHMENT,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
         };
         let shown = create("Sun Shadow Maps", Usage::TEXTURE_BINDING | Usage::COPY_DST);

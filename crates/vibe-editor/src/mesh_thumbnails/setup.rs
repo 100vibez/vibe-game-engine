@@ -82,6 +82,7 @@ pub(super) fn default_texture_bind_group(
         format: wgpu::TextureFormat::Rgba8UnormSrgb,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     let default_texture_view = default_texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -196,6 +197,7 @@ pub(super) fn target_texture(
         format,
         usage,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }
 

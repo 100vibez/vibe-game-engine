@@ -525,6 +525,7 @@ fn create_default_ibl_bind_group(
         format: wgpu::TextureFormat::Rg16Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let brdf_lut_view = brdf_lut_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -563,6 +564,7 @@ fn create_default_ibl_bind_group(
         format: wgpu::TextureFormat::Rgba16Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
     });
     let irradiance_view = cube_texture.create_view(&wgpu::TextureViewDescriptor {
         label: Some("Default Irradiance View"),
@@ -648,17 +650,4 @@ fn create_default_ibl_bind_group(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_hdr_format() {
-        assert_eq!(HDR_FORMAT, TextureFormat::Rgba16Float);
-    }
-
-    #[test]
-    fn test_opaque_pass_name() {
-        // Verify the pass name matches what pass_priority expects
-        assert_eq!("opaque", "opaque");
-    }
-}
+mod tests;

@@ -99,6 +99,7 @@ fn executor(device: &Device) -> GraphExecutor {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = Arc::new(texture.create_view(&Default::default()));
     let mut graph = RenderGraph::new();

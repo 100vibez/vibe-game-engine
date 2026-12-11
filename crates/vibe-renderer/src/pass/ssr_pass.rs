@@ -376,6 +376,7 @@ fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
         format: HDR_FORMAT,
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     texture.create_view(&wgpu::TextureViewDescriptor::default())
 }

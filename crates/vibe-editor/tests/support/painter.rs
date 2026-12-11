@@ -76,6 +76,7 @@ impl PainterRenderer {
             format: FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
     }
 }
@@ -188,7 +189,7 @@ fn read_back(
         .map_async(wgpu::MapMode::Read, move |result| drop(sender.send(result)));
     device
         .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
+            submission_index: submission,
             timeout: Some(WAIT),
         })
         .map_err(|err| format!("the GPU did not finish: {err}"))?;

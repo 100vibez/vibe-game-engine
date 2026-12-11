@@ -297,6 +297,7 @@ async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderErro
             memory_hints: Default::default(),
             trace: Default::default(),
             experimental_features: Default::default(),
+            default_queue: Default::default(),
         })
         .await?;
     Ok(device_and_queue)

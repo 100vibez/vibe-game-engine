@@ -36,6 +36,7 @@ fn target() -> Option<Target> {
         format: context.surface_format(),
         usage: context.surface_config.usage | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let overlay = OverlayText::new(&context.device, context.surface_format());
     Some(Target {
@@ -202,6 +203,7 @@ fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
         format: context.surface_format(),
         usage: context.surface_config.usage,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let mut world = World::new();
