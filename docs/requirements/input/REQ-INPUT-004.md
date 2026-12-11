@@ -30,7 +30,7 @@ Tests in `crates/vibe-input/tests/systems.rs` that send reports to an app withou
 | Criterion | Test |
 |---|---|
 | 1, 2 | `req_input_004_losing_the_focus_releases_what_is_held`: a key, a mouse button and a touch. `req_input_004_release_all_releases_the_keys_that_are_down`, `req_input_004_release_all_releases_the_buttons_that_are_down` and `req_input_004_release_all_cancels_every_touch` in the modules of `Keyboard`, `Mouse` and `Touches` |
-| 3 | `req_input_004_a_key_is_down_again_only_after_a_new_press`: the reports after the focus is back. `req_input_004_a_key_held_while_the_window_gets_the_focus_is_not_reported_as_pressed` and `req_input_004_a_repeated_press_is_not_reported`: what the window loop makes of the key events that come with the focus |
+| 3 | `req_input_004_a_key_is_down_again_only_after_a_new_press`: the reports after the focus is back. `req_input_004_a_key_held_while_the_window_gets_the_focus_is_not_reported_as_pressed`, `req_input_004_a_key_that_came_up_without_the_focus_is_reported_when_pressed_again` and `req_input_004_a_repeated_press_is_not_reported`: what the window loop makes of the key events that come with the focus |
 
 ## Notes
 

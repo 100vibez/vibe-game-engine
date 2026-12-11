@@ -101,6 +101,12 @@ struct KeyReports {
 }
 
 impl KeyReports {
+    /// Forgets the keys that were held. The window is not told when one comes up while it does
+    /// not have the focus, and the next press of that key would be lost.
+    fn focus_lost(&mut self) {
+        self.held_at_focus.clear();
+    }
+
     /// The report of a change, if it is one and the engine has a mapping for the key.
     fn report_of(&mut self, change: KeyChange) -> Option<WindowReport> {
         let PhysicalKey::Code(code) = change.key else {
@@ -211,6 +217,9 @@ impl ApplicationHandler for AppRunner {
                 }
             }
             event => {
+                if matches!(event, WindowEvent::Focused(false)) {
+                    self.keys.focus_lost();
+                }
                 if let Some(report) = report_of(&event) {
                     self.app.world_mut().send_event(report);
                 }
@@ -322,6 +331,19 @@ mod tests {
         assert_eq!(keys.report_of(pressed), None);
 
         assert_eq!(keys.report_of(released), space(false));
+        assert_eq!(keys.report_of(pressed), space(true));
+    }
+
+    #[test]
+    fn req_input_004_a_key_that_came_up_without_the_focus_is_reported_when_pressed_again() {
+        let mut keys = KeyReports::default();
+        let pressed = change(WindowKey::Space, ElementState::Pressed);
+        let at_focus = KeyChange {
+            synthetic: true,
+            ..pressed
+        };
+        assert_eq!(keys.report_of(at_focus), None);
+        keys.focus_lost();
         assert_eq!(keys.report_of(pressed), space(true));
     }
 
