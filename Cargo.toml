@@ -73,12 +73,12 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 rapier2d = "0.31"
 rapier3d = "0.31"
 
-pollster = "0.4"
+pollster = "1"
 
 # Compression & hashing
 xxhash-rust = { version = "0.8", features = ["xxh64", "xxh3"] }
-zstd = "0.13"
-lz4_flex = "0.11"
+zstd = "0.14"
+lz4_flex = "0.14"
 ktx2 = "0.5"
 
 # Compressing textures (ADR-0008)

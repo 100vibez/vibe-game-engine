@@ -14,7 +14,7 @@
 //! - UP/DOWN: Adjust gravity
 //! - G: Reset gravity to default
 
-use rand::Rng;
+use rand::RngExt;
 use vibe_engine::prelude::*;
 
 use vibe_engine::physics::{Collider, PhysicsConfig, Velocity};
