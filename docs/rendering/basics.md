@@ -180,7 +180,7 @@ The engine has no setting that makes a frame wait for an asset. A game that want
 - `AssetQueue` counts the files that are still read (`reading`), the assets that are read and wait to be taken (`finished`), and the copies that the renderer is still making (`copying`).
 - `AssetBudget` is the time that the engine may use in one frame to take finished assets into the stores and to send finished copies to the GPU. It takes at least one of each. The default is 2 milliseconds.
 
-`HeadlessRenderer` is different: it loads every asset and waits for every copy before it draws a frame, so a picture never misses one.
+`SceneRenderer` and `HeadlessRenderer` are different: they load every asset and wait for every copy before they draw a frame, so a picture never misses one.
 
 ### When an asset is removed
 
@@ -262,3 +262,34 @@ image.save("cube.png").map_err(|err| err.to_string())?;
 ```
 
 Pass a larger frame count when TAA is on, as it needs several frames to settle.
+
+## Rendering into a texture of your own
+
+A program that has a window and a GPU device already, such as a tool with an interface, draws a scene with `SceneRenderer`. The picture is the one that `Game` draws. The program gives the texture and, if it wants, a camera that is not in the scene:
+
+```rust,no_run
+use vibe_engine::advanced::RenderContext;
+use vibe_engine::assets::AssetRoot;
+use vibe_engine::prelude::*;
+use vibe_engine::render::{SceneRenderer, TextureSettings};
+
+# fn example(
+#     gpu: (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue),
+#     format: wgpu::TextureFormat,
+#     view: &wgpu::TextureView,
+#     scene: &SceneDocument,
+# ) -> Result<(), Box<dyn std::error::Error>> {
+// `gpu` is the instance, the adapter, the device and the queue of the program.
+let context = RenderContext::on_device(gpu, format, (1280, 720));
+let (config, textures) = (RenderConfig::default(), TextureSettings::default());
+let mut renderer = SceneRenderer::new(context, config, &textures, AssetRoot::default())?;
+
+// In every frame:
+renderer.show(scene)?; // costs little when the scene did not change
+renderer.look_from(Vec3::new(0.0, 2.0, 8.0), Quat::IDENTITY, Camera::default());
+renderer.draw(view, 1.0 / 60.0)?;
+# Ok(())
+# }
+```
+
+Ask for the device with `RenderContext::request_device`: the renderer needs more than the default limits of `wgpu`.

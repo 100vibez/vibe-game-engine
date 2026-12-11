@@ -330,7 +330,7 @@ fn one_image_can_hold_colours_and_data() {
 }
 
 /// Two dull materials that show texture 0.
-fn textured() -> Value {
+pub(crate) fn textured() -> Value {
     let mut material = dull([1.0, 1.0, 1.0]);
     material["pbrMetallicRoughness"]["baseColorTexture"] = json!({"index": 0});
     json!({"materials": [material, material], "textures": [{"source": 0}]})

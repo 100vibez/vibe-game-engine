@@ -212,43 +212,13 @@ pub(crate) struct CameraData {
 /// The `aspect` ratio is passed explicitly to avoid coupling with render state.
 /// If no camera is active, returns a default camera looking at the origin.
 pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
-    let camera_data: Option<CameraData> = {
-        let entity = active_camera(world);
-        entity.and_then(|entity| {
-            let camera = world.get::<Camera>(entity)?;
-            // The camera looks along its local -Z axis. Scale does not apply.
-            let (_, rotation, position) =
-                world_transform(world, entity).to_scale_rotation_translation();
-            let view = Mat4::from_rotation_translation(rotation, position).inverse();
-            let (projection, near, far) = match &camera.projection {
-                vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
-                    (directx::perspective(*fov, aspect, *near, *far), *near, *far)
-                }
-                vibe_renderer::Projection::Orthographic {
-                    left,
-                    right,
-                    bottom,
-                    top,
-                    near,
-                    far,
-                } => (
-                    directx::orthographic(*left, *right, *bottom, *top, *near, *far),
-                    *near,
-                    *far,
-                ),
-            };
-            Some(CameraData {
-                view,
-                projection,
-                position,
-                near,
-                far,
-            })
-        })
-    };
+    let from_scene = active_camera(world).and_then(|entity| {
+        let camera = world.get::<Camera>(entity)?;
+        Some(camera_data(world_transform(world, entity), camera, aspect))
+    });
 
     // Default camera if none in scene
-    camera_data.unwrap_or_else(|| {
+    from_scene.unwrap_or_else(|| {
         let camera_pos = Vec3::new(0.0, 5.0, 10.0);
         let view = look_at_mat4(camera_pos, Vec3::ZERO, Vec3::Y);
         let near = 0.1;
@@ -262,6 +232,37 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
             far,
         }
     })
+}
+
+/// The data of a camera with its place in the world. The camera looks along its local -Z
+/// axis. Scale does not apply.
+pub(crate) fn camera_data(place: Mat4, camera: &Camera, aspect: f32) -> CameraData {
+    let (_, rotation, position) = place.to_scale_rotation_translation();
+    let view = Mat4::from_rotation_translation(rotation, position).inverse();
+    let (projection, near, far) = match &camera.projection {
+        vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
+            (directx::perspective(*fov, aspect, *near, *far), *near, *far)
+        }
+        vibe_renderer::Projection::Orthographic {
+            left,
+            right,
+            bottom,
+            top,
+            near,
+            far,
+        } => (
+            directx::orthographic(*left, *right, *bottom, *top, *near, *far),
+            *near,
+            *far,
+        ),
+    };
+    CameraData {
+        view,
+        projection,
+        position,
+        near,
+        far,
+    }
 }
 
 /// Collects all renderable entities from the world.
@@ -403,8 +404,13 @@ pub(crate) struct ExtractedSceneData {
 /// This is the main entry point for the extraction phase, collecting
 /// camera, lights, and entities in a single pass.
 pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
-    let start = std::time::Instant::now();
     let camera = collect_camera_data(world, aspect);
+    extract_from(world, camera)
+}
+
+/// The same, seen from `camera`.
+pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSceneData {
+    let start = std::time::Instant::now();
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
     let entities = collect_renderable_entities(world);
