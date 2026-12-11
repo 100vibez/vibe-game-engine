@@ -336,3 +336,22 @@ fn a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to() {
 fn renderer_counts_of_a_new_frame(config: &RenderConfig) -> Option<FrameCounts> {
     frames(cubes(3, true), config, 1)?.pop()
 }
+
+// REQ-RND-029, criterion 5: a version that is not chosen adds no pass, texture or pipeline.
+// A renderer that had shadows, ambient occlusion, bloom, TAA and the adapting exposure, and is
+// switched to the default frame, draws exactly what a renderer of the default frame draws.
+#[test]
+fn versions_that_are_no_longer_chosen_leave_nothing_in_the_frame() {
+    let default = RenderConfig::default();
+    let Some(alone) = later_frame(cubes(3, true), &default) else {
+        return;
+    };
+    let mut config = many_features();
+    config.exposure = Exposure::Adapting(AutoExposure::default());
+    let mut renderer = renderer(cubes(3, true), &config).expect("GPU");
+    renderer.run(2).expect("frame should render");
+
+    renderer.set_config(default);
+    renderer.run(3).expect("frame should render");
+    assert_eq!(renderer.frame_counts(), alone);
+}

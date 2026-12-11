@@ -40,7 +40,17 @@ Studies give more than one good answer for the same job: two encoders for textur
 | 9 | A unit test on the text of the shader |
 | 8 and 10, for shadows, contact shadows, ambient occlusion, reflections, bloom and FXAA | `every_setting_of_*_changes_the_picture` and `a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start` in `crates/vibe-engine/tests/render_features/settings.rs` |
 
-Tests exist for criteria 8 and 10 only, and for the features named there.
+Every criterion except 9 has tests since #384 (step 4 of ADR-0010); 9 waits for step 5:
+
+| Criterion | Test |
+|---|---|
+| 2 | `the_default_frame_draws_the_scene` in `render_features/pipeline.rs` |
+| 4 | `every_version_of_every_slot_draws_the_scene` in `render_features/pipeline.rs`, besides the tests of each feature |
+| 5 | `a_version_that_is_not_chosen_adds_nothing_to_the_frame` in `crates/vibe-renderer/src/pipeline_builder.rs` (passes, textures and buffers), and `versions_that_are_no_longer_chosen_leave_nothing_in_the_frame` in `crates/vibe-engine/tests/frame_counts.rs` (what the frame draws and makes, on a GPU) |
+| 6 | `settings.rs` above, `a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped` in `pipeline_builder/features.rs`, and `a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to` in `frame_counts.rs` |
+| 7 | `a_pass_without_its_input_stops_the_frame_with_its_name` in `pipeline_builder.rs` |
+| 8, 10 | `settings.rs`, for the features named above |
+| 1, 3 | Review: `RenderConfig` in `pipeline_config.rs` and `slots.rs`; `FrameFeatures::update` is the one place that turns the configuration into features |
 
 ## Notes
 

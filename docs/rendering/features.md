@@ -147,7 +147,9 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 2. **The configuration.** `RenderConfig` with one enum for each slot replaces `RenderPipelineConfig`. Every example, test and tool that sets `features.*` changes in the same pull request. The shadows of the sun and of lamps, one switch until then, become two slots. The `enabled` fields inside the settings of a version stay for one more pull request; the engine sets them from the slot.
 2b. **Settings reach the features.** Each feature keeps its passes while its version stays chosen and the size is the same, and is told new settings when they change. `on_settings_changed` in every frame, the special case for tone mapping and the `enabled` fields go. A change of a setting then costs no new pipeline, which also makes switching `smoothing` while the game runs cheap.
 3. **The debug views** become a feature that is only in the frame while a view is chosen. This came with 2b, since the views read the chosen view through the hook that 2b removes.
-4. **The checks of REQ-RND-029** that do not exist yet: a version not chosen adds nothing (5), the default frame (2), every version through the same picture tests (4).
+4. **The checks of REQ-RND-029** that did not exist yet: a version not chosen adds nothing (5), the default frame (2), every version through the same picture tests (4).
+
+All four are done (#390, #405, #412, and the checks in the pull request that closes #384).
 
 The first two are the large ones. 3 and 4 may join them if they stay small.
 

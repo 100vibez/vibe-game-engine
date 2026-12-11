@@ -112,13 +112,13 @@ Some borders are not a texture. A solid surface asks "how much sun arrives here"
 
 Each step is one or more pull requests of a size that can be reviewed. No step changes a picture: REQ-RND-031 says how that is checked.
 
-| # | Step | Done when | State on 2026-12-10 |
+| # | Step | Done when | State on 2026-12-11 |
 |---|---|---|---|
 | 0 | The safety net. A tool draws a fixed set of scenes with every version of every slot and compares each picture with the one of the commit before | The tool runs in one command and fails on a difference | Done (#225) |
 | 1 | One model of settings. The rest of the unused code goes, and `#![allow(dead_code)]` with it | `RenderSettings` is gone. The compiler reports unused code again | Done (#228) |
 | 2 | The builder is cut into one function for each feature, with one helper for the repeated block and one list for the order | No function of the builder has more than 50 lines | Done (#265) |
 | 3 | `FrameTargets`, and passes that declare what they read and write | The maps with names and the invented buffers are gone | Done (#274). What passes hand to each other is `PassOutputs`, and each part has a handle in `FrameTargets` that the graph orders by |
-| 4 | The trait, the slots and the new configuration. The engine's passes become features | REQ-RND-029, except its criterion for shaders | Designed in [Features and slots](../rendering/features.md) (#384) |
+| 4 | The trait, the slots and the new configuration. The engine's passes become features | REQ-RND-029, except its criterion for shaders | Done (#384): designed in [Features and slots](../rendering/features.md), built in #390, #405 and #412. REQ-RND-029 is met except its criterion for shaders, which is step 5 |
 | 5 | The shader of surfaces is cut along the slots | REQ-RND-029 in full | Not started |
 | 6 | A feature from outside, and the named points | REQ-RND-030: a test adds an effect without changing the engine | Not started |
 

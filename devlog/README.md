@@ -15,7 +15,7 @@ Development coordination documents for the Vibe Game Engine project.
 | User Interface | The debug overlay of games is drawn with `vibe-text` (#101); `vibe-ui` was removed (#77). The editor is on egui ([ADR-0002](../docs/decisions/ADR-0002-editor-ui-toolkit.md)) | - |
 | Code Health | The page is out of date (January 2026). The limits are checked in CI since #196, against `scripts/code_standards_baseline.json` | [code-health.md](code-health.md) |
 
-**Latest (2026-12-10):** Steps 0 to 3 of [ADR-0010](../docs/decisions/ADR-0010-borders-in-the-renderer.md) are done: the frame graph orders the passes by what they really read and write (#274). Steps 1 to 4 of [ADR-0012](../docs/decisions/ADR-0012-ecs-border.md) are done: the frame runs in phases with a fixed step, games use the engine's own ECS types, the world transform is computed once for what changed, and physics runs in the fixed step. What is open in rendering is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md).
+**Latest (2026-12-11):** Steps 0 to 4 of [ADR-0010](../docs/decisions/ADR-0010-borders-in-the-renderer.md) are done: the frame graph orders the passes by what they read and write (#274), and the frame is put together by features, each chosen by one setting of `RenderConfig` for its slot (#384). New techniques, held back until step 4 (ADR-0010, Consequences), can come again; step 5 cuts the shader of surfaces along the slots. Steps 1 to 4 of [ADR-0012](../docs/decisions/ADR-0012-ecs-border.md) are done: the frame runs in phases with a fixed step, games use the engine's own ECS types, the world transform is computed once for what changed, and physics runs in the fixed step. What is open in rendering is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md).
 
 ---
 
