@@ -22,9 +22,7 @@ use crate::asset_loading::Named;
 mod active_camera;
 mod buffers;
 pub(crate) use active_camera::active_camera;
-pub(crate) use buffers::{
-    create_camera_buffer, create_contact_shadow_buffer, create_light_buffers, create_skybox_buffer,
-};
+pub(crate) use buffers::{FrameBuffers, FrameData};
 
 /// Data needed to render an entity.
 ///

@@ -35,7 +35,7 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 | Criterion | How |
 |---|---|
 | 1, 2 | `vibe-benchmark counts --check tools/benchmark/counts.json`, in CI |
-| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`. `later_frames_make_no_buffers_for_the_passes` checks the buffers that the passes make, with a lamp that casts a shadow |
+| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`. `later_frames_make_no_buffers` checks criterion 3 for the buffers, with a lamp that casts a shadow. `buffers_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the buffers |
 | 5 | `scripts/same_pictures.sh`, reported in each pull request |
 | 6 | `vibe-benchmark`, run by hand and reported in the pull request |
 
