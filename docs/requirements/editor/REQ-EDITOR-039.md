@@ -30,7 +30,7 @@ A scene that cannot be closed stays open until the editor exits. The question is
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/scene_tabs.rs`, named `req_editor_039_*`.
 
-**Not covered by a test yet (#474):** criterion 4: that the scene stays open and the question stays when the save fails; criterion 5: that Escape leaves the scene open.
+`req_editor_039_a_failed_save_keeps_the_scene_and_the_question` and `req_editor_039_escape_leaves_the_scene_open` check criteria 4 and 5.
 
 ## Notes
 

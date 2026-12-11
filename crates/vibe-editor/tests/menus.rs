@@ -132,6 +132,34 @@ fn req_editor_040_save_project_and_about_report_in_the_console() {
 }
 
 #[test]
+fn req_editor_040_select_all_and_create_empty_need_a_scene() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session(&dir));
+    open_menu(&mut harness, "Edit");
+    assert!(is_disabled(&harness, "Select All"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    open_menu(&mut harness, "Entity");
+    assert!(is_disabled(&harness, "Create Empty"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+
+    harness.state_mut().session.new_scene();
+    harness.run();
+    open_menu(&mut harness, "Entity");
+    assert!(!is_disabled(&harness, "Create Empty"), "a scene is open");
+}
+
+#[test]
+fn req_editor_040_about_shows_the_console_when_it_is_hidden() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session(&dir));
+    click_menu(&mut harness, "Window", "Show Console");
+    assert!(harness.query_by_label("Console").is_none(), "hidden");
+
+    click_menu(&mut harness, "Help", "About Vibe Editor");
+    assert!(console_has(&mut harness, "Vibe Editor "));
+}
+
+#[test]
 fn req_editor_040_the_file_menu_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = Harness::builder()
@@ -230,6 +258,31 @@ fn req_editor_041_copy_and_paste_arrive_as_clipboard_events() {
     harness.event(egui::Event::Paste("Cube".to_string()));
     harness.run();
     assert_eq!(entity_names(&harness), ["Cube", "Sphere", "Cube (Copy)"]);
+}
+
+/// The text that the last frame put on the system clipboard, if any.
+fn copied_text(harness: &Shell) -> Option<String> {
+    let commands = &harness.output().platform_output.commands;
+    commands.iter().find_map(|command| match command {
+        egui::OutputCommand::CopyText(text) => Some(text.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn req_editor_041_copy_puts_the_names_on_the_system_clipboard() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session_with_entities(&dir));
+
+    open_menu(&mut harness, "Edit");
+    harness.get_by_label("Copy").click();
+    harness.step();
+    assert_eq!(copied_text(&harness).as_deref(), Some("Cube"));
+
+    press(&mut harness, Modifiers::COMMAND, Key::A);
+    harness.event(egui::Event::Copy);
+    harness.step();
+    assert_eq!(copied_text(&harness).as_deref(), Some("Cube\nSphere"));
 }
 
 #[test]
@@ -362,4 +415,34 @@ fn req_editor_043_f_focuses_on_the_selection_and_home_resets_the_camera() {
     let camera = &harness.state().session.camera;
     assert_eq!(camera.target, start.target);
     assert_eq!(camera.position(), start.position());
+}
+
+/// Presses E, the key of the Rotate tool, with the pointer over the viewport, and gives the
+/// tool that is active then.
+fn press_e_over_the_viewport(harness: &mut Shell) -> GizmoMode {
+    let viewport = harness.state().viewport.rect.center();
+    harness.hover_at(viewport);
+    harness.run();
+    press(harness, Modifiers::NONE, Key::E);
+    harness.state().session.gizmo_mode
+}
+
+#[test]
+fn req_editor_043_the_keys_do_nothing_while_typing_or_in_a_dialog() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session_with_entities(&dir));
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run();
+    let tool = press_e_over_the_viewport(&mut harness);
+    assert_eq!(tool, GizmoMode::Translate, "a text field has the keyboard");
+
+    let (mut harness, _) = shell_with_picker(session_with_entities(&dir));
+    harness.state_mut().show_project_browser();
+    harness.run();
+    let tool = press_e_over_the_viewport(&mut harness);
+    assert_eq!(tool, GizmoMode::Translate, "a dialog is open");
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(harness.query_by_label("Open Project").is_none());
+    let tool = press_e_over_the_viewport(&mut harness);
+    assert_eq!(tool, GizmoMode::Rotate, "the dialog is closed");
 }
