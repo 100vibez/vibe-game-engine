@@ -31,7 +31,7 @@ A game reads its scenes as JSON text today, also in a shipped build and on the w
 
 ## Verification
 
-Tests named `req_scene_026_*` in `vibe-scene`: a scene with instances, changes and references is built and the content of the pack is read back; a scene that is not valid; the warnings as values and as errors; two builds compared byte for byte.
+Tests named `req_scene_026_*` in `vibe-scene` and, for the pack, in `vibe-engine`: a scene with instances, changes and references is built and the content of the pack is read back; a scene that is not valid; the warnings as values and as errors; two builds compared byte for byte.
 
 ## Notes
 
@@ -47,7 +47,7 @@ How a runtime scene is split into chunks is left to the design. One chunk for ea
 
 ### As built (issue #466)
 
-The first part: the runtime scene and how it is built. **Open, so the status is `Accepted`:** the pack and the names in it (criteria 1, 2 and 9), "no pack is written in place of the one that was there" (criterion 5), and the setting that makes a warning an error (criterion 6). Loading a runtime scene into a world is REQ-SCENE-028.
+The first part: the runtime scene and how it is built. **Open, so the status is `Accepted`:** the pack and the names in it (criteria 1, 2 and 9), "no pack is written in place of the one that was there" (criterion 5), and the setting that makes a warning an error (criterion 6). All of these but the program of criterion 9 were built after, in issue #477 (below). Loading a runtime scene into a world is REQ-SCENE-028.
 
 **The types.** `RuntimeScene` of `vibe-scene` has the id and the name of the text scene and a list of `RuntimeEntity`. An entity has its id, name, parent, transform, tags and components. A component is a name and an `EncodedComponent` of REQ-SCENE-027. The description and the metadata of a text scene are not carried: nothing in a game reads them.
 
@@ -64,4 +64,24 @@ The first part: the runtime scene and how it is built. **Open, so the status is 
 **The same bytes (criterion 7).** Entities are in the order of the text scene, components in the order of their names, and the encoding has one way to write a value. A test builds a scene twice and compares the bytes.
 
 Tests: `crates/vibe-scene/tests/runtime_scene.rs`.
+
+### As built (issue #477)
+
+The second part: the pack. Criteria 1, 2, 5, 6, 7 and the first sentence of 9. **Open, so the status stays `Accepted`:** the program of the engine that builds scenes that use only the types of the engine (second sentence of criterion 9). Its name and its arguments are a choice for the maintainer.
+
+**The functions** are in `vibe-engine`, which depends on both `vibe-scene` and `vibe-assets`: `build_scene_pack(names, sources, registry, settings, pack, index)` writes to any writer, and `build_scene_pack_files` writes the two files. They return a `ScenePackReport`: for each scene its name, its warnings and the components that are carried as text, and the size and the id of the pack.
+
+**The pack** is written by the function that writes asset files into a pack (REQ-ASSET-012), which is given the bytes of the runtime scenes in place of files. So a scene is found as an asset is found: by its name in the one spelling of an asset name, through the GUID that is derived from the name (criterion 2). The same function gives the same bytes for the same input (criterion 7) and writes the new files beside the old ones before it puts them in their place (criterion 5).
+
+**Names.** A scene is read from the sources by the one spelling of its name. A name that is given twice, also in two spellings, is one scene. Only the scenes that are named are in the pack; the source of an instance is inside the scenes that use it, and is a scene of the pack only when it is named itself.
+
+**Order.** Every scene is built before the first byte is written. A scene that cannot be read or is not valid is `ScenePackError::Scene`, with the name of the scene and the error of the spawner.
+
+**Warnings (criterion 6).** They are in the report, for each scene. With `ScenePackSettings::warnings_are_errors` the build stops with `ScenePackError::Warnings`, which has every scene that has a warning, and nothing is written. A component that is carried as text is not a warning.
+
+**The type in the index** is "scene" for a name that ends in `.vscene` (REQ-SCENE-032), because the function that writes the pack takes the type from the ending. A scene under another name is in the pack with an unknown type, and is found by its name all the same.
+
+**Scenes and assets** are two packs for now: this function writes scenes only. Whether a game gets one pack with both is decided with REQ-SCENE-031, which loads them.
+
+Tests: `crates/vibe-engine/tests/scene_pack.rs`.
 
