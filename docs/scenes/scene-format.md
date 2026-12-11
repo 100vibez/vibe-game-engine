@@ -73,7 +73,7 @@ The engine writes a scene in a fixed order: the fields as in these tables, the e
 | `id` | UUID string | Yes | Identifier of the entity. Becomes its `EntityId` |
 | `name` | String | Yes | Becomes its `Name` |
 | `parent` | UUID string | No | `id` of the parent entity. Leave it out for a root entity |
-| `instance` | Object | No | `{ "scene": "path" }`: another scene whose entities are put under this entity, see [A scene inside a scene](#a-scene-inside-a-scene) |
+| `instance` | Object | No | `{ "scene": "path" }`, and optionally `overrides`: another scene whose entities are put under this entity, see [A scene inside a scene](#a-scene-inside-a-scene) |
 | `transform` | Object | No | Local transform. Identity if left out |
 | `components` | Object | No | Component data by component name |
 | `enabled` | Boolean | No | Default `true`. An entity with `false` is not spawned, see below |
@@ -111,6 +111,43 @@ An entity with the field `instance` is an instance of the scene file that the fi
 - The path is relative to the working directory, as the path of a mesh is. The spawner reads it through the resource `SceneSources` of the world; without one it reads a file. A test, or a game that has its scenes as text in the program, inserts its own with `SceneSources::new`.
 - The file keeps the instance as it is written: the entities of the source are not copied into it. `SceneDocument::without_instances` gives the document with all of them put in.
 - An entity that is written in a file keeps its `id`. An entity that comes from an instance gets the UUID of version 5 (RFC 9562) with the id of the instance as the namespace and the 16 bytes of its id in the source as the name ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)). For an instance inside an instance the rule is applied at each level, from the outside in. So the id is the same at every load, and two instances of one source give different ids. `vibe_scene::derived_id` computes it without spawning. An entity of the scene can name such an id as its `parent`.
+
+#### Changes of an instance
+
+An instance can change the entities of its source, with the list `overrides` ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)). The file stores only the differences: a value that no entry names follows the source, also when the source file changes later.
+
+```json
+"instance": {
+  "scene": "assets/scenes/crate.scene.json",
+  "overrides": [
+    {
+      "entity": ["9d0f6f0e-6d0b-4b7c-8a55-2f0c7a3d1b11"],
+      "name": "Red crate",
+      "position": [0.0, 0.5, 0.0],
+      "set": { "Material": { "base_color": [1.0, 0.0, 0.0, 1.0] } },
+      "add": { "PointLight": { "intensity": 2.0 } },
+      "remove": ["Collider"]
+    }
+  ]
+}
+```
+
+| Field of an entry | Type | What it does |
+|---|---|---|
+| `entity` | Array of UUID strings | The entity, by the ids on the way to it, each as written in its own file. For an entity of the source: its id. For an entity of an instance inside the source: the id of that inner instance, then the id of the entity |
+| `name` | String | A new name |
+| `position`, `rotation`, `scale` | As in a transform | Each alone; the other two stay |
+| `enabled` | Boolean | Switches the entity off or on |
+| `set` | Object | By component name: the fields that are named take these values, the other fields of the component keep those of the source. Fields are set at the first level of the data. Data that is not an object replaces the component whole |
+| `add` | Object | By component name: components that the entity gets. One that it has is replaced |
+| `remove` | Array of strings | Names of components that the entity does not get |
+
+- Every field but `entity` can be left out. The parts of one entry are applied in the order of the table, and the entries in the order of the list.
+- A change in an outer scene wins over a change of the same value in a scene inside it.
+- A changed component is read like any other, with the same warnings.
+- An entry that names an entity that the source does not have gives one warning (`SpawnProblem::ChangeOfMissingEntity`) and is not applied. A component in `set` or `remove` that the entity does not have gives one warning (`SpawnProblem::ChangeOfMissingComponent`); the rest of the entry is applied.
+- The transform of the instance itself is not a change: it is the transform of that entity.
+- An entry cannot remove an entity of the source, add a child to one, or change its parent or its tags.
 
 Each of these makes spawning fail, and the world is left as it was:
 

@@ -36,6 +36,7 @@ fn req_scene_018_an_instance_is_read_and_written_as_it_is() {
     let forest = forest();
     let instance = InstanceData {
         scene: TREE.to_owned(),
+        overrides: Vec::new(),
     };
     assert_eq!(forest.entities[0].instance, None);
     assert_eq!(forest.entities[1].instance, Some(instance.clone()));

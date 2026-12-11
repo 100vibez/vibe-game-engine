@@ -66,11 +66,11 @@ impl SceneSpawner {
         scene: &SceneDocument,
         registry: &ComponentRegistry,
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-        let scene = &*without_instances(world, scene)?;
+        let (scene, mut warnings) = without_instances(world, scene)?;
+        let scene = &*scene;
         validate(scene)?;
         let spawned = spawned_entities(scene);
         not_in_world(world, &spawned)?;
-        let mut warnings = Vec::new();
         let mut id_map = EntityIdMap::new();
         let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
         let handle = scenes.new_handle();
@@ -118,7 +118,7 @@ impl SceneSpawner {
     /// [`SceneDocument::validate`] finds in the scene with its instances put in. An id that
     /// is in the world already is not looked for.
     pub fn check(world: &World, scene: &SceneDocument) -> Result<(), SceneError> {
-        validate(&*without_instances(world, scene)?)
+        validate(&without_instances(world, scene)?.0)
     }
 
     /// Makes the spawned entity `child` a child of the spawned entity `parent`, in the
@@ -184,9 +184,9 @@ impl SceneSpawner {
 fn without_instances<'a>(
     world: &World,
     scene: &'a SceneDocument,
-) -> Result<Cow<'a, SceneDocument>, SceneError> {
+) -> Result<(Cow<'a, SceneDocument>, Vec<SpawnWarning>), SceneError> {
     if !scene.has_instances() {
-        return Ok(Cow::Borrowed(scene));
+        return Ok((Cow::Borrowed(scene), Vec::new()));
     }
     let files;
     let sources = match world.get_resource::<SceneSources>() {
@@ -196,7 +196,8 @@ fn without_instances<'a>(
             &files
         }
     };
-    scene.without_instances(sources).map(Cow::Owned)
+    let (scene, warnings) = scene.without_instances_reporting(sources)?;
+    Ok((Cow::Owned(scene), warnings))
 }
 
 /// Refuses a scene with an id that an entity of the world has (REQ-SCENE-023). An entry of

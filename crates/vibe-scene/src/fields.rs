@@ -34,6 +34,18 @@ pub enum SpawnProblem {
     /// The component type cannot read the data. The component is left out. The text says
     /// why.
     InvalidData(String),
+    /// A change of an instance names an entity that the source does not have
+    /// (REQ-SCENE-020). The change is not applied. The warning has the id and the name of
+    /// the instance, and no component; this is the way to the entity, as the change names
+    /// it from this instance on.
+    ChangeOfMissingEntity(Vec<Uuid>),
+    /// A change of an instance sets fields of a component, or removes a component, that the
+    /// entity does not have in the source. That part of the change is not applied. The
+    /// warning has the id and the name of the entity.
+    ChangeOfMissingComponent {
+        /// The name of the instance that makes the change.
+        instance: String,
+    },
 }
 
 impl fmt::Display for SpawnWarning {
@@ -56,6 +68,20 @@ impl fmt::Display for SpawnWarning {
                 f,
                 "entity '{entity}': the data of the component {component} cannot be read \
                  ({reason}); it is left out"
+            ),
+            SpawnProblem::ChangeOfMissingEntity(way) => {
+                let way: Vec<String> = way.iter().map(Uuid::to_string).collect();
+                write!(
+                    f,
+                    "instance '{entity}': a change names the entity {}, which the source \
+                     does not have; it is not applied",
+                    way.join(" / ")
+                )
+            }
+            SpawnProblem::ChangeOfMissingComponent { instance } => write!(
+                f,
+                "entity '{entity}' of the instance '{instance}': a change names the component \
+                 {component}, which the source does not give it; it is not applied"
             ),
         }
     }
