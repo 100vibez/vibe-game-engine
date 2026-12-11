@@ -292,7 +292,7 @@ impl RenderFeature for SurfaceLight {
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan().depth_format;
         let node = self.passes.1.node(frame.plan(), &settings);
-        let init = move |ctx: &RenderPassExecutionContext<'_>| {
+        frame.add_kept(pass, targets, node, move |ctx| {
             let shader = settings.shader;
             OpaquePass::new(
                 ctx.device,
@@ -302,11 +302,6 @@ impl RenderFeature for SurfaceLight {
                 deferred,
                 shader,
             )
-        };
-        let occlusion = t.occlusion;
-        frame.add_pass(pass, targets, node, init, move |opaque, ctx, resources| {
-            let occlusion = occlusion.map(|handle| resources.texture(handle));
-            opaque.draw(ctx, resources, occlusion.transpose()?.as_deref())
         });
     }
 }

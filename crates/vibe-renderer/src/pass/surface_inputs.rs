@@ -35,6 +35,7 @@ struct Delivered {
     cascades: Option<Arc<Buffer>>,
     lamp_maps: Option<Arc<TextureView>>,
     lamp_matrices: Option<Arc<Buffer>>,
+    occlusion: Option<Arc<TextureView>>,
     probes: Option<ProbeResources>,
 }
 
@@ -52,15 +53,24 @@ fn chosen<'a, T>(
         .ok_or_else(|| NodeError::MissingResource(name.into()))
 }
 
-/// Groups 3 and 6 for `shader`, from what the frame has made. `occlusion` is the texture of
-/// ambient occlusion, which the pass finds by its handle.
+/// The texture of ambient occlusion, which either version puts at `targets.occlusion`, when
+/// the shader reads it.
+fn occlusion(
+    resources: &PassResources,
+    chosen: bool,
+) -> Result<Option<Arc<TextureView>>, NodeError> {
+    let handles = resources.targets.handles.as_ref().filter(|_| chosen);
+    let handle = handles.and_then(|handles| handles.occlusion);
+    handle.map(|handle| resources.texture(handle)).transpose()
+}
+
+/// Groups 3 and 6 for `shader`, from what the frame has made.
 pub(crate) fn surface_groups(
     device: &Device,
     shader: SurfaceShader,
     layouts: &SurfaceLayouts<'_>,
     samplers: &SurfaceSamplers<'_>,
     resources: &PassResources,
-    occlusion: Option<&TextureView>,
 ) -> Result<[BindGroup; 2], NodeError> {
     let outputs = resources.outputs.borrow();
     let made = Delivered {
@@ -69,6 +79,7 @@ pub(crate) fn surface_groups(
         cascades: outputs.cascades.clone(),
         lamp_maps: outputs.lamp_shadow_maps.clone(),
         lamp_matrices: outputs.lamp_shadows.clone(),
+        occlusion: occlusion(resources, shader.occlusion)?,
         probes: outputs.probes.clone(),
     };
     drop(outputs);
@@ -100,7 +111,7 @@ pub(crate) fn surface_groups(
     )?;
     let effects = FrameEffects {
         fog: &scene.fog,
-        occlusion: chosen(shader.occlusion, occlusion, "occlusion")?,
+        occlusion: chosen(shader.occlusion, made.occlusion.as_deref(), "occlusion")?,
         lamp_shadows: lamp_maps
             .zip(matrices)
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),

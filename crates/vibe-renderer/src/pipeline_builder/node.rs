@@ -157,6 +157,7 @@ fn update_pass_resources<N, R>(
         ldr_output,
         normals: view(handles.normals),
         roughness: view(handles.roughness),
+        handles: Some(handles.clone()),
         declared: Arc::clone(&parts.declared),
         graph,
     };

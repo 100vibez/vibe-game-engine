@@ -393,7 +393,6 @@ impl Node for TransparentPass {
                 probes: &self.default_textures.sampler,
             },
             resources,
-            None,
         )?;
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
 

@@ -7,6 +7,7 @@ use wgpu::{Texture, TextureView};
 
 use super::node::{NodeError, PassResources};
 use crate::graph::{TextureHandle, TextureResource};
+use crate::pipeline_builder::FrameTargets;
 
 /// The views of the textures of the frame that one pass sees.
 ///
@@ -31,6 +32,9 @@ pub struct TargetViews {
     pub normals: Option<Arc<TextureView>>,
     /// Roughness of the material.
     pub roughness: Option<Arc<TextureView>>,
+    /// The handles of the frame that the pass was added to. With [`PassResources::texture`]
+    /// they give the views of the textures that the fields above leave out.
+    pub handles: Option<FrameTargets>,
     /// The textures that the pass declares, as read or written, with their names.
     pub(crate) declared: Arc<HashMap<TextureHandle, String>>,
     /// Those of them that the graph makes.
@@ -79,5 +83,30 @@ impl PassResources {
         name.ok_or_else(|| {
             NodeError::MissingResource(format!("{handle:?}, which the pass does not declare"))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pass_finds_only_the_textures_that_it_declares_and_that_were_made() {
+        let [declared, other] = [0, 1].map(|index| TextureHandle::new(index, 0));
+        let mut resources = PassResources::default();
+        resources.targets.declared = Arc::new(HashMap::from([(declared, "occlusion".into())]));
+
+        let error = resources
+            .texture(other)
+            .expect_err("not declared")
+            .to_string();
+        assert!(error.contains("does not declare"), "{error}");
+        let error = resources
+            .texture(declared)
+            .expect_err("not made")
+            .to_string();
+        assert!(error.contains("occlusion: no pass has given it"), "{error}");
+        let error = resources.texture_object(declared).expect_err("not made");
+        assert!(error.to_string().contains("the graph does not make it"));
     }
 }
