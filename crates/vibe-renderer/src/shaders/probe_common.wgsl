@@ -7,8 +7,7 @@ struct ProbeGrid {
     // Distance between probes, in world units.
     spacing: f32,
     count: vec3<i32>,
-    // 0 if there are no probes.
-    enabled: u32,
+    _padding: u32,
     // The probes that are measured in this frame.
     first_probe: u32,
     update_count: u32,
@@ -34,22 +33,6 @@ struct ProbeState {
 const PROBE_LIGHT_SIZE: f32 = 8.0;
 const PROBE_DEPTH_SIZE: f32 = 16.0;
 const PROBE_COLUMNS: u32 = 64u;
-
-/// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).
-fn oct_encode(direction: vec3<f32>) -> vec2<f32> {
-    let v = direction / (abs(direction.x) + abs(direction.y) + abs(direction.z));
-    let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
-    return select((1.0 - abs(v.yx)) * signs, v.xy, v.z >= 0.0);
-}
-
-fn oct_decode(place: vec2<f32>) -> vec3<f32> {
-    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
-    if v.z < 0.0 {
-        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
-        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
-    }
-    return normalize(v);
-}
 
 /// The cell that a probe stands for, while the grid is where it is. Cells keep their place
 /// in the buffers while the grid moves with the camera.

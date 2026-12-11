@@ -17,11 +17,13 @@ use crate::work::{CountedDevice, CountedQueue};
 const TRACE: &str = concat!(
     include_str!("../shaders/probe_trace.wgsl"),
     include_str!("../shaders/probes.wgsl"),
-    include_str!("../shaders/probe_common.wgsl")
+    include_str!("../shaders/probe_common.wgsl"),
+    include_str!("../shaders/octahedral.wgsl")
 );
 const UPDATE: &str = concat!(
     include_str!("../shaders/probe_update.wgsl"),
-    include_str!("../shaders/probe_common.wgsl")
+    include_str!("../shaders/probe_common.wgsl"),
+    include_str!("../shaders/octahedral.wgsl")
 );
 
 /// Probes next to each other in the pictures. The shader has the same number.
@@ -41,17 +43,6 @@ pub struct ProbeResources {
 }
 
 impl ProbeResources {
-    /// No probes, for pictures without indirect light.
-    #[must_use]
-    pub fn none(device: &Device) -> Self {
-        let grid = ProbeGridUniform {
-            enabled: 0,
-            count: [1; 3],
-            ..bytemuck::Zeroable::zeroed()
-        };
-        Self::new(device, 1, &grid)
-    }
-
     fn new(device: &Device, probes: u32, grid: &ProbeGridUniform) -> Self {
         let picture = |label, pixels: u32| {
             let texture = device.make_texture(&wgpu::TextureDescriptor {

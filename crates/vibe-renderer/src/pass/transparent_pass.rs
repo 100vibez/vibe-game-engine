@@ -38,6 +38,7 @@
 //!     &queue,
 //!     surface_format,
 //!     wgpu::TextureFormat::Depth32Float,
+//!     SurfaceShader::default(),
 //! );
 //! manager.add_pass(transparent_pass);
 //! ```
@@ -46,29 +47,23 @@ use wgpu::{
     BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, Buffer, ColorTargetState,
     Device, FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout, PrimitiveState,
     Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    RenderPipeline, Sampler, StoreOp, TextureFormat, TextureView, VertexState,
+    RenderPipeline, Sampler, StoreOp, TextureFormat, VertexState,
 };
 
-use crate::csm::CsmUniform;
-use crate::gi::ProbeResources;
-use crate::local_shadows::LocalShadowUniform;
 use crate::objects::create_objects_layout;
 use crate::pbr::{
-    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group,
-    create_fog_bind_group_layout, create_ibl_bind_group_layout, create_lighting_bind_group,
-    create_lighting_bind_group_layout, create_material_texture_bind_group,
-    create_material_texture_bind_group_layout, create_shadow_bind_group,
-    create_shadow_bind_group_layout, FrameEffects, ShadowInputs,
+    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group_layout,
+    create_ibl_bind_group_layout, create_lighting_bind_group, create_lighting_bind_group_layout,
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    create_shadow_bind_group_layout, SurfaceEntry, SurfaceShader,
 };
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
 use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
+use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 use crate::work::{CountedDevice, CountedQueue};
-
-/// Embedded transparent shader source (reuses PBR forward shader with blend modifications).
-const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
 
 /// Transparent pass for rendering alpha-blended geometry.
 ///
@@ -91,6 +86,8 @@ pub struct TransparentPass {
     _pipeline_layout: PipelineLayout,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
+    /// The versions of the slots that its shader contains.
+    shader: SurfaceShader,
 
     // ===== Bind Group Layouts =====
     /// Bind group layout for camera uniform (group 0).
@@ -107,20 +104,8 @@ pub struct TransparentPass {
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
-    /// Default shadow texture view.
-    default_shadow_view: TextureView,
     /// Shadow comparison sampler.
     shadow_sampler: Sampler,
-    /// Default depth sampler for contact shadows.
-    depth_sampler: Sampler,
-    /// Default CSM buffer.
-    default_csm_buffer: Buffer,
-    /// Fallback shadow maps for point and spot lights, which are never sampled.
-    default_shadow_maps_view: TextureView,
-    /// Fallback buffer for point and spot light shadows.
-    default_local_shadow_buffer: Buffer,
-    /// For pictures without indirect light.
-    no_probes: ProbeResources,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -139,8 +124,9 @@ impl TransparentPass {
         queue: &Queue,
         surface_format: TextureFormat,
         depth_format: TextureFormat,
+        surface: SurfaceShader,
     ) -> Self {
-        Self::with_queue(device, queue, surface_format, depth_format)
+        Self::with_queue(device, queue, surface_format, depth_format, surface)
     }
 
     /// Creates a new transparent pass with explicit queue.
@@ -156,6 +142,7 @@ impl TransparentPass {
         queue: &Queue,
         surface_format: TextureFormat,
         depth_format: TextureFormat,
+        surface: SurfaceShader,
     ) -> Self {
         // Create bind group layouts (same as PBR pipeline)
         let camera_bind_group_layout =
@@ -164,13 +151,14 @@ impl TransparentPass {
             create_lighting_bind_group_layout(device, "Transparent Lighting Layout");
         let objects_layout = create_objects_layout(device);
         let shadow_bind_group_layout =
-            create_shadow_bind_group_layout(device, "Transparent Shadow Layout");
+            create_shadow_bind_group_layout(device, "Transparent Shadow Layout", surface);
         let material_texture_bind_group_layout = create_material_texture_bind_group_layout(
             device,
             "Transparent Material Texture Layout",
         );
         let skybox_bind_group_layout = create_ibl_bind_group_layout(device);
-        let fog_bind_group_layout = create_fog_bind_group_layout(device, "Transparent Fog Layout");
+        let fog_bind_group_layout =
+            create_fog_bind_group_layout(device, "Transparent Fog Layout", surface);
 
         // Create pipeline layout with 7 bind groups (matching PBR pipeline)
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -188,8 +176,8 @@ impl TransparentPass {
         });
 
         // Compile shader
-        let shader_module =
-            shader::create_shader_module(device, TRANSPARENT_SHADER, "Transparent Shader");
+        let source = surface.source(SurfaceEntry::Forward);
+        let shader_module = shader::create_shader_module(device, &source, "Transparent Shader");
 
         // Alpha blending configuration
         let alpha_blend = BlendState {
@@ -257,36 +245,6 @@ impl TransparentPass {
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
 
-        // Create default shadow depth texture (1x1 white = no shadow)
-        let default_shadow_texture = device.make_texture(&wgpu::TextureDescriptor {
-            label: Some("Transparent Default Shadow Texture"),
-            size: wgpu::Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let default_shadow_view =
-            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        let default_shadow_maps_view =
-            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
-        let default_local_shadow_buffer =
-            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Default Local Shadow Buffer"),
-                contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Transparent Shadow Comparison Sampler"),
@@ -294,21 +252,6 @@ impl TransparentPass {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
-        });
-
-        // Depth sampler for contact shadows
-        let depth_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Transparent Depth Sampler"),
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            ..Default::default()
-        });
-
-        // Default CSM buffer
-        let default_csm_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Transparent Default CSM Buffer"),
-            contents: bytemuck::bytes_of(&CsmUniform::disabled()),
-            usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Create default IBL bind group with dummy cubemaps
@@ -319,19 +262,14 @@ impl TransparentPass {
             pipeline,
             _pipeline_layout: pipeline_layout,
             surface_format,
+            shader: surface,
             camera_bind_group_layout,
             lighting_bind_group_layout,
             shadow_bind_group_layout,
             material_texture_bind_group_layout,
             fog_bind_group_layout,
             default_textures,
-            default_shadow_view,
             shadow_sampler,
-            depth_sampler,
-            default_csm_buffer,
-            default_shadow_maps_view,
-            default_local_shadow_buffer,
-            no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
     }
@@ -409,16 +347,6 @@ impl TransparentPass {
             "Transparent Material Bind Group",
         )
     }
-
-    /// Creates the bind group for fog and other per-frame effects.
-    fn create_fog_bind_group(&self, device: &Device, effects: &FrameEffects<'_>) -> BindGroup {
-        create_fog_bind_group(
-            device,
-            &self.fog_bind_group_layout,
-            effects,
-            "Transparent Fog Bind Group",
-        )
-    }
 }
 
 impl Node for TransparentPass {
@@ -453,49 +381,20 @@ impl Node for TransparentPass {
         // Create bind groups for this frame
         let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
         let lighting_bind_group = self.create_lighting_bind_group(ctx.device, &light);
-        let contact_shadow_buffer = &resources.scene()?.contact_shadow;
-        let shadow_atlas_view = resources.outputs.borrow().shadow_maps.clone();
-        let shadow_atlas_view = shadow_atlas_view
-            .as_deref()
-            .unwrap_or(&self.default_shadow_maps_view);
-        let csm_uniform_buffer = resources.outputs.borrow().cascades.clone();
-        let csm_uniform_buffer = csm_uniform_buffer
-            .as_deref()
-            .unwrap_or(&self.default_csm_buffer);
-        let hiz_view = resources.targets.hiz_pyramid.clone();
-        let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
-        let shadow_bind_group = create_shadow_bind_group(
+        let [shadow_bind_group, fog_bind_group] = surface_groups(
             ctx.device,
-            &self.shadow_bind_group_layout,
-            &ShadowInputs {
-                contact_shadows: contact_shadow_buffer,
-                depth: contact_depth_view,
-                depth_sampler: &self.depth_sampler,
-                maps: shadow_atlas_view,
-                map_sampler: &self.shadow_sampler,
-                cascades: csm_uniform_buffer,
+            self.shader,
+            &SurfaceLayouts {
+                shadows: &self.shadow_bind_group_layout,
+                effects: &self.fog_bind_group_layout,
             },
-            "Transparent Shadow Bind Group",
-        );
+            &SurfaceSamplers {
+                shadow: &self.shadow_sampler,
+                probes: &self.default_textures.sampler,
+            },
+            resources,
+        )?;
         let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
-        let fog_buffer = &resources.scene()?.fog;
-        let local_shadow_maps = resources.outputs.borrow().lamp_shadow_maps.clone();
-        let local_shadows = resources.outputs.borrow().lamp_shadows.clone();
-        let probes = resources.outputs.borrow().probes.clone();
-        // The occlusion texture belongs to the surfaces behind transparent objects.
-        let effects = FrameEffects {
-            fog: fog_buffer,
-            occlusion: &self.default_textures.white_view,
-            local_shadow_maps: local_shadow_maps
-                .as_deref()
-                .unwrap_or(&self.default_shadow_maps_view),
-            local_shadows: local_shadows
-                .as_deref()
-                .unwrap_or(&self.default_local_shadow_buffer),
-            probes: probes.as_ref().unwrap_or(&self.no_probes),
-            probe_sampler: &self.default_textures.sampler,
-        };
-        let fog_bind_group = self.create_fog_bind_group(ctx.device, &effects);
 
         // Begin render pass
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {

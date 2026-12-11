@@ -138,7 +138,7 @@ Every pull request of step 4 restructures without changing a picture, so REQ-RND
 | 6. A setting changed while the game runs shows in the next frame, and kept features keep what they measured | `settings.rs`, and a test that changes the setting of bloom while the exposure adapts |
 | 7. A missing input is reported with the names | Done in #377; a test for each `need` |
 | 8. Every public setting has an effect that a test shows | `settings.rs`, extended to every setting that remains |
-| 9. Shaders contain the chosen versions only | Step 5, [below](#step-5-the-shader-of-surfaces) |
+| 9. Shaders contain the chosen versions only | `the_shader_of_a_surface_contains_the_chosen_versions_only` and `every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings` in `pbr/surface_shader.rs`; see [step 5](#step-5-the-shader-of-surfaces) |
 | 10. Every value read as a setting can be reached, and a change takes effect | `settings.rs` |
 
 ## Order of the pull requests
@@ -233,8 +233,8 @@ impl SurfaceShader {
 }
 ```
 
-- `FrameFeatures::update` makes the key from the configuration, the one place that turns settings into features. It becomes part of the settings of the two features that draw surfaces, `SurfaceLight` and `SortedBlended`. Their kept passes are kept while the key stays the same (`KeptPass<OpaquePass, (bool, SurfaceShader)>`), so choosing another version makes new pipelines for those two passes, and changing a setting of a version does not, as today.
-- The bind groups are made from the same key. A resource of a version that is not chosen is not asked for. The stand-ins of both passes go, and so do `CsmUniform::disabled()` and `ProbeResources::none()`. The `enabled` fields of `ContactShadowUniform` and `ProbeGrid` were 0 only in a stand-in, so they go with the checks of them in the shader.
+- `FrameFeatures::update` makes the key from the configuration, the one place that turns settings into features. It becomes part of the settings of the two features that draw surfaces, `SurfaceLight` and `SortedBlended`. Their kept passes are kept while the key stays the same (`KeptPass<OpaquePass, SurfaceSettings>`, `KeptPass<TransparentPass, SurfaceShader>`), so choosing another version makes new pipelines for those two passes, and changing a setting of a version does not, as today.
+- The bind groups are made from the same key. A resource of a version that is not chosen is not asked for. The stand-ins of both passes go, and so does `ProbeResources::none()`. `CsmUniform::disabled()` stays: the pass of the sun's shadows starts from it. The `enabled` fields of `ContactShadowUniform` and `ProbeGrid` were 0 only in a stand-in, so they go with the checks of them in the shader.
 - `PBR_FORWARD_SHADER`, a public constant, goes; `SurfaceShader::source` takes its place.
 
 ### What changes in a picture
@@ -255,6 +255,13 @@ Nothing should, but it cannot be promised. The "none" versions return exactly wh
 
 1. **This section** (docs).
 2. **The cut.** The files, `SurfaceShader`, the layouts from the key, the stand-ins and `enabled` fields that go, and the test of criterion 9. It moves WGSL more than it writes any, so it is one pull request. Every criterion of REQ-RND-029 then has its test, so the requirement becomes Verified, and step 5 is done.
+
+Both are done (#423, and the pull request that closes #421). What the cut found:
+
+- **Transparent objects take ambient occlusion "none" always.** Their pass bound a white texture in its place even when ambient occlusion was chosen, since the occlusion of the picture belongs to the surfaces behind them. `FrameFeatures::update` says so where it makes their key.
+- **The objects and their materials** (groups 2 and 4, the vertex shader, normal maps) moved with the entry points into `surface/forward.wgsl`, so deferred lighting no longer declares them. `oct_encode` and `oct_decode` moved into `octahedral.wgsl`, joined to the surfaces and to the probes' own shaders.
+- **Pictures** (`scripts/same_pictures.sh`): 27 of 29 are equal in every byte. `default` and `no-indirect-light`, the two with indirect light "sky only", differ in one pixel of 230,400 each, by 1 of 255: the arithmetic that remains is arranged differently by Metal once the code of the probes is gone. That is within criterion 3 of REQ-RND-031, and `--shader` passes.
+- **What a frame makes** (`counts.json`): on the first frame, 8 buffers, 6 textures and 4,032 uploaded bytes fewer, the stand-ins of the two passes. The work of every later frame and the pipelines are the same.
 
 ### What is not decided here
 

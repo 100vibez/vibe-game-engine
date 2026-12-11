@@ -32,25 +32,25 @@
 //!     &queue,
 //!     surface_format,
 //!     wgpu::TextureFormat::Depth32Float,
+//!     false,
+//!     SurfaceShader::default(),
 //! );
 //! manager.add_pass(opaque_pass);
 //! ```
 
 use wgpu::{
-    BindGroup, Buffer, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
+    BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler, StoreOp, TextureFormat,
     TextureView,
 };
 
-use crate::csm::CsmUniform;
-use crate::gi::ProbeResources;
-use crate::local_shadows::LocalShadowUniform;
 use crate::objects::DrawObject;
-use crate::pbr::{FrameEffects, PbrPipeline, ShadowInputs, PBR_FORWARD_SHADER};
+use crate::pbr::{PbrPipeline, SurfaceEntry, SurfaceShader};
 use crate::texture_utils::DefaultTextures;
 use crate::{shader, work::prelude::*};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 
 /// HDR texture format for the opaque pass output.
 pub const HDR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -87,20 +87,8 @@ pub struct OpaquePass {
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
-    /// Default shadow texture view.
-    default_shadow_view: TextureView,
     /// Shadow comparison sampler.
     shadow_sampler: Sampler,
-    /// Default depth sampler for contact shadows.
-    depth_sampler: Sampler,
-    /// Default CSM buffer.
-    default_csm_buffer: Buffer,
-    /// Fallback shadow maps, which are never sampled.
-    default_shadow_maps_view: TextureView,
-    /// Fallback buffer for point and spot light shadows.
-    default_local_shadow_buffer: Buffer,
-    /// For pictures without indirect light.
-    no_probes: ProbeResources,
     /// Default IBL bind group (dummy cubemaps).
     default_ibl_bind_group: BindGroup,
 }
@@ -152,7 +140,7 @@ impl DeferredLighting {
             ],
             immediate_size: 0,
         });
-        let source = [PBR_FORWARD_SHADER, include_str!("../shaders/deferred.wgsl")].concat();
+        let source = forward.shader().source(SurfaceEntry::Deferred);
         let module = shader::create_shader_module(device, &source, "Deferred Lighting");
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Deferred Lighting"),
@@ -270,6 +258,7 @@ impl OpaquePass {
     /// * `surface_format` - The HDR texture format for rendering
     /// * `deferred` - Whether to light what the G-buffer pass has drawn, in place of drawing
     ///   the objects again
+    /// * `surface` - The versions of the slots that the shader contains
     #[must_use]
     pub fn new(
         device: &Device,
@@ -277,45 +266,16 @@ impl OpaquePass {
         surface_format: TextureFormat,
         depth_format: TextureFormat,
         deferred: bool,
+        surface: SurfaceShader,
     ) -> Self {
         // Depth prepass already writes depth; keep depth read-only for this pass.
-        let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false);
+        let pipeline = PbrPipeline::new(device, surface_format, Some(depth_format), false, surface);
         let deferred = deferred.then(|| DeferredLighting::new(device, &pipeline, surface_format));
         let solid = Variants::new(device, &pipeline, false);
         let masked = Variants::new(device, &pipeline, true);
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
-
-        // Create default shadow depth texture (1x1 white = no shadow)
-        let default_shadow_texture = device.make_texture(&wgpu::TextureDescriptor {
-            label: Some("Default Shadow Texture"),
-            size: wgpu::Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let default_shadow_view =
-            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        let default_shadow_maps_view =
-            default_shadow_texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
-        let default_local_shadow_buffer =
-            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Default Local Shadow Buffer"),
-                contents: bytemuck::bytes_of(&LocalShadowUniform::new(&[], 1)),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
 
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -324,21 +284,6 @@ impl OpaquePass {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
-        });
-
-        // Depth sampler for contact shadows
-        let depth_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Depth Sampler"),
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            ..Default::default()
-        });
-
-        // Default CSM buffer
-        let default_csm_buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Default CSM Buffer"),
-            contents: bytemuck::bytes_of(&CsmUniform::disabled()),
-            usage: wgpu::BufferUsages::UNIFORM,
         });
 
         // Create default IBL bind group with dummy cubemaps
@@ -355,13 +300,7 @@ impl OpaquePass {
             clear_color: false,
             clear_color_value: wgpu::Color::BLACK,
             default_textures,
-            default_shadow_view,
             shadow_sampler,
-            depth_sampler,
-            default_csm_buffer,
-            default_shadow_maps_view,
-            default_local_shadow_buffer,
-            no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
     }
@@ -458,29 +397,19 @@ impl Node for OpaquePass {
             pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
         let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
 
-        let contact_shadow_buffer = &resources.scene()?.contact_shadow;
-        let shadow_atlas_view = resources.outputs.borrow().shadow_maps.clone();
-        let shadow_atlas_view = shadow_atlas_view
-            .as_deref()
-            .unwrap_or(&self.default_shadow_maps_view);
-        let hiz_view = resources.targets.hiz_pyramid.clone();
-        let contact_depth_view = hiz_view.as_deref().unwrap_or(&self.default_shadow_view);
-        let csm_uniform_buffer = resources.outputs.borrow().cascades.clone();
-        let csm_uniform_buffer = csm_uniform_buffer
-            .as_deref()
-            .unwrap_or(&self.default_csm_buffer);
-
-        let shadow_bind_group = pipeline.create_shadow_bind_group(
+        let [shadow_bind_group, fog_bind_group] = surface_groups(
             ctx.device,
-            &ShadowInputs {
-                contact_shadows: contact_shadow_buffer,
-                depth: contact_depth_view,
-                depth_sampler: &self.depth_sampler,
-                maps: shadow_atlas_view,
-                map_sampler: &self.shadow_sampler,
-                cascades: csm_uniform_buffer,
+            pipeline.shader(),
+            &SurfaceLayouts {
+                shadows: &pipeline.shadow_bind_group_layout,
+                effects: &pipeline.fog_bind_group_layout,
             },
-        );
+            &SurfaceSamplers {
+                shadow: &self.shadow_sampler,
+                probes: &self.default_textures.sampler,
+            },
+            resources,
+        )?;
 
         // Create default material texture bind group
         let material_bind_group = pipeline.create_material_texture_bind_group(
@@ -488,29 +417,6 @@ impl Node for OpaquePass {
             &self.default_textures.material_views(),
             &self.default_textures.sampler,
         );
-
-        // Create fog bind group
-        let fog_buffer = &resources.scene()?.fog;
-        let occlusion_view = resources.outputs.borrow().occlusion.clone();
-        let occlusion_view = occlusion_view
-            .as_deref()
-            .unwrap_or(&self.default_textures.white_view);
-        let local_shadow_maps = resources.outputs.borrow().lamp_shadow_maps.clone();
-        let local_shadows = resources.outputs.borrow().lamp_shadows.clone();
-        let probes = resources.outputs.borrow().probes.clone();
-        let effects = FrameEffects {
-            fog: fog_buffer,
-            occlusion: occlusion_view,
-            local_shadow_maps: local_shadow_maps
-                .as_deref()
-                .unwrap_or(&self.default_shadow_maps_view),
-            local_shadows: local_shadows
-                .as_deref()
-                .unwrap_or(&self.default_local_shadow_buffer),
-            probes: probes.as_ref().unwrap_or(&self.no_probes),
-            probe_sampler: &self.default_textures.sampler,
-        };
-        let fog_bind_group = pipeline.create_fog_bind_group(ctx.device, &effects);
 
         if let Some(deferred) = &self.deferred {
             let ibl = resources

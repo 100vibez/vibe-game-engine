@@ -58,7 +58,7 @@ Option 4. The maintainer chose it on 2026-12-11 over a fork of `egui-wgpu` and o
 
 ## Consequences
 
-- The engine's wgpu version no longer waits for egui. This replaces the first consequence of ADR-0002.
+- The engine's wgpu version no longer waits for egui. This replaces the first consequence of ADR-0002. [ADR-0016](ADR-0016-wgpu-types-stay-in-the-workspace.md) makes this a rule for every dependency: none from outside the workspace takes the engine's wgpu types.
 - The project maintains the painter: about 930 lines of Rust and a 160-line shader, with 140 lines of unit tests and a 210-line renderer for the snapshot tests. Every wgpu upgrade changes it in the same pull request as the renderer, and the snapshot tests check that it still draws the same pixels.
 - A fix or a feature of `egui-wgpu` reaches the editor only when someone carries it over. Paint callbacks, multisampling and a depth buffer are not there; a pane that needs one of them adds it to the painter.
 - The egui version is still upgraded as a whole (`egui`, `egui-winit`, `egui_tiles`, `egui_kittest`), and a new egui can change the meshes or the texture changes that the painter receives.
