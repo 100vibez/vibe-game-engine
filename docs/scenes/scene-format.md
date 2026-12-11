@@ -2,13 +2,13 @@
 
 A scene is a JSON file that `SceneDocument` reads and writes with `serde`. The file name and extension do not matter. The example scene in the repository is `examples/game-from-scene/assets/main.scene.json`.
 
-A file names the version of the format in `format_version`; this page describes version 1. A file of a newer version is not read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
+A file names the version of the format in `format_version`; this page describes version 2, which adds the field `instance` of an entity to version 1. A file of version 1 is read as it is, and the engine writes version 2. A file of a newer version is not read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
 
 ## Example
 
 ```json
 {
-  "format_version": 1,
+  "format_version": 2,
   "id": "00000000-0000-0000-0000-000000000001",
   "name": "Main Scene",
   "entities": [
@@ -57,7 +57,7 @@ A file names the version of the format in `format_version`; this page describes 
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `format_version` | Whole number | No | Version of the format. 1 if left out. The engine writes it first |
+| `format_version` | Whole number | No | Version of the format, 1 or 2. 1 if left out. The engine writes 2, as the first field |
 | `id` | UUID string | Yes | Identifier of the scene |
 | `name` | String | Yes | Name of the scene |
 | `description` | String | No | Free text |
@@ -73,6 +73,7 @@ The engine writes a scene in a fixed order: the fields as in these tables, the e
 | `id` | UUID string | Yes | Identifier of the entity. Becomes its `EntityId` |
 | `name` | String | Yes | Becomes its `Name` |
 | `parent` | UUID string | No | `id` of the parent entity. Leave it out for a root entity |
+| `instance` | Object | No | `{ "scene": "path" }`: another scene whose entities are put under this entity, see [A scene inside a scene](#a-scene-inside-a-scene) |
 | `transform` | Object | No | Local transform. Identity if left out |
 | `components` | Object | No | Component data by component name |
 | `enabled` | Boolean | No | Default `true`. An entity with `false` is not spawned, see below |
@@ -90,7 +91,35 @@ The spawner checks the whole scene before it creates anything ([REQ-SCENE-001](.
 | A `parent` names no entity of the file | `SceneError::DanglingParent` |
 | An entity is its own ancestor | `SceneError::ParentCycle` |
 
-Disabled entities are checked like the others.
+Disabled entities are checked like the others. A scene with instances is checked with the entities of its instances put in.
+
+### A scene inside a scene
+
+An entity with the field `instance` is an instance of the scene file that the field names, its source ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)):
+
+```json
+{
+  "id": "5b0c8a52-3a0e-4a39-9d0c-0c8c4f1f7a01",
+  "name": "Tree by the gate",
+  "instance": { "scene": "assets/scenes/tree.scene.json" },
+  "transform": { "position": [4.0, 0.0, 2.0] }
+}
+```
+
+- The entity itself is spawned, with its own name, transform, tags and components. Every entity of the source is spawned too. An entity of the source without a parent becomes a child of the instance, so the transform of the instance places the whole source.
+- A source can have instances of its own, to any depth. One source can be used by many instances.
+- The path is relative to the working directory, as the path of a mesh is. The spawner reads it through the resource `SceneSources` of the world; without one it reads a file. A test, or a game that has its scenes as text in the program, inserts its own with `SceneSources::new`.
+- The file keeps the instance as it is written: the entities of the source are not copied into it. `SceneDocument::without_instances` gives the document with all of them put in.
+- An entity that is written in a file keeps its `id`. An entity that comes from an instance gets the UUID of version 5 (RFC 9562) with the id of the instance as the namespace and the 16 bytes of its id in the source as the name ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)). For an instance inside an instance the rule is applied at each level, from the outside in. So the id is the same at every load, and two instances of one source give different ids. `vibe_scene::derived_id` computes it without spawning. An entity of the scene can name such an id as its `parent`.
+
+Each of these makes spawning fail, and the world is left as it was:
+
+| Problem | Error |
+|---|---|
+| A source cannot be read, or is not a valid scene | `SceneError::Instance`, with the id and name of the instance, the path, and the error of the source |
+| A scene is inside itself, directly or through other scenes ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) | `SceneError::SceneInItself`, with the paths of the chain in order |
+
+Two paths that differ only in `.`, `..` and the kind of slash are the same scene. A disabled instance is not spawned, and neither are the entities of its source; its source is still read and checked.
 
 ### Disabled entities
 

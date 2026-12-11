@@ -82,7 +82,7 @@ fn req_scene_016_a_scene_with_a_given_id_has_the_current_version() {
 fn req_scene_016_a_file_without_the_field_is_version_1() {
     let scene = SceneDocument::from_json(&scene_text(None)).expect("the scene is read");
 
-    assert_eq!(scene.format_version, 1);
+    assert_eq!(scene.format_version, SCENE_FORMAT_VERSION);
     assert_eq!(scene.entities.len(), 1);
 }
 

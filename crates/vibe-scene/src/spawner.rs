@@ -1,103 +1,16 @@
 //! Scene spawning into ECS world.
 
+use crate::id_map::EntityIdMap;
 use crate::spawned::SpawnedScenes;
 use crate::validate::{spawned_entities, validate};
 use crate::{
-    ComponentRegistry, EntityData, InScene, SceneDocument, SceneError, SceneHandle, SpawnProblem,
-    SpawnWarning, Tags,
+    ComponentRegistry, EntityData, InScene, SceneDocument, SceneError, SceneHandle, SceneSources,
+    SpawnProblem, SpawnWarning, Tags,
 };
-use std::collections::HashMap;
+use std::borrow::Cow;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, Mut, World};
 use vibe_core::{ChildrenIds, EntityId, Name, Parent, ParentId};
-
-/// Maps persistent entity IDs to runtime ECS entities.
-///
-/// A world has one such map as a resource, for the entities of all its scenes
-/// (REQ-SCENE-023). The spawner adds the entities of a spawn to it, and takes them out when
-/// the spawn is removed.
-#[derive(Clone, Default, Debug)]
-pub struct EntityIdMap {
-    /// Maps persistent UUIDs to runtime Entity handles.
-    id_to_entity: HashMap<Uuid, Entity>,
-    /// Maps runtime Entity handles to persistent UUIDs.
-    entity_to_id: HashMap<Entity, Uuid>,
-}
-vibe_core::resource!(EntityIdMap);
-
-impl EntityIdMap {
-    /// Creates a new empty entity ID map.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Inserts a mapping between a UUID and an Entity.
-    pub fn insert(&mut self, id: Uuid, entity: Entity) {
-        self.id_to_entity.insert(id, entity);
-        self.entity_to_id.insert(entity, id);
-    }
-
-    /// Gets the Entity for a UUID.
-    #[must_use]
-    pub fn get_entity(&self, id: Uuid) -> Option<Entity> {
-        self.id_to_entity.get(&id).copied()
-    }
-
-    /// Gets the UUID for an Entity.
-    #[must_use]
-    pub fn get_id(&self, entity: Entity) -> Option<Uuid> {
-        self.entity_to_id.get(&entity).copied()
-    }
-
-    /// Removes a mapping by UUID.
-    pub fn remove_by_id(&mut self, id: Uuid) -> Option<Entity> {
-        if let Some(entity) = self.id_to_entity.remove(&id) {
-            self.entity_to_id.remove(&entity);
-            Some(entity)
-        } else {
-            None
-        }
-    }
-
-    /// Removes a mapping by Entity.
-    pub fn remove_by_entity(&mut self, entity: Entity) -> Option<Uuid> {
-        if let Some(id) = self.entity_to_id.remove(&entity) {
-            self.id_to_entity.remove(&id);
-            Some(id)
-        } else {
-            None
-        }
-    }
-
-    /// Adds the mappings of another map. A mapping of this map with the same id or the
-    /// same entity is replaced.
-    pub fn extend(&mut self, other: EntityIdMap) {
-        for (id, entity) in other.id_to_entity {
-            self.remove_by_id(id);
-            self.remove_by_entity(entity);
-            self.insert(id, entity);
-        }
-    }
-
-    /// Clears all mappings.
-    pub fn clear(&mut self) {
-        self.id_to_entity.clear();
-        self.entity_to_id.clear();
-    }
-
-    /// Returns the number of mappings.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.id_to_entity.len()
-    }
-
-    /// Returns true if there are no mappings.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.id_to_entity.is_empty()
-    }
-}
 
 /// Handles spawning scenes into an ECS world.
 ///
@@ -153,6 +66,7 @@ impl SceneSpawner {
         scene: &SceneDocument,
         registry: &ComponentRegistry,
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
+        let scene = &*without_instances(world, scene)?;
         validate(scene)?;
         let spawned = spawned_entities(scene);
         not_in_world(world, &spawned)?;
@@ -193,6 +107,18 @@ impl SceneSpawner {
         ids.extend(id_map);
         world.insert_resource(ids);
         Ok((handle, warnings))
+    }
+
+    /// Checks a scene as [`SceneSpawner::spawn`] does before it spawns, with the sources of
+    /// the world for its instances, and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// A source that cannot be read or is not valid, a scene inside itself, and what
+    /// [`SceneDocument::validate`] finds in the scene with its instances put in. An id that
+    /// is in the world already is not looked for.
+    pub fn check(world: &World, scene: &SceneDocument) -> Result<(), SceneError> {
+        validate(&*without_instances(world, scene)?)
     }
 
     /// Makes the spawned entity `child` a child of the spawned entity `parent`, in the
@@ -251,6 +177,26 @@ impl SceneSpawner {
         }
         Ok(())
     }
+}
+
+/// The scene with its instances put in, from the sources of the world or, when the world
+/// has none, from files. A scene without instances is given back as it is.
+fn without_instances<'a>(
+    world: &World,
+    scene: &'a SceneDocument,
+) -> Result<Cow<'a, SceneDocument>, SceneError> {
+    if !scene.has_instances() {
+        return Ok(Cow::Borrowed(scene));
+    }
+    let files;
+    let sources = match world.get_resource::<SceneSources>() {
+        Some(sources) => sources,
+        None => {
+            files = SceneSources::files();
+            &files
+        }
+    };
+    scene.without_instances(sources).map(Cow::Owned)
 }
 
 /// Refuses a scene with an id that an entity of the world has (REQ-SCENE-023). An entry of
