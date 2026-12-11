@@ -6,6 +6,7 @@ use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::World;
 
 use crate::asset_loading::{ModelImages, Named};
+use crate::asset_uses::AssetUses;
 
 /// What the renderer finds for an asset in the stores.
 pub(crate) enum Found<T> {
@@ -24,6 +25,8 @@ pub(crate) struct Stores<'a> {
     images: Option<&'a Assets<EncodedImage>>,
     skies: Option<&'a Assets<HdrImage>>,
     model_images: Option<&'a ModelImages>,
+    /// See [`AssetUses::removals`].
+    removals: u64,
 }
 
 impl<'a> Stores<'a> {
@@ -38,6 +41,7 @@ impl<'a> Stores<'a> {
             images: Some(images),
             skies: Some(skies),
             model_images: None,
+            removals: 0,
         }
     }
 
@@ -48,6 +52,9 @@ impl<'a> Stores<'a> {
             images: world.get_resource(),
             skies: world.get_resource(),
             model_images: world.get_resource(),
+            removals: world
+                .get_resource::<AssetUses>()
+                .map_or(0, AssetUses::removals),
         }
     }
 
@@ -78,6 +85,20 @@ impl<'a> Stores<'a> {
             Named::Image(id) => matches!(self.image(id), Found::Waiting),
             Named::Sky(id) => matches!(self.sky(id), Found::Waiting),
         }
+    }
+
+    /// Whether an asset is loaded.
+    pub fn is_loaded(&self, named: Named) -> bool {
+        match named {
+            Named::Model(id) => matches!(self.model(id), Found::Loaded(_)),
+            Named::Image(id) => matches!(self.image(id), Found::Loaded(_)),
+            Named::Sky(id) => matches!(self.sky(id), Found::Loaded(_)),
+        }
+    }
+
+    /// Changes with every frame in which an asset was removed from its store.
+    pub fn removals(&self) -> u64 {
+        self.removals
     }
 
     /// Whether nothing has tried to load an asset yet.
