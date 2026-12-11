@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-019 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -38,3 +38,11 @@ The rule is stated so that a tool outside the engine can compute the same id.
 UUID version 5 needs the feature `v5` of the `uuid` crate. The root `Cargo.toml` is a shared file, so that line is changed under its own issue.
 
 Decision 5 of ADR-0011.
+
+### As built (issue #424)
+
+Criterion 7 is `vibe_scene::derived_id(instance, &[source ids])`. The list is the way to the entity, from the outside in: for an entity of an instance inside the source, the id of that inner instance and then the id of the entity, each as written in its own file. With an empty list the result is the instance id.
+
+The ids in the test of the rule were computed outside the engine with SHA-1 over the 16 bytes of the namespace and the 16 bytes of the name.
+
+Tests: `crates/vibe-scene/tests/instances/ids.rs`.

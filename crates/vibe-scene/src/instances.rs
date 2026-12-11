@@ -1,0 +1,167 @@
+//! A scene inside a scene (REQ-SCENE-018), the ids of its entities (REQ-SCENE-019) and the
+//! refusal of a scene inside itself (REQ-SCENE-021).
+
+use std::collections::HashMap;
+
+use uuid::Uuid;
+
+use crate::validate::validate;
+use crate::{EntityData, SceneDocument, SceneError, SceneSources, SCENE_FORMAT_VERSION};
+
+/// The id of an entity that comes from an instance.
+///
+/// `instance` is the id of the instance as it is written in the scene that is spawned.
+/// `source_ids` are the ids on the way to the entity, each as it is written in its own
+/// file: for an entity of the source, its id alone; for an entity of an instance inside
+/// the source, the id of that inner instance and then the id of the entity.
+///
+/// Each step is the UUID of version 5 (RFC 9562) with the id so far as the namespace and
+/// the 16 bytes of the next id as the name. The rule does not change, so a tool outside
+/// the engine can compute the same id.
+#[must_use]
+pub fn derived_id(instance: Uuid, source_ids: &[Uuid]) -> Uuid {
+    let step = |namespace: Uuid, id: &Uuid| Uuid::new_v5(&namespace, id.as_bytes());
+    source_ids.iter().fold(instance, step)
+}
+
+impl SceneDocument {
+    /// Whether an entity of the document is an instance of another scene.
+    #[must_use]
+    pub fn has_instances(&self) -> bool {
+        self.entities.iter().any(|entity| entity.instance.is_some())
+    }
+
+    /// The document with the entities of every instance put in: it has no instance, and it
+    /// spawns the same world.
+    ///
+    /// An instance stays as an entity, without the field `instance`. Each entity of its
+    /// source follows it, with the id of [`derived_id`]. An entity of the source that has
+    /// no parent becomes a child of the instance. Instances inside a source are put in by
+    /// the same rules, to any depth.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::Instance`] when a source cannot be read or is not a valid scene, and
+    /// [`SceneError::SceneInItself`] when a scene is inside itself, directly or through
+    /// other scenes.
+    pub fn without_instances(&self, sources: &SceneSources) -> Result<Self, SceneError> {
+        let mut work = Work {
+            sources,
+            read: HashMap::new(),
+            chain: Vec::new(),
+            entities: Vec::with_capacity(self.entities.len()),
+        };
+        for entity in &self.entities {
+            work.put(entity.clone())?;
+        }
+        Ok(Self {
+            format_version: SCENE_FORMAT_VERSION,
+            entities: work.entities,
+            ..self.clone()
+        })
+    }
+}
+
+/// The state of putting the instances of one document in.
+struct Work<'a> {
+    sources: &'a SceneSources,
+    /// The sources that were read and found valid, by path.
+    read: HashMap<String, SceneDocument>,
+    /// The scenes that the entity at hand is inside, from the outside in.
+    chain: Vec<String>,
+    /// The entities so far.
+    entities: Vec<EntityData>,
+}
+
+impl Work<'_> {
+    /// Adds an entity whose id and parent are final, and then the entities of its source.
+    fn put(&mut self, mut entity: EntityData) -> Result<(), SceneError> {
+        let Some(instance) = entity.instance.take() else {
+            self.entities.push(entity);
+            return Ok(());
+        };
+        let (id, name) = (entity.id, entity.name.clone());
+        self.entities.push(entity);
+        let scene = normal_path(&instance.scene);
+        let put = self.put_source(id, &scene);
+        put.map_err(|error| match error {
+            SceneError::SceneInItself { .. } => error,
+            error => SceneError::Instance {
+                entity: id,
+                name,
+                scene,
+                error: Box::new(error),
+            },
+        })
+    }
+
+    /// Adds the entities of the scene at `path` under the instance with the id `instance`.
+    fn put_source(&mut self, instance: Uuid, path: &str) -> Result<(), SceneError> {
+        if self.chain.iter().any(|scene| scene == path) {
+            let mut chain = self.chain.clone();
+            chain.push(path.to_owned());
+            return Err(SceneError::SceneInItself { chain });
+        }
+        let source = self.source(path)?;
+        self.chain.push(path.to_owned());
+        for mut entity in source.entities {
+            let parent = entity.parent.map(|parent| derived_id(instance, &[parent]));
+            entity.parent = Some(parent.unwrap_or(instance));
+            entity.id = derived_id(instance, &[entity.id]);
+            self.put(entity)?;
+        }
+        self.chain.pop();
+        Ok(())
+    }
+
+    /// The scene of a path, read and checked once.
+    fn source(&mut self, path: &str) -> Result<SceneDocument, SceneError> {
+        if let Some(source) = self.read.get(path) {
+            return Ok(source.clone());
+        }
+        let source = self.sources.read(path)?;
+        validate(&source)?;
+        self.read.insert(path.to_owned(), source.clone());
+        Ok(source)
+    }
+}
+
+/// The path with `.` and `..` taken out and `/` between its parts, so that two ways to
+/// write one file are one scene.
+fn normal_path(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    let root = if path.starts_with('/') { "/" } else { "" };
+    format!("{root}{}", parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normal_path;
+
+    #[test]
+    fn req_scene_021_two_ways_to_write_a_path_are_one_scene() {
+        assert_eq!(normal_path("a/../b.scene.json"), "b.scene.json");
+        assert_eq!(
+            normal_path("./levels//one.scene.json"),
+            "levels/one.scene.json"
+        );
+        assert_eq!(
+            normal_path("levels\\one.scene.json"),
+            "levels/one.scene.json"
+        );
+        assert_eq!(
+            normal_path("../shared/tree.scene.json"),
+            "../shared/tree.scene.json"
+        );
+        assert_eq!(normal_path("/abs/./x.scene.json"), "/abs/x.scene.json");
+    }
+}

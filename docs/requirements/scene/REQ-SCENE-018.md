@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-018 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -50,3 +50,17 @@ This is the first change of the format, and it only adds a field. So bringing a 
 How the editor shows and edits an instance is not part of this requirement. Criterion 8 makes sure that the editor does not destroy one when it saves.
 
 No limit on the number of instances or on the depth is set here. ADR-0011 asks for limits from measurements of this engine; they come with the build step.
+
+### As built (issue #424)
+
+- The field is `EntityData::instance`, an `InstanceData { scene }`; `EntityData::with_instance` sets it.
+- Criterion 9 is `SceneDocument::without_instances(&SceneSources)`. The spawner calls it for a scene that has an instance and spawns the result, so the two cannot differ. `SceneSpawner::check` runs the same steps and the checks of REQ-SCENE-001 without spawning.
+- Criterion 7 is the resource `SceneSources` of the world: `SceneSources::new(function)`, and `SceneSources::files()` when the world has none.
+- Criterion 6 is `SceneError::Instance`, with the id and name of the instance, the path and the error of the source. For a source deep in other sources, each level wraps the error of the level below. A source is checked alone (REQ-SCENE-001) when it is read.
+- Criterion 10: `SCENE_FORMAT_VERSION` is 2. A document that was read has version 2 whatever its file said, so it is written as version 2.
+- A source that many instances name is read once in one spawn.
+- A disabled instance is not spawned, and neither are the entities of its source (REQ-SCENE-004). Its source is still read and checked, so that criterion 9 gives the whole document.
+- The settings `AmbientLight` and `FogSettings` on an entity of a source are not turned into resources by `Game`: it reads them from the entities that are written in the scene itself. No requirement asks for more.
+- The editor keeps the field when it loads, copies and saves. It does not show the entities of a source.
+
+Tests: `crates/vibe-scene/tests/instances/placing.rs`.

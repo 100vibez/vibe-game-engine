@@ -70,6 +70,27 @@ pub enum SceneError {
         name: String,
     },
 
+    /// The source of an instance cannot be read, or is not a valid scene.
+    #[error("The instance '{name}' ({entity}) of the scene '{scene}' is not put in: {error}")]
+    Instance {
+        /// The id of the instance, as it is in the scene that is spawned.
+        entity: uuid::Uuid,
+        /// The name of the instance.
+        name: String,
+        /// The path of the source.
+        scene: String,
+        /// What went wrong with the source.
+        error: Box<SceneError>,
+    },
+
+    /// A scene is an instance inside itself, directly or through other scenes.
+    #[error("A scene is inside itself: {}", chain.join(" -> "))]
+    SceneInItself {
+        /// The paths of the scenes from the outside in. The last one is the same as an
+        /// earlier one.
+        chain: Vec<String>,
+    },
+
     /// A handle names no spawn of the world: the spawn was removed.
     #[error("The scene with the handle {0} is not in the world: it was removed")]
     NotSpawned(crate::SceneHandle),

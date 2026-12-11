@@ -7,18 +7,21 @@ use std::path::Path;
 use uuid::Uuid;
 
 /// The version of the scene format that this engine writes, and the newest that it reads.
-pub const SCENE_FORMAT_VERSION: u32 = 1;
+pub const SCENE_FORMAT_VERSION: u32 = 2;
 
-/// The version of a file that does not name one: files written before the field existed.
+/// The version of a document that was read from a file that does not name one. Such a file
+/// is of version 1, and reading it brings it to the current version.
 fn first_format_version() -> u32 {
-    1
+    SCENE_FORMAT_VERSION
 }
 
 /// Reads the format version, and refuses one that this engine does not know.
 fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
     let version = u32::deserialize(deserializer)?;
+    // Version 2 only adds the field `instance`, so reading an older file brings it up to
+    // date, and it is written as the current version.
     if (1..=SCENE_FORMAT_VERSION).contains(&version) {
-        return Ok(version);
+        return Ok(SCENE_FORMAT_VERSION);
     }
     Err(serde::de::Error::custom(format!(
         "the scene is written in format version {version}; this engine reads versions 1 to \
@@ -60,8 +63,9 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 pub struct SceneDocument {
     /// The version of the scene format that the document is written in.
     ///
-    /// A document made in code has [`SCENE_FORMAT_VERSION`]. A file without the field is of
-    /// version 1. A file of a newer version than this engine knows is not read.
+    /// A document made in code has [`SCENE_FORMAT_VERSION`]. So has a document that was
+    /// read: a file of an older version, or without the field (version 1), is brought up to
+    /// date by reading it. A file of a newer version than this engine knows is not read.
     #[serde(
         default = "first_format_version",
         deserialize_with = "supported_format_version"

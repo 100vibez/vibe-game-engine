@@ -36,6 +36,8 @@ The current version is 1, and it is the format as it was before the field existe
 
 The refusal is made while the field is read, so that no way of reading a document goes around it. The error is therefore a `SceneError::Json` with the text "the scene is written in format version N; this engine reads versions 1 to M", not a variant of its own.
 
-Bringing a file of an older version up to date when it is read is not part of this requirement, because there is no older version yet. ADR-0011 asks for it; it becomes a requirement with the first change of the format, when there is something to migrate and to test.
+Since REQ-SCENE-018 the current version is 2. Version 2 only adds a field, so a file of version 1, or without the field, is brought up to date by reading it: the document that was read has `format_version` 2 and is written as version 2. Criterion 2 holds in this sense: the file is accepted as a file of version 1.
+
+When this requirement was written: bringing a file of an older version up to date when it is read is not part of this requirement, because there is no older version yet. ADR-0011 asks for it; it becomes a requirement with the first change of the format, when there is something to migrate and to test.
 
 An entity or a component has no version of its own. A component type that changes its fields is covered by the format version of the file until a requirement says otherwise.

@@ -168,7 +168,8 @@ impl Scenes {
         from: SceneSource,
         alone: bool,
     ) {
-        let read = read_scene(from).and_then(|scene| scene.validate().map(|()| scene));
+        let read =
+            read_scene(from).and_then(|scene| SceneSpawner::check(world, &scene).map(|()| scene));
         let loaded = read.and_then(|scene| {
             if alone {
                 self.remove_all(world);

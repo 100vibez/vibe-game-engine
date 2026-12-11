@@ -224,6 +224,7 @@ impl EditorSession {
                     id: new_ids[&entity.id],
                     name: format!("{} (Copy)", entity.name),
                     parent: entity.parent.and_then(|old| new_ids.get(&old).copied()),
+                    instance: entity.instance.clone(),
                     transform,
                     components: entity.components.clone(),
                     enabled: entity.enabled,
