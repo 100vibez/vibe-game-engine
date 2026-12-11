@@ -1,4 +1,4 @@
-//! The window, its surface and the egui renderer, and the frame that uses them.
+//! The window, its surface and the egui painter, and the frame that uses them.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,6 +9,7 @@ use winit::window::Window;
 
 use crate::shell::EditorShell;
 
+use super::egui_painter::{EguiPainter, PainterOptions, Screen};
 use super::viewport_target::ViewportTarget;
 use super::WindowError;
 
@@ -19,7 +20,7 @@ pub(super) struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     egui_state: egui_winit::State,
-    egui_renderer: egui_wgpu::Renderer,
+    painter: EguiPainter,
     viewport: ViewportTarget,
     /// The title the window has, so that it is set only when it changes.
     title: String,
@@ -68,12 +69,8 @@ impl Gpu {
             None,
             Some(device.limits().max_texture_dimension_2d as usize),
         );
-        let mut egui_renderer = egui_wgpu::Renderer::new(
-            &device,
-            config.format,
-            egui_wgpu::RendererOptions::default(),
-        );
-        let viewport = ViewportTarget::new(&device, &mut egui_renderer);
+        let mut painter = EguiPainter::new(&device, config.format, PainterOptions::WINDOW);
+        let viewport = ViewportTarget::new(&device, &mut painter);
         Ok(Self {
             window,
             surface,
@@ -81,7 +78,7 @@ impl Gpu {
             device,
             queue,
             egui_state,
-            egui_renderer,
+            painter,
             viewport,
             title: INITIAL_TITLE.to_string(),
         })
@@ -138,7 +135,7 @@ impl Gpu {
             }
         };
         self.viewport
-            .render(&self.device, &self.queue, &mut self.egui_renderer, shell);
+            .render(&self.device, &self.queue, &mut self.painter, shell);
         shell.render_model_thumbnails(&self.device, &self.queue);
 
         let input = self.egui_state.take_egui_input(&self.window);
@@ -148,19 +145,19 @@ impl Gpu {
         let jobs = ctx.tessellate(output.shapes, output.pixels_per_point);
         for (id, deltas) in output.textures_delta.set.drain() {
             for delta in deltas {
-                self.egui_renderer
+                self.painter
                     .update_texture(&self.device, &self.queue, id, &delta);
             }
         }
 
-        let screen = egui_wgpu::ScreenDescriptor {
+        let screen = Screen {
             size_in_pixels: [self.config.width, self.config.height],
             pixels_per_point: output.pixels_per_point,
         };
         self.draw(&frame, &jobs, &screen);
         self.queue.present(frame);
         for id in output.textures_delta.free.drain() {
-            self.egui_renderer.free_texture(&id);
+            self.painter.free_texture(id);
         }
         let viewport = output.viewport_output.get(&egui::ViewportId::ROOT);
         Some(viewport.map_or(Duration::MAX, |viewport| viewport.repaint_delay))
@@ -171,7 +168,7 @@ impl Gpu {
         &mut self,
         frame: &wgpu::SurfaceTexture,
         jobs: &[egui::ClippedPrimitive],
-        screen: &egui_wgpu::ScreenDescriptor,
+        screen: &Screen,
     ) {
         let view = frame
             .texture
@@ -179,28 +176,26 @@ impl Gpu {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.egui_renderer
-            .update_buffers(&self.device, &self.queue, &mut encoder, jobs, screen);
+        self.painter
+            .prepare(&self.device, &self.queue, jobs, screen);
         {
-            let mut pass = encoder
-                .begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("egui Pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                })
-                .forget_lifetime();
-            self.egui_renderer.render(&mut pass, jobs, screen);
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("egui Pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.painter.paint(&mut pass, jobs, screen);
         }
         self.queue.submit(std::iter::once(encoder.finish()));
     }

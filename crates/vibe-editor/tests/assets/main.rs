@@ -424,7 +424,7 @@ fn req_editor_019_the_pane_matches_the_snapshot() {
     let mut harness = Harness::builder()
         .with_size(SIZE)
         .with_context_setup(install_fonts)
-        .wgpu()
+        .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),

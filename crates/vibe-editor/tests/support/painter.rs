@@ -1,0 +1,209 @@
+//! Draws a harness's frames with the editor's own egui painter, so that the picture
+//! snapshots show what the window shows.
+//!
+//! The adapter is chosen as `egui_kittest` chose it when it drew with `egui-wgpu`: a
+//! software driver first, so that the stored pictures match on CI's Mesa driver.
+
+use std::time::Duration;
+
+use egui::TexturesDelta;
+use egui_kittest::TestRenderer;
+use image::RgbaImage;
+use vibe_editor::window::{EguiPainter, PainterOptions, Screen};
+
+/// The format of the picture: a target that is not sRGB, as egui prefers.
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// How long a frame may take on the GPU before the test fails.
+const WAIT: Duration = Duration::from_secs(10);
+
+/// A renderer for `HarnessBuilder::renderer`.
+pub fn renderer() -> PainterRenderer {
+    PainterRenderer::new()
+}
+
+/// A device of its own and the editor's painter, with the options for pictures that are the
+/// same on every GPU.
+pub struct PainterRenderer {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    painter: EguiPainter,
+}
+
+impl PainterRenderer {
+    fn new() -> Self {
+        let backends =
+            wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY | wgpu::Backends::GL);
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = backends;
+        let instance = wgpu::Instance::new(descriptor);
+        let adapters = pollster::block_on(instance.enumerate_adapters(backends));
+        let adapter = choose_adapter(adapters).expect("a GPU adapter or a software driver");
+        let base = if adapter.get_info().backend == wgpu::Backend::Gl {
+            wgpu::Limits::downlevel_webgl2_defaults()
+        } else {
+            wgpu::Limits::default()
+        };
+        let descriptor = wgpu::DeviceDescriptor {
+            label: Some("picture tests"),
+            required_limits: wgpu::Limits {
+                max_texture_dimension_2d: 8192,
+                ..base
+            },
+            ..Default::default()
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&descriptor)).expect("a device is created");
+        let painter = EguiPainter::new(&device, FORMAT, PainterOptions::PREDICTABLE);
+        Self {
+            device,
+            queue,
+            painter,
+        }
+    }
+
+    fn target(&self, size: [u32; 2]) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("picture"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+}
+
+/// A software driver first, then a discrete GPU, then any other; among equals, Metal,
+/// Vulkan, DirectX 12, then OpenGL.
+fn choose_adapter(mut adapters: Vec<wgpu::Adapter>) -> Option<wgpu::Adapter> {
+    adapters.sort_by_key(|adapter| {
+        let info = adapter.get_info();
+        let kind = match info.device_type {
+            wgpu::DeviceType::Cpu => 0,
+            wgpu::DeviceType::DiscreteGpu => 1,
+            _ => 2,
+        };
+        let backend = match info.backend {
+            wgpu::Backend::Metal => 0,
+            wgpu::Backend::Vulkan => 1,
+            wgpu::Backend::Dx12 => 2,
+            wgpu::Backend::Gl => 4,
+            _ => 6,
+        };
+        (kind, backend)
+    });
+    adapters.into_iter().next()
+}
+
+impl TestRenderer for PainterRenderer {
+    fn handle_delta(&mut self, delta: &mut TexturesDelta) {
+        for (id, images) in delta.set.drain() {
+            for image in images {
+                self.painter
+                    .update_texture(&self.device, &self.queue, id, &image);
+            }
+        }
+        for id in delta.free.drain() {
+            self.painter.free_texture(id);
+        }
+    }
+
+    fn render(
+        &mut self,
+        ctx: &egui::Context,
+        output: &egui::FullOutput,
+    ) -> Result<RgbaImage, String> {
+        let size = ctx.content_rect().size() * ctx.pixels_per_point();
+        let screen = Screen {
+            size_in_pixels: [size.x.round() as u32, size.y.round() as u32],
+            pixels_per_point: ctx.pixels_per_point(),
+        };
+        let jobs = ctx.tessellate(output.shapes.clone(), ctx.pixels_per_point());
+        self.painter
+            .prepare(&self.device, &self.queue, &jobs, &screen);
+        let texture = self.target(screen.size_in_pixels);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("picture"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            self.painter.paint(&mut pass, &jobs, &screen);
+        }
+        self.queue.submit(std::iter::once(encoder.finish()));
+        read_back(&self.device, &self.queue, &texture)
+    }
+}
+
+/// Copies `texture` to memory as tightly packed RGBA rows.
+fn read_back(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<RgbaImage, String> {
+    let (width, height) = (texture.width(), texture.height());
+    let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("picture read back"),
+        size: u64::from(row * height),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row),
+                rows_per_image: None,
+            },
+        },
+        texture.size(),
+    );
+    let submission = queue.submit(std::iter::once(encoder.finish()));
+    let (sender, receiver) = std::sync::mpsc::channel();
+    buffer
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, move |result| drop(sender.send(result)));
+    device
+        .poll(wgpu::PollType::Wait {
+            submission_index: Some(submission),
+            timeout: Some(WAIT),
+        })
+        .map_err(|err| format!("the GPU did not finish: {err}"))?;
+    receiver
+        .recv()
+        .map_err(|err| err.to_string())?
+        .map_err(|err| format!("the picture cannot be read: {err}"))?;
+    let data = buffer
+        .slice(..)
+        .get_mapped_range()
+        .map_err(|err| format!("the picture cannot be read: {err:?}"))?;
+    let pixels = data
+        .chunks(row as usize)
+        .flat_map(|line| &line[..(width * 4) as usize])
+        .copied()
+        .collect();
+    RgbaImage::from_raw(width, height, pixels).ok_or_else(|| "wrong picture size".to_string())
+}

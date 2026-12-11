@@ -400,8 +400,9 @@ The maintainer reads the report once a week and plans from it:
   one upgrade.
 - An upgrade of `wgpu` is larger than the others: it changes the API that the renderer and the
   editor use, and it can change what the renderer draws. It is planned as its own piece of work,
-  waits for an `egui-wgpu` release on the same `wgpu` version, and is checked on the GPU with
-  `scripts/same_pictures.sh`.
+  changes the editor's egui painter (`crates/vibe-editor/src/window/egui_painter/`, ADR-0015) in
+  the same pull request, and is checked on the GPU with `scripts/same_pictures.sh` and the
+  editor's picture snapshots.
 
 ---
 

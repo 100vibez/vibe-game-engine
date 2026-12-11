@@ -182,7 +182,7 @@ fn req_editor_021_console_matches_the_snapshot() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
         .with_context_setup(install_fonts)
-        .wgpu()
+        .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session_with_each_level(&dir)),

@@ -66,9 +66,9 @@ rfd = "0.18"
 # Open URLs in browser
 open = "5"
 
-# Interface (ADR-0002)
-egui = { version = "0.38", features = ["default_fonts"] }
-egui-wgpu = "0.38"
+# Interface (ADR-0002). egui is drawn by `window::egui_painter` (ADR-0015); `bytemuck` lets
+# its vertices and colours be copied to the GPU as they are.
+egui = { version = "0.38", features = ["default_fonts", "bytemuck"] }
 egui-winit = "0.38"
 egui_tiles = "0.19"
 
@@ -81,7 +81,8 @@ vibe-text = { path = "../vibe-text" }
 
 [dev-dependencies]
 tempfile = "3"
-egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+# Picture snapshots are drawn by `tests/support/painter.rs` with the editor's painter.
+egui_kittest = { version = "0.38", features = ["snapshot"] }
 libtest-mimic = "0.8"
 
 [lints]

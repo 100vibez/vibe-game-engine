@@ -255,10 +255,12 @@ fn req_editor_011_the_pane_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
     session.set_selection(vec![id(&session, "Crate")]);
-    let mut harness = builder().wgpu().build_ui_state(
-        |ui, shell: &mut EditorShell| shell.ui(ui),
-        EditorShell::new(session),
-    );
+    let mut harness = builder()
+        .renderer(crate::support::painter::renderer())
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
     harness.run();
     harness.snapshot("inspector_entity");
 }

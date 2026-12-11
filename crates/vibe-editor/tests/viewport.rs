@@ -6,14 +6,14 @@
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_editor::shell::EditorShell;
-use vibe_editor::window::ViewportTarget;
+use vibe_editor::window::{EguiPainter, PainterOptions, ViewportTarget};
 
 const SIZE: [u32; 2] = [640, 360];
 
 struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    egui_renderer: egui_wgpu::Renderer,
+    painter: EguiPainter,
 }
 
 fn gpu() -> Gpu {
@@ -24,15 +24,15 @@ fn gpu() -> Gpu {
     let (device, queue) =
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("a device is created");
-    let egui_renderer = egui_wgpu::Renderer::new(
+    let painter = EguiPainter::new(
         &device,
         wgpu::TextureFormat::Rgba8Unorm,
-        egui_wgpu::RendererOptions::default(),
+        PainterOptions::default(),
     );
     Gpu {
         device,
         queue,
-        egui_renderer,
+        painter,
     }
 }
 
@@ -45,7 +45,7 @@ fn shell(dir: &TempDir) -> EditorShell {
 
 /// Renders the shell's scene and returns the picture as RGBA pixels.
 fn render(gpu: &mut Gpu, target: &mut ViewportTarget, shell: &mut EditorShell) -> Vec<[u8; 4]> {
-    target.render(&gpu.device, &gpu.queue, &mut gpu.egui_renderer, shell);
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, shell);
     target
         .read_rgba(&gpu.device, &gpu.queue)
         .as_chunks::<4>()
@@ -70,7 +70,7 @@ fn save(name: &str, pixels: &[[u8; 4]]) {
 fn req_editor_003_viewport_draws_grid_entities_and_follows_the_camera() {
     let dir = TempDir::new().expect("temp dir");
     let mut gpu = gpu();
-    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.egui_renderer);
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
     let mut shell = shell(&dir);
 
     // No scene: the grid alone, at the size the pane asked for.
@@ -112,18 +112,18 @@ fn req_editor_003_viewport_draws_grid_entities_and_follows_the_camera() {
 fn req_editor_003_viewport_target_follows_the_pane_size() {
     let dir = TempDir::new().expect("temp dir");
     let mut gpu = gpu();
-    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.egui_renderer);
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
     let mut shell = shell(&dir);
 
-    target.render(&gpu.device, &gpu.queue, &mut gpu.egui_renderer, &mut shell);
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, &mut shell);
     assert_eq!(target.size(), SIZE);
 
     shell.viewport.size_px = [320, 200];
-    target.render(&gpu.device, &gpu.queue, &mut gpu.egui_renderer, &mut shell);
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, &mut shell);
     assert_eq!(target.size(), [320, 200]);
 
     // A pane with no area keeps the last size.
     shell.viewport.size_px = [0, 200];
-    target.render(&gpu.device, &gpu.queue, &mut gpu.egui_renderer, &mut shell);
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, &mut shell);
     assert_eq!(target.size(), [320, 200]);
 }
