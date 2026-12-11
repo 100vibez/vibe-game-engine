@@ -216,7 +216,7 @@ impl Loader<'_> {
 }
 
 /// The textures of a file that one of its materials shows.
-fn used_textures(scene: &GltfScene) -> Vec<usize> {
+pub(crate) fn used_textures(scene: &GltfScene) -> Vec<usize> {
     let of_material = |material: &vibe_assets::GltfMaterial| {
         [
             material.base_color_texture_index,
@@ -232,7 +232,7 @@ fn used_textures(scene: &GltfScene) -> Vec<usize> {
 
 /// The name of a file: its path against the asset root. A file outside the root keeps its
 /// path.
-fn name_under(root: &AssetRoot, file: &Path) -> String {
+pub(crate) fn name_under(root: &AssetRoot, file: &Path) -> String {
     let name = file.strip_prefix(root.folder()).unwrap_or(file);
     name.to_string_lossy().into_owned()
 }

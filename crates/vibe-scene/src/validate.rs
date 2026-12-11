@@ -38,6 +38,17 @@ impl SceneDocument {
     pub fn validate(&self) -> Result<(), SceneError> {
         validate(self)
     }
+
+    /// The entities that the spawner spawns, in the order of the document: those that are
+    /// enabled and have no ancestor that is not enabled (REQ-SCENE-005).
+    ///
+    /// The document has to be valid, see [`SceneDocument::validate`]. An instance is given
+    /// as its own entity; [`SceneDocument::without_instances`] puts the entities of its
+    /// source in first.
+    #[must_use]
+    pub fn spawned_entities(&self) -> Vec<&EntityData> {
+        spawned_entities(self)
+    }
 }
 
 /// The entities that are spawned, in the order of the document: those that are enabled and
