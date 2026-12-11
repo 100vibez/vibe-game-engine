@@ -26,9 +26,7 @@ In the old interface the transform fields cannot be edited, and the transform co
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_013_*`.
-
-**Not covered by a test yet (#474):** criterion 1: that the value and the scene change while the drag goes on; criterion 3: that moving the focus elsewhere applies a typed number; criterion 4: a rotation that is dragged.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_013_*`. `crates/vibe-editor/tests/inspector/transform.rs` checks that the value and the scene change while the drag goes on (criterion 1, `req_editor_013_the_value_and_the_scene_change_while_the_drag_goes_on`), that moving the focus elsewhere applies a typed number (criterion 3, `req_editor_013_a_typed_number_is_applied_when_the_focus_moves_elsewhere`) and that a dragged rotation keeps its angles (criterion 4, `req_editor_013_a_dragged_rotation_keeps_the_angles_as_dragged`).
 
 ## Notes
 
