@@ -65,9 +65,11 @@ mod game;
 pub use game::{Game, InitialSceneError, SceneSource};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
+mod scene_assets;
 mod scene_components;
 mod scene_settings;
 mod scenes;
+pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 
 // Re-export all engine modules

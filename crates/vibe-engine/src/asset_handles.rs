@@ -152,17 +152,29 @@ impl NamesAssets for Mesh {
     }
 }
 
+/// The pictures that a material names, in the order of the fields of [`MaterialAssets`].
+pub(crate) fn pictures_of(material: &Material) -> [Option<&str>; 5] {
+    [
+        material.base_color_texture.as_deref(),
+        material.metallic_roughness_texture.as_deref(),
+        material.normal_texture.as_deref(),
+        material.emissive_texture.as_deref(),
+        material.ao_texture.as_deref(),
+    ]
+}
+
 impl NamesAssets for Material {
     type Handles = MaterialAssets;
 
     fn handles(&self, names: &mut AssetNames) -> Option<MaterialAssets> {
-        let mut handle = |path: &Option<String>| path.as_deref().map(|path| names.handle(path));
+        let pictures = pictures_of(self).map(|path| path.map(|path| names.handle(path)));
+        let [base_color, metallic_roughness, normal, emissive, ao] = pictures;
         let handles = MaterialAssets {
-            base_color: handle(&self.base_color_texture),
-            metallic_roughness: handle(&self.metallic_roughness_texture),
-            normal: handle(&self.normal_texture),
-            emissive: handle(&self.emissive_texture),
-            ao: handle(&self.ao_texture),
+            base_color,
+            metallic_roughness,
+            normal,
+            emissive,
+            ao,
         };
         let none = MaterialAssets {
             base_color: None,

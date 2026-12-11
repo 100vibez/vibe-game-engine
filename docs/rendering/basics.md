@@ -138,6 +138,7 @@ Game::new()
 - The game names its assets as before, by their paths against the asset root. No component and no scene changes.
 - No file under the root is opened. A name that the pack does not have is an asset that failed; the file is not read in its place.
 - A file that a model names as a file of its own has to be in the list too.
+- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture and sky picture that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
 - `Game::asset_pack_bytes` takes the pack and its index from memory.
 - A scene file is not read from the pack.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
