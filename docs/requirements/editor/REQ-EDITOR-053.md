@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-053 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #158 |
 | Crates | `vibe-editor` |
 
@@ -31,7 +31,9 @@ The entities are seen in the viewport, but their operations could be reached onl
 
 Tests named `req_editor_053_*` in `crates/vibe-editor/tests/viewport_tools/menu.rs`, with `egui_kittest`.
 
-**Not covered by a test yet (#474):** criterion 4: the items Empty Entity, Cube and Plane of Create, and Copy; criterion 6: that Create is disabled in play mode.
+`req_editor_053_create_offers_each_kind_and_copy_copies` and `req_editor_053_create_is_disabled_in_play_mode` check the items of Create, Copy and Create in play mode.
+
+**Not met yet (#489):** criterion 4: Copy in the context menu does not put the names on the system clipboard, as Copy of the Edit menu does (REQ-EDITOR-041, criterion 7).
 
 ## Notes
 

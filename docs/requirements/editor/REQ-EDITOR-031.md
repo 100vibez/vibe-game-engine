@@ -30,9 +30,7 @@ The Assets pane shows the open project's content folder, and nothing in the egui
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_031_*`. The native file dialog is replaced by a picker that answers with prepared paths.
-
-**Not covered by a test yet (#474):** criterion 1: that each recent project shows its folder and when it was last opened.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_031_*`. That each recent project shows its folder and when it was last opened (criterion 1) is checked by `req_editor_031_each_recent_project_shows_its_folder_and_when_it_was_opened`. The native file dialog is replaced by a picker that answers with prepared paths.
 
 ## Notes
 

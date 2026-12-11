@@ -225,3 +225,51 @@ fn req_editor_064_a_file_that_cannot_be_read_keeps_the_square() {
     watch_for_no_picture(&mut harness, Some(&gpu), "broken.glb");
     harness.get_by_label("broken.glb");
 }
+
+fn cached_count(content: &Path) -> usize {
+    std::fs::read_dir(cache_dir(content)).map_or(0, Iterator::count)
+}
+
+#[test]
+fn req_editor_064_models_are_read_one_at_a_time() {
+    let dir = TempDir::new().expect("temp dir");
+    let content = project(&dir);
+    write_triangle(&content, "a");
+    std::fs::write(content.join("b.gltf"), b"not a model yet").expect("file");
+    let gpu = gpu();
+    let mut harness = shell(&dir, &content);
+    // The GPU is lent, and the tiles ask for both models, a first.
+    frame(&mut harness, Some(&gpu));
+
+    // While a waits to be drawn, b is not read: a model that b becomes now is what is read.
+    std::thread::sleep(WATCH);
+    write_triangle(&content, "b");
+
+    wait_for_picture(&mut harness, Some(&gpu), "a.gltf");
+    wait_for_picture(&mut harness, Some(&gpu), "b.gltf");
+}
+
+#[test]
+fn req_editor_064_at_most_one_picture_is_drawn_in_a_frame() {
+    let dir = TempDir::new().expect("temp dir");
+    let content = project(&dir);
+    for name in ["a", "b", "c"] {
+        write_triangle(&content, name);
+    }
+    let gpu = gpu();
+    let mut harness = shell(&dir, &content);
+    frame(&mut harness, Some(&gpu));
+
+    // Each time the next model has been read before the GPU is lent; every picture drawn is
+    // written to the cache folder.
+    for drawn in 1..=3 {
+        std::thread::sleep(WATCH);
+        harness
+            .state_mut()
+            .render_model_thumbnails(&gpu.device, &gpu.queue);
+        assert_eq!(cached_count(&content), drawn);
+    }
+    for name in ["a", "b", "c"] {
+        wait_for_picture(&mut harness, Some(&gpu), &format!("{name}.gltf"));
+    }
+}

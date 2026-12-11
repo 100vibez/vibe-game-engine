@@ -28,9 +28,7 @@ In the old interface the context menu acts on the current selection and ignores 
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_010_*`.
-
-**Not covered by a test yet (#474):** criterion 3: Create > Cube and Create > Sphere.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_010_*`. Create > Cube and Create > Sphere (criterion 3) are checked by `req_editor_010_create_cube_and_create_sphere_add_a_root_named_after_the_shape`.
 
 ## Notes
 

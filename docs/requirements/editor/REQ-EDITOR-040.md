@@ -33,7 +33,7 @@ A menu item that does nothing when clicked gives no feedback. In the old interfa
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_editor_040_*`. The project and scene file items are verified by REQ-EDITOR-031 to REQ-EDITOR-035 and Close Scene by REQ-EDITOR-039. The snapshot is `tests/snapshots/file_menu.png`. The limit of 10 scenes and their order in criterion 5 are checked by the unit test `test_recent_files_capped_at_10` in `crates/vibe-editor/src/preferences/tests.rs`.
 
-**Not covered by a test yet (#474):** criterion 4: that Select All and Create Empty are disabled when no scene is open; criterion 7: that About shows the Console when it is hidden.
+`req_editor_040_select_all_and_create_empty_need_a_scene` and `req_editor_040_about_shows_the_console_when_it_is_hidden` check criteria 4 and 7.
 
 ## Notes
 

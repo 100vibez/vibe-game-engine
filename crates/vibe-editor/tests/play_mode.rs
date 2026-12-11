@@ -213,6 +213,45 @@ fn req_editor_045_the_interface_shows_what_is_refused() {
     assert_eq!(entity_names(&harness.state().session).len(), 2);
 }
 
+#[test]
+fn req_editor_045_redo_and_create_empty_are_disabled_in_play_mode() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session_with_entities(&dir);
+    assert!(session.undo(), "Sphere can be created again");
+    assert!(session.play());
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_fonts)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    let is_disabled = |harness: &Harness<'static, EditorShell>, label: &str| {
+        harness.get_by_label(label).accesskit_node().is_disabled()
+    };
+
+    harness.get_by_label("Edit").click();
+    harness.run();
+    assert!(is_disabled(&harness, "Redo"));
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    harness.get_by_label("Entity").click();
+    harness.run();
+    assert!(is_disabled(&harness, "Create Empty"));
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Y);
+    harness.run();
+    assert_eq!(entity_names(&harness.state().session), ["Cube"], "no Redo");
+
+    assert!(harness.state_mut().session.stop());
+    harness.run();
+    harness.get_by_label("Edit").click();
+    harness.run();
+    assert!(!is_disabled(&harness, "Redo"), "editing again");
+}
+
 // REQ-EDITOR-046: autosave waits for its interval.
 
 #[test]
@@ -274,4 +313,37 @@ fn req_editor_046_the_first_change_is_not_saved_at_once() {
     reopened.preferences.auto_save = false;
     reopened.create_entity("Torus");
     assert!(!reopened.autosave_if_due(start + Duration::from_mins(150)));
+}
+
+#[test]
+fn req_editor_046_each_copy_is_reported_and_a_failed_one_is_an_error() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.preferences.auto_save = true;
+    session.preferences.auto_save_interval_secs = 300;
+    let start = Instant::now();
+    for name in ["first", "second", "blocked"] {
+        session.new_scene();
+        session.save_active_scene_as(&dir.path().join(format!("{name}.vscene")), start);
+        session.create_entity("Cube");
+    }
+    // A folder where the copy of the third scene would be written.
+    std::fs::create_dir(autosave_path(&dir.path().join("blocked.vscene"))).expect("folder");
+    session.take_notices();
+
+    assert!(!session.autosave_if_due(start), "the interval starts");
+    assert!(session.autosave_if_due(start + Duration::from_secs(300)));
+    let notices = session.take_notices();
+    let (errors, messages): (Vec<_>, Vec<_>) = notices
+        .iter()
+        .partition(|notice| notice.level == NoticeLevel::Error);
+    let messages: Vec<&str> = messages.iter().map(|n| n.message.as_str()).collect();
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    for name in ["first", "second"] {
+        let copy = autosave_path(&dir.path().join(format!("{name}.vscene")));
+        let expected = format!("Autosaved a copy of {name}: {}", copy.display());
+        assert!(messages.contains(&expected.as_str()), "{messages:?}");
+    }
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].message.starts_with("Autosave of blocked failed"));
 }

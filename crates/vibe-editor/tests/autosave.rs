@@ -133,6 +133,18 @@ fn req_editor_051_exit_and_another_project_remove_the_copies() {
 }
 
 #[test]
+fn req_editor_051_creating_a_project_removes_the_copy() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = session_with_saved_scene(&dir);
+    change_and_autosave(&mut session, "Cone");
+    assert!(autosave_path(&file).is_file());
+    session
+        .create_project(dir.path(), "Created")
+        .expect("project is created");
+    assert!(!autosave_path(&file).exists(), "closed for the new project");
+}
+
+#[test]
 fn req_editor_051_a_left_over_copy_is_offered_and_recovered() {
     let dir = TempDir::new().expect("temp dir");
     let file = scene_with_a_left_over_copy(&dir);
@@ -340,4 +352,47 @@ fn req_editor_065_a_new_interval_counts_from_the_start_of_the_running_one() {
 
     assert!(session.autosave_if_due(after_two_minutes));
     assert!(autosave_path(&file).is_file());
+}
+
+#[test]
+fn req_editor_052_turning_autosave_on_starts_a_new_interval() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = session_with_saved_scene(&dir);
+    let start = Instant::now();
+    assert!(!session.autosave_if_due(start), "the interval starts");
+    session.set_autosave(false);
+    session.create_entity("Cone");
+
+    let later = start + INTERVAL * 2;
+    session.set_autosave(true);
+    assert!(
+        !session.autosave_if_due(later),
+        "the interval of before is over, but a new one starts"
+    );
+    assert!(!autosave_path(&file).exists());
+    assert!(session.autosave_if_due(later + INTERVAL));
+}
+
+/// How long after the last frame the shell asked for the next one.
+fn repaint_delay(harness: &Shell) -> Duration {
+    let viewports = &harness.output().viewport_output;
+    viewports
+        .get(&egui::ViewportId::ROOT)
+        .expect("the root viewport")
+        .repaint_delay
+}
+
+#[test]
+fn req_editor_052_the_editor_asks_for_a_frame_at_the_end_of_the_interval() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, _) = session_with_saved_scene(&dir);
+    session.preferences.auto_save = false;
+    let mut harness = harness_of(EditorShell::new(session));
+    assert!(repaint_delay(&harness) > INTERVAL, "autosave is off");
+
+    harness.state_mut().session.preferences.auto_save = true;
+    harness.run();
+    let delay = repaint_delay(&harness);
+    assert!(delay <= INTERVAL, "{delay:?}");
+    assert!(delay + Duration::from_secs(1) > INTERVAL, "{delay:?}");
 }
