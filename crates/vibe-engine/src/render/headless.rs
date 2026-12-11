@@ -7,7 +7,6 @@
 use glam::{Quat, Vec3};
 use image::{Rgba32FImage, RgbaImage};
 use vibe_core::ecs::{With, World};
-use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::timing::FrameTimes;
@@ -16,18 +15,18 @@ use vibe_renderer::{Camera, RenderConfig, RenderContext};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_hdr_texture, read_texture};
-use super::extraction::{extract_scene_data, ExtractedSceneData};
-use super::state::RenderState;
+use super::scene_renderer::SceneRenderer;
 use super::TextureSettings;
-use crate::asset_loading::{self, Stores};
 
 /// Fixed time step, so that offscreen renders are reproducible.
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
 /// Renders a scene to an image without opening a window.
+///
+/// It draws with a [`SceneRenderer`] of its own, on a device of its own, and reads the
+/// picture back.
 pub struct HeadlessRenderer {
-    world: World,
-    state: RenderState,
+    frames: SceneRenderer,
     target: wgpu::Texture,
 }
 
@@ -56,23 +55,16 @@ impl HeadlessRenderer {
         let context = pollster::block_on(RenderContext::new_headless(width, height))
             .map_err(|err| err.to_string())?;
         let target = create_target(&context);
-        let mut state = RenderState::from_context(context, config, textures)?;
-        // A picture never misses an asset: each frame waits for the copies that it asks for.
-        state.wait_for_copies();
+        let mut frames = SceneRenderer::with_world(context, config, textures, World::new())?;
+        crate::game::spawn_scene_document(&mut frames.world, scene)
+            .map_err(|err| err.to_string())?;
 
-        let mut world = World::new();
-        crate::game::spawn_scene_document(&mut world, scene).map_err(|err| err.to_string())?;
-
-        Ok(Self {
-            world,
-            state,
-            target,
-        })
+        Ok(Self { frames, target })
     }
 
     /// Describes the GPU that draws, with its driver and the API below `wgpu`.
     pub fn gpu(&self) -> String {
-        let info = self.state.context.adapter.get_info();
+        let info = self.frames.state.context.adapter.get_info();
         let driver = format!("{} {}", info.driver, info.driver_info);
         let driver = match driver.trim() {
             "" => "driver of the system",
@@ -83,60 +75,63 @@ impl HeadlessRenderer {
 
     /// Returns how much memory of the GPU the textures of materials need, in bytes.
     pub fn texture_memory(&self) -> usize {
-        self.state.texture_memory()
+        self.frames.state.texture_memory()
     }
 
     /// Returns how long preparing and uploading the textures of materials has taken so far.
     /// Reading their files is not in it.
     pub fn texture_time(&self) -> std::time::Duration {
-        self.state.texture_time()
+        self.frames.state.texture_time()
     }
 
     /// Returns how much work the last frame that was drawn gave the GPU.
     pub fn frame_counts(&self) -> FrameCounts {
-        self.state.frame_counts()
+        self.frames.state.frame_counts()
     }
 
     /// Switches measuring the times of the frame on or off, as
     /// [`RenderState::set_measuring`] does in a game. It is off at first.
     pub fn set_measuring(&mut self, on: bool) {
-        self.state.set_measuring(on);
+        self.frames.state.set_measuring(on);
     }
 
     /// Returns the times of the newest frame whose times are known, as
     /// [`RenderState::frame_times`] does in a game.
     pub fn frame_times(&self) -> Option<&FrameTimes> {
-        self.state.frame_times()
+        self.frames.state.frame_times()
     }
 
     /// Returns the number of the next frame, the one that [`FrameTimes::frame`] counts.
     pub fn frame_index(&self) -> u64 {
-        self.state.frame_index()
+        self.frames.state.frame_index()
     }
 
     /// Returns the ECS world, for changing the scene between frames.
     pub fn world_mut(&mut self) -> &mut World {
-        &mut self.world
+        &mut self.frames.world
     }
 
     /// Changes the size of the picture, like a window whose size changes.
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.state.context.resize(width, height);
-        self.state.resize(width, height);
-        self.target = create_target(&self.state.context);
+        self.frames.state.context.resize(width, height);
+        self.frames.state.resize(width, height);
+        self.target = create_target(&self.frames.state.context);
     }
 
     /// Changes the configuration of the renderer, as a game does while it runs.
     pub fn set_config(&mut self, config: RenderConfig) {
-        if self.state.update_pipeline_config(config) {
-            self.state.rebuild_pipeline();
+        if self.frames.state.update_pipeline_config(config) {
+            self.frames.state.rebuild_pipeline();
         }
     }
 
     /// Moves all cameras of the scene to a place.
     pub fn move_camera(&mut self, position: Vec3, rotation: Quat) {
-        let mut cameras = self.world.query_filtered::<&mut Transform, With<Camera>>();
-        for mut transform in cameras.iter_mut(&mut self.world) {
+        let mut cameras = self
+            .frames
+            .world
+            .query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut self.frames.world) {
             transform.position = position;
             transform.rotation = rotation;
         }
@@ -147,7 +142,7 @@ impl HeadlessRenderer {
     /// Temporal effects such as TAA need several frames to settle.
     pub fn render(&mut self, frames: u32) -> Result<RgbaImage, String> {
         self.draw(frames)?;
-        let context = &self.state.context;
+        let context = &self.frames.state.context;
         read_texture(&context.device, &context.queue, &self.target)
     }
 
@@ -158,8 +153,8 @@ impl HeadlessRenderer {
     /// The size of the picture follows the render scale.
     pub fn render_hdr(&mut self, frames: u32) -> Result<Rgba32FImage, String> {
         self.draw(frames)?;
-        let context = &self.state.context;
-        let texture = &self.state.hdr_target.texture;
+        let context = &self.frames.state.context;
+        let texture = &self.frames.state.hdr_target.texture;
         read_hdr_texture(&context.device, &context.queue, texture)
     }
 
@@ -167,7 +162,7 @@ impl HeadlessRenderer {
     /// picture. For measuring how long frames take.
     pub fn run(&mut self, frames: u32) -> Result<(), String> {
         self.draw(frames)?;
-        let device = &self.state.context.device;
+        let device = &self.frames.state.context.device;
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|err| err.to_string())?;
@@ -182,40 +177,15 @@ impl HeadlessRenderer {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let scene_data = self.read_world();
-        let stores = Stores::of(&self.world);
-        let times = self
-            .state
-            .run_graph(&view, (&scene_data, stores), FRAME_SECONDS, true)
-            .map_err(|err| err.to_string())?;
-        asset_loading::fail_pictures(&mut self.world, self.state.take_undecoded());
-        self.state.next_frame();
-        Ok(times)
-    }
-
-    /// Reads the world for a frame. The world has no systems, so what the systems of a game
-    /// do before a frame is drawn happens here: the transforms, and loading the assets that
-    /// are new.
-    fn read_world(&mut self) -> ExtractedSceneData {
-        compute_global_transforms(&mut self.world);
-        let scene_data = extract_scene_data(&mut self.world, self.state.aspect_ratio());
-        asset_loading::load(&mut self.world, &scene_data.named);
-        scene_data
+        self.frames.run(&view, FRAME_SECONDS, true)
     }
 
     fn draw(&mut self, frames: u32) -> Result<(), String> {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
-
         for _ in 0..frames.max(1) {
-            let scene_data = self.read_world();
-            let stores = Stores::of(&self.world);
-            self.state
-                .render_graph_frame(&view, &scene_data, stores, FRAME_SECONDS)
-                .map_err(|err| err.to_string())?;
-            asset_loading::fail_pictures(&mut self.world, self.state.take_undecoded());
-            self.state.next_frame();
+            self.frames.draw(&view, FRAME_SECONDS)?;
         }
         Ok(())
     }
