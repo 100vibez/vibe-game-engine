@@ -28,9 +28,7 @@ A picture tells models apart faster than a name, as it does for images (REQ-EDIT
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/model_thumbnails.rs`, named `req_editor_064_*`. They lend a GPU, or a software driver, to the shell as the window does. A unit test of the background thread is in `crates/vibe-editor/src/model_loader.rs`.
-
-**Not covered by a test yet (#474):** criterion 3: that the thread reads one file at a time, and that at most one picture is drawn in a frame.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/model_thumbnails.rs`, named `req_editor_064_*`. They lend a GPU, or a software driver, to the shell as the window does. A unit test of the background thread is in `crates/vibe-editor/src/model_loader.rs`. That the files are read one at a time (criterion 3) is checked by `req_editor_064_models_are_read_one_at_a_time`: a model file changed while the one before it waits to be drawn is read as changed. That at most one picture is drawn in a frame is checked by `req_editor_064_at_most_one_picture_is_drawn_in_a_frame`, which counts the pictures written to the cache folder after each frame in which the GPU is lent.
 
 ## Notes
 
