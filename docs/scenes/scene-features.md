@@ -65,7 +65,7 @@ Last compared with the code: 2026-12-06.
 | A failed load is reported once, as a value | ✅&nbsp;Yes | The state of the request in `Scenes`, and the resource `InitialSceneError` for the first scene ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md), [REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)) | |
 | Several scenes in one world | ✅&nbsp;Yes | Each spawn has a `SceneHandle`; one `EntityIdMap` for all ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) | |
 | Removing one scene and keeping the others | ✅&nbsp;Yes | `SceneSpawner::despawn` with the handle; every entity carries its spawn in `InScene` ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) | |
-| A scene spawned from code any number of times | ❌&nbsp;No | The second spawn has the same ids | 1 ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)) |
+| A scene spawned from code any number of times | ✅&nbsp;Yes | `SceneSpawner::spawn_instance` with an instance id and a transform, and `spawn_new_instance` with a new id each time ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)) | |
 | Loading, removing and changing scenes while the game runs | ✅&nbsp;Yes | The resource `Scenes`: `load`, `remove`, `change_to`, `state` ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)) | |
 | Loading without stopping the frame | ❌&nbsp;No | Read and spawned whole on the main thread | 3 |
 

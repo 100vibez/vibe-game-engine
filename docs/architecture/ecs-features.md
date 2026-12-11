@@ -121,7 +121,7 @@ What each feature costs is in the study, section 1.
 | Reflective world serialisation | Version-tolerant scenes | ❌&nbsp;No. In another crate of the same project | 🟡&nbsp;Partly. Scenes are written from documents, not from the world |  |
 | Binary chunk serialisation | Fast, off-thread loads | ❌&nbsp;No | ❌&nbsp;No | The runtime form of scenes (step 2 of ADR-0011) |
 | Entity reference remapping | Correct load/clone/merge | ✅&nbsp;Yes | 🟡&nbsp;Partly. Only `parent`. A component cannot name an entity (REQ-SCENE-022) | REQ-SCENE-022 |
-| Entity cloning with policies | Many copies of one scene, duplication | ❌&nbsp;No. 0.16 | ❌&nbsp;No. REQ-SCENE-024 gives it for scenes | REQ-SCENE-024 |
+| Entity cloning with policies | Many copies of one scene, duplication | ❌&nbsp;No. 0.16 | 🟡&nbsp;Partly. A scene is spawned any number of times as an instance (`SceneSpawner::spawn_instance`). No copy of an entity of a running world | REQ-SCENE-024 |
 | World clone/snapshot | Rollback, play mode | ❌&nbsp;No | ❌&nbsp;No | Play mode in the editor, rollback |
 | World diff/patch | Live link, undo, net deltas | ❌&nbsp;No | ❌&nbsp;No | Undo, live editing |
 | Changes of an instance of a scene, also nested | Editor workflows | ❌&nbsp;No | ✅&nbsp;Yes, in the scene format: `overrides` of an instance (REQ-SCENE-018, REQ-SCENE-020). The editor does not edit them | REQ-SCENE-018, REQ-SCENE-020 |
