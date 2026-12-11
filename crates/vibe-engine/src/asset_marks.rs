@@ -27,6 +27,7 @@ vibe_core::component!(FailedAssets);
 
 /// The handle components and the marks of an entity.
 type Marked<'a> = (
+    Entity,
     Option<&'a MeshAssets>,
     Option<&'a MaterialAssets>,
     Option<&'a SkyboxAssets>,
@@ -44,7 +45,8 @@ type Stores<'w> = (
 /// Keeps the marks of the entities in step with the states of their assets.
 ///
 /// It looks at the entities whose handle components changed in this frame. When an asset
-/// changed its state, it also looks at the entities that wait. It writes only where a mark
+/// changed its state, it also looks at the entities that wait. When an asset that was
+/// loaded failed (REQ-ASSET-008), it looks at every entity. It writes only where a mark
 /// differs.
 pub(crate) fn mark_entities(
     mut work: ResMut<AssetWork>,
@@ -60,10 +62,16 @@ pub(crate) fn mark_entities(
     if std::mem::take(&mut work.states_changed) {
         look_at.extend(waiting.iter());
     }
+    if std::mem::take(&mut work.loaded_failed) {
+        let named = |(entity, mesh, material, sky, ..): Marked<'_>| {
+            (mesh.is_some() || material.is_some() || sky.is_some()).then_some(entity)
+        };
+        look_at.extend(entities.iter().filter_map(named));
+    }
     look_at.sort_unstable();
     look_at.dedup();
     for entity in look_at {
-        let Some((mesh, material, sky, is_waiting, is_failed)) = entities.get(entity) else {
+        let Some((_, mesh, material, sky, is_waiting, is_failed)) = entities.get(entity) else {
             continue;
         };
         let (mut waits, mut failed) = (false, false);
