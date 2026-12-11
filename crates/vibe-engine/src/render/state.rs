@@ -21,9 +21,9 @@ use vibe_renderer::{
     objects::ObjectTable,
     pass::{FrameSettings, PassResources, TargetViews},
     texture_utils::DefaultTextures,
-    AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets,
-    HdrRenderTarget, LampShadows, Lighting, PipelineBuilder, QualityTier, RenderConfig,
-    RenderContext, RenderWorldData, Smoothing, SunShadows, MAX_CASCADES,
+    DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
+    LampShadows, Lighting, PipelineBuilder, QualityTier, RenderConfig, RenderContext,
+    RenderWorldData, Smoothing, SunShadows, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -265,23 +265,15 @@ impl RenderState {
         self.textures.time()
     }
 
-    /// Updates the pipeline configuration and returns whether a rebuild is needed.
+    /// Updates the pipeline configuration and returns whether the frame has to be put
+    /// together again, which is the case for every change. The features whose settings stay
+    /// keep their passes, so a change costs no new pipelines for them.
     pub fn update_pipeline_config(&mut self, config: RenderConfig) -> bool {
         if self.pipeline_config == config {
             return false;
         }
-
-        // Tone mapping is read every frame, so it needs no new pipeline.
-        let mut rebuilt = self.pipeline_config.clone();
-        rebuilt.tonemapping = config.tonemapping;
-        rebuilt.output.exposure = config.output.exposure;
-        let needs_rebuild = rebuilt != config;
-
         self.pipeline_config = config;
-        if !needs_rebuild {
-            self.settings = frame_settings(&self.pipeline_config);
-        }
-        needs_rebuild
+        true
     }
 
     fn set_targets(&mut self, targets: Targets) {
@@ -546,58 +538,9 @@ impl RenderState {
         Ok(Vec::new())
     }
 
-    // ===== Anti-Aliasing Convenience Methods =====
-
-    /// Whether frames are drawn with their samples at other places, and mixed. The passes
-    /// for that exist only if the configuration asks for them.
+    /// Whether frames are drawn with their samples at other places, and mixed.
     fn mixes_frames(&self) -> bool {
-        self.is_taa_enabled() && self.pipeline_config.smoothing == Smoothing::Temporal
-    }
-
-    /// Returns true if TAA is enabled.
-    pub fn is_taa_enabled(&self) -> bool {
-        matches!(self.settings.anti_aliasing, AntiAliasingMode::TAA)
-    }
-
-    /// Returns true if FXAA is enabled.
-    pub fn is_fxaa_enabled(&self) -> bool {
-        matches!(self.settings.anti_aliasing, AntiAliasingMode::FXAA)
-    }
-
-    /// Enables or disables TAA. Has an effect only if `smoothing` is `Smoothing::Temporal`.
-    ///
-    /// When TAA is enabled, FXAA is automatically disabled.
-    /// When TAA is disabled, falls back to Off (use `set_fxaa_enabled` to enable FXAA).
-    pub fn set_taa_enabled(&mut self, enabled: bool) {
-        let new_mode = if enabled {
-            AntiAliasingMode::TAA
-        } else {
-            AntiAliasingMode::Off
-        };
-        self.settings.anti_aliasing = new_mode;
-    }
-
-    /// Enables or disables FXAA. Has an effect only if `smoothing` is `Smoothing::Fast`.
-    ///
-    /// When FXAA is enabled, TAA is automatically disabled.
-    /// When FXAA is disabled, falls back to Off.
-    pub fn set_fxaa_enabled(&mut self, enabled: bool) {
-        let new_mode = if enabled {
-            AntiAliasingMode::FXAA
-        } else {
-            AntiAliasingMode::Off
-        };
-        self.settings.anti_aliasing = new_mode;
-    }
-
-    /// Sets the anti-aliasing mode directly.
-    pub fn set_anti_aliasing(&mut self, mode: AntiAliasingMode) {
-        self.settings.anti_aliasing = mode;
-    }
-
-    /// Returns the current anti-aliasing mode.
-    pub fn anti_aliasing(&self) -> AntiAliasingMode {
-        self.settings.anti_aliasing
+        self.pipeline_config.smoothing == Smoothing::Temporal
     }
 }
 
@@ -706,6 +649,7 @@ fn frame_settings(config: &RenderConfig) -> FrameSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vibe_renderer::AntiAliasingMode;
 
     #[test]
     fn frame_settings_smooth_edges_as_the_configuration_says() {

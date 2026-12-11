@@ -33,7 +33,6 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
-use super::frame_settings::FrameSettings;
 use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
@@ -51,8 +50,6 @@ use crate::work::{CountedDevice, CountedQueue};
 ///
 /// - Writes directly to the surface view for final display
 pub struct TonemapPass {
-    /// Whether tonemapping is enabled.
-    enabled: bool,
     /// The tonemapping pipeline.
     pipeline: ToneMappingPipeline,
     /// Uniform buffer for tonemapping parameters.
@@ -98,7 +95,6 @@ impl TonemapPass {
         let fallback_bloom_view = Self::create_fallback_bloom_texture(device, queue);
 
         Self {
-            enabled: true,
             pipeline,
             uniform_buffer,
             uniform,
@@ -194,11 +190,6 @@ impl TonemapPass {
         }
     }
 
-    /// Sets whether tonemapping is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
     /// Sets the tonemapping mode.
     pub fn set_mode(&mut self, mode: Tonemapping) {
         self.mode = mode;
@@ -284,10 +275,6 @@ impl Node for TonemapPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Get the HDR color view
         let hdr_view = resources
             .targets
@@ -341,27 +328,11 @@ impl Node for TonemapPass {
 
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        let config = &settings.config;
-        self.set_mode(config.tonemapping);
-        let bloom = match config.bloom {
-            crate::Bloom::Glow(bloom) => bloom,
-            crate::Bloom::None => crate::BloomSettings::default(),
-        };
-        self.set_bloom_intensity(bloom.intensity);
-        self.set_exposure(2.0_f32.powf(config.output.exposure));
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for TonemapPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TonemapPass")
-            .field("enabled", &self.enabled)
             .field("mode", &self.mode)
             .field("exposure", &self.exposure)
             .field("gamma", &self.gamma)

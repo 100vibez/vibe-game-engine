@@ -71,8 +71,6 @@ pub const HDR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 ///
 /// - The light of the frame (`TargetViews::hdr`)
 pub struct OpaquePass {
-    /// Whether the opaque pass is enabled.
-    enabled: bool,
     /// The PBR render pipeline.
     pipeline: Option<PbrPipeline>,
     solid: Variants,
@@ -348,7 +346,6 @@ impl OpaquePass {
             create_default_ibl_bind_group(device, queue, &pipeline.skybox_bind_group_layout);
 
         Self {
-            enabled: true,
             pipeline: Some(pipeline),
             solid,
             masked,
@@ -367,17 +364,6 @@ impl OpaquePass {
             no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
-    }
-
-    /// Returns whether the opaque pass is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    /// Sets whether the opaque pass is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Returns the PBR pipeline.
@@ -412,10 +398,6 @@ impl Node for OpaquePass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         let pipeline = self
             .pipeline
             .as_ref()
@@ -600,16 +582,11 @@ impl Node for OpaquePass {
 
         Ok(())
     }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for OpaquePass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OpaquePass")
-            .field("enabled", &self.enabled)
             .field("surface_format", &self.surface_format)
             .field("clear_color", &self.clear_color)
             .field("clear_color_value", &self.clear_color_value)

@@ -161,8 +161,6 @@ impl DepthPrepassPipeline {
 ///
 /// It draws into the depth of the frame (`TargetViews::depth`).
 pub struct DepthPrepass {
-    /// Whether the depth prepass is enabled.
-    enabled: bool,
     /// The depth texture.
     depth_texture: Option<Texture>,
     /// View of the depth texture.
@@ -187,7 +185,6 @@ impl DepthPrepass {
     #[must_use]
     pub fn new(device: &Device, width: u32, height: u32, depth_format: TextureFormat) -> Self {
         let mut pass = Self {
-            enabled: true,
             depth_texture: None,
             depth_view: None,
             depth_pipeline: None,
@@ -231,17 +228,6 @@ impl DepthPrepass {
         if self.depth_pipeline.is_none() {
             self.depth_pipeline = Some(DepthPrepassPipeline::new(device, self.depth_format));
         }
-    }
-
-    /// Returns whether the depth prepass is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    /// Sets whether the depth prepass is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Returns the depth texture view.
@@ -311,25 +297,16 @@ impl Node for DepthPrepass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Render depth
         self.render_depth(ctx, resources)?;
 
         Ok(())
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
     }
 }
 
 impl std::fmt::Debug for DepthPrepass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DepthPrepass")
-            .field("enabled", &self.enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_depth_texture", &self.depth_texture.is_some())

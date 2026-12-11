@@ -14,7 +14,6 @@ use wgpu::{
     TextureViewDimension,
 };
 
-use super::frame_settings::FrameSettings;
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{light_bytes, ShadowPipeline, LIGHT_SIZE, SHADOW_DEPTH_FORMAT};
@@ -55,7 +54,6 @@ struct State {
 
 /// Draws the shadow maps of the first directional light that casts shadows.
 pub struct ShadowPass {
-    enabled: bool,
     pipeline: ShadowPipeline,
     default_textures: DefaultTextures,
     uniform: Arc<Buffer>,
@@ -72,7 +70,6 @@ impl ShadowPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         Self {
-            enabled: true,
             pipeline: ShadowPipeline::new(device),
             default_textures: DefaultTextures::new(device, queue),
             uniform: Arc::new(uniform),
@@ -242,10 +239,6 @@ impl Node for ShadowPass {
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         let mut state = self.state.lock().expect("shadow maps lock poisoned");
-        if !self.enabled {
-            state.kept = Default::default();
-            return Ok(());
-        }
         let config = resources.settings.cascades;
         if config.cascade_resolution != state.config.cascade_resolution {
             state.maps = Maps::new(ctx.device, config.cascade_resolution);
@@ -279,20 +272,10 @@ impl Node for ShadowPass {
         outputs.cascades = Some(Arc::clone(&self.uniform));
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = matches!(settings.config.sun_shadows, crate::SunShadows::Cascades(_));
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for ShadowPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ShadowPass")
-            .field("enabled", &self.enabled)
-            .finish_non_exhaustive()
+        f.debug_struct("ShadowPass").finish_non_exhaustive()
     }
 }

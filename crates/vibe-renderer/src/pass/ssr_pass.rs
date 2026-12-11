@@ -30,7 +30,6 @@
 
 use wgpu::{Device, Sampler, TextureView};
 
-use super::frame_settings::FrameSettings;
 use crate::pipeline_config::AntiAliasingMode;
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
@@ -57,8 +56,6 @@ use crate::work::CountedDevice;
 ///
 /// - `ssr_texture`: Reflection texture with hit UV coordinates and mask
 pub struct SsrPass {
-    /// Whether SSR is enabled.
-    enabled: bool,
     /// The underlying SSR pipeline.
     pipeline: Option<SsrPipeline>,
     /// Current SSR settings.
@@ -115,7 +112,6 @@ impl SsrPass {
         });
 
         Self {
-            enabled: settings.enabled,
             pipeline: Some(pipeline),
             settings: *settings,
             width,
@@ -139,17 +135,6 @@ impl SsrPass {
         Self::new(device, width, height, &SsrSettings::default())
     }
 
-    /// Sets whether SSR is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    /// Returns whether SSR is enabled.
-    #[must_use]
-    pub fn is_ssr_enabled(&self) -> bool {
-        self.enabled
-    }
-
     /// Returns the current settings.
     #[must_use]
     pub fn settings(&self) -> &SsrSettings {
@@ -163,7 +148,6 @@ impl SsrPass {
     /// * `device` - The wgpu device
     /// * `settings` - New settings to apply
     pub fn update_settings(&mut self, device: &Device, settings: &SsrSettings) {
-        self.enabled = settings.enabled;
         self.settings = *settings;
 
         if let Some(pipeline) = &mut self.pipeline {
@@ -208,10 +192,6 @@ impl Node for SsrPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         let pipeline = self
             .pipeline
             .as_ref()
@@ -380,17 +360,6 @@ impl Node for SsrPass {
 
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        if let Some(ssr) = settings.config.ssr_settings() {
-            self.settings = ssr;
-        }
-        self.enabled = self.settings.enabled;
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
@@ -414,7 +383,6 @@ fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
 impl std::fmt::Debug for SsrPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SsrPass")
-            .field("enabled", &self.enabled)
             .field("has_pipeline", &self.pipeline.is_some())
             .field("settings", &self.settings)
             .field("width", &self.width)
@@ -453,16 +421,9 @@ mod tests {
         let settings = SsrSettings::default();
 
         // Verify default values are reasonable
-        assert!(settings.enabled);
         assert!(settings.max_steps >= 32);
         assert!(settings.max_distance > 0.0);
         assert!(settings.thickness > 0.0);
-    }
-
-    #[test]
-    fn test_ssr_settings_disabled() {
-        let settings = SsrSettings::disabled();
-        assert!(!settings.enabled);
     }
 
     #[test]

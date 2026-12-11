@@ -133,9 +133,6 @@ impl SsaoPipeline {
         use wgpu::BindingResource::TextureView as View;
 
         let Targets { work, output, .. } = &self.targets;
-        if !self.settings.enabled {
-            return output;
-        }
         let camera = self.camera_buffer.as_entire_binding();
         self.generate.draw(
             device,
@@ -170,12 +167,6 @@ impl SsaoPipeline {
     #[must_use]
     pub fn settings(&self) -> &SsaoSettings {
         &self.settings
-    }
-
-    /// Returns whether SSAO is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.settings.enabled
     }
 }
 

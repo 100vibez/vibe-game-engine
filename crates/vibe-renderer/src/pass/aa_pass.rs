@@ -5,7 +5,6 @@
 
 use wgpu::{Device, TextureFormat};
 
-use super::frame_settings::FrameSettings;
 use crate::blit::BlitPipeline;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::pipeline_config::AntiAliasingMode;
@@ -33,8 +32,6 @@ impl From<AntiAliasingMode> for AAMode {
 
 /// Smooths edges, or only copies the picture when that is off.
 pub struct AAPass {
-    /// Whether AA is enabled.
-    enabled: bool,
     /// Current AA mode.
     mode: AAMode,
     /// FXAA pipeline.
@@ -78,7 +75,6 @@ impl AAPass {
         blit_pipeline.set_apply_tonemap(false);
 
         Self {
-            enabled: true,
             mode: aa_mode,
             fxaa_pipeline,
             blit_pipeline,
@@ -100,12 +96,6 @@ impl AAPass {
         self.mode
     }
 
-    /// Returns whether AA is enabled.
-    #[must_use]
-    pub fn is_aa_enabled(&self) -> bool {
-        self.enabled && !matches!(self.mode, AAMode::Off)
-    }
-
     /// Updates FXAA settings.
     pub fn update_fxaa_settings(&mut self, settings: FxaaSettings) {
         self.fxaa_settings = settings;
@@ -122,12 +112,6 @@ impl AAPass {
     #[must_use]
     pub fn fxaa_pipeline(&self) -> &FxaaPipeline {
         &self.fxaa_pipeline
-    }
-
-    /// Returns whether FXAA is active.
-    #[must_use]
-    pub fn is_fxaa_active(&self) -> bool {
-        matches!(self.mode, AAMode::FXAA) && self.enabled
     }
 }
 
@@ -182,21 +166,11 @@ impl Node for AAPass {
 
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.set_mode(settings.anti_aliasing);
-    }
-
-    fn is_enabled(&self) -> bool {
-        // Without smoothing, the picture still has to be copied.
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for AAPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AAPass")
-            .field("enabled", &self.enabled)
             .field("mode", &self.mode)
             .field("width", &self.width)
             .field("height", &self.height)

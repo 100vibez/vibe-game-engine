@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::frame::{FrameBuilder, Slot};
+use super::frame::{FrameBuilder, KeptPass, Slot, Version};
 use super::FrameTargets;
 use crate::csm::CsmConfig;
 use crate::feature::{Reads, RenderFeature};
@@ -17,8 +17,11 @@ use crate::ssr::SsrSettings;
 
 /// The shadows of the sun, in cascades.
 pub(super) struct Cascades {
-    pub cascades: CsmConfig,
+    settings: CsmConfig,
+    passes: KeptPass<ShadowPass, CsmConfig>,
 }
+
+version!(Cascades, CsmConfig);
 
 impl RenderFeature for Cascades {
     fn name(&self) -> &'static str {
@@ -28,11 +31,12 @@ impl RenderFeature for Cascades {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let maps = frame.graph.declare_pass_texture("shadow_maps");
         let cascades = frame.graph.declare_pass_buffer("cascades");
-        let count = self.cascades;
+        let count = self.settings;
         let pass = RenderPassBuilder::new("shadows")
             .write(maps)
             .write_buffer(cascades);
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(frame.plan, &self.settings);
+        frame.add_kept(pass, targets, node, move |ctx| {
             ShadowPass::new(ctx.device, ctx.queue, count)
         });
         targets.shadow_maps = Some(maps);
@@ -42,8 +46,11 @@ impl RenderFeature for Cascades {
 
 /// The shadows of point and spot lights, in maps that they share.
 pub(super) struct SharedLampMaps {
-    pub resolution: u32,
+    settings: u32,
+    passes: KeptPass<LocalShadowPass, u32>,
 }
+
+version!(SharedLampMaps, u32);
 
 impl RenderFeature for SharedLampMaps {
     fn name(&self) -> &'static str {
@@ -53,11 +60,12 @@ impl RenderFeature for SharedLampMaps {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let maps = frame.graph.declare_pass_texture("lamp_shadow_maps");
         let lamps = frame.graph.declare_pass_buffer("lamp_shadows");
-        let resolution = self.resolution;
+        let resolution = self.settings;
         let pass = RenderPassBuilder::new("local_shadows")
             .write(maps)
             .write_buffer(lamps);
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(frame.plan, &self.settings);
+        frame.add_kept(pass, targets, node, move |ctx| {
             LocalShadowPass::new(ctx.device, ctx.queue, resolution)
         });
         targets.lamp_shadow_maps = Some(maps);
@@ -70,6 +78,16 @@ impl RenderFeature for SharedLampMaps {
 #[derive(Default)]
 pub(super) struct Probes {
     node: Slot<IndirectLightPass>,
+}
+
+impl Version for Probes {
+    type Settings = ();
+
+    fn new((): ()) -> Self {
+        Self::default()
+    }
+
+    fn configure(&mut self, (): ()) {}
 }
 
 #[cfg(test)]
@@ -99,8 +117,12 @@ impl RenderFeature for Probes {
 /// when a later feature reads them, and with base colour and emission when the surfaces are
 /// lit afterwards.
 pub(super) struct SurfaceDepth {
-    pub deferred: bool,
+    /// The surfaces are lit afterwards.
+    settings: bool,
+    passes: (KeptPass<GBufferPass, bool>, KeptPass<DepthPrepass>),
 }
+
+version!(SurfaceDepth, bool);
 
 impl RenderFeature for SurfaceDepth {
     fn name(&self) -> &'static str {
@@ -112,7 +134,7 @@ impl RenderFeature for SurfaceDepth {
         let depth = targets.depth;
         let gbuffer = targets.normals.is_some();
         let name = if gbuffer { "gbuffer" } else { "depth_prepass" };
-        if self.deferred {
+        if self.settings {
             targets.base_color = Some(frame.graph.declare_pass_texture("base_color"));
             targets.emissive = Some(frame.graph.declare_pass_texture("emissive"));
         }
@@ -125,12 +147,14 @@ impl RenderFeature for SurfaceDepth {
 
         let (width, height, format) = (plan.width, plan.height, plan.depth_format);
         if gbuffer {
-            let deferred = self.deferred;
-            frame.add(pass, targets, move |ctx| {
+            let deferred = self.settings;
+            let node = self.passes.0.slot(plan, &deferred);
+            frame.add_kept(pass, targets, node, move |ctx| {
                 GBufferPass::new(ctx.device, ctx.queue, width, height, format, deferred)
             });
         } else {
-            frame.add(pass, targets, move |ctx| {
+            let node = self.passes.1.slot(plan, &());
+            frame.add_kept(pass, targets, node, move |ctx| {
                 DepthPrepass::new(ctx.device, width, height, format)
             });
         }
@@ -140,8 +164,11 @@ impl RenderFeature for SurfaceDepth {
 /// Ambient occlusion on the screen. It dims indirect light, so it runs before the surfaces
 /// are lit.
 pub(super) struct ScreenSpaceOcclusion {
-    pub settings: SsaoSettings,
+    settings: SsaoSettings,
+    passes: KeptPass<SsaoPass, SsaoSettings>,
 }
+
+version!(ScreenSpaceOcclusion, SsaoSettings);
 
 impl RenderFeature for ScreenSpaceOcclusion {
     fn name(&self) -> &'static str {
@@ -165,7 +192,8 @@ impl RenderFeature for ScreenSpaceOcclusion {
         let pass = RenderPassBuilder::new("ssao")
             .read_many([targets.depth, normals])
             .write(occlusion);
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(frame.plan, &self.settings);
+        frame.add_kept(pass, targets, node, move |ctx| {
             SsaoPass::new(ctx.device, width, height, &settings)
         });
         targets.occlusion = Some(occlusion);
@@ -175,6 +203,16 @@ impl RenderFeature for ScreenSpaceOcclusion {
 /// Short shadows on the screen where objects touch. They add no pass: the surface reads the
 /// pyramid of depth and switches the effect on in its shader.
 pub(super) struct ScreenSpaceContactShadows;
+
+impl Version for ScreenSpaceContactShadows {
+    type Settings = ();
+
+    fn new((): ()) -> Self {
+        Self
+    }
+
+    fn configure(&mut self, (): ()) {}
+}
 
 impl RenderFeature for ScreenSpaceContactShadows {
     fn name(&self) -> &'static str {
@@ -193,8 +231,12 @@ impl RenderFeature for ScreenSpaceContactShadows {
 
 /// The second half of the surface of solid objects: the sky behind them, and their light.
 pub(super) struct SurfaceLight {
-    pub deferred: bool,
+    /// The surfaces were drawn into the G-buffer, and are lit now.
+    settings: bool,
+    passes: (KeptPass<SkyboxPass>, KeptPass<OpaquePass, bool>),
 }
+
+version!(SurfaceLight, bool);
 
 impl RenderFeature for SurfaceLight {
     fn name(&self) -> &'static str {
@@ -203,17 +245,18 @@ impl RenderFeature for SurfaceLight {
 
     fn reads(&self) -> Reads {
         Reads {
-            normals: self.deferred,
+            normals: self.settings,
             ..Reads::NOTHING
         }
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        skybox(frame, targets);
-        if self.deferred && !gbuffer_made(frame, targets) {
+        let sky = self.passes.0.slot(frame.plan, &());
+        skybox(frame, targets, sky);
+        if self.settings && !gbuffer_made(frame, targets) {
             return;
         }
-        let deferred = self.deferred;
+        let deferred = self.settings;
         let t = &*targets;
         let (hdr, depth) = (t.hdr, t.depth);
         let gbuffer = [t.normals, t.roughness, t.base_color, t.emissive];
@@ -226,13 +269,14 @@ impl RenderFeature for SurfaceLight {
             .read_many(read.chain(gbuffer).flatten());
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan.depth_format;
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.1.slot(frame.plan, &deferred);
+        frame.add_kept(pass, targets, node, move |ctx| {
             OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, deferred)
         });
     }
 }
 
-fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets) {
+fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<SkyboxPass>) {
     let (hdr, depth) = (targets.hdr, targets.depth);
     let depth_format = frame.plan.depth_format;
     let pass = RenderPassBuilder::new("skybox")
@@ -240,7 +284,7 @@ fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets) {
         .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
         .read(depth)
         .write(hdr);
-    frame.add(pass, targets, move |ctx| {
+    frame.add_kept(pass, targets, node, move |ctx| {
         SkyboxPass::new(ctx.device, HDR_FORMAT, depth_format)
     });
 }
@@ -273,8 +317,11 @@ fn read_light_buffers(mut pass: RenderPassBuilder, t: &FrameTargets) -> RenderPa
 
 /// ScreenSpaceReflections from the picture itself. They only know the solid surfaces.
 pub(super) struct ScreenSpaceReflections {
-    pub settings: SsrSettings,
+    settings: SsrSettings,
+    passes: KeptPass<SsrPass, SsrSettings>,
 }
+
+version!(ScreenSpaceReflections, SsrSettings);
 
 impl RenderFeature for ScreenSpaceReflections {
     fn name(&self) -> &'static str {
@@ -304,14 +351,28 @@ impl RenderFeature for ScreenSpaceReflections {
         let pass = RenderPassBuilder::new("ssr")
             .read_many([t.hdr, t.depth, normals, roughness, hiz])
             .write(t.hdr);
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(frame.plan, &settings);
+        frame.add_kept(pass, targets, node, move |ctx| {
             SsrPass::new(ctx.device, width, height, &settings)
         });
     }
 }
 
 /// The surfaces that show what is behind them, sorted and blended. After the reflections.
-pub(super) struct SortedBlended;
+#[derive(Default)]
+pub(super) struct SortedBlended {
+    passes: KeptPass<TransparentPass>,
+}
+
+impl Version for SortedBlended {
+    type Settings = ();
+
+    fn new((): ()) -> Self {
+        Self::default()
+    }
+
+    fn configure(&mut self, (): ()) {}
+}
 
 impl RenderFeature for SortedBlended {
     fn name(&self) -> &'static str {
@@ -330,7 +391,8 @@ impl RenderFeature for SortedBlended {
             .write(hdr);
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan.depth_format;
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(frame.plan, &());
+        frame.add_kept(pass, targets, node, move |ctx| {
             TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format)
         });
     }

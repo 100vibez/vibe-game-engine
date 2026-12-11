@@ -7,7 +7,7 @@ use wgpu::TextureUsages;
 use super::node::node_callback;
 use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
-use crate::feature::Reads;
+use crate::feature::{Reads, RenderFeature};
 use crate::graph::{
     RenderGraph, RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
@@ -18,8 +18,56 @@ use crate::pipeline_config::RenderConfig;
 /// frame each time the frame is put together.
 pub(crate) type Slot<N> = Arc<Mutex<Option<N>>>;
 
+/// The pass of a feature, kept while the frame keeps its sizes and the feature its settings.
+///
+/// A pass owns its pipelines and its textures, and makes its bind groups in every frame, so it
+/// can go on in a frame that is put together again. When the sizes or the settings change, the
+/// next frame makes a new one.
+pub(crate) struct KeptPass<N, S = ()> {
+    node: Slot<N>,
+    made_for: Option<(FramePlan, S)>,
+}
+
+impl<N, S> Default for KeptPass<N, S> {
+    fn default() -> Self {
+        Self {
+            node: Arc::new(Mutex::new(None)),
+            made_for: None,
+        }
+    }
+}
+
+impl<N, S: PartialEq + Clone> KeptPass<N, S> {
+    /// The pass for a frame of `plan`, made with `settings`.
+    pub fn slot(&mut self, plan: FramePlan, settings: &S) -> Slot<N> {
+        let same = self
+            .made_for
+            .as_ref()
+            .is_some_and(|(made, with)| *made == plan && with == settings);
+        if !same {
+            self.node = Arc::new(Mutex::new(None));
+            self.made_for = Some((plan, settings.clone()));
+        }
+        Arc::clone(&self.node)
+    }
+}
+
+/// A version of a slot: a feature that is made from its settings, and told new ones while it
+/// stays chosen.
+pub(crate) trait Version: RenderFeature + Sized {
+    /// The settings of this version.
+    type Settings;
+
+    /// The feature, when its version is chosen.
+    fn new(settings: Self::Settings) -> Self;
+
+    /// New settings while the version stays chosen. The feature keeps what it made, as far as
+    /// the settings allow.
+    fn configure(&mut self, settings: Self::Settings);
+}
+
 /// The sizes and formats of a frame.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FramePlan {
     /// Width of the picture that is drawn, after the scale of the output.
     pub width: u32,
@@ -119,6 +167,7 @@ impl FrameBuilder {
         &mut self,
         pass: RenderPassBuilder,
         targets: &FrameTargets,
+        node: Slot<N>,
         init: F,
     ) where
         N: Node + 'static,
@@ -126,16 +175,7 @@ impl FrameBuilder {
     {
         let mut targets = targets.clone();
         targets.output = targets.display_hdr;
-        self.add_with(pass, Arc::new(Mutex::new(None)), init, targets);
-    }
-
-    /// Adds a pass. Its node is made the first time the pass runs.
-    pub(crate) fn add<N, F>(&mut self, pass: RenderPassBuilder, targets: &FrameTargets, init: F)
-    where
-        N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
-    {
-        self.add_kept(pass, targets, Arc::new(Mutex::new(None)), init);
+        self.add_with(pass, node, init, targets);
     }
 
     /// Adds a pass whose node is `node`, which the feature keeps.
@@ -267,4 +307,35 @@ fn display_hdr(graph: &mut RenderGraph, plan: &FramePlan, hdr: TextureHandle) ->
 fn hiz_mip_count(width: u32, height: u32) -> u32 {
     let max_dim = width.max(height).max(1);
     (max_dim as f32).log2().floor() as u32 + 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pass_is_kept_while_the_sizes_and_its_settings_stay() {
+        let plan = FramePlan {
+            width: 640,
+            height: 360,
+            display_width: 640,
+            display_height: 360,
+            surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            depth_format: wgpu::TextureFormat::Depth32Float,
+        };
+        let mut kept: KeptPass<u32, f32> = KeptPass::default();
+        let first = kept.slot(plan, &1.0);
+        assert!(Arc::ptr_eq(&first, &kept.slot(plan, &1.0)), "the same");
+
+        let other_settings = kept.slot(plan, &2.0);
+        assert!(!Arc::ptr_eq(&first, &other_settings), "other settings");
+        let larger = FramePlan {
+            width: 1280,
+            ..plan
+        };
+        assert!(
+            !Arc::ptr_eq(&other_settings, &kept.slot(larger, &2.0)),
+            "another size"
+        );
+    }
 }

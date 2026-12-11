@@ -182,8 +182,6 @@ impl GBufferPipeline {
 ///
 /// It draws into the depth, normals and roughness of the frame (`TargetViews`).
 pub struct GBufferPass {
-    /// Whether the GBuffer pass is enabled.
-    enabled: bool,
     /// Depth texture.
     depth_texture: Option<Texture>,
     /// View of the depth texture.
@@ -230,7 +228,6 @@ impl GBufferPass {
         deferred: bool,
     ) -> Self {
         let mut pass = Self {
-            enabled: true,
             depth_texture: None,
             depth_view: None,
             normals_texture: None,
@@ -353,17 +350,6 @@ impl GBufferPass {
                 self.deferred,
             ));
         }
-    }
-
-    /// Returns whether the GBuffer pass is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    /// Sets whether the GBuffer pass is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Returns the depth texture view.
@@ -493,25 +479,16 @@ impl Node for GBufferPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Render GBuffer (depth + normals + roughness)
         self.render_gbuffer(ctx, resources)?;
 
         Ok(())
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
     }
 }
 
 impl std::fmt::Debug for GBufferPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GBufferPass")
-            .field("enabled", &self.enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_depth_texture", &self.depth_texture.is_some())

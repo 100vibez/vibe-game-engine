@@ -9,7 +9,6 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
-use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
@@ -248,7 +247,6 @@ impl ShadowCascadesDebugPipeline {
 
 /// Pass that visualizes CSM atlas data.
 pub struct ShadowDebugPass {
-    enabled: bool,
     atlas_pipeline: ShadowAtlasDebugPipeline,
     cascades_pipeline: ShadowCascadesDebugPipeline,
     depth_sampler: Sampler,
@@ -278,19 +276,11 @@ impl ShadowDebugPass {
         });
 
         Self {
-            enabled: false,
             atlas_pipeline: ShadowAtlasDebugPipeline::new(device, output_format),
             cascades_pipeline: ShadowCascadesDebugPipeline::new(device, output_format),
             depth_sampler,
             params_buffer,
         }
-    }
-
-    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
-        self.enabled = matches!(
-            settings.config.debug.mode,
-            Some(DebugVisualization::ShadowCascades | DebugVisualization::ShadowAtlas)
-        );
     }
 }
 
@@ -389,13 +379,5 @@ impl Node for ShadowDebugPass {
         }
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.refresh_from_settings(settings);
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
     }
 }

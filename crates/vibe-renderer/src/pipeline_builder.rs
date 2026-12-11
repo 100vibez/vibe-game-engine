@@ -13,6 +13,26 @@ use crate::graph::{BufferHandle, CompiledGraph, TextureHandle};
 use crate::pass::PassResources;
 use crate::pipeline_config::{ConfigError, RenderConfig};
 
+/// A version whose feature holds `settings` and `passes`, the passes it keeps.
+macro_rules! version {
+    ($feature:ty, $settings:ty) => {
+        impl Version for $feature {
+            type Settings = $settings;
+
+            fn new(settings: $settings) -> Self {
+                Self {
+                    settings,
+                    passes: Default::default(),
+                }
+            }
+
+            fn configure(&mut self, settings: $settings) {
+                self.settings = settings;
+            }
+        }
+    };
+}
+
 mod compute;
 mod debug;
 mod features;
@@ -210,7 +230,7 @@ mod tests {
         let pipeline = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
             .expect("pipeline builds");
 
-        assert_eq!(pipeline.graph.pass_count(), 9);
+        assert_eq!(pipeline.graph.pass_count(), 5);
         assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
         assert!(pipeline.resources.motion_vectors.is_none());
     }
@@ -263,8 +283,7 @@ mod tests {
         let order: Vec<_> = pipeline.graph.execution_order().map(|p| p.name()).collect();
 
         let expected = "shadows local_shadows indirect_light gbuffer motion_vectors hiz_generate \
-            ssao skybox opaque ssr transparent taa scale exposure depth_debug bloom hiz_debug \
-            shadow_debug overdraw_debug debug_scale tonemap";
+            ssao skybox opaque ssr transparent taa scale exposure bloom tonemap";
         assert_eq!(order.join(" "), expected);
     }
 
@@ -277,7 +296,7 @@ mod tests {
         };
         let (mut frame, mut targets) = FrameBuilder::new(&config, &world, Reads::NOTHING);
         let settings = crate::QualityTier::Medium.ssao_settings();
-        let mut occlusion = scene::ScreenSpaceOcclusion { settings };
+        let mut occlusion = <scene::ScreenSpaceOcclusion as frame::Version>::new(settings);
 
         occlusion.build(&mut frame, &mut targets);
 
@@ -309,5 +328,28 @@ mod tests {
         assert!(!has_pyramid(&config), "ambient occlusion does not read it");
         config.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
         assert!(has_pyramid(&config), "reflections read it");
+    }
+
+    #[test]
+    fn only_the_chosen_debug_view_is_in_the_frame() {
+        let world = RenderWorldData {
+            target_size: (1280, 720),
+            ..Default::default()
+        };
+        let passes = |config: &RenderConfig| {
+            let features = &mut FrameFeatures::default();
+            let pipeline = build_forward_plus_pipeline(config, &world, features).expect("builds");
+            let names = pipeline.graph.execution_order().map(|pass| pass.name());
+            names.map(str::to_string).collect::<Vec<_>>()
+        };
+        let mut config = RenderConfig::default();
+        assert!(!passes(&config).iter().any(|name| name.ends_with("_debug")));
+
+        config.debug.mode = Some(crate::DebugVisualization::Overdraw);
+        let debug: Vec<_> = passes(&config)
+            .into_iter()
+            .filter(|name| name.ends_with("_debug"))
+            .collect();
+        assert_eq!(debug, ["overdraw_debug"]);
     }
 }

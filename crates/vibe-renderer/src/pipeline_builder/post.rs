@@ -2,22 +2,23 @@
 
 use std::sync::{Arc, Mutex};
 
-use super::frame::{FrameBuilder, Slot};
+use super::frame::{FrameBuilder, KeptPass, Slot, Version};
 use super::FrameTargets;
 use crate::bloom::BloomSettings;
 use crate::feature::{Reads, RenderFeature};
 use crate::fxaa::FxaaSettings;
 use crate::graph::RenderPassBuilder;
-use crate::pass::{
-    AAPass, BloomPass, ExposurePass, ScalePass, ScaleSource, TemporalPass, TonemapPass,
-};
-use crate::pipeline_config::{AntiAliasingMode, AutoExposure};
+use crate::pass::{AAPass, BloomPass, ExposurePass, ScalePass, TemporalPass, TonemapPass};
+use crate::pipeline_config::{AntiAliasingMode, AutoExposure, Tonemapping};
 
-/// SmoothingAndScale of edges, and the step from the render size to the size of the display.
+/// Smoothing of edges, and the step from the render size to the size of the display.
 pub(super) struct SmoothingAndScale {
     /// Temporal anti-aliasing: the picture is mixed with the pictures before it.
-    pub temporal: bool,
+    settings: bool,
+    passes: (KeptPass<TemporalPass>, KeptPass<ScalePass>),
 }
+
+version!(SmoothingAndScale, bool);
 
 impl RenderFeature for SmoothingAndScale {
     fn name(&self) -> &'static str {
@@ -26,22 +27,27 @@ impl RenderFeature for SmoothingAndScale {
 
     fn reads(&self) -> Reads {
         Reads {
-            motion: self.temporal,
+            motion: self.settings,
             ..Reads::NOTHING
         }
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        if self.temporal {
-            taa(frame, targets);
+        if self.settings {
+            let node = self.passes.0.slot(frame.plan, &());
+            taa(frame, targets, node);
+        } else {
+            // Its history would be old when temporal anti-aliasing is chosen again.
+            self.passes.0 = KeptPass::default();
         }
         if targets.scales() {
-            scale(frame, targets);
+            let node = self.passes.1.slot(frame.plan, &());
+            scale(frame, targets, node);
         }
     }
 }
 
-fn taa(frame: &mut FrameBuilder, targets: &FrameTargets) {
+fn taa(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<TemporalPass>) {
     let motion = targets.motion_vectors;
     let Some(motion) = frame.need("taa", "motion vectors", motion) else {
         return;
@@ -51,44 +57,46 @@ fn taa(frame: &mut FrameBuilder, targets: &FrameTargets) {
     let pass = RenderPassBuilder::new("taa")
         .read_many([hdr, targets.depth, motion])
         .write(hdr);
-    frame.add(pass, targets, move |ctx| {
+    frame.add_kept(pass, targets, node, move |ctx| {
         TemporalPass::new(ctx.device, width, height)
     });
 }
 
 /// From the render size to the size of the display, after temporal anti-aliasing.
-fn scale(frame: &mut FrameBuilder, targets: &FrameTargets) {
+fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<ScalePass>) {
     let pass = RenderPassBuilder::new("scale")
         .read(targets.hdr)
         .add_color_attachment(targets.display_hdr, None)
         .write(targets.display_hdr);
-    frame.add_into_display(pass, targets, |ctx| {
-        ScalePass::new(ctx.device, ScaleSource::Frame)
-    });
+    frame.add_into_display(pass, targets, node, |ctx| ScalePass::new(ctx.device));
 }
 
 /// The exposure follows the brightness of the picture. What it measured is kept when the
-/// frame is put together again.
+/// frame is put together again, for another size or other settings.
 pub(super) struct AdaptingExposure {
     settings: AutoExposure,
     node: Slot<ExposurePass>,
 }
 
 impl AdaptingExposure {
-    pub fn new(settings: AutoExposure) -> Self {
+    #[cfg(test)]
+    pub fn settings(&self) -> AutoExposure {
+        self.settings
+    }
+}
+
+impl Version for AdaptingExposure {
+    type Settings = AutoExposure;
+
+    fn new(settings: AutoExposure) -> Self {
         Self {
             settings,
             node: Arc::new(Mutex::new(None)),
         }
     }
 
-    #[cfg(test)]
-    pub fn settings(&self) -> AutoExposure {
-        self.settings
-    }
-
     /// New settings, for the exposure that was measured so far.
-    pub fn configure(&mut self, settings: AutoExposure) {
+    fn configure(&mut self, settings: AutoExposure) {
         self.settings = settings;
         if let Some(pass) = self.node.lock().expect("exposure lock poisoned").as_mut() {
             pass.set_settings(settings);
@@ -117,8 +125,11 @@ impl RenderFeature for AdaptingExposure {
 
 /// A glow around bright parts of the picture.
 pub(super) struct Glow {
-    pub settings: BloomSettings,
+    settings: BloomSettings,
+    passes: KeptPass<BloomPass, BloomSettings>,
 }
+
+version!(Glow, BloomSettings);
 
 impl RenderFeature for Glow {
     fn name(&self) -> &'static str {
@@ -127,13 +138,14 @@ impl RenderFeature for Glow {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let bloom = frame.graph.declare_pass_texture("bloom");
-        let settings = self.settings.clone();
+        let settings = self.settings;
         let (width, height) = (frame.plan.display_width, frame.plan.display_height);
         let pass = RenderPassBuilder::new("bloom")
             .read(targets.display_hdr)
             .write(bloom);
         let pass = read_exposure(pass, targets);
-        frame.add_display(pass, targets, Arc::new(Mutex::new(None)), move |ctx| {
+        let node = self.passes.slot(frame.plan, &settings);
+        frame.add_display(pass, targets, node, move |ctx| {
             BloomPass::new(ctx.device, width, height, &settings)
         });
         targets.bloom = Some(bloom);
@@ -148,9 +160,44 @@ fn read_exposure(pass: RenderPassBuilder, targets: &FrameTargets) -> RenderPassB
     }
 }
 
-/// From the range of light of the scene to the range of the screen. The curve is read in
-/// every frame.
-pub(super) struct ToneCurve;
+/// What tone mapping is told. A change needs no new pass.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct ToneSettings {
+    pub curve: Tonemapping,
+    /// How strongly bloom is added, when there is bloom.
+    pub bloom_intensity: f32,
+    /// The exposure in stops of the output.
+    pub exposure: f32,
+}
+
+impl ToneSettings {
+    fn apply(self, pass: &mut TonemapPass) {
+        pass.set_mode(self.curve);
+        pass.set_bloom_intensity(self.bloom_intensity);
+        pass.set_exposure(2.0_f32.powf(self.exposure));
+    }
+}
+
+/// From the range of light of the scene to the range of the screen.
+pub(super) struct ToneCurve {
+    settings: ToneSettings,
+    passes: KeptPass<TonemapPass>,
+}
+
+impl Version for ToneCurve {
+    type Settings = ToneSettings;
+
+    fn new(settings: ToneSettings) -> Self {
+        Self {
+            settings,
+            passes: KeptPass::default(),
+        }
+    }
+
+    fn configure(&mut self, settings: ToneSettings) {
+        self.settings = settings;
+    }
+}
 
 impl RenderFeature for ToneCurve {
     fn name(&self) -> &'static str {
@@ -166,25 +213,32 @@ impl RenderFeature for ToneCurve {
             .read_many(read.into_iter().flatten())
             .write(target);
         let pass = read_exposure(pass, targets);
-        frame.add_display(pass, targets, Arc::new(Mutex::new(None)), move |ctx| {
-            TonemapPass::with_size(
+        let settings = self.settings;
+        let node = self.passes.slot(plan, &());
+        if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
+            settings.apply(kept);
+        }
+        frame.add_display(pass, targets, node, move |ctx| {
+            let mut pass = TonemapPass::with_size(
                 ctx.device,
                 ctx.queue,
                 plan.surface_format,
                 plan.display_width,
                 plan.display_height,
-            )
+            );
+            settings.apply(&mut pass);
+            pass
         });
     }
 }
 
 /// Fast smoothing of edges (FXAA). It reads the tone mapped picture, so it comes last.
 pub(super) struct FastSmoothing {
-    pub settings: FxaaSettings,
-    /// How edges are smoothed at first. With temporal anti-aliasing in the frame as well, a
-    /// game starts with it and can switch between the two while it runs.
-    pub mode: AntiAliasingMode,
+    settings: FxaaSettings,
+    passes: KeptPass<AAPass, FxaaSettings>,
 }
+
+version!(FastSmoothing, FxaaSettings);
 
 impl RenderFeature for FastSmoothing {
     fn name(&self) -> &'static str {
@@ -204,15 +258,16 @@ impl RenderFeature for FastSmoothing {
             return;
         };
         let plan = frame.plan;
-        let (settings, mode) = (self.settings, self.mode);
+        let settings = self.settings;
         let pass = RenderPassBuilder::new("aa").read(ldr).write(targets.output);
-        frame.add(pass, targets, move |ctx| {
+        let node = self.passes.slot(plan, &settings);
+        frame.add_kept(pass, targets, node, move |ctx| {
             AAPass::new(
                 ctx.device,
                 plan.display_width,
                 plan.display_height,
                 plan.surface_format,
-                mode,
+                AntiAliasingMode::FXAA,
                 settings,
             )
         });

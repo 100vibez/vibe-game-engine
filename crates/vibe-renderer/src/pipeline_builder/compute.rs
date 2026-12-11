@@ -1,9 +1,9 @@
 //! The two passes that compute a texture from the depth: motion vectors and the pyramid of
 //! depth. They are made when some feature reads them.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use super::frame::{FrameBuilder, Slot};
+use super::frame::{FrameBuilder, KeptPass, Slot, Version};
 use super::FrameTargets;
 use crate::depth_prepass::HizPyramidPipeline;
 use crate::feature::RenderFeature;
@@ -11,7 +11,20 @@ use crate::graph::{ComputePassBuilder, ComputePassExecutionContext, TextureHandl
 use crate::pass::{MotionVectorsPass, Node, NodeContext, PassResources};
 
 /// What is computed from the depth of solid objects when a later feature reads it.
-pub(super) struct FromDepth;
+#[derive(Default)]
+pub(super) struct FromDepth {
+    passes: (KeptPass<MotionVectorsPass>, KeptPass<HizPyramidPipeline>),
+}
+
+impl Version for FromDepth {
+    type Settings = ();
+
+    fn new((): ()) -> Self {
+        Self::default()
+    }
+
+    fn configure(&mut self, (): ()) {}
+}
 
 impl RenderFeature for FromDepth {
     fn name(&self) -> &'static str {
@@ -19,20 +32,20 @@ impl RenderFeature for FromDepth {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        motion_vectors(frame, targets);
-        hiz(frame, targets);
+        let plan = frame.plan;
+        motion_vectors(frame, targets, self.passes.0.slot(plan, &()));
+        hiz(frame, targets, self.passes.1.slot(plan, &()));
     }
 }
 
 /// How far each pixel moved since the frame before. Temporal anti-aliasing reads it.
-fn motion_vectors(frame: &mut FrameBuilder, targets: &FrameTargets) {
+fn motion_vectors(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<MotionVectorsPass>) {
     let Some(motion) = targets.motion_vectors else {
         return;
     };
     let depth = targets.depth;
     let (width, height) = (frame.plan.width, frame.plan.height);
     let shared = Arc::clone(&frame.shared);
-    let node: Slot<MotionVectorsPass> = Arc::new(Mutex::new(None));
     let pass = ComputePassBuilder::new("motion_vectors")
         .read(depth)
         .write(motion)
@@ -77,13 +90,12 @@ fn run_motion_vectors(
 }
 
 /// The pyramid of depth, for the passes that march a ray over the picture.
-fn hiz(frame: &mut FrameBuilder, targets: &FrameTargets) {
+fn hiz(frame: &mut FrameBuilder, targets: &FrameTargets, pipeline: Slot<HizPyramidPipeline>) {
     let Some(hiz) = targets.hiz_pyramid else {
         return;
     };
     let depth = targets.depth;
     let size = (frame.plan.width, frame.plan.height);
-    let pipeline: Slot<HizPyramidPipeline> = Arc::new(Mutex::new(None));
     let pass = ComputePassBuilder::new("hiz_generate")
         .read(depth)
         .write(hiz)
