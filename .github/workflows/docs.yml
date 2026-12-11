@@ -21,12 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and publish the book
+  build:
+    name: Build the book
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +44,26 @@ jobs:
         with:
           path: target/book
 
+  # A job of its own: GitHub lists an artifact a moment after its upload, and a
+  # deployment that asks for it in the same second finds none and fails (#453).
+  deploy:
+    name: Publish the book
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.second.outputs.page_url || steps.first.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before the second attempt
+        if: ${{ steps.first.outcome == 'failure' }}
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages, second attempt
+        id: second
+        if: ${{ steps.first.outcome == 'failure' }}
         uses: actions/deploy-pages@v4
