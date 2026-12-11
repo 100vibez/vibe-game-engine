@@ -198,7 +198,7 @@ mod tests {
     use crate::feature::{Reads, RenderFeature};
     use crate::{
         Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, QualityTier,
-        Reflections, Smoothing, SunShadows,
+        Reflections, Smoothing, SunShadows, Transparent,
     };
 
     /// Every slot with the engine's version that does the most.
@@ -351,5 +351,75 @@ mod tests {
             .filter(|name| name.ends_with("_debug"))
             .collect();
         assert_eq!(debug, ["overdraw_debug"]);
+    }
+
+    /// The passes of a frame, and how many textures and buffers it declares.
+    fn contents(config: &RenderConfig) -> (Vec<String>, usize, usize) {
+        let world = RenderWorldData {
+            target_size: (1280, 720),
+            ..Default::default()
+        };
+        let features = &mut FrameFeatures::default();
+        let pipeline = build_forward_plus_pipeline(config, &world, features).expect("builds");
+        let graph = &pipeline.graph;
+        let names = graph.execution_order().map(|pass| pass.name().to_string());
+        let resources = graph.resource_allocations();
+        let counts = (resources.texture_slots.len(), resources.buffer_slots.len());
+        (names.collect(), counts.0, counts.1)
+    }
+
+    // REQ-RND-029, criterion 5: a version that is not chosen adds no pass, texture or buffer.
+    // The pipelines belong to the passes; `frame_counts.rs` counts them.
+    #[test]
+    fn a_version_that_is_not_chosen_adds_nothing_to_the_frame() {
+        type Change = fn(&mut RenderConfig);
+        let slots: [(&str, Change, &[&str]); 10] = [
+            ("sun", |c| c.sun_shadows = SunShadows::None, &["shadows"]),
+            (
+                "lamps",
+                |c| c.lamp_shadows = LampShadows::None,
+                &["local_shadows"],
+            ),
+            (
+                "indirect",
+                |c| c.indirect_light = IndirectLight::SkyOnly,
+                &["indirect_light"],
+            ),
+            ("occlusion", |c| c.occlusion = Occlusion::None, &["ssao"]),
+            ("contact", |c| c.contact_shadows = ContactShadows::None, &[]),
+            (
+                "reflections",
+                |c| c.reflections = Reflections::SkyOnly,
+                &["ssr"],
+            ),
+            (
+                "transparent",
+                |c| c.transparent = Transparent::None,
+                &["transparent"],
+            ),
+            (
+                "smoothing",
+                |c| c.smoothing = Smoothing::None,
+                &["motion_vectors", "taa"],
+            ),
+            ("exposure", |c| c.exposure = Exposure::Fixed, &["exposure"]),
+            ("bloom", |c| c.bloom = Bloom::None, &["bloom"]),
+        ];
+        let (all, textures, buffers) = contents(&everything());
+        for (slot, change, passes) in slots {
+            let mut config = everything();
+            change(&mut config);
+            let (without, fewer_textures, fewer_buffers) = contents(&config);
+            let gone: Vec<_> = all.iter().filter(|name| !without.contains(name)).collect();
+            assert_eq!(gone, passes, "{slot}: the passes it removes");
+            assert!(
+                without.iter().all(|name| all.contains(name)),
+                "{slot}: no other pass"
+            );
+            assert!(
+                fewer_textures <= textures && fewer_buffers <= buffers,
+                "{slot}"
+            );
+        }
     }
 }

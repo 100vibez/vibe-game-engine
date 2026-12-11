@@ -3,8 +3,9 @@
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    AutoExposure, Bloom, BloomSettings, ContactShadows, Exposure, FxaaSettings, Occlusion,
-    QualityTier, Reflections, RenderConfig, Smoothing, Surface,
+    AutoExposure, Bloom, BloomSettings, ContactShadows, Exposure, FxaaSettings, IndirectLight,
+    LampShadows, Occlusion, QualityTier, Reflections, RenderConfig, Smoothing, SunShadows, Surface,
+    Tonemapping, Transparent,
 };
 
 fn sample_scene() -> TestScene {
@@ -76,6 +77,65 @@ fn combination(bits: u32, fxaa: bool, taa: bool) -> RenderConfig {
         config.smoothing = Smoothing::Fast(FxaaSettings::default());
     }
     config
+}
+
+// REQ-RND-029, criterion 2: the frame that a game gets without saying anything draws the scene.
+#[test]
+fn the_default_frame_draws_the_scene() {
+    let shot = require_gpu!(sample_scene().shoot("default_frame", &RenderConfig::default(), 1));
+    let cube = shot.color(Vec3::new(-1.5, 1.0, 1.0));
+    assert!(cube.x > cube.y + 0.1, "the red cube: {cube}");
+}
+
+type Version = (&'static str, fn(&mut RenderConfig));
+
+/// Every version of every slot that is not "none", each set on its own in the default frame.
+const VERSIONS: [Version; 15] = [
+    ("sun_cascades", |c| {
+        c.sun_shadows = SunShadows::of(QualityTier::High);
+    }),
+    ("lamp_maps", |c| {
+        c.lamp_shadows = LampShadows::of(QualityTier::High);
+    }),
+    ("probes", |c| c.indirect_light = IndirectLight::Probes),
+    ("forward", |c| c.surface = Surface::Forward),
+    ("occlusion", |c| {
+        c.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
+    }),
+    ("contact", |c| {
+        c.sun_shadows = SunShadows::of(QualityTier::High);
+        c.contact_shadows = ContactShadows::ScreenSpace(Default::default());
+    }),
+    ("reflections", |c| {
+        c.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
+    }),
+    ("no_transparent", |c| c.transparent = Transparent::None),
+    ("temporal", |c| c.smoothing = Smoothing::Temporal),
+    ("fast", |c| {
+        c.smoothing = Smoothing::Fast(FxaaSettings::default());
+    }),
+    ("adapting", |c| {
+        c.exposure = Exposure::Adapting(AutoExposure::default());
+    }),
+    ("glow", |c| c.bloom = Bloom::Glow(BloomSettings::default())),
+    ("reinhard", |c| c.tonemapping = Tonemapping::Reinhard),
+    ("filmic", |c| c.tonemapping = Tonemapping::Filmic),
+    ("agx", |c| c.tonemapping = Tonemapping::AgX),
+];
+
+// REQ-RND-029, criterion 4: each version of a slot is drawn by the same picture test as the
+// others of its slot. The red cube stays red with every one; the tests of each feature check
+// what the version itself does.
+#[test]
+fn every_version_of_every_slot_draws_the_scene() {
+    let scene = sample_scene();
+    for (name, set) in VERSIONS {
+        let mut config = RenderConfig::default();
+        set(&mut config);
+        let shot = require_gpu!(scene.shoot(&format!("version_{name}"), &config, 2));
+        let cube = shot.color(Vec3::new(-1.5, 1.0, 1.0));
+        assert!(cube.x > cube.y + 0.1, "{name} lost the red cube: {cube}");
+    }
 }
 
 #[test]
