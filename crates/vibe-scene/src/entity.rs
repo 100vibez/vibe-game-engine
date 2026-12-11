@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 use vibe_core::Transform;
 
+use crate::OverrideData;
+
 /// The components of a scene entity by component name.
 ///
 /// The map is sorted by name, so a scene is written with its components in the same order
@@ -47,10 +49,14 @@ pub struct EntityData {
 }
 
 /// The scene that an instance names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InstanceData {
     /// The path of the scene file, relative to the working directory.
     pub scene: String,
+
+    /// The changes of this instance to the entities of its source (REQ-SCENE-020).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overrides: Vec<OverrideData>,
 }
 
 fn default_enabled() -> bool {
@@ -98,7 +104,18 @@ impl EntityData {
     pub fn with_instance(mut self, scene: impl Into<String>) -> Self {
         self.instance = Some(InstanceData {
             scene: scene.into(),
+            overrides: Vec::new(),
         });
+        self
+    }
+
+    /// Adds a change to an entity of the source. For an entity that is an instance only;
+    /// see [`EntityData::with_instance`].
+    #[must_use]
+    pub fn with_override(mut self, change: OverrideData) -> Self {
+        if let Some(instance) = &mut self.instance {
+            instance.overrides.push(change);
+        }
         self
     }
 
@@ -166,7 +183,7 @@ impl Default for EntityData {
 ///
 /// This allows storing arbitrary component data that can be deserialized
 /// into the appropriate Rust types when spawning the scene.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ComponentData(pub serde_json::Value);
 

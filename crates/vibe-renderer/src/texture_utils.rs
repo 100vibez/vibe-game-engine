@@ -71,6 +71,7 @@ pub fn create_solid_color_texture(
         format: wgpu::TextureFormat::Rgba8UnormSrgb,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     queue.upload_texture(
@@ -135,6 +136,7 @@ pub fn create_default_normal_texture(device: &Device, queue: &Queue) -> (Texture
         format: wgpu::TextureFormat::Rgba8Unorm, // Linear, not sRGB
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     // (0.5, 0.5, 1.0) normalized = (128, 128, 255) in bytes
@@ -200,6 +202,7 @@ pub fn create_default_metallic_roughness_texture(
         format: wgpu::TextureFormat::Rgba8Unorm, // Linear, not sRGB
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     // R: roughness (0.5 = 128), G: metalness (0.0 = 0), B and A: unused

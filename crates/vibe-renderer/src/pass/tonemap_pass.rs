@@ -88,7 +88,11 @@ impl TonemapPass {
     pub fn new(device: &Device, queue: &Queue, output_format: TextureFormat) -> Self {
         let pipeline = ToneMappingPipeline::new(device, output_format);
         let mut uniform = ToneMappingUniform::default_aces();
-        uniform.encode_srgb = if output_format.is_srgb() { 0.0 } else { 1.0 };
+        uniform.encode_srgb = if output_format.has_srgb_suffix() {
+            0.0
+        } else {
+            1.0
+        };
         let uniform_buffer = ToneMappingPipeline::create_uniform_buffer(device, &uniform);
 
         // Create fallback black texture for when bloom is not available
@@ -152,6 +156,7 @@ impl TonemapPass {
             // Need COPY_DST to write initial data
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         // Initialize to black (all zeros) - Rgba16Float is 8 bytes per pixel (4 * 2 bytes)

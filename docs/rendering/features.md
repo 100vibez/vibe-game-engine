@@ -1,6 +1,6 @@
 # Features and slots
 
-How steps 4 and 5 of [ADR-0010](../decisions/ADR-0010-borders-in-the-renderer.md) are built: the trait of a feature, the slots with their settings, the shader of surfaces cut along the slots, and the order of the work. The ADR decided the shape and left the names "to the first pull request that adds it". This page settles them before the code, so that the pull requests only carry them out.
+How steps 4 to 6 of [ADR-0010](../decisions/ADR-0010-borders-in-the-renderer.md) are built: the trait of a feature, the slots with their settings, the shader of surfaces cut along the slots, a game's own features, and the order of the work. The ADR decided the shape and left the names "to the first pull request that adds it". This page settles them before the code, so that the pull requests only carry them out.
 
 It serves REQ-RND-029 (each job has a slot, chosen by a setting with a default) and prepares REQ-RND-030 (a game adds its own feature), which is step 6.
 
@@ -270,6 +270,148 @@ Both are done (#423, and the pull request that closes #421). What the cut found:
 - **A feature of a game that adds code to the shader of surfaces.** Step 6 adds features with their own passes; one with its own shader code needs a border of its own, decided then.
 
 Sources: [Bevy `mesh_view_bindings.rs` on main](https://github.com/bevyengine/bevy/blob/main/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [the same in 0.16](https://github.com/bevyengine/bevy/blob/v0.16.0/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [Bevy #23982](https://github.com/bevyengine/bevy/pull/23982), [Bevy #25088 (WESL)](https://github.com/bevyengine/bevy/pull/25088), [Unity: declaring keywords](https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/shaders/writing-custom/shader-writing/sl-multiple-program-variants/declare), [URP stripping](https://docs.unity.com/en-us/engine/current/manual/materials-and-shaders/built-in/shaders-in-universalrp/shader-stripping/features-and-keywords), [Unreal `FShaderPermutationBool`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/FShaderPermutationBool), [Unreal `ClearUnusedGraphResources`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/ClearUnusedGraphResources), [Godot #90400 (ubershader)](https://github.com/godotengine/godot/pull/90400), [Godot `render_forward_clustered.cpp`](https://github.com/godotengine/godot/blob/master/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp), [WebGPU: statically used](https://www.w3.org/TR/webgpu/#gpuprogrammablestage), [WGSL: statically accessed](https://www.w3.org/TR/WGSL/#statically-accessed), [WGSL: reassociation and fusion](https://www.w3.org/TR/WGSL/#reassociation-and-fusion), [naga 30 `pipeline_constants.rs`](https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/back/pipeline_constants.rs), [gpuweb #5140](https://github.com/gpuweb/gpuweb/issues/5140), [Apple `fastMathEnabled`](https://developer.apple.com/documentation/metal/mtlcompileoptions/fastmathenabled), [Apple `MTLMathMode.relaxed`](https://developer.apple.com/documentation/metal/mtlmathmode/relaxed), [wgpu #10867](https://github.com/gfx-rs/wgpu/issues/10867).
+
+## Step 6: a game's own features
+
+REQ-RND-030: "A game SHALL be able to add its own feature to the frame, and to fill a slot with its own version, through the interface that the engine's features use, without a change to any crate of the engine." ADR-0010 names the points ("after solid objects, before tone mapping, after tone mapping") and gives each slot "one variant for a feature from outside". This section settles how a game hands over its feature, where each point is, how a feature changes the picture, and what becomes public. Issue #431.
+
+### What is there on `develop` of 2026-12-11
+
+- `RenderFeature` (`name`, `reads`, `build`), `Reads`, `FrameBuilder`, `FramePlan` and `FrameTargets` are public. So are `Node`, `NodeContext` and `PassResources`, which a pass gets when it runs, and the graph's `RenderPassBuilder` and handles.
+- **Private to the crate** (`pub(crate)`), and used by every feature of the engine:
+  - `KeptPass`, `Slot` and `Version`, with which a feature keeps its passes;
+  - `FrameBuilder::add_kept`, `add_display` and `add_into_display`, which add a pass;
+  - `FrameBuilder::graph`, through which features declare the textures their passes make.
+- **The features** are made only by `FrameFeatures::update`, from enums that list the engine's versions. There is no place for a feature of a game.
+- **A pass finds the views of the textures by fixed fields:**
+  - textures of the graph are in `PassResources::targets` (`hdr`, `depth`, `normals`, and so on), filled for the handles of `FrameTargets`;
+  - textures that a pass makes and keeps are in `PassResources::outputs` (`occlusion`, `bloom`, and so on), filled by that pass.
+  - A texture with no field cannot be found, so a game's own texture cannot.
+
+### Other engines
+
+From their documentation and source code (December 2026):
+
+| Question | Bevy (0.18, and main) | Unity URP (Unity 6) | Godot 4 | Unreal 5 |
+|---|---|---|---|---|
+| How a game adds a pass, and where | A node between two nodes of the graph (0.18). On main, a system ordered `.before()` or `.after()` one of the engine | A renderer feature on the renderer's list; each pass has one of 18 events (`AfterRenderingOpaques`, `BeforeRenderingPostProcessing`, ...) | A `CompositorEffect` with one of five points, the last before all post-processing. None after tone mapping | A scene view extension with hooks (`PrePostProcessPass`, `SubscribeToPostProcessingPass` with `Tonemap`, `FXAA`, ...) |
+| Several at one point | No fixed order without an explicit one | Order in which they were added (a stable sort by event) | Order of the list | `GetPriority()`, higher first |
+| A game's version of a built-in technique | No way. The texture of ambient occlusion is bound only with the engine's own component, whose fields are private | No public way. `ssaoTexture` has an `internal` setter; the lit shaders read a global with a fixed name | No way. The built-in pass makes the texture after the last point where a game could write it | Indirect light only: the method "plugin" hands the G-buffer, depth and the picture to the game. The interface is in a private header |
+| How it finds the textures | Typed: `ViewPrepassTextures` (depth, normals, motion), `ViewTarget` | Typed handles: `UniversalResourceData` (`activeColorTexture`, `cameraDepthTexture`, `cameraNormalsTexture`) | Typed getters for colour and depth, others by name | Typed: `FSceneTextures`, `FPostProcessMaterialInputs` |
+| A pass that changes the picture | `post_process_write` swaps two textures; the pass reads one and writes the other | Writes a new texture and sets `cameraColor` to it; reading and writing one texture in one pass is not allowed | Writes in place, one pixel at a time, in a compute shader | Returns a new texture |
+| Where the game keeps it | A component on the camera | On the renderer's asset; `SetActive(false)` skips it | A `Compositor` on the camera or the environment | The game holds the extension; it ends when the game lets it go |
+
+What this section takes from them:
+
+- **Named points, in the order of a list:** as Unity and Godot.
+- **Typed handles:** as all four.
+- **A pass that changes the picture writes a new texture and puts its handle in the place of the old one:** as Unity and Bevy. This keeps reading and writing apart without a copy.
+- **The game holds its feature, and the configuration names it:** as Unreal.
+
+Where it goes further: a version of a slot from a game is official for every slot whose border is a texture. Only Unreal has one, for one slot.
+
+### A game's feature in the configuration
+
+```rust,ignore
+let outline = GameFeature::new(Outline::new(color));   // the game keeps a copy of the handle
+let mut config = RenderConfig::default();
+config.added.push(Added { point: Point::BeforeToneMapping, feature: outline.clone() });
+config.occlusion = Occlusion::Custom(GameFeature::new(ConstantOcclusion(0.5)));
+```
+
+- **`GameFeature`** holds the game's `RenderFeature` behind an `Arc<Mutex<..>>`.
+  - It is `Clone`, and two are equal when they hold the same feature. A configuration with the same features is therefore the same configuration, as it must be, since every change of the configuration puts the frame together again.
+  - The feature keeps its passes inside itself, with `KeptPass`, like the engine's. They are kept while the game keeps the handle, across sizes and changes of other settings.
+- **`RenderConfig::added`** is a list of `Added { point, feature }`. Features at one point add their passes in the order of the list.
+- **Removing a feature from the configuration** removes its passes from the next frame, and the textures that the frame made for it (criterion 5). Resources it keeps itself last as long as the game holds the handle.
+
+### The points
+
+| Point | Comes after | Comes before | The picture there |
+|---|---|---|---|
+| `AfterSolid` | The light of solid objects and the sky (`SurfaceLight`) | Reflections, transparent objects | `targets.hdr`, at the render size |
+| `BeforeToneMapping` | Transparent objects | Smoothing, exposure, bloom and tone mapping | `targets.hdr`, at the render size |
+| `AfterToneMapping` | Tone mapping | Fast smoothing (FXAA) | `targets.ldr_output`, for the display |
+
+- **"Before tone mapping" is before all of post-processing,** as in Unity, Godot and Unreal. An effect there is smoothed by temporal anti-aliasing and measured by the exposure, like the rest of the scene.
+- **A feature that changes the picture** makes a texture (`FrameBuilder::create_texture`), draws into it from the picture, and puts it in the place of the picture (`FrameTargets::replace_picture`). The features after it read the new one. `replace_picture` keeps `display_hdr` in step where it is the same handle as `hdr`.
+- **A feature after tone mapping** asks for the tone mapped picture (`Reads::tone_mapped`), as FXAA does. When no fast smoothing writes the output after it, the frame ends with a copy of the picture into the output. That pass is there only then.
+
+### A game's version of a slot
+
+```rust,ignore
+pub enum Occlusion {
+    ScreenSpace(SsaoSettings),
+    /// A version of the game. It puts its texture in `targets.occlusion`.
+    Custom(GameFeature),
+    #[default]
+    None,
+}
+```
+
+- **The border of a slot is what it delivers** (ADR-0010). A game's version delivers the same: for ambient occlusion, a texture in `targets.occlusion` at the render size, with the open part in red.
+- **The shader of surfaces** then contains `occlusion_screen_space.wgsl`, which reads that texture. The key of step 5 says "a texture is delivered", whoever made it.
+- **Now: ambient occlusion,** for criterion 3.
+- **Later, the same way:** the slots whose border is a texture or a buffer (reflections, bloom, exposure). Each comes with its own test, when a game needs it.
+- **The slots whose border is a function in the shader of surfaces** (shadows of the sun and of lamps, contact shadows, indirect light) need a game to bring WGSL for that function and its bindings. That is not decided here.
+
+### Textures by their handles
+
+- **`FrameBuilder::create_texture(name, desc)`** makes a texture that lives for one frame and that the graph makes and frees.
+- **`FrameBuilder::declare_texture(name)` and `declare_buffer(name)`** declare one that a pass makes and keeps, as the shadow maps of the sun. They take the place of the graph's `declare_pass_texture` and `declare_pass_buffer`, which the engine's features reach today through the private field `graph`.
+- **`PassResources::texture(handle)`** gives the view of a texture of the frame from its handle:
+  - for a texture of the graph, the graph's own;
+  - for one that a pass makes and keeps, what that pass gave with `PassResources::give(handle, view)`.
+  - Only the textures that the pass declares, as read or written, are found. Another is not ordered before the pass, and the graph may give its memory to another texture in between. Unity's render graph refuses such a read in the same way.
+  - The name is not `view`, which `PassResources` already uses for the buffers of the camera.
+- **`PassResources::texture_object(handle)`** gives the texture itself, for a texture of the graph. The pyramid of depth needs it, to copy between its levels.
+- **A game's pass reads depth and normals** by `texture(targets.depth)` and `texture(targets.normals)`: the same handles as the engine's features (criterion 4).
+- **The engine's ambient occlusion gives its texture with `give`,** so that the surface finds the occlusion of either version by `texture(targets.occlusion)`. The other fields of `PassOutputs` can move the same way later. They are not changed here.
+
+### A kept pass and the handles of one frame
+
+A pass is kept across frames that are put together again (`KeptPass`), but the handles are numbered again each time. Switching on temporal anti-aliasing, for one, adds the texture of motion before all others. So a pass cannot keep the handles from when it was made: it gets them each time it runs.
+
+- **`FrameBuilder::add_pass(pass, targets, node, init, run)`**: `init` makes the node the first time, and `run` draws with it. `run` is made again each time the frame is put together, and holds the handles of that frame. This is Unity's render function with its pass data.
+- **`add_kept`** is `add_pass` whose `run` is the node's own `Node::run`, for a node that reads only the fixed fields of `PassResources`. `add_display` and `add_into_display` stay as they are.
+- **`FrameBuilder::add_compute`** does the same for a compute pass. The motion vectors and the pyramid of depth, which add their passes through the graph itself today, use it.
+
+### What becomes public
+
+For criterion 6: "No item that [the engine's features] use is private to the crate."
+
+- `KeptPass` and `Slot` (as `KeptNode`, the node that a pass keeps), and `Version`;
+- `FrameBuilder::add_kept`, `add_display` and `add_into_display`; `add_pass`, `add_compute`, `create_texture`, `declare_texture` and `declare_buffer`, new;
+- `PassResources::texture`, `texture_object` and `give`, new;
+- `FrameTargets::replace_picture`, `GameFeature`, `Added` and `Point`, with the game's features.
+
+The engine's features stay in `pipeline_builder/`, and stay private themselves: only what they use has to be public. No feature reaches the graph, the plan or the shared resources of `FrameBuilder` through its fields. The test of criterion 6 is the file of picture tests. It is in `vibe-engine`, so it can use nothing else.
+
+### What is checked
+
+| REQ-RND-030 | Checked by |
+|---|---|
+| 1, 2 | A picture test for each point. An effect that tints the picture by a known colour shows that colour, and without it the picture is the same as before |
+| 3 | A version of ambient occlusion that writes a constant. With 1 the picture is that of "none" (within the limit of REQ-RND-031 for shaders, since the shader then reads a texture); with 0 the surfaces that only the sky lights turn darker, and those in the sun do not |
+| 4 | The effects of 1 and 2 read depth and normals with `texture(targets.depth)` and `texture(targets.normals)`, and bring their own WGSL |
+| 5 | The counts of a frame, after the feature is taken out of the configuration, equal those of a frame that never had it |
+| 6 | The tests are in `crates/vibe-engine/tests/render_features/game_features.rs`, which uses the public API only |
+
+REQ-RND-031 applies to every pull request: the engine's own frames do not change (`scripts/same_pictures.sh` in every byte), nor does their speed.
+
+### Order of the pull requests
+
+1. **This section** (docs).
+2. **The public interface.** What becomes public, `add_pass`, `add_compute`, the textures by their handles, and the engine's ambient occlusion through `give`. No picture changes.
+3. **The game's features.** `GameFeature`, `Added`, `Point`, `Occlusion::Custom`, `replace_picture`, the copy at the end, and the tests of REQ-RND-030. Then REQ-RND-030 is Verified, and ADR-0010 is done.
+
+### What is not decided here
+
+- **A game's code in the shader of surfaces,** for the slots whose border is a function there (above).
+- **A game's version of the surface,** such as a visibility buffer. ADR-0010 says it replaces several slots at once and that the order of slots would then have to become data.
+- **Several views in one frame.** REQ-RND-030 leaves them out.
+
+Sources: [Bevy 0.18](https://bevy.org/news/bevy-0-18/), [Bevy 0.19 migration](https://bevy.org/learn/migration-guides/0-18-to-0-19/), [Bevy `ssao/mod.rs`](https://github.com/bevyengine/bevy/blob/a9abe93e56020054d6af1ac1d080b4fc38f24b91/crates/bevy_pbr/src/ssao/mod.rs), [Bevy `ViewTarget::post_process_write`](https://github.com/bevyengine/bevy/blob/a9abe93e56020054d6af1ac1d080b4fc38f24b91/crates/bevy_render/src/view/mod.rs), [Unity injection points](https://docs.unity.com/en-us/engine/6000.0/manual/render-pipelines/universal-render-pipeline/customizing-urp/inject-a-render-pass/custom-pass-injection-points), [Unity `UniversalResourceData`](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/api/UnityEngine.Rendering.Universal.UniversalResourceData.html), [Unity: reading and writing a texture](https://docs.unity3d.com/Manual/urp/render-graph-read-write-texture.html), [Godot `CompositorEffect`](https://docs.godotengine.org/en/latest/classes/class_compositoreffect.html), [Godot `RenderSceneBuffersRD`](https://docs.godotengine.org/en/latest/classes/class_renderscenebuffersrd.html), [Godot compositor](https://docs.godotengine.org/en/latest/tutorials/rendering/compositor.html), Unreal's `SceneViewExtension.h`, `PostProcessMaterialInputs.h` and `IndirectLightRendering.cpp` in its source at `1247d3d` (Epic's repository, which needs an account linked to Epic).
 
 ## Open questions
 

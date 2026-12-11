@@ -120,7 +120,7 @@ Each step is one or more pull requests of a size that can be reviewed. No step c
 | 3 | `FrameTargets`, and passes that declare what they read and write | The maps with names and the invented buffers are gone | Done (#274). What passes hand to each other is `PassOutputs`, and each part has a handle in `FrameTargets` that the graph orders by |
 | 4 | The trait, the slots and the new configuration. The engine's passes become features | REQ-RND-029, except its criterion for shaders | Done (#384): designed in [Features and slots](../rendering/features.md), built in #390, #405 and #412. REQ-RND-029 is met except its criterion for shaders, which is step 5 |
 | 5 | The shader of surfaces is cut along the slots | REQ-RND-029 in full | Done (#421): designed in [Features and slots](../rendering/features.md#step-5-the-shader-of-surfaces) (#423), built in the pull request that closes #421. REQ-RND-029 is Verified |
-| 6 | A feature from outside, and the named points | REQ-RND-030: a test adds an effect without changing the engine | Not started |
+| 6 | A feature from outside, and the named points | REQ-RND-030: a test adds an effect without changing the engine | Designed in [Features and slots](../rendering/features.md#step-6-a-games-own-features) (#431) |
 
 Steps 1 and 2 need nothing from this decision but its direction, and remove code only. Steps 3 to 6 build on each other.
 

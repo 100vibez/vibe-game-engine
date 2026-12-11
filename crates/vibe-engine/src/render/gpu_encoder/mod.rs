@@ -213,6 +213,7 @@ impl GpuTextureEncoder {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         for (mip_level, level) in (0..).zip(levels) {
             self.queue.upload_texture(

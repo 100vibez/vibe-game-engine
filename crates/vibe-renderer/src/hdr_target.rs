@@ -199,6 +199,7 @@ impl HdrRenderTarget {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -211,6 +212,7 @@ impl HdrRenderTarget {
             base_array_layer: 0,
             array_layer_count: None,
             usage: None,
+            swizzle: wgpu::TextureComponentSwizzle::default(),
         });
 
         (texture, view)
@@ -231,6 +233,7 @@ impl HdrRenderTarget {
             format: HDR_DEPTH_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -243,6 +246,7 @@ impl HdrRenderTarget {
             base_array_layer: 0,
             array_layer_count: None,
             usage: None,
+            swizzle: wgpu::TextureComponentSwizzle::default(),
         });
 
         (texture, view)

@@ -265,6 +265,7 @@ impl GBufferPass {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor {
@@ -289,6 +290,7 @@ impl GBufferPass {
             format: NORMALS_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let normals_view = normals_texture.create_view(&wgpu::TextureViewDescriptor {
@@ -312,6 +314,7 @@ impl GBufferPass {
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                         | wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 });
                 texture.create_view(&wgpu::TextureViewDescriptor::default())
             })
@@ -333,6 +336,7 @@ impl GBufferPass {
             format: ROUGHNESS_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let roughness_view = roughness_texture.create_view(&wgpu::TextureViewDescriptor {
@@ -499,18 +503,4 @@ impl std::fmt::Debug for GBufferPass {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_gbuffer_formats() {
-        assert_eq!(NORMALS_FORMAT, TextureFormat::Rgba16Float);
-        assert_eq!(ROUGHNESS_FORMAT, TextureFormat::Rgba8Unorm);
-        assert_eq!(GBUFFER_DEPTH_FORMAT, TextureFormat::Depth32Float);
-    }
-
-    #[test]
-    fn test_gbuffer_pass_name() {
-        assert_eq!("gbuffer_pass", "gbuffer_pass");
-    }
-}
+mod tests;

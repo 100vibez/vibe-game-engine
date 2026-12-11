@@ -71,6 +71,7 @@ fn create_maps(device: &Device, resolution: u32, layers: u32) -> Texture {
         format: SHADOW_DEPTH_FORMAT,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }
 

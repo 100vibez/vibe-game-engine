@@ -56,7 +56,11 @@ impl Gpu {
             .ok_or(WindowError::UnsupportedSurface)?;
         // egui blends in gamma space and expects a surface format that is not sRGB.
         let formats = surface.get_capabilities(&adapter).formats;
-        if let Some(format) = formats.iter().copied().find(|format| !format.is_srgb()) {
+        if let Some(format) = formats
+            .iter()
+            .copied()
+            .find(|format| !format.has_srgb_suffix())
+        {
             config.format = format;
         }
         surface.configure(&device, &config);
