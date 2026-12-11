@@ -5,7 +5,7 @@
 | ID | REQ-RND-029 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | `docs/rendering/design.md`, "Parts that can be replaced"; ADR-0008; ADR-0010; issue #217 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -40,7 +40,7 @@ Studies give more than one good answer for the same job: two encoders for textur
 | 9 | A unit test on the text of the shader |
 | 8 and 10, for shadows, contact shadows, ambient occlusion, reflections, bloom and FXAA | `every_setting_of_*_changes_the_picture` and `a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start` in `crates/vibe-engine/tests/render_features/settings.rs` |
 
-Every criterion except 9 has tests since #384 (step 4 of ADR-0010); 9 waits for step 5:
+Criteria 1 to 8 and 10 have tests since #384 (step 4 of ADR-0010), and 9 since #421 (step 5):
 
 | Criterion | Test |
 |---|---|
@@ -49,6 +49,7 @@ Every criterion except 9 has tests since #384 (step 4 of ADR-0010); 9 waits for 
 | 5 | `a_version_that_is_not_chosen_adds_nothing_to_the_frame` in `crates/vibe-renderer/src/pipeline_builder.rs` (passes, textures and buffers), and `versions_that_are_no_longer_chosen_leave_nothing_in_the_frame` in `crates/vibe-engine/tests/frame_counts.rs` (what the frame draws and makes, on a GPU) |
 | 6 | `settings.rs` above, `a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped` in `pipeline_builder/features.rs`, and `a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to` in `frame_counts.rs` |
 | 7 | `a_pass_without_its_input_stops_the_frame_with_its_name` in `pipeline_builder.rs` |
+| 9 | `the_shader_of_a_surface_contains_the_chosen_versions_only` in `crates/vibe-renderer/src/pbr/surface_shader.rs`, for all 32 choices of the five slots that reach into the shader of surfaces; `every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings` beside it validates each with naga and compares its bindings with its layouts |
 | 8, 10 | `settings.rs`, for the features named above |
 | 1, 3 | Review: `RenderConfig` in `pipeline_config.rs` and `slots.rs`; `FrameFeatures::update` is the one place that turns the configuration into features |
 

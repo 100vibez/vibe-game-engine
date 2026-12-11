@@ -14,10 +14,10 @@
 //! - Group 0: Camera uniform (view, projection, `view_proj`, `camera_position`)
 //! - Group 1: Lighting uniform (ambient, directional/point/spot lights)
 //! - Group 2: Model uniform (transform, `normal_matrix`, PBR material properties)
-//! - Group 3: Shadow data (shadow map, sampler, uniforms, contact shadows)
+//! - Group 3: The shadows of the sun and contact shadows, when they are chosen
 //! - Group 4: Material textures (base color, metallic-roughness, normal map)
 //! - Group 5: IBL textures (BRDF LUT, irradiance map, prefilter map)
-//! - Group 6: Fog uniform
+//! - Group 6: Fog, and ambient occlusion, the shadows of lamps and the probes when chosen
 //! - Group 7: GPU Scene storage buffers (indirect rendering only)
 //!
 //! # Example
@@ -40,6 +40,7 @@
 
 mod bindings;
 mod forward;
+mod surface_shader;
 mod uniforms;
 
 // Re-export public types from submodules
@@ -51,5 +52,6 @@ pub use bindings::{
     create_shadow_bind_group, create_shadow_bind_group_layout, FrameEffects, MaterialTextureViews,
     ShadowInputs,
 };
-pub use forward::{PbrPipeline, PBR_FORWARD_SHADER};
+pub use forward::PbrPipeline;
+pub use surface_shader::{SurfaceEntry, SurfaceShader};
 pub use uniforms::{CameraUniformPbr, ModelUniformPbr};

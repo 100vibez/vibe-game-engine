@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::validate::validate;
-use crate::{EntityData, SceneDocument, SceneError, SceneSources, SCENE_FORMAT_VERSION};
+use crate::{
+    EntityData, OverrideData, SceneDocument, SceneError, SceneSources, SpawnProblem, SpawnWarning,
+    SCENE_FORMAT_VERSION,
+};
 
 /// The id of an entity that comes from an instance.
 ///
@@ -45,20 +48,40 @@ impl SceneDocument {
     /// [`SceneError::SceneInItself`] when a scene is inside itself, directly or through
     /// other scenes.
     pub fn without_instances(&self, sources: &SceneSources) -> Result<Self, SceneError> {
+        let (scene, warnings) = self.without_instances_reporting(sources)?;
+        for warning in &warnings {
+            log::warn!("Scene '{}': {warning}", self.name);
+        }
+        Ok(scene)
+    }
+
+    /// The document with the entities of every instance put in, as
+    /// [`SceneDocument::without_instances`] gives it, and the changes of instances that
+    /// could not be applied (REQ-SCENE-020). Nothing is written to the log.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`SceneDocument::without_instances`].
+    pub fn without_instances_reporting(
+        &self,
+        sources: &SceneSources,
+    ) -> Result<(Self, Vec<SpawnWarning>), SceneError> {
         let mut work = Work {
             sources,
             read: HashMap::new(),
             chain: Vec::new(),
             entities: Vec::with_capacity(self.entities.len()),
+            warnings: Vec::new(),
         };
         for entity in &self.entities {
-            work.put(entity.clone())?;
+            work.put(entity.clone(), Vec::new())?;
         }
-        Ok(Self {
+        let scene = Self {
             format_version: SCENE_FORMAT_VERSION,
             entities: work.entities,
             ..self.clone()
-        })
+        };
+        Ok((scene, work.warnings))
     }
 }
 
@@ -71,32 +94,50 @@ struct Work<'a> {
     chain: Vec<String>,
     /// The entities so far.
     entities: Vec<EntityData>,
+    /// The changes of instances that could not be applied.
+    warnings: Vec<SpawnWarning>,
+}
+
+/// An instance whose source is put in: its final id, its name, and its changes. Those of
+/// the scenes around it come last, so that they win.
+struct Instance {
+    id: Uuid,
+    name: String,
+    changes: Vec<OverrideData>,
 }
 
 impl Work<'_> {
     /// Adds an entity whose id and parent are final, and then the entities of its source.
-    fn put(&mut self, mut entity: EntityData) -> Result<(), SceneError> {
-        let Some(instance) = entity.instance.take() else {
+    /// `outer` are the changes that the scenes around it make to the entities of its
+    /// source.
+    fn put(&mut self, mut entity: EntityData, outer: Vec<OverrideData>) -> Result<(), SceneError> {
+        let Some(data) = entity.instance.take() else {
             self.entities.push(entity);
             return Ok(());
         };
-        let (id, name) = (entity.id, entity.name.clone());
+        let mut changes = data.overrides;
+        changes.extend(outer);
+        let instance = Instance {
+            id: entity.id,
+            name: entity.name.clone(),
+            changes,
+        };
         self.entities.push(entity);
-        let scene = normal_path(&instance.scene);
-        let put = self.put_source(id, &scene);
+        let scene = normal_path(&data.scene);
+        let put = self.put_source(&instance, &scene);
         put.map_err(|error| match error {
             SceneError::SceneInItself { .. } => error,
             error => SceneError::Instance {
-                entity: id,
-                name,
+                entity: instance.id,
+                name: instance.name,
                 scene,
                 error: Box::new(error),
             },
         })
     }
 
-    /// Adds the entities of the scene at `path` under the instance with the id `instance`.
-    fn put_source(&mut self, instance: Uuid, path: &str) -> Result<(), SceneError> {
+    /// Adds the entities of the scene at `path` under an instance, with its changes.
+    fn put_source(&mut self, instance: &Instance, path: &str) -> Result<(), SceneError> {
         if self.chain.iter().any(|scene| scene == path) {
             let mut chain = self.chain.clone();
             chain.push(path.to_owned());
@@ -104,14 +145,54 @@ impl Work<'_> {
         }
         let source = self.source(path)?;
         self.chain.push(path.to_owned());
+        let mut used = vec![false; instance.changes.len()];
         for mut entity in source.entities {
-            let parent = entity.parent.map(|parent| derived_id(instance, &[parent]));
-            entity.parent = Some(parent.unwrap_or(instance));
-            entity.id = derived_id(instance, &[entity.id]);
-            self.put(entity)?;
+            let deeper = self.change(&mut entity, instance, &mut used);
+            let parent = entity
+                .parent
+                .map(|parent| derived_id(instance.id, &[parent]));
+            entity.parent = Some(parent.unwrap_or(instance.id));
+            entity.id = derived_id(instance.id, &[entity.id]);
+            self.put(entity, deeper)?;
         }
         self.chain.pop();
+        let unused = instance.changes.iter().zip(used).filter(|(_, used)| !used);
+        self.warnings.extend(unused.map(|(change, _)| SpawnWarning {
+            entity_id: instance.id,
+            entity: instance.name.clone(),
+            component: String::new(),
+            problem: SpawnProblem::ChangeOfMissingEntity(change.entity.clone()),
+        }));
         Ok(())
+    }
+
+    /// Applies the changes of an instance that name this entity of its source, which still
+    /// has the id of its file. Returns the changes that name an entity of the source of
+    /// this entity, for when it is an instance itself.
+    fn change(
+        &mut self,
+        entity: &mut EntityData,
+        instance: &Instance,
+        used: &mut [bool],
+    ) -> Vec<OverrideData> {
+        let mut deeper = Vec::new();
+        for (change, used) in instance.changes.iter().zip(used) {
+            match change.entity.as_slice() {
+                [id] if *id == entity.id => {
+                    let spawned = derived_id(instance.id, &[entity.id]);
+                    change.apply(entity, (&instance.name, spawned), &mut self.warnings);
+                }
+                [id, rest @ ..] if *id == entity.id && entity.instance.is_some() => {
+                    deeper.push(OverrideData {
+                        entity: rest.to_vec(),
+                        ..change.clone()
+                    });
+                }
+                _ => continue,
+            }
+            *used = true;
+        }
+        deeper
     }
 
     /// The scene of a path, read and checked once.

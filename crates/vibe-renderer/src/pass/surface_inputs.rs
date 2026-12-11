@@ -1,0 +1,114 @@
+//! What the chosen versions of the slots give the shader of surfaces: groups 3 and 6.
+//!
+//! A version that is not chosen is not asked for, and has no binding. A version that is
+//! chosen and has not delivered stops the pass with the name of what is missing.
+
+use std::sync::Arc;
+
+use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
+
+use crate::gi::ProbeResources;
+use crate::pbr::{
+    create_fog_bind_group, create_shadow_bind_group, FrameEffects, ShadowInputs, SurfaceShader,
+};
+
+use super::node::{NodeError, PassResources};
+
+/// The samplers that the versions read with.
+pub(crate) struct SurfaceSamplers<'a> {
+    /// Compares depths in the shadow maps of the sun and of lamps.
+    pub shadow: &'a Sampler,
+    /// Reads the pictures of the probes.
+    pub probes: &'a Sampler,
+}
+
+/// The layouts of groups 3 and 6, made from the same `SurfaceShader`.
+pub(crate) struct SurfaceLayouts<'a> {
+    pub shadows: &'a BindGroupLayout,
+    pub effects: &'a BindGroupLayout,
+}
+
+/// What the frame has made for the chosen versions.
+struct Delivered {
+    hiz: Option<Arc<TextureView>>,
+    sun_maps: Option<Arc<TextureView>>,
+    cascades: Option<Arc<Buffer>>,
+    lamp_maps: Option<Arc<TextureView>>,
+    lamp_matrices: Option<Arc<Buffer>>,
+    occlusion: Option<Arc<TextureView>>,
+    probes: Option<ProbeResources>,
+}
+
+/// The value of a chosen version, or `None` for one that is not chosen.
+fn chosen<'a, T>(
+    chosen: bool,
+    value: Option<&'a T>,
+    name: &str,
+) -> Result<Option<&'a T>, NodeError> {
+    if !chosen {
+        return Ok(None);
+    }
+    value
+        .map(Some)
+        .ok_or_else(|| NodeError::MissingResource(name.into()))
+}
+
+/// Groups 3 and 6 for `shader`, from what the frame has made.
+pub(crate) fn surface_groups(
+    device: &Device,
+    shader: SurfaceShader,
+    layouts: &SurfaceLayouts<'_>,
+    samplers: &SurfaceSamplers<'_>,
+    resources: &PassResources,
+) -> Result<[BindGroup; 2], NodeError> {
+    let outputs = resources.outputs.borrow();
+    let made = Delivered {
+        hiz: resources.targets.hiz_pyramid.clone(),
+        sun_maps: outputs.shadow_maps.clone(),
+        cascades: outputs.cascades.clone(),
+        lamp_maps: outputs.lamp_shadow_maps.clone(),
+        lamp_matrices: outputs.lamp_shadows.clone(),
+        occlusion: outputs.occlusion.clone(),
+        probes: outputs.probes.clone(),
+    };
+    drop(outputs);
+    let scene = resources.scene()?;
+
+    let contact_depth = chosen(shader.contact_shadows, made.hiz.as_deref(), "depth pyramid")?;
+    let sun_maps = chosen(
+        shader.sun_shadows,
+        made.sun_maps.as_deref(),
+        "sun shadow maps",
+    )?;
+    let cascades = chosen(shader.sun_shadows, made.cascades.as_deref(), "cascades")?;
+    let shadows = ShadowInputs {
+        contact: contact_depth.map(|depth| (&*scene.contact_shadow, depth)),
+        sun: sun_maps
+            .zip(cascades)
+            .map(|(maps, cascades)| (maps, samplers.shadow, cascades)),
+    };
+
+    let lamp_maps = chosen(
+        shader.lamp_shadows,
+        made.lamp_maps.as_deref(),
+        "lamp shadow maps",
+    )?;
+    let matrices = chosen(
+        shader.lamp_shadows,
+        made.lamp_matrices.as_deref(),
+        "lamp shadow matrices",
+    )?;
+    let effects = FrameEffects {
+        fog: &scene.fog,
+        occlusion: chosen(shader.occlusion, made.occlusion.as_deref(), "occlusion")?,
+        lamp_shadows: lamp_maps
+            .zip(matrices)
+            .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
+        probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
+            .map(|probes| (probes, samplers.probes)),
+    };
+    Ok([
+        create_shadow_bind_group(device, layouts.shadows, &shadows, "Surface Shadows"),
+        create_fog_bind_group(device, layouts.effects, &effects, "Surface Effects"),
+    ])
+}

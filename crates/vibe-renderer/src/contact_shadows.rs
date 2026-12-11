@@ -140,16 +140,9 @@ impl ContactShadowSettings {
 ///
 /// This struct matches the layout expected by the PBR shader for contact
 /// shadow calculations. It is updated each frame based on the current
-/// [`ContactShadowSettings`]. Made from settings, it is on; `enabled` is 0 only for a frame
-/// without contact shadows.
+/// [`ContactShadowSettings`]. Only a shader that contains contact shadows reads it.
 ///
 /// # Memory Layout
-///
-/// - Total size: 48 bytes
-/// - Alignment: 4 bytes (f32 alignment)
-///
-/// WGSL struct has `vec3<f32>` padding which, combined with the enabled u32,
-/// requires the struct to be 48 bytes total to match alignment.
 ///
 /// ```text
 /// | Field        | Type    | Offset | Size |
@@ -158,8 +151,6 @@ impl ContactShadowSettings {
 /// | thickness    | f32     | 4      | 4    |
 /// | steps        | u32     | 8      | 4    |
 /// | intensity    | f32     | 12     | 4    |
-/// | enabled      | u32     | 16     | 4    |
-/// | _padding     | [f32;7] | 20     | 28   |
 /// ```
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -172,10 +163,6 @@ pub struct ContactShadowUniform {
     pub steps: u32,
     /// Shadow intensity multiplier (0.0-1.0).
     pub intensity: f32,
-    /// Whether contact shadows are enabled (1 = enabled, 0 = disabled).
-    pub enabled: u32,
-    /// Padding to match WGSL struct (vec3 requires 16-byte alignment).
-    pub _padding: [f32; 7],
 }
 
 impl Default for ContactShadowUniform {
@@ -191,8 +178,6 @@ impl From<&ContactShadowSettings> for ContactShadowUniform {
             thickness: settings.thickness,
             steps: settings.steps,
             intensity: settings.intensity,
-            enabled: 1,
-            _padding: [0.0; 7],
         }
     }
 }
@@ -206,20 +191,12 @@ impl ContactShadowUniform {
 
     /// Creates a uniform from explicit values.
     #[must_use]
-    pub fn from_values(
-        max_distance: f32,
-        thickness: f32,
-        steps: u32,
-        intensity: f32,
-        enabled: bool,
-    ) -> Self {
+    pub fn from_values(max_distance: f32, thickness: f32, steps: u32, intensity: f32) -> Self {
         Self {
             max_distance,
             thickness,
             steps,
             intensity,
-            enabled: u32::from(enabled),
-            _padding: [0.0; 7],
         }
     }
 
@@ -229,12 +206,6 @@ impl ContactShadowUniform {
         self.thickness = settings.thickness;
         self.steps = settings.steps;
         self.intensity = settings.intensity;
-        self.enabled = 1;
-    }
-
-    /// Sets the enabled state.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = u32::from(enabled);
     }
 }
 
@@ -276,7 +247,6 @@ mod tests {
         };
 
         let uniform = ContactShadowUniform::from(&settings);
-        assert_eq!(uniform.enabled, 1);
         assert!((uniform.max_distance - 0.7).abs() < f32::EPSILON);
         assert!((uniform.thickness - 0.15).abs() < f32::EPSILON);
         assert_eq!(uniform.steps, 12);
@@ -284,17 +254,9 @@ mod tests {
     }
 
     #[test]
-    fn test_contact_shadow_uniform_disabled() {
-        let mut uniform = ContactShadowUniform::from(&ContactShadowSettings::default());
-        uniform.set_enabled(false);
-        assert_eq!(uniform.enabled, 0);
-    }
-
-    #[test]
     fn test_contact_shadow_uniform_size() {
-        // 5 fields (4 + 4 + 4 + 4 + 4) + padding (28) = 48 bytes
-        // Matches WGSL struct with vec3<f32> padding (16-byte alignment)
-        assert_eq!(std::mem::size_of::<ContactShadowUniform>(), 48);
+        // Four fields of 4 bytes, as `ContactShadowParams` in contact_screen_space.wgsl
+        assert_eq!(std::mem::size_of::<ContactShadowUniform>(), 16);
     }
 
     #[test]
@@ -335,7 +297,6 @@ mod tests {
     #[test]
     fn test_contact_shadow_uniform_update() {
         let mut uniform = ContactShadowUniform::new();
-        uniform.set_enabled(false);
         let settings = ContactShadowSettings {
             max_distance: 0.9,
             thickness: 0.2,
@@ -344,7 +305,6 @@ mod tests {
         };
 
         uniform.update(&settings);
-        assert_eq!(uniform.enabled, 1);
         assert!((uniform.max_distance - 0.9).abs() < f32::EPSILON);
         assert!((uniform.thickness - 0.2).abs() < f32::EPSILON);
         assert_eq!(uniform.steps, 10);

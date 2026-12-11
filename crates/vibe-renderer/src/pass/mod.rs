@@ -53,6 +53,7 @@ mod frame_settings;
 mod kept_uniform;
 mod node;
 mod outputs;
+mod surface_inputs;
 mod targets;
 
 // Pass implementations

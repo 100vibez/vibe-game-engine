@@ -12,6 +12,7 @@ use crate::pass::{
     DepthPrepass, GBufferPass, IndirectLightPass, LocalShadowPass, OpaquePass, ShadowPass,
     SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
 };
+use crate::pbr::SurfaceShader;
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
@@ -231,12 +232,20 @@ impl RenderFeature for ScreenSpaceContactShadows {
 
 /// The second half of the surface of solid objects: the sky behind them, and their light.
 pub(super) struct SurfaceLight {
-    /// The surfaces were drawn into the G-buffer, and are lit now.
-    settings: bool,
-    passes: (KeptPass<SkyboxPass>, KeptPass<OpaquePass, bool>),
+    settings: SurfaceSettings,
+    passes: (KeptPass<SkyboxPass>, KeptPass<OpaquePass, SurfaceSettings>),
 }
 
-version!(SurfaceLight, bool);
+/// What the light of the surface is told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct SurfaceSettings {
+    /// The surfaces were drawn into the G-buffer, and are lit now.
+    pub deferred: bool,
+    /// The versions of the slots that its shader contains.
+    pub shader: SurfaceShader,
+}
+
+version!(SurfaceLight, SurfaceSettings);
 
 impl RenderFeature for SurfaceLight {
     fn name(&self) -> &'static str {
@@ -245,7 +254,7 @@ impl RenderFeature for SurfaceLight {
 
     fn reads(&self) -> Reads {
         Reads {
-            normals: self.settings,
+            normals: self.settings.deferred,
             ..Reads::NOTHING
         }
     }
@@ -253,10 +262,11 @@ impl RenderFeature for SurfaceLight {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let sky = self.passes.0.slot(frame.plan, &());
         skybox(frame, targets, sky);
-        if self.settings && !gbuffer_made(frame, targets) {
+        let settings = self.settings;
+        let deferred = settings.deferred;
+        if deferred && !gbuffer_made(frame, targets) {
             return;
         }
-        let deferred = self.settings;
         let t = &*targets;
         let (hdr, depth) = (t.hdr, t.depth);
         let gbuffer = [t.normals, t.roughness, t.base_color, t.emissive];
@@ -269,9 +279,17 @@ impl RenderFeature for SurfaceLight {
             .read_many(read.chain(gbuffer).flatten());
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan.depth_format;
-        let node = self.passes.1.slot(frame.plan, &deferred);
+        let node = self.passes.1.slot(frame.plan, &settings);
         frame.add_kept(pass, targets, node, move |ctx| {
-            OpaquePass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, deferred)
+            let shader = settings.shader;
+            OpaquePass::new(
+                ctx.device,
+                ctx.queue,
+                HDR_FORMAT,
+                depth_format,
+                deferred,
+                shader,
+            )
         });
     }
 }
@@ -361,18 +379,12 @@ impl RenderFeature for ScreenSpaceReflections {
 /// The surfaces that show what is behind them, sorted and blended. After the reflections.
 #[derive(Default)]
 pub(super) struct SortedBlended {
-    passes: KeptPass<TransparentPass>,
+    /// The versions of the slots that its shader contains.
+    settings: SurfaceShader,
+    passes: KeptPass<TransparentPass, SurfaceShader>,
 }
 
-impl Version for SortedBlended {
-    type Settings = ();
-
-    fn new((): ()) -> Self {
-        Self::default()
-    }
-
-    fn configure(&mut self, (): ()) {}
-}
+version!(SortedBlended, SurfaceShader);
 
 impl RenderFeature for SortedBlended {
     fn name(&self) -> &'static str {
@@ -391,9 +403,10 @@ impl RenderFeature for SortedBlended {
             .write(hdr);
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan.depth_format;
-        let node = self.passes.slot(frame.plan, &());
+        let shader = self.settings;
+        let node = self.passes.slot(frame.plan, &shader);
         frame.add_kept(pass, targets, node, move |ctx| {
-            TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format)
+            TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, shader)
         });
     }
 }

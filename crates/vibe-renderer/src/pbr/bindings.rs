@@ -3,6 +3,7 @@
 //! This module provides functions for creating bind group layouts and bind groups
 //! used in both forward and indirect PBR rendering pipelines.
 
+use super::SurfaceShader;
 use crate::{gi::ProbeResources, pass::LightBuffers, work::CountedDevice};
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
@@ -53,78 +54,16 @@ pub fn create_lighting_bind_group_layout(device: &Device, label: &str) -> BindGr
     })
 }
 
-/// Creates a shadow bind group layout for PBR rendering.
-///
-/// Layout: Group 3
-/// - Binding 3: Contact shadow uniform
-/// - Binding 4: Depth texture for contact shadow ray marching (R32Float)
-/// - Binding 5: Depth sampler for contact shadows
-/// - Binding 6: Shadow maps of the sun, one layer for each cascade
-/// - Binding 7: Comparison sampler for shadow maps
-/// - Binding 8: Cascades of the sun
-pub fn create_shadow_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
+/// Creates the layout of group 3: the shadows of the sun and contact shadows, for the
+/// versions that `shader` contains (`SurfaceShader::shadow_entries`).
+pub fn create_shadow_bind_group_layout(
+    device: &Device,
+    label: &str,
+    shader: SurfaceShader,
+) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[
-            // binding 3: contact_shadow uniform
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            // binding 4: depth_texture for contact shadow ray marching
-            wgpu::BindGroupLayoutEntry {
-                binding: 4,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 5: depth_sampler for contact shadow depth sampling
-            wgpu::BindGroupLayoutEntry {
-                binding: 5,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            // binding 6: shadow maps of the sun (texture_depth_2d_array)
-            wgpu::BindGroupLayoutEntry {
-                binding: 6,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2Array,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 7: csm_sampler (sampler_comparison)
-            wgpu::BindGroupLayoutEntry {
-                binding: 7,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                count: None,
-            },
-            // binding 8: csm_uniform buffer
-            wgpu::BindGroupLayoutEntry {
-                binding: 8,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
+        entries: &shader.shadow_entries(),
     })
 }
 
@@ -270,92 +209,16 @@ pub fn create_ibl_bind_group_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
-const PROBE_PICTURE: wgpu::BindingType = wgpu::BindingType::Texture {
-    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-    view_dimension: wgpu::TextureViewDimension::D2,
-    multisampled: false,
-};
-
-fn buffer_type(ty: wgpu::BufferBindingType) -> wgpu::BindingType {
-    wgpu::BindingType::Buffer {
-        ty,
-        has_dynamic_offset: false,
-        min_binding_size: None,
-    }
-}
-
-fn probe_entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty,
-        count: None,
-    }
-}
-
-/// Creates a fog bind group layout.
-///
-/// Layout: Group 6
-/// - Binding 0: Fog uniform buffer
-/// - Binding 1: Screen-space ambient occlusion texture
-/// - Binding 2: Shadow maps of point and spot lights
-/// - Binding 3: Uniform buffer for those shadow maps
-pub fn create_fog_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
+/// Creates the layout of group 6: fog, and ambient occlusion, the shadows of lamps and the
+/// probes for the versions that `shader` contains (`SurfaceShader::effect_entries`).
+pub fn create_fog_bind_group_layout(
+    device: &Device,
+    label: &str,
+    shader: SurfaceShader,
+) -> BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2Array,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            probe_entry(4, buffer_type(wgpu::BufferBindingType::Uniform)),
-            probe_entry(
-                5,
-                buffer_type(wgpu::BufferBindingType::Storage { read_only: true }),
-            ),
-            probe_entry(6, PROBE_PICTURE),
-            probe_entry(7, PROBE_PICTURE),
-            probe_entry(
-                8,
-                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-            ),
-        ],
+        entries: &shader.effect_entries(),
     })
 }
 
@@ -404,19 +267,17 @@ pub fn create_lighting_bind_group(
     })
 }
 
-/// What a shader needs for the shadows of the sun.
+/// What the chosen versions give group 3. A version that is not chosen gives nothing.
+#[derive(Default)]
 pub struct ShadowInputs<'a> {
-    pub contact_shadows: &'a Buffer,
-    /// Depth of the picture, for contact shadows.
-    pub depth: &'a TextureView,
-    pub depth_sampler: &'a Sampler,
-    /// Shadow maps, one layer for each cascade.
-    pub maps: &'a TextureView,
-    pub map_sampler: &'a Sampler,
-    pub cascades: &'a Buffer,
+    /// Contact shadows: their settings and the depth pyramid.
+    pub contact: Option<(&'a Buffer, &'a TextureView)>,
+    /// The sun: its shadow maps (one layer for each cascade), their comparison sampler and
+    /// the cascades.
+    pub sun: Option<(&'a TextureView, &'a Sampler, &'a Buffer)>,
 }
 
-/// Creates a shadow bind group.
+/// Creates the bind group of group 3.
 pub fn create_shadow_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
@@ -424,16 +285,19 @@ pub fn create_shadow_bind_group(
     label: &str,
 ) -> BindGroup {
     use wgpu::BindingResource::{Sampler, TextureView};
-    let resources = [
-        inputs.contact_shadows.as_entire_binding(),
-        TextureView(inputs.depth),
-        Sampler(inputs.depth_sampler),
-        TextureView(inputs.maps),
-        Sampler(inputs.map_sampler),
-        inputs.cascades.as_entire_binding(),
-    ];
-    let entries: Vec<_> = (3..)
-        .zip(resources)
+    let mut resources = Vec::new();
+    if let Some((settings, depth)) = inputs.contact {
+        resources.extend([(3, settings.as_entire_binding()), (4, TextureView(depth))]);
+    }
+    if let Some((maps, sampler, cascades)) = inputs.sun {
+        resources.extend([
+            (6, TextureView(maps)),
+            (7, Sampler(sampler)),
+            (8, cascades.as_entire_binding()),
+        ]);
+    }
+    let entries: Vec<_> = resources
+        .into_iter()
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
     device.make_bind_group(&wgpu::BindGroupDescriptor {
@@ -514,68 +378,54 @@ pub fn create_ibl_bind_group(
     })
 }
 
-/// Resources that are shared by everything drawn in a frame (group 6).
+/// What group 6 holds for everything drawn in a frame: fog, and what the chosen versions
+/// give. A version that is not chosen gives nothing.
 pub struct FrameEffects<'a> {
-    /// Buffer containing `FogUniform` data.
     pub fog: &'a Buffer,
-    /// Screen-space ambient occlusion, or white for none.
-    pub occlusion: &'a TextureView,
-    /// Depth texture array with the shadow maps of point and spot lights.
-    pub local_shadow_maps: &'a TextureView,
-    /// Buffer containing `LocalShadowUniform` data.
-    pub local_shadows: &'a Buffer,
-    /// Indirect light, or none.
-    pub probes: &'a ProbeResources,
-    pub probe_sampler: &'a Sampler,
+    /// Ambient occlusion measured on the picture.
+    pub occlusion: Option<&'a TextureView>,
+    /// The shadows of lamps: their maps, the matrices (`LocalShadowUniform`) and a
+    /// comparison sampler.
+    pub lamp_shadows: Option<(&'a TextureView, &'a Buffer, &'a Sampler)>,
+    /// The probes of indirect light, and the sampler of their pictures.
+    pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
 }
 
-/// Creates the bind group for fog and other per-frame effects.
+/// Creates the bind group of group 6.
 pub fn create_fog_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
     effects: &FrameEffects<'_>,
     label: &str,
 ) -> BindGroup {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let mut resources = vec![(0, effects.fog.as_entire_binding())];
+    if let Some(occlusion) = effects.occlusion {
+        resources.push((1, TextureView(occlusion)));
+    }
+    if let Some((maps, matrices, sampler)) = effects.lamp_shadows {
+        resources.extend([
+            (2, TextureView(maps)),
+            (3, matrices.as_entire_binding()),
+            (9, Sampler(sampler)),
+        ]);
+    }
+    if let Some((probes, sampler)) = effects.probes {
+        resources.extend([
+            (4, probes.grid.as_entire_binding()),
+            (5, probes.states.as_entire_binding()),
+            (6, TextureView(&probes.light)),
+            (7, TextureView(&probes.depth)),
+            (8, Sampler(sampler)),
+        ]);
+    }
+    let entries: Vec<_> = resources
+        .into_iter()
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
     device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: effects.fog.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(effects.occlusion),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(effects.local_shadow_maps),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: effects.local_shadows.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: effects.probes.grid.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: effects.probes.states.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::TextureView(&effects.probes.light),
-            },
-            wgpu::BindGroupEntry {
-                binding: 7,
-                resource: wgpu::BindingResource::TextureView(&effects.probes.depth),
-            },
-            wgpu::BindGroupEntry {
-                binding: 8,
-                resource: wgpu::BindingResource::Sampler(effects.probe_sampler),
-            },
-        ],
+        entries: &entries,
     })
 }
