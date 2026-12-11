@@ -99,6 +99,7 @@ pub mod index;
 mod load_state;
 mod names;
 pub mod pack;
+mod pack_build;
 pub mod packer;
 mod path;
 pub mod project;
@@ -127,6 +128,9 @@ pub use names::AssetNames;
 pub use pack::{
     ChunkHeader, CodecError, CompressionCodec, PackError, PackHeader, PackReader, PackWriter,
     CHUNK_MAGIC, CHUNK_VERSION, DEFAULT_ALIGNMENT, PACK_MAGIC, PACK_VERSION,
+};
+pub use pack_build::{
+    build_asset_pack, build_asset_pack_files, guid_of_name, AssetPackError, AssetPackReport,
 };
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};

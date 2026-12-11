@@ -1,0 +1,259 @@
+//! The build step that writes the files of assets into a pack (REQ-ASSET-012).
+
+use std::fs::File;
+use std::io::{self, BufWriter, Seek, Write};
+use std::path::{Path, PathBuf};
+
+use thiserror::Error;
+use uuid::Uuid;
+use xxhash_rust::xxh64::xxh64;
+
+use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
+use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter};
+
+/// The namespace of the GUIDs that are made from names: a fixed, random UUID.
+const NAMES: Uuid = Uuid::from_u128(0x6f1d_3c0a_52b7_4e0e_9a43_0d5c_8e21_b7f4);
+
+/// The GUID under which a pack holds the asset of a name.
+///
+/// It is the UUID of version 5 (RFC 9562) of the name in its one spelling (see
+/// [`AssetPath`]), so two spellings of one path give one GUID, and the same name gives the
+/// same GUID in every build.
+///
+/// ```
+/// use vibe_assets::guid_of_name;
+///
+/// assert_eq!(guid_of_name("models//king.glb"), guid_of_name("./models/king.glb"));
+/// assert_ne!(guid_of_name("models/king.glb"), guid_of_name("models/queen.glb"));
+/// ```
+#[must_use]
+pub fn guid_of_name(name: &str) -> AssetGuid {
+    let name = AssetPath::new(name);
+    AssetGuid::from_uuid(Uuid::new_v5(&NAMES, name.as_str().as_bytes()))
+}
+
+/// Why a pack of assets was not built.
+#[derive(Debug, Error)]
+pub enum AssetPackError {
+    /// The file of an asset could not be read.
+    #[error("The asset '{name}' cannot be read from '{file}': {error}")]
+    Asset {
+        /// The name of the asset, in its one spelling.
+        name: String,
+        /// The file that was read for it.
+        file: String,
+        /// What the reader said.
+        error: io::Error,
+    },
+    /// The file of an asset changed while the pack was built.
+    #[error("The asset '{name}' changed while the pack was built")]
+    Changed {
+        /// The name of the asset, in its one spelling.
+        name: String,
+    },
+    /// The pack or its index could not be written.
+    #[error(transparent)]
+    Pack(#[from] PackError),
+    /// A file of the pack could not be made or put in its place.
+    #[error("The pack cannot be written to '{}': {error}", file.display())]
+    Output {
+        /// The file.
+        file: PathBuf,
+        /// What the file system said.
+        error: io::Error,
+    },
+}
+
+/// What a build of a pack of assets wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssetPackReport {
+    /// The names of the assets in the pack, each in its one spelling, sorted.
+    pub names: Vec<String>,
+    /// The bytes of all the files together.
+    pub bytes: u64,
+    /// The id of the build, which the pack and its index both carry. It is made from the
+    /// names and the content of the files, so the same input gives the same id.
+    pub build_id: [u8; 16],
+}
+
+/// One asset of a build: its name, its GUID in the pack, the file that is read for it, and
+/// the size and the hash of its content at the first reading.
+struct Entry {
+    name: AssetPath,
+    guid: AssetGuid,
+    file: String,
+    size: u64,
+    hash: u64,
+}
+
+/// Writes the files of the named assets into a pack and its index.
+///
+/// Each name is read against `root` through `reader`, as a game reads it. The asset is
+/// found in the pack by [`guid_of_name`]. A name that is given two times, also in two
+/// spellings, is written once. The order of the names does not change the result: the same
+/// names and the same content give the same bytes.
+///
+/// Every file is read once before anything is written, so a missing file leaves `pack` and
+/// `index` empty. Nothing under the root is changed.
+///
+/// # Errors
+///
+/// [`AssetPackError::Asset`] for the first name whose file cannot be read, and
+/// [`AssetPackError::Pack`] when writing fails.
+pub fn build_asset_pack<N: AsRef<str>>(
+    root: &AssetRoot,
+    reader: &AssetReader,
+    names: &[N],
+    pack: impl Write + Seek,
+    mut index: impl Write,
+) -> Result<AssetPackReport, AssetPackError> {
+    let entries = entries(root, reader, names)?;
+    let build_id = build_id(&entries);
+    let mut pack = PackWriter::new(pack, build_id)?;
+    let mut index_writer = IndexWriter::new(build_id);
+    let codec = CompressionCodec::Zstd;
+    for entry in &entries {
+        let data = read(reader, entry)?;
+        if data.len() as u64 != entry.size || xxh64(&data, 0) != entry.hash {
+            let name = entry.name.as_str().to_owned();
+            return Err(AssetPackError::Changed { name });
+        }
+        let payload = codec.compress(&data).map_err(PackError::from)?;
+        let (payload_size, size) = (size_of(&payload)?, size_of(&data)?);
+        let mut header = ChunkHeader::new(0, payload_size, size);
+        header.codec = codec.as_u8();
+        header.content_hash = entry.hash;
+        let offset = pack.write_raw_chunk(header, &payload)?;
+        let kind = AssetTypeId::from(AssetType::from_path(&entry.name));
+        index_writer.add(entry.guid, kind, offset, payload_size, size, codec);
+    }
+    let mut index_bytes = Vec::new();
+    let index_hash = index_writer.write(&mut index_bytes)?;
+    index.write_all(&index_bytes).map_err(PackError::from)?;
+    pack.finalize(index_hash)?;
+    Ok(AssetPackReport {
+        names: entries
+            .iter()
+            .map(|entry| entry.name.as_str().to_owned())
+            .collect(),
+        bytes: entries.iter().map(|entry| entry.size).sum(),
+        build_id,
+    })
+}
+
+/// Writes the files of the named assets into the pack file `pack` and the index file
+/// `index`, as [`build_asset_pack`] does.
+///
+/// Both are written under other names first and put in their places when the build is done.
+/// When the build fails, files that were at `pack` and `index` before stay as they were.
+///
+/// # Errors
+///
+/// Those of [`build_asset_pack`], and [`AssetPackError::Output`] when a file cannot be made
+/// or put in its place.
+pub fn build_asset_pack_files<N: AsRef<str>>(
+    root: &AssetRoot,
+    reader: &AssetReader,
+    names: &[N],
+    pack: &Path,
+    index: &Path,
+) -> Result<AssetPackReport, AssetPackError> {
+    let (new_pack, new_index) = (beside(pack), beside(index));
+    let built = (|| {
+        let pack_file = BufWriter::new(create(&new_pack)?);
+        let index_file = BufWriter::new(create(&new_index)?);
+        let report = build_asset_pack(root, reader, names, pack_file, index_file)?;
+        rename(&new_pack, pack)?;
+        rename(&new_index, index)?;
+        Ok(report)
+    })();
+    if built.is_err() {
+        // Whatever is left of the new files; one that was never made is not an error.
+        let _gone = std::fs::remove_file(&new_pack);
+        let _gone = std::fs::remove_file(&new_index);
+    }
+    built
+}
+
+/// The assets of a build, each name once, sorted by name, with every file read once.
+fn entries<N: AsRef<str>>(
+    root: &AssetRoot,
+    reader: &AssetReader,
+    names: &[N],
+) -> Result<Vec<Entry>, AssetPackError> {
+    let mut paths: Vec<AssetPath> = names
+        .iter()
+        .map(|name| AssetPath::new(name.as_ref()))
+        .collect();
+    paths.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+    paths.dedup_by(|a, b| a.as_str() == b.as_str());
+    let mut entries = Vec::with_capacity(paths.len());
+    for name in paths {
+        let mut entry = Entry {
+            guid: guid_of_name(name.as_str()),
+            file: root.file_of(name.as_str()),
+            name,
+            size: 0,
+            hash: 0,
+        };
+        let data = read(reader, &entry)?;
+        entry.size = data.len() as u64;
+        entry.hash = xxh64(&data, 0);
+        entries.push(entry);
+    }
+    Ok(entries)
+}
+
+fn read(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> {
+    reader
+        .read(&entry.file)
+        .map_err(|error| AssetPackError::Asset {
+            name: entry.name.as_str().to_owned(),
+            file: entry.file.clone(),
+            error,
+        })
+}
+
+/// The id of a build: two hashes over the GUID, the size and the content hash of each
+/// asset, in the order of the pack.
+fn build_id(entries: &[Entry]) -> [u8; 16] {
+    let mut all = Vec::with_capacity(entries.len() * 32);
+    for entry in entries {
+        all.extend_from_slice(entry.guid.as_bytes());
+        all.extend_from_slice(&entry.size.to_le_bytes());
+        all.extend_from_slice(&entry.hash.to_le_bytes());
+    }
+    let mut id = [0; 16];
+    id[..8].copy_from_slice(&xxh64(&all, 0).to_le_bytes());
+    id[8..].copy_from_slice(&xxh64(&all, 1).to_le_bytes());
+    id
+}
+
+/// A size as the pack stores it. One asset of a pack is smaller than 4 GiB.
+fn size_of(bytes: &[u8]) -> Result<u32, PackError> {
+    u32::try_from(bytes.len()).map_err(|_| {
+        let reason = "an asset of a pack has to be smaller than 4 GiB";
+        PackError::Io(io::Error::new(io::ErrorKind::InvalidInput, reason))
+    })
+}
+
+/// The name under which a file is written before it is put in its place.
+fn beside(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(".new");
+    PathBuf::from(name)
+}
+
+fn create(file: &Path) -> Result<File, AssetPackError> {
+    File::create(file).map_err(|error| AssetPackError::Output {
+        file: file.to_owned(),
+        error,
+    })
+}
+
+fn rename(from: &Path, to: &Path) -> Result<(), AssetPackError> {
+    std::fs::rename(from, to).map_err(|error| AssetPackError::Output {
+        file: to.to_owned(),
+        error,
+    })
+}
