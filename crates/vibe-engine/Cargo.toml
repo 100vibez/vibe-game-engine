@@ -24,7 +24,7 @@ uuid.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 image.workspace = true
-block_compression = { workspace = true, features = ["wgpu"], optional = true }
+block_compression = { workspace = true, optional = true }
 
 [features]
 default = ["encoder-block-compression", "encoder-texture-compressor"]

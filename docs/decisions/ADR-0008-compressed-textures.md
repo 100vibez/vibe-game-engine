@@ -59,7 +59,7 @@ The maintainer decided on 2026-12-04 against a dependency that needs a C++ compi
 ## Consequences
 
 - Three new dependencies: `block_compression` 0.11.0, `texture-compressor` 0.2.4 and `ktx2` 0.5. None needs a compiler for another language.
-- `block_compression` has to follow when `wgpu` is updated. If it does not, the other encoder becomes the default: the files are the same.
+- `block_compression` has to follow when `wgpu` is updated. If it does not, the other encoder becomes the default: the files are the same. Changed by [ADR-0016](ADR-0016-wgpu-types-stay-in-the-workspace.md) on 2026-12-11: the engine runs the library's BC7 shader itself, and uses `block_compression` without its `wgpu` feature, so a `wgpu` upgrade no longer waits for it.
 - The encoder on the GPU was tried on Metal only when this was written. It ran on Vulkan since (`devlog/measurements/2026-12-rtx-2080-super/README.md`). If a GPU cannot run it, the processor does the work, with a message.
 - The first start with a large scene is slower than today, and all later ones are faster.
 - An image that holds occlusion, roughness and metalness becomes two textures with 1.5 bytes per pixel together.

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Reports which dependencies of the workspace are behind their newest version.
 
-Two lists:
+Three lists:
 
+- the packages from outside the workspace that depend on `wgpu`. ADR-0016 allows none, so
+  that a `wgpu` upgrade waits for no other crate, and the list is empty while the rule holds;
 - the direct dependencies of the workspace crates (registry only) that have a newer
   version on crates.io. "breaking" means the newer version is outside the range that
   Cargo.toml allows, so the upgrade changes Cargo.toml and probably code; "compatible"
@@ -72,9 +74,28 @@ def cargo(*args):
     return result
 
 
-def direct_dependencies():
+def read_metadata():
+    return json.loads(cargo("metadata", "--format-version", "1", "--all-features").stdout)
+
+
+def outside_wgpu_users(metadata):
+    """[(name, version, wgpu version)] of the outside packages that depend on wgpu."""
+    packages = {package["id"]: package for package in metadata["packages"]}
+    members = set(metadata["workspace_members"])
+    users = set()
+    for node in metadata["resolve"]["nodes"]:
+        if node["id"] in members:
+            continue
+        package = packages[node["id"]]
+        for dep in node["deps"]:
+            target = packages[dep["pkg"]]
+            if target["name"] == "wgpu":
+                users.add((package["name"], package["version"], target["version"]))
+    return sorted(users)
+
+
+def direct_dependencies(metadata):
     """{(name, locked version): {"req", "users", "kinds"}} of the workspace crates."""
-    metadata = json.loads(cargo("metadata", "--format-version", "1", "--all-features").stdout)
     packages = {package["id"]: package for package in metadata["packages"]}
     members = set(metadata["workspace_members"])
     direct = {}
@@ -194,6 +215,25 @@ def users_text(users):
     return shown
 
 
+def wgpu_section(users):
+    lines = ["## Packages from outside the workspace that depend on wgpu", ""]
+    if not users:
+        return lines + ["None: only crates of the workspace depend on `wgpu` (ADR-0016).", ""]
+    noun, verb = ("package", "depends") if len(users) == 1 else ("packages", "depend")
+    lines += [
+        (
+            f"{len(users)} {noun} from outside the workspace {verb} on `wgpu`, and ADR-0016 allows "
+            "none: a `wgpu` upgrade would wait for their releases. Bring their GPU part into the "
+            "workspace, or remove them (CONTRIBUTING.md, section 8.3)."
+        ),
+        "",
+        "| Package | Version | `wgpu` |",
+        "|---|---|---|",
+    ]
+    lines += [f"| `{name}` | {version} | {wgpu} |" for name, version, wgpu in users]
+    return lines + [""]
+
+
 def direct_section(rows, checked):
     lines = ["## Direct dependencies with a newer version", ""]
     if not rows:
@@ -239,7 +279,8 @@ def lock_section(updates, versions):
 
 
 def build_report():
-    direct = direct_dependencies()
+    resolved = read_metadata()
+    direct = direct_dependencies(resolved)
     updates, held = lock_updates()
     versions = fetch_all([name for name, _ in direct] + [name for name, _, _ in updates])
     rows = direct_rows(direct, versions, held)
@@ -261,6 +302,7 @@ def build_report():
     ]
     return "\n".join(
         header
+        + wgpu_section(outside_wgpu_users(resolved))
         + direct_section(rows, len({name for name, _ in direct}))
         + lock_section(updates, versions)
     )
