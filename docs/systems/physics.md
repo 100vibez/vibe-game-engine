@@ -193,7 +193,7 @@ fn on_contact(mut started: EventReader<CollisionStarted>) {
 }
 ```
 
-No event is sent for a collider whose entity is gone. `ContactForceEvent` exists and is never sent.
+No event is sent for a collider whose entity is gone.
 
 ## Queries
 
@@ -237,7 +237,7 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, 
 ## Not working yet
 
 - **The drawn pose is not interpolated** between two steps of the simulation ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
-- **`ContactForceEvent` is never sent.**
+- **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 - **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.

@@ -14,6 +14,7 @@ mod changes;
 mod common;
 mod debug_views;
 mod exposure;
+mod game_features;
 mod indirect_light;
 mod lighting;
 mod materials;

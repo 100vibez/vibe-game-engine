@@ -7,6 +7,7 @@
 use thiserror::Error;
 
 use crate::csm::CsmConfig;
+use crate::game_feature::Added;
 use crate::slots::{
     Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
     SunShadows, Surface, Transparent,
@@ -195,6 +196,8 @@ pub struct RenderConfig {
     pub tonemapping: Tonemapping,
     pub output: OutputSettings,
     pub debug: DebugSettings,
+    /// The features of the game, each at its point of the frame.
+    pub added: Vec<Added>,
 }
 
 impl Default for RenderConfig {
@@ -216,6 +219,7 @@ impl Default for RenderConfig {
             tonemapping: Tonemapping::ACES,
             output: OutputSettings::default(),
             debug: DebugSettings::default(),
+            added: Vec::new(),
         }
     }
 }

@@ -76,27 +76,3 @@ impl CollisionStopped {
         }
     }
 }
-
-/// Event containing contact force information.
-#[derive(Debug, Clone)]
-pub struct ContactForceEvent {
-    /// First entity in the contact.
-    pub entity_a: Entity,
-    /// Second entity in the contact.
-    pub entity_b: Entity,
-    /// Total force magnitude at the contact.
-    pub total_force_magnitude: f32,
-}
-vibe_core::event!(ContactForceEvent);
-
-impl ContactForceEvent {
-    /// Creates a new contact force event.
-    #[must_use]
-    pub fn new(entity_a: Entity, entity_b: Entity, total_force_magnitude: f32) -> Self {
-        Self {
-            entity_a,
-            entity_b,
-            total_force_magnitude,
-        }
-    }
-}

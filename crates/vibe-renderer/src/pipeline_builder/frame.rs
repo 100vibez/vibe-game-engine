@@ -14,7 +14,7 @@ use crate::graph::{
     RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
 use crate::pass::{
-    Node, NodeContext, NodeError, PassResources, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
+    Node, NodeContext, NodeError, PassResources, HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
     ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::RenderConfig;
@@ -110,6 +110,9 @@ pub struct FrameBuilder {
     shared: Arc<Mutex<PassResources>>,
     /// The first input that a pass needed and no pass before it made.
     missing: Option<PipelineBuildError>,
+    /// The handles of the textures that the engine brings to the frame, before any feature
+    /// put another picture in their place.
+    imported: FrameTargets,
 }
 
 impl FrameBuilder {
@@ -127,6 +130,7 @@ impl FrameBuilder {
             plan,
             shared: Arc::new(Mutex::new(PassResources::new(plan.width, plan.height))),
             missing: None,
+            imported: targets.clone(),
         };
         (frame, targets)
     }
@@ -149,6 +153,22 @@ impl FrameBuilder {
             self.missing = Some(PipelineBuildError::MissingInput { pass, input });
         }
         made
+    }
+
+    /// A texture like the light of the scene at the render size, for a feature that draws a
+    /// new picture and puts it in the place of the old one ([`FrameTargets::replace_picture`]).
+    #[must_use]
+    pub fn picture_desc(&self) -> TextureDesc<'static> {
+        let copies = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
+        let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | copies;
+        TextureDesc::new_2d(self.plan.width, self.plan.height, HDR_FORMAT).with_usage(usage)
+    }
+
+    /// A texture like the tone mapped picture, at the size of the display, for a feature after
+    /// tone mapping that puts a new one at `targets.ldr_output`.
+    #[must_use]
+    pub fn tone_mapped_desc(&self) -> TextureDesc<'static> {
+        tone_mapped(&self.plan)
     }
 
     /// Makes a texture that lives for this frame. The graph makes it before the first pass that
@@ -310,9 +330,18 @@ impl FrameBuilder {
             .graph
             .compile()
             .map_err(|err| PipelineBuildError::GraphCompileFailed(err.to_string()))?;
+        // The engine hands its textures to the graph by these handles.
+        let imported = self.imported;
+        let resources = FrameTargets {
+            output: imported.output,
+            hdr: imported.hdr,
+            display_hdr: imported.display_hdr,
+            depth: imported.depth,
+            ..targets
+        };
         Ok(CompiledPipeline {
             graph,
-            resources: targets,
+            resources,
             frame_resources: self.shared,
         })
     }
@@ -377,9 +406,12 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
 /// The tone mapped picture that FXAA reads, at the size of the display. FXAA can be switched
 /// on and off while the game runs, if it is in the configuration.
 fn ldr_output(graph: &mut RenderGraph, plan: &FramePlan) -> TextureHandle {
+    graph.create_texture("ldr_output", tone_mapped(plan).with_label("ldr"))
+}
+
+fn tone_mapped(plan: &FramePlan) -> TextureDesc<'static> {
     let (width, height) = (plan.display_width, plan.display_height);
-    let desc = TextureDesc::new_2d(width, height, plan.surface_format).with_label("ldr");
-    graph.create_texture("ldr_output", desc)
+    TextureDesc::new_2d(width, height, plan.surface_format)
 }
 
 /// Light at the size of the display. The same as the light that is drawn, if the sizes agree.

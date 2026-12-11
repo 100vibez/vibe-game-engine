@@ -41,7 +41,7 @@ Which component fields name an asset is known to the engine for its own types (d
 
 ### As built (issue #449)
 
-This is the first part: criteria 1, 3, 4, 5 and 7, for a list of names. **Open, so the status is `Accepted`:** the assets that scenes name (criterion 2, with the scene and the entity in the error of criterion 4), which waits for the build step of REQ-SCENE-026, and building only what changed (criterion 6).
+This is the first part: criteria 1, 3, 4, 5 and 7, for a list of names. The assets that scenes name came with issue #457, below. **Open, so the status is `Accepted`:** building only what changed (criterion 6).
 
 The functions are `build_asset_pack(root, reader, names, pack, index)`, which writes to any two writers, and `build_asset_pack_files(root, reader, names, pack, index)`, which writes two files. They are in `vibe-assets`. Each name is read against the root through the `AssetReader`, as a game reads it. They return an `AssetPackReport`: the names that were written, the bytes of the files, and the id of the build.
 
@@ -56,3 +56,23 @@ The functions are `build_asset_pack(root, reader, names, pack, index)`, which wr
 One asset of a pack is smaller than 4 GiB, by the format of the pack.
 
 Tests: `crates/vibe-assets/tests/pack_build.rs`.
+
+### As built (issue #457)
+
+Criterion 2, and the scene and the entity in the error of criterion 4. Criterion 6 is still open.
+
+`assets_of_scenes(scenes, sources, root, reader)` of `vibe-engine` gives a `SceneAssets`: the names of the assets, each once and in its one spelling, each with the first entity that names it. `SceneAssets::build_pack_files(root, reader, more, pack, index)` writes them into a pack, together with a list `more` for the assets that only the code of the game names. The functions are in `vibe-engine` because it is the crate that knows which components name assets.
+
+**Which scenes.** The text scenes, read from the sources of scenes (REQ-SCENE-018), with the entities of their instances put in and the changes applied (REQ-SCENE-020). So this part did not wait for the build step of REQ-SCENE-026. Only the entities that the spawner spawns count: an entity that is not enabled names no asset here.
+
+**Which assets.** The model of a `Mesh`, the five pictures of a `Material` and the picture of a `Skybox`: the fields from which the engine derives its handle components (REQ-ASSET-003). The list of the pictures of a material is one function that both use.
+
+**The files of a model.** Each model is read once, through a reader that notes every file that the loader asks for; these are the buffers that the model keeps in files of their own. The pictures are those that one of its materials shows, which are the ones that the engine loads with the model.
+
+**Errors.** A scene that cannot be read or is not valid is `SceneAssetsError::Scene`. A model that cannot be read is found while the assets are listed; a picture is found when the pack is built. Both are `SceneAssetsError::Asset`, with the asset, the scene that was given to the build step, and the id and the name of the entity. For an entity of an instance the id is the derived one.
+
+**Not found**, as the notes above say: an asset that a component type of a game names. Data of a `Mesh`, a `Material` or a `Skybox` that its type cannot read is passed over without an error; the spawner gives its warning for it when the scene is spawned.
+
+`SceneDocument::spawned_entities` of `vibe-scene` is new: the entities that the spawner spawns.
+
+Tests: `crates/vibe-engine/tests/scene_assets.rs`.

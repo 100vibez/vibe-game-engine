@@ -232,6 +232,54 @@ impl RenderFeature for ToneCurve {
     }
 }
 
+/// The tone mapped picture to the display, when tone mapping drew it into a texture of its
+/// own and no fast smoothing takes it there. Only a feature of the game after tone mapping
+/// asks for such a texture without fast smoothing.
+#[derive(Default)]
+pub(super) struct ToDisplay {
+    passes: KeptPass<AAPass>,
+}
+
+impl Version for ToDisplay {
+    type Settings = ();
+
+    fn new((): ()) -> Self {
+        Self::default()
+    }
+
+    fn configure(&mut self, (): ()) {}
+}
+
+impl RenderFeature for ToDisplay {
+    fn name(&self) -> &'static str {
+        "to the display"
+    }
+
+    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
+        let Some(ldr) = targets.ldr_output else {
+            return;
+        };
+        let plan = frame.plan();
+        let pass = RenderPassBuilder::new("to_display")
+            .read(ldr)
+            .write(targets.output);
+        let node = self.passes.node(plan, &());
+        frame.add_kept(pass, targets, node, move |ctx| {
+            let (width, height) = (plan.display_width, plan.display_height);
+            let off = AntiAliasingMode::Off;
+            let settings = FxaaSettings::default();
+            AAPass::new(
+                ctx.device,
+                width,
+                height,
+                plan.surface_format,
+                off,
+                settings,
+            )
+        });
+    }
+}
+
 /// Fast smoothing of edges (FXAA). It reads the tone mapped picture, so it comes last.
 pub(super) struct FastSmoothing {
     settings: FxaaSettings,
