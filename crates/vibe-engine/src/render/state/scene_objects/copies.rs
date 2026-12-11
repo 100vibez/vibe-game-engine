@@ -3,7 +3,8 @@
 use std::time::{Duration, Instant};
 
 use super::super::RenderState;
-use crate::asset_loading::Stores;
+use super::freeing::is_kept;
+use crate::asset_loading::{Named, Stores};
 use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::Model;
@@ -34,8 +35,9 @@ impl RenderState {
         entities: &[RenderableEntity],
         stores: Stores<'_>,
     ) {
+        self.free_copies(stores);
         if let TakeCopies::Within(budget) = self.copies.take {
-            self.take_copies(Some(budget));
+            self.take_copies(Some(budget), stores);
         } else {
             self.wait_for_copies_of(entities, stores);
         }
@@ -54,7 +56,7 @@ impl RenderState {
             if self.copies.makers.pending() == 0 {
                 return;
             }
-            self.take_copies(None);
+            self.take_copies(None, stores);
         }
     }
 
@@ -87,12 +89,12 @@ impl RenderState {
 
     /// Takes finished copies until `budget` is used, and at least one. Without a budget it
     /// waits for all that were asked for.
-    fn take_copies(&mut self, budget: Option<Duration>) {
+    fn take_copies(&mut self, budget: Option<Duration>, stores: Stores<'_>) {
         let start = Instant::now();
         let with_textures = self.textures.is_making_any();
         let mut taken = false;
         while let Some(made) = self.copies.makers.take(budget.is_none()) {
-            self.take_copy(made);
+            self.take_copy(made, stores);
             taken = true;
             if budget.is_some_and(|budget| start.elapsed() >= budget) {
                 break;
@@ -103,18 +105,27 @@ impl RenderState {
         }
     }
 
-    /// Sends a finished copy to the GPU, or keeps it.
-    fn take_copy(&mut self, made: Made) {
+    /// Sends a finished copy to the GPU, or keeps it. A copy of an asset that was removed
+    /// while a thread made it is dropped (REQ-ASSET-010).
+    fn take_copy(&mut self, made: Made, stores: Stores<'_>) {
         match made {
             Made::Textures {
                 id,
                 name,
                 contents,
                 textures,
-            } => self.textures.take((id, &name), &contents, textures),
+            } => {
+                if is_kept(stores, id) {
+                    self.textures.take((id, &name), &contents, textures);
+                } else {
+                    self.textures.leave(id, &contents);
+                }
+            }
             Made::Model { id, file, copies } => {
                 self.copies.models.remove(&id);
-                self.models.insert(id, Model::new(id, file, copies));
+                if stores.is_loaded(Named::Model(id)) {
+                    self.models.insert(id, Model::new(id, file, copies));
+                }
             }
         }
         self.copies.waits.copy_arrived();

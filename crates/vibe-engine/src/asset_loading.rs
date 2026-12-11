@@ -10,6 +10,7 @@
 //! Frames go on while a file is read. An asset that failed is reported once and is not read
 //! again.
 
+use std::any::TypeId;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -18,13 +19,15 @@ use vibe_assets::{
     Handle, HandleUntyped, HdrImage, LoadState,
 };
 use vibe_core::ecs::{
-    Changed, Component, Entity, EventWriter, OptionalRes, Query, RemovedComponents, ResMut,
+    Changed, Component, Entity, EventWriter, OptionalRes, Query, RemovedComponents, Res, ResMut,
 };
+use vibe_core::Time;
 
 pub(crate) use crate::asset_loader::load;
 use crate::asset_loader::Loader;
 use crate::asset_queue::{AssetBudget, AssetQueue};
 pub(crate) use crate::asset_stores::{Found, Stores};
+use crate::asset_uses::AssetUses;
 
 /// An asset that something names, with its kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -84,6 +87,12 @@ impl ModelImages {
         self.0.insert(model, images);
     }
 
+    /// Forgets a model, and returns the pictures that its file names as files of their own.
+    pub fn remove(&mut self, model: AssetId) -> Vec<AssetId> {
+        let images = self.0.remove(&model).unwrap_or_default();
+        images.into_iter().flatten().collect()
+    }
+
     /// The picture file of a texture of a model, if the texture is a file of its own.
     pub fn get(&self, model: AssetId, texture: usize) -> Option<AssetId> {
         self.0.get(&model)?.get(texture).copied().flatten()
@@ -108,20 +117,30 @@ pub(crate) trait AssetHandles: Component {
     fn named(&self, each: &mut dyn FnMut(Named));
 }
 
-/// Notes the assets and the entities of the handle components that changed.
+/// Notes the assets and the entities of the handle components that changed, and counts the
+/// uses that began and ended with them (REQ-ASSET-010).
 pub(crate) fn note_changed<H: AssetHandles>(
     changed: Query<(Entity, &H), Changed<H>>,
     mut removed: RemovedComponents<H>,
     mut work: ResMut<AssetWork>,
+    mut uses: ResMut<AssetUses>,
+    time: Res<Time>,
 ) {
     let removed: Vec<Entity> = removed.read().collect();
     if removed.is_empty() && changed.is_empty() {
         return;
     }
+    let (component, now) = (TypeId::of::<H>(), time.elapsed());
+    for entity in &removed {
+        uses.clear(*entity, component, now);
+    }
     work.entities.extend(removed);
     for (entity, handles) in changed.iter() {
         work.entities.push(entity);
-        handles.named(&mut |named| work.wanted.push(named));
+        let mut named = Vec::new();
+        handles.named(&mut |asset| named.push(asset));
+        work.wanted.extend(&named);
+        uses.set(entity, component, named, now);
     }
 }
 
@@ -131,6 +150,7 @@ type StoresMut<'w> = (
     ResMut<'w, Assets<EncodedImage>>,
     ResMut<'w, Assets<HdrImage>>,
     ResMut<'w, ModelImages>,
+    ResMut<'w, AssetUses>,
 );
 
 /// Where the files are read, and how much time taking them may use in a frame.
@@ -150,7 +170,7 @@ type Reading<'w> = (
 pub(crate) fn load_assets(
     mut work: ResMut<AssetWork>,
     mut names: ResMut<AssetNames>,
-    (mut models, mut images, mut skies, mut model_images): StoresMut<'_>,
+    (mut models, mut images, mut skies, mut model_images, mut uses): StoresMut<'_>,
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
@@ -176,7 +196,7 @@ pub(crate) fn load_assets(
         for named in wanted {
             begin(&mut loader, &mut queue, named);
         }
-        spent = take_finished(&mut loader, &mut queue, budget.0);
+        spent = take_finished(&mut loader, &mut queue, &mut uses, budget.0);
     }
     if queue.spent() != spent {
         queue.set_spent(spent);
@@ -212,10 +232,15 @@ fn begin(loader: &mut Loader<'_>, queue: &mut AssetQueue, named: Named) {
 /// Takes finished assets into the stores until the budget is used, and at least one.
 ///
 /// A model that is read asks for the pictures that its file names, and becomes loaded when
-/// they are loaded or failed. So an entity never shows a model without its pictures.
+/// they are loaded or failed. It counts as a use of each of them (REQ-ASSET-010). So an entity never shows a model without its pictures.
 ///
 /// Returns the time that it used.
-fn take_finished(loader: &mut Loader<'_>, queue: &mut AssetQueue, budget: Duration) -> Duration {
+fn take_finished(
+    loader: &mut Loader<'_>,
+    queue: &mut AssetQueue,
+    uses: &mut ResMut<AssetUses>,
+    budget: Duration,
+) -> Duration {
     let start = Instant::now();
     let mut taken = 0;
     while taken == 0 || start.elapsed() < budget {
@@ -226,6 +251,8 @@ fn take_finished(loader: &mut Loader<'_>, queue: &mut AssetQueue, budget: Durati
         let model = loader.finish(done.named, &done.file, done.content);
         if let Some((scene, images)) = model {
             for image in &images {
+                // The model uses the picture until the model is removed.
+                uses.begin(Named::Image(*image));
                 begin(loader, queue, Named::Image(*image));
             }
             queue.keep_model(done.named.id(), scene, images);

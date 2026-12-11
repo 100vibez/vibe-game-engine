@@ -103,6 +103,8 @@ pub(super) struct Copies {
     /// The bind groups of materials that wait for a texture. They show the default texture
     /// in its place, and are forgotten when the table is made again.
     pub bind_groups: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
+    /// The removals of assets that the renderer has seen (`Stores::removals`).
+    pub removals: u64,
 }
 
 impl Copies {
@@ -122,6 +124,7 @@ impl Default for Copies {
             take: TakeCopies::Within(AssetBudget::default().0),
             models: HashSet::new(),
             bind_groups: HashMap::new(),
+            removals: 0,
         }
     }
 }

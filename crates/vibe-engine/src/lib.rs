@@ -43,11 +43,13 @@ pub mod math;
 
 // Convenience module
 mod asset_handles;
+mod asset_holds;
 mod asset_loader;
 mod asset_loading;
 mod asset_marks;
 mod asset_queue;
 mod asset_stores;
+mod asset_uses;
 mod convenience;
 pub use convenience::DefaultPlugins;
 
@@ -123,9 +125,11 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets};
+    pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
     pub use crate::asset_marks::{FailedAssets, WaitingForAssets};
     pub use crate::asset_queue::{AssetBudget, AssetQueue};
+    pub use crate::asset_uses::AssetRemovalWait;
     pub use crate::assets::{
         AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, LoadState,
     };

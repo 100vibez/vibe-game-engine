@@ -56,12 +56,21 @@ pub(super) const MATERIAL_CONTENTS: [TextureContent; 5] = [
 /// roughness and occlusion, for example, and becomes a texture for each.
 type Key = (TextureId, TextureContent);
 
+/// A texture on the GPU.
+struct OnGpu {
+    /// Keeps the texture of the view.
+    _texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    /// Memory of the GPU that the texture needs.
+    bytes: usize,
+}
+
 /// All textures of materials that are loaded.
 pub(super) struct Textures {
     device: wgpu::Device,
     queue: wgpu::Queue,
     importer: Arc<TextureImporter>,
-    loaded: HashMap<Key, (wgpu::Texture, wgpu::TextureView)>,
+    loaded: HashMap<Key, OnGpu>,
     /// Pictures that could not be made into textures. They are reported once, and not tried
     /// again.
     failed: HashSet<Key>,
@@ -97,8 +106,7 @@ impl Textures {
 
     /// Returns a loaded texture.
     pub fn view(&self, id: TextureId, content: TextureContent) -> Option<&wgpu::TextureView> {
-        let (_, view) = self.loaded.get(&(id, content))?;
-        Some(view)
+        Some(&self.loaded.get(&(id, content))?.view)
     }
 
     /// The average of a colour texture, in linear light.
@@ -216,9 +224,45 @@ impl Textures {
             let average = Vec3::from(texture.average_color);
             self.average_colors.insert(id, average);
         }
-        self.bytes += texture.bytes();
-        let view = on_gpu.create_view(&wgpu::TextureViewDescriptor::default());
-        self.loaded.insert(key, (on_gpu, view));
+        let bytes = texture.bytes();
+        self.bytes += bytes;
+        let on_gpu = OnGpu {
+            view: on_gpu.create_view(&wgpu::TextureViewDescriptor::default()),
+            _texture: on_gpu,
+            bytes,
+        };
+        if let Some(before) = self.loaded.insert(key, on_gpu) {
+            self.bytes -= before.bytes;
+        }
+    }
+
+    /// Frees the textures of every picture for which `is_kept` says no, and forgets what is
+    /// known about it. A texture leaves the GPU when nothing draws with it any more.
+    pub fn keep_only(&mut self, is_kept: impl Fn(TextureId) -> bool) {
+        let mut freed = 0;
+        self.loaded.retain(|(id, _), texture| {
+            let kept = is_kept(*id);
+            if !kept {
+                freed += texture.bytes;
+            }
+            kept
+        });
+        self.bytes -= freed;
+        self.failed.retain(|(id, _)| is_kept(*id));
+        self.average_colors.retain(|id, _| is_kept(*id));
+    }
+
+    /// Forgets textures that a thread made and that are not taken.
+    pub fn leave(&mut self, id: TextureId, contents: &[TextureContent]) {
+        for content in contents {
+            self.making.remove(&(id, *content));
+        }
+    }
+
+    /// The number of textures on the GPU.
+    #[cfg(test)]
+    pub fn count(&self) -> usize {
+        self.loaded.len()
     }
 }
 
