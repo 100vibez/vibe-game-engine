@@ -154,7 +154,7 @@ The Inspector shows the selected entity, and its values can be changed there:
 | **Add Component** | A menu of the components that the entity does not have. See [Components](entity-operations.md#components) |
 
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
-- A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. Any other value of a component is shown as text and cannot be changed.
+- A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. Any other value of a component is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
 - Each change is one undo step. One drag is one step, however long it lasts.
 
 With nothing selected the pane says "Nothing is selected". With several entities selected it says how many. With a file selected in the Assets pane it shows the path of the file.

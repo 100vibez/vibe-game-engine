@@ -16,6 +16,7 @@ mod hierarchy;
 #[path = "inspector/main.rs"]
 mod inspector;
 mod inspector_components;
+mod inspector_physics;
 mod layout;
 mod menus;
 mod model_thumbnails;

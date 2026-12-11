@@ -6,7 +6,7 @@ use vibe_scene::{ComponentData, EntityData};
 
 use crate::session::NewComponent;
 
-use super::{Action, Fields, TextTarget};
+use super::{physics, Action, Fields, TextTarget};
 
 /// How much a number field of a component changes per point of drag.
 const NUMBER_SPEED: f64 = 0.1;
@@ -60,18 +60,26 @@ fn clicked_item(ui: &mut egui::Ui, addable: &[NewComponent]) -> Option<NewCompon
 }
 
 /// One component of the entity being shown.
-struct Component<'a> {
+pub(super) struct Component<'a> {
     entity: Uuid,
     name: &'a str,
-    data: &'a ComponentData,
+    pub(super) data: &'a ComponentData,
 }
 
 impl Component<'_> {
     fn show(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
+        if self.name == physics::RIGID_BODY {
+            physics::rigid_body(self, fields, ui);
+            return;
+        }
         let Some(values) = self.data.as_json().as_object() else {
             ui.monospace(self.data.as_json().to_string());
             return;
         };
+        if self.name == physics::COLLIDER {
+            physics::collider(self, fields, ui, values);
+            return;
+        }
         egui::Grid::new(("component_values", self.name))
             .num_columns(2)
             .show(ui, |ui| {
@@ -83,15 +91,24 @@ impl Component<'_> {
     }
 
     /// The name of one value and its field. A change becomes an action.
-    fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
+    pub(super) fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
         ui.label(key);
-        let Some((new_value, drag)) = self.value(fields, ui, key, value) else {
-            return;
-        };
+        if let Some((new_value, drag)) = self.value(fields, ui, key, value) {
+            self.set(fields, key, new_value, drag);
+        }
+    }
+
+    /// Changes one value of the component and leaves the others as they are.
+    pub(super) fn set(&self, fields: &mut Fields<'_>, key: &str, value: Value, drag: Option<Uuid>) {
         let mut data = self.data.clone();
-        data.set(key, new_value);
+        data.set(key, value);
+        self.replace(fields, data.0, drag);
+    }
+
+    /// Changes the whole data of the component.
+    pub(super) fn replace(&self, fields: &mut Fields<'_>, data: Value, drag: Option<Uuid>) {
         let name = self.name.to_string();
-        let action = Action::SetComponent(self.entity, name, data, drag);
+        let action = Action::SetComponent(self.entity, name, ComponentData(data), drag);
         fields.actions.push(action);
     }
 

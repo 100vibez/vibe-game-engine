@@ -75,6 +75,8 @@ egui_tiles = "0.19"
 # Internal crates
 vibe-assets = { path = "../vibe-assets" }
 vibe-core = { path = "../vibe-core" }
+# The types of `RigidBody` and `Collider`, so that the Inspector writes what a game reads.
+vibe-physics = { path = "../vibe-physics" }
 vibe-renderer = { path = "../vibe-renderer" }
 vibe-scene = { path = "../vibe-scene" }
 vibe-text = { path = "../vibe-text" }

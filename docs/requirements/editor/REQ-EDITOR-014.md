@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of
 
 ## Notes
 
-Adding and removing components is REQ-EDITOR-067.
+Adding and removing components is REQ-EDITOR-067. `RigidBody` and `Collider` have fields of their own (REQ-EDITOR-072).
