@@ -31,6 +31,8 @@ The entities are seen in the viewport, but their operations could be reached onl
 
 Tests named `req_editor_053_*` in `crates/vibe-editor/tests/viewport_tools/menu.rs`, with `egui_kittest`.
 
+**Not covered by a test yet (#474):** criterion 4: the items Empty Entity, Cube and Plane of Create, and Copy; criterion 6: that Create is disabled in play mode.
+
 ## Notes
 
 The menu has no Rename: an entity is renamed in the Hierarchy or the Inspector. A created entity is placed where Create of the Hierarchy places it, not under the pointer.

@@ -17,6 +17,8 @@ A collider SHALL be created at its entity's world pose with the entity's scale a
 
 Collider-only entities are created at the origin, attachment of a collider to its body depends on which of two systems runs first, and scale is ignored (`crates/vibe-physics/src/systems.rs:104-230`).
 
+The rationale describes the code before issue #306.
+
 ## Acceptance criteria
 
 1. A collider-only entity at position (5, 0, 0) blocks a ray cast aimed at (5, 0, 0) and not one aimed at the origin.

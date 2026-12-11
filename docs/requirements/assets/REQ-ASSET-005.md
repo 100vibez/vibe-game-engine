@@ -17,6 +17,8 @@ A system SHALL be able to read, for a handle, whether its asset is loading, load
 
 Only the renderer knows what is loaded, and it tells no one. A game cannot show a loading screen, and cannot tell a model that is late from one that is missing.
 
+The rationale describes the code before issue #383.
+
 ## Acceptance criteria
 
 1. A resource of the world answers for a handle with one of: loading, loaded, failed.

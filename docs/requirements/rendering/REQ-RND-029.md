@@ -15,7 +15,7 @@ For each job of the frame that ADR-0010 names as a slot, the technique that does
 
 ## Rationale
 
-Studies give more than one good answer for the same job: two encoders for textures, several ways to gather indirect light. A feature used to be a switch that was on or off; `RenderConfig` in `pipeline_config.rs` now has one setting for each slot. Passes hand textures to each other through maps with names as keys. Every pass was named in one function of 730 lines (`build_forward_plus_pipeline`); since pull request #270 that function is 18 lines that call one function for each pass, in the order of `PASSES` in `pipeline_builder.rs`. A second technique for a job can only be added by editing that list and the shader of every surface.
+Studies give more than one good answer for the same job: two encoders for textures, several ways to gather indirect light. A feature used to be a switch that was on or off; `RenderConfig` in `pipeline_config.rs` now has one setting for each slot. Passes handed textures to each other through maps with names as keys. Every pass was named in one function of 730 lines (`build_forward_plus_pipeline`). Pull request #270 made it 18 lines that called one function for each pass, in the order of a list `PASSES` in `pipeline_builder.rs`. A second technique for a job could only be added by editing that list and the shader of every surface. Now the function builds the features of `FrameFeatures` in their order.
 
 ## Acceptance criteria
 
@@ -52,6 +52,8 @@ Criteria 1 to 8 and 10 have tests since #384 (step 4 of ADR-0010), and 9 since #
 | 9 | `the_shader_of_a_surface_contains_the_chosen_versions_only` in `crates/vibe-renderer/src/pbr/surface_shader.rs`, for all 32 choices of the five slots that reach into the shader of surfaces; `every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings` beside it validates each with naga and compares its bindings with its layouts |
 | 8, 10 | `settings.rs`, for the features named above |
 | 1, 3 | Review: `RenderConfig` in `pipeline_config.rs` and `slots.rs`; `FrameFeatures::update` is the one place that turns the configuration into features |
+
+**Not covered by a test yet (#474):** criterion 8: the settings `output.depth_format`, `debug.hiz_mip` and `debug.ssr_debug_mode` of `RenderConfig`. No test shows their effect.
 
 ## Notes
 

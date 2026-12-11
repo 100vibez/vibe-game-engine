@@ -31,6 +31,8 @@ A copy has a use only when the editor did not end in order: after a crash, or wh
 
 Tests in `crates/vibe-editor/tests/autosave.rs`, named `req_editor_051_*`: with the session alone for the rules, and with `egui_kittest` for the question (`req_editor_051_the_shell_asks_and_recovers`, `req_editor_051_the_shell_discards`).
 
+**Not covered by a test yet (#474):** criterion 2: that Save As and creating a project remove the copy.
+
 ## Notes
 
 The question has no Cancel: an unanswered copy would be replaced by the next autosave of the scene. The session operations are `recoverable_scene`, `recover_autosave`, `discard_autosave` and `remove_autosaves`. The copy is not compared by time with the scene file; a scene file changed outside the editor after the copy was written is still asked about. Closing the window while the question about unsaved changes is cancelled removes nothing.

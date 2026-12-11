@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #51; `scene_setting` in `crates/vibe-engine/src/game.rs` |
+| Source | Issue #51; `scene_setting` in `crates/vibe-engine/src/game.rs` (removed) |
 | Crates | `vibe-engine`, `vibe-renderer`, `vibe-scene` |
 
 ## Requirement
@@ -15,9 +15,9 @@ When a scene is spawned, the settings `AmbientLight` and `FogSettings` SHALL be 
 
 ## Rationale
 
-`spawn_scene_document` reads the two settings with `scene_setting`, which calls `ComponentData::to_value(...).ok()`. A value that does not read is dropped without a message. Neither `AmbientLight` (`crates/vibe-renderer/src/light.rs`) nor `FogSettings` (`crates/vibe-renderer/src/fog.rs`) has `#[serde(default)]`, so one missing field drops the whole entry: `"FogSettings": {"enabled": true, "density": 0.05}` gives no fog, and nothing says why.
+Before this was implemented, `spawn_scene_document` read the two settings with `scene_setting`, which called `ComponentData::to_value(...).ok()`. A value that did not read was dropped without a message. Neither `AmbientLight` (`crates/vibe-renderer/src/light.rs`) nor `FogSettings` (`crates/vibe-renderer/src/fog.rs`) had `#[serde(default)]`, so one missing field dropped the whole entry: `"FogSettings": {"enabled": true, "density": 0.05}` gave no fog, and nothing said why.
 
-`docs/scenes/scene-format.md` states it: "All fields are required. If one is missing, the entry is ignored without a message." The light components (`DirectionalLight`, `PointLight`, `SpotLight`) and `Camera` take defaults for missing fields, and the spawner reports unknown fields and unreadable data of components (REQ-SCENE-014). The settings are skipped by the spawner (`ComponentRegistry::is_setting`) and are therefore checked by neither rule.
+`docs/scenes/scene-format.md` stated it: "All fields are required. If one is missing, the entry is ignored without a message." The light components (`DirectionalLight`, `PointLight`, `SpotLight`) and `Camera` take defaults for missing fields, and the spawner reports unknown fields and unreadable data of components (REQ-SCENE-014). The settings are skipped by the spawner (`ComponentRegistry::is_setting`), and were therefore checked by neither rule.
 
 ## Acceptance criteria
 

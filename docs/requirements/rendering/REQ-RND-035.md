@@ -5,7 +5,7 @@
 | ID | REQ-RND-035 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #382; step 3 of the Renderer Design, `docs/rendering/design.md`, "Render scene" |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -35,7 +35,7 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 | Criterion | How |
 |---|---|
 | 1, 2 | `vibe-benchmark counts --check tools/benchmark/counts.json`, in CI |
-| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`. `later_frames_make_no_buffers` checks criterion 3 for the buffers, with a lamp that casts a shadow. `buffers_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the buffers |
+| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`. `later_frames_make_no_buffers` checks criterion 3 for the buffers, with a lamp that casts a shadow. `buffers_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the buffers. Bind groups have no such test yet |
 | 5 | `scripts/same_pictures.sh`, reported in each pull request |
 | 6 | `vibe-benchmark`, run by hand and reported in the pull request |
 
@@ -43,6 +43,8 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 
 REQ-RND-013 gives the counts with which this is checked.
 
-Issue #382 does the work in three pull requests: the buffers of the view and the scene, the parameter buffers of the passes, and the bind groups. Until all three are merged, the numbers of criterion 1 are not 0.
+Issue #382 does the work in three pull requests: the buffers of the view and the scene, the parameter buffers of the passes, and the bind groups. The first two are merged (#387 and #403): frames after the first make no buffer. The bind groups are not done yet. `tools/benchmark/counts.json` has 2,081 bind groups over the 30 frames of each scene, about 69 in each frame, so criterion 1 is not met. Issue #382 stays open for them. The uploaded bytes already meet criterion 2: about 11,345 bytes in each frame for `objects-2500` and `materials-64`, and 87,009 for `lights-64`.
 
 The second half of the target of the design, that such a frame "uploads only the data of its views", is not part of this requirement. It stays a candidate in `devlog/roadmap/rendering-backlog.md`.
+
+Accepted by the maintainer on 2026-12-12 (#471).

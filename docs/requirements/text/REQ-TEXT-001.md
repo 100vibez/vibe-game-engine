@@ -30,6 +30,8 @@ Text used the fonts of the operating system (`TextRenderer` of the former `vibe-
 
 Tests named `req_text_001_*` in `crates/vibe-text/tests/fonts.rs`, without a GPU and with only the built-in font, for criteria 1 and 3 to 6. Criterion 2 by `req_text_001_2_widths_and_line_breaks_are_fixed_numbers`, which has fixed expected widths and line breaks and runs in CI on Linux. Running it on macOS and Windows is still to be done.
 
+**Not covered by a test yet (#474):** criterion 2: the same widths and line breaks on macOS and Windows; CI runs only on Linux. Criterion 3: a font referred to by weight and style. `req_text_001_3_a_game_font_is_used_by_its_family` checks only that a weight and style the file does not have fall back to the nearest face; no test loads a bold or italic face and checks that it is chosen.
+
 ## Notes
 
 The choice of the built-in font is in `docs/decisions/ADR-0004-text-rendering.md`.

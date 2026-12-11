@@ -48,8 +48,8 @@ How passes work together, and what a game can change.
 | Forward shading | With a depth pass first | ✅&nbsp;Yes | For transparent objects, and for all with `Surface::Forward` |
 | Deferred shading | Surface data in textures, light afterwards | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) |
 | Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Geffroy et al. 2020) | ✅&nbsp;Yes | 16×9×24 blocks, sorted on the CPU |
-| Render graph | Passes declare what they read and write; memory is shared | 🟡&nbsp;Partly | Orders passes. Resources are found by name, and memory is not shared. Step 5 |
-| Custom passes and effects | Fixed points in the frame where a game adds its own | ❌&nbsp;No | Step 5 |
+| Render graph | Passes declare what they read and write; memory is shared | 🟡&nbsp;Partly | Passes declare what they read and write by typed handles, and the graph orders them (ADR-0010). Textures of the frame come from a pool, but two textures never share memory |
+| Custom passes and effects | Fixed points in the frame where a game adds its own | ✅&nbsp;Yes | At three points: after solid objects, before and after tone mapping. A game also fills the slot of ambient occlusion with its own version (REQ-RND-030) |
 | Custom shaders and materials | Shader code or a graph editor | ❌&nbsp;No | Step 6. A graph editor is not planned |
 | Several cameras | Split screen, picture in picture | ❌&nbsp;No | Step 5 |
 | Rendering to a texture | Mirrors, screens, portals | ❌&nbsp;No | Possible only for a whole scene without a window. Step 5 |
@@ -218,7 +218,7 @@ After the scene is lit.
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
 | Debug views | Surface data, light parts, overdraw | 🟡&nbsp;Partly | Depth, depth pyramid, overdraw, shadow maps and cascades |
-| Times per pass and counters |  | 🟡&nbsp;Partly | The benchmark measures each pass. Nothing is shown while a game runs, and there are no counters. Step 1 |
+| Times per pass and counters |  | 🟡&nbsp;Partly | Times of every pass on the CPU and the GPU (REQ-RND-014), and counts of every frame, checked in CI (REQ-RND-013). The viewer that shows them while a game runs is missing |
 | Benchmarks |  | 🟡&nbsp;Partly | `tools/benchmark`: four scenes and Sponza, each with a moving camera, reports that can be compared. Not in CI |
 | Reference by path tracing | In the engine or outside | 🟡&nbsp;Partly | `tools/reference` compares twelve scenes with Blender Cycles, also by FLIP, and ambient occlusion alone. A moving camera is measured; flicker between frames is not. REQ-RND-019 |
 | Pictures without a window |  | ✅&nbsp;Yes | Used by the picture tests in CI |

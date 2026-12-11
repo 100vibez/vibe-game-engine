@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-019 |
 | Area | Editor |
 | Priority | Low |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #70; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -28,6 +28,8 @@ A picture tells textures apart faster than a name. The old interface prepares th
 ## Verification
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, named `req_editor_019_*`. The snapshot is `tests/snapshots/assets_pane.png`.
+
+**Not covered by a test yet (#474):** criterion 2: decoding on a background thread, at most eight requests in one frame, and the pictures kept in `.vibe/Cache/thumbnails/` and read from there while the image is unchanged (the disk cache has unit tests in `crates/vibe-editor/src/thumbnails/tests.rs`, not named for this requirement); criterion 4: that Refresh reads the pictures again from the files.
 
 ## Notes
 

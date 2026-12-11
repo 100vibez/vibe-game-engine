@@ -30,6 +30,8 @@ The Assets pane is where the user finds the files of a project. The old interfac
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the scan without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_016_*`.
 
+**Not covered by a test yet (#474):** criterion 4: that an empty folder shows "This folder is empty".
+
 ## Notes
 
 Only the first content folder is shown, as in the old interface; a project with several content folders shows the others nowhere. The folder is read when the project is opened and on Refresh; the pane does not watch it for changes. Which folders are expanded is kept for the run of the editor and is not saved.

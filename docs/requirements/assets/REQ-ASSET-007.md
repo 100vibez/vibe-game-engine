@@ -30,7 +30,7 @@ The state of REQ-ASSET-005 answers for an asset. A game more often asks about en
 
 ## Verification
 
-Tests named `req_asset_007_*` in `vibe-engine`. Until loading leaves the main thread (REQ-ASSET-009) the loading system never leaves an asset in the state loading at the end of a frame. So a test sets that state in the store by hand before an entity names the asset, and gives the data some frames later. The test with a reader that the test opens and closes comes with REQ-ASSET-009.
+Tests named `req_asset_007_*` in `crates/vibe-engine/tests/asset_marks.rs`. They set the state loading in the store by hand before an entity names the asset, and give the data some frames later. `req_asset_009_frames_go_on_while_a_file_is_read` in `crates/vibe-engine/tests/asset_budget.rs` does the same with a reader that the test opens and closes.
 
 ## Notes
 

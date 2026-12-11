@@ -35,6 +35,6 @@ Two paths that reach one file through a link of the file system are two names. C
 
 A backslash is read as a separator on every platform, so that a scene written on one platform loads on another.
 
-**As built (issue #354).** The name is the type `AssetPath` of `vibe-assets`, which existed and only turned backslashes. The maps of the renderer still have text as their key, and since this issue the text is the file of the name under the asset root, so two spellings are one entry. A handle becomes the key with REQ-ASSET-003.
+**As built (issue #354).** The name is the type `AssetPath` of `vibe-assets`, which existed and only turned backslashes. The maps of the renderer still had text as their key, and since this issue the text is the file of the name under the asset root, so two spellings are one entry. A handle became the key with REQ-ASSET-004 (issues #365 and #369).
 
 A `..` at the start of an absolute path is dropped: nothing is above the root of the file system.

@@ -32,6 +32,8 @@ The Assets pane shows the open project's content folder, and nothing in the egui
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_031_*`. The native file dialog is replaced by a picker that answers with prepared paths.
 
+**Not covered by a test yet (#474):** criterion 1: that each recent project shows its folder and when it was last opened.
+
 ## Notes
 
 The rule is the session operation `EditorSession::switch_project`; `open_project`, which leaves the open scenes open, was the operation of the old interface. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists are removed from the list when the editor starts.

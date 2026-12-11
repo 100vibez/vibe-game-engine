@@ -28,7 +28,9 @@ Stop puts back the scene as it was before Play. A change made during play was th
 
 ## Verification
 
-Tests in `crates/vibe-editor/tests/play_mode.rs`, named `req_editor_045_*`.
+Tests in `crates/vibe-editor/tests/play_mode.rs`, named `req_editor_045_*`. That Stop puts back the selection of before Play (criterion 3) is checked by `req_editor_001_stop_restores_scene_selection_and_camera` in `crates/vibe-editor/tests/session/main.rs`.
+
+**Not covered by a test yet (#474):** criterion 6: that Redo in the Edit menu and Create Empty in the Entity menu are disabled in play mode.
 
 ## Notes
 

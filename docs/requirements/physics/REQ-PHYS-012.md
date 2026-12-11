@@ -19,6 +19,8 @@ When rapier cannot build the shape of a `Collider`, the physics systems SHALL cr
 
 The game gets a ball of radius 0.5 where it asked for a mesh, and the entity is registered as if nothing had happened. Nothing tells the author that the data is wrong.
 
+The rationale describes the code before issue #306.
+
 ## Acceptance criteria
 
 1. A `Collider` with `ColliderShape::ConvexHull` and no points creates no rapier collider: `PhysicsWorld::collider_handle` returns `None` for the entity and the number of colliders is unchanged.

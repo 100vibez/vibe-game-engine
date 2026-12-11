@@ -23,6 +23,8 @@ Adding a physics plugin SHALL NOT replace a `PhysicsConfig` that the game suppli
 
 The configuration takes effect only when it is given after `DefaultPlugins`, and nothing reports the case where it is lost.
 
+The rationale describes the code before issue #302.
+
 ## Acceptance criteria
 
 1. `PhysicsPlugin` is added, then `PhysicsPluginWithConfig` with gravity (0, -20, 0). The `PhysicsConfig` resource has gravity (0, -20, 0).

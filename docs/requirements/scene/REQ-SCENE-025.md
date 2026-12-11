@@ -31,6 +31,8 @@ A system of a game SHALL be able to ask for a scene to be loaded and for a loade
 
 Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned into an app and updated frame by frame, with systems that count the entities they see.
 
+**Not covered by a test yet (#474):** criterion 5: that a failed load is written to the log once.
+
 ## Notes
 
 `InitialSceneError` goes away with this, or stays as a view of the state of the first request; the pull request says which.

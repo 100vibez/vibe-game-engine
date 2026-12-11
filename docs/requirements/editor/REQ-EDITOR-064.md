@@ -30,8 +30,10 @@ A picture tells models apart faster than a name, as it does for images (REQ-EDIT
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/model_thumbnails.rs`, named `req_editor_064_*`. They lend a GPU, or a software driver, to the shell as the window does. A unit test of the background thread is in `crates/vibe-editor/src/model_loader.rs`.
 
+**Not covered by a test yet (#474):** criterion 3: that the thread reads one file at a time, and that at most one picture is drawn in a frame.
+
 ## Notes
 
-The window lends its GPU once per frame through `EditorShell::render_model_thumbnails`; the shell itself still needs none, so its other tests run without one. The picture is 128 by 128 pixels and shows the first primitive of the first mesh of the file only, in its base colour or base colour texture, without the transforms of the file's nodes. A model of several parts is therefore shown by one part. A complete picture belongs with the engine's renderer in the editor (issue #125).
+The window lends its GPU once per frame through `EditorShell::render_model_thumbnails`; the shell itself still needs none, so its other tests run without one. The picture is 128 by 128 pixels and shows the first primitive of the first mesh of the file only, in its base colour or base colour texture, without the transforms of the file's nodes. A model of several parts is therefore shown by one part. A complete picture belongs with the engine's renderer in the editor (REQ-EDITOR-068, issue #321).
 
 The camera of the old code looked at the model from behind and from the side, with the Z axis of the model down. It was written for files whose vertices have the Z axis up, which a glTF file does not have.

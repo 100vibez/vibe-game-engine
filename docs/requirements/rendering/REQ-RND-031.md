@@ -36,6 +36,8 @@ The steps of ADR-0010 move every pass of the renderer. The picture tests measure
 
 The comparison was first tried on a change of the engine that alters a picture in pull request #315: `scripts/same_pictures.sh` found 26 of 27 pictures equal in every byte and reported the one that differed, `scale-half`, the only picture at a render size smaller than the display, which that change was meant to alter. Criterion 5 has no command: the runs are started by hand.
 
+**Not covered by a test yet (#474):** criterion 1: the set of `vibe-benchmark pictures` (`feature_shots` in `tools/benchmark/src/pictures.rs`) has no picture with `Transparent::None`, so not every version of every slot is drawn.
+
 ## Notes
 
 Where the values come from, since no study applies: pictures with temporal anti-aliasing are equal from run to run on one machine only if the frames are the same, so the tool draws a fixed number of frames with a fixed step of time. The limit of 1 of 255 allows a shader to add the same numbers in another order, and nothing a person can see. Single runs of one build on an Apple M5 differ by several percent (see below), which is why the criterion asks for a median of five and allows 3%.

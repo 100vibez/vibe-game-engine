@@ -30,6 +30,8 @@ In the old interface the context menu acts on the current selection and ignores 
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs` and `req_editor_010_duplicate_selects_the_copies` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_010_*`.
 
+**Not covered by a test yet (#474):** criterion 3: Create > Cube and Create > Sphere.
+
 ## Notes
 
 Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface.

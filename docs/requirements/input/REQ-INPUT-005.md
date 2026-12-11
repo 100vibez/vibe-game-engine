@@ -26,3 +26,7 @@ The release handler clears `just_pressed` (`crates/vibe-input/src/keyboard.rs:78
 ## Verification
 
 Unit tests on `Keyboard` and `Mouse`.
+
+## Notes
+
+Criterion 3 already holds: the systems that write `Keyboard` and `Mouse` clear both flags before they read the reports of the frame (`crates/vibe-input/src/systems.rs`).

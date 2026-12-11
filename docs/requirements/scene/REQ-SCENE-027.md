@@ -53,13 +53,13 @@ The registry encodes one component and puts an encoded component on an entity: c
 
 **Problems.** A name that is not registered and data that the type cannot read are the problems that the spawner reports for a text scene (`SpawnProblem::UnknownComponent`, `SpawnProblem::InvalidData`). Bytes that the type cannot read, or that are longer than the component, are `InvalidData` at load.
 
-**A field that names an entity** is in the bytes as its id. It is read only while the entities of a scene are known, as in a text scene. The build step of REQ-SCENE-026 has to give the ids of the scene; no function for that is public yet, so criterion 6 is tested next to the code.
+**A field that names an entity** is in the bytes as its id. It is read only while the entities of a scene are known, as in a text scene. Since issue #466 the build step of REQ-SCENE-026 reads the field against the ids of the scene. That the field holds the entity after the load needs REQ-SCENE-028; until then criterion 6 is tested next to the code.
 
 Tests: `crates/vibe-scene/tests/encoding.rs`, the tests of `crates/vibe-scene/src/registry/encoding.rs` (criterion 6), and `req_scene_027_*` in `crates/vibe-engine/tests/scene_components.rs` (the physics components).
 
 ### As built (issue #466)
 
-Criterion 7: the bytes of a runtime scene begin with a header that names the encoding and its version (REQ-SCENE-026, "The bytes"). Each runtime scene of a pack has it.
+Criterion 7: the bytes of a runtime scene begin with a header that names the encoding and its version (REQ-SCENE-026, "The bytes"). There is no pack yet (REQ-SCENE-026, criterion 1), so each runtime scene has the header.
 
 A registered type is now built into a runtime scene with no other registration. **Still open:** reading it from a runtime scene into a world, which is REQ-SCENE-028. The status stays `Accepted` until then.
 

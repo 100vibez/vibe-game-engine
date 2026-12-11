@@ -30,6 +30,8 @@ Several scenes can be open, and every pane shows the active one. Without the tab
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/scene_tabs.rs`, named `req_editor_036_*`. The snapshot is `tests/snapshots/scene_tabs.png`.
 
+**Not covered by a test yet (#474):** criterion 5: that Open Recent Scene is disabled in play mode.
+
 ## Notes
 
 Play mode keeps a copy of the scene it started in and puts it back into the active scene at Stop, so the active scene must not change meanwhile. The other ways to change the scene in play mode are refused by REQ-EDITOR-044. Closing a scene is REQ-EDITOR-039.

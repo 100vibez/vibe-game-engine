@@ -5,7 +5,7 @@
 | ID | REQ-RND-016 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Step 2 of the Renderer Design, `docs/rendering/design.md`; analysis in issue #80 |
 | Crates | An example, to be decided in the issue; `scripts/fetch_sponza.py` |
 
@@ -42,3 +42,7 @@ The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3b
 The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. They are loaded while the first frame waits, which stays so until step 6.
 
 Not covered: the curtains, ivy, trees and candles (stage C of the design), and the HDR sky of the scene (step 6).
+
+State on 2026-12-12. Built: the script of criterion 1. The benchmark and `vibe-reference` have a scene `sponza`, and without the scene they say which command fetches it (part of criterion 2). The path of the benchmark goes along the courtyard, into the arcade and up (`tools/benchmark/src/scenes.rs`), which is part of criterion 6. Not built: the viewer (criteria 2 and 3), one place for sun, sky, exposure and cameras (criterion 4), the comparison with the pictures of the scene (criterion 5), and the credits (criterion 7).
+
+Accepted by the maintainer on 2026-12-12 (#471).

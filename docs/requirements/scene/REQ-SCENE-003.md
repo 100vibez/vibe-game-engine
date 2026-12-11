@@ -15,7 +15,7 @@ Physics components written in a scene document SHALL be spawned as the `vibe-phy
 
 ## Rationale
 
-The spawner matches component names in a hard-coded list of renderer types and drops everything else, including `RigidBody` and `Collider` (`crates/vibe-scene/src/spawner.rs:242`). The scene builder's physics schema also differs from the `vibe_physics` types.
+This describes the code before the change. The spawner matches component names in a hard-coded list of renderer types and drops everything else, including `RigidBody` and `Collider` (`crates/vibe-scene/src/spawner.rs:242`). The scene builder's physics schema also differs from the `vibe_physics` types.
 
 ## Acceptance criteria
 

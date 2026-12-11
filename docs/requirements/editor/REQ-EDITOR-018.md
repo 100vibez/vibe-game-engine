@@ -27,7 +27,7 @@ The Inspector shows the selected asset, so the editor has one selection: an asse
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs` and `req_editor_018_selecting_an_asset_clears_the_entity_selection` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_018_*`. A double click is two clicks within egui's double-click time.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs` and `req_editor_018_selecting_an_asset_clears_the_entity_selection` in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_018_*`. A double click is two clicks within egui's double-click time. That a scene that is open already becomes the active one (criterion 4) is checked by `req_editor_033_save_as_and_open_scene_use_file_dialogs` in `crates/vibe-editor/tests/save_dialogs.rs`: a double click and Open Scene... open a scene through the same operation of the session.
 
 ## Notes
 

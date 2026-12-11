@@ -30,6 +30,8 @@ The old interface cannot make an entity the child of another or change a parent;
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs` and a test of the rules in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_009_*`.
 
+**Not covered by a test yet (#474):** criterion 1: that a collapsed parent is expanded by the drop; criterion 3: that dragging a row that is not selected moves only that entity while other entities are selected.
+
 ## Notes
 
 A move of several entities is one undo step per entity, like deleting several entities: the command history has no grouping yet. The order of entities under one parent cannot be changed by dragging.

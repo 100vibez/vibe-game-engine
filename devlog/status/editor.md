@@ -35,22 +35,23 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 
-## Measures (2026-12-09)
+## Measures (2026-12-12)
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 61, all `Verified` |
-| Tests named after a requirement (`req_editor_NNN_*`) | 246 |
-| All tests of the crate | 403 |
+| Editor requirements | 65: 56 `Verified`, 5 `Implemented` (019, 043, 046, 048, 052), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 260 |
+| Functions marked `#[test]` in the crate | 431 |
 | Picture snapshots | 9 |
 
-Every requirement names its tests. Six requirements say which part of a criterion has no automated test (021, 046, 048, 050, 052, 053).
+Every requirement names its tests. The check of #471 (2026-12-12) wrote into each file what no test checks yet, with #474, where those tests are written. Five requirements have a whole criterion without a test, so they are `Implemented` until then.
 
 ## Not done
 
 | Item | Issue | Waits for |
 |---|---|---|
-| The engine renderer in the viewport: meshes, materials, lights; children drawn under their parents; more than 256 entities (REQ-EDITOR-068 to 071) | #321 | #86 |
+| The engine renderer in the viewport: meshes, materials, lights; more than 256 entities (REQ-EDITOR-068 to 071). Children are drawn at their world transform since #443 | #321 | #86 |
+| Tests for the criteria that no test checks yet | #474 | |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
 | File operations in the Assets pane | none | |
 
@@ -58,10 +59,10 @@ The known limitations of each area are listed at the end of its page in `docs/ed
 
 ## Known debts
 
-- Two files of the crate are longer than the limit of 500 lines: `src/entity_renderer.rs` (519) and `src/grid.rs` (501). Both are in the baseline of `scripts/code_standards.py` and may not grow.
+- Two files of the crate are longer than the limit of 500 lines: `src/entity_renderer.rs` (516) and `src/grid.rs` (501). Both are in the baseline of `scripts/code_standards.py` and may not grow.
 - The length of functions is checked by `scripts/code_standards.py` in CI, against its baseline, although the workspace allows the clippy lint `too_many_lines` for normal builds.
 - Line coverage of the crate, first measured on 2026-12-05: 91.6 % of 9225 lines. It is reported nightly and has no gate.
 
 ---
 
-*Last updated: 2026-12-09.*
+*Last updated: 2026-12-12.*

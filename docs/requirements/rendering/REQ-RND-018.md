@@ -36,7 +36,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/shadows.rs`.
 | 2 | `shadows_follow_objects_that_move_and_vanish`, and `an_object_that_has_just_stopped_…`, `shadows_are_right_when_they_are_switched_on_again` and `the_shadow_follows_the_alpha_of_a_material` in `changes.rs`. That the other maps are not drawn is not tested |
 | 4 | `shadows_are_right_after_the_camera_has_moved` |
 | 6 | `shadows_are_right_after_the_camera_has_moved`, and REQ-RND-006 |
-| 1, 3, 5, 7 | By inspection of `pass/shadow_pass.rs`, until the counters of REQ-RND-013 exist |
+| 1, 3, 5, 7 | By inspection of `pass/shadow_pass.rs`. The counters of REQ-RND-013 exist, but no test uses them for these criteria yet |
 
 Measured in Sponza on an Apple M5: with a still camera, the pass is below 0.3 ms. It took 4.7 ms before.
 

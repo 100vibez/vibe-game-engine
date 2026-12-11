@@ -34,4 +34,4 @@ Tests in `crates/vibe-editor/tests/inspector_components.rs`, named `req_editor_0
 
 The session operations are `EditorSession::addable_components`, `add_component` and `remove_component`. `RigidBody` and `Collider` were added to the list with issue #335; their values are changed as REQ-EDITOR-072 says. `AmbientLight` and `FogSettings` are settings of a scene and not components of an entity.
 
-A value of a component that is not a flag, a number, a text or a list of numbers is shown as text and cannot be changed (REQ-EDITOR-014). That holds for the shape of a new `Mesh`, which is a cube, and for the projection of a new `Camera`. The viewport draws no lights, cameras or sky (issue #125), so an added light changes nothing on screen.
+A value of a component that is not a flag, a number, a text or a list of numbers is shown as text and cannot be changed (REQ-EDITOR-014). That holds for the shape of a new `Mesh`, which is a cube, and for the projection of a new `Camera`. The viewport draws no lights, cameras or sky (REQ-EDITOR-068, issue #321), so an added light changes nothing on screen.

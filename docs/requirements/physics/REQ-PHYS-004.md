@@ -17,6 +17,8 @@ Changes made to physics-related components after creation SHALL be applied to th
 
 Synchronisation from the ECS happens only when a body is created (`crates/vibe-physics/src/systems.rs:23-101,512-536`). Initial velocity is ignored, kinematic bodies cannot be driven, and edits to `Transform` are overwritten by the write-back.
 
+The rationale describes the code before issue #311.
+
 ## Acceptance criteria
 
 1. A body spawned with a non-zero `Velocity` moves with that velocity in the first step.

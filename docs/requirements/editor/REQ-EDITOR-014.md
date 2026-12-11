@@ -30,6 +30,8 @@ In the old interface component values are shown but cannot be changed; a checkbo
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_014_*`.
 
+**Not covered by a test yet (#474):** criterion 3: that moving the focus elsewhere applies a text; criterion 5: that such a value cannot be changed (that it is shown as text is checked by `req_editor_011_one_entity_shows_its_values`).
+
 ## Notes
 
 Adding and removing components is REQ-EDITOR-067. `RigidBody` and `Collider` have fields of their own (REQ-EDITOR-072).

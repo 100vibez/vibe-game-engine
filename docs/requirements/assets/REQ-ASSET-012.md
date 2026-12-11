@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-012 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-assets` |
 
@@ -16,6 +16,8 @@ The engine SHALL have a build step that writes the asset files that a game names
 ## Rationale
 
 A game reads each model and picture as its own file under the asset root. A shipped game then carries a folder of many files, and a game on the web cannot read a folder at all. `vibe-assets` has a pack format with chunks, compression, an index and a packer, and nothing at run time or in a build uses them. The build step of scenes (REQ-SCENE-026) writes a pack, and the assets that those scenes name belong beside them.
+
+The rationale describes the code before issue #449.
 
 ## Acceptance criteria
 
@@ -41,7 +43,7 @@ Which component fields name an asset is known to the engine for its own types (d
 
 ### As built (issue #449)
 
-This is the first part: criteria 1, 3, 4, 5 and 7, for a list of names. The assets that scenes name came with issue #457, below. **Open, so the status is `Accepted`:** building only what changed (criterion 6).
+This is the first part: criteria 1, 3, 4, 5 and 7, for a list of names. The assets that scenes name came with issue #457, below. **Open, so the status is `Implemented`:** building only what changed (criterion 6).
 
 The functions are `build_asset_pack(root, reader, names, pack, index)`, which writes to any two writers, and `build_asset_pack_files(root, reader, names, pack, index)`, which writes two files. They are in `vibe-assets`. Each name is read against the root through the `AssetReader`, as a game reads it. They return an `AssetPackReport`: the names that were written, the bytes of the files, and the id of the build.
 

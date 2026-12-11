@@ -30,6 +30,8 @@ A scene that cannot be closed stays open until the editor exits. The question is
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/scene_tabs.rs`, named `req_editor_039_*`.
 
+**Not covered by a test yet (#474):** criterion 4: that the scene stays open and the question stays when the save fails; criterion 5: that Escape leaves the scene open.
+
 ## Notes
 
 On macOS the shortcut is Cmd+W. The old interface has no shortcut and no menu item for this.

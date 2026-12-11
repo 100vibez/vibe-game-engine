@@ -28,7 +28,7 @@ The old interface arranges its panels in a fixed split tree: only the split rati
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/shell.rs`, named `req_editor_002_*`. They find widgets by their accessible name and need no window. The snapshot is `tests/snapshots/default_layout.png`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/shell.rs`, named `req_editor_002_*`. They find widgets by their accessible name and need no window. The snapshot is `tests/snapshots/default_layout.png`. The Help menu of criterion 4 is checked by `req_editor_040_save_project_and_about_report_in_the_console` in `crates/vibe-editor/tests/menus.rs`.
 
 ## Notes
 

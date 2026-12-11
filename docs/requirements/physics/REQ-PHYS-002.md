@@ -17,6 +17,8 @@ An `ExternalForce` component SHALL apply its force and torque once per physics s
 
 `apply_forces` calls rapier's `add_force` every frame without resetting (`crates/vibe-physics/src/systems.rs:306`). `add_force` accumulates, so the applied force grows with every frame. The call also passes `wake_up = true` unconditionally, so bodies never sleep.
 
+The rationale describes the code before issue #302.
+
 ## Acceptance criteria
 
 1. A body of mass 1 kg with a constant force of 1 N and no gravity has velocity 1 m/s ± 1% after one simulated second.

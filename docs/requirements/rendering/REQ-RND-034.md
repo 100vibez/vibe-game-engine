@@ -5,7 +5,7 @@
 | ID | REQ-RND-034 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #51; `RenderContext::new` in `crates/vibe-renderer/src/context.rs` |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-core` |
 
@@ -35,8 +35,10 @@ When `WindowConfig::vsync` is false, the window's surface SHALL present frames w
 | 1 to 3 | Unit tests named `req_rnd_034_*` in `crates/vibe-renderer/src/context/present_mode.rs` of the choice of the present mode from the value of `vsync` and the list of modes that a surface offers. `RenderContext::set_vsync` makes the choice and writes the warning; the renderer of `vibe-engine` calls it once, when it creates the surface |
 | 4 | Review of `RenderContext::resize`: it changes only the size in `surface_config`, which holds the chosen mode. Configuring the surface again after `Outdated` or `Lost` goes through `resize` |
 | 5 | Tests named `req_rnd_034_*` in `crates/vibe-engine/tests/window_config.rs` that read `WindowConfig` from the app of `Game::into_app` |
-| 6 | By hand, on a machine with a window; the result is written in the pull request |
+| 6 | By hand, in pull request #363: `simple-scene` in a release build, on an NVIDIA RTX 2080 Super with Vulkan and a display of 60 Hz, a window of 1280×720, about 8 s each. With `vsync` true the present mode was `Fifo`, at 60.0 frames per second. With `vsync` false it was `Immediate`, at about 3,500 to 3,700 frames per second |
 
 ## Notes
 
 A change of `vsync` while the game runs is not part of this requirement: the value is read when the window's surface is created. The headless renderer has no surface, and the value does not apply to it.
+
+Accepted by the maintainer on 2026-12-12 (#471).
