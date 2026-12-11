@@ -90,7 +90,7 @@ pub struct BloomSettings {
     /// Controls the smoothness of the threshold transition. Higher values
     /// create a softer, more gradual transition near the threshold.
     ///
-    /// Default: 0.1
+    /// Default: 0.0
     pub knee: f32,
 
     /// Number of mip levels for blur iterations.
