@@ -112,6 +112,34 @@ Game::new()
 ```
 
 Set the reader before the first frame. The reader gets the file under the asset root.
+
+A game can read all its assets from one pack in place of files ([REQ-ASSET-013](../requirements/assets/REQ-ASSET-013.md)). A tool of the game writes the pack with `build_asset_pack_files`, from a list of names ([REQ-ASSET-012](../requirements/assets/REQ-ASSET-012.md)):
+
+```rust,ignore
+use vibe_engine::assets::{build_asset_pack_files, AssetReader, AssetRoot};
+
+let names = ["models/king.glb", "textures/board.png"];
+build_asset_pack_files(
+    &AssetRoot::new("assets"),
+    &AssetReader::default(),
+    &names,
+    "game.vpack".as_ref(),
+    "game.vidx".as_ref(),
+)?;
+```
+
+```rust,ignore
+Game::new()
+    .asset_pack("game.vpack", "game.vidx")
+    .scene("scenes/board.json")
+    .run();
+```
+
+- The game names its assets as before, by their paths against the asset root. No component and no scene changes.
+- No file under the root is opened. A name that the pack does not have is an asset that failed; the file is not read in its place.
+- A file that a model names as a file of its own has to be in the list too.
+- `Game::asset_pack_bytes` takes the pack and its index from memory.
+- A scene file is not read from the pack.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
 
 `AssetPlugin` adds this. It is one of the `DefaultPlugins`.
