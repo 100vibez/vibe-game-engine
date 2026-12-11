@@ -45,6 +45,14 @@ impl Phase {
 pub struct StartOfFrame;
 crate::system_group!(StartOfFrame);
 
+/// The systems of the engine that write what the window reported for this frame, in the
+/// phase [`Phase::Input`]: the size of the window, the keyboard, the mouse and touch. They
+/// run after [`StartOfFrame`]. A system of that phase that has to run after all of them
+/// states `.after(WindowInput)`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WindowInput;
+crate::system_group!(WindowInput);
+
 /// The systems of every phase.
 #[derive(Default)]
 pub(crate) struct Frame {

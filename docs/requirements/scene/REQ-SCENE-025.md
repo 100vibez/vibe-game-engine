@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-025 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine` |
 
@@ -36,6 +36,24 @@ Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned
 `InitialSceneError` goes away with this, or stays as a view of the state of the first request; the pull request says which.
 
 The phases of a frame are fixed (REQ-CORE-010), and none of them is a step between two frames. The step is therefore a system of the engine in the phase `Input`, after `StartOfFrame`: it runs before `FixedStep` and `Update`, where the systems of the game are.
+
+### As built (issue #415)
+
+The resource is `Scenes`, with `load`, `change_to`, `remove`, `state`, `initial` and `loaded`. A request is a `SceneRequest`, and its state is a `SceneState`: `Waiting`, `Loaded` with the `SceneHandle` of REQ-SCENE-023, `Failed` with the error, or `Removed`. The sources are those of `Game`: `SceneSource::File`, `Embedded` (text) and `Document`.
+
+One system of the engine does the requests, in the phase `Input`, in the order in which they were made. It runs after the systems that write what the window reported (the new group `WindowInput` of `vibe-core`: the size of the window, keyboard, mouse and touch), and so after `StartOfFrame`. The group gives the step a stated order against those systems, which REQ-CORE-011 asks for. It also runs once before the startup systems, for the scene of `Game`, so REQ-SCENE-008 holds as before.
+
+**A change** reads the new scene and checks it (REQ-SCENE-001) first. Only then does it remove the loaded scenes and spawn the new one. So a change to a scene that cannot be read or is not valid removes nothing (criterion 5). One failure is left that comes after the removal: the new scene has the id of an entity that is in the world and is not of a loaded scene. Then the old scenes are gone and the request is failed.
+
+**"Every loaded scene"** is every scene that was loaded through `Scenes`. A scene that the game spawned itself with `SceneSpawner` stays, as an entity made in code does.
+
+**`InitialSceneError` stays**, as a view of the state of the first request: it is inserted when that request fails, with the same error. Its field `error` is now an `Arc<SceneError>`, because the state holds the error too and a `SceneError` cannot be copied. The resource `InitialScene` is gone.
+
+**What a removal leaves behind.** The resource `SceneDocument` is the document of the scene that was loaded last, also after that scene is removed. The resources `AmbientLight` and `FogSettings` that a scene set stay when the scene is removed. Scene settings that follow their scene are not part of this requirement.
+
+`remove` of a request that is not loaded writes a warning to the log and changes nothing. The states of all requests are kept while the program runs.
+
+Tests: `crates/vibe-engine/tests/scene_requests.rs`. A new public function, `SceneDocument::validate`, gives the check of the spawner without spawning.
 
 A load is read and spawned whole in one frame. Loading without stopping the frame is step 3 of ADR-0011, and the states of criterion 5 leave room for it.
 

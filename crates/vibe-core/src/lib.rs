@@ -54,7 +54,7 @@ pub use components::{
 };
 pub use core_plugin::CorePlugin;
 pub use fixed_time::FixedTime;
-pub use frame::{Phase, StartOfFrame};
+pub use frame::{Phase, StartOfFrame, WindowInput};
 pub use plugin::Plugin;
 pub use time::Time;
 pub use window::WindowConfig;

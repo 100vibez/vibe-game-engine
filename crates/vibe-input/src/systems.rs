@@ -2,7 +2,7 @@
 
 use crate::{InputActions, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventReader, ResMut, SystemOrder};
-use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowReport};
+use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
 
 /// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and
 /// [`InputActions`], and the systems of the phase `Input` that write the first three in
@@ -21,7 +21,9 @@ impl Plugin for InputPlugin {
         world.init_resource::<InputActions>();
         app.add_system_in(
             Phase::Input,
-            (write_keyboard, write_mouse, write_touches).after(StartOfFrame),
+            (write_keyboard, write_mouse, write_touches)
+                .after(StartOfFrame)
+                .in_group(WindowInput),
         );
     }
 

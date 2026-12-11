@@ -7,7 +7,7 @@
 use crate::clock::{advance_time, Clock};
 use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, Systems, World};
 use crate::events::{drop_read_events, EventLists};
-use crate::frame::{Frame, Phase, StartOfFrame};
+use crate::frame::{Frame, Phase, StartOfFrame, WindowInput};
 use crate::window_loop::note_resize;
 use crate::{Time, WindowConfig, WindowReport};
 
@@ -82,7 +82,10 @@ impl App {
                 .chain()
                 .in_group(StartOfFrame),
         );
-        app.add_system_in(Phase::Input, note_resize.after(StartOfFrame));
+        app.add_system_in(
+            Phase::Input,
+            note_resize.after(StartOfFrame).in_group(WindowInput),
+        );
         app
     }
 

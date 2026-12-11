@@ -65,6 +65,39 @@ fn stop_without_a_scene(failure: OptionalRes<InitialSceneError>) {
 }
 ```
 
+### More scenes while the game runs
+
+A system loads, removes and changes scenes through the resource `Scenes` ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)):
+
+```rust,ignore
+fn to_the_next_level(mut scenes: ResMut<Scenes>, mut level: ResMut<Level>) {
+    // Removes every loaded scene and loads this one, in one step.
+    level.request = Some(scenes.change_to(SceneSource::File("levels/two.scene.json".into())));
+}
+
+fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
+    if let Some(SceneState::Failed(error)) = level.request.map(|request| scenes.state(request)) {
+        eprintln!("no level: {error}");
+    }
+}
+```
+
+| Function | What it asks for |
+|---|---|
+| `load(source)` | The scene, next to the scenes that are loaded. Returns the request |
+| `change_to(source)` | Every loaded scene removed and this one loaded, between two frames. Returns the request |
+| `remove(request)` | The scene of the request removed |
+| `state(request)` | `Waiting`, `Loaded` with the handle of the spawn, `Failed` with the error, or `Removed` |
+| `initial()` | The request of the scene that was given to `Game` |
+| `loaded()` | The requests whose scenes are in the world |
+
+- The engine does the requests once in a frame, in the phase `Input`, before the systems of the game. So the entities of a scene that was asked for in one frame are there in the next frame.
+- A scene is read and spawned whole in that step. A large scene makes that frame long.
+- A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
+- An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
+- Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
+- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight` and `FogSettings` are those of the last loaded scene that has them: removing a scene does not take them back.
+
 `Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 
 After the scene is spawned, two resources are available:
@@ -76,7 +109,7 @@ After the scene is spawned, two resources are available:
 
 Limits:
 
-- The scene is read once. There is no reloading while the game runs, and `Game` has no function to switch to another scene.
+- A file is read when it is asked for. A scene file that changes on disk is not loaded again by itself.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
 - There are no instances of a scene inside a scene, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
 

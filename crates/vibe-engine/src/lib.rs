@@ -61,10 +61,12 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 
 // Game builder for scene-driven development
 mod game;
-pub use game::{Game, InitialScene, InitialSceneError, SceneSource};
+pub use game::{Game, InitialSceneError, SceneSource};
+pub use scenes::{SceneRequest, SceneState, Scenes};
 
 mod scene_components;
 mod scene_settings;
+mod scenes;
 pub use scene_components::component_registry;
 
 // Re-export all engine modules
@@ -142,7 +144,7 @@ pub mod prelude {
     pub use crate::DefaultPlugins;
 
     // ===== GAME BUILDER =====
-    pub use crate::{Game, SceneSource};
+    pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
 
     // ===== ECS =====
     // The names that most games need. The whole list is `vibe_engine::ecs`.

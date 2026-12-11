@@ -34,10 +34,15 @@ use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
 use crate::render::{RenderConfigResource, TextureSettings};
-use crate::scene::{ComponentRegistry, SceneDocument, SceneError, SceneSpawner, SpawnWarning};
+use crate::scene::{
+    ComponentRegistry, SceneDocument, SceneError, SceneHandle, SceneSpawner, SpawnWarning,
+};
 use crate::scene_settings::insert_scene_settings;
+use crate::scenes::{do_scene_requests, load_initial_scene, Scenes};
 use std::path::PathBuf;
-use vibe_core::ecs::{Component, Resource, World};
+use std::sync::Arc;
+use vibe_core::ecs::{world_system, Component, Resource, SystemOrder, World};
+use vibe_core::{Phase, WindowInput};
 use vibe_renderer::RenderConfig;
 
 /// Source of scene data.
@@ -50,10 +55,6 @@ pub enum SceneSource {
     /// Pre-parsed scene document.
     Document(SceneDocument),
 }
-
-/// Resource to hold the initial scene to load.
-pub struct InitialScene(pub SceneSource);
-vibe_core::resource!(InitialScene);
 
 /// High-level game builder for scene-driven games.
 ///
@@ -229,11 +230,19 @@ impl Game {
         // The components that a scene of this game can have
         self.app.insert_resource(self.components);
 
-        // The initial scene is loaded before every startup system and every system of a frame
+        // The initial scene is loaded before every startup system and every system of a
+        // frame. It is the first request for a scene; the later ones are done at the start
+        // of a frame, before the systems of the game.
+        let mut scenes = Scenes::default();
         if let Some(scene_source) = self.initial_scene {
-            self.app.insert_resource(InitialScene(scene_source));
+            scenes.load_initial(scene_source);
             self.app.add_pre_startup_system(load_initial_scene);
         }
+        self.app.insert_resource(scenes);
+        self.app.add_system_in(
+            Phase::Input,
+            world_system(do_scene_requests).after(WindowInput),
+        );
 
         // Set up render graph-based rendering
         setup_renderer(&mut self.app);
@@ -263,28 +272,13 @@ impl Game {
 /// ```
 #[derive(Debug)]
 pub struct InitialSceneError {
-    /// What went wrong.
-    pub error: SceneError,
+    /// What went wrong. The state of the request [`Scenes::initial`] has the same error.
+    pub error: Arc<SceneError>,
 }
 vibe_core::resource!(InitialSceneError);
 
-/// Loads and spawns the initial scene. Runs once, see [`App::add_pre_startup_system`].
-fn load_initial_scene(world: &mut World) {
-    let Some(InitialScene(source)) = world.remove_resource::<InitialScene>() else {
-        return;
-    };
-    let loaded = read_scene(source).and_then(|scene| spawn_scene_document(world, scene));
-    match loaded {
-        Ok(_) => log::info!("Initial scene spawned successfully"),
-        Err(error) => {
-            log::error!("The initial scene is not loaded: {error}");
-            world.insert_resource(InitialSceneError { error });
-        }
-    }
-}
-
 /// Reads the document of a scene from where the game said it is.
-fn read_scene(source: SceneSource) -> Result<SceneDocument, SceneError> {
+pub(crate) fn read_scene(source: SceneSource) -> Result<SceneDocument, SceneError> {
     match source {
         SceneSource::File(path) => {
             log::info!("Loading scene from {path:?}");
@@ -303,6 +297,21 @@ pub(crate) fn spawn_scene_document(
     world: &mut World,
     scene_doc: SceneDocument,
 ) -> Result<Vec<SpawnWarning>, SceneError> {
+    spawn_document_reporting(world, scene_doc).map(|(_, warnings)| warnings)
+}
+
+/// Spawns a scene as [`spawn_scene_document`] does, and returns the handle of the spawn.
+pub(crate) fn spawn_document(
+    world: &mut World,
+    scene_doc: SceneDocument,
+) -> Result<SceneHandle, SceneError> {
+    spawn_document_reporting(world, scene_doc).map(|(handle, _)| handle)
+}
+
+fn spawn_document_reporting(
+    world: &mut World,
+    scene_doc: SceneDocument,
+) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
     // Spawn all entities from the scene into the ECS world
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, &scene_doc)?;
     log::info!(
@@ -317,7 +326,7 @@ pub(crate) fn spawn_scene_document(
 
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
-    Ok(warnings)
+    Ok((handle, warnings))
 }
 
 #[cfg(test)]

@@ -28,6 +28,18 @@ pub(crate) fn validate(scene: &SceneDocument) -> Result<(), SceneError> {
     find_cycle(scene, &by_id)
 }
 
+impl SceneDocument {
+    /// Checks the document as the spawner does before it spawns: every id is used once,
+    /// every parent is in the scene, and no entity is its own ancestor (REQ-SCENE-001).
+    ///
+    /// # Errors
+    ///
+    /// The first of these that is found.
+    pub fn validate(&self) -> Result<(), SceneError> {
+        validate(self)
+    }
+}
+
 /// The entities that are spawned, in the order of the document: those that are enabled and
 /// have no disabled ancestor.
 ///
