@@ -11,6 +11,7 @@
 mod builder;
 mod document;
 mod entity;
+mod entity_ref;
 mod error;
 mod fields;
 mod from_code;
@@ -27,6 +28,7 @@ mod validate;
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
 pub use entity::{ComponentData, Components, EntityData, InstanceData};
+pub use entity_ref::EntityRef;
 pub use error::SceneError;
 pub use fields::{read_setting, SpawnProblem, SpawnWarning};
 pub use id_map::EntityIdMap;

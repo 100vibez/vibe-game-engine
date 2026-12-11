@@ -42,7 +42,7 @@ Last compared with the code: 2026-12-06.
 | Tags that systems can query | ✅&nbsp;Yes | The `Tags` component ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)) | |
 | Built-in components from a scene | ✅&nbsp;Yes | Seven rendering types, and the rigid body and the collider of physics ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) | |
 | Component types of the game from a scene | ✅&nbsp;Yes | `Game::register_component`; the spawner resolves every name through the registry ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
-| A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)) |
+| A component that refers to another entity, resolved when spawned | ✅&nbsp;Yes | A field of the type `EntityRef` is written as an id and holds the entity after the spawn, also inside an instance ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)). No built-in component has such a field | |
 | Settings of the whole scene (ambient light, fog) | 🟡&nbsp;Partly | Written as components of any entity, read as resources | |
 
 ## Putting scenes together
@@ -73,11 +73,12 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A binary form that is built from the text form | ❌&nbsp;No | | 2 |
-| Scenes inside asset packs | ❌&nbsp;No | The pack has a type id for scenes and nothing writes one | 2 |
+| A binary form that is built from the text form | ❌&nbsp;No | | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md)) |
+| Scenes inside asset packs | ❌&nbsp;No | The pack has a type id for scenes and nothing writes one | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-031](../requirements/scene/REQ-SCENE-031.md)) |
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them, for other assets | 2 |
-| A build that makes again only what changed | ❌&nbsp;No | | 2 |
-| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 |
+| A build that makes again only what changed | ❌&nbsp;No | | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
+| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
+| A runtime scene that does not fit the types of the program is refused | ❌&nbsp;No | | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
 | Component data in the layout of the ECS storage, loaded without work for each entity | ❌&nbsp;No | | Later |
 
 ## Very large worlds

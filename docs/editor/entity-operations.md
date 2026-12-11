@@ -162,8 +162,9 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 - **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text. A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
 - **No physics components.** A game reads `RigidBody` and `Collider` from a scene, but the Inspector does not offer them yet.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
-- **Parents are ignored in the viewport.** A child is drawn, picked and moved at its own position values, as if it had no parent. The gizmo is placed at those values too. Moving a parent does not move its children on screen, although they follow it in a game.
-- **Only the first 256 entities are drawn.** Disabled entities among the first 256 use up places. The rest can still be selected in the Hierarchy.
+- **A child of a disabled parent is still shown.** The viewport draws and picks an enabled child of a disabled parent, which a game leaves out.
+- **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.
+- **Only the first 256 enabled entities are drawn.** Disabled entities do not use up places. The rest can still be selected in the Hierarchy.
 - **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
 - **World axes and scale.** With the world axes, the Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows. Use Local for that.
 - **No common pivot.** Several entities cannot be rotated or scaled around one point.

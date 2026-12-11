@@ -3,12 +3,13 @@
 
 use std::path::{Component, Path};
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_scene::SceneDocument;
 
 use crate::commands::{AddAssetToSceneCommand, DraggedTransform, TransformDragCommand};
+use crate::world_transform::{parent_matrix, rotation_of, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
 
@@ -23,7 +24,27 @@ const CAMERA_DISTANCE_RANGE: (f32, f32) = (0.5, 500.0);
 /// A gizmo drag in progress: the dragged entities with the transforms they had when the drag
 /// began. The first is the entity the gizmo is on; the others follow it.
 pub(super) struct TransformDrag {
-    before: Vec<(Uuid, Transform)>,
+    before: Vec<Dragged>,
+}
+
+/// An entity of a gizmo drag, as it was when the drag began.
+#[derive(Clone, Copy)]
+struct Dragged {
+    id: Uuid,
+    transform: Transform,
+    /// The world matrix of its parent. A drag changes no parent of a dragged entity: an
+    /// entity with a selected ancestor is not dragged.
+    parent: Mat4,
+}
+
+impl Dragged {
+    fn of(document: &SceneDocument, id: Uuid) -> Option<Self> {
+        Some(Self {
+            id,
+            transform: document.get_entity(id)?.transform,
+            parent: parent_matrix(document, id),
+        })
+    }
 }
 
 impl EditorSession {
@@ -67,22 +88,21 @@ impl EditorSession {
         let Some(document) = self.active_document() else {
             return false;
         };
-        let Some(lead) = document.get_entity(entity) else {
+        let Some(lead) = Dragged::of(document, entity) else {
             return false;
         };
-        let mut before = vec![(entity, lead.transform)];
-        for id in followers.into_iter().filter(|&id| id != entity) {
-            if let Some(data) = document.get_entity(id) {
-                before.push((id, data.transform));
-            }
-        }
+        let others = followers.into_iter().filter(|&id| id != entity);
+        let before = std::iter::once(lead)
+            .chain(others.filter_map(|id| Dragged::of(document, id)))
+            .collect();
         self.transform_drag = Some(TransformDrag { before });
         true
     }
 
-    /// Gives the dragged entity `transform`, and every entity that follows it the same change:
-    /// the same distance moved, the same turn around its own position, the same factor of
-    /// scale. Returns `false` when no drag is open or the entity is gone.
+    /// Gives the dragged entity `transform`, relative to its parent as every transform, and
+    /// every entity that follows it the same change in the world: the same distance moved,
+    /// the same turn around its own position, the same factor of scale. Returns `false` when
+    /// no drag is open or the entity is gone.
     pub fn drag_transform(&mut self, transform: Transform) -> bool {
         let Some(before) = self.transform_drag.as_ref().map(|drag| drag.before.clone()) else {
             return false;
@@ -90,16 +110,16 @@ impl EditorSession {
         let Some(document) = self.active_document_mut() else {
             return false;
         };
-        let Some(&(lead_id, lead_before)) = before.first() else {
+        let Some(lead) = before.first().copied() else {
             return false;
         };
-        let Some(lead) = document.get_entity_mut(lead_id) else {
+        let Some(entity) = document.get_entity_mut(lead.id) else {
             return false;
         };
-        lead.transform = transform;
-        for (id, start) in &before[1..] {
-            if let Some(entity) = document.get_entity_mut(*id) {
-                entity.transform = with_same_change(start, &lead_before, &transform);
+        entity.transform = transform;
+        for follower in &before[1..] {
+            if let Some(entity) = document.get_entity_mut(follower.id) {
+                entity.transform = with_same_change(follower, &lead, &transform);
             }
         }
         true
@@ -119,7 +139,12 @@ impl EditorSession {
         };
         let mut first_name = None;
         let mut changes = Vec::new();
-        for (entity_id, before) in drag.before {
+        for Dragged {
+            id: entity_id,
+            transform: before,
+            ..
+        } in drag.before
+        {
             let Some(entity) = document.get_entity(entity_id) else {
                 continue;
             };
@@ -149,9 +174,9 @@ impl EditorSession {
         let Some(document) = self.active_document_mut() else {
             return true;
         };
-        for (id, before) in drag.before {
-            if let Some(entity) = document.get_entity_mut(id) {
-                entity.transform = before;
+        for dragged in drag.before {
+            if let Some(entity) = document.get_entity_mut(dragged.id) {
+                entity.transform = dragged.transform;
             }
         }
         true
@@ -166,8 +191,8 @@ impl EditorSession {
     /// Points the camera at the centre of the selected entities and moves it to a distance
     /// from which they fit in the view, keeping its direction.
     ///
-    /// Each entity counts as the cube it is drawn as. Returns `false`, and leaves the camera,
-    /// when nothing is selected.
+    /// Each entity counts as the cube it is drawn as, at its world transform
+    /// (REQ-EDITOR-069). Returns `false`, and leaves the camera, when nothing is selected.
     pub fn focus_on_selection(&mut self) -> bool {
         let Some(document) = self.active_document() else {
             return false;
@@ -175,14 +200,8 @@ impl EditorSession {
         let spheres: Vec<(Vec3, f32)> = self
             .selection()
             .iter()
-            .filter_map(|&id| document.get_entity(id))
-            .map(|entity| {
-                let transform = &entity.transform;
-                (
-                    transform.position,
-                    transform.scale.abs().length() * ENTITY_HALF_SIZE,
-                )
-            })
+            .filter_map(|&id| world_matrix(document, id))
+            .map(|world| (world.w_axis.truncate(), cube_radius(world)))
             .collect();
         let Some((centre, radius)) = enclosing_sphere(&spheres) else {
             return false;
@@ -261,22 +280,47 @@ fn has_ancestor_in(document: &SceneDocument, id: Uuid, ids: &[Uuid]) -> bool {
     false
 }
 
-/// `start` with the change that led from `lead_before` to `lead_now`: the same distance
-/// moved, the same turn around its own position and the same factor of scale on each axis.
-/// A part that the lead did not change is kept exactly.
-fn with_same_change(start: &Transform, lead_before: &Transform, lead_now: &Transform) -> Transform {
+/// The transform of `follower` with the change that led the lead from its transform when
+/// the drag began to `lead_now`: the same distance moved in the world, the same turn in the
+/// world around its own position and the same factor of scale on each axis. The change is
+/// taken into the world with the parent of the lead and out of it with the parent of the
+/// follower. A part that the lead did not change is kept exactly.
+fn with_same_change(follower: &Dragged, lead: &Dragged, lead_now: &Transform) -> Transform {
+    let (start, lead_before) = (&follower.transform, &lead.transform);
     let mut transform = *start;
     if lead_now.position != lead_before.position {
-        transform.position += lead_now.position - lead_before.position;
+        let moved = lead
+            .parent
+            .transform_vector3(lead_now.position - lead_before.position);
+        transform.position += follower.parent.inverse().transform_vector3(moved);
     }
     if lead_now.rotation != lead_before.rotation {
         let turn = lead_now.rotation * lead_before.rotation.inverse();
+        let (lead_parent, follower_parent) =
+            (rotation_of(lead.parent), rotation_of(follower.parent));
+        let turn = follower_parent.inverse()
+            * lead_parent
+            * turn
+            * lead_parent.inverse()
+            * follower_parent;
         transform.rotation = (turn * start.rotation).normalize();
     }
     if lead_now.scale != lead_before.scale {
         transform.scale *= scale_factor(lead_before.scale, lead_now.scale);
     }
     transform
+}
+
+/// The radius of the sphere around the cube placed by the world matrix `world`: the farthest
+/// of its corners from its centre.
+fn cube_radius(world: Mat4) -> f32 {
+    (0..8)
+        .map(|corner| {
+            let sign = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
+            let offset = Vec3::new(sign(1), sign(2), sign(4)) * ENTITY_HALF_SIZE;
+            world.transform_vector3(offset).length()
+        })
+        .fold(0.0, f32::max)
 }
 
 /// By how much each axis of a scale grew from `before` to `now`; 1 for an axis that was 0.

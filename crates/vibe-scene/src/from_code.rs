@@ -4,8 +4,9 @@ use uuid::Uuid;
 use vibe_core::ecs::World;
 use vibe_core::Transform;
 
+use crate::entity_ref::{rename_ids, NewIds};
 use crate::validate::validate;
-use crate::{derived_id, SceneDocument, SceneError, SceneHandle, SceneSpawner};
+use crate::{derived_id, EntityData, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 
 impl SceneSpawner {
     /// Spawns a scene as an instance with the given id, as [`SceneSpawner::spawn`] spawns
@@ -58,7 +59,12 @@ impl SceneSpawner {
 /// scene inside a scene.
 fn as_instance(scene: &SceneDocument, instance: Uuid, transform: &Transform) -> SceneDocument {
     let mut scene = scene.clone();
+    let new_id = |entity: &EntityData| (entity.id, derived_id(instance, &[entity.id]));
+    let new_ids: NewIds = scene.entities.iter().map(new_id).collect();
     for entity in &mut scene.entities {
+        let own = entity.instance.as_mut();
+        let own = own.map_or(&mut [][..], |own| &mut own.overrides[..]);
+        rename_ids(&mut entity.components, own, &new_ids);
         entity.id = derived_id(instance, &[entity.id]);
         match entity.parent {
             Some(parent) => entity.parent = Some(derived_id(instance, &[parent])),

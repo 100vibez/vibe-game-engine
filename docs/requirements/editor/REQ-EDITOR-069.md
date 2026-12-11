@@ -41,3 +41,9 @@ The drawing in criteria 1 and 7 depends on REQ-EDITOR-068. Criteria 2 to 6 do no
 This changes what REQ-EDITOR-024 (Notes), REQ-EDITOR-026 and REQ-EDITOR-063 (Notes) say about the transform of the parent; the implementing pull request updates them.
 
 The work is tracked in issue #321.
+
+**As built (issue #321, first step): criteria 2 to 6 and 8.** The world transform is computed from the `SceneDocument` by `crates/vibe-editor/src/world_transform.rs`. Its unit tests `req_editor_069_*` cover criterion 8 and a chain of parents in a circle, and compare the result with `compute_global_transforms` for the same scene spawned into a world. The hit test (`entity_at`), the gizmo, Focus (`focus_on_selection`) and the cubes that `EntityRenderer` draws use it. The tests of criteria 2 to 6 are in `crates/vibe-editor/tests/viewport_tools/hierarchy.rs`.
+
+A gizmo drag is worked out in the world and stored in the entity's own transform through the inverse of its parent's world matrix; the parent is not changed. The other selected entities get the same change in the world (REQ-EDITOR-062). With the world axes, the Scale handle of an axis multiplies the scale value of that axis, as for a turned entity without a parent (REQ-EDITOR-026), so criterion 5 is tested for Scale with the axes of the entity. A parent scaled differently on its axes gives a turned child a shear, which a position, a rotation and a scale cannot hold; the gizmo then uses the rotation of the parent's world matrix, and the axes are close but not exact.
+
+Criteria 1 and 7 wait for REQ-EDITOR-068: they compare the picture with that of `HeadlessRenderer`. The cubes are already drawn at the world transform; `req_editor_069_a_child_is_drawn_at_its_world_transform` in `crates/vibe-editor/tests/viewport.rs` checks that a child is drawn where a root with its world transform is drawn.

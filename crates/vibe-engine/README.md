@@ -1,204 +1,112 @@
 # vibe-engine
 
-Umbrella crate for the Vibe game engine.
-
-## Overview
-
-`vibe-engine` is the main entry point for using Vibe. It re-exports all engine crates and provides a convenient prelude.
+The crate that a game depends on. It re-exports the engine crates, holds `Game`, which opens the window and draws a scene, and has a prelude with the names that most games need.
 
 ## Quick Start
 
-Add to your `Cargo.toml`:
+Add the engine as a path dependency:
 
 ```toml
 [dependencies]
-vibe-engine = { path = "path/to/vibe/crates/vibe-engine" }
+vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine" }
 ```
 
-Create a simple application:
+Build a scene and hand it to `Game`:
 
-```rust
+```rust,no_run
 use vibe_engine::prelude::*;
 
 fn main() {
-    App::new()
-        .add_plugin(CorePlugin)
-        .add_startup_system(setup)
-        .run();
-}
+    let mut scene = SceneDocument::new("My Scene");
 
-fn setup(mut commands: Commands) {
-    // Camera
-    commands.spawn((
-        Name::new("Camera"),
-        Transform::from_xyz(0.0, 5.0, 10.0).looking_at(Vec3::ZERO),
-        Camera::perspective(60.0, 0.1, 1000.0),
-    ));
+    scene
+        .spawn_camera()
+        .position(0.0, 3.0, 6.0)
+        .looking_at(Vec3::ZERO)
+        .build();
 
-    // Cube
-    commands.spawn((
-        Name::new("Cube"),
-        Transform::default(),
-        Mesh::cube(),
-        Material::new([0.2, 0.6, 1.0, 1.0]),
-    ));
+    scene
+        .spawn_cube()
+        .position(0.0, 0.5, 0.0)
+        .color(Color::RED)
+        .build();
+
+    Game::new().title("My Game").scene_document(scene).run();
 }
 ```
 
-## Re-exported Crates
+A scene saved as JSON is loaded with `Game::new().scene("assets/main.scene.json").run()`.
 
-| Crate | Module | Description |
-|-------|--------|-------------|
-| `vibe-core` | `core` | ECS, game loop, transforms |
-| `vibe-renderer` | `renderer` | WebGPU rendering |
-| `vibe-input` | `input` | Keyboard, mouse, touch |
-| `vibe-assets` | `assets` | Asset loading |
-| `vibe-scene` | `scene` | Scene serialization |
-| `vibe-physics` | `physics` | Physics (planned) |
-| `vibe-audio` | `audio` | Audio (planned) |
+## Behaviour
 
-## Prelude
+Behaviour is written as systems, which a plugin adds:
 
-The prelude includes commonly used types:
-
-```rust
+```rust,no_run
 use vibe_engine::prelude::*;
 
-// Includes:
-// - App, Plugin, Stage
-// - Transform, GlobalTransform, Name
-// - Camera, Mesh, Material
-// - Keyboard, Mouse, KeyCode
-// - Time, Commands, Query, Res, ResMut
-// - Vec3, Quat, Mat4
-// - And more...
-```
+struct SpinPlugin;
 
-## Direct Module Access
-
-Access specific modules when needed:
-
-```rust
-use vibe_engine::core::*;
-use vibe_engine::renderer::*;
-use vibe_engine::input::*;
-use vibe_engine::assets::*;
-use vibe_engine::scene::*;
-```
-
-## Feature Flags
-
-```toml
-[dependencies.vibe-engine]
-path = "path/to/vibe/crates/vibe-engine"
-default-features = false
-features = ["renderer", "input"]  # Select features
-```
-
-Available features:
-- `default` - All features
-- `renderer` - GPU rendering
-- `input` - Input handling
-- `assets` - Asset loading
-- `scene` - Scene serialization
-- `physics` - Physics simulation (planned)
-- `audio` - Audio playback (planned)
-
-## Examples
-
-### Rotating Cube
-
-```rust
-use vibe_engine::prelude::*;
-
-struct Rotator {
-    speed: f32,
-}
-component!(Rotator);
-
-fn main() {
-    App::new()
-        .add_plugin(CorePlugin)
-        .add_startup_system(setup)
-        .add_system(Stage::Update, rotate)
-        .run();
-}
-
-fn setup(mut commands: Commands) {
-    commands.spawn((
-        Transform::from_xyz(0.0, 5.0, 10.0).looking_at(Vec3::ZERO),
-        Camera::perspective(60.0, 0.1, 1000.0),
-    ));
-
-    commands.spawn((
-        Transform::default(),
-        Mesh::cube(),
-        Material::new([1.0, 0.5, 0.0, 1.0]),
-        Rotator { speed: 1.0 },
-    ));
-}
-
-fn rotate(time: Res<Time>, mut query: Query<(&mut Transform, &Rotator)>) {
-    for (mut transform, rotator) in &mut query {
-        transform.rotation *= Quat::from_rotation_y(rotator.speed * time.delta_seconds());
+impl Plugin for SpinPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_system(spin_meshes);
     }
 }
-```
 
-### Input Handling
-
-```rust
-use vibe_engine::prelude::*;
-
-fn player_input(
+/// Turns every mesh while the space bar is held.
+fn spin_meshes(
     keyboard: Res<Keyboard>,
-    mouse: Res<Mouse>,
-    mut query: Query<&mut Transform, With<Player>>,
+    time: Res<Time>,
+    mut meshes: Query<&mut Transform, With<Mesh>>,
 ) {
-    for mut transform in &mut query {
-        // Keyboard movement
-        if keyboard.pressed(KeyCode::KeyW) {
-            transform.position.z -= 0.1;
-        }
-
-        // Mouse look
-        if mouse.pressed(MouseButton::Right) {
-            let delta = mouse.delta();
-            transform.rotation *= Quat::from_rotation_y(-delta.x * 0.01);
-        }
+    if !keyboard.pressed(KeyCode::Space) {
+        return;
+    }
+    for mut transform in &mut meshes {
+        transform.rotation *= Quat::from_rotation_y(time.delta_secs());
     }
 }
-```
 
-### Loading Scenes
+fn main() {
+    let mut scene = SceneDocument::new("Spin");
+    scene.spawn_camera().position(0.0, 2.0, 5.0).looking_at(Vec3::ZERO).build();
+    scene.spawn_cube().color(Color::BLUE).build();
 
-```rust
-use vibe_engine::prelude::*;
-use vibe_engine::scene::{SceneDocument, SceneSpawner};
-
-fn load_level(world: &mut World) {
-    let scene = SceneDocument::load("levels/level1.vibe").unwrap();
-    let _level = SceneSpawner::spawn(world, &scene).unwrap();
+    Game::new().scene_document(scene).plugin(SpinPlugin).run();
 }
 ```
 
-## Version
+## Modules
 
-```rust
-println!("Vibe Engine v{}", vibe_engine::VERSION);
-```
+| Module | What it holds |
+|--------|---------------|
+| `prelude` | The names that most games need |
+| `core` | `vibe-core`: the app, the frame loop, transforms, time |
+| `ecs` | Entities, components, systems and resources |
+| `math` | `Vec3`, `Quat`, `Color` and the other math types |
+| `render` | The renderer settings of a game, the fly camera, drawing without a window |
+| `renderer` | `vibe-renderer`: drawing with wgpu |
+| `input` | `vibe-input`: keyboard, mouse, touch and named actions |
+| `assets` | `vibe-assets`: loading and packing meshes and textures |
+| `scene` | `vibe-scene`: scenes and their files |
+| `physics` | `vibe-physics`: rigid bodies and colliders |
+| `audio` | `vibe-audio`: empty, plays no sound yet |
+| `advanced` | Low-level types that may change between versions |
+
+`DefaultPlugins` adds the core, input, asset and physics plugins to an `App`. `Game` adds them itself.
+
+## Features
+
+Both are on by default. They choose the encoders for compressed textures (see `render::TextureSettings`):
+
+- `encoder-block-compression`
+- `encoder-texture-compressor`
 
 ## Documentation
 
-- [Getting Started Guide](../../docs/guides/getting-started.md)
+- [Quick Start](../../docs/getting-started/quick-start.md)
 - [Architecture Overview](../../docs/architecture/overview.md)
-- [API Documentation](https://docs.rs/vibe-engine) (coming soon)
 
-Generate local API docs:
-
-```bash
-cargo doc --no-deps --open
-```
+The API documentation is built with `cargo doc --no-deps -p vibe-engine --open`.
 
 ## License
 

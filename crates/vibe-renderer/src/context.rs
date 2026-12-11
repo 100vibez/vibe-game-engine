@@ -275,14 +275,16 @@ impl RenderContext {
 
 /// Requests a device with the limits the renderer needs.
 async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderError> {
-    // We need at least 5 bind groups for the PBR pipeline:
+    // The PBR pipeline uses 7 bind groups:
     // - Group 0: Camera
     // - Group 1: Lighting
-    // - Group 2: Model
+    // - Group 2: Table of objects
     // - Group 3: Shadow
     // - Group 4: Material textures
+    // - Group 5: Image-based light (BRDF table, irradiance map, prefiltered map)
+    // - Group 6: Fog
     let required_limits = wgpu::Limits {
-        max_bind_groups: 8, // Default is 4, we need at least 5
+        max_bind_groups: 8, // Default is 4, the PBR pipeline needs 7
         ..wgpu::Limits::default()
     };
 

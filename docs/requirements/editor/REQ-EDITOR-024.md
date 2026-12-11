@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `
 
 ## Notes
 
-The selection is changed when the button is released without moving, not when it is pressed as in the old interface, so that a press can start a drag. Like the drawing of the viewport, the test uses an entity's own transform: the transform of its parent is ignored. The viewport draws only the first 256 entities of a scene; the test does not apply that limit.
+The selection is changed when the button is released without moving, not when it is pressed as in the old interface, so that a press can start a drag. Like the drawing of the viewport, the test places each cube at the entity's world transform, which combines its own transform with those of its ancestors (REQ-EDITOR-069). The viewport draws only the first 256 enabled entities of a scene; the test does not apply that limit.

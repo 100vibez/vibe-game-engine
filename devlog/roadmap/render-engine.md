@@ -119,7 +119,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 ## Text
 
-Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (proposed).
+Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
 - [ ] Fonts and layout in their own crate, and the debug overlay on top (REQ-TEXT-001 to REQ-TEXT-004). Before the times per pass are shown.
 - [ ] Text on the screen for games (REQ-TEXT-005).
