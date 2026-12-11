@@ -38,9 +38,6 @@ fn light_from_probes(
     second: vec3<f32>,
 ) -> ProbeLight {
     let nothing = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
-    if probe_grid.enabled == 0u {
-        return nothing;
-    }
     // Depths are least certain right at a surface, so the point is moved away from it.
     let bias = (normal * 0.2 + to_viewer * 0.8) * 0.225 * probe_grid.spacing;
     let place = (position + bias) / probe_grid.spacing;

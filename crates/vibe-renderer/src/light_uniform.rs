@@ -103,7 +103,7 @@ impl LampUniform {
 
 /// The light of the whole scene, without its lamps.
 ///
-/// Must match `LightingUniform` in `pbr_forward.wgsl` and `probe_trace.wgsl`.
+/// Must match `LightingUniform` in `surface/shared.wgsl` and `probe_trace.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct LightingUniform {

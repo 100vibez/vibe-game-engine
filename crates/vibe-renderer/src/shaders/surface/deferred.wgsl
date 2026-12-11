@@ -1,5 +1,5 @@
 // Lights all solid objects at once, from the pictures that the G-buffer pass has drawn.
-// Added to the end of pbr_forward.wgsl, whose light functions it uses.
+// The entry points of deferred lighting; `light_of` is in shared.wgsl.
 
 // Normals with and without the normal map, unfolded, in view space
 @group(2) @binding(2) var gbuffer_normals: texture_2d<f32>;

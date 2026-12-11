@@ -25,7 +25,7 @@ These block the most. Each has a recommendation.
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository |
-| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 4 are done (#225, #228, #265, #274, #384) |
+| 2 | ~~Does the structure of the code come before new techniques?~~ | Answered on 2026-12-05: yes. The proposal for the borders is ADR-0010, with REQ-RND-029 to REQ-RND-031 (issue #217). Accepted on the same day. Steps 0 to 5 are done (#225, #228, #265, #274, #384, #421) |
 | 3 | ~~Will the engine be published as open source?~~ | Answered: the repository is public under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used, since its license forbids that it ends under an open-source license. Our own denoiser is written from the published descriptions |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it |
 | 5 | Six requirements were built before they were accepted (REQ-RND-015, 020 to 024). Accept them as they are? | Yes for 015 and 021 to 024. REQ-RND-020 waits for the decision on indirect light |
@@ -160,7 +160,7 @@ The crate began with `#![allow(dead_code)]`, which is why the compiler never rep
 1. ~~One function of 730 lines, `build_forward_plus_pipeline`, knows every pass~~: it is cut into one function for each pass, in `pipeline_builder/`, (#265), and the functions are features since #384, chosen and ordered by `FrameFeatures`. A second technique for a job is a variant of its slot and a feature, chosen in `FrameFeatures::update` (#405, #412). What stays: a game cannot add its own feature or version yet; that is step 6 of ADR-0010 (REQ-RND-030).
 2. ~~Features are switches (`ssao: bool`), not choices~~: `RenderConfig` has one setting for each slot, whose enum lists the versions of its job (#405).
 3. ~~Passes hand textures to each other by name, and buffers of 4 bytes force their order~~: what they hand over is typed (`PassOutputs`), and the graph orders the passes by it (#274). What stays: `PassResources` still has 28 fields, and the matrices of the camera, the sky and the light of the view are loose in it, not in the read-only struct of the view.
-4. Contact shadows, clusters, cascades, fog, probes and the sky are all inside one shader of 1,150 lines.
+4. ~~Contact shadows, clusters, cascades, fog, probes and the sky are all inside one shader of 1,150 lines~~: the shader of surfaces is joined from a shared part and one file for each chosen version of the five slots that reach into it, and its layouts hold their bindings only (#421). What stays: clusters, fog and the sky are in the shared part, since they are not slots.
 5. What the default frame is, is said in one place, `RenderConfig::default` (#405), and a test draws it. What stays: every slot is 'none' by default, as before, while lighting is deferred. Whether a game should get more without asking is open.
 6. ~~The four debug passes are part of every frame graph~~: only the chosen debug view is in the frame (#412).
 

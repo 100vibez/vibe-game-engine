@@ -1,0 +1,220 @@
+// The entry points that draw objects: solid ones (`fs_solid`) and transparent ones
+// (`fs_main`), with the vertex shader and the textures of their materials.
+
+// Group 2: Model/Material data
+struct ModelUniform {
+    model: mat4x4<f32>,
+    normal_matrix: mat4x4<f32>,  // Inverse transpose of model matrix for normals
+    base_color: vec4<f32>,
+    // metallic (x), roughness (y), emissive_strength (z), normal_scale (w)
+    metallic_roughness: vec4<f32>,
+    // Using vec4 for better alignment (xyz = emissive color, w = unused padding)
+    emissive_color: vec4<f32>,
+    // texture_flags (x), ao_strength (y), alpha cutoff or 0 (z), padding (w)
+    // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
+    //        bit 3 = emissive, bit 4 = occlusion
+    texture_params: vec4<f32>,
+    // Model matrix of the frame before.
+    previous_model: mat4x4<f32>,
+}
+
+// Texture flag constants
+const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
+const HAS_METALLIC_ROUGHNESS_TEXTURE: u32 = 2u;
+const HAS_NORMAL_TEXTURE: u32 = 4u;
+const HAS_EMISSIVE_TEXTURE: u32 = 8u;
+const HAS_OCCLUSION_TEXTURE: u32 = 16u;
+
+@group(2) @binding(0) var<storage, read> objects: array<ModelUniform>;
+// Rows of the objects that this view sees, by instance.
+@group(2) @binding(1) var<storage, read> visible_rows: array<u32>;
+
+// Group 4: Material textures
+// These are always bound (using fallback textures when material has none)
+// The texture_flags in ModelUniform indicate which textures have real data
+@group(4) @binding(0) var base_color_texture: texture_2d<f32>;
+@group(4) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
+@group(4) @binding(2) var normal_texture: texture_2d<f32>;
+@group(4) @binding(3) var material_sampler: sampler;
+@group(4) @binding(4) var emissive_texture: texture_2d<f32>;
+@group(4) @binding(5) var occlusion_texture: texture_2d<f32>;
+
+// Row of the object that the pixel belongs to.
+var<private> object_row: u32;
+
+// ============================================================================
+// Vertex Shader
+// ============================================================================
+
+struct VertexInput {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    // Tangent for normal mapping: xyz = tangent direction, w = handedness (+1 or -1)
+    @location(3) tangent: vec4<f32>,
+}
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) world_position: vec3<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) view_direction: vec3<f32>,
+    // World-space tangent for TBN matrix construction
+    @location(4) world_tangent: vec3<f32>,
+    // Bitangent sign (handedness) for TBN matrix
+    @location(5) bitangent_sign: f32,
+    @location(6) @interpolate(flat) row: u32,
+}
+
+@vertex
+fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
+    var out: VertexOutput;
+    let row = visible_rows[instance];
+
+    // Transform position to world space
+    let world_pos = objects[row].model * vec4<f32>(in.position, 1.0);
+    out.world_position = world_pos.xyz;
+
+    // Transform to clip space
+    out.clip_position = camera.view_proj * world_pos;
+
+    // Transform normal to world space using normal matrix
+    // Normal matrix is the inverse transpose of the model matrix
+    out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+
+    // Tangents lie in the surface, so they follow the model matrix itself.
+    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+
+    // Pass through bitangent sign (handedness) for TBN matrix construction
+    out.bitangent_sign = in.tangent.w;
+
+    // Pass through UV coordinates
+    out.uv = in.uv;
+
+    // Calculate view direction (from surface to camera)
+    out.view_direction = normalize(camera.camera_position.xyz - out.world_position);
+
+    out.row = row;
+    return out;
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/// Check if a texture flag is set
+fn has_texture(flags: u32, flag: u32) -> bool {
+    return (flags & flag) != 0u;
+}
+
+/// Get texture flags from the uniform
+fn get_texture_flags() -> u32 {
+    return u32(objects[object_row].texture_params.x);
+}
+
+// ============================================================================
+// Normal Mapping Helper Functions
+// ============================================================================
+
+/// Construct TBN matrix and apply normal mapping
+/// Returns the world-space normal after applying the normal map
+///
+/// T: World-space tangent
+/// N: World-space vertex normal
+/// bitangent_sign: Handedness for bitangent calculation (+1 or -1)
+/// uv: Texture coordinates for sampling the normal map
+/// normal_scale: Strength of the normal map effect (0.0 = flat, 1.0 = full)
+fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec2<f32>, normal_scale: f32) -> vec3<f32> {
+    // Calculate bitangent from cross product of normal and tangent
+    // The sign accounts for mirrored UVs / handedness
+    let B = cross(N, T) * bitangent_sign;
+
+    // Construct TBN matrix (tangent-space to world-space transformation)
+    // Each column is a basis vector: tangent, bitangent, normal
+    let TBN = mat3x3<f32>(
+        normalize(T),
+        normalize(B),
+        normalize(N)
+    );
+
+    // Sample normal map and convert from [0, 1] to [-1, 1]. Z is not stored,
+    // because the length is always 1.
+    let mapped = textureSampleBias(normal_texture, material_sampler, uv, camera.camera_position.w).xy * 2.0 - 1.0;
+    let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
+
+    // Apply normal scale (strength)
+    let tangent_normal = vec3<f32>(mapped * normal_scale, z);
+
+    // Transform from tangent space to world space
+    let world_normal = TBN * tangent_normal;
+
+    return normalize(world_normal);
+}
+
+/// For solid objects. Alpha is the brightness of the mirrored surroundings.
+@fragment
+fn fs_solid(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    let color = shade(in, is_front);
+    return vec4<f32>(color.rgb, mirrored_light);
+}
+
+/// For transparent objects. Alpha is how much they cover.
+@fragment
+fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    return shade(in, is_front);
+}
+
+/// Light of the object at a pixel (rgb), and how much it covers (a).
+fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
+    object_row = in.row;
+    let model = objects[in.row];
+    let flags = get_texture_flags();
+    // The back of a double-sided surface has the normal turned around.
+    let side = select(-1.0, 1.0, is_front);
+
+    var base_color = model.base_color;
+    if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
+        base_color *= textureSampleBias(base_color_texture, material_sampler, in.uv, camera.camera_position.w);
+    }
+    // Holes are cut, and not blended.
+    let cutoff = model.texture_params.z;
+    if cutoff > 0.0 && base_color.a < cutoff {
+        discard;
+    }
+
+    var surface: Surface;
+    surface.position = in.world_position;
+    surface.viewer = normalize(in.view_direction);
+    surface.flat_normal = normalize(in.world_normal) * side;
+    surface.normal = surface.flat_normal;
+    if has_texture(flags, HAS_NORMAL_TEXTURE) {
+        surface.normal = side * apply_normal_mapping(
+            in.world_tangent,
+            in.world_normal,
+            in.bitangent_sign,
+            in.uv,
+            model.metallic_roughness.w
+        );
+    }
+    surface.albedo = base_color.rgb;
+    surface.metallic = model.metallic_roughness.x;
+    surface.roughness = model.metallic_roughness.y;
+    if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
+        // Red is roughness and green is metalness.
+        let sampled = textureSampleBias(metallic_roughness_texture, material_sampler, in.uv, camera.camera_position.w);
+        surface.roughness *= sampled.r;
+        surface.metallic *= sampled.g;
+    }
+    surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z;
+    if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
+        surface.emissive *= textureSampleBias(emissive_texture, material_sampler, in.uv, camera.camera_position.w).rgb;
+    }
+    surface.occlusion = 1.0;
+    if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
+        let sampled = textureSampleBias(occlusion_texture, material_sampler, in.uv, camera.camera_position.w).r;
+        surface.occlusion = mix(1.0, sampled, model.texture_params.y);
+    }
+    surface.pixel = vec2<i32>(in.clip_position.xy);
+    return vec4<f32>(light_of(surface), base_color.a);
+}

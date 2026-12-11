@@ -7,8 +7,8 @@ use vibe_renderer::fog::{FogSettings, FogUniform};
 use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
-    CameraUniformPbr, ContactShadowSettings, ContactShadowUniform, ContactShadows, LampUniform,
-    LightClusters, Lighting, LightingUniform, RenderConfig, SkyboxUniform, SunShadows,
+    CameraUniformPbr, ContactShadowUniform, ContactShadows, LampUniform, LightClusters, Lighting,
+    LightingUniform, RenderConfig, SkyboxUniform,
 };
 use wgpu::{Buffer, BufferUsages, Device, Queue};
 
@@ -245,16 +245,10 @@ fn make_buffer(device: &Device, label: &str, usage: BufferUsages, len: usize) ->
     }))
 }
 
-/// The contact shadows of `config`. They darken the light of the sun, so they are off without
-/// its shadows.
+/// The settings of contact shadows. Only a shader that contains them reads them.
 fn contact_shadow(config: &RenderConfig) -> ContactShadowUniform {
-    let sun = matches!(config.sun_shadows, SunShadows::Cascades(_));
     match config.contact_shadows {
-        ContactShadows::ScreenSpace(settings) if sun => ContactShadowUniform::from(&settings),
-        _ => {
-            let mut off = ContactShadowUniform::from(&ContactShadowSettings::default());
-            off.enabled = 0;
-            off
-        }
+        ContactShadows::ScreenSpace(settings) => ContactShadowUniform::from(&settings),
+        ContactShadows::None => ContactShadowUniform::default(),
     }
 }
