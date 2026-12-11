@@ -5,14 +5,19 @@
 //! of the world or of the entity ([`GizmoSpace`]), on the first of the entities that a drag changes
 //! ([`EditorSession::gizmo_entities`]). The old gizmo is drawn with wgpu inside the scene;
 //! here only its toolkit-free math is reused, and the handles are projected with the camera.
+//!
+//! The gizmo is at the world position of the entity, and the axes of the entity are its world
+//! axes, turned by its own rotation and those of its ancestors (REQ-EDITOR-069). A drag is
+//! worked out in the world and stored in the entity's own transform, relative to its parent.
 
-use glam::{Quat, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 
 use crate::gizmo::{pick_axis, GizmoAxis, GizmoDragState, GizmoMode};
 use crate::picking::Ray;
 use crate::session::{EditorSession, GizmoSpace};
+use crate::world_transform::{parent_matrix, rotation_of};
 
 use super::View;
 
@@ -42,19 +47,29 @@ pub(super) struct GizmoState {
     drag: Option<Drag>,
 }
 
-/// A drag in progress: the old gizmo's drag, worked out in the frame of the handles.
+/// A drag in progress: the old gizmo's drag, worked out in the frame of the handles. Its
+/// start position is the world position of the entity; its rotation and scale are the
+/// entity's own.
 struct Drag {
     state: GizmoDragState,
     /// The rotation of the handles when the drag began.
     frame: Quat,
+    /// The entity's own transform when the drag began.
+    start: Transform,
+    /// The world matrix of the entity's parent, which the drag does not change.
+    parent: Mat4,
 }
 
 /// The gizmo of this frame: the active tool on the first of the entities that a drag changes.
 struct Gizmo {
     mode: GizmoMode,
     entity: Uuid,
+    /// The entity's own transform, relative to its parent.
     transform: Transform,
-    /// The rotation of the handles: none for the axes of the world, the entity's for its own.
+    /// The world matrix of the entity's parent: the identity when it has none.
+    parent: Mat4,
+    /// The rotation of the handles: none for the axes of the world, the entity's world
+    /// rotation for its own.
     frame: Quat,
 }
 
@@ -66,21 +81,25 @@ impl Gizmo {
             return None;
         }
         let entity = *session.gizmo_entities().first()?;
-        let transform = session.active_document()?.get_entity(entity)?.transform;
+        let document = session.active_document()?;
+        let transform = document.get_entity(entity)?.transform;
+        let parent = parent_matrix(document, entity);
         let frame = match session.gizmo_space {
             GizmoSpace::World => Quat::IDENTITY,
-            GizmoSpace::Local => transform.rotation.normalize(),
+            GizmoSpace::Local => (rotation_of(parent) * transform.rotation).normalize(),
         };
         Some(Self {
             mode,
             entity,
             transform,
+            parent,
             frame,
         })
     }
 
+    /// The world position of the entity.
     fn position(&self) -> Vec3 {
-        self.transform.position
+        self.parent.transform_point3(self.transform.position)
     }
 
     /// The length of a handle in the scene's units.
@@ -177,12 +196,14 @@ impl GizmoState {
             state: GizmoDragState {
                 axis,
                 mode: gizmo.mode,
-                start_position: gizmo.transform.position,
+                start_position: gizmo.position(),
                 start_rotation: gizmo.transform.rotation,
                 start_scale: gizmo.transform.scale,
                 start_world_point: point,
             },
             frame: gizmo.frame,
+            start: gizmo.transform,
+            parent: gizmo.parent,
         });
     }
 
@@ -232,26 +253,24 @@ fn ray_in_frame(ray: &Ray, centre: Vec3, frame: Quat) -> Ray {
 /// Gives the entity of the gizmo the transform that puts the grabbed point under the pointer;
 /// the session gives the other dragged entities the same change.
 fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession) {
-    let (state, frame) = (&drag.state, drag.frame);
+    let (state, frame, start) = (&drag.state, drag.frame, drag.start);
     let at = state.start_position;
     let ray = ray_in_frame(ray, at, frame);
     let camera = at + frame.inverse() * (view.camera_position - at);
-    let start = Transform {
-        position: state.start_position,
-        rotation: state.start_rotation,
-        scale: state.start_scale,
-    };
     let transform = match state.mode {
         GizmoMode::Translate => state
             .calculate_translate_delta(&ray, camera, at)
             .map(|position| Transform {
-                position: at + frame * (position - at),
+                position: drag
+                    .parent
+                    .inverse()
+                    .transform_point3(at + frame * (position - at)),
                 ..start
             }),
         GizmoMode::Rotate => state
             .calculate_rotate_delta(&ray, camera, at)
             .map(|rotation| Transform {
-                rotation: turned(rotation, state.start_rotation, frame),
+                rotation: turned(rotation, state.start_rotation, frame, drag.parent),
                 ..start
             }),
         GizmoMode::Scale => state
@@ -264,14 +283,17 @@ fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession) {
     }
 }
 
-/// The rotation after a rotate drag. `in_frame` is the answer of the old gizmo's math, a turn
-/// around an axis of the frame before `start`; the turn is taken around the handle's real axis.
-fn turned(in_frame: Quat, start: Quat, frame: Quat) -> Quat {
-    if frame == Quat::IDENTITY {
+/// The entity's own rotation after a rotate drag. `in_frame` is the answer of the old gizmo's
+/// math, a turn around an axis of the frame before `start`; the turn is taken around the
+/// handle's real axis in the world, and then into the space of the entity's `parent`.
+fn turned(in_frame: Quat, start: Quat, frame: Quat, parent: Mat4) -> Quat {
+    let parent = rotation_of(parent);
+    if frame == Quat::IDENTITY && parent == Quat::IDENTITY {
         return in_frame;
     }
     let turn = in_frame * start.inverse();
-    (frame * turn * frame.inverse() * start).normalize()
+    let in_world = frame * turn * frame.inverse();
+    (parent.inverse() * in_world * parent * start).normalize()
 }
 
 /// The colour of a handle: red, green or blue, brighter when it is hovered or dragged.

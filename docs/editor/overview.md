@@ -25,8 +25,8 @@ Each page has its own list. The most important ones are here.
 ### The viewport is a placeholder
 
 - The viewport is drawn by the editor's own small renderer, not by the [engine renderer](../rendering/overview.md). Every entity is a cube with one flat colour. Meshes, materials, lights, shadows, cameras and the sky are not shown.
-- A child entity is drawn at its own position, as if it had no parent.
-- Only the first 256 entities of a scene are drawn. There is no warning when a scene has more.
+- A child entity is drawn at its place in the world, under its parents. An enabled child of a disabled parent is still drawn, although a game leaves it out.
+- Only the first 256 enabled entities of a scene are drawn. There is no warning when a scene has more.
 
 ### What a scene made in the editor lacks
 

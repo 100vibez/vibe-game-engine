@@ -9,6 +9,7 @@ use vibe_scene::SceneDocument;
 use wgpu::util::DeviceExt;
 
 use crate::entity_color::entity_color;
+use crate::world_transform::world_matrices;
 
 /// Maximum number of entities that can be rendered.
 const MAX_ENTITIES: usize = 256;
@@ -316,17 +317,13 @@ impl EntityRenderer {
         selection: &[uuid::Uuid],
     ) {
         let mut model_uniforms = Vec::with_capacity(scene.entities.len().min(MAX_ENTITIES));
+        let world = world_matrices(scene);
 
-        for entity in scene.entities.iter().take(MAX_ENTITIES) {
-            if !entity.enabled {
-                continue;
-            }
-
-            // Build model matrix from transform
-            let translation = Mat4::from_translation(entity.transform.position);
-            let rotation = Mat4::from_quat(entity.transform.rotation);
-            let scale = Mat4::from_scale(entity.transform.scale);
-            let model_matrix = translation * rotation * scale;
+        // Disabled entities are not drawn, so they take no room (REQ-EDITOR-070, criterion 2).
+        let enabled = scene.entities.iter().filter(|entity| entity.enabled);
+        for entity in enabled.take(MAX_ENTITIES) {
+            // Placed by its world transform, as a game places it (REQ-EDITOR-069).
+            let model_matrix = world.get(&entity.id).copied().unwrap_or(Mat4::IDENTITY);
 
             let color = entity_color(entity);
 
