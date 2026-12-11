@@ -26,9 +26,7 @@ The old interface cannot rename an entity at all: the name is fixed when the ent
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs`, named `req_editor_008_*`. That spaces around the name are dropped (criterion 4) is checked by `req_editor_012_enter_renames_and_undo_brings_the_name_back` in `crates/vibe-editor/tests/inspector/main.rs`: the Hierarchy and the Inspector rename through the same operation of the session.
-
-**Not covered by a test yet (#474):** criterion 1: that the text field holds the name and has the keyboard focus.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs`, named `req_editor_008_*`. That spaces around the name are dropped (criterion 4) is checked by `req_editor_012_enter_renames_and_undo_brings_the_name_back` in `crates/vibe-editor/tests/inspector/main.rs`: the Hierarchy and the Inspector rename through the same operation of the session. That the text field holds the name and has the keyboard focus (criterion 1) is checked by `req_editor_008_the_rename_field_holds_the_name_and_has_the_focus` and `req_editor_008_a_double_click_starts_a_rename`.
 
 ## Notes
 

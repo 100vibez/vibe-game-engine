@@ -328,6 +328,19 @@ fn req_editor_008_an_empty_name_is_refused() {
 }
 
 #[test]
+fn req_editor_008_the_rename_field_holds_the_name_and_has_the_focus() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+
+    right_click(&mut harness, "Sphere");
+    click(&mut harness, "Rename");
+
+    let field = harness.get_by(is_rename_field);
+    assert_eq!(field.value().as_deref(), Some("Sphere"));
+    assert!(field.accesskit_node().is_focused());
+}
+
+#[test]
 fn req_editor_008_a_double_click_starts_a_rename() {
     let dir = TempDir::new().expect("temp dir");
     // Two clicks 0.05 s apart: within the double-click time.
@@ -338,7 +351,9 @@ fn req_editor_008_a_double_click_starts_a_rename() {
     harness.get_by_label("Light").click();
     harness.run();
 
-    harness.get_by(is_rename_field);
+    let field = harness.get_by(is_rename_field);
+    assert_eq!(field.value().as_deref(), Some("Light"));
+    assert!(field.accesskit_node().is_focused());
 }
 
 // --- REQ-EDITOR-009: moving under another parent --------------------------------------------
@@ -405,4 +420,34 @@ fn req_editor_009_a_drag_of_a_selected_row_moves_the_selection() {
 
     assert_eq!(parent_name(&harness, "Sphere").as_deref(), Some("Cube"));
     assert_eq!(parent_name(&harness, "Light").as_deref(), Some("Cube"));
+}
+
+#[test]
+fn req_editor_009_a_drop_on_a_collapsed_row_expands_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+    click(&mut harness, "Collapse Cube");
+    assert!(harness.query_by_label("Wheel").is_none());
+
+    let target = harness.get_by_label("Cube").rect().center();
+    drag(&mut harness, "Light", target);
+
+    assert_eq!(parent_name(&harness, "Light").as_deref(), Some("Cube"));
+    harness.get_by_label("Collapse Cube");
+    let x = |label: &str| harness.get_by_label(label).rect().left();
+    assert!(x("Light") > x("Cube"), "the moved row is shown");
+    assert_eq!(x("Wheel"), x("Light"), "the other child is shown too");
+}
+
+#[test]
+fn req_editor_009_a_drag_of_a_row_that_is_not_selected_moves_that_entity_only() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+    click(&mut harness, "Sphere");
+
+    let target = harness.get_by_label("Cube").rect().center();
+    drag(&mut harness, "Light", target);
+
+    assert_eq!(parent_name(&harness, "Light").as_deref(), Some("Cube"));
+    assert_eq!(parent_name(&harness, "Sphere"), None);
 }
