@@ -23,8 +23,8 @@ use vibe_core::ecs::{
 };
 use vibe_core::Time;
 
-pub(crate) use crate::asset_loader::load;
 use crate::asset_loader::Loader;
+pub(crate) use crate::asset_loader::{fail_pictures, load};
 use crate::asset_queue::{AssetBudget, AssetQueue};
 pub(crate) use crate::asset_stores::{Found, Stores};
 use crate::asset_uses::AssetUses;
@@ -64,6 +64,10 @@ vibe_core::event!(AssetLoaded);
 /// Sent when an asset fails (REQ-ASSET-006).
 ///
 /// The state in the store is already `Failed` when a system reads the event.
+///
+/// A picture of a material can fail after it was loaded: the renderer decodes its pixels
+/// when it makes the texture, and a file that is damaged further in fails then
+/// (REQ-ASSET-008).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetFailed {
     /// The handle of the asset.
@@ -108,6 +112,9 @@ pub(crate) struct AssetWork {
     pub entities: Vec<Entity>,
     /// Whether an asset changed its state in this frame.
     pub states_changed: bool,
+    /// Whether an asset that was loaded failed in this frame, so that entities that did
+    /// not wait have to be looked at too.
+    pub loaded_failed: bool,
 }
 vibe_core::resource!(AssetWork);
 
@@ -196,7 +203,11 @@ pub(crate) fn load_assets(
         for named in wanted {
             begin(&mut loader, &mut queue, named);
         }
-        spent = take_finished(&mut loader, &mut queue, &mut uses, budget.0);
+        let loaded_failed;
+        (spent, loaded_failed) = take_finished(&mut loader, &mut queue, &mut uses, budget.0);
+        if loaded_failed {
+            work.loaded_failed = true;
+        }
     }
     if queue.spent() != spent {
         queue.set_spent(spent);
@@ -234,20 +245,23 @@ fn begin(loader: &mut Loader<'_>, queue: &mut AssetQueue, named: Named) {
 /// A model that is read asks for the pictures that its file names, and becomes loaded when
 /// they are loaded or failed. It counts as a use of each of them (REQ-ASSET-010). So an entity never shows a model without its pictures.
 ///
-/// Returns the time that it used.
+/// Returns the time that it used, and whether an asset that was loaded failed: a picture
+/// that the renderer could not decode (REQ-ASSET-008).
 fn take_finished(
     loader: &mut Loader<'_>,
     queue: &mut AssetQueue,
     uses: &mut ResMut<AssetUses>,
     budget: Duration,
-) -> Duration {
+) -> (Duration, bool) {
     let start = Instant::now();
     let mut taken = 0;
+    let mut loaded_failed = false;
     while taken == 0 || start.elapsed() < budget {
         let Some(done) = queue.next() else {
             break;
         };
         taken += 1;
+        loaded_failed |= done.content.is_err() && loader.images.contains_id(done.named.id());
         let model = loader.finish(done.named, &done.file, done.content);
         if let Some((scene, images)) = model {
             for image in &images {
@@ -261,7 +275,7 @@ fn take_finished(
     for (id, scene) in queue.ready_models(|image| loader.is_done(image)) {
         loader.insert_model(id, scene);
     }
-    start.elapsed()
+    (start.elapsed(), loaded_failed)
 }
 
 /// Calls `send` with each asset of a store that changed its state, and with its state now.
@@ -281,3 +295,6 @@ fn report<T: Send + Sync + 'static>(
     }
     true
 }
+
+#[cfg(test)]
+mod tests;

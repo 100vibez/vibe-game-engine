@@ -142,6 +142,8 @@ The marks say that the assets are loaded. `AssetQueue::copying` says how many co
 
 A model that failed is not drawn. A texture that failed is replaced by the default texture. Each failure is written to the log once, and the file is not read again while the program runs.
 
+A picture whose file is damaged after its first bytes is `Loaded` at first. The renderer finds the damage when it makes the texture, and the asset becomes `Failed` in the next frame, with its event and its mark.
+
 A handle that no entity has named has the state `NotLoaded`. So has the handle of an asset that was removed.
 
 The engine has no setting that makes a frame wait for an asset. A game that wants to wait reads the marks, as above. Two resources help:

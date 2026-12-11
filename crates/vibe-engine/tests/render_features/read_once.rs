@@ -257,3 +257,36 @@ fn req_asset_008_a_failed_model_is_not_drawn_and_a_failed_texture_is_replaced() 
         "something is drawn for the failed model: {at_model} and {empty} beside it"
     );
 }
+
+/// REQ-ASSET-008, criteria 1 and 5: a picture that begins as a picture and is damaged
+/// further in is loaded first. The renderer finds the damage when it makes the texture:
+/// the asset is failed after the frame, and the entity is drawn with the colour of its
+/// material.
+#[test]
+fn req_asset_008_a_picture_that_cannot_be_decoded_fails_when_the_renderer_finds_it() {
+    use vibe_engine::assets::{AssetNames, Assets, EncodedImage};
+
+    let file = write_image("damaged", [20, 20, 230, 255], [20, 230, 20, 255]);
+    let texture = in_folder(&file).expect("a path");
+    let bytes = std::fs::read(&texture).expect("the picture");
+    std::fs::write(&texture, &bytes[..bytes.len() * 6 / 10]).expect("a damaged picture");
+    let mut scene = lit_scene();
+    let material = Material {
+        base_color_texture: Some(texture.clone()),
+        ..matte(0.8, 0.02, 0.02)
+    };
+    scene.cube(Vec3::new(1.5, 0.0, 0.0), Vec3::ONE, material);
+    let (mut renderer, reads) = require_gpu!(counting(&scene));
+    let shot = scene.shoot_with(&mut renderer, "damaged_picture", 3);
+
+    assert_red(shot.color(Vec3::new(1.5, 0.0, 0.5)));
+    let world = renderer.world_mut();
+    let handle = world
+        .resource::<AssetNames>()
+        .find::<EncodedImage>(&texture);
+    let state = world
+        .resource::<Assets<EncodedImage>>()
+        .load_state(&handle.expect("a handle"));
+    assert!(state.is_failed(), "the state is {state:?}");
+    assert_eq!(reads.of(&texture), 1);
+}
