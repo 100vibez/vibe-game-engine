@@ -186,26 +186,27 @@ impl Textures {
     }
 
     /// Takes the textures that a thread has made, and sends them to the GPU. A picture that
-    /// could not be made into textures is reported and left out.
+    /// could not be made into textures is left out, and the reason is given back for the
+    /// caller to report.
     pub fn take(
         &mut self,
         (id, name): (TextureId, &str),
         contents: &[TextureContent],
         textures: Result<Vec<GpuTexture>, String>,
-    ) {
+    ) -> Result<(), String> {
         for content in contents {
             self.making.remove(&(id, *content));
         }
-        match textures {
-            Ok(textures) => textures
-                .iter()
-                .for_each(|texture| self.add(id, name, texture)),
-            Err(err) => log::warn!("Failed to load texture '{name}': {err}"),
-        }
+        let taken = textures.map(|textures| {
+            for texture in &textures {
+                self.add(id, name, texture);
+            }
+        });
         // What is not there now is not asked for again.
         let missing = contents.iter().filter(|content| !self.knows(id, **content));
         let missing: Vec<Key> = missing.map(|content| (id, *content)).collect();
         self.failed.extend(missing);
+        taken
     }
 
     /// Sends a texture to the GPU. If it does not fit, it is reported and left out. `name`

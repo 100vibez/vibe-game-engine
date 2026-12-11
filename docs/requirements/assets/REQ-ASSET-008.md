@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-008 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #346; decision 10 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -37,8 +37,18 @@ Loading a changed file again while the game runs is not decided (ADR-0013, "Not 
 
 The loading code writes the line to the log when it sets the state `Failed`, and it does not touch an asset whose state is not `NotLoaded`. So the line is written once and the file is read once.
 
-**Criterion 1 is open in one part**, so the status is `Implemented`. A picture of a material fails in the store when its file is missing, cannot be read or does not begin as a picture of a known format. Pixels that are damaged further into the file are found later, when the renderer makes the texture: the renderer reports it once and draws the default texture (criterion 5 holds), but the state of the asset stays `Loaded`. A model and a sky picture are decoded when they are loaded, so for them the criterion holds.
+A picture of a material fails in the store when its file is missing, cannot be read or does not begin as a picture of a known format. A model and a sky picture are decoded when they are loaded.
+
+### A picture that is damaged further in (issue #408)
+
+The pixels of a picture of a material are decoded by the renderer, on its threads, when it makes the textures. So a file that begins as a picture and is damaged further in is `Loaded` first. When the renderer finds the damage, it tells the loading code. The loading system sets the asset to `Failed` at its point of the next frame, writes the one line to the log and sends `AssetFailed`. The mark `FailedAssets` follows on every entity that names the picture. The renderer draws the default texture and does not ask again. `HeadlessRenderer`, whose world has no systems, sets the state when it has drawn the frame.
+
+So for such a file a game gets `AssetLoaded` and, some frames later, `AssetFailed`. A picture that no entity draws is never decoded, and stays `Loaded`: a held picture (REQ-ASSET-011), or one in a program without a window.
+
+Decoding every picture when it is loaded would find the damage at once. It was not chosen: every picture would be decoded twice, and the renderer does not decode a picture at all when its compressed textures are kept from an earlier run.
+
+A picture inside the file of a model that cannot be decoded is reported once by the renderer and replaced by the default texture. Its asset is the model, which stays `Loaded`.
 
 A model without a triangle is loaded. The renderer reports once that it cannot draw it.
 
-Tests: `req_asset_008_*` in `crates/vibe-engine/tests/asset_loading.rs`, in `crates/vibe-engine/tests/render_features/read_once.rs` and in `crates/vibe-assets/src/encoded_image.rs`; `req_asset_006_each_change_of_state_gives_one_event` for criterion 2.
+Tests: `req_asset_008_*` in `crates/vibe-engine/tests/asset_loading.rs`, in `crates/vibe-engine/tests/render_features/read_once.rs`, in `crates/vibe-engine/src/asset_loading/tests.rs` and in `crates/vibe-assets/src/encoded_image.rs`; `req_asset_006_each_change_of_state_gives_one_event` for criterion 2.
