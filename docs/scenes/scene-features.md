@@ -73,11 +73,12 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A binary form that is built from the text form | ❌&nbsp;No | | 2 |
-| Scenes inside asset packs | ❌&nbsp;No | The pack has a type id for scenes and nothing writes one | 2 |
+| A binary form that is built from the text form | ❌&nbsp;No | | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md)) |
+| Scenes inside asset packs | ❌&nbsp;No | The pack has a type id for scenes and nothing writes one | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-031](../requirements/scene/REQ-SCENE-031.md)) |
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them, for other assets | 2 |
-| A build that makes again only what changed | ❌&nbsp;No | | 2 |
-| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 |
+| A build that makes again only what changed | ❌&nbsp;No | | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
+| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
+| A runtime scene that does not fit the types of the program is refused | ❌&nbsp;No | | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
 | Component data in the layout of the ECS storage, loaded without work for each entity | ❌&nbsp;No | | Later |
 
 ## Very large worlds
