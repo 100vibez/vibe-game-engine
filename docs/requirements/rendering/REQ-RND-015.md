@@ -5,7 +5,7 @@
 | ID | REQ-RND-015 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Step 1 of the Renderer Design, `docs/rendering/design.md` |
 | Crates | `vibe-benchmark` (`tools/benchmark`) |
 
@@ -32,7 +32,7 @@ The measurements of the assessment came from a scratch program that is not in th
 
 Criteria 1, 2 and 5 to 8 by running the commands; the issue records their output. Criterion 3 by a test that draws two runs of a short path and compares the pictures. Criterion 4 by inspection.
 
-State on 2026-12-10:
+State on 2026-12-11. The output of the commands is in a comment of issue #91.
 
 | Criterion | State |
 |---|---|
@@ -44,8 +44,6 @@ State on 2026-12-10:
 | 6 | Commit, machine, GPU, driver, API, size, lighting and texture encoder, as JSON |
 | 7 | `vibe-benchmark compare A B`, which also prints the counts that changed |
 | 8 | `vibe-benchmark counts --check tools/benchmark/counts.json` checks the counts of the smallest size of each generated scene. The CI job `Renderer counts` runs it on every pull request that changes code |
-
-The status becomes `Verified` when CI runs criterion 8 and every criterion has its recorded run.
 
 ## Notes
 
