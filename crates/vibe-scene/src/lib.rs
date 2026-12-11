@@ -34,7 +34,7 @@ pub use fields::{read_setting, SpawnProblem, SpawnWarning};
 pub use id_map::EntityIdMap;
 pub use instances::derived_id;
 pub use overrides::OverrideData;
-pub use registry::ComponentRegistry;
+pub use registry::{ComponentRegistry, Encoded, EncodedComponent};
 pub use sources::SceneSources;
 pub use spawned::{InScene, SceneHandle};
 pub use spawner::SceneSpawner;

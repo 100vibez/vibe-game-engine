@@ -26,6 +26,11 @@ use vibe_core::ecs::{Component, Entity, World};
 use crate::fields::unknown_fields;
 use crate::SpawnProblem;
 
+mod encoding;
+
+use encoding::Codec;
+pub use encoding::{Encoded, EncodedComponent};
+
 /// Type-erased function that spawns a component onto an entity of a world.
 pub type ComponentSpawner =
     Box<dyn Fn(&mut World, Entity, &serde_json::Value) -> Result<(), String> + Send + Sync>;
@@ -45,6 +50,8 @@ struct ComponentInfo {
     type_id: TypeId,
     /// Finds the names in the data that are not fields of the type, when the type is known.
     unknown_fields: Option<fn(&serde_json::Value) -> Vec<String>>,
+    /// The binary encoding of the type, when the type is known (REQ-SCENE-027).
+    codec: Option<Codec>,
 }
 
 /// Registry for serializable components.
@@ -128,14 +135,7 @@ impl ComponentRegistry {
 
         // Create spawner
         let spawner: ComponentSpawner = Box::new(move |world, entity, value| {
-            let component: T = serde_json::from_value(value.clone()).map_err(|e| {
-                format!(
-                    "Failed to deserialize {}: {}",
-                    std::any::type_name::<T>(),
-                    e
-                )
-            })?;
-            world.insert(entity, component);
+            world.insert(entity, read::<T>(value)?);
             Ok(())
         });
 
@@ -151,6 +151,7 @@ impl ComponentRegistry {
             serializer: Some(serializer),
             type_id,
             unknown_fields: Some(unknown_fields::<T>),
+            codec: Some(Codec::of(read::<T>)),
         };
 
         self.components.insert(name_string.clone(), info);
@@ -168,13 +169,12 @@ impl ComponentRegistry {
     {
         self.register::<T>(name);
         let spawner: ComponentSpawner = Box::new(|world, entity, value| {
-            let component: T =
-                serde_json::from_value(with_defaults::<T>(value)?).map_err(|e| e.to_string())?;
-            world.insert(entity, component);
+            world.insert(entity, read_with_defaults::<T>(value)?);
             Ok(())
         });
         if let Some(info) = self.components.get_mut(name) {
             info.spawner = spawner;
+            info.codec = Some(Codec::of(read_with_defaults::<T>));
         }
     }
 
@@ -208,6 +208,7 @@ impl ComponentRegistry {
             serializer: None,
             type_id,
             unknown_fields: None,
+            codec: None,
         };
 
         self.components.insert(name_string.clone(), info);
@@ -298,6 +299,25 @@ impl ComponentRegistry {
     pub fn is_empty(&self) -> bool {
         self.components.is_empty()
     }
+}
+
+/// Reads the data of a component into its type.
+fn read<T: DeserializeOwned>(value: &serde_json::Value) -> Result<T, String> {
+    serde_json::from_value(value.clone()).map_err(|e| {
+        format!(
+            "Failed to deserialize {}: {}",
+            std::any::type_name::<T>(),
+            e
+        )
+    })
+}
+
+/// Reads the data of a component into its type, with the fields that the data leaves out
+/// taken from `T::default()`.
+fn read_with_defaults<T: Default + Serialize + DeserializeOwned>(
+    value: &serde_json::Value,
+) -> Result<T, String> {
+    serde_json::from_value(with_defaults::<T>(value)?).map_err(|e| e.to_string())
 }
 
 /// The data of a component, with the fields that it leaves out taken from `T::default()`.

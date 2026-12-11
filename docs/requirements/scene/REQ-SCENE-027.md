@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-027 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #444; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -36,3 +36,23 @@ Tests named `req_scene_027_*` in `vibe-scene`: every built-in component and a te
 The first encoding is a compact `serde` encoding, as decision 3 of ADR-0011 says. The crate is chosen in the pull request that builds this, from a measurement with the component types of the engine, and its dependency is added under its own issue. The study names the candidates and one that is reported as no longer maintained.
 
 The encoding is not fixed by this requirement. It is replaced when a measurement asks for it, and runtime scenes are built again (REQ-SCENE-029).
+
+### As built (issue #459)
+
+The registry encodes one component and puts an encoded component on an entity: criteria 2 to 6. **Open, so the status is `Accepted`:** criterion 1 in full and criterion 7. Both need the runtime scene and its pack, which REQ-SCENE-026 builds.
+
+**The crate.** `postcard`, decided by the maintainer in issue #446 from the measurement there (option A). The dependency came with this issue, together with its first use, so that no crate is in the manifest without a use.
+
+**The functions.** `ComponentRegistry::encode(name, data)` takes the data of a text scene and gives an `Encoded`: the data for the runtime scene, the fields of the data that the type does not have, and, when a type that has an encoding was carried as text, the reason. `ComponentRegistry::spawn_encoded(name, world, entity, data)` puts the component on an entity. The data is an `EncodedComponent`, which is `Binary` (bytes) or `Text` (JSON).
+
+**The check.** Each component is encoded, read back from its bytes and written as text; the text has to be the text of the component before the encoding, and no byte may be left over. A component that does not pass is carried as the text of the scene, and the spawner of the type reads it at load as it reads a text scene. The check is for each component, not for each type: a type whose text leaves a field out when it is empty passes when no field is empty.
+
+**`Material` today.** Six of its fields are left out of its text when they are empty, so a material is binary only when all six are set. Every other built-in component, and the two physics components, are binary.
+
+**What is carried as text without a check:** a setting of the scene, and the data of a type that is registered with `register_spawner`.
+
+**Problems.** A name that is not registered and data that the type cannot read are the problems that the spawner reports for a text scene (`SpawnProblem::UnknownComponent`, `SpawnProblem::InvalidData`). Bytes that the type cannot read, or that are longer than the component, are `InvalidData` at load.
+
+**A field that names an entity** is in the bytes as its id. It is read only while the entities of a scene are known, as in a text scene. The build step of REQ-SCENE-026 has to give the ids of the scene; no function for that is public yet, so criterion 6 is tested next to the code.
+
+Tests: `crates/vibe-scene/tests/encoding.rs`, the tests of `crates/vibe-scene/src/registry/encoding.rs` (criterion 6), and `req_scene_027_*` in `crates/vibe-engine/tests/scene_components.rs` (the physics components).
