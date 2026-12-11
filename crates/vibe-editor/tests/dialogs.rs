@@ -53,6 +53,26 @@ fn req_editor_031_the_browser_lists_recent_projects_and_opens_the_selected_one()
 }
 
 #[test]
+fn req_editor_031_each_recent_project_shows_its_folder_and_when_it_was_opened() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, alpha, beta) = session_with_recent_projects(&dir);
+    let mut shell = EditorShell::new(session);
+    shell.show_project_browser();
+    let harness = harness_of(shell);
+
+    let below = |name: &str, text: &str| {
+        let row = harness.get_by_label(name).rect();
+        let line = harness.get_by_label(text).rect();
+        line.top() >= row.bottom() - 0.5 && line.top() < row.bottom() + 20.0
+    };
+    for (name, folder) in [("Alpha", &alpha), ("Beta", &beta)] {
+        assert!(below(name, &folder.display().to_string()), "{name}");
+    }
+    // Both were opened a moment ago.
+    assert_eq!(harness.query_all_by_label("· Just now").count(), 2);
+}
+
+#[test]
 fn req_editor_031_a_double_click_opens_a_project() {
     let dir = TempDir::new().expect("temp dir");
     let (session, _, _) = session_with_recent_projects(&dir);
@@ -190,6 +210,10 @@ fn req_editor_032_enter_creates_and_opens_the_project() {
     let root = dir.path().join("Space Game");
     assert!(root.join("vibe.project.toml").is_file());
     assert!(root.join("Content").join("Scenes").is_dir());
+    assert!(root.join("Config").is_dir());
+    for generated in ["AssetDb", "Cache", "Built", "Logs", "Thumbnails", "Saved"] {
+        assert!(root.join(".vibe").join(generated).is_dir(), "{generated}");
+    }
     assert_eq!(project_name(&harness).as_deref(), Some("Space Game"));
     let session = &harness.state().session;
     assert_eq!(session.scenes.len(), 1, "a new scene is open");
@@ -227,6 +251,29 @@ fn req_editor_032_the_dialog_says_why_a_project_cannot_be_created() {
     harness.key_press(egui::Key::Escape);
     harness.run();
     assert!(harness.query_by_label("New Project").is_none());
+}
+
+#[test]
+fn req_editor_032_without_a_last_project_the_location_is_the_documents_or_home_folder() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session(&dir));
+    assert_eq!(
+        harness
+            .state()
+            .session
+            .preferences
+            .project
+            .last_project_path,
+        None
+    );
+
+    click_menu(&mut harness, "File", "New Project...");
+
+    let expected = dirs_next::document_dir()
+        .or_else(dirs_next::home_dir)
+        .expect("the user has a documents or home folder");
+    let location = harness.get_by_label("Project location").value();
+    assert_eq!(location, Some(expected.display().to_string()));
 }
 
 #[test]

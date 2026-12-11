@@ -27,9 +27,7 @@ In the old interface the dialog only refuses an empty name. Any other problem, s
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_032_*`.
-
-**Not covered by a test yet (#474):** criterion 1: the location in the user's documents or home folder when there is no last project; criterion 3: that the `Config` folder and the generated folders are created.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_032_*`. The location in the user's documents or home folder (criterion 1) is checked by `req_editor_032_without_a_last_project_the_location_is_the_documents_or_home_folder`, and the `Config` folder and the generated folders (criterion 3) by `req_editor_032_enter_creates_and_opens_the_project`.
 
 ## Notes
 
