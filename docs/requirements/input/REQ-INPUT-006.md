@@ -28,7 +28,9 @@
 
 Integration tests in `crates/vibe-input/tests/`, named `req_input_006_*`, that build an `App` with `InputPlugin`, call `App::update` and read the resource. That the resource is there at all is already checked by `req_core_013_the_plugin_adds_the_input_resources` in `crates/vibe-input/tests/systems.rs`. The example of `crates/vibe-input/README.md` is compiled and run as a doctest: a startup system with `ResMut<InputActions>` adds an action in an `App` with `InputPlugin`, without a panic.
 
-**Not covered by a test yet (#474):** no test named `req_input_006_*` exists. Criterion 1: that the resource has no actions. Criterion 2: that the added action is in the resource afterwards. Criterion 3: the whole criterion. Criterion 4: the whole criterion.
+Tests: `req_input_006_the_plugin_adds_input_actions_without_actions` (criterion 1), `req_input_006_an_action_that_a_system_adds_stays_for_the_next_frames` (criteria 2 and 3) and `req_input_006_an_input_actions_of_the_game_is_kept` (criterion 4, with `App::insert_resource` before and after the plugin) in `crates/vibe-input/tests/actions.rs`, and `req_input_006_the_input_actions_of_a_game_is_kept` (criterion 4, with `Game::resource`) in `crates/vibe-engine/tests/input_actions.rs`.
+
+**Not covered by a test yet (#474):** criterion 1: that the resource has no actions at all. `InputActions` has no way to count or list its actions, so the test checks only that the names of the examples are not there.
 
 ## Notes
 

@@ -6,8 +6,8 @@
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
     Bloom, BloomSettings, ContactShadowSettings, ContactShadows, CsmConfig, FxaaQuality,
-    FxaaSettings, LampShadows, Occlusion, PointLight, QualityTier, Reflections, RenderConfig,
-    Smoothing, SpotLight, SsaoSettings, SsrSettings, SunShadows,
+    FxaaSettings, LampShadows, Occlusion, OutputSettings, PointLight, QualityTier, Reflections,
+    RenderConfig, Smoothing, SpotLight, SsaoSettings, SsrSettings, SunShadows,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -253,6 +253,58 @@ fn every_setting_of_fxaa_changes_the_picture() {
     ];
     let same = require_gpu!(without_effect("fxaa", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
+}
+
+// REQ-RND-029
+#[test]
+fn every_debug_mode_of_reflections_changes_the_picture() {
+    let base = RenderConfig {
+        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+        ..Default::default()
+    };
+    let changes: &[Change] = &[
+        ("mask", |c| c.debug.ssr_debug_mode = 1),
+        ("hit_place", |c| c.debug.ssr_debug_mode = 2),
+        ("hit_confidence", |c| c.debug.ssr_debug_mode = 3),
+    ];
+    let same = require_gpu!(without_effect("ssr_debug", base, changes));
+    assert!(same.is_empty(), "without effect: {same:?}");
+}
+
+// REQ-RND-029
+#[test]
+fn the_format_of_depth_changes_the_picture() {
+    // A red floor lies half a millimetre above a grey one. With 32 bits of depth, the red
+    // one hides the grey one up to the horizon; with 16 bits, the two fight in the distance.
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 1.5, 6.0), Vec3::new(0.0, 0.0, -20.0));
+    scene.sun(sun_light());
+    let red = scene.doc.spawn_plane().position(0.0, 0.0005, 0.0);
+    red.scale(60.0, 1.0, 60.0)
+        .material(matte(0.8, 0.1, 0.1))
+        .build();
+    let precise = RenderConfig::default();
+    let coarse = RenderConfig {
+        output: OutputSettings {
+            depth_format: wgpu::TextureFormat::Depth16Unorm,
+            ..OutputSettings::default()
+        },
+        ..RenderConfig::default()
+    };
+
+    let precise = require_gpu!(scene.shoot("settings_depth_32", &precise, 1));
+    let coarse = require_gpu!(scene.shoot("settings_depth_16", &coarse, 1));
+
+    let far = Vec3::new(0.0, 0.0, -20.0);
+    let red = precise.color(far);
+    assert!(
+        red.x > red.y + 0.1,
+        "32 bits: the far floor is not red: {red}"
+    );
+    let changed = coarse.changed_pixels(&precise);
+    assert!(
+        changed > (WIDTH * HEIGHT / 100) as usize,
+        "16 bits of depth change only {changed} pixels"
+    );
 }
 
 // REQ-RND-029

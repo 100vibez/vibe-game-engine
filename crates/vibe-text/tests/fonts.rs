@@ -5,6 +5,9 @@ use vibe_text::{FontError, Fonts, Text, TextReport, TextStyle, BUILTIN_FAMILY};
 
 /// A second font from the repository, as a game would bring one.
 const INTER: &[u8] = include_bytes!("../../vibe-editor/assets/fonts/Inter-Regular.ttf");
+/// The bold and the italic face of the same family and release, for the tests only.
+const INTER_BOLD: &[u8] = include_bytes!("fonts/Inter-Bold.ttf");
+const INTER_ITALIC: &[u8] = include_bytes!("fonts/Inter-Italic.ttf");
 
 fn width(fonts: &mut Fonts, text: &str, style: TextStyle) -> f32 {
     fonts.layout(&Text::new(text, style)).size().0
@@ -73,6 +76,42 @@ fn req_text_001_3_a_game_font_is_used_by_its_family() {
         .with_weight(700)
         .italic();
     assert_eq!(width(&mut fonts, "Hello", bold), inter);
+    assert!(fonts.take_reports().is_empty());
+}
+
+/// The width of "Hello" in `style`, with only the face of `file` loaded.
+fn width_with_only(file: &[u8], style: TextStyle) -> f32 {
+    let mut fonts = Fonts::new();
+    fonts.load("Inter.ttf", file.to_vec()).expect("Inter loads");
+    width(&mut fonts, "Hello", style)
+}
+
+#[test]
+fn req_text_001_3_a_weight_and_a_style_choose_their_face() {
+    let inter = TextStyle::new(20.0).with_family("Inter");
+    let (bold_style, italic_style) = (inter.clone().with_weight(700), inter.clone().italic());
+    // Each face alone, asked for by its own weight and style. Their widths differ, so a
+    // width tells which face drew the text.
+    let regular = width_with_only(INTER, inter.clone());
+    let bold = width_with_only(INTER_BOLD, bold_style.clone());
+    let italic = width_with_only(INTER_ITALIC, italic_style.clone());
+    assert!(
+        regular != bold && regular != italic && bold != italic,
+        "the three faces have different widths: {regular}, {bold}, {italic}"
+    );
+
+    let mut fonts = Fonts::new();
+    for (name, file) in [
+        ("Inter-Regular.ttf", INTER),
+        ("Inter-Bold.ttf", INTER_BOLD),
+        ("Inter-Italic.ttf", INTER_ITALIC),
+    ] {
+        let families = fonts.load(name, file.to_vec()).expect("Inter loads");
+        assert_eq!(families, vec!["Inter".to_string()]);
+    }
+    assert_eq!(width(&mut fonts, "Hello", inter), regular);
+    assert_eq!(width(&mut fonts, "Hello", bold_style), bold);
+    assert_eq!(width(&mut fonts, "Hello", italic_style), italic);
     assert!(fonts.take_reports().is_empty());
 }
 

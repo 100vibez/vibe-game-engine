@@ -31,6 +31,33 @@ fn depth_views_are_the_right_way_up() {
     }
 }
 
+// REQ-RND-029
+#[test]
+fn the_level_of_the_hiz_view_is_a_setting() {
+    // A ball in front of a wall: the finer level shows its round edge, a coarse level
+    // shows it in large blocks.
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 6.0), Vec3::ZERO);
+    scene.cube(
+        Vec3::new(0.0, 0.0, -3.0),
+        Vec3::new(20.0, 20.0, 0.2),
+        matte(0.5, 0.5, 0.5),
+    );
+    scene.sphere(Vec3::ZERO, 2.0, matte(0.5, 0.5, 0.5));
+    let shoot = |level: u32| {
+        let mut config = RenderConfig::default();
+        config.debug.mode = Some(DebugVisualization::HiZ);
+        config.debug.hiz_mip = level;
+        scene.shoot(&format!("debug_hiz_level_{level}"), &config, 2)
+    };
+    let fine = require_gpu!(shoot(0));
+    let coarse = require_gpu!(shoot(4));
+    let changed = coarse.changed_pixels(&fine);
+    assert!(
+        changed > 100,
+        "level 4 changes only {changed} pixels of level 0"
+    );
+}
+
 // REQ-RND-007
 #[test]
 fn cascade_view_shows_the_nearest_cascade_at_the_bottom() {
