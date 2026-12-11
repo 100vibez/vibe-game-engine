@@ -5,7 +5,6 @@ use glam::Vec3;
 use std::time::Duration;
 use vibe_core::ecs::{Entity, EventReader, ResMut, SystemOrder};
 use vibe_core::{resource, App, Clock, FixedTime, Phase, Transform};
-use vibe_physics::advanced::rapier3d::na::Vector3;
 use vibe_physics::prelude::*;
 
 /// What two readers got: one that runs before the fixed step and one that runs after it.
@@ -134,7 +133,7 @@ fn hop(mut hopper: ResMut<Hopper>, mut physics: ResMut<PhysicsWorld>) {
     };
     hopper.inside = !hopper.inside;
     let x = if hopper.inside { 0.0 } else { 10.0 };
-    body.set_translation(Vector3::new(x, 0.0, 0.0), true);
+    body.set_translation(Vec3::new(x, 0.0, 0.0), true);
 }
 
 fn app_with_a_hopper() -> App {

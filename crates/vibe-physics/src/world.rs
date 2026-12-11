@@ -13,11 +13,6 @@ use rapier2d::prelude::*;
 #[cfg(feature = "3d")]
 use rapier3d::prelude::*;
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use crate::convert::convert2d::*;
-#[cfg(feature = "3d")]
-use crate::convert::convert3d::{vec3_to_na, vec3_to_point};
-
 /// The physics world resource containing all Rapier state.
 pub struct PhysicsWorld {
     // Rapier simulation components
@@ -25,6 +20,7 @@ pub struct PhysicsWorld {
     pub(crate) colliders: ColliderSet,
     pub(crate) impulse_joints: ImpulseJointSet,
     pub(crate) multibody_joints: MultibodyJointSet,
+    pub(crate) soft_bodies: SoftBodySet,
 
     // Pipeline components
     pub(crate) physics_pipeline: PhysicsPipeline,
@@ -62,6 +58,7 @@ impl PhysicsWorld {
             colliders: ColliderSet::new(),
             impulse_joints: ImpulseJointSet::new(),
             multibody_joints: MultibodyJointSet::new(),
+            soft_bodies: SoftBodySet::default(),
             physics_pipeline: PhysicsPipeline::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
@@ -97,7 +94,7 @@ impl PhysicsWorld {
                 // The library reads the pose of a collider that gets a parent as its pose
                 // under the parent. The collider of an entity is where its body is.
                 let mut collider = collider;
-                collider.set_position(Isometry::identity());
+                collider.set_position(Pose::IDENTITY);
                 self.colliders
                     .insert_with_parent(collider, body, &mut self.bodies)
             }
@@ -122,6 +119,7 @@ impl PhysicsWorld {
             &mut self.colliders,
             &mut self.impulse_joints,
             &mut self.multibody_joints,
+            &mut self.soft_bodies,
             false,
         );
         true
@@ -134,8 +132,13 @@ impl PhysicsWorld {
         };
         self.collider_to_entity.remove(&handle);
         self.forget_if_empty(entity);
-        self.colliders
-            .remove(handle, &mut self.island_manager, &mut self.bodies, true);
+        self.colliders.remove(
+            handle,
+            &mut self.island_manager,
+            &mut self.bodies,
+            &mut self.soft_bodies,
+            true,
+        );
         true
     }
 
@@ -221,7 +224,7 @@ impl PhysicsWorld {
         max_distance: f32,
         solid: bool,
     ) -> Option<RayHit> {
-        let ray = Ray::new(vec2_to_point(origin), vec2_to_na(direction));
+        let ray = Ray::new(origin, direction);
 
         // The same search as the 3D version: every collider, the nearest hit.
         let mut closest_hit: Option<(ColliderHandle, f32)> = None;
@@ -260,7 +263,7 @@ impl PhysicsWorld {
         max_distance: f32,
         solid: bool,
     ) -> Option<RayHit> {
-        let ray = Ray::new(vec3_to_point(origin), vec3_to_na(direction));
+        let ray = Ray::new(origin, direction);
 
         // Use parry3d's ray casting directly on colliders
         let mut closest_hit: Option<(ColliderHandle, f32)> = None;
@@ -292,12 +295,11 @@ impl PhysicsWorld {
     /// Finds all entities at a given point.
     #[cfg(all(feature = "2d", not(feature = "3d")))]
     pub fn point_intersections(&self, point: Vec2) -> Vec<Entity> {
-        let point = vec2_to_point(point);
         let mut entities = Vec::new();
 
         // Check each collider for point containment
         for (handle, collider) in self.colliders.iter() {
-            if collider.shape().contains_point(collider.position(), &point) {
+            if collider.shape().contains_point(collider.position(), point) {
                 if let Some(entity) = self.collider_to_entity.get(&handle) {
                     entities.push(*entity);
                 }
@@ -311,12 +313,11 @@ impl PhysicsWorld {
     #[cfg(feature = "3d")]
     #[must_use]
     pub fn point_intersections(&self, point: Vec3) -> Vec<Entity> {
-        let point = vec3_to_point(point);
         let mut entities = Vec::new();
 
         // Check each collider for point containment
         for (handle, collider) in self.colliders.iter() {
-            if collider.shape().contains_point(collider.position(), &point) {
+            if collider.shape().contains_point(collider.position(), point) {
                 if let Some(entity) = self.collider_to_entity.get(&handle) {
                     entities.push(*entity);
                 }

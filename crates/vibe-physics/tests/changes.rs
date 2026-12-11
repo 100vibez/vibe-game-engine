@@ -21,8 +21,7 @@ fn velocity(app: &App, entity: Entity) -> Vec3 {
 }
 
 fn speed_of_body(app: &App, entity: Entity) -> Vec3 {
-    let speed = body(app, entity).linvel();
-    Vec3::new(speed.x, speed.y, speed.z)
+    body(app, entity).linvel()
 }
 
 fn ball(app: &mut App, at: Vec3) -> Entity {

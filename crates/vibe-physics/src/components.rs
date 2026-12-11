@@ -32,7 +32,7 @@ pub enum RigidBodyType {
 
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 mod dim2 {
-    use super::*;
+    use super::{Deserialize, Serialize, Vec2};
 
     /// 2D collider shapes.
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -590,10 +590,10 @@ impl CollisionGroups {
 /// Continuous collision detection mode.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub enum Ccd {
-    /// CCD disabled (default).
+    /// CCD disabled (default). The library still stops a fast body at a fixed collider.
     #[default]
     Disabled,
-    /// CCD enabled for fast-moving objects.
+    /// CCD enabled: a fast body also does not pass through a body that moves.
     Enabled,
 }
 

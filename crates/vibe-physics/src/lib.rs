@@ -40,7 +40,6 @@ pub mod advanced {
 mod changes;
 mod components;
 mod config;
-mod convert;
 mod events;
 mod modifiers;
 mod place;
@@ -69,7 +68,6 @@ pub mod prelude {
 pub use changes::{sync_changed_transforms, sync_changed_velocities};
 pub use components::*;
 pub use config::*;
-pub use convert::*;
 pub use events::*;
 pub use modifiers::{sync_body_modifiers, sync_collision_groups};
 pub use plugin::*;

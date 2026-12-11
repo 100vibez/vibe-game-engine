@@ -228,8 +228,7 @@ fn req_phys_006_a_body_under_a_turned_and_scaled_parent_is_where_the_body_is() {
     let global = global.expect("a world transform");
     let at = body_position(&app, child);
     assert!(global.position().abs_diff_eq(at, 1e-3));
-    let turned = body(&app, child).rotation();
-    let turned = Quat::from_xyzw(turned.i, turned.j, turned.k, turned.w);
+    let turned = *body(&app, child).rotation();
     assert!(global.rotation().angle_between(turned) < 1e-3);
     // Criterion 3: the scale is the one the game gave.
     assert_eq!(transform(&app, child).scale, Vec3::splat(0.5));
