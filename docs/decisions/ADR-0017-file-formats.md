@@ -37,7 +37,7 @@ The study describes them. In short:
 |---|---|---|
 | Scene | The editor and code | JSON, as today |
 | Settings of the editor | The editor | JSON, as today |
-| Metadata of an asset (`.vmeta`) | The editor | JSON. It is TOML today and changes (REQ-ASSET-016) |
+| Metadata of an asset (`.vmeta`) | The editor | JSON. It is TOML today and changes, with no reading of the old form (REQ-ASSET-016) |
 | Project | A person, and the editor when it makes a project | TOML, as today |
 
 A new text file takes its syntax by this rule.
@@ -48,7 +48,7 @@ A new text file takes its syntax by this rule.
 - A project file ends in **`.vproject`**, with a name that the project chooses, such as `mygame.vproject` (REQ-ASSET-015).
 - The syntax inside does not change with the ending.
 - **The form of an ending:** a `v` and one short word, with no second dot. The pack (`.vpack`), its index (`.vidx`) and the metadata of an asset (`.vmeta`) have it already.
-- **The old names are still read:** `<name>.scene.json` and `vibe.project.toml`. The editor writes the new ending for a new file and does not rename a file by itself. One place in the code knows each old name, so that it can be removed in one change. When that happens is not decided here.
+- **The old names are not read.** The change that brings an ending renames the files of this repository, and from then on only the new name is a scene or a project. Nothing is kept for files of before: the engine is in heavy development and no game has to keep working across the change (the maintainer, in pull request #469). The same holds for `.vmeta`: after its change, a file in TOML is not read.
 - The code that finds the type of a file from its ending knows the endings that the engine writes, and names none that nothing writes.
 
 ### 3. A model has a type of the engine, and the build step writes it
@@ -80,10 +80,10 @@ The maintainer decided that it is not needed now. If it is wanted later, it star
 
 ## Consequences
 
-- Every scene file is renamed once. Today that is two files in this repository.
+- Every scene file is renamed once. Today that is two files in this repository. A project outside it renames its scene files and its project file by hand, and lets the editor write its `.vmeta` files again.
 - A formatter or a checker for every `*.json` of a repository no longer changes a scene file.
 - A text editor colours a `.vscene` file as JSON only after it is told to. The documentation says how, for the common editors and for the web view of git (`.gitattributes`).
-- While the old names are read, there are two names for one kind of file, and the tests cover both.
+- There is one name for each kind of file, and no code for an older one.
 - After line 5 there are two ways to load a model, from a file and from a pack, and a test that they agree. The same is true of scenes after step 2 of ADR-0011.
 - A game that runs only from a pack no longer needs the parser of a source format. Leaving the parser out of such a program is a later choice; it would make the download of a game on the web smaller.
 - A new source format for models costs a reader in the build step, and nothing in the game.
@@ -92,7 +92,6 @@ The maintainer decided that it is not needed now. If it is wanted later, it star
 
 - The form of a model in the pack. It is designed with REQ-ASSET-018.
 - The form of a picture in the pack (the note of REQ-ASSET-012).
-- When the old names stop being read.
 - The names of the types of a model. They are choices for the maintainer in the pull request of REQ-ASSET-017.
 - Formats of sound. `vibe-audio` plays nothing yet.
 - Whether the operating system opens a `.vscene` or a `.vproject` with the editor. That is a matter of installing the editor.
