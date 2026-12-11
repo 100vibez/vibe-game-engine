@@ -4,7 +4,6 @@
 //! - Keyboard input
 //! - Mouse and pointer input
 //! - Touch input for mobile devices
-//! - Gamepad/controller support
 //! - Input action mapping and bindings
 
 // Module declarations
@@ -42,3 +41,8 @@ impl Default for InputManager {
         Self::new()
     }
 }
+
+/// Compiles the code samples of the README.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}

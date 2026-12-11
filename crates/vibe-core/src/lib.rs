@@ -67,3 +67,8 @@ pub use crate::ecs::World;
 
 /// Version information for the core crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Compiles the code samples of the README.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}
