@@ -5,7 +5,9 @@
 //! the pane keeps only what a field needs while the user is working in it.
 
 mod components;
+mod physics;
 
+use std::ops::RangeInclusive;
 use std::path::Path;
 
 use glam::{EulerRot, Quat, Vec3};
@@ -279,8 +281,23 @@ impl Fields<'_> {
         speed: f64,
         name: &str,
     ) -> Option<NumberChange> {
+        self.number_in(ui, value, speed, f64::NEG_INFINITY..=f64::INFINITY, name)
+    }
+
+    /// A [`Self::number`] that can only be set to a value in `range`. A value outside of it
+    /// that the scene already has stays until the user changes it.
+    fn number_in<N: egui::emath::Numeric>(
+        &mut self,
+        ui: &mut egui::Ui,
+        value: &mut N,
+        speed: f64,
+        range: RangeInclusive<f64>,
+        name: &str,
+    ) -> Option<NumberChange> {
         let field = egui::DragValue::new(value)
             .speed(speed)
+            .range(range)
+            .clamp_existing_to_range(false)
             .update_while_editing(false);
         let response = ui.add(field).accessible_name(name);
         if response.drag_started() {

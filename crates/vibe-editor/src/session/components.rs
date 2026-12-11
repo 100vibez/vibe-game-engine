@@ -1,6 +1,7 @@
 //! Adding components to an entity and removing them.
 
 use uuid::Uuid;
+use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
 use vibe_scene::ComponentData;
 
@@ -11,6 +12,8 @@ use super::EditorSession;
 pub enum NewComponent {
     /// The view of a game.
     Camera,
+    /// The shape that touches other bodies.
+    Collider,
     /// A light from one direction, such as the sun.
     DirectionalLight,
     /// The colour and surface of a mesh.
@@ -19,6 +22,8 @@ pub enum NewComponent {
     Mesh,
     /// A light from one point in all directions.
     PointLight,
+    /// How physics moves the entity.
+    RigidBody,
     /// The sky and its light.
     Skybox,
     /// A light from one point in a cone.
@@ -27,12 +32,14 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Camera,
+        Self::Collider,
         Self::DirectionalLight,
         Self::Material,
         Self::Mesh,
         Self::PointLight,
+        Self::RigidBody,
         Self::Skybox,
         Self::SpotLight,
     ];
@@ -42,10 +49,12 @@ impl NewComponent {
     pub fn name(self) -> &'static str {
         match self {
             Self::Camera => "Camera",
+            Self::Collider => "Collider",
             Self::DirectionalLight => "DirectionalLight",
             Self::Material => "Material",
             Self::Mesh => "Mesh",
             Self::PointLight => "PointLight",
+            Self::RigidBody => "RigidBody",
             Self::Skybox => "Skybox",
             Self::SpotLight => "SpotLight",
         }
@@ -56,10 +65,12 @@ impl NewComponent {
     fn data(self) -> Option<ComponentData> {
         let data = match self {
             Self::Camera => ComponentData::from_value(&Camera::default()),
+            Self::Collider => ComponentData::from_value(&Collider::default()),
             Self::DirectionalLight => ComponentData::from_value(&DirectionalLight::default()),
             Self::Material => ComponentData::from_value(&Material::default()),
             Self::Mesh => ComponentData::from_value(&Mesh::default()),
             Self::PointLight => ComponentData::from_value(&PointLight::default()),
+            Self::RigidBody => ComponentData::from_value(&RigidBodyType::default()),
             Self::Skybox => ComponentData::from_value(&Skybox::default()),
             Self::SpotLight => ComponentData::from_value(&SpotLight::default()),
         };

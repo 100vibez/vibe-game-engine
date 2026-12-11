@@ -4925,6 +4925,7 @@ dependencies = [
  "uuid",
  "vibe-assets",
  "vibe-core",
+ "vibe-physics",
  "vibe-renderer",
  "vibe-scene",
  "vibe-text",

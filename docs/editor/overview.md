@@ -31,7 +31,7 @@ Each page has its own list. The most important ones are here.
 ### What a scene made in the editor lacks
 
 - The shapes Cube, Plane and Sphere and a dropped model are saved in the form that a game reads, and a game draws them. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
-- The Inspector adds the components that a game reads: camera, lights, sky, mesh and material. It cannot add physics bodies, and it cannot change a value that is not a flag, a number, a text or a list of numbers, such as the shape of a mesh.
+- The Inspector adds the components that a game reads: camera, lights, sky, mesh, material, rigid body and collider. It cannot change a value that is not a flag, a number, a text or a list of numbers, such as the shape of a mesh.
 
 Such values have to be written in the JSON file by hand or by code. The editor keeps components that are already in a file.
 

@@ -108,10 +108,24 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 | Skybox | The sky and its light |
 | Mesh | A shape; a new one is a cube |
 | Material | The colour and surface of the mesh |
+| RigidBody | How physics moves the entity; a new one is `Dynamic` |
+| Collider | The shape that touches other bodies; a new one is a sphere with a radius of 0.5 |
 
 A new component has the default values of the engine, and its section appears in the Inspector. **Remove** in a section takes that component away, also one that the editor cannot add. Each is one undo step.
 
-The viewport draws no lights, cameras or sky, so adding one changes nothing there; a game shows it.
+The viewport draws no lights, cameras, sky or colliders, so adding one changes nothing there; a game shows its effect.
+
+### Physics
+
+An entity that physics moves and that touches others needs both a `RigidBody` and a `Collider`. A `Collider` alone is a shape that others touch and that stays where its entity is ([Physics](../systems/physics.md)). Their values are changed in the Inspector:
+
+| Component | Values |
+|---|---|
+| RigidBody | `type`, from a list: `Dynamic`, `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
+| Collider | `shape`, from a list: `Box`, `Sphere`, `Capsule`, `Cylinder` or `Cone`, with a field for each size. `half_extents` and `half_height` are measured from the centre |
+| | `sensor`, `friction`, `restitution` (from 0 to 1) and `density` |
+
+Another shape keeps the radius and the half height of the one before. A convex hull or a triangle mesh from a scene file is shown with the number of its points or triangles, which cannot be changed here.
 
 ## Parents and children
 
@@ -159,8 +173,8 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 
 ## Known limitations
 
-- **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text. A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
-- **No physics components.** A game reads `RigidBody` and `Collider` from a scene, but the Inspector does not offer them yet.
+- **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text, except in the [physics components](#physics). A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
+- **Colliders are not drawn.** The size of a shape is seen only in its numbers.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
 - **A child of a disabled parent is still shown.** The viewport draws and picks an enabled child of a disabled parent, which a game leaves out.
 - **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.

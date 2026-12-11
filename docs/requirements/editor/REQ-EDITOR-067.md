@@ -6,12 +6,12 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #207 |
+| Source | Issue #207; issue #335 |
 | Crates | `vibe-editor` |
 
 ## Requirement
 
-The Inspector pane SHALL let the user add to the selected entity each of the components Camera, DirectionalLight, Material, Mesh, PointLight, Skybox and SpotLight that the entity does not have, with the default values of the engine, and remove any component of the entity, each as one step that can be undone.
+The Inspector pane SHALL let the user add to the selected entity each of the components Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox and SpotLight that the entity does not have, with the default values of the engine, and remove any component of the entity, each as one step that can be undone.
 
 ## Rationale
 
@@ -19,7 +19,7 @@ The Inspector changes the values of components that exist (REQ-EDITOR-014), but 
 
 ## Acceptance criteria
 
-1. Under the component sections the Inspector has an Add Component menu. Its items are, of Camera, DirectionalLight, Material, Mesh, PointLight, Skybox and SpotLight, those that the entity does not have. When it has all of them the menu is disabled.
+1. Under the component sections the Inspector has an Add Component menu. Its items are, of Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox and SpotLight, those that the entity does not have. When it has all of them the menu is disabled.
 2. A click on an item adds that component to the entity with the default values of the engine's type of the same name, and the section of the component is shown.
 3. A game that spawns the scene gives the entity each added component and reports no field that it does not know.
 4. Each component section has a Remove button, with the accessible name "Remove" and the name of the component. A click removes the component. A component that the editor cannot add can be removed too.
@@ -28,10 +28,10 @@ The Inspector changes the values of components that exist (REQ-EDITOR-014), but 
 
 ## Verification
 
-Tests in `crates/vibe-editor/tests/inspector_components.rs`, named `req_editor_067_*`: with `egui_kittest` for the menu and the buttons, and with `SceneSpawner::spawn_reporting` for criterion 3. The snapshot `tests/snapshots/inspector_entity.png` shows the buttons.
+Tests in `crates/vibe-editor/tests/inspector_components.rs`, named `req_editor_067_*`: with `egui_kittest` for the menu and the buttons, and with `SceneSpawner::spawn_reporting` and the names that a game registers for criterion 3. The snapshot `tests/snapshots/inspector_entity.png` shows the buttons.
 
 ## Notes
 
-The session operations are `EditorSession::addable_components`, `add_component` and `remove_component`. `RigidBody` and `Collider` cannot be added in the Inspector yet. A game does read them from a scene, since pull request #243 (REQ-SCENE-003); adding them is issue #335. `AmbientLight` and `FogSettings` are settings of a scene and not components of an entity.
+The session operations are `EditorSession::addable_components`, `add_component` and `remove_component`. `RigidBody` and `Collider` were added to the list with issue #335; their values are changed as REQ-EDITOR-072 says. `AmbientLight` and `FogSettings` are settings of a scene and not components of an entity.
 
 A value of a component that is not a flag, a number, a text or a list of numbers is shown as text and cannot be changed (REQ-EDITOR-014). That holds for the shape of a new `Mesh`, which is a cube, and for the projection of a new `Camera`. The viewport draws no lights, cameras or sky (issue #125), so an added light changes nothing on screen.

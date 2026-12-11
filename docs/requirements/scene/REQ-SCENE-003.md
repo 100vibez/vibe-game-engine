@@ -30,7 +30,7 @@ Tests named `req_scene_003_*` in `crates/vibe-engine/tests/scene_components.rs`,
 
 ## Notes
 
-The one schema is that of `vibe_physics::RigidBodyType` and `vibe_physics::Collider`. `vibe_engine::component_registry` registers them as `RigidBody` and `Collider`. The scene builder keeps its own two enums, because `vibe-scene` does not depend on the physics crate (the editor uses `vibe-scene` and has no physics); the test of criterion 2 keeps them equal to the physics types.
+The one schema is that of `vibe_physics::RigidBodyType` and `vibe_physics::Collider`. `vibe_engine::component_registry` registers them as `RigidBody` and `Collider`. The scene builder keeps its own two enums, because `vibe-scene` does not depend on the physics crate; the test of criterion 2 keeps them equal to the physics types.
 
 **The builder wrote another shape before**: a collider as `{ "type": "Box", "half_x": ... }`. A scene file that was written with it is not read as a collider; it gives a warning. No scene file of the repository has a physics component.
 

@@ -6,8 +6,9 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
+use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
-use vibe_scene::{ComponentData, EntityData, EntityIdMap, SceneSpawner};
+use vibe_scene::{ComponentData, ComponentRegistry, EntityData, EntityIdMap, SceneSpawner};
 
 use crate::support::*;
 
@@ -75,7 +76,12 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert!(session.addable_components(id).is_empty());
     let document = session.active_document().expect("a scene is active");
 
+    // The names of a game: those of the scene crate and the two of physics.
+    let mut registry = ComponentRegistry::with_builtins();
+    registry.register::<RigidBodyType>("RigidBody");
+    registry.register_with_defaults::<Collider>("Collider");
     let mut world = vibe_core::World::new();
+    world.insert_resource(registry);
     let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
     let ids = world.resource::<EntityIdMap>().clone();
 
@@ -85,10 +91,12 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert_eq!(reported, ["Health"], "{warnings:?}");
     let lamp = ids.get_entity(id).expect("Lamp is in the world");
     assert!(world.get::<Camera>(lamp).is_some());
+    assert!(world.get::<Collider>(lamp).is_some());
     assert!(world.get::<DirectionalLight>(lamp).is_some());
     assert!(world.get::<Material>(lamp).is_some());
     assert!(world.get::<Mesh>(lamp).is_some());
     assert!(world.get::<PointLight>(lamp).is_some());
+    assert!(world.get::<RigidBodyType>(lamp).is_some());
     assert!(world.get::<Skybox>(lamp).is_some());
     assert!(world.get::<SpotLight>(lamp).is_some());
 }
