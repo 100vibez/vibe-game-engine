@@ -16,11 +16,10 @@ use std::sync::{Arc, Mutex, RwLock};
 use vibe_assets::AssetId;
 use vibe_renderer::{
     create_material_texture_bind_group_layout,
-    fog::FogUniform,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
     local_shadows::assign_local_shadows,
     objects::ObjectTable,
-    pass::{FrameSettings, PassResources, SceneBuffers, TargetViews, ViewBuffers},
+    pass::{FrameSettings, PassResources, TargetViews},
     texture_utils::DefaultTextures,
     AntiAliasingMode, DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets,
     HdrRenderTarget, LampShadows, Lighting, PipelineBuilder, QualityTier, RenderConfig,
@@ -73,8 +72,8 @@ pub struct RenderState {
     objects: Arc<RwLock<ObjectTable>>,
     /// The entities that the table was made from.
     known_entities: Vec<scene_objects::KnownEntity>,
-    /// Whether the table was made without an asset that can still become loaded.
-    objects_wait: bool,
+    /// The copies of assets that threads are making, and what the table waits for.
+    copies: super::copies::Copies,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -99,6 +98,9 @@ pub struct RenderState {
     graph_pipeline: GraphPipelineState,
     /// The features of the frame. Those that stay chosen go on in a new graph.
     features: FrameFeatures,
+
+    /// The buffers of the view and the scene, made in the first frame.
+    frame_buffers: Option<super::extraction::FrameBuffers>,
 
     /// Frame counter.
     frame_index: u64,
@@ -188,7 +190,7 @@ impl RenderState {
             models: HashMap::new(),
             objects,
             known_entities: Vec::new(),
-            objects_wait: false,
+            copies: Default::default(),
             default_textures,
             textures,
             material_bind_group_cache: HashMap::new(),
@@ -198,6 +200,7 @@ impl RenderState {
             pipeline_config,
             graph_pipeline,
             features,
+            frame_buffers: None,
             frame_index: 0,
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
@@ -256,8 +259,8 @@ impl RenderState {
         self.textures.bytes()
     }
 
-    /// Returns how long reading, preparing and uploading the textures of materials has
-    /// taken so far.
+    /// Returns how long frames have taken finished textures of materials, and waited for
+    /// them, so far.
     pub fn texture_time(&self) -> std::time::Duration {
         self.textures.time()
     }
@@ -317,8 +320,8 @@ impl RenderState {
 
     /// Prepares PassResources for the current frame.
     ///
-    /// This method creates GPU buffers from the extracted scene data and
-    /// adds them to the PassResources for use by render passes.
+    /// This method writes the extracted scene data into the buffers of the view and the
+    /// scene and adds them to the PassResources for use by render passes.
     /// It also creates material bind groups for entities with custom textures.
     pub(crate) fn prepare_resources(
         &mut self,
@@ -326,12 +329,8 @@ impl RenderState {
         stores: Stores<'_>,
         delta_time: f32,
     ) -> PassResources {
-        use super::extraction::{
-            create_camera_buffer, create_contact_shadow_buffer, create_light_buffers,
-            create_skybox_buffer, find_shadow_casting_light,
-        };
+        use super::extraction::{find_shadow_casting_light, FrameBuffers, FrameData};
         use std::sync::Arc;
-        use vibe_renderer::work::CountedDevice;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
 
         let (surface_width, surface_height) = self.dimensions();
@@ -387,11 +386,6 @@ impl RenderState {
             pass_resources.set_taa_jitter(jitter_ndc, self.taa_frame_index);
         }
 
-        let camera_buffer = create_camera_buffer(
-            &self.context.device,
-            &camera_for_buffer,
-            self.mixes_frames(),
-        );
         let mut lighting = scene_data.lighting.clone();
         if self.settings.config.lamp_shadows != LampShadows::None {
             pass_resources.local_shadow_matrices = assign_local_shadows(
@@ -401,9 +395,6 @@ impl RenderState {
                 scene_data.camera.position,
             );
         }
-        let light = create_light_buffers(&self.context.device, &lighting, &camera_for_buffer);
-        let contact_shadow_buffer =
-            create_contact_shadow_buffer(&self.context.device, &self.settings.config);
 
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
@@ -426,27 +417,27 @@ impl RenderState {
         let (sky, picture) = (scene_data.skybox.as_ref(), scene_data.sky_picture);
         self.sky
             .update((device, queue), sky, picture, stores, uniform_sky);
-        let skybox_buffer = create_skybox_buffer(device, &scene_data.camera, uniform_sky.is_none());
 
-        let fog_buffer = self
-            .context
-            .device
-            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Fog Uniform Buffer"),
-                contents: bytemuck::bytes_of(&FogUniform::from(&scene_data.fog)),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-        pass_resources.view = Some(ViewBuffers {
-            camera: Arc::new(camera_buffer),
-            sky: Arc::new(skybox_buffer),
-            lighting: light.lighting,
-            lamp_lists: light.lists,
-        });
-        pass_resources.scene = Some(SceneBuffers {
-            lamps: light.lamps,
-            fog: Arc::new(fog_buffer),
-            contact_shadow: Arc::new(contact_shadow_buffer),
-        });
+        let data = FrameData {
+            camera: &camera_for_buffer,
+            sky_camera: &scene_data.camera,
+            mixes_frames: self.mixes_frames(),
+            sky_visible: uniform_sky.is_none(),
+            lighting: &lighting,
+            fog: &scene_data.fog,
+            config: &self.settings.config,
+        };
+        let buffers = match &mut self.frame_buffers {
+            Some(buffers) => {
+                buffers.write((device, queue), &data);
+                buffers
+            }
+            None => self
+                .frame_buffers
+                .insert(FrameBuffers::new((device, queue), &data)),
+        };
+        pass_resources.view = Some(buffers.view());
+        pass_resources.scene = Some(buffers.scene());
 
         let sky = &self.sky.maps;
         pass_resources.set_ibl_bind_group(Arc::clone(sky.light()));
@@ -454,7 +445,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
         pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
-        self.update_objects(&scene_data.entities, stores);
+        self.bring_objects_up_to_date(&scene_data.entities, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving

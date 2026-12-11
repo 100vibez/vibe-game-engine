@@ -1,106 +1,260 @@
-//! The buffers of the frame that are made from what was read from the world.
+//! The buffers of the view and the scene, made in the first frame and written with what was
+//! read from the world in the next ones (#382).
 
 use std::sync::Arc;
 
-use bytemuck::Zeroable;
-use vibe_renderer::pass::LightBuffers;
-use vibe_renderer::work::CountedDevice;
+use vibe_renderer::fog::{FogSettings, FogUniform};
+use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
+use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
-    contact_shadows::ContactShadowUniform, CameraUniformPbr, ContactShadowSettings, ContactShadows,
-    LampUniform, LightClusters, Lighting, RenderConfig, SkyboxUniform, SunShadows,
+    CameraUniformPbr, ContactShadowSettings, ContactShadowUniform, ContactShadows, LampUniform,
+    LightClusters, Lighting, LightingUniform, RenderConfig, SkyboxUniform, SunShadows,
 };
-use wgpu::{Buffer, Device};
+use wgpu::{Buffer, BufferUsages, Device, Queue};
 
 use super::{CameraData, TEXTURE_LOD_BIAS};
 
-/// Creates a GPU buffer containing the camera uniform data.
-///
-/// The buffer contains view, projection, view_proj matrices and camera position,
-/// ready to be bound to the PBR shader's camera bind group.
-pub(crate) fn create_camera_buffer(
-    device: &Device,
-    camera_data: &CameraData,
-    mixes_frames: bool,
-) -> Buffer {
-    let mut uniform = CameraUniformPbr::from_matrices(
-        camera_data.view,
-        camera_data.projection,
-        camera_data.position,
-    );
-    // The material shaders read the bias from the unused fourth part of the position.
-    uniform.camera_position[3] = if mixes_frames { TEXTURE_LOD_BIAS } else { 0.0 };
-
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Camera Uniform Buffer"),
-        contents: bytemuck::bytes_of(&uniform),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
+/// What the buffers of the view and the scene are made from in a frame.
+pub(crate) struct FrameData<'a> {
+    /// The camera, with the jitter of the frame if frames are mixed.
+    pub camera: &'a CameraData,
+    /// The camera without jitter, which the sky is drawn with.
+    pub sky_camera: &'a CameraData,
+    /// Whether frames are mixed, which makes the textures of materials sharper.
+    pub mixes_frames: bool,
+    /// Whether the sky is drawn from its picture, not in one colour.
+    pub sky_visible: bool,
+    /// The light of the scene, with the lamps that cast shadows given their layers.
+    pub lighting: &'a Lighting,
+    /// The fog of the scene.
+    pub fog: &'a FogSettings,
+    /// The configuration that the passes draw with.
+    pub config: &'a RenderConfig,
 }
 
-/// Sends the lights to the GPU, sorted for a camera.
-pub(crate) fn create_light_buffers(
-    device: &Device,
-    lighting: &Lighting,
-    camera: &CameraData,
-) -> LightBuffers {
-    let clusters = LightClusters::new(
-        &lighting.lamps,
-        &camera.view,
-        &camera.projection,
-        camera.near,
-    );
-    let mut uniform = lighting.uniform;
-    uniform.clusters = clusters.uniform;
-    let create = |label, contents, usage| {
-        Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents,
-            usage,
-        }))
-    };
-    // A buffer cannot be empty.
-    let no_lamp = [LampUniform::zeroed()];
-    let lamps = match lighting.lamps.as_slice() {
-        [] => &no_lamp,
-        lamps => lamps,
-    };
-    let storage = wgpu::BufferUsages::STORAGE;
-    LightBuffers {
-        lighting: create(
-            "Lighting",
-            bytemuck::bytes_of(&uniform),
-            wgpu::BufferUsages::UNIFORM,
-        ),
-        lamps: create("Lamps", bytemuck::cast_slice(lamps), storage),
-        lists: create("Lamp Lists", bytemuck::cast_slice(&clusters.lists), storage),
+/// The buffers of the view and the scene, kept from frame to frame.
+///
+/// The passes find the same buffers in every frame. A buffer is made again only when its
+/// contents grow beyond it, which only the lamps and the lists of lamps can. Each buffer is
+/// written at most once per frame, and only when its contents changed. A write takes effect
+/// at the next submission, so every pass of the frame sees the contents of this frame; a
+/// second view in the same submission would need buffers of its own.
+pub(crate) struct FrameBuffers {
+    camera: KeptBuffer,
+    sky: KeptBuffer,
+    lighting: KeptBuffer,
+    lamp_lists: KeptBuffer,
+    lamps: KeptBuffer,
+    fog: KeptBuffer,
+    contact_shadow: KeptBuffer,
+}
+
+impl FrameBuffers {
+    /// Makes the buffers with the contents of the first frame.
+    pub(crate) fn new(gpu: (&Device, &Queue), data: &FrameData<'_>) -> Self {
+        let contents = Contents::new(data);
+        let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
+        let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes);
+        Self {
+            camera: make("Camera Uniform Buffer", uniform, contents.camera()),
+            sky: make("Skybox Uniform Buffer", uniform, contents.sky()),
+            lighting: make("Lighting", uniform, contents.lighting()),
+            lamp_lists: make("Lamp Lists", storage, contents.lists()),
+            lamps: make("Lamps", storage, contents.lamps()),
+            fog: make("Fog Uniform Buffer", uniform, contents.fog()),
+            contact_shadow: make(
+                "Contact Shadow Uniform Buffer",
+                uniform,
+                contents.contact_shadow(),
+            ),
+        }
+    }
+
+    /// Writes the contents of a frame into the buffers.
+    pub(crate) fn write(&mut self, gpu: (&Device, &Queue), data: &FrameData<'_>) {
+        let contents = Contents::new(data);
+        self.camera.write(gpu, contents.camera());
+        self.sky.write(gpu, contents.sky());
+        self.lighting.write(gpu, contents.lighting());
+        self.lamp_lists.write(gpu, contents.lists());
+        self.lamps.write(gpu, contents.lamps());
+        self.fog.write(gpu, contents.fog());
+        self.contact_shadow.write(gpu, contents.contact_shadow());
+    }
+
+    /// The buffers made from the camera of the view.
+    pub(crate) fn view(&self) -> ViewBuffers {
+        ViewBuffers {
+            camera: Arc::clone(&self.camera.buffer),
+            sky: Arc::clone(&self.sky.buffer),
+            lighting: Arc::clone(&self.lighting.buffer),
+            lamp_lists: Arc::clone(&self.lamp_lists.buffer),
+        }
+    }
+
+    /// The buffers that are the same for every view.
+    pub(crate) fn scene(&self) -> SceneBuffers {
+        SceneBuffers {
+            lamps: Arc::clone(&self.lamps.buffer),
+            fog: Arc::clone(&self.fog.buffer),
+            contact_shadow: Arc::clone(&self.contact_shadow.buffer),
+        }
     }
 }
 
-/// Creates a GPU buffer containing contact shadow parameters.
-pub(crate) fn create_contact_shadow_buffer(device: &Device, config: &RenderConfig) -> Buffer {
+/// A buffer can not be empty, so a scene without lamps has one lamp of zeros.
+const NO_LAMP: [u8; size_of::<LampUniform>()] = [0; size_of::<LampUniform>()];
+
+/// The contents of the buffers in a frame.
+struct Contents<'a> {
+    camera: CameraUniformPbr,
+    sky: SkyboxUniform,
+    lighting: LightingUniform,
+    /// See `LightClusters::lists`.
+    lists: Vec<u32>,
+    lamps: &'a [LampUniform],
+    fog: FogUniform,
+    contact_shadow: ContactShadowUniform,
+}
+
+impl<'a> Contents<'a> {
+    fn new(data: &FrameData<'a>) -> Self {
+        let camera = data.camera;
+        let mut camera_uniform =
+            CameraUniformPbr::from_matrices(camera.view, camera.projection, camera.position);
+        // The material shaders read the bias from the unused fourth part of the position.
+        camera_uniform.camera_position[3] = if data.mixes_frames {
+            TEXTURE_LOD_BIAS
+        } else {
+            0.0
+        };
+
+        // The lights, sorted for the camera.
+        let lamps = data.lighting.lamps.as_slice();
+        let clusters = LightClusters::new(lamps, &camera.view, &camera.projection, camera.near);
+        let mut lighting = data.lighting.uniform;
+        lighting.clusters = clusters.uniform;
+
+        let sky = data.sky_camera;
+        let contact_shadow = contact_shadow(data.config);
+
+        Self {
+            camera: camera_uniform,
+            sky: SkyboxUniform::new(sky.view, sky.projection, sky.position, data.sky_visible),
+            lighting,
+            lists: clusters.lists,
+            lamps,
+            fog: FogUniform::from(data.fog),
+            contact_shadow,
+        }
+    }
+
+    fn camera(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.camera)
+    }
+
+    fn sky(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.sky)
+    }
+
+    fn lighting(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.lighting)
+    }
+
+    fn lists(&self) -> &[u8] {
+        bytemuck::cast_slice(&self.lists)
+    }
+
+    fn lamps(&self) -> &[u8] {
+        match self.lamps {
+            [] => &NO_LAMP,
+            lamps => bytemuck::cast_slice(lamps),
+        }
+    }
+
+    fn fog(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.fog)
+    }
+
+    fn contact_shadow(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.contact_shadow)
+    }
+}
+
+/// A buffer kept from frame to frame, which is written only when its contents change.
+///
+/// A storage buffer has room to grow, so that a list that grows a little when the camera
+/// moves does not need a new buffer. A uniform buffer has the size of its contents.
+struct KeptBuffer {
+    buffer: Arc<Buffer>,
+    label: &'static str,
+    usage: BufferUsages,
+    /// What was written last.
+    written: Vec<u8>,
+}
+
+impl KeptBuffer {
+    fn new(
+        (device, queue): (&Device, &Queue),
+        label: &'static str,
+        usage: BufferUsages,
+        data: &[u8],
+    ) -> Self {
+        let usage = usage | BufferUsages::COPY_DST;
+        let buffer = make_buffer(device, label, usage, data.len());
+        queue.upload_buffer(&buffer, 0, data);
+        Self {
+            buffer,
+            label,
+            usage,
+            written: data.to_vec(),
+        }
+    }
+
+    /// Sends `data` to the buffer, unless the buffer holds it already. Contents that do not
+    /// fit get a new, larger buffer. Shorter contents leave the rest of the buffer as it was:
+    /// the shaders read the lamps and the lists only as far as the lighting and the heads of
+    /// the lists say.
+    fn write(&mut self, (device, queue): (&Device, &Queue), data: &[u8]) {
+        if self.written == data {
+            return;
+        }
+        if data.len() as u64 > self.buffer.size() {
+            self.buffer = make_buffer(device, self.label, self.usage, data.len());
+        }
+        queue.upload_buffer(&self.buffer, 0, data);
+        self.written.clear();
+        self.written.extend_from_slice(data);
+    }
+}
+
+/// Makes a buffer for contents of `len` bytes, with room to grow if it is a storage buffer.
+fn make_buffer(device: &Device, label: &str, usage: BufferUsages, len: usize) -> Arc<Buffer> {
+    let len = len as u64;
+    let size = if usage.contains(BufferUsages::STORAGE) {
+        // At least a quarter more, as a power of two.
+        (len + len / 4).next_power_of_two()
+    } else {
+        len
+    };
+    Arc::new(device.make_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage,
+        mapped_at_creation: false,
+    }))
+}
+
+/// The contact shadows of `config`. They darken the light of the sun, so they are off without
+/// its shadows.
+fn contact_shadow(config: &RenderConfig) -> ContactShadowUniform {
     let sun = matches!(config.sun_shadows, SunShadows::Cascades(_));
-    let contact = match config.contact_shadows {
+    match config.contact_shadows {
         ContactShadows::ScreenSpace(settings) if sun => ContactShadowUniform::from(&settings),
         _ => {
             let mut off = ContactShadowUniform::from(&ContactShadowSettings::default());
             off.enabled = 0;
             off
         }
-    };
-
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Contact Shadow Uniform Buffer"),
-        contents: bytemuck::bytes_of(&contact),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
-}
-
-/// Creates a GPU buffer with the data for drawing the sky.
-pub(crate) fn create_skybox_buffer(device: &Device, camera: &CameraData, visible: bool) -> Buffer {
-    let uniform = SkyboxUniform::new(camera.view, camera.projection, camera.position, visible);
-    device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Skybox Uniform Buffer"),
-        contents: bytemuck::bytes_of(&uniform),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
+    }
 }

@@ -2,13 +2,14 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::AssetId;
-use vibe_renderer::work::{CountedDevice, CountedQueue};
+use vibe_assets::{AssetId, EncodedImage, GltfScene};
+use vibe_renderer::work::{CountedDevice, CountedQueue, WorkCounter};
 
+use super::copies::{Made, Makers};
 use super::TextureSettings;
 
 /// The picture that a texture shows.
@@ -18,6 +19,24 @@ pub(super) enum TextureId {
     File(AssetId),
     /// A picture of a model, by the handle of the model and the index of the image in it.
     InModel(AssetId, usize),
+}
+
+/// Where the bytes of a picture are. A thread keeps it while it makes the textures; nothing
+/// is copied for that.
+pub(super) enum PictureSource {
+    /// A picture of the store.
+    File(EncodedImage),
+    /// A picture inside the file of a model: the model, and the index of the texture.
+    InModel(Arc<GltfScene>, usize),
+}
+
+impl PictureSource {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Self::File(picture) => picture.bytes(),
+            Self::InModel(scene, texture) => &scene.textures[*texture].data,
+        }
+    }
 }
 
 /// The textures of a material: base colour, metallic and roughness, normal, emissive and
@@ -46,6 +65,8 @@ pub(super) struct Textures {
     /// Pictures that could not be made into textures. They are reported once, and not tried
     /// again.
     failed: HashSet<Key>,
+    /// Textures that a thread is making.
+    making: HashSet<Key>,
     /// Average colour of each colour texture.
     average_colors: HashMap<TextureId, Vec3>,
     /// Memory that the textures need.
@@ -62,6 +83,7 @@ impl Textures {
             importer: Arc::new(settings.importer(device, queue)),
             loaded: HashMap::new(),
             failed: HashSet::new(),
+            making: HashSet::new(),
             average_colors: HashMap::new(),
             bytes: 0,
             time: Duration::ZERO,
@@ -105,25 +127,77 @@ impl Textures {
         self.loaded.contains_key(&key) || self.failed.contains(&key)
     }
 
-    /// Makes a texture from `source`, the content of a picture file. Does nothing if the
-    /// texture is made, or if that has failed before. `path` is for messages.
-    pub fn load(&mut self, id: TextureId, path: &str, content: TextureContent, source: &[u8]) {
-        let key = (id, content);
-        if self.knows(id, content) {
+    /// Whether a thread is making a texture.
+    pub fn is_making(&self, id: TextureId, content: TextureContent) -> bool {
+        self.making.contains(&(id, content))
+    }
+
+    /// Whether a thread is making any texture.
+    pub fn is_making_any(&self) -> bool {
+        !self.making.is_empty()
+    }
+
+    /// Asks the threads to make the textures of a picture, one for each content. Nothing is
+    /// asked twice: a content that is made, failed or being made is left out. `name` is for
+    /// messages.
+    pub fn request(
+        &mut self,
+        makers: &mut Makers,
+        (id, name): (TextureId, &str),
+        contents: &[TextureContent],
+        source: PictureSource,
+    ) {
+        let is_new = |content: &&TextureContent| {
+            !self.knows(id, **content) && !self.making.contains(&(id, **content))
+        };
+        let contents: Vec<TextureContent> = contents.iter().filter(is_new).copied().collect();
+        if contents.is_empty() {
             return;
         }
-        let start = Instant::now();
-        let imported = self.importer.import(path, source, &[content]);
-        match imported.map_err(|err| err.to_string()) {
+        self.making
+            .extend(contents.iter().map(|content| (id, *content)));
+        let (importer, counter) = (self.importer(), WorkCounter::current());
+        let made = move |textures, name: &str, contents: &[TextureContent]| Made::Textures {
+            id,
+            name: name.to_owned(),
+            contents: contents.to_vec(),
+            textures,
+        };
+        let lost = made(
+            Err("the image could not be prepared".to_string()),
+            name,
+            &contents,
+        );
+        let name = name.to_owned();
+        let work = move || {
+            let _work = counter.as_ref().map(WorkCounter::enter);
+            let textures = importer.import(&name, source.bytes(), &contents);
+            made(textures.map_err(|err| err.to_string()), &name, &contents)
+        };
+        makers.make(work, lost);
+    }
+
+    /// Takes the textures that a thread has made, and sends them to the GPU. A picture that
+    /// could not be made into textures is reported and left out.
+    pub fn take(
+        &mut self,
+        (id, name): (TextureId, &str),
+        contents: &[TextureContent],
+        textures: Result<Vec<GpuTexture>, String>,
+    ) {
+        for content in contents {
+            self.making.remove(&(id, *content));
+        }
+        match textures {
             Ok(textures) => textures
                 .iter()
-                .for_each(|texture| self.add(id, path, texture)),
-            Err(err) => {
-                log::warn!("Failed to load texture '{path}': {err}");
-                self.failed.insert(key);
-            }
+                .for_each(|texture| self.add(id, name, texture)),
+            Err(err) => log::warn!("Failed to load texture '{name}': {err}"),
         }
-        self.time += start.elapsed();
+        // What is not there now is not asked for again.
+        let missing = contents.iter().filter(|content| !self.knows(id, **content));
+        let missing: Vec<Key> = missing.map(|content| (id, *content)).collect();
+        self.failed.extend(missing);
     }
 
     /// Sends a texture to the GPU. If it does not fit, it is reported and left out. `name`

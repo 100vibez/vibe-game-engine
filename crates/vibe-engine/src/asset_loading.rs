@@ -161,7 +161,8 @@ pub(crate) fn load_assets(
     };
     let stores = Stores::new(&models, &images, &skies);
     let has_new = wanted.iter().any(|named| stores.is_new(*named));
-    if has_new || !queue.is_idle() {
+    let mut spent = Duration::ZERO;
+    if has_new || queue.is_loading() {
         let mut loader = Loader {
             reader: reader.get().cloned().unwrap_or_default(),
             root: root.get().cloned().unwrap_or_default(),
@@ -175,7 +176,10 @@ pub(crate) fn load_assets(
         for named in wanted {
             begin(&mut loader, &mut queue, named);
         }
-        take_finished(&mut loader, &mut queue, budget.0);
+        spent = take_finished(&mut loader, &mut queue, budget.0);
+    }
+    if queue.spent() != spent {
+        queue.set_spent(spent);
     }
     let mut send = |id: AssetId, state: LoadState| {
         let (asset, name) = (HandleUntyped::new(id), names.name_of(id).cloned());
@@ -209,7 +213,9 @@ fn begin(loader: &mut Loader<'_>, queue: &mut AssetQueue, named: Named) {
 ///
 /// A model that is read asks for the pictures that its file names, and becomes loaded when
 /// they are loaded or failed. So an entity never shows a model without its pictures.
-fn take_finished(loader: &mut Loader<'_>, queue: &mut AssetQueue, budget: Duration) {
+///
+/// Returns the time that it used.
+fn take_finished(loader: &mut Loader<'_>, queue: &mut AssetQueue, budget: Duration) -> Duration {
     let start = Instant::now();
     let mut taken = 0;
     while taken == 0 || start.elapsed() < budget {
@@ -228,6 +234,7 @@ fn take_finished(loader: &mut Loader<'_>, queue: &mut AssetQueue, budget: Durati
     for (id, scene) in queue.ready_models(|image| loader.is_done(image)) {
         loader.insert_model(id, scene);
     }
+    start.elapsed()
 }
 
 /// Calls `send` with each asset of a store that changed its state, and with its state now.

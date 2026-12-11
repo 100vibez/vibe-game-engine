@@ -1,22 +1,20 @@
 //! Models: their meshes, and the parts that are drawn with the materials of their file.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc};
-use std::time::Instant;
+use std::sync::Arc;
 
 use glam::{Vec3, Vec4};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfMaterial, GltfScene};
-use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
+use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::AssetId;
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
 
+use super::copies::{Copies, Made};
 use super::mesh_cache::merge_by_material;
-use super::textures::{MaterialTextures, TextureId, Textures};
-use crate::asset_loading::{Found, Stores};
+use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
+use crate::asset_loading::{Found, Named, Stores};
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -30,20 +28,77 @@ pub(super) struct ModelPart {
     pub double_sided: bool,
 }
 
-/// What the copies of a model are made with.
-pub(super) struct Loading<'a> {
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
-    /// Where the model and the pictures that its file names are.
-    pub stores: Stores<'a>,
+/// What a thread makes of a model: its meshes, and what the file says about the material
+/// of each.
+pub(super) struct ModelCopies {
+    meshes: Vec<GpuMesh>,
+    sources: Vec<GltfMaterial>,
+}
+
+/// Asks the threads for the copies of a model. `counter` counts their buffers towards the
+/// frame that is drawn when they are made.
+pub(super) fn request(
+    copies: &mut Copies,
+    device: &wgpu::Device,
+    (id, file): (AssetId, &str),
+    scene: Arc<GltfScene>,
+) {
+    if !copies.models.insert(id) {
+        return;
+    }
+    let (device, counter) = (device.clone(), WorkCounter::current());
+    let made = move |file: &str, copies| Made::Model {
+        id,
+        file: file.to_owned(),
+        copies,
+    };
+    let lost = made(file, Err("a mesh could not be prepared".to_string()));
+    let file = file.to_owned();
+    let work = move || made(&file, make_copies(&device, &scene, counter.as_ref()));
+    copies.makers.make(work, lost);
+}
+
+/// Makes the meshes of a model, one for each material that the file uses.
+fn make_copies(
+    device: &wgpu::Device,
+    scene: &GltfScene,
+    counter: Option<&WorkCounter>,
+) -> Result<ModelCopies, String> {
+    let mut meshes = merge_by_material(scene);
+    meshes.retain(|_, mesh| !mesh.indices.is_empty());
+    if meshes.is_empty() {
+        return Err("the file contains no triangles".to_string());
+    }
+    let file_default = GltfMaterial::default();
+    let source = |index: &Option<usize>| index.and_then(|index| scene.materials.get(index));
+    let sources: Vec<GltfMaterial> = meshes
+        .keys()
+        .map(|index| source(index).unwrap_or(&file_default).clone())
+        .collect();
+
+    // Preparing a mesh takes long, so each has a thread.
+    let prepare_mesh = |mesh| {
+        let _work = counter.map(WorkCounter::enter);
+        GpuMesh::from_mesh_data(device, mesh)
+    };
+    let meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
+        let threads: Vec<_> = meshes
+            .values()
+            .map(|mesh| scope.spawn(|| prepare_mesh(mesh)))
+            .collect();
+        let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();
+        threads.into_iter().map(join).collect::<Result<_, _>>()
+    })
+    .map_err(|_| "a mesh could not be prepared".to_string())?;
+    Ok(ModelCopies { meshes, sources })
 }
 
 /// A model, as the renderer keeps it for a handle (REQ-ASSET-004).
 ///
-/// It is made from the model in the store, and no file is read for it. Its meshes are made
-/// once, one for each material that the file uses, and an entity with a `Material` and one
-/// without draw the same meshes. The textures of the file are made when the first entity
-/// without a `Material` draws the model.
+/// It is made from the model in the store, and no file is read for it. Threads make its
+/// meshes once, one for each material that the file uses, and an entity with a `Material`
+/// and one without draw the same meshes. The textures of the file are asked for when the
+/// first entity without a `Material` draws the model.
 pub(super) struct Model {
     id: AssetId,
     file: String,
@@ -54,77 +109,23 @@ pub(super) struct Model {
 }
 
 impl Model {
-    /// Makes the copies of a model. With `textures`, its parts are made at once, next to
-    /// its meshes.
-    ///
-    /// A model without triangles is reported here, once, and has no meshes.
-    pub fn new(
-        with: &Loading<'_>,
-        (id, file): (AssetId, &str),
-        scene: &GltfScene,
-        textures: Option<&mut Textures>,
-    ) -> Self {
-        Self::make(with, (id, file), scene, textures).unwrap_or_else(|err| {
-            log::error!("Cannot draw the model '{file}': {err}");
-            Self {
-                id,
-                file: file.to_owned(),
-                meshes: Arc::new([]),
-                sources: Vec::new(),
-                parts: Some(Arc::new([])),
+    /// The model with the copies that a thread made. A model without triangles is reported
+    /// here, once, and has no meshes.
+    pub fn new(id: AssetId, file: String, copies: Result<ModelCopies, String>) -> Self {
+        let (meshes, sources, parts) = match copies {
+            Ok(copies) => (copies.meshes.into(), copies.sources, None),
+            Err(err) => {
+                log::error!("Cannot draw the model '{file}': {err}");
+                (Arc::from([]), Vec::new(), Some(Arc::from([])))
             }
-        })
-    }
-
-    fn make(
-        with: &Loading<'_>,
-        (id, file): (AssetId, &str),
-        scene: &GltfScene,
-        mut textures: Option<&mut Textures>,
-    ) -> Result<Self, String> {
-        let mut meshes = merge_by_material(scene);
-        meshes.retain(|_, mesh| !mesh.indices.is_empty());
-        if meshes.is_empty() {
-            return Err("the file contains no triangles".to_string());
-        }
-        let file_default = GltfMaterial::default();
-        let source = |index: &Option<usize>| index.and_then(|index| scene.materials.get(index));
-        let sources: Vec<GltfMaterial> = meshes
-            .keys()
-            .map(|index| source(index).unwrap_or(&file_default).clone())
-            .collect();
-
-        // Preparing the meshes takes long, too, so it happens next to the images. Its buffers
-        // count towards the frame that makes the model.
-        let counter = WorkCounter::current();
-        let prepare_mesh = |mesh| {
-            let _work = counter.as_ref().map(WorkCounter::enter);
-            GpuMesh::from_mesh_data(with.device, mesh)
         };
-        let gpu_meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
-            let threads: Vec<_> = meshes
-                .values()
-                .map(|mesh| scope.spawn(|| prepare_mesh(mesh)))
-                .collect();
-            if let Some(textures) = textures.as_deref_mut() {
-                load_textures(with, (id, file), scene, &sources, textures);
-            }
-            let join = |thread: std::thread::ScopedJoinHandle<'_, _>| thread.join();
-            threads.into_iter().map(join).collect::<Result<_, _>>()
-        })
-        .map_err(|_| "a mesh could not be prepared".to_string())?;
-
-        let mut model = Self {
+        Self {
             id,
-            file: file.to_owned(),
-            meshes: gpu_meshes.into(),
+            file,
+            meshes,
             sources,
-            parts: None,
-        };
-        if let Some(textures) = textures {
-            model.make_parts(with, scene, textures);
+            parts,
         }
-        Ok(model)
     }
 
     /// The meshes of the model, one for each material of the file.
@@ -133,29 +134,76 @@ impl Model {
     }
 
     /// The parts of the model with the materials of its file. The textures of the file are
-    /// added to the others at the first call. One that cannot be made is reported and left
-    /// out.
-    pub fn parts(&mut self, with: &Loading<'_>, textures: &mut Textures) -> Arc<[ModelPart]> {
+    /// asked for at the first call, and the model has no parts until all of them are made.
+    /// One that cannot be made is reported and left out.
+    pub fn parts(
+        &mut self,
+        stores: Stores<'_>,
+        textures: &mut Textures,
+        copies: &mut Copies,
+    ) -> Arc<[ModelPart]> {
         if let Some(parts) = &self.parts {
             return Arc::clone(parts);
         }
-        let Found::Loaded(scene) = with.stores.model(self.id) else {
+        let Some(scene) = stores.shared_model(self.id) else {
             return Arc::new([]);
         };
-        load_textures(with, (self.id, &self.file), scene, &self.sources, textures);
-        self.make_parts(with, scene, textures)
+        if self.ask_for_textures(stores, &scene, textures, copies) {
+            return Arc::new([]);
+        }
+        self.make_parts(stores, &scene, textures)
+    }
+
+    /// Asks the threads for the textures of the file that are not there. Returns whether
+    /// the model waits for one.
+    fn ask_for_textures(
+        &self,
+        stores: Stores<'_>,
+        scene: &Arc<GltfScene>,
+        textures: &mut Textures,
+        copies: &mut Copies,
+    ) -> bool {
+        let materials: Vec<_> = self.sources.iter().collect();
+        let mut waits = false;
+        for (index, image) in used_images(scene, &materials) {
+            let place = texture_id(stores, self.id, image.texture, index);
+            let source = match stores.image_of(self.id, image.texture) {
+                None => PictureSource::InModel(Arc::clone(scene), image.texture),
+                Some(file) => match stores.image(file) {
+                    Found::Loaded(picture) => PictureSource::File(picture.clone()),
+                    // The store has reported why.
+                    Found::Failed => continue,
+                    Found::Waiting => {
+                        copies.waits.for_asset(Named::Image(file));
+                        waits = true;
+                        continue;
+                    }
+                },
+            };
+            let contents: Vec<_> = image.contents.iter().copied().collect();
+            let name = texture_name(&self.file, index);
+            textures.request(&mut copies.makers, (place, &name), &contents, source);
+            if contents
+                .iter()
+                .any(|content| textures.is_making(place, *content))
+            {
+                copies.waits.for_copy();
+                waits = true;
+            }
+        }
+        waits
     }
 
     /// Makes the parts from the meshes and the textures that could be made.
     fn make_parts(
         &mut self,
-        with: &Loading<'_>,
+        stores: Stores<'_>,
         scene: &GltfScene,
         textures: &Textures,
     ) -> Arc<[ModelPart]> {
         let texture = |texture: usize, content| {
             let image = scene.textures.get(texture)?.image_index;
-            let id = texture_id(with.stores, self.id, texture, image);
+            let id = texture_id(stores, self.id, texture, image);
             let view = textures.view(id, content);
             view.map(|_| (texture_name(&self.file, image), id))
         };
@@ -254,67 +302,6 @@ struct ImageUse {
     contents: BTreeSet<TextureContent>,
 }
 
-/// Makes the textures of the images of the given materials.
-///
-/// Preparing them is much slower than everything else, so it uses all processor
-/// cores. Each image is sent to the GPU as soon as it is ready, and only a few wait for
-/// that, which limits the memory.
-fn load_textures(
-    with: &Loading<'_>,
-    (id, path): (AssetId, &str),
-    scene: &GltfScene,
-    materials: &[GltfMaterial],
-    textures: &mut Textures,
-) {
-    let start = Instant::now();
-    let materials: Vec<_> = materials.iter().collect();
-    let mut images: Vec<_> = used_images(scene, &materials).into_iter().collect();
-    // A texture that a `Material` has made from the same file is not made again.
-    let place = |index: usize, image: &ImageUse| texture_id(with.stores, id, image.texture, index);
-    for (index, image) in &mut images {
-        let place = place(*index, image);
-        image
-            .contents
-            .retain(|content| !textures.knows(place, *content));
-    }
-    images.retain(|(_, image)| !image.contents.is_empty());
-    let threads = std::thread::available_parallelism().map_or(4, usize::from);
-    let importer = textures.importer();
-    let next = AtomicUsize::new(0);
-    let (sender, ready) = mpsc::sync_channel(2);
-    std::thread::scope(|scope| {
-        for _ in 0..threads.min(images.len()) {
-            let (sender, images, importer, next) = (sender.clone(), &images, &importer, &next);
-            scope.spawn(move || {
-                while let Some((index, image)) = images.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let name = texture_name(path, *index);
-                    // A decoder that panics costs one image, and not the program.
-                    let prepare = || prepare(importer, with.stores, &name, (id, scene), image);
-                    let result = catch_unwind(AssertUnwindSafe(prepare))
-                        .unwrap_or_else(|_| Err("the image could not be prepared".to_string()));
-                    if sender.send((*index, image, result)).is_err() {
-                        return;
-                    }
-                }
-            });
-        }
-        drop(sender);
-        for (index, image, result) in ready {
-            match result {
-                Ok(made) => {
-                    for texture in &made {
-                        textures.add(place(index, image), &texture_name(path, index), texture);
-                    }
-                }
-                Err(err) => log::warn!("Failed to load image {index} of model '{path}': {err}"),
-            }
-            // Uploads wait in memory until something is submitted.
-            with.queue.submit([]);
-        }
-    });
-    textures.add_time(start.elapsed());
-}
-
 /// Collects the images that materials use, by their index in the file.
 fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize, ImageUse> {
     let mut images = BTreeMap::new();
@@ -332,27 +319,6 @@ fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize
             .insert(content);
     }
     images
-}
-
-/// Makes the textures of an image, one for each use. The image is in the file of the model,
-/// or it is a picture of the store.
-fn prepare(
-    importer: &TextureImporter,
-    stores: Stores<'_>,
-    name: &str,
-    (model, scene): (AssetId, &GltfScene),
-    image: &ImageUse,
-) -> Result<Vec<GpuTexture>, String> {
-    let contents: Vec<_> = image.contents.iter().copied().collect();
-    let source = match stores.image_of(model, image.texture) {
-        None => scene.textures[image.texture].data.as_slice(),
-        Some(file) => match stores.image(file) {
-            Found::Loaded(picture) => picture.bytes(),
-            Found::Waiting | Found::Failed => return Err("its file is not loaded".to_string()),
-        },
-    };
-    let made = importer.import(name, source, &contents);
-    made.map_err(|err| err.to_string())
 }
 
 #[cfg(test)]

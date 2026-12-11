@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-005 |
 | Area | Assets |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #346; decision 10 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -59,3 +59,9 @@ Tests: `req_asset_005_*` in `crates/vibe-engine/tests/asset_loading.rs`, in `cra
 ### As built (issue #388)
 
 The loading system no longer waits for the file (REQ-ASSET-009). An asset is in the state `Loading` from the frame in which an entity names it until a later frame. The open part of criterion 6 stays open: it is the second part of line 5 of ADR-0013.
+
+### As built (issue #391)
+
+Criterion 6 is met in full, so the status is `Verified`. Threads make the textures of a picture now, and they read and write the folder of compressed textures. The system of the phase `Draw` reads no file and writes none.
+
+The renderer makes its table of objects again when an asset or a copy that the table waits for is there, and no longer in each frame while an entity waits.
