@@ -98,6 +98,19 @@ impl<T> Assets<T> {
         self.changed.push(handle.id());
     }
 
+    /// Drops the data and the state of an asset, and returns whether the store knew it.
+    ///
+    /// From then on the state of the asset is `NotLoaded`, as for an asset that the store
+    /// never had. A thread that holds the data ([`Assets::share`]) keeps it.
+    pub fn discard(&mut self, id: AssetId) -> bool {
+        let had_data = self.assets.remove(&id).is_some();
+        let had_state = self.load_states.remove(&id).is_some();
+        if had_data || had_state {
+            self.changed.push(id);
+        }
+        had_data || had_state
+    }
+
     /// Whether a state changed since the last call of [`Assets::take_changes`].
     pub fn has_changes(&self) -> bool {
         !self.changed.is_empty()
@@ -228,6 +241,28 @@ mod tests {
         assert_eq!(assets.len(), 0);
         assert!(assets.is_empty());
         assert_eq!(assets.get(&handle), None);
+        assert_eq!(assets.load_state(&handle), LoadState::NotLoaded);
+    }
+
+    #[test]
+    fn a_discarded_asset_is_not_loaded_and_its_data_is_dropped() {
+        let mut assets = Assets::new();
+        let handle = assets.add(Arc::new(7));
+        let data = Arc::clone(assets.get(&handle).expect("the data"));
+        assets.take_changes();
+
+        assert!(assets.discard(handle.id()));
+        assert_eq!(assets.load_state(&handle), LoadState::NotLoaded);
+        assert!(assets.is_empty());
+        assert_eq!(Arc::strong_count(&data), 1, "the store dropped its data");
+        assert_eq!(assets.take_changes(), vec![handle.id()]);
+
+        assert!(!assets.discard(handle.id()));
+        assert!(!assets.has_changes());
+
+        // An asset that failed has a state and no data.
+        assets.set_load_state(&handle, LoadState::Failed("no such file".to_string()));
+        assert!(assets.discard(handle.id()));
         assert_eq!(assets.load_state(&handle), LoadState::NotLoaded);
     }
 

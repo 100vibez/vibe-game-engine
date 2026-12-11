@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-011 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #346; decision 12 of `docs/decisions/ADR-0013-assets.md` |
 | Crates | `vibe-engine`, `vibe-assets` |
 
@@ -29,3 +29,15 @@ A game knows what it will need: the models of the next level, the picture of an 
 ## Verification
 
 Tests named `req_asset_011_*` in `vibe-engine`, with a reader that counts and a clock that the test sets.
+
+## Notes
+
+### As built (issue #406)
+
+The resource `AssetHolds` holds an asset: `hold` takes the table of names and a name, and gives the handle. The type of the handle says which kind of asset the name is: `GltfScene` for a model, `EncodedImage` for a picture of a material, `HdrImage` for a sky picture. `end` takes the handle and ends one hold. `count` gives the number of holds of a handle.
+
+A hold is a use of REQ-ASSET-010. The engine counts new holds and ended holds in the phase `Derive`, before it loads, so a held asset starts to load in the frame of the hold. A model that is held is loaded with the pictures of its file. The renderer makes its copies when the first entity uses the asset, not at the hold.
+
+An end without a hold changes nothing.
+
+Tests: `crates/vibe-engine/tests/asset_removal.rs`.

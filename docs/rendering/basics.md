@@ -142,7 +142,7 @@ The marks say that the assets are loaded. `AssetQueue::copying` says how many co
 
 A model that failed is not drawn. A texture that failed is replaced by the default texture. Each failure is written to the log once, and the file is not read again while the program runs.
 
-A handle that no entity has named has the state `NotLoaded`.
+A handle that no entity has named has the state `NotLoaded`. So has the handle of an asset that was removed.
 
 The engine has no setting that makes a frame wait for an asset. A game that wants to wait reads the marks, as above. Two resources help:
 
@@ -150,6 +150,33 @@ The engine has no setting that makes a frame wait for an asset. A game that want
 - `AssetBudget` is the time that the engine may use in one frame to take finished assets into the stores and to send finished copies to the GPU. It takes at least one of each. The default is 2 milliseconds.
 
 `HeadlessRenderer` is different: it loads every asset and waits for every copy before it draws a frame, so a picture never misses one.
+
+### When an asset is removed
+
+The engine counts the **uses** of each asset. A use is a component that names the asset, on an entity that exists. A model also uses the pictures that its file names.
+
+An asset that nothing has used for a wait is removed, in the phase `Derive`: its data leaves the store, its state is `NotLoaded` again, and the renderer frees its meshes and textures. An entity that names it later gets the same handle, and the file is read again. An asset that is used again before the wait is over is kept.
+
+The wait is the resource `AssetRemovalWait`. The default is 5 seconds. With a wait of zero, an asset is removed in the frame in which its last use ended.
+
+```rust,ignore
+Game::new()
+    .resource(AssetRemovalWait(Duration::from_secs(30)))
+```
+
+A handle alone does not keep an asset. To keep one loaded without an entity, for example the models of the next level, **hold** it:
+
+```rust,ignore
+fn hold_the_next_level(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {
+    let tree: Handle<GltfScene> = holds.hold(&mut names, "models/tree.glb");
+    // Later, when the level is over:
+    holds.end(tree);
+}
+```
+
+A held asset starts to load in the frame of the hold and is not removed until the hold ends. Two holds of one asset need two ends. A name whose file is missing gives a handle too, and its state becomes `Failed`.
+
+An asset that failed keeps its state when its last use ends.
 
 ## Parents and children
 

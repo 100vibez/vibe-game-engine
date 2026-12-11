@@ -13,12 +13,14 @@ use vibe_core::ecs::{
 use vibe_core::{App, Phase, Plugin};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox};
 
+use crate::asset_holds::{count_holds, AssetHolds};
 use crate::asset_loading::{
     load_assets, note_changed, AssetFailed, AssetHandles, AssetLoaded, AssetWork, ModelImages,
     Named,
 };
 use crate::asset_marks::mark_entities;
 use crate::asset_queue::AssetQueue;
+use crate::asset_uses::{remove_unused, AssetUses};
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -209,15 +211,19 @@ fn derive_handles<T: NamesAssets>(
 }
 
 /// Adds what the assets of a game need: the table of names, the stores, the events, and the
-/// systems that derive the handle components, load the assets and mark the entities.
+/// systems that derive the handle components, count the uses of the assets, load them, mark
+/// the entities and remove the assets that nothing uses.
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
 /// pictures of materials and `Assets<HdrImage>` for sky pictures. Each answers for a handle
 /// with the state of the asset, and with its data when it is loaded.
 ///
-/// The systems run in the phase `Derive`, in this order: handles, loading, events, marks. So a
-/// system in `Collect` or later sees, in the frame in which a name was written, the handle of
-/// the name, the state of its asset and the marks of the entity.
+/// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
+/// marks, removal. So a system in `Collect` or later sees, in the frame in which a name was
+/// written, the handle of the name, the state of its asset and the marks of the entity.
+///
+/// An asset that nothing has used for the wait of `AssetRemovalWait` is removed. The
+/// resource `AssetHolds` keeps an asset loaded without an entity.
 pub struct AssetPlugin;
 
 impl Plugin for AssetPlugin {
@@ -229,6 +235,8 @@ impl Plugin for AssetPlugin {
         app.insert_resource(ModelImages::default());
         app.insert_resource(AssetWork::default());
         app.insert_resource(AssetQueue::default());
+        app.insert_resource(AssetUses::default());
+        app.insert_resource(AssetHolds::default());
         app.add_event::<AssetLoaded>();
         app.add_event::<AssetFailed>();
         // They write the table of names, the stores and the notes of the frame, so they run
@@ -242,8 +250,10 @@ impl Plugin for AssetPlugin {
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
+                count_holds,
                 load_assets,
                 mark_entities,
+                remove_unused,
             )
                 .chain(),
         );
