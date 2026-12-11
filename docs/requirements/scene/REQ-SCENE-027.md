@@ -56,3 +56,12 @@ The registry encodes one component and puts an encoded component on an entity: c
 **A field that names an entity** is in the bytes as its id. It is read only while the entities of a scene are known, as in a text scene. The build step of REQ-SCENE-026 has to give the ids of the scene; no function for that is public yet, so criterion 6 is tested next to the code.
 
 Tests: `crates/vibe-scene/tests/encoding.rs`, the tests of `crates/vibe-scene/src/registry/encoding.rs` (criterion 6), and `req_scene_027_*` in `crates/vibe-engine/tests/scene_components.rs` (the physics components).
+
+### As built (issue #466)
+
+Criterion 7: the bytes of a runtime scene begin with a header that names the encoding and its version (REQ-SCENE-026, "The bytes"). Each runtime scene of a pack has it.
+
+A registered type is now built into a runtime scene with no other registration. **Still open:** reading it from a runtime scene into a world, which is REQ-SCENE-028. The status stays `Accepted` until then.
+
+Test: `req_scene_027_the_bytes_name_the_encoding_and_its_version` in `crates/vibe-scene/tests/runtime_scene.rs`.
+

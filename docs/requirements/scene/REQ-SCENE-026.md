@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-026 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #444; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-assets` |
 
@@ -44,3 +44,24 @@ Bounds and cells of entities are step 3.
 The index of a pack is by GUID today. How a name finds its scene (criterion 2) is left to the design, together with the names with a GUID of line 7 of ADR-0013.
 
 How a runtime scene is split into chunks is left to the design. One chunk for each scene is enough for this step.
+
+### As built (issue #466)
+
+The first part: the runtime scene and how it is built. **Open, so the status is `Accepted`:** the pack and the names in it (criteria 1, 2 and 9), "no pack is written in place of the one that was there" (criterion 5), and the setting that makes a warning an error (criterion 6). Loading a runtime scene into a world is REQ-SCENE-028.
+
+**The types.** `RuntimeScene` of `vibe-scene` has the id and the name of the text scene and a list of `RuntimeEntity`. An entity has its id, name, parent, transform, tags and components. A component is a name and an `EncodedComponent` of REQ-SCENE-027. The description and the metadata of a text scene are not carried: nothing in a game reads them.
+
+**Building.** `RuntimeScene::build(scene, sources, registry)` takes a scene document and gives a `BuiltScene`: the runtime scene, the warnings, and the components that are carried as text though their type has a binary encoding (`KeptAsText`, with the reason). It takes a document and not a name; the function that writes a pack reads the names.
+
+- Instances are put in with the function that the spawner uses, so the ids, the changes and the references are those of the spawner (criterion 3).
+- The scene is checked with the function that the spawner uses, and the entities are those that the spawner spawns (criteria 4 and 5).
+- The warnings are `SpawnWarning` values. A test compares them with the warnings of the spawner for the same scene (criterion 6). A component that is not registered, or whose data its type cannot read, is not in the runtime scene.
+- A field that names an entity is checked at build time: an id that no spawned entity of the scene has is a warning, as in the spawner.
+- A setting of the scene is carried as its text, with the components of its entity.
+
+**The bytes.** `RuntimeScene::to_bytes` writes a header and then the scene in the encoding. `RuntimeScene::from_bytes` reads it. The header is: the four bytes `VSCN`; the version of the form (`RUNTIME_SCENE_VERSION`, 32 bits, little-endian); the length of the name of the encoding in one byte and the name (`postcard`); the version of the encoding (32 bits). Bytes with another version or another encoding are refused with `SceneError::RuntimeScene`, and the text says to build the scene again. The header is not in the encoding, so that it can be read when the encoding changes.
+
+**The same bytes (criterion 7).** Entities are in the order of the text scene, components in the order of their names, and the encoding has one way to write a value. A test builds a scene twice and compares the bytes.
+
+Tests: `crates/vibe-scene/tests/runtime_scene.rs`.
+

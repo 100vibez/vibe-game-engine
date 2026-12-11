@@ -95,6 +95,10 @@ pub enum SceneError {
     #[error("The scene with the handle {0} is not in the world: it was removed")]
     NotSpawned(crate::SceneHandle),
 
+    /// The bytes of a runtime scene cannot be read or written (REQ-SCENE-026).
+    #[error("The runtime scene cannot be used: {0}")]
+    RuntimeScene(String),
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),
