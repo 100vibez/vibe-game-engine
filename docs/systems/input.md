@@ -45,7 +45,7 @@ fn shoot(keyboard: Res<Keyboard>, mouse: Res<Mouse>) {
 | `just_pressed(key)` | Went down in this frame |
 | `just_released(key)` | Went up in this frame |
 
-`KeyCode` names the letters `A` to `Z`, the digits `Digit0` to `Digit9`, the four arrows `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, the left and right `Shift`, `Control` and `Alt` keys, such as `ShiftLeft`, and `F1` to `F12`.
+`KeyCode` names the letters `A` to `Z`, the digits `Digit0` to `Digit9`, the four arrows `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, the left and right `Shift`, `Control` and `Alt` keys, such as `ShiftLeft`, and `F1` to `F12`. A key that is not in this list, such as Home or a key of the number pad, is not reported ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
 
 A key is named by its place on the keyboard, not by what is printed on it: `KeyCode::W` is the key at the place of W on a US keyboard, whatever the layout.
 
@@ -124,7 +124,6 @@ app.update();
 
 Each of these is a requirement that is not met yet:
 
-- A key that is not in the list of `KeyCode` is reported as `Escape` ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
 - `Mouse::delta` is the last move of the frame, not the sum of its moves, and the first move after the start is measured from the corner of the window ([REQ-INPUT-002](../requirements/input/REQ-INPUT-002.md)).
 - The pointer cannot be grabbed or hidden, and there is no motion of the mouse that does not depend on the pointer ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)).
 - A key or button held while the window loses the focus stays pressed until it is released while the window has the focus ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)).

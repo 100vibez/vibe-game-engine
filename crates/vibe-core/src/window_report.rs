@@ -4,6 +4,8 @@
 //! phase `Input` read them: `vibe-input` builds the state of keyboard, mouse and touch.
 
 /// Represents keyboard key codes for common keys.
+///
+/// The window reports no other key: one that is not in this list gives no [`WindowReport`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeyCode {
     // Letters A-Z
@@ -82,14 +84,11 @@ pub enum KeyCode {
     F12,
 }
 
-/// Conversion from the key code of the window library.
-impl From<winit::keyboard::KeyCode> for KeyCode {
-    fn from(key: winit::keyboard::KeyCode) -> Self {
-        // For any unmapped keys, default to Escape
-        // In a real implementation, you might want to handle this differently
-        letter_or_digit(key)
-            .or_else(|| other_key(key))
-            .unwrap_or(KeyCode::Escape)
+impl KeyCode {
+    /// The key that a key code of the window library stands for, or `None` for a key that the
+    /// engine has no mapping for. Such a key is not reported (REQ-INPUT-001).
+    pub(crate) fn from_window(key: winit::keyboard::KeyCode) -> Option<Self> {
+        letter_or_digit(key).or_else(|| other_key(key))
     }
 }
 
@@ -306,62 +305,69 @@ mod tests {
 
     #[test]
     fn test_winit_conversion() {
-        // Test letter conversion
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::KeyA), KeyCode::A);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::KeyZ), KeyCode::Z);
+        use winit::keyboard::KeyCode as Key;
 
-        // Test number conversion
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Digit0),
-            KeyCode::Digit0
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Digit9),
-            KeyCode::Digit9
-        );
-
-        // Test arrow keys
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ArrowUp),
-            KeyCode::ArrowUp
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ArrowDown),
-            KeyCode::ArrowDown
-        );
-
-        // Test special keys
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Space),
-            KeyCode::Space
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Enter),
-            KeyCode::Enter
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::Escape),
-            KeyCode::Escape
-        );
-
-        // Test modifiers
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ShiftLeft),
-            KeyCode::ShiftLeft
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::ControlLeft),
-            KeyCode::ControlLeft
-        );
-        assert_eq!(
-            KeyCode::from(winit::keyboard::KeyCode::AltLeft),
-            KeyCode::AltLeft
-        );
-
-        // Test function keys
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::F1), KeyCode::F1);
-        assert_eq!(KeyCode::from(winit::keyboard::KeyCode::F12), KeyCode::F12);
+        let pairs = [
+            (Key::KeyA, KeyCode::A),
+            (Key::KeyZ, KeyCode::Z),
+            (Key::Digit0, KeyCode::Digit0),
+            (Key::Digit9, KeyCode::Digit9),
+            (Key::ArrowUp, KeyCode::ArrowUp),
+            (Key::ArrowDown, KeyCode::ArrowDown),
+            (Key::Space, KeyCode::Space),
+            (Key::Enter, KeyCode::Enter),
+            (Key::Escape, KeyCode::Escape),
+            (Key::ShiftLeft, KeyCode::ShiftLeft),
+            (Key::ControlLeft, KeyCode::ControlLeft),
+            (Key::AltLeft, KeyCode::AltLeft),
+            (Key::F1, KeyCode::F1),
+            (Key::F12, KeyCode::F12),
+        ];
+        for (key, expected) in pairs {
+            assert_eq!(KeyCode::from_window(key), Some(expected), "{key:?}");
+        }
     }
+
+    /// Every key code of the window library that the engine has no mapping for.
+    #[rustfmt::skip]
+    const WITHOUT_MAPPING: &[winit::keyboard::KeyCode] = {
+        use winit::keyboard::KeyCode as Key;
+        &[
+            Key::Backquote, Key::Backslash, Key::BracketLeft, Key::BracketRight, Key::Comma,
+            Key::Equal, Key::IntlBackslash, Key::IntlRo, Key::IntlYen, Key::Minus, Key::Period,
+            Key::Quote, Key::Semicolon, Key::Slash, Key::CapsLock, Key::ContextMenu,
+            Key::SuperLeft, Key::SuperRight, Key::Convert, Key::KanaMode, Key::Lang1,
+            Key::Lang2, Key::Lang3, Key::Lang4, Key::Lang5, Key::NonConvert, Key::Delete,
+            Key::End, Key::Help, Key::Home, Key::Insert, Key::PageDown, Key::PageUp,
+            Key::NumLock, Key::Numpad0, Key::Numpad1, Key::Numpad2, Key::Numpad3, Key::Numpad4,
+            Key::Numpad5, Key::Numpad6, Key::Numpad7, Key::Numpad8, Key::Numpad9,
+            Key::NumpadAdd, Key::NumpadBackspace, Key::NumpadClear, Key::NumpadClearEntry,
+            Key::NumpadComma, Key::NumpadDecimal, Key::NumpadDivide, Key::NumpadEnter,
+            Key::NumpadEqual, Key::NumpadHash, Key::NumpadMemoryAdd, Key::NumpadMemoryClear,
+            Key::NumpadMemoryRecall, Key::NumpadMemoryStore, Key::NumpadMemorySubtract,
+            Key::NumpadMultiply, Key::NumpadParenLeft, Key::NumpadParenRight, Key::NumpadStar,
+            Key::NumpadSubtract, Key::Fn, Key::FnLock, Key::PrintScreen, Key::ScrollLock,
+            Key::Pause, Key::BrowserBack, Key::BrowserFavorites, Key::BrowserForward,
+            Key::BrowserHome, Key::BrowserRefresh, Key::BrowserSearch, Key::BrowserStop,
+            Key::Eject, Key::LaunchApp1, Key::LaunchApp2, Key::LaunchMail, Key::MediaPlayPause,
+            Key::MediaSelect, Key::MediaStop, Key::MediaTrackNext, Key::MediaTrackPrevious,
+            Key::Power, Key::Sleep, Key::AudioVolumeDown, Key::AudioVolumeMute,
+            Key::AudioVolumeUp, Key::WakeUp, Key::Meta, Key::Hyper, Key::Turbo, Key::Abort,
+            Key::Resume, Key::Suspend, Key::Again, Key::Copy, Key::Cut, Key::Find, Key::Open,
+            Key::Paste, Key::Props, Key::Select, Key::Undo, Key::Hiragana, Key::Katakana,
+            Key::F13, Key::F14, Key::F15, Key::F16, Key::F17, Key::F18, Key::F19, Key::F20,
+            Key::F21, Key::F22, Key::F23, Key::F24, Key::F25, Key::F26, Key::F27, Key::F28,
+            Key::F29, Key::F30, Key::F31, Key::F32, Key::F33, Key::F34, Key::F35,
+        ]
+    };
+
+    #[test]
+    fn req_input_001_a_key_without_a_mapping_converts_to_nothing() {
+        for &key in WITHOUT_MAPPING {
+            assert_eq!(KeyCode::from_window(key), None, "{key:?}");
+        }
+    }
+
     #[test]
     fn test_mouse_button_conversion() {
         assert_eq!(

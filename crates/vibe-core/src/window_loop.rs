@@ -38,13 +38,7 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
         },
         WindowEvent::Focused(focused) => WindowReport::Focused(*focused),
         WindowEvent::KeyboardInput { event, .. } => {
-            let PhysicalKey::Code(code) = event.physical_key else {
-                return None;
-            };
-            WindowReport::Key {
-                key: KeyCode::from(code),
-                pressed: event.state == ElementState::Pressed,
-            }
+            return key_report(event.physical_key, event.state);
         }
         WindowEvent::CursorMoved { position, .. } => WindowReport::PointerMoved {
             x: position.x as f32,
@@ -70,6 +64,17 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
         _ => return None,
     };
     Some(report)
+}
+
+/// The report of a key that went down or up, if the engine has a mapping for the key.
+fn key_report(key: PhysicalKey, state: ElementState) -> Option<WindowReport> {
+    let PhysicalKey::Code(code) = key else {
+        return None;
+    };
+    Some(WindowReport::Key {
+        key: KeyCode::from_window(code)?,
+        pressed: state == ElementState::Pressed,
+    })
 }
 
 /// The system of the phase `Input` that tells the renderer about a new size of the window.
@@ -157,5 +162,32 @@ impl ApplicationHandler for AppRunner {
         if let Some(window) = &self.window {
             window.request_redraw();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winit::keyboard::KeyCode as WindowKey;
+
+    /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key.
+    #[test]
+    fn req_input_001_a_key_without_a_mapping_is_not_reported() {
+        for key in [WindowKey::Home, WindowKey::Numpad0, WindowKey::CapsLock] {
+            for state in [ElementState::Pressed, ElementState::Released] {
+                assert_eq!(key_report(PhysicalKey::Code(key), state), None, "{key:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn req_input_001_a_key_with_a_mapping_is_reported() {
+        assert_eq!(
+            key_report(PhysicalKey::Code(WindowKey::Escape), ElementState::Pressed),
+            Some(WindowReport::Key {
+                key: KeyCode::Escape,
+                pressed: true
+            })
+        );
     }
 }
