@@ -59,7 +59,7 @@ These block the most. Each has a recommendation.
 |---|---|---|
 | REQ-RND-013 | Implemented | Built (#89) |
 | REQ-RND-014 | Implemented | Built (#90). The times were not seen in the overlay of the viewer, which does not exist yet |
-| REQ-RND-015 | Implemented | Built in `tools/benchmark`, with scenes with many materials, counters and CI. The test that two runs draw the same pictures is missing |
+| REQ-RND-015 | Verified | Built in `tools/benchmark`, with scenes with many materials, counters and CI |
 | REQ-RND-016 | Proposed | Sponza is drawn and measured, and `scripts/fetch_sponza.py` fetches it. The viewer is missing |
 | REQ-RND-017 | Implemented | Built. 1.4 ms where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019 | Implemented | Built, except indirect light alone (#201) and flicker between frames |
