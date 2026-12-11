@@ -60,6 +60,8 @@ let hello = store.load_raw(&guid_of_name("words/hello.txt")).expect("it is in th
 assert_eq!(hello, b"hello");
 ```
 
+A game reads all its assets from such a pack with `Game::asset_pack`. Scene files are not read from a pack yet.
+
 ## Features
 
 Both are on by default. They choose the encoders for compressed textures:
