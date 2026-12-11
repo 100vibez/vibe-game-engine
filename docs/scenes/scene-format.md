@@ -402,6 +402,8 @@ fn main() -> Result<(), SceneError> {
 | `to_json()`, `to_json_compact()` | Write a string, indented or on one line |
 | `SceneSpawner::spawn(&mut world, &scene)` | Create the entities. Returns the `SceneHandle` of the spawn |
 | `SceneSpawner::spawn_reporting(&mut world, &scene)` | The same, and returns the fields that were not read as `SpawnWarning` values |
+| `SceneSpawner::spawn_instance(&mut world, &scene, instance, transform)` | Create the entities with ids derived from the instance id, placed by the transform. Returns the `SceneHandle` |
+| `SceneSpawner::spawn_new_instance(&mut world, &scene, transform)` | The same, with a new instance id each time |
 | `SceneSpawner::entities(&world, handle)` | The entities of a spawn that are alive |
 | `SceneSpawner::despawn(&mut world, handle)` | Remove the entities of a spawn, and no others |
 
@@ -409,7 +411,7 @@ A world can hold several scenes ([REQ-SCENE-023](../requirements/scene/REQ-SCENE
 
 - Each spawn has a handle. Every entity of the spawn carries it in the component `InScene`. An entity that a game makes in code has no `InScene`.
 - The resource `EntityIdMap` of the world has the entity of each id, for all scenes.
-- A scene with an id that an entity of the world has already is refused with `SceneError::IdInWorld`, and nothing is spawned. So the same scene cannot be in a world two times.
+- A scene with an id that an entity of the world has already is refused with `SceneError::IdInWorld`, and nothing is spawned. So the same scene cannot be in a world two times as it is. `spawn_instance` puts it in any number of times, each time with another instance id ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)): the id of each entity is derived from the instance id and its id in the scene, by the rule for an instance in a file. No entity is made for the instance; an entity without a parent is placed by the transform.
 - `despawn` removes the entities of the spawn that are alive, and their entries of the map. An entity of another scene or one made in code that is a child of a removed entity stays, without a parent.
 - A handle whose spawn was removed gives `SceneError::NotSpawned`.
 
