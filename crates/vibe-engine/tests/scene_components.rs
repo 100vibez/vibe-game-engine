@@ -6,7 +6,7 @@ use serde_json::json;
 use vibe_engine::core::{Transform, World};
 use vibe_engine::physics::{Collider, ColliderShape, RigidBodyType};
 use vibe_engine::scene::{
-    ColliderShape as SceneColliderShape, ComponentData, EntityIdMap,
+    ColliderShape as SceneColliderShape, ComponentData, EncodedComponent, EntityIdMap,
     RigidBodyType as SceneRigidBodyType, SceneBuilderExt, SceneDocument, SceneSpawner,
     SpawnProblem,
 };
@@ -333,4 +333,46 @@ fn req_scene_006_the_order_of_registering_and_naming_the_scene_does_not_matter()
 #[test]
 fn req_scene_006_a_type_that_is_not_registered_is_not_on_the_entity() {
     assert_eq!(health_of_the_hero(Game::new().scene_embedded(HERO)), None);
+}
+
+// --- REQ-SCENE-027 ---
+
+/// The physics components have a binary encoding from their one registration, and the
+/// component from the bytes is the component from the text. The collider leaves fields
+/// out, which the encoding fills in.
+#[test]
+fn req_scene_027_the_physics_components_go_through_the_encoding() {
+    let registry = component_registry();
+    let body = json!("KinematicPositionBased");
+    let collider =
+        json!({ "shape": { "Box": { "half_extents": [0.5, 1.0, 1.5] } }, "friction": 0.9 });
+    let mut world = World::new();
+    let (from_text, from_bytes) = (world.spawn_empty(), world.spawn_empty());
+
+    for (name, data) in [("RigidBody", &body), ("Collider", &collider)] {
+        let spawned = registry.spawn(name, &mut world, from_text, data);
+        assert_eq!(spawned, Ok(()), "{name}");
+        let encoded = registry.encode(name, data).expect("the data is encoded");
+        assert!(
+            matches!(encoded.data, EncodedComponent::Binary(_)),
+            "{name}: {encoded:?}"
+        );
+        let spawned = registry.spawn_encoded(name, &mut world, from_bytes, &encoded.data);
+        assert_eq!(spawned, Ok(Vec::new()), "{name}");
+    }
+
+    let body = |entity| world.get::<RigidBodyType>(entity).copied();
+    assert_eq!(
+        body(from_bytes),
+        Some(RigidBodyType::KinematicPositionBased)
+    );
+    assert_eq!(body(from_bytes), body(from_text));
+    let written = |entity| {
+        let collider = world
+            .get::<Collider>(entity)
+            .expect("the collider is there");
+        serde_json::to_value(collider).expect("the collider is written")
+    };
+    assert_eq!(written(from_bytes), written(from_text));
+    assert_eq!(written(from_bytes)["friction"], json!(0.9_f32));
 }
