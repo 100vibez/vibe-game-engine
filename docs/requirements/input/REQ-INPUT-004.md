@@ -5,9 +5,9 @@
 | ID | REQ-INPUT-004 |
 | Area | Input |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #12, `devlog/research/engine-review-2026-12-02.md` |
-| Crates | `vibe-input` |
+| Crates | `vibe-input`, `vibe-core` |
 
 ## Requirement
 
@@ -15,7 +15,7 @@ When the window loses focus, the engine SHALL release every pressed key, mouse b
 
 ## Rationale
 
-The window loop reports focus as `WindowReport::Focused` (`crates/vibe-core/src/window_loop.rs:39`), but the input systems ignore that report (`crates/vibe-input/src/systems.rs:35-63`). A key held while switching window never receives its release event and stays pressed.
+Before #480, the window loop reported focus as `WindowReport::Focused`, but the input systems (`crates/vibe-input/src/systems.rs`) ignored that report. A key held while switching window could miss its release event, and then stayed pressed.
 
 ## Acceptance criteria
 
@@ -25,4 +25,15 @@ The window loop reports focus as `WindowReport::Focused` (`crates/vibe-core/src/
 
 ## Verification
 
-Unit tests on `Keyboard` and `Mouse` for a release-all operation, plus a test of the event handler.
+Tests in `crates/vibe-input/tests/systems.rs` that send reports to an app without a window, unit tests of the release of everything, and unit tests of the window loop in `crates/vibe-core/src/window_loop.rs`:
+
+| Criterion | Test |
+|---|---|
+| 1, 2 | `req_input_004_losing_the_focus_releases_what_is_held`: a key, a mouse button and a touch. `req_input_004_release_all_releases_the_keys_that_are_down`, `req_input_004_release_all_releases_the_buttons_that_are_down` and `req_input_004_release_all_cancels_every_touch` in the modules of `Keyboard`, `Mouse` and `Touches` |
+| 3 | `req_input_004_a_key_is_down_again_only_after_a_new_press`: the reports after the focus is back. `req_input_004_a_key_held_while_the_window_gets_the_focus_is_not_reported_as_pressed` and `req_input_004_a_repeated_press_is_not_reported`: what the window loop makes of the key events that come with the focus |
+
+## Notes
+
+**As built.** A touch that the loss of the focus ends has the phase `Cancelled`, at its last position.
+
+Criterion 3 needs a rule in the window loop too. On X11 and Windows the window library sends a press for each key that is down when the window gets the focus, and the system then repeats the press of the key that is held. The loop reports neither: a key that was held at that moment is reported as pressed only after it was released. Presses that the system repeats are not reported at all; they changed no input state before either.

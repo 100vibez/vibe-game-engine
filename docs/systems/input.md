@@ -37,6 +37,8 @@ fn shoot(keyboard: Res<Keyboard>, mouse: Res<Mouse>) {
 
 "Just pressed" and "just released" hold for one frame. A system of the phase `FixedStep` runs zero or more times in a frame, so it can miss them or see them twice. Read them in the phase `Update`.
 
+When the window loses the focus, every key, mouse button and touch that is down is released, and shows as just released in that frame ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)). A key that is still held when the window gets the focus back is not down for the game until it is pressed again.
+
 ## Keyboard
 
 | Method | Returns true when the key |
@@ -76,7 +78,7 @@ The first place of the pointer after the start, and the first one after it came 
 | `first()` | One of the fingers, for an interaction with one finger |
 | `is_touching()` | Whether any finger touches the screen |
 | `just_started()` | The fingers that touched the screen in this frame |
-| `just_ended()` | The fingers that left the screen in this frame, or that the system cancelled |
+| `just_ended()` | The fingers that left the screen in this frame, or whose touch was cancelled by the system or by the window losing the focus. The `phase` of the last two is `Cancelled` |
 
 ## Named actions
 
@@ -129,7 +131,6 @@ app.update();
 
 Each of these is a requirement that is not met yet:
 
-- A key or button held while the window loses the focus stays pressed until it is released while the window has the focus ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)).
 - A key or button pressed and released between two frames shows only as just released, never as just pressed ([REQ-INPUT-005](../requirements/input/REQ-INPUT-005.md)).
 - The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)).
 

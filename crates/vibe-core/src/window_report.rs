@@ -248,7 +248,8 @@ impl From<winit::event::TouchPhase> for TouchPhase {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum WindowReport {
-    /// A key went down or up.
+    /// A key went down or up. A key that is held is reported once, not again for each time
+    /// that the system repeats it.
     Key {
         /// The key.
         key: KeyCode,

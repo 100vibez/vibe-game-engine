@@ -80,6 +80,19 @@ impl Keyboard {
         }
     }
 
+    /// Releases every key that is down, as if each had been released in this frame.
+    ///
+    /// The input systems call it when the window loses the focus, because the window is then
+    /// not told about the release of a key.
+    pub fn release_all(&mut self) {
+        for state in self.key_states.values_mut() {
+            if state.pressed {
+                state.pressed = false;
+                state.just_released = true;
+            }
+        }
+    }
+
     /// Clears the `just_pressed` and `just_released` states for all keys.
     ///
     /// This should be called at the end of each frame to reset the
@@ -156,6 +169,25 @@ mod tests {
         assert!(keyboard.pressed(KeyCode::A));
         assert!(keyboard.pressed(KeyCode::S));
         assert!(!keyboard.pressed(KeyCode::D));
+    }
+
+    #[test]
+    fn req_input_004_release_all_releases_the_keys_that_are_down() {
+        let mut keyboard = Keyboard::new();
+        keyboard.process_key_event(KeyCode::W, true);
+        keyboard.process_key_event(KeyCode::ShiftLeft, true);
+        keyboard.process_key_event(KeyCode::A, true);
+        keyboard.process_key_event(KeyCode::A, false);
+        keyboard.clear_just_states();
+
+        keyboard.release_all();
+
+        for key in [KeyCode::W, KeyCode::ShiftLeft] {
+            assert!(!keyboard.pressed(key));
+            assert!(keyboard.just_released(key));
+        }
+        // It was up already.
+        assert!(!keyboard.just_released(KeyCode::A));
     }
 
     #[test]

@@ -152,6 +152,18 @@ impl Mouse {
         }
     }
 
+    /// Releases every button that is down, as if each had been released in this frame.
+    ///
+    /// The input systems call it when the window loses the focus.
+    pub fn release_all(&mut self) {
+        for state in self.buttons.values_mut() {
+            if state.pressed {
+                state.pressed = false;
+                state.just_released = true;
+            }
+        }
+    }
+
     /// Processes a scroll event.
     pub fn process_scroll(&mut self, delta_x: f32, delta_y: f32) {
         self.scroll_delta.0 += delta_x;
@@ -304,6 +316,22 @@ mod tests {
         mouse.process_button(MouseButton::Right, true);
         assert!(mouse.pressed(MouseButton::Right));
         assert!(!mouse.just_pressed(MouseButton::Right)); // Should not trigger just_pressed
+    }
+
+    #[test]
+    fn req_input_004_release_all_releases_the_buttons_that_are_down() {
+        let mut mouse = Mouse::new();
+        mouse.process_button(MouseButton::Left, true);
+        mouse.process_button(MouseButton::Right, true);
+        mouse.process_button(MouseButton::Right, false);
+        mouse.clear_frame_state();
+
+        mouse.release_all();
+
+        assert!(!mouse.pressed(MouseButton::Left));
+        assert!(mouse.just_released(MouseButton::Left));
+        // It was up already.
+        assert!(!mouse.just_released(MouseButton::Right));
     }
 
     #[test]
