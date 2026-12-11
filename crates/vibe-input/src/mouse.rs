@@ -21,7 +21,10 @@ pub struct ButtonState {
 pub struct Mouse {
     /// Current cursor position in pixels (x, y).
     position: (f32, f32),
-    /// Movement since last frame (`delta_x`, `delta_y`).
+    /// Whether the next motion can be measured from `position`: false until the first motion,
+    /// and after the cursor entered or left the window.
+    position_known: bool,
+    /// Sum of the cursor movements of this frame (`delta_x`, `delta_y`).
     delta: (f32, f32),
     /// Scroll wheel delta since last frame (x, y).
     scroll_delta: (f32, f32),
@@ -42,6 +45,7 @@ impl Mouse {
     pub fn new() -> Self {
         Self {
             position: (0.0, 0.0),
+            position_known: false,
             delta: (0.0, 0.0),
             scroll_delta: (0.0, 0.0),
             buttons: HashMap::new(),
@@ -54,7 +58,10 @@ impl Mouse {
         self.position
     }
 
-    /// Returns the mouse movement delta since the last frame.
+    /// Returns how far the cursor moved in this frame, in pixels: the sum of its movements.
+    ///
+    /// The first position after the start, and the first one after the cursor entered the
+    /// window, is not a movement: there is no earlier position to measure it from.
     #[must_use]
     pub fn delta(&self) -> (f32, f32) {
         self.delta
@@ -88,10 +95,20 @@ impl Mouse {
             .is_some_and(|state| state.just_released)
     }
 
-    /// Updates the mouse position and calculates movement delta.
+    /// Updates the cursor position and adds the movement to the delta of the frame.
     pub fn process_motion(&mut self, x: f32, y: f32) {
-        self.delta = (x - self.position.0, y - self.position.1);
+        if self.position_known {
+            self.delta.0 += x - self.position.0;
+            self.delta.1 += y - self.position.1;
+        }
         self.position = (x, y);
+        self.position_known = true;
+    }
+
+    /// Notes that the cursor entered or left the window. Where it comes in has nothing to do
+    /// with where it was, so the next motion adds nothing to the delta.
+    pub fn process_enter_or_leave(&mut self) {
+        self.position_known = false;
     }
 
     /// Processes a mouse button event.
@@ -147,10 +164,10 @@ mod tests {
     fn test_mouse_position_and_delta() {
         let mut mouse = Mouse::new();
 
-        // Initial motion
+        // The first motion has no earlier position to measure from
         mouse.process_motion(100.0, 200.0);
         assert_eq!(mouse.position(), (100.0, 200.0));
-        assert_eq!(mouse.delta(), (100.0, 200.0));
+        assert_eq!(mouse.delta(), (0.0, 0.0));
 
         // Move again
         mouse.process_motion(150.0, 250.0);
@@ -161,6 +178,30 @@ mod tests {
         mouse.clear_frame_state();
         assert_eq!(mouse.delta(), (0.0, 0.0));
         assert_eq!(mouse.position(), (150.0, 250.0)); // Position should remain
+    }
+
+    #[test]
+    fn req_input_002_the_delta_is_the_sum_of_the_motions_of_a_frame() {
+        let mut mouse = Mouse::new();
+        mouse.process_motion(10.0, 20.0);
+        mouse.clear_frame_state();
+
+        // +1, +2 and +3 to the right, and as much up.
+        mouse.process_motion(11.0, 19.0);
+        mouse.process_motion(13.0, 17.0);
+        mouse.process_motion(16.0, 14.0);
+        assert_eq!(mouse.delta(), (6.0, -6.0));
+
+        mouse.clear_frame_state();
+        assert_eq!(mouse.delta(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn req_input_002_the_first_motion_after_creation_gives_no_delta() {
+        let mut mouse = Mouse::new();
+        mouse.process_motion(100.0, 200.0);
+        assert_eq!(mouse.position(), (100.0, 200.0));
+        assert_eq!(mouse.delta(), (0.0, 0.0));
     }
 
     #[test]

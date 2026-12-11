@@ -44,6 +44,8 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
             x: position.x as f32,
             y: position.y as f32,
         },
+        WindowEvent::CursorEntered { .. } => WindowReport::PointerEntered,
+        WindowEvent::CursorLeft { .. } => WindowReport::PointerLeft,
         WindowEvent::MouseInput { state, button, .. } => WindowReport::MouseButton {
             button: MouseButton::from(*button),
             pressed: *state == ElementState::Pressed,
@@ -168,6 +170,7 @@ impl ApplicationHandler for AppRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use winit::event::DeviceId;
     use winit::keyboard::KeyCode as WindowKey;
 
     /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key.
@@ -188,6 +191,19 @@ mod tests {
                 key: KeyCode::Escape,
                 pressed: true
             })
+        );
+    }
+
+    #[test]
+    fn req_input_002_the_cursor_that_enters_or_leaves_is_reported() {
+        let device_id = DeviceId::dummy();
+        assert_eq!(
+            report_of(&WindowEvent::CursorEntered { device_id }),
+            Some(WindowReport::PointerEntered)
+        );
+        assert_eq!(
+            report_of(&WindowEvent::CursorLeft { device_id }),
+            Some(WindowReport::PointerLeft)
         );
     }
 }

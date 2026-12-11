@@ -262,6 +262,10 @@ pub enum WindowReport {
         /// From the top edge.
         y: f32,
     },
+    /// The pointer came into the window. Its place follows as [`Self::PointerMoved`].
+    PointerEntered,
+    /// The pointer went out of the window.
+    PointerLeft,
     /// A mouse button went down or up.
     MouseButton {
         /// The button.

@@ -174,3 +174,23 @@ fn req_core_013_reports_of_other_kinds_change_no_input_state() {
     assert_eq!(app.world().resource::<Mouse>().position(), (0.0, 0.0));
     assert!(!app.world().resource::<Touches>().is_touching());
 }
+
+/// REQ-INPUT-002: the cursor leaves the window at one edge and comes back at another.
+#[test]
+fn req_input_002_the_first_motion_after_the_cursor_re_enters_gives_no_delta() {
+    let mut app = app();
+    report(&mut app, WindowReport::PointerMoved { x: 10.0, y: 20.0 });
+    app.update();
+
+    report(&mut app, WindowReport::PointerMoved { x: 12.0, y: 20.0 });
+    report(&mut app, WindowReport::PointerLeft);
+    report(&mut app, WindowReport::PointerEntered);
+    report(&mut app, WindowReport::PointerMoved { x: 500.0, y: 9.0 });
+    report(&mut app, WindowReport::PointerMoved { x: 503.0, y: 9.0 });
+    app.update();
+
+    // What moved before and after counts, the way outside the window does not.
+    let mouse = app.world().resource::<Mouse>();
+    assert_eq!(mouse.position(), (503.0, 9.0));
+    assert_eq!(mouse.delta(), (5.0, 0.0));
+}
