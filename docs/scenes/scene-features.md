@@ -42,7 +42,7 @@ Last compared with the code: 2026-12-06.
 | Tags that systems can query | ✅&nbsp;Yes | The `Tags` component ([REQ-SCENE-005](../requirements/scene/REQ-SCENE-005.md)) | |
 | Built-in components from a scene | ✅&nbsp;Yes | Seven rendering types, and the rigid body and the collider of physics ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)) | |
 | Component types of the game from a scene | ✅&nbsp;Yes | `Game::register_component`; the spawner resolves every name through the registry ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)) | |
-| A component that refers to another entity, resolved when spawned | ❌&nbsp;No | Only the parent | 1 ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)) |
+| A component that refers to another entity, resolved when spawned | ✅&nbsp;Yes | A field of the type `EntityRef` is written as an id and holds the entity after the spawn, also inside an instance ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)). No built-in component has such a field | |
 | Settings of the whole scene (ambient light, fog) | 🟡&nbsp;Partly | Written as components of any entity, read as resources | |
 
 ## Putting scenes together

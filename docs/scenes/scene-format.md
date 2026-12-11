@@ -210,6 +210,30 @@ Each of these gives one warning that names the entity and the component, and the
 
 `SceneSpawner::spawn` writes the warnings to the log. `SceneSpawner::spawn_reporting` returns them as `SpawnWarning` values.
 
+### A field that names an entity
+
+A component can name another entity of its scene with a field of the type `EntityRef` ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)). No built-in component has one; a game uses it in its own types.
+
+```rust
+use serde::{Deserialize, Serialize};
+use vibe_engine::scene::EntityRef;
+
+#[derive(Serialize, Deserialize)]
+struct Door {
+    switch: EntityRef,
+}
+```
+
+```json
+"components": { "Door": { "switch": "7c9e6679-7425-40de-944b-e07fc1f90ae7" } }
+```
+
+- The field is written as the id of the entity. After the spawn `switch.entity()` is the entity of the world.
+- The named entity can be written before or after the one that names it.
+- In a source of an instance the id is the id in the source. Each instance gets the entity of that instance. For this, a text in the data of a component that is the id of an entity of the same file is taken as naming that entity.
+- A change of an instance sets such a field with an id of the scene that the change is written in.
+- An id that no spawned entity of the scene has is data that the type cannot read: one warning, and the component is left out.
+
 ### Camera
 
 ```json

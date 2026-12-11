@@ -1,4 +1,5 @@
 //! A scene spawned from code as an instance: REQ-SCENE-024 (`from_code`).
+//! A component that names an entity: REQ-SCENE-022 (`references`).
 //! A scene inside a scene: REQ-SCENE-018 (`placing`), REQ-SCENE-019 (`ids`) and
 //! REQ-SCENE-021 (`in_itself`), and the changes of an instance, REQ-SCENE-020 (`changes`). The sources are given from memory, except in the test of
 //! the default, which reads files of a temporary folder.
@@ -8,6 +9,7 @@ mod from_code;
 mod ids;
 mod in_itself;
 mod placing;
+mod references;
 
 use std::collections::HashMap;
 

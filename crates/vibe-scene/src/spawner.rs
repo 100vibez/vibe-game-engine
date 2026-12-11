@@ -1,5 +1,6 @@
 //! Scene spawning into ECS world.
 
+use crate::entity_ref::with_entities;
 use crate::id_map::EntityIdMap;
 use crate::spawned::SpawnedScenes;
 use crate::validate::{spawned_entities, validate};
@@ -75,7 +76,8 @@ impl SceneSpawner {
         let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
         let handle = scenes.new_handle();
 
-        // First pass: spawn the entities without hierarchy
+        let mut entities = Vec::with_capacity(spawned.len());
+        // First pass: spawn the entities without hierarchy and without their components
         for entity_data in &spawned {
             let entity = world.spawn((
                 EntityId::from_uuid(entity_data.id),
@@ -86,9 +88,15 @@ impl SceneSpawner {
                 Tags::new(&entity_data.tags),
                 InScene(handle),
             ));
-            spawn_components(world, entity, entity_data, registry, &mut warnings);
             id_map.insert(entity_data.id, entity);
+            entities.push(entity);
         }
+        // The components, now that an `EntityRef` can name any entity of the scene.
+        let (id_map, ()) = with_entities(id_map, || {
+            for (entity_data, entity) in spawned.iter().zip(entities) {
+                spawn_components(world, entity, entity_data, registry, &mut warnings);
+            }
+        });
         let made = spawned.iter().filter_map(|entity| {
             let id = entity.id;
             id_map.get_entity(id).map(|entity| (id, entity))
@@ -158,19 +166,23 @@ impl SceneSpawner {
         entity: Entity,
         entity_data: &EntityData,
     ) -> Result<(), SceneError> {
-        let warnings = with_registry(world, |world, registry| {
-            world.insert(
-                entity,
-                (
-                    Name::new(&entity_data.name),
-                    entity_data.transform,
-                    ParentId::new(entity_data.parent),
-                    Tags::new(&entity_data.tags),
-                ),
-            );
-            let mut warnings = Vec::new();
-            spawn_components(world, entity, entity_data, registry, &mut warnings);
-            warnings
+        let known = world.get_resource::<EntityIdMap>();
+        let known = known.cloned().unwrap_or_default();
+        let (_, warnings) = with_entities(known, || {
+            with_registry(world, |world, registry| {
+                world.insert(
+                    entity,
+                    (
+                        Name::new(&entity_data.name),
+                        entity_data.transform,
+                        ParentId::new(entity_data.parent),
+                        Tags::new(&entity_data.tags),
+                    ),
+                );
+                let mut warnings = Vec::new();
+                spawn_components(world, entity, entity_data, registry, &mut warnings);
+                warnings
+            })
         });
         for warning in &warnings {
             log::warn!("{warning}");

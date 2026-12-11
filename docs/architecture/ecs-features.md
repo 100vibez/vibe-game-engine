@@ -120,7 +120,7 @@ What each feature costs is in the study, section 1.
 | Type registry (auto-registration) | Scenes, tools, scripts | 🟡&nbsp;Partly. The reflection crate is compiled in; registration is by hand | 🟡&nbsp;Partly. The component registry of the scene crate, by name, with `serde` |  |
 | Reflective world serialisation | Version-tolerant scenes | ❌&nbsp;No. In another crate of the same project | 🟡&nbsp;Partly. Scenes are written from documents, not from the world |  |
 | Binary chunk serialisation | Fast, off-thread loads | ❌&nbsp;No | ❌&nbsp;No | The runtime form of scenes (step 2 of ADR-0011) |
-| Entity reference remapping | Correct load/clone/merge | ✅&nbsp;Yes | 🟡&nbsp;Partly. Only `parent`. A component cannot name an entity (REQ-SCENE-022) | REQ-SCENE-022 |
+| Entity reference remapping | Correct load/clone/merge | ✅&nbsp;Yes | ✅&nbsp;Yes, when a scene is spawned: `parent`, and a field of the type `EntityRef` of `vibe-scene` (REQ-SCENE-022). No copy or merge of a running world | REQ-SCENE-022 |
 | Entity cloning with policies | Many copies of one scene, duplication | ❌&nbsp;No. 0.16 | 🟡&nbsp;Partly. A scene is spawned any number of times as an instance (`SceneSpawner::spawn_instance`). No copy of an entity of a running world | REQ-SCENE-024 |
 | World clone/snapshot | Rollback, play mode | ❌&nbsp;No | ❌&nbsp;No | Play mode in the editor, rollback |
 | World diff/patch | Live link, undo, net deltas | ❌&nbsp;No | ❌&nbsp;No | Undo, live editing |
