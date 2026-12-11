@@ -31,4 +31,4 @@ Tests named `req_scene_002_*` in `crates/vibe-engine/tests/initial_scene.rs`, on
 
 Implemented most simply on top of REQ-CORE-003 and REQ-SCENE-001.
 
-The value is the resource `vibe_engine::InitialSceneError`. The resource `InitialScene` is removed from the world when the load is tried. A way for the application to ask for another attempt is not part of this requirement and does not exist.
+The value is the resource `vibe_engine::InitialSceneError`. Since REQ-SCENE-025 the initial scene is the first request of the resource `Scenes`: the resource `InitialScene` is gone, `InitialSceneError::error` is an `Arc<SceneError>`, and the state of the request `Scenes::initial` has the same error. A game asks for another attempt with `Scenes::load`.

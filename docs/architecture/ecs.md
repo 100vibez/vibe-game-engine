@@ -130,7 +130,7 @@ The first system of a frame writes `Time` from the resource `Clock` ([REQ-CORE-0
 
 The window loop writes nothing to the world except the event `WindowReport`: a key, the pointer, a button, the wheel, a touch, a new size, the focus. The systems of `InputPlugin` in `vibe-input` read the reports and write `Keyboard`, `Mouse` and `Touches`. A test sends reports by hand and gets the same input state as a game with a window.
 
-A system of the phase `Input` that reads the time or the reports states `.after(StartOfFrame)`. `StartOfFrame` is the group of the clock and of the system that drops old events.
+A system of the phase `Input` that reads the time or the reports states `.after(StartOfFrame)`. `StartOfFrame` is the group of the clock and of the system that drops old events. The systems that write what the window reported (the size of the window, keyboard, mouse, touch) are the group `WindowInput`; a system of that phase that has to run after all of them states `.after(WindowInput)`, as the step that loads and removes scenes does.
 
 ### Events
 

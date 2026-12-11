@@ -191,7 +191,7 @@ fn req_scene_002_a_missing_file_is_tried_once() {
         .world()
         .get_resource::<InitialSceneError>()
         .expect("the failure");
-    assert!(matches!(failure.error, SceneError::Io(_)));
+    assert!(matches!(*failure.error, SceneError::Io(_)));
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn req_scene_002_the_failure_is_a_value_that_names_the_entity() {
         .world()
         .get_resource::<InitialSceneError>()
         .expect("the failure");
-    let SceneError::DanglingParent { name, .. } = &failure.error else {
+    let SceneError::DanglingParent { name, .. } = &*failure.error else {
         panic!("expected a dangling parent, got {:?}", failure.error);
     };
     assert_eq!(name, "Orphan");
@@ -245,5 +245,5 @@ fn req_scene_002_text_that_is_not_a_scene_is_a_failure() {
         .world()
         .get_resource::<InitialSceneError>()
         .expect("the failure");
-    assert!(matches!(failure.error, SceneError::Json(_)));
+    assert!(matches!(*failure.error, SceneError::Json(_)));
 }
