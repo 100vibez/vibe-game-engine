@@ -47,6 +47,7 @@ mod asset_holds;
 mod asset_loader;
 mod asset_loading;
 mod asset_marks;
+mod asset_pack;
 mod asset_queue;
 mod asset_stores;
 mod asset_uses;

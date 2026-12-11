@@ -30,6 +30,7 @@
 //! }
 //! ```
 
+use crate::asset_pack::AssetPack;
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
 use crate::render::setup_renderer;
@@ -69,6 +70,7 @@ pub struct Game {
     initial_scene: Option<SceneSource>,
     pipeline_config: Option<RenderConfig>,
     components: ComponentRegistry,
+    asset_pack: Option<AssetPack>,
 }
 
 impl Default for Game {
@@ -89,6 +91,7 @@ impl Game {
             initial_scene: None,
             pipeline_config: None,
             components: crate::component_registry(),
+            asset_pack: None,
         }
     }
 
@@ -192,6 +195,40 @@ impl Game {
         self.resource(settings)
     }
 
+    /// Makes the game read every asset from a pack: the pack file and its index file, as
+    /// `vibe_engine::assets::build_asset_pack_files` writes them.
+    ///
+    /// The game names its assets as before, in its components and its scenes, by their
+    /// paths against the asset root. No file under the root is opened. An asset that the
+    /// pack does not have fails, with a reason that names the asset and the pack; the file
+    /// is not read in its place. A pack that cannot be opened is written to the log once,
+    /// and every asset fails with that reason.
+    ///
+    /// The pack takes the place of an `AssetReader` that the game gave as a resource.
+    ///
+    /// ```no_run
+    /// use vibe_engine::Game;
+    ///
+    /// Game::new()
+    ///     .asset_pack("game.vpack", "game.vidx")
+    ///     .scene("assets/main.scene.json")
+    ///     .run();
+    /// ```
+    #[must_use]
+    pub fn asset_pack(mut self, pack: impl Into<PathBuf>, index: impl Into<PathBuf>) -> Self {
+        self.asset_pack = Some(AssetPack::Files(pack.into(), index.into()));
+        self
+    }
+
+    /// Makes the game read every asset from a pack that is in memory, as
+    /// [`Game::asset_pack`] does from files. A game on the web carries its pack this way,
+    /// for example with `include_bytes!`.
+    #[must_use]
+    pub fn asset_pack_bytes(mut self, pack: Vec<u8>, index: Vec<u8>) -> Self {
+        self.asset_pack = Some(AssetPack::Bytes(pack, index));
+        self
+    }
+
     /// Runs the game.
     ///
     /// This method does not return until the game exits.
@@ -219,6 +256,11 @@ impl Game {
                 resizable: true,
                 vsync: true,
             });
+        }
+
+        // The assets come from the pack, read against the root that the game named
+        if let Some(pack) = self.asset_pack.take() {
+            crate::asset_pack::read_from(&mut self.app, pack);
         }
 
         // Add default plugins (Core, Render, Physics)

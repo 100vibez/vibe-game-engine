@@ -96,7 +96,9 @@ fn contact(c: &mut RenderConfig) -> &mut ContactShadowSettings {
 fn ssao(c: &mut RenderConfig) -> &mut SsaoSettings {
     match &mut c.occlusion {
         Occlusion::ScreenSpace(settings) => settings,
-        Occlusion::None => panic!("ambient occlusion is on in this test"),
+        Occlusion::Custom(_) | Occlusion::None => {
+            panic!("the engine's ambient occlusion is on in this test")
+        }
     }
 }
 

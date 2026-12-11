@@ -4,13 +4,14 @@ use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
 use super::post::{
-    AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToneCurve, ToneSettings,
+    AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
 use super::scene::{
     Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
     SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight, SurfaceSettings,
 };
 use crate::feature::{Reads, RenderFeature};
+use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
@@ -31,6 +32,7 @@ pub struct FrameFeatures {
     surface_depth: Option<SurfaceDepth>,
     from_depth: Option<FromDepth>,
     occlusion: Option<ScreenSpaceOcclusion>,
+    game_occlusion: Option<GameFeature>,
     contact_shadows: Option<ScreenSpaceContactShadows>,
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
@@ -41,6 +43,9 @@ pub struct FrameFeatures {
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
     fast_smoothing: Option<FastSmoothing>,
+    to_display: Option<ToDisplay>,
+    /// The features of the game, each at its point.
+    added: Vec<Added>,
 }
 
 impl FrameFeatures {
@@ -79,6 +84,9 @@ impl FrameFeatures {
                 Smoothing::Temporal | Smoothing::None => None,
             },
         );
+        let to_display = self.fast_smoothing.is_none();
+        set(&mut self.to_display, to_display.then_some(()));
+        self.added.clone_from(&config.added);
     }
 
     /// The features from the shadows to the transparent objects.
@@ -100,13 +108,13 @@ impl FrameFeatures {
         set(&mut self.indirect_light, probes.then_some(()));
         set(&mut self.surface_depth, Some(deferred));
         set(&mut self.from_depth, Some(()));
-        set(
-            &mut self.occlusion,
-            match &config.occlusion {
-                Occlusion::ScreenSpace(settings) => Some(settings.clone()),
-                Occlusion::None => None,
-            },
-        );
+        let (screen_space, game) = match &config.occlusion {
+            Occlusion::ScreenSpace(settings) => (Some(settings.clone()), None),
+            Occlusion::Custom(feature) => (None, Some(feature.clone())),
+            Occlusion::None => (None, None),
+        };
+        set(&mut self.occlusion, screen_space);
+        self.game_occlusion = game;
         let contact = matches!(config.contact_shadows, ContactShadows::ScreenSpace(_));
         set(
             &mut self.contact_shadows,
@@ -129,27 +137,43 @@ impl FrameFeatures {
 
     /// The chosen features, in the order in which they add their passes.
     pub(crate) fn in_order(&mut self) -> Vec<&mut dyn RenderFeature> {
-        [
+        let [after_solid, before_tone_mapping, after_tone_mapping] = at_points(&mut self.added);
+        let mut order: Vec<_> = [
             chosen(&mut self.sun_shadows),
             chosen(&mut self.lamp_shadows),
             chosen(&mut self.indirect_light),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
             chosen(&mut self.occlusion),
+            chosen(&mut self.game_occlusion),
             chosen(&mut self.contact_shadows),
             chosen(&mut self.surface_light),
-            chosen(&mut self.reflections),
-            chosen(&mut self.transparent),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        order.extend(after_solid);
+        order.extend(
+            [chosen(&mut self.reflections), chosen(&mut self.transparent)]
+                .into_iter()
+                .flatten(),
+        );
+        order.extend(before_tone_mapping);
+        let post = [
             chosen(&mut self.smoothing),
             chosen(&mut self.exposure),
             chosen(&mut self.bloom),
             chosen(&mut self.debug_views),
             chosen(&mut self.tonemapping),
+        ];
+        order.extend(post.into_iter().flatten());
+        order.extend(after_tone_mapping);
+        let last = [
             chosen(&mut self.fast_smoothing),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+            chosen(&mut self.to_display),
+        ];
+        order.extend(last.into_iter().flatten());
+        order
     }
 
     /// What the chosen features read that is made only on request.
@@ -168,6 +192,20 @@ fn set<V: Version>(feature: &mut Option<V>, settings: Option<V::Settings>) {
         (Some(settings), Some(kept)) => kept.configure(settings),
         (Some(settings), None) => *feature = Some(V::new(settings)),
     }
+}
+
+/// The features of the game at each point, in the order of the configuration.
+fn at_points(added: &mut [Added]) -> [Vec<&mut dyn RenderFeature>; 3] {
+    let mut points: [Vec<&mut dyn RenderFeature>; 3] = Default::default();
+    for added in added {
+        let index = match added.point {
+            Point::AfterSolid => 0,
+            Point::BeforeToneMapping => 1,
+            Point::AfterToneMapping => 2,
+        };
+        points[index].push(&mut added.feature);
+    }
+    points
 }
 
 fn chosen<F: RenderFeature>(feature: &mut Option<F>) -> Option<&mut dyn RenderFeature> {
@@ -191,7 +229,8 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         // Contact shadows follow the sun.
         contact_shadows: sun_shadows
             && matches!(config.contact_shadows, ContactShadows::ScreenSpace(_)),
-        occlusion: matches!(config.occlusion, Occlusion::ScreenSpace(_)),
+        // A version of the game delivers the same texture as the engine's.
+        occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
     }
 }

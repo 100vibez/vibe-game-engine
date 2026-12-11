@@ -68,6 +68,8 @@ impl Default for RenderWorldData {
 /// Compiled pipeline output from a builder.
 pub struct CompiledPipeline {
     pub graph: CompiledGraph,
+    /// The handles of the frame. `output`, `hdr`, `display_hdr` and `depth` are those that the
+    /// engine hands its textures to, also when a feature put another picture in their place.
     pub resources: FrameTargets,
     pub frame_resources: Arc<Mutex<PassResources>>,
 }
@@ -169,6 +171,15 @@ impl FrameTargets {
     #[must_use]
     pub fn scales(&self) -> bool {
         self.display_hdr != self.hdr
+    }
+
+    /// Puts `picture` in the place of the light of the scene, for the features after this one.
+    /// The light at the size of the display follows where it is the same texture.
+    pub fn replace_picture(&mut self, picture: TextureHandle) {
+        if self.display_hdr == self.hdr {
+            self.display_hdr = picture;
+        }
+        self.hdr = picture;
     }
 }
 
