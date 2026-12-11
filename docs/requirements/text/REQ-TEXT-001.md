@@ -30,7 +30,9 @@ Text used the fonts of the operating system (`TextRenderer` of the former `vibe-
 
 Tests named `req_text_001_*` in `crates/vibe-text/tests/fonts.rs`, without a GPU and with only the built-in font, for criteria 1 and 3 to 6. For criterion 3, `req_text_001_3_a_weight_and_a_style_choose_their_face` loads the regular, bold and italic faces of Inter, from `crates/vibe-text/tests/fonts/`, and checks that weight 700 and the italic style choose their face. Criterion 2 by `req_text_001_2_widths_and_line_breaks_are_fixed_numbers`, which has fixed expected widths and line breaks and runs in CI on Linux. Running it on macOS and Windows is still to be done.
 
-**Not covered by a test yet (#474):** criterion 2: the same widths and line breaks on macOS and Windows; CI runs only on Linux.
+**Not covered by a test yet (#496):** criterion 2: the same widths and line breaks on macOS and Windows; CI runs only on Linux.
+
+**Not met yet (#492):** criterion 3: with only a bold face loaded, a weight of 400 is drawn in the built-in font, not in the nearest face.
 
 ## Notes
 

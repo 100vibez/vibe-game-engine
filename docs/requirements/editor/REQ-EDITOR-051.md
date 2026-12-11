@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-051 |
 | Area | Editor |
 | Priority | High |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #129 |
 | Crates | `vibe-editor` |
 
@@ -33,7 +33,7 @@ Tests in `crates/vibe-editor/tests/autosave.rs`, named `req_editor_051_*`: with 
 
 `req_editor_051_creating_a_project_removes_the_copy` checks that creating a project removes the copy.
 
-**Not covered by a test yet (#474):** criterion 2: that Save As removes the copy.
+**Not met yet (#488):** criterion 2: Save As leaves the copy of the old file, so opening that file again offers to recover changes that were saved under the new name.
 
 ## Notes
 

@@ -31,7 +31,7 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, named `r
 
 `crates/vibe-editor/tests/assets/thumbnails.rs` checks criterion 2, all but the limit of eight requests in one frame, and criterion 4 through the project's cache folder, the frames and the textures that egui holds: `req_editor_019_pictures_are_made_on_a_background_thread`, `req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unchanged` and `req_editor_019_refresh_reads_the_pictures_again_from_the_files`.
 
-**Not covered by a test yet (#474):** criterion 2: at most eight requests in one frame.
+**Not met yet (#491):** criterion 2: the limit of eight requests is counted per pass of egui, so a frame of two passes can ask for sixteen.
 
 ## Notes
 

@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-014 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #69; issue #47; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -32,7 +32,7 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of
 
 That other values are shown as text and cannot be changed (criterion 5) is checked by `req_editor_014_other_values_are_shown_as_text_that_cannot_be_changed`.
 
-**Not covered by a test yet (#474):** criterion 3: that moving the focus elsewhere applies a text.
+**Not met yet (#490):** criterion 3: a text typed in a component field is lost when a text field above it, such as Name, gets the focus. A number field below it does apply it.
 
 ## Notes
 

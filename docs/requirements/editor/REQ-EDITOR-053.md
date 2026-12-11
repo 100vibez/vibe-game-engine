@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-053 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #158 |
 | Crates | `vibe-editor` |
 
@@ -33,7 +33,7 @@ Tests named `req_editor_053_*` in `crates/vibe-editor/tests/viewport_tools/menu.
 
 `req_editor_053_create_offers_each_kind_and_copy_copies` and `req_editor_053_create_is_disabled_in_play_mode` check the items of Create, Copy and Create in play mode.
 
-**Not covered by a test yet (#474):** criterion 4: that Copy puts the names of the copied entities on the system clipboard, as Copy of the Edit menu does (REQ-EDITOR-041).
+**Not met yet (#489):** criterion 4: Copy in the context menu does not put the names on the system clipboard, as Copy of the Edit menu does (REQ-EDITOR-041, criterion 7).
 
 ## Notes
 

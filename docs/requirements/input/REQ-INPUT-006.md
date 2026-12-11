@@ -30,7 +30,7 @@ Integration tests in `crates/vibe-input/tests/`, named `req_input_006_*`, that b
 
 Tests: `req_input_006_the_plugin_adds_input_actions_without_actions` (criterion 1), `req_input_006_an_action_that_a_system_adds_stays_for_the_next_frames` (criteria 2 and 3) and `req_input_006_an_input_actions_of_the_game_is_kept` (criterion 4, with `App::insert_resource` before and after the plugin) in `crates/vibe-input/tests/actions.rs`, and `req_input_006_the_input_actions_of_a_game_is_kept` (criterion 4, with `Game::resource`) in `crates/vibe-engine/tests/input_actions.rs`.
 
-**Not covered by a test yet (#474):** criterion 1: that the resource has no actions at all. `InputActions` has no way to count or list its actions, so the test checks only that the names of the examples are not there.
+**Not covered by a test yet (#495):** criterion 1: that the resource has no actions at all. `InputActions` has no way to count or list its actions, so the test checks only that the names of the examples are not there.
 
 ## Notes
 

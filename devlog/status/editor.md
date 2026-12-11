@@ -39,19 +39,19 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 65: 56 `Verified`, 5 `Implemented` (019, 043, 046, 048, 052), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 260 |
-| Functions marked `#[test]` in the crate | 431 |
+| Editor requirements | 66: 57 `Verified`, 5 `Implemented` (014, 019, 048, 051, 053), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 307 |
+| Functions marked `#[test]` in the crate | 481 |
 | Picture snapshots | 9 |
 
-Every requirement names its tests. The check of #471 (2026-12-12) wrote into each file what no test checks yet, with #474, where those tests are written. Five requirements have a whole criterion without a test, so they are `Implemented` until then.
+Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 are `Implemented` until they are fixed; 048 needs a change of code before a test can see the title (#494).
 
 ## Not done
 
 | Item | Issue | Waits for |
 |---|---|---|
 | The engine renderer in the viewport: meshes, materials, lights; more than 256 entities (REQ-EDITOR-068 to 071). Children are drawn at their world transform since #443 | #321 | #86 |
-| Tests for the criteria that no test checks yet | #474 | |
+| Fixes for the bugs that the tests of #474 found, and the window title for a test | #488, #489, #490, #491, #493, #494 | |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
 | File operations in the Assets pane | none | |
 
