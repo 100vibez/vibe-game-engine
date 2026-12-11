@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use uuid::Uuid;
 
+use crate::entity_ref::{rename_ids, NewIds};
 use crate::validate::validate;
 use crate::{
     EntityData, OverrideData, SceneDocument, SceneError, SceneSources, SpawnProblem, SpawnWarning,
@@ -146,7 +147,13 @@ impl Work<'_> {
         let source = self.source(path)?;
         self.chain.push(path.to_owned());
         let mut used = vec![false; instance.changes.len()];
+        let new_id = |entity: &EntityData| (entity.id, derived_id(instance.id, &[entity.id]));
+        let new_ids: NewIds = source.entities.iter().map(new_id).collect();
         for mut entity in source.entities {
+            // Before the changes of the instance, whose ids are those of the scenes around.
+            let own = entity.instance.as_mut();
+            let own = own.map_or(&mut [][..], |own| &mut own.overrides[..]);
+            rename_ids(&mut entity.components, own, &new_ids);
             let deeper = self.change(&mut entity, instance, &mut used);
             let parent = entity
                 .parent
