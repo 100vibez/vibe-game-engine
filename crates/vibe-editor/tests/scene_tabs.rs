@@ -75,7 +75,7 @@ fn req_editor_036_a_tab_is_marked_while_closing_the_scene_would_lose_changes() {
         .is_some());
     assert!(harness.query_by_label("Scene Untitled Scene").is_some());
 
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     let session = &mut harness.state_mut().session;
     session.save_active_scene_as(&file, Instant::now());
     harness.run();
@@ -179,7 +179,7 @@ fn req_editor_039_closing_a_scene_with_changes_asks_about_that_scene_only() {
     );
     assert!(harness.query_by_label("Unsaved Changes").is_none());
 
-    let file = dir.path().join("third.scene.json");
+    let file = dir.path().join("third.vscene");
     picker.answer(None);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
     harness.run();

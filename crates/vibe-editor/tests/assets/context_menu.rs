@@ -12,7 +12,7 @@ fn req_editor_020_the_menu_of_a_scene_opens_it() {
     tree_row(&harness, "Scenes").click();
     harness.run();
 
-    tile(&harness, "level.scene.json").click_secondary();
+    tile(&harness, "level.vscene").click_secondary();
     harness.run();
     harness.get_by_label("Copy Path");
     harness.get_by_label("Show in File Manager");
@@ -23,7 +23,7 @@ fn req_editor_020_the_menu_of_a_scene_opens_it() {
     assert_eq!(session.scenes.len(), 1);
     assert_eq!(
         session.selected_asset_path,
-        Some(content.join("Scenes/level.scene.json")),
+        Some(content.join("Scenes/level.vscene")),
         "a right click selects the file"
     );
 }

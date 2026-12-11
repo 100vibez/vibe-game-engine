@@ -26,7 +26,7 @@ With a report, a scene in an old shape, or a scene with a typing error, says wha
 1. Spawning an entity "Crate" with `"Material": {"color": [1.0, 0.0, 0.0, 1.0]}` gives a warning that names the entity "Crate", the component `Material` and the field `color`.
 2. Spawning an entity with `"Mesh": {"path": "a.glb"}` gives a warning that names the component `Mesh` and the field `path`.
 3. In both cases the entity is spawned with the component, and the fields that were not given have their defaults.
-4. A component whose fields are all known gives no warning. `examples/game-from-scene/assets/main.scene.json` spawns without one.
+4. A component whose fields are all known gives no warning. `examples/game-from-scene/assets/main.vscene` spawns without one.
 5. A test can read the warnings as values from the spawner, without capturing the log.
 6. The data of a component that the spawner does not know is not checked for fields. The name itself is reported, by REQ-SCENE-006.
 

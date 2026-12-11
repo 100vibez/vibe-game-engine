@@ -22,7 +22,7 @@ Without these the egui editor cannot keep any work. The old interface has the sa
 1. Open Scene... asks for a scene file and opens it as a new active scene, or makes it the active scene if it is open already. The other open scenes stay open. Cancelling the file dialog changes nothing.
 2. Save Scene writes the active scene to its file. A scene with no file gets the Save As file dialog.
 3. Save Scene As... asks for a file and writes the active scene to it; the file becomes the scene's file. Cancelling the file dialog changes nothing.
-4. The file dialogs start in the folder of the scene's file, else in the project's `Scenes` folder, else in its content folder; Save As suggests `<scene name>.scene.json`.
+4. The file dialogs start in the folder of the scene's file, else in the project's `Scenes` folder, else in its content folder; Save As suggests `<scene name>.vscene`.
 5. A failed save leaves the scene marked as changed and puts an error in the Console.
 6. Save Scene and Save Scene As... are disabled, not hidden, while no scene is open.
 

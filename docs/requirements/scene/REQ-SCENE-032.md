@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-032 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #468; decision 2 of `docs/decisions/ADR-0017-file-formats.md`; `devlog/research/study-file-formats.md` |
 | Crates | `vibe-scene`, `vibe-assets`, `vibe-editor`, `vibe-engine` |
 
@@ -40,3 +40,22 @@ The old ending is not read after this change, by the decision of the maintainer 
 A game gives the engine the path of its scene, and the engine reads the file of that path. It does not look at the ending.
 
 The documentation says how a text editor is told to colour a `.vscene` file as JSON.
+
+### As built (issue #470)
+
+All seven criteria.
+
+**The editor.** `crates/vibe-editor/src/scene/file_name.rs` is the one place that knows the ending: `SCENE_FILE_ENDING`, `is_scene_file`, `scene_file_path` and the new `scene_name`, which gives the name of a scene from the name of its file. The two places of `open_scene.rs` that cut `.json`, `.scene` and `.vibe` off a name now ask `scene_name`. The filter of the native file dialogs is `vscene`; it was `json`.
+
+**A name that is chosen in Save Scene As** and does not end in `.vscene` gets the ending after it. The rule of before for a name that ends in `.json` is gone: `level.json` is written as `level.json.vscene`. REQ-EDITOR-060 was changed to say so, and has a note about it.
+
+**The type of a file from its ending.** `AssetType::from_extension` gives a scene for `vscene`. The endings `scene`, `scn`, `mat`, `material` and `rhai` are removed. The endings of sound files stay, though the engine plays no sound: the scan of the editor gives such a file its metadata. The variants `AssetType::Material` and `AssetType::Script` stay in the type; no ending gives them now.
+
+**A consequence:** the scan of the editor now sees a scene file as an asset, and writes a `.vmeta` beside it, as it does for a model or a picture. Before, a scene had the ending `json`, which the scan passed over.
+
+**Renamed:** `assets/scenes/test.vscene`, `examples/game-from-scene/assets/main.vscene`, and every name of a scene file in the code, the tests and the documentation. A search for `.scene.json` finds this requirement, ADR-0017, the study, the archive of the devlog, the history in REQ-EDITOR-060, and four lines of tests that say that the old ending is not a scene.
+
+**For a text editor:** `docs/scenes/scene-format.md` says how `.vscene` is shown as JSON, and `.gitattributes` has the line for the web view.
+
+Tests: `req_scene_032_*` in `crates/vibe-editor/src/scene/file_name.rs` and in `crates/vibe-assets/src/path.rs`; the tests `req_editor_060_*` and `req_editor_046_*` of the editor, with the new ending; `req_scene_015_*` in `crates/vibe-scene/tests/repository_scenes.rs`, which reads the two renamed files of the repository.
+

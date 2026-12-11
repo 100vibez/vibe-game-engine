@@ -20,7 +20,7 @@ A project's files are spread over many folders; searching folder by folder is sl
 ## Acceptance criteria
 
 1. A file matches the search text when its path inside the content folder contains the text, upper and lower case alike.
-2. The filters are All, Meshes (`.gltf`, `.glb`), Textures (`.png`, `.jpg`, `.jpeg`), Scenes (a name that ends in `.scene.json`, REQ-EDITOR-060) and Other (any other file). Exactly one is chosen, and it is shown selected.
+2. The filters are All, Meshes (`.gltf`, `.glb`), Textures (`.png`, `.jpg`, `.jpeg`), Scenes (a name that ends in `.vscene`, REQ-EDITOR-060) and Other (any other file). Exactly one is chosen, and it is shown selected.
 3. The line above the grid says how many files were found, as "2 found in Content". With none, the grid says "No assets match".
 4. Clear, shown while there is a search text, empties it; with the filter All the grid shows the chosen folder again.
 

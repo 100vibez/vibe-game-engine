@@ -124,7 +124,7 @@ fn test_scanning_creates_vmeta_files() {
     // Create test assets
     create_test_asset(content_dir, "texture.png", &[0x89, 0x50, 0x4E, 0x47]); // PNG magic
     create_test_asset(content_dir, "model.glb", &[0x67, 0x6C, 0x54, 0x46]); // glTF magic
-    create_test_asset(content_dir, "Scenes/main.scene", b"{}");
+    create_test_asset(content_dir, "Scenes/main.vscene", b"{}");
 
     // Verify no VMeta files exist yet
     assert!(
@@ -148,8 +148,8 @@ fn test_scanning_creates_vmeta_files() {
         "VMeta should exist for model.glb"
     );
     assert!(
-        vmeta_path_for(content_dir.join("Scenes/main.scene")).exists(),
-        "VMeta should exist for main.scene"
+        vmeta_path_for(content_dir.join("Scenes/main.vscene")).exists(),
+        "VMeta should exist for main.vscene"
     );
 
     // Verify registry has entries

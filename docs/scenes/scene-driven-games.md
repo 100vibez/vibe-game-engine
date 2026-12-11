@@ -17,7 +17,7 @@ fn main() {
     Game::new()
         .title("Game From Scene Demo")
         .window_size(1280, 720)
-        .scene("examples/game-from-scene/assets/main.scene.json")
+        .scene("examples/game-from-scene/assets/main.vscene")
         .render_pipeline_config(config)
         .run();
 }
@@ -72,7 +72,7 @@ A system loads, removes and changes scenes through the resource `Scenes` ([REQ-S
 ```rust,ignore
 fn to_the_next_level(mut scenes: ResMut<Scenes>, mut level: ResMut<Level>) {
     // Removes every loaded scene and loads this one, in one step.
-    level.request = Some(scenes.change_to(SceneSource::File("levels/two.scene.json".into())));
+    level.request = Some(scenes.change_to(SceneSource::File("levels/two.vscene".into())));
 }
 
 fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
@@ -139,7 +139,7 @@ impl Plugin for BobPlugin {
 
 fn main() {
     Game::new()
-        .scene("examples/game-from-scene/assets/main.scene.json")
+        .scene("examples/game-from-scene/assets/main.vscene")
         .plugin(BobPlugin)
         .run();
 }

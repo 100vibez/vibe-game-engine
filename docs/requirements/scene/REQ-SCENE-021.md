@@ -31,7 +31,7 @@ Tests named `req_scene_021_*` in `vibe-scene`, with sources given from memory: a
 
 ## Notes
 
-Two paths that name the same file in different ways (`a/../b.scene.json`) are the same scene for this check.
+Two paths that name the same file in different ways (`a/../b.vscene`) are the same scene for this check.
 
 ### As built (issue #424)
 

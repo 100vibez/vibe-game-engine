@@ -1,4 +1,4 @@
-# REQ-EDITOR-060: The scene files of the editor end in .scene.json
+# REQ-EDITOR-060: The scene files of the editor end in .vscene
 
 | Field | Value |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The editor SHALL treat a file as a scene when its name ends in `.scene.json`, upper and lower case alike, and SHALL save a new scene under a name with that ending.
+The editor SHALL treat a file as a scene when its name ends in `.vscene`, upper and lower case alike, and SHALL save a new scene under a name with that ending.
 
 ## Rationale
 
@@ -27,12 +27,12 @@ The engine does not care about the name of a scene file (`docs/scenes/scene-form
 
 ## Acceptance criteria
 
-1. In the Assets pane, `level.scene.json` and `LEVEL.SCENE.JSON` are of the kind Scene. `data.json`, `level.vibe` and `scene.json.bak` are of the kind Other.
+1. In the Assets pane, `level.vscene` and `LEVEL.VSCENE` are of the kind Scene. `data.json`, `level.vibe`, `level.vscene.bak` and `level.scene.json` are of the kind Other.
 2. The Scenes filter of the pane lists only files of the kind Scene, and only those can be dragged to the viewport to be opened or opened with a double click.
-3. Save Scene As suggests `<scene name>.scene.json`.
-4. When the name chosen in Save Scene As does not end in `.scene.json`, the scene is written under a name that does: a name ending in `.json` gets `.scene` before it (`level.json` becomes `level.scene.json`), and any other name gets `.scene.json` after it (`level` becomes `level.scene.json`). The Console says which file was written.
+3. Save Scene As suggests `<scene name>.vscene`.
+4. When the name chosen in Save Scene As does not end in `.vscene`, the scene is written under a name that does: the name gets `.vscene` after it (`level` becomes `level.vscene`). The Console says which file was written.
 5. Open Scene... opens a scene file with any name, for example `old_level.json`, through the All Files filter. Save Scene then writes to that same file and does not rename it.
-6. The name of the scene shown on the tab for `level.scene.json` is "level", as before.
+6. The name of the scene shown on the tab for `level.vscene` is "level", as before.
 
 ## Verification
 
@@ -44,7 +44,7 @@ The rule for the names is in `crates/vibe-editor/src/scene/file_name.rs`. The qu
 
 This changes what three `Verified` requirements state: REQ-EDITOR-017, criterion 2 (Scenes: `.json`, `.vibe`), REQ-EDITOR-030, criterion 4 (a scene is `.json`, `.vibe`), and the Notes of REQ-EDITOR-018 (every `.json` file counts as a scene). The pull request that implements this requirement updates those files and the two pages named above.
 
-The Scene Files filter of the native file dialogs is not part of the criteria. A native dialog filters on the last extension of a name, and whether a filter for `scene.json` works on every platform was not checked. The filter may stay `.json`.
+The Scene Files filter of the native file dialogs is not part of the criteria. A native dialog filters on the last extension of a name. Since REQ-SCENE-032 that is `vscene`, and the filter names it.
 
 The engine keeps loading a scene from any path. This requirement is about the editor only.
 
@@ -54,4 +54,8 @@ Alternatives considered:
 - An extension of its own, such as `.vscene` or `.vibe`. Text editors and other tools would no longer treat the file as JSON, and the example scene and every document would have to change.
 - Renaming the file in criterion 5. Rejected: a save should not move a file that the user opened by name.
 
-`assets/scenes/test_scene.json` did not have the ending. It is `assets/scenes/test.scene.json` since REQ-SCENE-015.
+`assets/scenes/test_scene.json` did not have the ending. It is `assets/scenes/test.vscene` since REQ-SCENE-015.
+
+### Changed by REQ-SCENE-032 (issue #470)
+
+The ending was `.scene.json` when this requirement was written, and the Rationale above describes that time. ADR-0017 decided the ending `.vscene`, with nothing kept for the old one. The requirement, its criteria and its tests now name `.vscene`. Criterion 4 lost its rule for a name that ends in `.json`.

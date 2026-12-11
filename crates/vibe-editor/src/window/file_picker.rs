@@ -23,12 +23,12 @@ impl FilePicker for NativeFilePicker {
                 dialog("Location of the New Project", start.as_deref()).pick_folder()
             }
             FileRequest::OpenScene { start } => dialog("Open Scene", start.as_deref())
-                .add_filter("Scene Files", &["json"])
+                .add_filter("Scene Files", &["vscene"])
                 .add_filter("All Files", &["*"])
                 .pick_file(),
             FileRequest::SaveScene { start, file_name } => {
                 dialog("Save Scene As", start.as_deref())
-                    .add_filter("Scene Files", &["json"])
+                    .add_filter("Scene Files", &["vscene"])
                     .set_file_name(file_name)
                     .save_file()
             }

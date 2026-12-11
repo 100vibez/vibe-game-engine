@@ -745,18 +745,18 @@ mod tests {
     fn test_remove() {
         let mut registry = AssetRegistry::new();
 
-        let entry = create_test_entry(1, "scenes/main.scene");
+        let entry = create_test_entry(1, "scenes/main.vscene");
         registry.insert(entry.clone());
 
         assert_eq!(registry.len(), 1);
 
         let removed = registry.remove(entry.guid);
         assert!(removed.is_some());
-        assert_eq!(removed.unwrap().source_path, "scenes/main.scene");
+        assert_eq!(removed.unwrap().source_path, "scenes/main.vscene");
 
         assert_eq!(registry.len(), 0);
         assert!(!registry.contains(entry.guid));
-        assert!(registry.get_by_path("scenes/main.scene").is_none());
+        assert!(registry.get_by_path("scenes/main.vscene").is_none());
     }
 
     #[test]

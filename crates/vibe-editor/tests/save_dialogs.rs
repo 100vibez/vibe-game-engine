@@ -27,7 +27,7 @@ fn req_editor_033_save_scene_asks_for_a_file_only_the_first_time() {
     session.create_entity("Cube");
     let (mut harness, picker) = shell_with_picker(session);
 
-    let file = root.join("Content").join("Scenes").join("level.scene.json");
+    let file = root.join("Content").join("Scenes").join("level.vscene");
     picker.answer(Some(&file));
     click_menu(&mut harness, "File", "Save Scene");
     assert!(file.is_file());
@@ -36,7 +36,7 @@ fn req_editor_033_save_scene_asks_for_a_file_only_the_first_time() {
         picker.requests(),
         [FileRequest::SaveScene {
             start: Some(root.join("Content").join("Scenes")),
-            file_name: "Untitled Scene.scene.json".to_string(),
+            file_name: "Untitled Scene.vscene".to_string(),
         }]
     );
 
@@ -58,7 +58,7 @@ fn req_editor_033_save_as_and_open_scene_use_file_dialogs() {
     click_menu(&mut harness, "File", "Save Scene As...");
     assert!(harness.state().session.is_active_scene_dirty(), "cancelled");
 
-    let file = dir.path().join("copy.scene.json");
+    let file = dir.path().join("copy.vscene");
     picker.answer(Some(&file));
     click_menu(&mut harness, "File", "Save Scene As...");
     assert!(file.is_file());
@@ -68,7 +68,7 @@ fn req_editor_033_save_as_and_open_scene_use_file_dialogs() {
         picker.requests()[2],
         FileRequest::SaveScene {
             start: Some(dir.path().to_path_buf()),
-            file_name: "copy.scene.json".to_string(),
+            file_name: "copy.vscene".to_string(),
         },
         "a scene with a file starts in its folder"
     );
@@ -90,7 +90,7 @@ fn req_editor_033_save_as_and_open_scene_use_file_dialogs() {
     ));
 }
 
-// REQ-EDITOR-060: the scene files of the editor end in `.scene.json`.
+// REQ-EDITOR-060: the scene files of the editor end in `.vscene`.
 
 #[test]
 fn req_editor_060_save_as_writes_under_a_name_with_the_ending() {
@@ -101,9 +101,9 @@ fn req_editor_060_save_as_writes_under_a_name_with_the_ending() {
     let (mut harness, picker) = shell_with_picker(session);
 
     for (chosen, written) in [
-        ("first.json", "first.scene.json"),
-        ("second", "second.scene.json"),
-        ("third.scene.json", "third.scene.json"),
+        ("first.json", "first.json.vscene"),
+        ("second", "second.vscene"),
+        ("third.vscene", "third.vscene"),
     ] {
         picker.answer(Some(&dir.path().join(chosen)));
         click_menu(&mut harness, "File", "Save Scene As...");
@@ -114,10 +114,7 @@ fn req_editor_060_save_as_writes_under_a_name_with_the_ending() {
         let active = harness.state().session.scenes.active_scene();
         let active = active.expect("a scene is active");
         assert_eq!(active.path(), Some(file.as_path()));
-        assert_eq!(
-            active.display_name(),
-            written.trim_end_matches(".scene.json")
-        );
+        assert_eq!(active.display_name(), written.trim_end_matches(".vscene"));
         assert!(
             console_has(&mut harness, written),
             "the Console names {written}"
@@ -125,7 +122,7 @@ fn req_editor_060_save_as_writes_under_a_name_with_the_ending() {
     }
     assert!(matches!(
         &picker.requests()[0],
-        FileRequest::SaveScene { file_name, .. } if file_name == "Untitled Scene.scene.json"
+        FileRequest::SaveScene { file_name, .. } if file_name == "Untitled Scene.vscene"
     ));
 }
 
@@ -147,7 +144,7 @@ fn req_editor_060_a_scene_with_another_name_is_opened_and_saved_in_place() {
 
     assert_eq!(picker.requests().len(), 1, "Save Scene asks for no file");
     assert_eq!(saved_entity_count(&file), 2);
-    assert!(!dir.path().join("old_level.scene.json").exists());
+    assert!(!dir.path().join("old_level.vscene").exists());
     let active = harness.state().session.scenes.active_scene();
     assert_eq!(active.and_then(|scene| scene.path()), Some(file.as_path()));
 }
@@ -160,7 +157,7 @@ fn req_editor_033_a_failed_save_is_reported_in_the_console() {
     session.create_entity("Cube");
     let (mut harness, picker) = shell_with_picker(session);
 
-    picker.answer(Some(&dir.path().join("missing").join("a.scene.json")));
+    picker.answer(Some(&dir.path().join("missing").join("a.vscene")));
     click_menu(&mut harness, "File", "Save Scene As...");
 
     assert!(harness.state().session.is_active_scene_dirty());
@@ -184,7 +181,7 @@ fn req_editor_033_save_entries_are_disabled_without_a_scene() {
 /// active "Untitled Scene 2", which has no file.
 fn session_with_two_changed_scenes(dir: &TempDir) -> (EditorSession, PathBuf) {
     let mut session = session(dir);
-    let file = dir.path().join("first.scene.json");
+    let file = dir.path().join("first.vscene");
     session.new_scene();
     session.create_entity("Cube");
     session.save_active_scene_as(&file, Instant::now());
@@ -260,12 +257,12 @@ fn req_editor_034_a_save_that_does_not_happen_keeps_the_question() {
     harness.get_by_label("Do you want to save the changes to 'Untitled Scene'?");
     assert!(!harness.state().exit_requested(), "Save As was cancelled");
 
-    picker.answer(Some(&dir.path().join("missing").join("a.scene.json")));
+    picker.answer(Some(&dir.path().join("missing").join("a.vscene")));
     click(&mut harness, "Save");
     harness.get_by_label_contains("Failed to save scene");
     assert!(!harness.state().exit_requested(), "the save failed");
 
-    let file = dir.path().join("kept.scene.json");
+    let file = dir.path().join("kept.vscene");
     picker.answer(Some(&file));
     click(&mut harness, "Save");
     assert!(harness.state().exit_requested());

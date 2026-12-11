@@ -409,7 +409,7 @@ source_root = "Source"
 plugins_root = "Plugins"
 
 [startup]
-default_scene = "Levels/MainMenu.scene"
+default_scene = "Levels/MainMenu.vscene"
 
 [targets.windows]
 enabled = true
@@ -441,7 +441,7 @@ layout = "default"
         assert_eq!(descriptor.paths.content_roots.len(), 2);
         assert_eq!(
             descriptor.startup.default_scene,
-            Some("Levels/MainMenu.scene".to_string())
+            Some("Levels/MainMenu.vscene".to_string())
         );
     }
 

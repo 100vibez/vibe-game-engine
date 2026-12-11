@@ -21,14 +21,14 @@ fn entity_names(session: &EditorSession) -> Vec<String> {
     entities.map(|entity| entity.name.clone()).collect()
 }
 
-/// A session with autosave on and the scene `level.scene.json`, saved with the entity Cube.
+/// A session with autosave on and the scene `level.vscene`, saved with the entity Cube.
 fn session_with_saved_scene(dir: &TempDir) -> (EditorSession, PathBuf) {
     let mut session = session(dir);
     session.preferences.auto_save = true;
     session.preferences.auto_save_interval_secs = 60;
     session.new_scene();
     session.create_entity("Cube");
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     session.save_active_scene_as(&file, Instant::now());
     (session, file)
 }
@@ -58,10 +58,10 @@ fn reopened(dir: &TempDir, file: &Path) -> EditorSession {
 
 #[test]
 fn req_editor_051_the_copy_is_next_to_the_scene_and_hidden() {
-    let copy = autosave_path(Path::new("/project/Content/Scenes/level.scene.json"));
+    let copy = autosave_path(Path::new("/project/Content/Scenes/level.vscene"));
     assert_eq!(
         copy,
-        Path::new("/project/Content/Scenes/.level.scene.json.autosave")
+        Path::new("/project/Content/Scenes/.level.vscene.autosave")
     );
 }
 
@@ -71,11 +71,11 @@ fn req_editor_051_every_changed_scene_with_a_file_gets_a_copy() {
     let (mut session, first) = session_with_saved_scene(&dir);
     session.new_scene();
     session.create_entity("Sphere");
-    let second = dir.path().join("other.scene.json");
+    let second = dir.path().join("other.vscene");
     session.save_active_scene_as(&second, Instant::now());
     session.new_scene();
     session.create_entity("Untitled entity");
-    let unchanged = dir.path().join("unchanged.scene.json");
+    let unchanged = dir.path().join("unchanged.vscene");
     session.new_scene();
     session.save_active_scene_as(&unchanged, Instant::now());
 

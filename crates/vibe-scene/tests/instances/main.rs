@@ -46,7 +46,7 @@ fn scene(name: &str, entities: Vec<EntityData>) -> SceneDocument {
     scene
 }
 
-/// The scene `tree.scene.json`: a trunk (11) with health, and a crown (12) under it.
+/// The scene `tree.vscene`: a trunk (11) with health, and a crown (12) under it.
 fn tree() -> SceneDocument {
     let mut tree = scene(
         "Tree",
@@ -57,7 +57,7 @@ fn tree() -> SceneDocument {
     tree
 }
 
-const TREE: &str = "tree.scene.json";
+const TREE: &str = "tree.vscene";
 
 /// Sources from memory. A path that is not listed is a file that is not found.
 fn sources<P: AsRef<str>>(scenes: Vec<(P, SceneDocument)>) -> SceneSources {

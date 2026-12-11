@@ -14,12 +14,12 @@
 //!
 //! 1. **Runtime Loading**: Load scene files at runtime (development)
 //!    ```rust,ignore
-//!    Game::new().scene("assets/main.scene.json").run();
+//!    Game::new().scene("assets/main.vscene").run();
 //!    ```
 //!
 //! 2. **Embedded Scenes**: Compile scene JSON into the binary (release)
 //!    ```rust,ignore
-//!    Game::new().scene_embedded(include_str!("../assets/main.scene.json")).run();
+//!    Game::new().scene_embedded(include_str!("../assets/main.vscene")).run();
 //!    ```
 
 use vibe_engine::prelude::*;
@@ -42,7 +42,7 @@ fn main() {
     Game::new()
         .title("Game From Scene Demo")
         .window_size(1280, 720)
-        .scene("examples/game-from-scene/assets/main.scene.json")
+        .scene("examples/game-from-scene/assets/main.vscene")
         .render_pipeline_config(config)
         .run();
 
@@ -52,6 +52,6 @@ fn main() {
     //
     // Game::new()
     //     .title("Game From Scene Demo")
-    //     .scene_embedded(include_str!("../assets/main.scene.json"))
+    //     .scene_embedded(include_str!("../assets/main.vscene"))
     //     .run();
 }

@@ -72,7 +72,7 @@ enum Ask {
 /// use vibe_engine::prelude::*;
 ///
 /// fn to_the_next_level(mut scenes: ResMut<Scenes>) {
-///     let level = scenes.change_to(SceneSource::File("levels/two.scene.json".into()));
+///     let level = scenes.change_to(SceneSource::File("levels/two.vscene".into()));
 ///     // In a later frame:
 ///     if scenes.state(level).is_failed() {
 ///         // Show a message.

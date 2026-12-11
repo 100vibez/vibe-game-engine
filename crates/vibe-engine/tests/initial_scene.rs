@@ -41,7 +41,7 @@ fn document() -> SceneDocument {
 
 /// A path in the temporary folder that no other test uses.
 fn temp_scene(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("vibe-{}-{name}.scene.json", std::process::id()))
+    std::env::temp_dir().join(format!("vibe-{}-{name}.vscene", std::process::id()))
 }
 
 /// What a system of the game found in the world on one run.

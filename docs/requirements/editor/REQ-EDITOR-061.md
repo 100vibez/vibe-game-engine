@@ -19,7 +19,7 @@ The editor's viewport SHALL draw an entity that has a `Material` component in th
 
 The colour field of the format is `base_color` (`Material` in `crates/vibe-renderer/src/material.rs`, `docs/scenes/scene-format.md`). The engine does not read `color`: the field of that name in the struct is deprecated and has `#[serde(skip_deserializing)]`.
 
-The two programs therefore never agree. A scene that a game draws in colour, such as `examples/game-from-scene/assets/main.scene.json`, is all grey in the editor. A scene that the editor draws in colour, such as `assets/scenes/test_scene.json`, has white materials in a game.
+The two programs therefore never agree. A scene that a game draws in colour, such as `examples/game-from-scene/assets/main.vscene`, is all grey in the editor. A scene that the editor draws in colour, such as `assets/scenes/test_scene.json`, has white materials in a game.
 
 ## Acceptance criteria
 

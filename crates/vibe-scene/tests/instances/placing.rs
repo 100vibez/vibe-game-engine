@@ -13,7 +13,7 @@ const FOREST: &str = r#"{
             "id": "00000000-0000-0000-0000-000000000002",
             "name": "First tree",
             "parent": "00000000-0000-0000-0000-000000000001",
-            "instance": { "scene": "tree.scene.json" },
+            "instance": { "scene": "tree.vscene" },
             "transform": { "position": [4.0, 0.0, 2.0] },
             "components": { "Health": { "points": 9 } },
             "tags": ["plant"]
@@ -43,10 +43,7 @@ fn req_scene_018_an_instance_is_read_and_written_as_it_is() {
     assert!(forest.has_instances());
 
     let written = forest.to_json().expect("the forest is written");
-    assert!(
-        written.contains(r#""scene": "tree.scene.json""#),
-        "{written}"
-    );
+    assert!(written.contains(r#""scene": "tree.vscene""#), "{written}");
     let again = SceneDocument::from_json(&written).expect("the text is read");
     assert_eq!(again.entities.len(), 2);
     assert_eq!(again.entities[1].instance, Some(instance));
@@ -110,17 +107,14 @@ fn req_scene_018_instances_are_put_in_many_times_and_to_any_depth() {
             entity(31, "Gate"),
             entity(32, "Grove")
                 .with_parent(id(31))
-                .with_instance("grove.scene.json"),
+                .with_instance("grove.vscene"),
         ],
     );
-    let town = scene(
-        "Town",
-        vec![entity(1, "Park").with_instance("park.scene.json")],
-    );
+    let town = scene("Town", vec![entity(1, "Park").with_instance("park.vscene")]);
     let mut world = world(vec![
         (TREE, tree()),
-        ("grove.scene.json", grove),
-        ("park.scene.json", park),
+        ("grove.vscene", grove),
+        ("park.vscene", park),
     ]);
     SceneSpawner::spawn(&mut world, &town).expect("the town spawns");
 
@@ -176,13 +170,13 @@ fn req_scene_018_a_source_that_is_not_valid_stops_the_spawn() {
     let broken = scene("Broken", vec![entity(41, "Orphan").with_parent(id(49))]);
     let outer = scene(
         "Outer",
-        vec![entity(51, "Inner").with_instance("broken.scene.json")],
+        vec![entity(51, "Inner").with_instance("broken.vscene")],
     );
     let top = scene(
         "Top",
-        vec![entity(1, "Outer").with_instance("outer.scene.json")],
+        vec![entity(1, "Outer").with_instance("outer.vscene")],
     );
-    let scenes = vec![("outer.scene.json", outer), ("broken.scene.json", broken)];
+    let scenes = vec![("outer.vscene", outer), ("broken.vscene", broken)];
 
     let SceneError::Instance { name, error, .. } = refusal(scenes, &top) else {
         panic!("expected the error of an instance");
@@ -197,10 +191,7 @@ fn req_scene_018_a_source_that_is_not_valid_stops_the_spawn() {
     else {
         panic!("expected the error of the inner instance");
     };
-    assert_eq!(
-        (name.as_str(), path.as_str()),
-        ("Inner", "broken.scene.json")
-    );
+    assert_eq!((name.as_str(), path.as_str()), ("Inner", "broken.vscene"));
     assert!(matches!(*error, SceneError::DanglingParent { .. }));
 }
 
@@ -210,7 +201,7 @@ fn req_scene_018_a_source_that_is_not_valid_stops_the_spawn() {
 fn req_scene_018_the_default_source_is_a_file_and_the_caller_can_replace_it() {
     let folder = std::env::temp_dir().join(format!("vibe-instances-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("the folder is made");
-    let file = folder.join("tree.scene.json");
+    let file = folder.join("tree.vscene");
     tree().save(&file).expect("the tree is written");
     let path = file.to_str().expect("a path in UTF-8");
     let garden = scene("Garden", vec![entity(1, "Tree").with_instance(path)]);

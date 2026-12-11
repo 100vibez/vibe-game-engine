@@ -9,12 +9,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
+use super::file_name::scene_name;
 use crate::commands::{Command, CommandHistory};
 
 /// Global counter for generating unique tab IDs.
 static NEXT_TAB_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Generates a unique tab ID.
+/// The name that the editor shows for the scene of a file: the name of the file without the
+/// ending of a scene file.
+fn display_name(path: &Path) -> String {
+    let stem = || path.file_stem().and_then(|stem| stem.to_str());
+    let name = scene_name(path).or_else(stem);
+    name.unwrap_or("Unknown").to_string()
+}
+
 fn generate_tab_id() -> u64 {
     NEXT_TAB_ID.fetch_add(1, Ordering::SeqCst)
 }
@@ -82,17 +91,7 @@ impl OpenScene {
         let document: SceneDocument =
             serde_json::from_str(&content).map_err(|e| format!("Failed to parse scene: {e}"))?;
 
-        // Derive display name from filename (handle .scene.json double extension)
-        let display_name = path.file_name().and_then(|s| s.to_str()).map_or_else(
-            || "Unknown".to_string(),
-            |name| {
-                // Remove common scene extensions
-                name.trim_end_matches(".json")
-                    .trim_end_matches(".scene")
-                    .trim_end_matches(".vibe")
-                    .to_string()
-            },
-        );
+        let display_name = display_name(path);
 
         Ok(Self {
             document,
@@ -136,16 +135,7 @@ impl OpenScene {
         self.path = Some(path.clone());
         self.dirty = false;
 
-        // Update display name from new path (handle .scene.json double extension)
-        self.display_name = path.file_name().and_then(|s| s.to_str()).map_or_else(
-            || "Unknown".to_string(),
-            |name| {
-                name.trim_end_matches(".json")
-                    .trim_end_matches(".scene")
-                    .trim_end_matches(".vibe")
-                    .to_string()
-            },
-        );
+        self.display_name = display_name(&path);
 
         // Also update the document name to match the file
         self.document.name = self.display_name.clone();

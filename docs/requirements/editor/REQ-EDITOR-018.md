@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs` and `req_
 
 ## Notes
 
-Dragging a file into the Viewport to open a scene or to add a model as an entity is not part of this pane; it is REQ-EDITOR-030. Which files count as a scene is stated by REQ-EDITOR-060: those whose name ends in `.scene.json`.
+Dragging a file into the Viewport to open a scene or to add a model as an entity is not part of this pane; it is REQ-EDITOR-030. Which files count as a scene is stated by REQ-EDITOR-060: those whose name ends in `.vscene`.

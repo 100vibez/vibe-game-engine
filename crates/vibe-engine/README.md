@@ -35,7 +35,7 @@ fn main() {
 }
 ```
 
-A scene saved as JSON is loaded with `Game::new().scene("assets/main.scene.json").run()`.
+A scene saved as JSON is loaded with `Game::new().scene("assets/main.vscene").run()`.
 
 ## Behaviour
 

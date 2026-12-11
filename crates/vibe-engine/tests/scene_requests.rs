@@ -135,7 +135,7 @@ fn names(names: &[&str]) -> Vec<String> {
 }
 
 fn temp_scene(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("vibe-{}-{name}.scene.json", std::process::id()))
+    std::env::temp_dir().join(format!("vibe-{}-{name}.vscene", std::process::id()))
 }
 
 /// Criteria 1, 4, 5 and 7: a scene that a system asks for, from text, from a file and from

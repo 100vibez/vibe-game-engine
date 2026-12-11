@@ -90,14 +90,14 @@ use vibe_engine::prelude::*;
 
 fn main() {
     // Read at start-up
-    Game::new().scene("assets/main.scene.json").run();
+    Game::new().scene("assets/main.vscene").run();
 }
 ```
 
 ```rust,ignore
 // Compiled in
 Game::new()
-    .scene_embedded(include_str!("../assets/main.scene.json"))
+    .scene_embedded(include_str!("../assets/main.vscene"))
     .run();
 ```
 

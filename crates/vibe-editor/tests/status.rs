@@ -91,7 +91,7 @@ fn req_editor_048_the_title_names_the_project_and_the_active_scene() {
     let (text, mut session_back) = title(session_back);
     assert_eq!(text, "Vibe Editor - Untitled Scene*");
 
-    let file = dir.path().join("level.scene.json");
+    let file = dir.path().join("level.vscene");
     session_back.save_active_scene_as(&file, Instant::now());
     let (text, mut session_back) = title(session_back);
     assert_eq!(text, "Vibe Editor - level");

@@ -1,6 +1,14 @@
 # Scene Format
 
-A scene is a JSON file that `SceneDocument` reads and writes with `serde`. The file name and extension do not matter. The example scene in the repository is `examples/game-from-scene/assets/main.scene.json`.
+A scene is a JSON file that `SceneDocument` reads and writes with `serde`. Its name ends in `.vscene` (REQ-SCENE-032): the editor lists and writes only such files. The engine reads the file of the path that a game gives it and does not look at the ending. The example scene in the repository is `examples/game-from-scene/assets/main.vscene`.
+
+The content is JSON, so a text editor can colour it once it is told that `.vscene` is JSON:
+
+| Where | Setting |
+|---|---|
+| The web view of GitHub | `*.vscene linguist-language=JSON` in `.gitattributes`. This repository has the line |
+| Visual Studio Code | `"files.associations": { "*.vscene": "json" }` in the settings |
+| Vim and Neovim | `autocmd BufRead,BufNewFile *.vscene set filetype=json` |
 
 A file names the version of the format in `format_version`; this page describes version 2, which adds the field `instance` of an entity to version 1. A file of version 1 is read as it is, and the engine writes version 2. A file of a newer version is not read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
 
@@ -101,7 +109,7 @@ An entity with the field `instance` is an instance of the scene file that the fi
 {
   "id": "5b0c8a52-3a0e-4a39-9d0c-0c8c4f1f7a01",
   "name": "Tree by the gate",
-  "instance": { "scene": "assets/scenes/tree.scene.json" },
+  "instance": { "scene": "assets/scenes/tree.vscene" },
   "transform": { "position": [4.0, 0.0, 2.0] }
 }
 ```
@@ -118,7 +126,7 @@ An instance can change the entities of its source, with the list `overrides` ([R
 
 ```json
 "instance": {
-  "scene": "assets/scenes/crate.scene.json",
+  "scene": "assets/scenes/crate.vscene",
   "overrides": [
     {
       "entity": ["9d0f6f0e-6d0b-4b7c-8a55-2f0c7a3d1b11"],
@@ -395,7 +403,7 @@ Scenes saved by the editor before that are in another shape:
 
 Spawning such a scene gives a warning for each of these fields.
 
-`assets/scenes/test.scene.json` is a scene with parents and children, for trying the editor by hand.
+`assets/scenes/test.vscene` is a scene with parents and children, for trying the editor by hand.
 
 ## Reading and writing in code
 
@@ -404,9 +412,9 @@ use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneError;
 
 fn main() -> Result<(), SceneError> {
-    let mut scene = SceneDocument::load("examples/game-from-scene/assets/main.scene.json")?;
+    let mut scene = SceneDocument::load("examples/game-from-scene/assets/main.vscene")?;
     scene.spawn_sphere().position(0.0, 2.0, 0.0).build();
-    scene.save("copy.scene.json")?;
+    scene.save("copy.vscene")?;
 
     let mut world = World::new();
     let level = SceneSpawner::spawn(&mut world, &scene)?;
