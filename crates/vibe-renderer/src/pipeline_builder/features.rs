@@ -2,13 +2,16 @@
 
 use super::compute::FromDepth;
 use super::debug::DebugViews;
-use super::post::{AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToneCurve};
+use super::frame::Version;
+use super::post::{
+    AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToneCurve, ToneSettings,
+};
 use super::scene::{
     Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
     SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
 };
 use crate::feature::{Reads, RenderFeature};
-use crate::pipeline_config::{AntiAliasingMode, DebugVisualization, RenderConfig};
+use crate::pipeline_config::RenderConfig;
 use crate::slots::{
     Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Smoothing, SunShadows,
     Surface, Transparent,
@@ -41,71 +44,77 @@ pub struct FrameFeatures {
 
 impl FrameFeatures {
     /// Chooses the features of `config`. A feature that stays chosen is kept with what it
-    /// measured; one that is no longer chosen is dropped, since it would miss what changes
-    /// until it is chosen again.
+    /// made and measured, and gets the settings of now; one that is no longer chosen is
+    /// dropped, since it would miss what changes until it is chosen again.
     pub fn update(&mut self, config: &RenderConfig) {
         self.update_scene(config);
-        let temporal = config.smoothing == Smoothing::Temporal;
-        self.smoothing = Some(SmoothingAndScale { temporal });
-        match (config.exposure, self.exposure.as_mut()) {
-            (Exposure::Fixed, _) => self.exposure = None,
-            (Exposure::Adapting(settings), Some(exposure)) => exposure.configure(settings),
-            (Exposure::Adapting(settings), None) => {
-                self.exposure = Some(AdaptingExposure::new(settings));
-            }
-        }
-        self.bloom = match config.bloom {
-            Bloom::Glow(settings) => Some(Glow { settings }),
+        set(
+            &mut self.smoothing,
+            Some(config.smoothing == Smoothing::Temporal),
+        );
+        set(
+            &mut self.exposure,
+            match config.exposure {
+                Exposure::Adapting(settings) => Some(settings),
+                Exposure::Fixed => None,
+            },
+        );
+        let bloom = match config.bloom {
+            Bloom::Glow(settings) => Some(settings),
             Bloom::None => None,
         };
-        self.debug_views = Some(DebugViews {
-            depth_pyramid: config.debug.mode == Some(DebugVisualization::HiZ),
-        });
-        self.tonemapping = Some(ToneCurve);
-        self.fast_smoothing = match config.smoothing {
-            Smoothing::Fast(settings) => Some(FastSmoothing {
-                settings,
-                mode: AntiAliasingMode::FXAA,
-            }),
-            Smoothing::Temporal | Smoothing::None => None,
+        set(&mut self.bloom, bloom);
+        set(&mut self.debug_views, config.debug.mode);
+        let tone = ToneSettings {
+            curve: config.tonemapping,
+            bloom_intensity: bloom.unwrap_or_default().intensity,
+            exposure: config.output.exposure,
         };
+        set(&mut self.tonemapping, Some(tone));
+        set(
+            &mut self.fast_smoothing,
+            match config.smoothing {
+                Smoothing::Fast(settings) => Some(settings),
+                Smoothing::Temporal | Smoothing::None => None,
+            },
+        );
     }
 
     /// The features from the shadows to the transparent objects.
     fn update_scene(&mut self, config: &RenderConfig) {
         let deferred = config.surface == Surface::Deferred;
-        self.sun_shadows = match config.sun_shadows {
-            SunShadows::Cascades(cascades) => Some(Cascades { cascades }),
+        let sun = match config.sun_shadows {
+            SunShadows::Cascades(cascades) => Some(cascades),
             SunShadows::None => None,
         };
-        self.lamp_shadows = match config.lamp_shadows {
-            LampShadows::SharedMaps { resolution } => Some(SharedLampMaps { resolution }),
-            LampShadows::None => None,
-        };
-        match config.indirect_light {
-            IndirectLight::SkyOnly => self.indirect_light = None,
-            IndirectLight::Probes if self.indirect_light.is_none() => {
-                self.indirect_light = Some(Probes::default());
-            }
-            IndirectLight::Probes => {}
-        }
-        self.surface_depth = Some(SurfaceDepth { deferred });
-        self.from_depth = Some(FromDepth);
-        self.occlusion = match &config.occlusion {
-            Occlusion::ScreenSpace(settings) => Some(ScreenSpaceOcclusion {
-                settings: settings.clone(),
-            }),
-            Occlusion::None => None,
-        };
-        let sun = config.sun_shadows != SunShadows::None;
+        set(&mut self.sun_shadows, sun);
+        set(
+            &mut self.lamp_shadows,
+            match config.lamp_shadows {
+                LampShadows::SharedMaps { resolution } => Some(resolution),
+                LampShadows::None => None,
+            },
+        );
+        let probes = config.indirect_light == IndirectLight::Probes;
+        set(&mut self.indirect_light, probes.then_some(()));
+        set(&mut self.surface_depth, Some(deferred));
+        set(&mut self.from_depth, Some(()));
+        set(
+            &mut self.occlusion,
+            match &config.occlusion {
+                Occlusion::ScreenSpace(settings) => Some(settings.clone()),
+                Occlusion::None => None,
+            },
+        );
         let contact = matches!(config.contact_shadows, ContactShadows::ScreenSpace(_));
-        self.contact_shadows = (sun && contact).then_some(ScreenSpaceContactShadows);
-        self.surface_light = Some(SurfaceLight { deferred });
-        self.reflections = config
-            .ssr_settings()
-            .map(|settings| ScreenSpaceReflections { settings });
-        self.transparent =
-            (config.transparent == Transparent::SortedBlended).then_some(SortedBlended);
+        set(
+            &mut self.contact_shadows,
+            (sun.is_some() && contact).then_some(()),
+        );
+        set(&mut self.surface_light, Some(deferred));
+        set(&mut self.reflections, config.ssr_settings());
+        let transparent = config.transparent == Transparent::SortedBlended;
+        set(&mut self.transparent, transparent.then_some(()));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -138,6 +147,16 @@ impl FrameFeatures {
         self.in_order()
             .iter()
             .fold(Reads::NOTHING, |reads, feature| reads.and(feature.reads()))
+    }
+}
+
+/// The feature of a slot: kept and told `settings` while its version stays chosen, made when
+/// it is chosen anew, and dropped when it is not chosen.
+fn set<V: Version>(feature: &mut Option<V>, settings: Option<V::Settings>) {
+    match (settings, feature.as_mut()) {
+        (None, _) => *feature = None,
+        (Some(settings), Some(kept)) => kept.configure(settings),
+        (Some(settings), None) => *feature = Some(V::new(settings)),
     }
 }
 

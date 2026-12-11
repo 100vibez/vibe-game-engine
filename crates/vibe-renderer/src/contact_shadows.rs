@@ -14,8 +14,9 @@
 //!
 //! # Usage
 //!
-//! Contact shadows are enabled through [`ContactShadowSettings`] in the render
-//! settings. The settings control quality vs performance trade-offs.
+//! Contact shadows are chosen with
+//! [`ContactShadows::ScreenSpace`](crate::ContactShadows::ScreenSpace) in the render
+//! configuration. Its [`ContactShadowSettings`] control quality vs performance trade-offs.
 //!
 //! # Example
 //!
@@ -24,7 +25,6 @@
 //!
 //! // High quality settings
 //! let settings = ContactShadowSettings {
-//!     enabled: true,
 //!     max_distance: 0.7,
 //!     thickness: 0.1,
 //!     steps: 12,
@@ -49,8 +49,6 @@ use crate::pipeline_config::QualityTier;
 /// - Recommended: 8-16 steps for real-time applications
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ContactShadowSettings {
-    /// Whether contact shadows are enabled.
-    pub enabled: bool,
     /// Maximum ray distance in world units (default: 0.5m).
     /// Larger values cast longer contact shadows but require more steps.
     pub max_distance: f32,
@@ -68,7 +66,6 @@ pub struct ContactShadowSettings {
 impl Default for ContactShadowSettings {
     fn default() -> Self {
         Self {
-            enabled: true,
             max_distance: 0.5,
             thickness: 0.1,
             steps: 8,
@@ -92,48 +89,30 @@ impl ContactShadowSettings {
     pub fn from_quality(quality: QualityTier) -> Self {
         match quality {
             QualityTier::Low => Self {
-                enabled: true,
                 max_distance: 0.3,
                 thickness: 0.1,
                 steps: 4,
                 intensity: 0.4,
             },
             QualityTier::Medium => Self {
-                enabled: true,
                 max_distance: 0.5,
                 thickness: 0.1,
                 steps: 8,
                 intensity: 0.5,
             },
             QualityTier::High => Self {
-                enabled: true,
                 max_distance: 0.7,
                 thickness: 0.1,
                 steps: 12,
                 intensity: 0.6,
             },
             QualityTier::Ultra => Self {
-                enabled: true,
                 max_distance: 1.0,
                 thickness: 0.15,
                 steps: 16,
                 intensity: 0.7,
             },
         }
-    }
-
-    /// Creates disabled contact shadow settings.
-    #[must_use]
-    pub fn disabled() -> Self {
-        Self {
-            enabled: false,
-            ..Default::default()
-        }
-    }
-
-    /// Sets the enabled state.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Sets the maximum ray distance.
@@ -161,7 +140,8 @@ impl ContactShadowSettings {
 ///
 /// This struct matches the layout expected by the PBR shader for contact
 /// shadow calculations. It is updated each frame based on the current
-/// [`ContactShadowSettings`].
+/// [`ContactShadowSettings`]. Made from settings, it is on; `enabled` is 0 only for a frame
+/// without contact shadows.
 ///
 /// # Memory Layout
 ///
@@ -211,7 +191,7 @@ impl From<&ContactShadowSettings> for ContactShadowUniform {
             thickness: settings.thickness,
             steps: settings.steps,
             intensity: settings.intensity,
-            enabled: u32::from(settings.enabled),
+            enabled: 1,
             _padding: [0.0; 7],
         }
     }
@@ -249,7 +229,7 @@ impl ContactShadowUniform {
         self.thickness = settings.thickness;
         self.steps = settings.steps;
         self.intensity = settings.intensity;
-        self.enabled = u32::from(settings.enabled);
+        self.enabled = 1;
     }
 
     /// Sets the enabled state.
@@ -265,7 +245,6 @@ mod tests {
     #[test]
     fn test_contact_shadow_settings_default() {
         let settings = ContactShadowSettings::default();
-        assert!(settings.enabled);
         assert!((settings.max_distance - 0.5).abs() < f32::EPSILON);
         assert!((settings.thickness - 0.1).abs() < f32::EPSILON);
         assert_eq!(settings.steps, 8);
@@ -288,15 +267,8 @@ mod tests {
     }
 
     #[test]
-    fn test_contact_shadow_settings_disabled() {
-        let settings = ContactShadowSettings::disabled();
-        assert!(!settings.enabled);
-    }
-
-    #[test]
     fn test_contact_shadow_uniform_from_settings() {
         let settings = ContactShadowSettings {
-            enabled: true,
             max_distance: 0.7,
             thickness: 0.15,
             steps: 12,
@@ -313,8 +285,8 @@ mod tests {
 
     #[test]
     fn test_contact_shadow_uniform_disabled() {
-        let settings = ContactShadowSettings::disabled();
-        let uniform = ContactShadowUniform::from(&settings);
+        let mut uniform = ContactShadowUniform::from(&ContactShadowSettings::default());
+        uniform.set_enabled(false);
         assert_eq!(uniform.enabled, 0);
     }
 
@@ -334,9 +306,6 @@ mod tests {
     #[test]
     fn test_contact_shadow_settings_setters() {
         let mut settings = ContactShadowSettings::default();
-
-        settings.set_enabled(false);
-        assert!(!settings.enabled);
 
         settings.set_max_distance(1.5);
         assert!((settings.max_distance - 1.5).abs() < f32::EPSILON);
@@ -366,8 +335,8 @@ mod tests {
     #[test]
     fn test_contact_shadow_uniform_update() {
         let mut uniform = ContactShadowUniform::new();
+        uniform.set_enabled(false);
         let settings = ContactShadowSettings {
-            enabled: false,
             max_distance: 0.9,
             thickness: 0.2,
             steps: 10,
@@ -375,7 +344,7 @@ mod tests {
         };
 
         uniform.update(&settings);
-        assert_eq!(uniform.enabled, 0);
+        assert_eq!(uniform.enabled, 1);
         assert!((uniform.max_distance - 0.9).abs() < f32::EPSILON);
         assert!((uniform.thickness - 0.2).abs() < f32::EPSILON);
         assert_eq!(uniform.steps, 10);

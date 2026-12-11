@@ -10,9 +10,6 @@ use super::{
 /// Configuration settings for Screen-Space Reflections.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SsrSettings {
-    /// Enable SSR rendering.
-    pub enabled: bool,
-
     /// Maximum ray distance in world units.
     /// Rays beyond this distance will fall back to IBL.
     pub max_distance: f32,
@@ -56,7 +53,6 @@ pub struct SsrSettings {
 impl Default for SsrSettings {
     fn default() -> Self {
         Self {
-            enabled: true,
             max_distance: DEFAULT_SSR_MAX_DISTANCE,
             thickness: DEFAULT_SSR_THICKNESS,
             max_steps: DEFAULT_SSR_MAX_STEPS,
@@ -72,14 +68,6 @@ impl Default for SsrSettings {
 }
 
 impl SsrSettings {
-    /// Creates disabled SSR settings.
-    pub fn disabled() -> Self {
-        Self {
-            enabled: false,
-            ..Default::default()
-        }
-    }
-
     /// Creates low-quality SSR settings for better performance.
     pub fn low() -> Self {
         Self {
@@ -126,16 +114,9 @@ mod tests {
     #[test]
     fn test_ssr_settings_default() {
         let settings = SsrSettings::default();
-        assert!(settings.enabled);
         assert_eq!(settings.max_steps, DEFAULT_SSR_MAX_STEPS);
         assert!(settings.half_resolution);
         assert!(settings.jitter_enabled);
-    }
-
-    #[test]
-    fn test_ssr_settings_disabled() {
-        let settings = SsrSettings::disabled();
-        assert!(!settings.enabled);
     }
 
     #[test]

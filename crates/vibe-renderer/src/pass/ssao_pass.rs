@@ -30,7 +30,6 @@ use std::sync::Arc;
 
 use wgpu::{Device, Queue, TextureView};
 
-use super::frame_settings::FrameSettings;
 use crate::ssao::{SsaoCameraUniform, SsaoPipeline, SsaoSettings};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -50,8 +49,6 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 ///
 /// - `ao_texture`: Single-channel ambient occlusion texture
 pub struct SsaoPass {
-    /// Whether SSAO is enabled.
-    enabled: bool,
     /// The underlying SSAO pipeline.
     pipeline: Option<SsaoPipeline>,
     /// Current SSAO settings.
@@ -77,7 +74,6 @@ impl SsaoPass {
         let pipeline = SsaoPipeline::new(device, width, height, settings);
 
         Self {
-            enabled: settings.enabled,
             pipeline: Some(pipeline),
             settings: settings.clone(),
             width,
@@ -98,17 +94,6 @@ impl SsaoPass {
         Self::new(device, width, height, &SsaoSettings::default())
     }
 
-    /// Sets whether SSAO is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    /// Returns whether SSAO is enabled.
-    #[must_use]
-    pub fn is_ssao_enabled(&self) -> bool {
-        self.enabled
-    }
-
     /// Returns the current settings.
     #[must_use]
     pub fn settings(&self) -> &SsaoSettings {
@@ -122,7 +107,6 @@ impl SsaoPass {
     /// * `queue` - The wgpu queue
     /// * `settings` - New settings to apply
     pub fn update_settings(&mut self, queue: &Queue, settings: &SsaoSettings) {
-        self.enabled = settings.enabled;
         self.settings = settings.clone();
 
         if let Some(pipeline) = &mut self.pipeline {
@@ -163,10 +147,6 @@ impl Node for SsaoPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         let pipeline = self
             .pipeline
             .as_ref()
@@ -208,21 +188,11 @@ impl Node for SsaoPass {
 
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = matches!(settings.config.occlusion, crate::Occlusion::ScreenSpace(_));
-        self.settings.enabled = self.enabled;
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for SsaoPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SsaoPass")
-            .field("enabled", &self.enabled)
             .field("has_pipeline", &self.pipeline.is_some())
             .field("settings", &self.settings)
             .field("width", &self.width)
@@ -245,11 +215,6 @@ mod tests {
         // Sample count should increase with quality
         assert!(low.steps < medium.steps);
         assert!(medium.slices < high.slices);
-
-        // All presets should be enabled by default
-        assert!(low.enabled);
-        assert!(medium.enabled);
-        assert!(high.enabled);
     }
 
     #[test]
@@ -257,7 +222,6 @@ mod tests {
         let settings = SsaoSettings::default();
 
         // Verify default values are reasonable
-        assert!(settings.enabled);
         assert!(settings.radius > 0.0);
         assert!(settings.intensity > 0.0);
     }

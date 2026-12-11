@@ -85,8 +85,6 @@ const TRANSPARENT_SHADER: &str = crate::pbr::PBR_FORWARD_SHADER;
 ///
 /// - The light of the frame, with the transparent geometry blended in
 pub struct TransparentPass {
-    /// Whether the transparent pass is enabled.
-    enabled: bool,
     /// The render pipeline configured for alpha blending.
     pipeline: RenderPipeline,
     /// Pipeline layout (kept for potential recreation).
@@ -318,7 +316,6 @@ impl TransparentPass {
             create_default_ibl_bind_group(device, queue, &skybox_bind_group_layout);
 
         Self {
-            enabled: true,
             pipeline,
             _pipeline_layout: pipeline_layout,
             surface_format,
@@ -337,17 +334,6 @@ impl TransparentPass {
             no_probes: ProbeResources::none(device),
             default_ibl_bind_group,
         }
-    }
-
-    /// Returns whether the transparent pass is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    /// Sets whether the transparent pass is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Returns the render pipeline.
@@ -441,10 +427,6 @@ impl Node for TransparentPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Get required resources
         let hdr_view = resources
             .targets
@@ -561,16 +543,11 @@ impl Node for TransparentPass {
 
         Ok(())
     }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for TransparentPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TransparentPass")
-            .field("enabled", &self.enabled)
             .field("surface_format", &self.surface_format)
             .finish()
     }

@@ -48,9 +48,6 @@ pub struct SsaoSettings {
 
     /// Computes one result for four pixels.
     pub half_resolution: bool,
-
-    /// Whether the effect is on.
-    pub enabled: bool,
 }
 
 impl Default for SsaoSettings {
@@ -63,7 +60,6 @@ impl Default for SsaoSettings {
             steps: 6,
             blur_passes: 1,
             half_resolution: true,
-            enabled: true,
         }
     }
 }

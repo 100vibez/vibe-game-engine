@@ -89,8 +89,6 @@ impl Default for MotionVectorsUniform {
 ///
 /// - The motion vectors of the frame (`TargetViews::motion_vectors`, Rg16Float)
 pub struct MotionVectorsPass {
-    /// Whether the pass is enabled.
-    enabled: bool,
     /// The compute pipeline.
     pipeline: Option<ComputePipeline>,
     /// Bind group layout.
@@ -120,7 +118,6 @@ impl MotionVectorsPass {
     #[must_use]
     pub fn new(device: &Device, queue: &Queue, width: u32, height: u32) -> Self {
         let mut pass = Self {
-            enabled: true,
             pipeline: None,
             bind_group_layout: None,
             uniform_buffer: None,
@@ -296,17 +293,6 @@ impl MotionVectorsPass {
         );
 
         queue.upload_buffer(uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
-    }
-
-    /// Returns whether the pass is enabled.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-
-    /// Sets whether the pass is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     /// Returns the motion vectors texture view.
@@ -489,10 +475,6 @@ impl Node for MotionVectorsPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Get depth texture from resources
         let depth_view = resources
             .targets
@@ -539,16 +521,11 @@ impl Node for MotionVectorsPass {
 
         Ok(())
     }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for MotionVectorsPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MotionVectorsPass")
-            .field("enabled", &self.enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .field("has_pipeline", &self.pipeline.is_some())

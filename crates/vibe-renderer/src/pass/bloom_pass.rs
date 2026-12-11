@@ -30,7 +30,6 @@ use std::sync::RwLock;
 
 use wgpu::{Buffer, Device};
 
-use super::frame_settings::FrameSettings;
 use crate::bloom::{BloomPipeline, BloomSettings};
 
 use super::exposure_pass::create_exposure_buffer;
@@ -52,8 +51,6 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 ///
 /// - `bloom_texture`: The bloom result texture at half source resolution
 pub struct BloomPass {
-    /// Whether bloom is enabled.
-    enabled: bool,
     /// The underlying bloom pipeline (wrapped in RwLock for thread-safe interior mutability).
     /// This is needed because Node::run takes &self but BloomPipeline::render needs &mut self.
     pipeline: RwLock<BloomPipeline>,
@@ -72,23 +69,11 @@ impl BloomPass {
         let pipeline = BloomPipeline::new(device, width, height, settings);
 
         Self {
-            enabled: true,
             pipeline: RwLock::new(pipeline),
             no_exposure: create_exposure_buffer(device),
             width,
             height,
         }
-    }
-
-    /// Sets whether bloom is enabled.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    /// Returns whether bloom is enabled.
-    #[must_use]
-    pub fn is_bloom_enabled(&self) -> bool {
-        self.enabled
     }
 }
 
@@ -98,10 +83,6 @@ impl Node for BloomPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
-
         // Get the HDR color view
         let hdr_view = resources
             .targets
@@ -124,20 +105,11 @@ impl Node for BloomPass {
 
         Ok(())
     }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = matches!(settings.config.bloom, crate::Bloom::Glow(_));
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
-    }
 }
 
 impl std::fmt::Debug for BloomPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("BloomPass")
-            .field("enabled", &self.enabled)
             .field("width", &self.width)
             .field("height", &self.height)
             .finish_non_exhaustive()

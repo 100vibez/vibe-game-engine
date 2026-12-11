@@ -39,8 +39,6 @@ where
             surface_format: resources.surface_format,
         };
 
-        node_ref.on_settings_changed(&resources.settings);
-
         if let Err(err) = node_ref.run(&mut node_ctx, &resources) {
             log::warn!("Render graph pass '{}' failed: {}", pass_name, err);
         }

@@ -11,7 +11,7 @@ use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
     AutoExposure, Bloom, BloomSettings, DirectionalLight, Exposure, LampShadows, Material,
     MeshData, Occlusion, PointLight, QualityTier, Reflections, RenderConfig, Smoothing, SpotLight,
-    SunShadows,
+    SunShadows, Tonemapping,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -296,4 +296,43 @@ fn buffers_are_made_again_only_in_the_frame_after_a_change() {
     }
     assert!(buffers_of_a_frame(&mut renderer) > 0, "more lamps");
     assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after more lamps");
+}
+
+// Features keep their passes while their settings stay (#384). A setting that a kept pass takes
+// as it is, such as the curve of tone mapping, makes no new pipeline; a setting of another
+// version, such as bloom, makes the pipelines of that pass only.
+#[test]
+fn a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to() {
+    let config = many_features();
+    let Some(mut renderer) = renderer(cubes(3, true), &config) else {
+        return;
+    };
+    renderer.run(2).expect("frame should render");
+    let pipelines_after = |renderer: &mut HeadlessRenderer, config: &RenderConfig| {
+        renderer.set_config(config.clone());
+        renderer.run(1).expect("frame should render");
+        renderer.frame_counts().pipelines
+    };
+
+    let mut curve = config.clone();
+    curve.tonemapping = Tonemapping::AgX;
+    assert_eq!(pipelines_after(&mut renderer, &curve), 0, "a new curve");
+
+    let mut bloom = curve;
+    if let Bloom::Glow(settings) = &mut bloom.bloom {
+        settings.intensity *= 2.0;
+    }
+    let made = pipelines_after(&mut renderer, &bloom);
+    assert!(made > 0, "a new bloom pass");
+    let fresh = renderer_counts_of_a_new_frame(&bloom).expect("GPU");
+    assert!(
+        made < fresh.pipelines,
+        "{made} of {} pipelines",
+        fresh.pipelines
+    );
+}
+
+/// The counts of the first frame of a new renderer.
+fn renderer_counts_of_a_new_frame(config: &RenderConfig) -> Option<FrameCounts> {
+    frames(cubes(3, true), config, 1)?.pop()
 }

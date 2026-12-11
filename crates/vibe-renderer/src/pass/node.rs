@@ -408,27 +408,6 @@ pub trait Node: Send + Sync + Any {
     ///
     /// `Ok(())` on success, or a `NodeError` if execution fails.
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError>;
-
-    /// Called when render settings change.
-    ///
-    /// Nodes should update their internal state (e.g., quality settings,
-    /// enabled features) in response to settings changes.
-    ///
-    /// # Arguments
-    ///
-    /// * `settings` - The new render settings
-    #[allow(unused_variables)]
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        // Default: no-op
-    }
-
-    /// Returns whether this node is currently enabled.
-    ///
-    /// Disabled nodes are skipped during execution. This allows
-    /// passes to be conditionally enabled based on settings.
-    fn is_enabled(&self) -> bool {
-        true
-    }
 }
 
 #[cfg(test)]
@@ -437,7 +416,6 @@ mod tests {
 
     struct TestNode {
         name: &'static str,
-        enabled: bool,
     }
 
     impl Node for TestNode {
@@ -451,10 +429,6 @@ mod tests {
             _resources: &PassResources,
         ) -> Result<(), NodeError> {
             Ok(())
-        }
-
-        fn is_enabled(&self) -> bool {
-            self.enabled
         }
     }
 
@@ -489,22 +463,8 @@ mod tests {
 
     #[test]
     fn test_node_trait() {
-        let node = TestNode {
-            name: "test",
-            enabled: true,
-        };
+        let node = TestNode { name: "test" };
 
         assert_eq!(node.name(), "test");
-        assert!(node.is_enabled());
-    }
-
-    #[test]
-    fn test_node_disabled() {
-        let node = TestNode {
-            name: "disabled",
-            enabled: false,
-        };
-
-        assert!(!node.is_enabled());
     }
 }

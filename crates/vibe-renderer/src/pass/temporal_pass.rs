@@ -5,8 +5,6 @@ use std::sync::Mutex;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, ComputePipeline, Device, Texture, TextureView};
 
-use super::frame_settings::FrameSettings;
-use crate::pipeline_config::AntiAliasingMode;
 use crate::shader;
 
 use super::kept_uniform::KeptUniform;
@@ -48,7 +46,6 @@ struct State {
 
 /// Replaces the light of the picture by its mixture with former frames.
 pub struct TemporalPass {
-    enabled: bool,
     pipeline: ComputePipeline,
     layout: BindGroupLayout,
     state: Mutex<State>,
@@ -78,7 +75,6 @@ impl TemporalPass {
             cache: None,
         });
         Self {
-            enabled: true,
             pipeline,
             layout,
             state: Mutex::new(State {
@@ -180,10 +176,6 @@ impl Node for TemporalPass {
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         let mut state = self.state.lock().expect("history lock poisoned");
         let State { history, params } = &mut *state;
-        if !self.enabled {
-            history.frames = 0;
-            return Ok(());
-        }
         let missing = |name: &str| NodeError::MissingResource(name.into());
         let hdr = resources
             .targets
@@ -259,9 +251,5 @@ impl Node for TemporalPass {
         history.frames = history.frames.wrapping_add(1).max(1);
         history.last_frame = resources.frame_index;
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = settings.anti_aliasing == AntiAliasingMode::TAA;
     }
 }

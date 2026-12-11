@@ -6,26 +6,16 @@
 
 use wgpu::{BindGroupLayout, Device, RenderPipeline, Sampler};
 
-use super::frame_settings::FrameSettings;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
 
-/// Which picture the pass brings to the size of the display.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScaleSource {
-    /// The picture after temporal anti-aliasing. Always runs.
-    Frame,
-    /// A debug view, which is drawn at the render size after the picture. Runs only while
-    /// a debug view is shown.
-    DebugView,
-}
-
 /// Copies the light at the render size into the light at the size of the display.
+///
+/// It brings the picture after temporal anti-aliasing to the size of the display, or a debug
+/// view, which is drawn at the render size after the picture.
 pub struct ScalePass {
-    source: ScaleSource,
-    enabled: bool,
     pipeline: RenderPipeline,
     layout: BindGroupLayout,
     sampler: Sampler,
@@ -34,7 +24,7 @@ pub struct ScalePass {
 impl ScalePass {
     /// Creates the pass.
     #[must_use]
-    pub fn new(device: &Device, source: ScaleSource) -> Self {
+    pub fn new(device: &Device) -> Self {
         let module = shader::create_shader_module(
             device,
             include_str!("../shaders/scale.wgsl"),
@@ -79,8 +69,6 @@ impl ScalePass {
             ..Default::default()
         });
         Self {
-            source,
-            enabled: source == ScaleSource::Frame,
             pipeline,
             layout,
             sampler,
@@ -116,9 +104,6 @@ impl Node for ScalePass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        if !self.enabled {
-            return Ok(());
-        }
         let missing = |name: &str| NodeError::MissingResource(name.into());
         let source = resources
             .targets
@@ -162,12 +147,5 @@ impl Node for ScalePass {
         pass.set_bind_group(0, &group, &[]);
         pass.draw_counted(0..3, 0..1);
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.enabled = match self.source {
-            ScaleSource::Frame => true,
-            ScaleSource::DebugView => settings.config.debug.mode.is_some(),
-        };
     }
 }

@@ -172,7 +172,6 @@ The crate began with `#![allow(dead_code)]`, which is why the compiler never rep
 
 - Two `unwrap()` while the BRDF table is read back from the GPU (`brdf_lut.rs`).
 - `VIBE_DEBUG_MODE` is read in two places.
-- `on_settings_changed` is called for every pass in every frame, not when a setting changes.
 - A pass that fails writes a warning in every frame.
 - Anti-aliasing with FXAA cannot be configured, and `SMAA` silently means FXAA.
 

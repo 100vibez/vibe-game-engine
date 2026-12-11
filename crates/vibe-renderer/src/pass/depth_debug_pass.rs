@@ -5,7 +5,6 @@ use wgpu::{
     RenderPassDescriptor, RenderPipeline, StoreOp, TextureFormat, TextureView,
 };
 
-use super::frame_settings::FrameSettings;
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
@@ -98,7 +97,6 @@ impl DepthDebugPipeline {
 
 /// Pass that visualizes the depth buffer.
 pub struct DepthDebugPass {
-    enabled: bool,
     pipeline: DepthDebugPipeline,
 }
 
@@ -107,13 +105,8 @@ impl DepthDebugPass {
     #[must_use]
     pub fn new(device: &Device, output_format: TextureFormat) -> Self {
         Self {
-            enabled: false,
             pipeline: DepthDebugPipeline::new(device, output_format),
         }
-    }
-
-    fn refresh_from_settings(&mut self, settings: &FrameSettings) {
-        self.enabled = matches!(settings.config.debug.mode, Some(DebugVisualization::Depth));
     }
 }
 
@@ -166,13 +159,5 @@ impl Node for DepthDebugPass {
         pass.draw_counted(0..3, 0..1);
 
         Ok(())
-    }
-
-    fn on_settings_changed(&mut self, settings: &FrameSettings) {
-        self.refresh_from_settings(settings);
-    }
-
-    fn is_enabled(&self) -> bool {
-        self.enabled
     }
 }
