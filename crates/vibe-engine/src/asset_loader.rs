@@ -81,6 +81,20 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     world.insert_resource(model_images);
 }
 
+/// Sets pictures that the renderer could not decode to failed, in a world that has no
+/// systems, and writes the line to the log for each.
+pub(crate) fn fail_pictures(world: &mut World, pictures: Vec<(AssetId, String, String)>) {
+    let Some(mut images) = world.get_resource_mut::<Assets<EncodedImage>>() else {
+        return;
+    };
+    for (id, file, reason) in pictures {
+        log::error!("Failed to load the texture '{file}': {reason}");
+        images.set_load_state(&Handle::new(id), LoadState::Failed(reason));
+    }
+    // Nothing reads the changes of a world without systems.
+    images.take_changes();
+}
+
 fn take<R: Resource + Default>(world: &mut World) -> R {
     world.remove_resource::<R>().unwrap_or_default()
 }

@@ -9,6 +9,7 @@ use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::Model;
 use crate::render::textures::TextureId;
+use vibe_assets::AssetId;
 use vibe_renderer::MeshSource;
 
 impl RenderState {
@@ -87,6 +88,26 @@ impl RenderState {
         }
     }
 
+    /// Notes a picture that could not be made into textures. For a picture in a file of its
+    /// own the loading code sets the asset to failed and writes the line to the log. A
+    /// picture inside the file of a model is reported here: its asset is the model, which
+    /// is loaded.
+    fn note_undecoded(&mut self, id: TextureId, name: String, taken: Result<(), String>) {
+        let Err(reason) = taken else {
+            return;
+        };
+        match id {
+            TextureId::File(asset) => self.copies.undecoded.push((asset, name, reason)),
+            TextureId::InModel(..) => log::warn!("Failed to load texture '{name}': {reason}"),
+        }
+    }
+
+    /// The picture files that could not be decoded since the last call: the handle, the
+    /// name and the reason of each.
+    pub(crate) fn take_undecoded(&mut self) -> Vec<(AssetId, String, String)> {
+        std::mem::take(&mut self.copies.undecoded)
+    }
+
     /// Takes finished copies until `budget` is used, and at least one. Without a budget it
     /// waits for all that were asked for.
     fn take_copies(&mut self, budget: Option<Duration>, stores: Stores<'_>) {
@@ -116,7 +137,8 @@ impl RenderState {
                 textures,
             } => {
                 if is_kept(stores, id) {
-                    self.textures.take((id, &name), &contents, textures);
+                    let taken = self.textures.take((id, &name), &contents, textures);
+                    self.note_undecoded(id, name, taken);
                 } else {
                     self.textures.leave(id, &contents);
                 }

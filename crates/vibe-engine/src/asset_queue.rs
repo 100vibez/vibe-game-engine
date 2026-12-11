@@ -144,6 +144,16 @@ impl AssetQueue {
         }
     }
 
+    /// Takes a picture that was loaded and that the renderer could not decode. The loading
+    /// system sets it to failed at its point of the next frame (REQ-ASSET-008).
+    pub(crate) fn fail_picture(&mut self, id: AssetId, file: String, reason: String) {
+        self.finished.push_back(Done {
+            named: Named::Image(id),
+            file,
+            content: Err(reason),
+        });
+    }
+
     /// The next finished asset, in the order in which the threads finished.
     pub(crate) fn next(&mut self) -> Option<Done> {
         self.collect();

@@ -105,6 +105,9 @@ pub(super) struct Copies {
     pub bind_groups: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
     /// The removals of assets that the renderer has seen (`Stores::removals`).
     pub removals: u64,
+    /// Picture files that could not be decoded, each with its name and the reason, until
+    /// the loading code takes them (REQ-ASSET-008).
+    pub undecoded: Vec<(AssetId, String, String)>,
 }
 
 impl Copies {
@@ -125,6 +128,7 @@ impl Default for Copies {
             models: HashSet::new(),
             bind_groups: HashMap::new(),
             removals: 0,
+            undecoded: Vec::new(),
         }
     }
 }

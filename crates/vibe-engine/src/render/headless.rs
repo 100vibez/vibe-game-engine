@@ -188,6 +188,7 @@ impl HeadlessRenderer {
             .state
             .run_graph(&view, (&scene_data, stores), FRAME_SECONDS, true)
             .map_err(|err| err.to_string())?;
+        asset_loading::fail_pictures(&mut self.world, self.state.take_undecoded());
         self.state.next_frame();
         Ok(times)
     }
@@ -213,6 +214,7 @@ impl HeadlessRenderer {
             self.state
                 .render_graph_frame(&view, &scene_data, stores, FRAME_SECONDS)
                 .map_err(|err| err.to_string())?;
+            asset_loading::fail_pictures(&mut self.world, self.state.take_undecoded());
             self.state.next_frame();
         }
         Ok(())

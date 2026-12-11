@@ -137,6 +137,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
             log::warn!("Render graph execution error: {}", err);
         }
         note_copies(world, render_state.pending_copies());
+        note_undecoded(world, render_state.take_undecoded());
 
         // Render debug overlay
         if let Some(overlay) = overlay {
@@ -176,6 +177,20 @@ fn note_copies(world: &mut World, copying: usize) {
     };
     if queue.copying() != copying {
         queue.set_copying(copying);
+    }
+}
+
+/// Gives the picture files that the renderer could not decode to the loading code, which
+/// sets them to failed in the next frame (REQ-ASSET-008).
+fn note_undecoded(world: &mut World, pictures: Vec<(vibe_assets::AssetId, String, String)>) {
+    if pictures.is_empty() {
+        return;
+    }
+    let Some(mut queue) = world.get_resource_mut::<AssetQueue>() else {
+        return;
+    };
+    for (id, file, reason) in pictures {
+        queue.fail_picture(id, file, reason);
     }
 }
 
