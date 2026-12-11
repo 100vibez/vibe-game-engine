@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-021 |
 | Area | Scene |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -32,3 +32,13 @@ Tests named `req_scene_021_*` in `vibe-scene`, with sources given from memory: a
 ## Notes
 
 Two paths that name the same file in different ways (`a/../b.scene.json`) are the same scene for this check.
+
+### As built (issue #424)
+
+The error is `SceneError::SceneInItself { chain }`: the paths from the outside in, where the last one is the same as an earlier one. It is not wrapped in the errors of the instances on the way.
+
+A scene is known by its path, after `.` and `..` are taken out and `\` is written as `/`. The scene that is given to the spawner as a document has no path, so its own path is found when it is read as a source for the first time: a scene A with an instance of A gives the chain A, A.
+
+The check keeps the list of the scenes that the entity at hand is inside. Its length is the depth of the scenes, and each step into a source that is not in the list needs a scene that is not in it, so it ends. No limit of depth is used; the test goes 200 scenes deep.
+
+Tests: `crates/vibe-scene/tests/instances/in_itself.rs`, and one test of the paths in `crates/vibe-scene/src/instances.rs`.

@@ -24,6 +24,11 @@ pub struct EntityData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Uuid>,
 
+    /// The scene that is put under this entity when it is spawned. An entity with this
+    /// field is an instance, and the scene that it names is its source (REQ-SCENE-018).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<InstanceData>,
+
     /// Local transform relative to parent.
     #[serde(default)]
     pub transform: Transform,
@@ -41,6 +46,13 @@ pub struct EntityData {
     pub tags: Vec<String>,
 }
 
+/// The scene that an instance names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstanceData {
+    /// The path of the scene file, relative to the working directory.
+    pub scene: String,
+}
+
 fn default_enabled() -> bool {
     true
 }
@@ -52,6 +64,7 @@ impl EntityData {
             id: Uuid::new_v4(),
             name: name.into(),
             parent: None,
+            instance: None,
             transform: Transform::default(),
             components: Components::new(),
             enabled: true,
@@ -65,6 +78,7 @@ impl EntityData {
             id,
             name: name.into(),
             parent: None,
+            instance: None,
             transform: Transform::default(),
             components: Components::new(),
             enabled: true,
@@ -76,6 +90,15 @@ impl EntityData {
     #[must_use]
     pub fn with_parent(mut self, parent: Uuid) -> Self {
         self.parent = Some(parent);
+        self
+    }
+
+    /// Makes the entity an instance of the scene at a path.
+    #[must_use]
+    pub fn with_instance(mut self, scene: impl Into<String>) -> Self {
+        self.instance = Some(InstanceData {
+            scene: scene.into(),
+        });
         self
     }
 

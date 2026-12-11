@@ -22,7 +22,7 @@ Last compared with the code: 2026-12-06.
 |---|---|---|---|
 | A text form that people can read and review | ✅&nbsp;Yes | JSON, indented | |
 | The same file for the editor, for code and for a game | ✅&nbsp;Yes | One data model, `SceneDocument` | |
-| A version of the format in the file | ✅&nbsp;Yes | The field `format_version`; a newer file is refused ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)) | |
+| A version of the format in the file | ✅&nbsp;Yes | The field `format_version`, now 2; a newer file is refused, an older one is read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)) | |
 | A file of an older version is brought up to date when read | ❌&nbsp;No | There is one version | With the first change of the format |
 | Saving without a change writes the same bytes | ✅&nbsp;Yes | Components and metadata are sorted by name ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
 | A field that a type does not have is reported | ✅&nbsp;Yes | A warning that names entity, component and field ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)) | |
@@ -49,12 +49,12 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A scene placed inside a scene, as an instance | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| A scene placed inside a scene, as an instance | ✅&nbsp;Yes | The field `instance` of an entity ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)). The editor keeps it and does not show the source | |
 | Changes of one instance, stored as differences | ❌&nbsp;No | | 1 ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
-| Instances inside instances | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| Instances inside instances | ✅&nbsp;Yes | To any depth ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) | |
 | Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md), [REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
-| Stable ids for the entities of an instance | ❌&nbsp;No | | 1 ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)) |
-| A scene that contains itself is refused | ❌&nbsp;No | | 1 ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) |
+| Stable ids for the entities of an instance | ✅&nbsp;Yes | UUID of version 5 of the instance id and the source id; `derived_id` ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)) | |
+| A scene that contains itself is refused | ✅&nbsp;Yes | `SceneError::SceneInItself` names the chain ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) | |
 
 ## Scenes in a running game
 
@@ -107,7 +107,7 @@ Last compared with the code: 2026-12-06.
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
 | A change shows in a diff as what changed, and nothing else | ✅&nbsp;Yes | The file has a fixed order ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
-| A world split into files that different people edit | ❌&nbsp;No | One file for a scene, and no scene in a scene | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) |
+| A world split into files that different people edit | ⚠️&nbsp;Partly | A scene whose entities are instances of other files ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)). The editor does not show or edit the sources | |
 | One file for each entity | ❌&nbsp;No | | Later, if a team needs it |
 | A tool that merges two versions of a scene by its meaning | ❌&nbsp;No | | Later |
 

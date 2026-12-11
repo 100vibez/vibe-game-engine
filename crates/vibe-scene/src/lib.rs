@@ -13,7 +13,10 @@ mod document;
 mod entity;
 mod error;
 mod fields;
+mod id_map;
+mod instances;
 mod registry;
+mod sources;
 mod spawned;
 mod spawner;
 mod tags;
@@ -21,12 +24,15 @@ mod validate;
 
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
-pub use entity::{ComponentData, Components, EntityData};
+pub use entity::{ComponentData, Components, EntityData, InstanceData};
 pub use error::SceneError;
 pub use fields::{read_setting, SpawnProblem, SpawnWarning};
+pub use id_map::EntityIdMap;
+pub use instances::derived_id;
 pub use registry::ComponentRegistry;
+pub use sources::SceneSources;
 pub use spawned::{InScene, SceneHandle};
-pub use spawner::{EntityIdMap, SceneSpawner};
+pub use spawner::SceneSpawner;
 pub use tags::Tags;
 
 /// Version information for the scene crate.
