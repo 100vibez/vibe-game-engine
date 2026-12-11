@@ -24,6 +24,12 @@
 #[cfg(not(any(feature = "2d", feature = "3d")))]
 compile_error!("Either feature \"2d\" or \"3d\" must be enabled for vibe-physics");
 
+// With both features on (as in `--all-features`) the crate is built for 3D and never names
+// `rapier2d`. A manifest cannot make two features exclusive, so the dependency is named here
+// to keep the build free of the warning "unused dependency `rapier2d`".
+#[cfg(all(feature = "2d", feature = "3d"))]
+use rapier2d as _;
+
 /// Advanced module for direct Rapier access.
 ///
 /// **Warning**: These types are from the underlying physics engine and may
