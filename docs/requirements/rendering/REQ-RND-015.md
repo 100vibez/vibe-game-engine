@@ -38,7 +38,7 @@ State on 2026-12-10:
 |---|---|
 | 1 | `cargo run --release -p vibe-benchmark [-- <scene>...]`, see the README of `tools/benchmark` |
 | 2 | `objects-2500`, `objects-10000`, `lights-64`, `lights-1024`, `materials-64`, `materials-1024` and `sponza` |
-| 3 | `scripts/same_pictures.sh` draws the scenes on a path that depends only on the frame number. The test of two runs is still to be written |
+| 3 | The test `req_rnd_015_two_runs_draw_the_same_picture` in `tools/benchmark/src/pictures.rs`. `scripts/same_pictures.sh` also draws the scenes on such a path |
 | 4 | 450 frames, `WARM_UP` in `tools/benchmark/src/main.rs` |
 | 5 | Times, times per pass, loading time, and the counts of the first frame and of all measured frames |
 | 6 | Commit, machine, GPU, driver, API, size, lighting and texture encoder, as JSON |
