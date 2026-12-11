@@ -35,7 +35,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 
-See [Input](../systems/input.md). Known input defects and missing parts are recorded as requirements REQ-INPUT-001 to 007 in the [requirements index](../requirements/catalog.md).
+See [Input](../systems/input.md). Missing parts are listed there, and recorded as requirements of the area `INPUT` in the [requirements index](../requirements/catalog.md).
 
 ## Physics
 

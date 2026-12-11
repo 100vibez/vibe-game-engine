@@ -35,7 +35,7 @@ fn shoot(keyboard: Res<Keyboard>, mouse: Res<Mouse>) {
 }
 ```
 
-"Just pressed" and "just released" hold for one frame. A system of the phase `FixedStep` runs zero or more times in a frame, so it can miss them or see them twice. Read them in the phase `Update`.
+"Just pressed" and "just released" hold for one frame. A key or button that went down and up again between two frames is both just pressed and just released, and not pressed ([REQ-INPUT-005](../requirements/input/REQ-INPUT-005.md)). A system of the phase `FixedStep` runs zero or more times in a frame, so it can miss them or see them twice. Read them in the phase `Update`.
 
 When the window loses the focus, every key, mouse button and touch that is down is released, and shows as just released in that frame ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)). A key that is still held when the window gets the focus back is not down for the game until it is pressed again.
 
@@ -129,9 +129,6 @@ app.update();
 
 ## Known limitations
 
-Each of these is a requirement that is not met yet:
-
-- A key or button pressed and released between two frames shows only as just released, never as just pressed ([REQ-INPUT-005](../requirements/input/REQ-INPUT-005.md)).
-- The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)).
+The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)), a requirement that is not met yet.
 
 Other gaps: the engine has no function that grabs or hides the pointer, there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.

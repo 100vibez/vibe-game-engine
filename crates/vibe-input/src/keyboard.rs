@@ -10,9 +10,9 @@ use vibe_core::KeyCode;
 pub struct KeyState {
     /// Whether the key is currently pressed.
     pub pressed: bool,
-    /// Whether the key was just pressed this frame.
+    /// Whether the key went down in this frame. It may be up again already.
     pub just_pressed: bool,
-    /// Whether the key was just released this frame.
+    /// Whether the key went up in this frame. It may be down again already.
     pub just_released: bool,
 }
 
@@ -71,11 +71,9 @@ impl Keyboard {
             // Key was just pressed
             state.pressed = true;
             state.just_pressed = true;
-            state.just_released = false;
         } else if !pressed && state.pressed {
             // Key was just released
             state.pressed = false;
-            state.just_pressed = false;
             state.just_released = true;
         }
     }
@@ -188,6 +186,35 @@ mod tests {
         }
         // It was up already.
         assert!(!keyboard.just_released(KeyCode::A));
+    }
+
+    #[test]
+    fn req_input_005_a_tap_within_a_frame_shows_as_pressed_and_released() {
+        let mut keyboard = Keyboard::new();
+        keyboard.process_key_event(KeyCode::Space, true);
+        keyboard.process_key_event(KeyCode::Space, false);
+
+        assert!(keyboard.just_pressed(KeyCode::Space));
+        assert!(keyboard.just_released(KeyCode::Space));
+        assert!(!keyboard.pressed(KeyCode::Space));
+
+        keyboard.clear_just_states();
+        assert!(!keyboard.just_pressed(KeyCode::Space));
+        assert!(!keyboard.just_released(KeyCode::Space));
+    }
+
+    #[test]
+    fn req_input_005_a_release_and_a_new_press_within_a_frame_show_as_both() {
+        let mut keyboard = Keyboard::new();
+        keyboard.process_key_event(KeyCode::Space, true);
+        keyboard.clear_just_states();
+
+        keyboard.process_key_event(KeyCode::Space, false);
+        keyboard.process_key_event(KeyCode::Space, true);
+
+        assert!(keyboard.just_released(KeyCode::Space));
+        assert!(keyboard.just_pressed(KeyCode::Space));
+        assert!(keyboard.pressed(KeyCode::Space));
     }
 
     #[test]

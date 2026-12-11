@@ -223,7 +223,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 
 The frame time is the measured time, up to `Clock::max_frame` (250 ms by default), as [The clock and the window](#the-clock-and-the-window) says ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
 
-Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. The input resources and their known defects are described in [Input](../systems/input.md).
+Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. The input resources and their limits are described in [Input](../systems/input.md).
 
 ## Hierarchy
 

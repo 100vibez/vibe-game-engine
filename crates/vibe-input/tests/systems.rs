@@ -298,3 +298,17 @@ fn req_input_004_a_key_is_down_again_only_after_a_new_press() {
         (true, true, false)
     );
 }
+
+#[test]
+fn req_input_005_a_tap_between_two_frames_is_seen_in_one_frame() {
+    let mut app = app();
+    report(&mut app, key(true));
+    report(&mut app, key(false));
+    app.update();
+    app.update();
+
+    assert_eq!(
+        app.world().resource::<Seen>().update,
+        [(false, true, true), (false, false, false)]
+    );
+}

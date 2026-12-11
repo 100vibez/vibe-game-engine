@@ -8,9 +8,9 @@ use vibe_core::MouseButton;
 pub struct ButtonState {
     /// Whether the button is currently pressed.
     pub pressed: bool,
-    /// Whether the button was just pressed this frame.
+    /// Whether the button went down in this frame. It may be up again already.
     pub just_pressed: bool,
-    /// Whether the button was just released this frame.
+    /// Whether the button went up in this frame. It may be down again already.
     pub just_released: bool,
 }
 
@@ -143,11 +143,9 @@ impl Mouse {
             // Button was just pressed
             state.pressed = true;
             state.just_pressed = true;
-            state.just_released = false;
         } else if !pressed && state.pressed {
             // Button was just released
             state.pressed = false;
-            state.just_pressed = false;
             state.just_released = true;
         }
     }
@@ -332,6 +330,21 @@ mod tests {
         assert!(mouse.just_released(MouseButton::Left));
         // It was up already.
         assert!(!mouse.just_released(MouseButton::Right));
+    }
+
+    #[test]
+    fn req_input_005_a_click_within_a_frame_shows_as_pressed_and_released() {
+        let mut mouse = Mouse::new();
+        mouse.process_button(MouseButton::Left, true);
+        mouse.process_button(MouseButton::Left, false);
+
+        assert!(mouse.just_pressed(MouseButton::Left));
+        assert!(mouse.just_released(MouseButton::Left));
+        assert!(!mouse.pressed(MouseButton::Left));
+
+        mouse.clear_frame_state();
+        assert!(!mouse.just_pressed(MouseButton::Left));
+        assert!(!mouse.just_released(MouseButton::Left));
     }
 
     #[test]
