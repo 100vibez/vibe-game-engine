@@ -72,8 +72,8 @@ pub struct RenderState {
     objects: Arc<RwLock<ObjectTable>>,
     /// The entities that the table was made from.
     known_entities: Vec<scene_objects::KnownEntity>,
-    /// Whether the table was made without an asset that can still become loaded.
-    objects_wait: bool,
+    /// The copies of assets that threads are making, and what the table waits for.
+    copies: super::copies::Copies,
 
     /// Default fallback textures.
     pub default_textures: DefaultTextures,
@@ -190,7 +190,7 @@ impl RenderState {
             models: HashMap::new(),
             objects,
             known_entities: Vec::new(),
-            objects_wait: false,
+            copies: Default::default(),
             default_textures,
             textures,
             material_bind_group_cache: HashMap::new(),
@@ -259,8 +259,8 @@ impl RenderState {
         self.textures.bytes()
     }
 
-    /// Returns how long reading, preparing and uploading the textures of materials has
-    /// taken so far.
+    /// Returns how long frames have taken finished textures of materials, and waited for
+    /// them, so far.
     pub fn texture_time(&self) -> std::time::Duration {
         self.textures.time()
     }
@@ -445,7 +445,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
         pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
-        self.update_objects(&scene_data.entities, stores);
+        self.bring_objects_up_to_date(&scene_data.entities, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving

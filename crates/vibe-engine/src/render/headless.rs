@@ -56,7 +56,9 @@ impl HeadlessRenderer {
         let context = pollster::block_on(RenderContext::new_headless(width, height))
             .map_err(|err| err.to_string())?;
         let target = create_target(&context);
-        let state = RenderState::from_context(context, config, textures)?;
+        let mut state = RenderState::from_context(context, config, textures)?;
+        // A picture never misses an asset: each frame waits for the copies that it asks for.
+        state.wait_for_copies();
 
         let mut world = World::new();
         crate::game::spawn_scene_document(&mut world, scene).map_err(|err| err.to_string())?;
@@ -84,8 +86,8 @@ impl HeadlessRenderer {
         self.state.texture_memory()
     }
 
-    /// Returns how long reading, preparing and uploading the textures of materials has
-    /// taken so far.
+    /// Returns how long preparing and uploading the textures of materials has taken so far.
+    /// Reading their files is not in it.
     pub fn texture_time(&self) -> std::time::Duration {
         self.state.texture_time()
     }

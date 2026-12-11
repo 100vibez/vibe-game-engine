@@ -1,0 +1,124 @@
+//! The frame takes the copies of assets that the threads have made (REQ-ASSET-009).
+
+use std::time::{Duration, Instant};
+
+use super::super::RenderState;
+use crate::asset_loading::Stores;
+use crate::render::copies::{Made, TakeCopies};
+use crate::render::extraction::RenderableEntity;
+use crate::render::model::Model;
+use crate::render::textures::TextureId;
+use vibe_renderer::MeshSource;
+
+impl RenderState {
+    /// Sets the time that a frame may use to take finished copies. It takes at least one.
+    pub(crate) fn take_copies_within(&mut self, budget: Duration) {
+        self.copies.take = TakeCopies::Within(budget);
+    }
+
+    /// Makes every frame wait for the copies that it asks for, so that a picture never
+    /// misses an asset that is loaded.
+    pub(crate) fn wait_for_copies(&mut self) {
+        self.copies.take = TakeCopies::All;
+    }
+
+    /// The number of copies that were asked for and that no frame has taken yet.
+    pub(crate) fn pending_copies(&self) -> usize {
+        self.copies.makers.pending()
+    }
+
+    /// Takes finished copies, and brings the table of objects up to date with the entities
+    /// and with the copies that are there.
+    pub(in crate::render::state) fn bring_objects_up_to_date(
+        &mut self,
+        entities: &[RenderableEntity],
+        stores: Stores<'_>,
+    ) {
+        if let TakeCopies::Within(budget) = self.copies.take {
+            self.take_copies(Some(budget));
+        } else {
+            self.wait_for_copies_of(entities, stores);
+        }
+        self.update_objects(entities, stores);
+    }
+
+    /// Asks for the copies that the entities need, and waits for them. This happens before
+    /// the table is made, so that it is made once. A model asks for its textures when its
+    /// meshes are there, so this can take more than one turn.
+    fn wait_for_copies_of(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
+        let changed = self.objects_changed(entities, stores);
+        loop {
+            if changed {
+                self.ask_for_all_copies(entities, stores);
+            }
+            if self.copies.makers.pending() == 0 {
+                return;
+            }
+            self.take_copies(None);
+        }
+    }
+
+    fn ask_for_all_copies(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
+        for entity in entities {
+            self.ask_for_copies(entity, stores);
+        }
+    }
+
+    /// Asks the threads for the copies that an entity needs and that are not there.
+    fn ask_for_copies(&mut self, entity: &RenderableEntity, stores: Stores<'_>) {
+        let model = match (entity.mesh.as_ref(), entity.model) {
+            (MeshSource::Asset(file), Some(id)) => Some((id, file)),
+            _ => None,
+        };
+        match (&entity.material, model) {
+            (Some(material), model) => {
+                if let Some((id, file)) = model {
+                    self.model(id, file, stores);
+                }
+                let textures = entity.textures.map(|id| id.map(TextureId::File));
+                self.make_textures(material, textures, stores);
+            }
+            (None, Some((id, file))) => {
+                self.model_parts(id, file, stores);
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// Takes finished copies until `budget` is used, and at least one. Without a budget it
+    /// waits for all that were asked for.
+    fn take_copies(&mut self, budget: Option<Duration>) {
+        let start = Instant::now();
+        let with_textures = self.textures.is_making_any();
+        let mut taken = false;
+        while let Some(made) = self.copies.makers.take(budget.is_none()) {
+            self.take_copy(made);
+            taken = true;
+            if budget.is_some_and(|budget| start.elapsed() >= budget) {
+                break;
+            }
+        }
+        if taken && with_textures {
+            self.textures.add_time(start.elapsed());
+        }
+    }
+
+    /// Sends a finished copy to the GPU, or keeps it.
+    fn take_copy(&mut self, made: Made) {
+        match made {
+            Made::Textures {
+                id,
+                name,
+                contents,
+                textures,
+            } => self.textures.take((id, &name), &contents, textures),
+            Made::Model { id, file, copies } => {
+                self.copies.models.remove(&id);
+                self.models.insert(id, Model::new(id, file, copies));
+            }
+        }
+        self.copies.waits.copy_arrived();
+        // Uploads wait in memory until something is submitted.
+        self.context.queue.submit([]);
+    }
+}

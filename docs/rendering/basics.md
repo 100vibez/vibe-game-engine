@@ -120,17 +120,25 @@ Set the reader before the first frame. The reader gets the file under the asset 
 
 The engine starts to load an asset in the frame in which an entity names it. Other threads read and decode the file, and frames go on. Some frames later the asset becomes loaded or failed, in the phase `Derive`. Until then the entity is drawn without it: a model is not there, and a texture is the default texture.
 
+The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
+
 - **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials and `Assets<HdrImage>` for sky pictures. `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
 - **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
 - **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
 
 ```rust,ignore
-fn show_the_world(waiting: Query<(), With<WaitingForAssets>>, mut screen: ResMut<Screen>) {
-    if waiting.is_empty() {
+fn show_the_world(
+    waiting: Query<(), With<WaitingForAssets>>,
+    queue: Res<AssetQueue>,
+    mut screen: ResMut<Screen>,
+) {
+    if waiting.is_empty() && queue.copying() == 0 {
         *screen = Screen::Game;
     }
 }
 ```
+
+The marks say that the assets are loaded. `AssetQueue::copying` says how many copies the renderer is still making, so 0 means that the picture shows what is loaded. The renderer writes the count when it has drawn a frame: read both in the phase `Update`, where they fit together.
 
 A model that failed is not drawn. A texture that failed is replaced by the default texture. Each failure is written to the log once, and the file is not read again while the program runs.
 
@@ -138,10 +146,10 @@ A handle that no entity has named has the state `NotLoaded`.
 
 The engine has no setting that makes a frame wait for an asset. A game that wants to wait reads the marks, as above. Two resources help:
 
-- `AssetQueue` counts the files that are still read (`reading`) and the assets that are read and wait to be taken (`finished`).
-- `AssetBudget` is the time that the engine may use in one frame to take finished assets into the stores. It takes at least one. The default is 2 milliseconds.
+- `AssetQueue` counts the files that are still read (`reading`), the assets that are read and wait to be taken (`finished`), and the copies that the renderer is still making (`copying`).
+- `AssetBudget` is the time that the engine may use in one frame to take finished assets into the stores and to send finished copies to the GPU. It takes at least one of each. The default is 2 milliseconds.
 
-`HeadlessRenderer` is different: it loads every asset before it draws a frame, so a picture never misses one.
+`HeadlessRenderer` is different: it loads every asset and waits for every copy before it draws a frame, so a picture never misses one.
 
 ## Parents and children
 

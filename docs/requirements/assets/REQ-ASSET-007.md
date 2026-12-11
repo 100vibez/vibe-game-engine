@@ -53,3 +53,7 @@ Tests: `crates/vibe-engine/tests/asset_marks.rs`.
 A model becomes loaded when the pictures that its file names are loaded or failed (REQ-ASSET-009). So an entity with the waiting mark for its model keeps it until those pictures are done. A picture of a model that failed still gives no failed mark.
 
 The test with a reader that the test opens and closes is `req_asset_009_frames_go_on_while_a_file_is_read` in `crates/vibe-engine/tests/asset_budget.rs`.
+
+### As built (issue #391)
+
+The marks follow the stores, as before. The renderer makes its copies of a loaded asset on threads (REQ-ASSET-009), so an entity can be without a mark some frames before its asset is in the picture. `AssetQueue::copying` counts the copies that are still made, for a game that waits for the picture and not only for the data.

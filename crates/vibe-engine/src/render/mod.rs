@@ -7,6 +7,7 @@ mod asset_paths;
 mod camera_controls;
 mod capture;
 mod config;
+mod copies;
 mod extraction;
 #[cfg(feature = "encoder-block-compression")]
 mod gpu_encoder;

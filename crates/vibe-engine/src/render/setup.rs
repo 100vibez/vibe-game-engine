@@ -9,6 +9,7 @@ use vibe_core::ecs::{Mut, World};
 use vibe_core::{PendingResize, Phase};
 
 use crate::asset_loading::Stores;
+use crate::asset_queue::{AssetBudget, AssetQueue};
 use crate::core::WindowHandle;
 
 use super::extraction::extract_scene_data;
@@ -115,6 +116,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         .unwrap_or(0.016);
 
     let capture_request = world.get_resource::<RenderCaptureRequest>().cloned();
+    let copy_budget = copy_budget(world);
 
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
@@ -132,9 +134,11 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         let stores = Stores::of(world);
+        render_state.take_copies_within(copy_budget);
         if let Err(err) = render_state.render_graph_frame(&view, &scene_data, stores, delta_time) {
             log::warn!("Render graph execution error: {}", err);
         }
+        note_copies(world, render_state.pending_copies());
 
         // Render debug overlay
         if let Some(overlay) = overlay {
@@ -158,6 +162,25 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
 }
 
 /// Writes the picture of the frame to the file of the request. Returns whether it is written.
+/// The time that this frame may use to take the copies of assets that threads have made:
+/// what the loading system left of the budget (REQ-ASSET-009).
+fn copy_budget(world: &World) -> std::time::Duration {
+    let budget = world.get_resource::<AssetBudget>().copied();
+    let spent = world.get_resource::<AssetQueue>().map(AssetQueue::spent);
+    let budget = budget.unwrap_or_default().0;
+    budget.saturating_sub(spent.unwrap_or_default())
+}
+
+/// Tells the game how many copies the renderer is still making (`AssetQueue::copying`).
+fn note_copies(world: &mut World, copying: usize) {
+    let Some(mut queue) = world.get_resource_mut::<AssetQueue>() else {
+        return;
+    };
+    if queue.copying() != copying {
+        queue.set_copying(copying);
+    }
+}
+
 fn capture(
     render_state: &RenderState,
     texture: &wgpu::Texture,

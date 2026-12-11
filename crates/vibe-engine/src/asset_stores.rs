@@ -1,5 +1,7 @@
 //! The stores of the assets, as the renderer and the loading code read them.
 
+use std::sync::Arc;
+
 use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::World;
 
@@ -62,6 +64,20 @@ impl<'a> Stores<'a> {
     /// A picture of the sky.
     pub fn sky(&self, id: AssetId) -> Found<&'a HdrImage> {
         find(self.skies, id)
+    }
+
+    /// A loaded model, to give to a thread. Nothing is copied.
+    pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
+        self.models?.share(id)
+    }
+
+    /// Whether an asset is not loaded yet, and can still become loaded.
+    pub fn is_waiting(&self, named: Named) -> bool {
+        match named {
+            Named::Model(id) => matches!(self.model(id), Found::Waiting),
+            Named::Image(id) => matches!(self.image(id), Found::Waiting),
+            Named::Sky(id) => matches!(self.sky(id), Found::Waiting),
+        }
     }
 
     /// Whether nothing has tried to load an asset yet.
