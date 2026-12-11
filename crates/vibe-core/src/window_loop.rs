@@ -7,7 +7,7 @@ use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, 
 use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
-    event::{ElementState, MouseScrollDelta, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::PhysicalKey,
     window::{Window, WindowId},
@@ -66,6 +66,17 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
         _ => return None,
     };
     Some(report)
+}
+
+/// What an event of a device is as a report for the world, if it is one.
+fn device_report_of(event: &DeviceEvent) -> Option<WindowReport> {
+    let DeviceEvent::MouseMotion { delta: (x, y) } = event else {
+        return None;
+    };
+    Some(WindowReport::RawMotion {
+        x: *x as f32,
+        y: *y as f32,
+    })
 }
 
 /// The report of a key that went down or up, if the engine has a mapping for the key.
@@ -159,6 +170,17 @@ impl ApplicationHandler for AppRunner {
         }
     }
 
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if let Some(report) = device_report_of(&event) {
+            self.app.world_mut().send_event(report);
+        }
+    }
+
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         // Request a redraw to keep the loop running
         if let Some(window) = &self.window {
@@ -170,7 +192,6 @@ impl ApplicationHandler for AppRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use winit::event::DeviceId;
     use winit::keyboard::KeyCode as WindowKey;
 
     /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key.
@@ -205,5 +226,16 @@ mod tests {
             report_of(&WindowEvent::CursorLeft { device_id }),
             Some(WindowReport::PointerLeft)
         );
+    }
+
+    #[test]
+    fn req_input_003_the_motion_of_the_device_is_reported() {
+        assert_eq!(
+            device_report_of(&DeviceEvent::MouseMotion { delta: (1.5, -2.0) }),
+            Some(WindowReport::RawMotion { x: 1.5, y: -2.0 })
+        );
+        // The wheel comes from the window already.
+        let delta = MouseScrollDelta::LineDelta(0.0, 1.0);
+        assert_eq!(device_report_of(&DeviceEvent::MouseWheel { delta }), None);
     }
 }

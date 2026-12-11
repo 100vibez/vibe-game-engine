@@ -266,6 +266,15 @@ pub enum WindowReport {
     PointerEntered,
     /// The pointer went out of the window.
     PointerLeft,
+    /// The mouse itself moved, as the device measured it. It says nothing about the place of
+    /// the pointer, and it also comes while the pointer is held in place or at the edge of
+    /// the screen. The unit is that of the device.
+    RawMotion {
+        /// To the right.
+        x: f32,
+        /// Down.
+        y: f32,
+    },
     /// A mouse button went down or up.
     MouseButton {
         /// The button.

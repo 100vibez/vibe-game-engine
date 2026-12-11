@@ -31,7 +31,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Device | State |
 |---|---|
 | Keyboard | Pressed, just pressed and just released, per key |
-| Mouse | Position, movement, buttons, scroll wheel |
+| Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel |
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 

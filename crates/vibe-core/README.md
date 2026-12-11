@@ -15,7 +15,7 @@ The base of the Vibe game engine: the app and its frame, the entity component sy
 | `Name`, `EntityId`, `ParentId`, `ChildrenIds` | Components: the name of an entity, and the ids that a scene file keeps |
 | `Time`, `Clock`, `FixedTime` | Resources: the time of the frame, where its length comes from, and the fixed step |
 | `WindowConfig`, `WindowHandle` | Resources: the settings of the window, and the window once it is open |
-| `WindowReport` | Event: a key, the pointer, a touch, a new size or a change of focus, as the window reported it |
+| `WindowReport` | Event: a key, the pointer, the mouse, a touch, a new size or a change of focus, as the window reported it |
 
 `ecs` is the only module of the engine that names the library under it, `bevy_ecs`. Every other crate, and a game, takes its ECS names from here.
 

@@ -194,3 +194,30 @@ fn req_input_002_the_first_motion_after_the_cursor_re_enters_gives_no_delta() {
     assert_eq!(mouse.position(), (503.0, 9.0));
     assert_eq!(mouse.delta(), (5.0, 0.0));
 }
+
+/// REQ-INPUT-003: the window reports a cursor that stays at the edge, frame after frame,
+/// while the device reports motion to the right.
+#[test]
+fn req_input_003_raw_motion_goes_on_while_the_cursor_stays_in_place() {
+    let mut app = app();
+    let at_the_edge = WindowReport::PointerMoved { x: 799.0, y: 300.0 };
+    report(&mut app, at_the_edge);
+    app.update();
+
+    for _ in 0..5 {
+        report(&mut app, at_the_edge);
+        report(&mut app, WindowReport::RawMotion { x: 3.0, y: 0.0 });
+        report(&mut app, WindowReport::RawMotion { x: 4.0, y: -1.0 });
+        app.update();
+
+        let mouse = app.world().resource::<Mouse>();
+        assert_eq!(mouse.raw_delta(), (7.0, -1.0));
+        assert_eq!(mouse.delta(), (0.0, 0.0));
+        assert_eq!(mouse.position(), (799.0, 300.0));
+    }
+
+    // A frame without motion.
+    app.update();
+    let mouse = app.world().resource::<Mouse>();
+    assert_eq!(mouse.raw_delta(), (0.0, 0.0));
+}

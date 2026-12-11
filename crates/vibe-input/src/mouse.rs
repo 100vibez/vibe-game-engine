@@ -26,6 +26,8 @@ pub struct Mouse {
     position_known: bool,
     /// Sum of the cursor movements of this frame (`delta_x`, `delta_y`).
     delta: (f32, f32),
+    /// Sum of the motion that the device reported in this frame (x, y).
+    raw_delta: (f32, f32),
     /// Scroll wheel delta since last frame (x, y).
     scroll_delta: (f32, f32),
     /// State of each mouse button.
@@ -47,6 +49,7 @@ impl Mouse {
             position: (0.0, 0.0),
             position_known: false,
             delta: (0.0, 0.0),
+            raw_delta: (0.0, 0.0),
             scroll_delta: (0.0, 0.0),
             buttons: HashMap::new(),
         }
@@ -62,9 +65,23 @@ impl Mouse {
     ///
     /// The first position after the start, and the first one after the cursor entered the
     /// window, is not a movement: there is no earlier position to measure it from.
+    ///
+    /// It follows the cursor, so it is zero while the cursor cannot move: at the edge of the
+    /// screen, or while the window holds it in place. [`Self::raw_delta`] does not stop there.
     #[must_use]
     pub fn delta(&self) -> (f32, f32) {
         self.delta
+    }
+
+    /// Returns how far the mouse itself moved in this frame, as the device measured it: the
+    /// sum of its motion, to the right and down.
+    ///
+    /// It does not depend on the cursor, so it suits a camera that turns with the mouse. The
+    /// unit is that of the device, not pixels, and differs between devices and systems. For
+    /// anything that follows the cursor, use [`Self::delta`].
+    #[must_use]
+    pub fn raw_delta(&self) -> (f32, f32) {
+        self.raw_delta
     }
 
     /// Returns the scroll wheel delta since the last frame.
@@ -111,6 +128,13 @@ impl Mouse {
         self.position_known = false;
     }
 
+    /// Adds motion that the device reported to the raw delta of the frame. The cursor
+    /// position and its delta stay as they are.
+    pub fn process_raw_motion(&mut self, x: f32, y: f32) {
+        self.raw_delta.0 += x;
+        self.raw_delta.1 += y;
+    }
+
     /// Processes a mouse button event.
     pub fn process_button(&mut self, button: MouseButton, pressed: bool) {
         let state = self.buttons.entry(button).or_default();
@@ -134,11 +158,12 @@ impl Mouse {
         self.scroll_delta.1 += delta_y;
     }
 
-    /// Clears per-frame state (delta, `scroll_delta`, `just_pressed`, `just_released`).
+    /// Clears per-frame state (delta, `raw_delta`, `scroll_delta`, `just_pressed`, `just_released`).
     ///
     /// This should be called at the end of each frame to prepare for the next frame.
     pub fn clear_frame_state(&mut self) {
         self.delta = (0.0, 0.0);
+        self.raw_delta = (0.0, 0.0);
         self.scroll_delta = (0.0, 0.0);
 
         for state in self.buttons.values_mut() {
@@ -202,6 +227,29 @@ mod tests {
         mouse.process_motion(100.0, 200.0);
         assert_eq!(mouse.position(), (100.0, 200.0));
         assert_eq!(mouse.delta(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn req_input_003_the_raw_delta_is_the_sum_of_the_motion_of_a_frame() {
+        let mut mouse = Mouse::new();
+        mouse.process_raw_motion(1.0, -1.0);
+        mouse.process_raw_motion(2.5, -4.0);
+        assert_eq!(mouse.raw_delta(), (3.5, -5.0));
+
+        mouse.clear_frame_state();
+        assert_eq!(mouse.raw_delta(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn req_input_003_the_raw_delta_and_the_cursor_delta_are_separate() {
+        let mut mouse = Mouse::new();
+        mouse.process_motion(10.0, 10.0);
+        mouse.process_motion(14.0, 10.0);
+        mouse.process_raw_motion(9.0, 0.0);
+
+        assert_eq!(mouse.position(), (14.0, 10.0));
+        assert_eq!(mouse.delta(), (4.0, 0.0));
+        assert_eq!(mouse.raw_delta(), (9.0, 0.0));
     }
 
     #[test]

@@ -49,6 +49,7 @@ fn write_mouse(mut mouse: ResMut<Mouse>, mut reports: EventReader<WindowReport>)
             WindowReport::PointerEntered | WindowReport::PointerLeft => {
                 mouse.process_enter_or_leave();
             }
+            WindowReport::RawMotion { x, y } => mouse.process_raw_motion(x, y),
             WindowReport::MouseButton { button, pressed } => mouse.process_button(button, pressed),
             WindowReport::Scrolled { x, y } => mouse.process_scroll(x, y),
             _ => {}
