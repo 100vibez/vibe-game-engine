@@ -1,6 +1,8 @@
 //! Tests of the mesh thumbnail renderer.
 
-use glam::{Mat4, Vec3};
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_at_mat4;
+use glam::Vec3;
 use vibe_renderer::mesh::MeshData;
 use vibe_renderer::vertex::Vertex;
 
@@ -92,8 +94,8 @@ fn test_compute_camera_matrix() {
     let distance = radius * 2.5;
     let eye = center + Vec3::new(distance * 0.7, distance * 0.5, distance * 0.7);
 
-    let view = Mat4::look_at_rh(eye, center, Vec3::Y);
-    let proj = Mat4::orthographic_rh(
+    let view = look_at_mat4(eye, center, Vec3::Y);
+    let proj = directx::orthographic(
         -radius * 1.2,
         radius * 1.2,
         -radius * 1.2,

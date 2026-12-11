@@ -1,5 +1,7 @@
 //! The orbit camera of the viewport.
 
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 
 /// Orbit camera for 3D viewport.
@@ -57,12 +59,12 @@ impl OrbitCamera {
 
     /// Returns the view matrix.
     pub fn view_matrix(&self) -> Mat4 {
-        Mat4::look_at_rh(self.position(), self.target, Vec3::Y)
+        look_at_mat4(self.position(), self.target, Vec3::Y)
     }
 
     /// Returns the projection matrix.
     pub fn projection_matrix(&self, aspect_ratio: f32) -> Mat4 {
-        Mat4::perspective_rh(self.fov, aspect_ratio, self.near, self.far)
+        directx::perspective(self.fov, aspect_ratio, self.near, self.far)
     }
 
     /// Returns the combined view-projection matrix.

@@ -1812,7 +1812,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9"
 dependencies = [
  "libm",
- "serde_core",
 ]
 
 [[package]]
@@ -1831,6 +1830,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f70749695b063ecbf6b62949ccccde2e733ec3ecbbd71d467dca4e5c6c97cca0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "glam"
+version = "0.33.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4"
+dependencies = [
+ "serde_core",
 ]
 
 [[package]]
@@ -3453,7 +3461,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "env_logger",
- "glam 0.30.10",
+ "glam 0.33.12",
  "log",
  "pollster",
  "rand 0.10.5",
@@ -4999,7 +5007,7 @@ dependencies = [
  "bitflags 2.13.2",
  "block_compression",
  "bytemuck",
- "glam 0.30.10",
+ "glam 0.33.12",
  "gltf",
  "image",
  "ktx2",
@@ -5043,7 +5051,7 @@ name = "vibe-core"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
- "glam 0.30.10",
+ "glam 0.33.12",
  "log",
  "serde",
  "uuid",
@@ -5062,7 +5070,7 @@ dependencies = [
  "egui_kittest",
  "egui_tiles",
  "env_logger",
- "glam 0.30.10",
+ "glam 0.33.12",
  "image",
  "libtest-mimic",
  "log",
@@ -5089,7 +5097,7 @@ version = "0.1.0"
 dependencies = [
  "block_compression",
  "bytemuck",
- "glam 0.30.10",
+ "glam 0.33.12",
  "image",
  "log",
  "pollster",
@@ -5120,7 +5128,7 @@ dependencies = [
 name = "vibe-physics"
 version = "0.1.0"
 dependencies = [
- "glam 0.30.10",
+ "glam 0.33.12",
  "log",
  "rapier2d",
  "rapier3d",
@@ -5146,7 +5154,7 @@ name = "vibe-renderer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "glam 0.30.10",
+ "glam 0.33.12",
  "log",
  "pollster",
  "serde",
@@ -5162,7 +5170,7 @@ dependencies = [
 name = "vibe-scene"
 version = "0.1.0"
 dependencies = [
- "glam 0.30.10",
+ "glam 0.33.12",
  "log",
  "serde",
  "serde_json",

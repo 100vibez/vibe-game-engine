@@ -1,5 +1,7 @@
 //! Which part of the world each shadow map of the sun covers.
 
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -148,7 +150,7 @@ impl Cascade {
         } else {
             Vec3::Y
         };
-        let light_view = Mat4::look_to_rh(Vec3::ZERO, -to_light, up);
+        let light_view = look_to_mat4(Vec3::ZERO, -to_light, up);
         let texel = 2.0 * reach / resolution as f32;
 
         // Move the map in whole texels, in a light space that is fixed in the world.
@@ -157,7 +159,7 @@ impl Cascade {
         let place = light_view.transform_point3(center);
         let x = (place.x / texel).round() * texel;
         let y = (place.y / texel).round() * texel;
-        let light_proj = Mat4::orthographic_rh(
+        let light_proj = directx::orthographic(
             x - reach,
             x + reach,
             y - reach,

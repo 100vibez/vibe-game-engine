@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use vibe_engine::advanced::math::camera::rh::proj::directx;
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Mat4, Vec3, Vec4};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::{
@@ -116,9 +118,9 @@ impl TestScene {
 
     /// Returns the pixel of a world position in a picture of any size.
     pub fn pixel(&self, world: Vec3, width: u32, height: u32) -> (u32, u32) {
-        let view = Mat4::look_at_rh(self.eye, self.target, Vec3::Y);
+        let view = look_at_mat4(self.eye, self.target, Vec3::Y);
         let aspect = width as f32 / height as f32;
-        let projection = Mat4::perspective_rh(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
+        let projection = directx::perspective(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
         let ndc = (projection * view).project_point3(world);
         (
             ((ndc.x * 0.5 + 0.5) * width as f32) as u32,
@@ -135,9 +137,9 @@ impl TestScene {
             .save(dir.join(format!("{name}.png")))
             .expect("save image");
 
-        let view = Mat4::look_at_rh(self.eye, self.target, Vec3::Y);
+        let view = look_at_mat4(self.eye, self.target, Vec3::Y);
         let aspect = WIDTH as f32 / HEIGHT as f32;
-        let projection = Mat4::perspective_rh(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
+        let projection = directx::perspective(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
         Shot {
             image,
             view_proj: projection * view,

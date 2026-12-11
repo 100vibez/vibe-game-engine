@@ -1,5 +1,7 @@
 //! The geometry of a thumbnail: the mesh that is drawn, its bounds and the camera.
 
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 use vibe_assets::gltf_loader::{GltfPrimitive, GltfScene};
 use vibe_renderer::mesh::MeshData;
@@ -156,10 +158,10 @@ impl MeshThumbnailRenderer {
         let distance = radius * 2.5;
         let camera_dir = Vec3::new(0.7, 0.5, 0.7).normalize();
         let eye = center + camera_dir * distance;
-        let view = Mat4::look_at_rh(eye, center, Vec3::Y);
+        let view = look_at_mat4(eye, center, Vec3::Y);
 
         // Orthographic projection for clean look
-        let proj = Mat4::orthographic_rh(
+        let proj = directx::orthographic(
             -radius * 1.2,
             radius * 1.2,
             -radius * 1.2,

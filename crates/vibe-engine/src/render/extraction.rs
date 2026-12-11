@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use glam::camera::rh::proj::directx;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3};
 use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
@@ -220,7 +222,7 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
             let view = Mat4::from_rotation_translation(rotation, position).inverse();
             let (projection, near, far) = match &camera.projection {
                 vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
-                    (Mat4::perspective_rh(*fov, aspect, *near, *far), *near, *far)
+                    (directx::perspective(*fov, aspect, *near, *far), *near, *far)
                 }
                 vibe_renderer::Projection::Orthographic {
                     left,
@@ -230,7 +232,7 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
                     near,
                     far,
                 } => (
-                    Mat4::orthographic_rh(*left, *right, *bottom, *top, *near, *far),
+                    directx::orthographic(*left, *right, *bottom, *top, *near, *far),
                     *near,
                     *far,
                 ),
@@ -248,10 +250,10 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
     // Default camera if none in scene
     camera_data.unwrap_or_else(|| {
         let camera_pos = Vec3::new(0.0, 5.0, 10.0);
-        let view = Mat4::look_at_rh(camera_pos, Vec3::ZERO, Vec3::Y);
+        let view = look_at_mat4(camera_pos, Vec3::ZERO, Vec3::Y);
         let near = 0.1;
         let far = 1000.0;
-        let projection = Mat4::perspective_rh(60.0_f32.to_radians(), aspect, near, far);
+        let projection = directx::perspective(60.0_f32.to_radians(), aspect, near, far);
         CameraData {
             view,
             projection,

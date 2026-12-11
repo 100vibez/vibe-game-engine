@@ -1,9 +1,10 @@
 //! Shadow maps, contact shadows and shadow quality.
 
 use crate::common::*;
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::{Entity, With};
-use vibe_engine::math::{Mat4, Vec3};
+use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{ContactShadows, LampShadows, Mesh, QualityTier, SunShadows};
 use vibe_engine::renderer::{DirectionalLight, PointLight, RenderConfig, SpotLight};
@@ -321,7 +322,7 @@ fn shadows_are_right_after_the_camera_has_moved() {
     near.target = place;
     let mut renderer = require_gpu!(start.renderer(&config(true)));
     renderer.run(2).expect("frames should render");
-    let view = Mat4::look_at_rh(near.eye, near.target, Vec3::Y).inverse();
+    let view = look_at_mat4(near.eye, near.target, Vec3::Y).inverse();
     let (_, rotation, _) = view.to_scale_rotation_translation();
     for step in 1..=10 {
         let eye = start.eye.lerp(near.eye, step as f32 / 10.0);

@@ -98,6 +98,7 @@ pub fn apply_jitter_to_projection(proj: &mut Mat4, jitter: [f32; 2], width: f32,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::camera::rh::proj::directx;
 
     #[test]
     fn test_halton_sequence() {
@@ -125,7 +126,7 @@ mod tests {
 
     #[test]
     fn test_apply_jitter_to_projection() {
-        let mut proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
+        let mut proj = directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
         let original = proj;
 
         apply_jitter_to_projection(&mut proj, [0.0, 0.0], 1920.0, 1080.0);
@@ -143,7 +144,7 @@ mod tests {
 
     #[test]
     fn test_apply_jitter_to_projection_modifies_z_column() {
-        let mut proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
+        let mut proj = directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
         let original_z = proj.col(2);
 
         apply_jitter_to_projection(&mut proj, [0.5, 0.5], 1920.0, 1080.0);
