@@ -372,9 +372,7 @@ impl Frustum {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::camera::rh::proj::directx;
-    use glam::camera::rh::view::look_at_mat4;
-    use glam::Mat4;
+    use glam::{camera::rh::proj::directx, camera::rh::view::look_at_mat4, Mat4};
     use std::f32::consts::PI;
 
     fn create_test_view_proj() -> Mat4 {
