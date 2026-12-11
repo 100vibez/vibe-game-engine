@@ -90,13 +90,13 @@ impl HeadlessRenderer {
     }
 
     /// Switches measuring the times of the frame on or off, as
-    /// [`RenderState::set_measuring`] does in a game. It is off at first.
+    /// [`RenderState::set_measuring`](super::RenderState::set_measuring) does in a game. It is off at first.
     pub fn set_measuring(&mut self, on: bool) {
         self.frames.state.set_measuring(on);
     }
 
     /// Returns the times of the newest frame whose times are known, as
-    /// [`RenderState::frame_times`] does in a game.
+    /// [`RenderState::frame_times`](super::RenderState::frame_times) does in a game.
     pub fn frame_times(&self) -> Option<&FrameTimes> {
         self.frames.state.frame_times()
     }
