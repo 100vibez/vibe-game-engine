@@ -35,8 +35,10 @@ impl Plugin for InputPlugin {
 fn write_keyboard(mut keyboard: ResMut<Keyboard>, mut reports: EventReader<WindowReport>) {
     keyboard.clear_just_states();
     for report in reports.read() {
-        if let WindowReport::Key { key, pressed } = *report {
-            keyboard.process_key_event(key, pressed);
+        match *report {
+            WindowReport::Key { key, pressed } => keyboard.process_key_event(key, pressed),
+            WindowReport::Focused(false) => keyboard.release_all(),
+            _ => {}
         }
     }
 }
@@ -46,8 +48,13 @@ fn write_mouse(mut mouse: ResMut<Mouse>, mut reports: EventReader<WindowReport>)
     for report in reports.read() {
         match *report {
             WindowReport::PointerMoved { x, y } => mouse.process_motion(x, y),
+            WindowReport::PointerEntered | WindowReport::PointerLeft => {
+                mouse.process_enter_or_leave();
+            }
+            WindowReport::RawMotion { x, y } => mouse.process_raw_motion(x, y),
             WindowReport::MouseButton { button, pressed } => mouse.process_button(button, pressed),
             WindowReport::Scrolled { x, y } => mouse.process_scroll(x, y),
+            WindowReport::Focused(false) => mouse.release_all(),
             _ => {}
         }
     }
@@ -56,8 +63,10 @@ fn write_mouse(mut mouse: ResMut<Mouse>, mut reports: EventReader<WindowReport>)
 fn write_touches(mut touches: ResMut<Touches>, mut reports: EventReader<WindowReport>) {
     touches.clear_frame_state();
     for report in reports.read() {
-        if let WindowReport::Touch { id, x, y, phase } = *report {
-            touches.process_touch(id, (x, y), phase);
+        match *report {
+            WindowReport::Touch { id, x, y, phase } => touches.process_touch(id, (x, y), phase),
+            WindowReport::Focused(false) => touches.release_all(),
+            _ => {}
         }
     }
 }

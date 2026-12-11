@@ -103,6 +103,16 @@ impl Touches {
         }
     }
 
+    /// Ends every touch where it is, with the phase `Cancelled`.
+    ///
+    /// The input systems call it when the window loses the focus.
+    pub fn release_all(&mut self) {
+        for (_, mut touch) in self.active.drain() {
+            touch.phase = TouchPhase::Cancelled;
+            self.just_ended.push(touch);
+        }
+    }
+
     /// Clear frame-specific state (`just_started` and `just_ended` lists).
     /// This should be called at the beginning or end of each frame.
     pub fn clear_frame_state(&mut self) {
@@ -188,6 +198,26 @@ mod tests {
 
         let touch = &touches.just_ended()[0];
         assert_eq!(touch.phase, TouchPhase::Cancelled);
+    }
+
+    #[test]
+    fn req_input_004_release_all_cancels_every_touch() {
+        let mut touches = Touches::new();
+        touches.process_touch(1, (1.0, 2.0), TouchPhase::Started);
+        touches.process_touch(2, (3.0, 4.0), TouchPhase::Started);
+        touches.process_touch(2, (5.0, 6.0), TouchPhase::Moved);
+        touches.clear_frame_state();
+
+        touches.release_all();
+
+        assert!(!touches.is_touching());
+        let mut ended = touches.just_ended().to_vec();
+        ended.sort_by_key(|touch| touch.id);
+        assert_eq!(ended.len(), 2);
+        assert_eq!(ended[1].position, (5.0, 6.0));
+        assert!(ended
+            .iter()
+            .all(|touch| touch.phase == TouchPhase::Cancelled));
     }
 
     #[test]

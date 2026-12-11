@@ -4,7 +4,7 @@ The engine reads the keyboard, the mouse and touch. `InputPlugin`, in `vibe-inpu
 
 ## Where the state comes from
 
-The window loop sends each key, move of the pointer, mouse button, turn of the wheel and touch into the world as a `WindowReport` event, and changes nothing else ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). In the phase `Input`, after the clock, three systems of `InputPlugin` read the reports and write the resources `Keyboard`, `Mouse` and `Touches`. Each first clears what holds for one frame only, such as "pressed in this frame", then applies the reports in the order in which they came. See [The App and the Frame Loop](../architecture/app-and-frame-loop.md#one-frame).
+The window loop sends each key, move of the pointer, motion of the mouse itself, mouse button, turn of the wheel and touch into the world as a `WindowReport` event, and changes nothing else ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). In the phase `Input`, after the clock, three systems of `InputPlugin` read the reports and write the resources `Keyboard`, `Mouse` and `Touches`. Each first clears what holds for one frame only, such as "pressed in this frame", then applies the reports in the order in which they came. See [The App and the Frame Loop](../architecture/app-and-frame-loop.md#one-frame).
 
 Every system of a later phase sees the same state in one frame. A test sends reports by hand, and gets the state that a window would give:
 
@@ -35,7 +35,9 @@ fn shoot(keyboard: Res<Keyboard>, mouse: Res<Mouse>) {
 }
 ```
 
-"Just pressed" and "just released" hold for one frame. A system of the phase `FixedStep` runs zero or more times in a frame, so it can miss them or see them twice. Read them in the phase `Update`.
+"Just pressed" and "just released" hold for one frame. A key or button that went down and up again between two frames is both just pressed and just released, and not pressed ([REQ-INPUT-005](../requirements/input/REQ-INPUT-005.md)). A system of the phase `FixedStep` runs zero or more times in a frame, so it can miss them or see them twice. Read them in the phase `Update`.
+
+When the window loses the focus, every key, mouse button and touch that is down is released, and shows as just released in that frame ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)). A key that is still held when the window gets the focus back is not down for the game until it is pressed again.
 
 ## Keyboard
 
@@ -45,7 +47,7 @@ fn shoot(keyboard: Res<Keyboard>, mouse: Res<Mouse>) {
 | `just_pressed(key)` | Went down in this frame |
 | `just_released(key)` | Went up in this frame |
 
-`KeyCode` names the letters `A` to `Z`, the digits `Digit0` to `Digit9`, the four arrows `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, the left and right `Shift`, `Control` and `Alt` keys, such as `ShiftLeft`, and `F1` to `F12`.
+`KeyCode` names the letters `A` to `Z`, the digits `Digit0` to `Digit9`, the four arrows `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, the left and right `Shift`, `Control` and `Alt` keys, such as `ShiftLeft`, and `F1` to `F12`. A key that is not in this list, such as Home or a key of the number pad, is not reported ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
 
 A key is named by its place on the keyboard, not by what is printed on it: `KeyCode::W` is the key at the place of W on a US keyboard, whatever the layout.
 
@@ -53,12 +55,17 @@ A key is named by its place on the keyboard, not by what is printed on it: `KeyC
 
 | Method | Returns |
 |---|---|
-| `position()` | Where the pointer is, in pixels from the top left corner of the window |
-| `delta()` | How far the pointer moved, in pixels. See the limits below |
+| `position()` | Where the pointer is, in pixels from the top left corner of the window. While it is outside the window, where it was last |
+| `delta()` | How far the pointer moved in this frame, in pixels: the sum of its moves |
+| `raw_delta()` | How far the mouse itself moved in this frame, to the right and down, as the device measured it |
 | `scroll()` | How far the wheel turned in this frame, to the side and up or down. A wheel with steps gives lines; a touchpad gives pixels |
 | `pressed(button)`, `just_pressed(button)`, `just_released(button)` | The state of a button, as for keys |
 
 `MouseButton` is `Left`, `Right`, `Middle`, or `Other(n)` for any other button. The back and forward buttons are `Other(3)` and `Other(4)`.
+
+The first place of the pointer after the start, and the first one after it came into the window, add nothing to `delta()`: there is no earlier place to measure the move from ([REQ-INPUT-002](../requirements/input/REQ-INPUT-002.md)).
+
+`delta()` follows the pointer, so it is zero while the pointer cannot move: at the edge of the screen, or while the window holds it in place. `raw_delta()` does not depend on the pointer and goes on there ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)). Use `delta()` for what follows the pointer, such as dragging, and `raw_delta()` for a camera that turns with the mouse. The unit of `raw_delta()` is that of the device, not pixels, so a game multiplies it by a sensitivity that the player can set.
 
 ## Touch
 
@@ -71,7 +78,7 @@ A key is named by its place on the keyboard, not by what is printed on it: `KeyC
 | `first()` | One of the fingers, for an interaction with one finger |
 | `is_touching()` | Whether any finger touches the screen |
 | `just_started()` | The fingers that touched the screen in this frame |
-| `just_ended()` | The fingers that left the screen in this frame, or that the system cancelled |
+| `just_ended()` | The fingers that left the screen in this frame, or whose touch was cancelled by the system or by the window losing the focus. The `phase` of the last two is `Cancelled` |
 
 ## Named actions
 
@@ -122,13 +129,6 @@ app.update();
 
 ## Known limitations
 
-Each of these is a requirement that is not met yet:
+The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)), a requirement that is not met yet.
 
-- A key that is not in the list of `KeyCode` is reported as `Escape` ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
-- `Mouse::delta` is the last move of the frame, not the sum of its moves, and the first move after the start is measured from the corner of the window ([REQ-INPUT-002](../requirements/input/REQ-INPUT-002.md)).
-- The pointer cannot be grabbed or hidden, and there is no motion of the mouse that does not depend on the pointer ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)).
-- A key or button held while the window loses the focus stays pressed until it is released while the window has the focus ([REQ-INPUT-004](../requirements/input/REQ-INPUT-004.md)).
-- A key or button pressed and released between two frames shows only as just released, never as just pressed ([REQ-INPUT-005](../requirements/input/REQ-INPUT-005.md)).
-- The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)).
-
-Other gaps: there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.
+Other gaps: the engine has no function that grabs or hides the pointer, there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.

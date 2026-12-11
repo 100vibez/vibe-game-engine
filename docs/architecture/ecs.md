@@ -128,7 +128,7 @@ After a frame that is longer than `FixedTime::max_steps` steps, 8 by default, th
 
 The first system of a frame writes `Time` from the resource `Clock` ([REQ-CORE-013](../requirements/core/REQ-CORE-013.md)). The clock reads the machine's, and the first frame has no length. A test sets the length of the frames with `Clock::set_frame` or `Clock::with_frames_of`; the clock of the machine is then not read, and two runs are the same. A frame that took longer than `Clock::max_frame`, 250 ms by default, counts as that long.
 
-The window loop writes nothing to the world except the event `WindowReport`: a key, the pointer, a button, the wheel, a touch, a new size, the focus. The systems of `InputPlugin` in `vibe-input` read the reports and write `Keyboard`, `Mouse` and `Touches`. A test sends reports by hand and gets the same input state as a game with a window.
+The window loop writes nothing to the world except the event `WindowReport`: a key, the pointer, a motion of the mouse itself, a button, the wheel, a touch, a new size, the focus. The systems of `InputPlugin` in `vibe-input` read the reports and write `Keyboard`, `Mouse` and `Touches`. A test sends reports by hand and gets the same input state as a game with a window.
 
 A system of the phase `Input` that reads the time or the reports states `.after(StartOfFrame)`. `StartOfFrame` is the group of the clock and of the system that drops old events. The systems that write what the window reported (the size of the window, keyboard, mouse, touch) are the group `WindowInput`; a system of that phase that has to run after all of them states `.after(WindowInput)`, as the step that loads and removes scenes does.
 
@@ -223,7 +223,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 
 The frame time is the measured time, up to `Clock::max_frame` (250 ms by default), as [The clock and the window](#the-clock-and-the-window) says ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
 
-Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. The input resources and their known defects are described in [Input](../systems/input.md).
+Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. The input resources and their limits are described in [Input](../systems/input.md).
 
 ## Hierarchy
 

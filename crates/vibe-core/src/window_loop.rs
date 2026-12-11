@@ -4,10 +4,11 @@
 use crate::ecs::{Commands, EventReader};
 use crate::WindowReport;
 use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, WindowHandle};
+use std::collections::HashSet;
 use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
-    event::{ElementState, MouseScrollDelta, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::PhysicalKey,
     window::{Window, WindowId},
@@ -22,6 +23,7 @@ pub(crate) fn run(app: App) {
         app,
         window: None,
         window_initialized: false,
+        keys: KeyReports::default(),
     };
 
     event_loop
@@ -37,19 +39,12 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
             height: size.height,
         },
         WindowEvent::Focused(focused) => WindowReport::Focused(*focused),
-        WindowEvent::KeyboardInput { event, .. } => {
-            let PhysicalKey::Code(code) = event.physical_key else {
-                return None;
-            };
-            WindowReport::Key {
-                key: KeyCode::from(code),
-                pressed: event.state == ElementState::Pressed,
-            }
-        }
         WindowEvent::CursorMoved { position, .. } => WindowReport::PointerMoved {
             x: position.x as f32,
             y: position.y as f32,
         },
+        WindowEvent::CursorEntered { .. } => WindowReport::PointerEntered,
+        WindowEvent::CursorLeft { .. } => WindowReport::PointerLeft,
         WindowEvent::MouseInput { state, button, .. } => WindowReport::MouseButton {
             button: MouseButton::from(*button),
             pressed: *state == ElementState::Pressed,
@@ -72,6 +67,67 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
     Some(report)
 }
 
+/// What an event of a device is as a report for the world, if it is one.
+fn device_report_of(event: &DeviceEvent) -> Option<WindowReport> {
+    let DeviceEvent::MouseMotion { delta: (x, y) } = event else {
+        return None;
+    };
+    Some(WindowReport::RawMotion {
+        x: *x as f32,
+        y: *y as f32,
+    })
+}
+
+/// What the window says about a key.
+#[derive(Clone, Copy)]
+struct KeyChange {
+    key: PhysicalKey,
+    state: ElementState,
+    /// The system repeats the press of a key that is held.
+    repeat: bool,
+    /// The window library made the event itself, because the window got or lost the focus
+    /// while the key was down.
+    synthetic: bool,
+}
+
+/// Turns what the window says about keys into reports. Only a key that goes down or up while
+/// the window has the focus is one: a key that was held when the window got the focus is not
+/// reported as pressed until it is pressed anew (REQ-INPUT-004).
+#[derive(Default)]
+struct KeyReports {
+    /// The keys that were down when the window got the focus and have not come up since. Not
+    /// every system marks their next press as a repeat.
+    held_at_focus: HashSet<PhysicalKey>,
+}
+
+impl KeyReports {
+    /// Forgets the keys that were held. The window is not told when one comes up while it does
+    /// not have the focus, and the next press of that key would be lost.
+    fn focus_lost(&mut self) {
+        self.held_at_focus.clear();
+    }
+
+    /// The report of a change, if it is one and the engine has a mapping for the key.
+    fn report_of(&mut self, change: KeyChange) -> Option<WindowReport> {
+        let PhysicalKey::Code(code) = change.key else {
+            return None;
+        };
+        let pressed = change.state == ElementState::Pressed;
+        if !pressed {
+            self.held_at_focus.remove(&change.key);
+        } else if change.synthetic {
+            self.held_at_focus.insert(change.key);
+            return None;
+        } else if change.repeat || self.held_at_focus.contains(&change.key) {
+            return None;
+        }
+        Some(WindowReport::Key {
+            key: KeyCode::from_window(code)?,
+            pressed,
+        })
+    }
+}
+
 /// The system of the phase `Input` that tells the renderer about a new size of the window.
 pub(crate) fn note_resize(mut reports: EventReader<WindowReport>, mut commands: Commands) {
     for report in reports.read() {
@@ -87,6 +143,7 @@ struct AppRunner {
     app: App,
     window: Option<Arc<Window>>,
     window_initialized: bool,
+    keys: KeyReports,
 }
 
 impl ApplicationHandler for AppRunner {
@@ -144,11 +201,40 @@ impl ApplicationHandler for AppRunner {
                     window.request_redraw();
                 }
             }
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
+                let change = KeyChange {
+                    key: event.physical_key,
+                    state: event.state,
+                    repeat: event.repeat,
+                    synthetic: is_synthetic,
+                };
+                if let Some(report) = self.keys.report_of(change) {
+                    self.app.world_mut().send_event(report);
+                }
+            }
             event => {
+                if matches!(event, WindowEvent::Focused(false)) {
+                    self.keys.focus_lost();
+                }
                 if let Some(report) = report_of(&event) {
                     self.app.world_mut().send_event(report);
                 }
             }
+        }
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if let Some(report) = device_report_of(&event) {
+            self.app.world_mut().send_event(report);
         }
     }
 
@@ -157,5 +243,116 @@ impl ApplicationHandler for AppRunner {
         if let Some(window) = &self.window {
             window.request_redraw();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winit::keyboard::KeyCode as WindowKey;
+
+    /// A key that a person pressed or released.
+    fn change(key: WindowKey, state: ElementState) -> KeyChange {
+        KeyChange {
+            key: PhysicalKey::Code(key),
+            state,
+            repeat: false,
+            synthetic: false,
+        }
+    }
+
+    fn space(pressed: bool) -> Option<WindowReport> {
+        Some(WindowReport::Key {
+            key: KeyCode::Space,
+            pressed,
+        })
+    }
+
+    /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key.
+    #[test]
+    fn req_input_001_a_key_without_a_mapping_is_not_reported() {
+        for key in [WindowKey::Home, WindowKey::Numpad0, WindowKey::CapsLock] {
+            for state in [ElementState::Pressed, ElementState::Released] {
+                let report = KeyReports::default().report_of(change(key, state));
+                assert_eq!(report, None, "{key:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn req_input_001_a_key_with_a_mapping_is_reported() {
+        assert_eq!(
+            KeyReports::default().report_of(change(WindowKey::Escape, ElementState::Pressed)),
+            Some(WindowReport::Key {
+                key: KeyCode::Escape,
+                pressed: true
+            })
+        );
+    }
+
+    #[test]
+    fn req_input_002_the_cursor_that_enters_or_leaves_is_reported() {
+        let device_id = DeviceId::dummy();
+        assert_eq!(
+            report_of(&WindowEvent::CursorEntered { device_id }),
+            Some(WindowReport::PointerEntered)
+        );
+        assert_eq!(
+            report_of(&WindowEvent::CursorLeft { device_id }),
+            Some(WindowReport::PointerLeft)
+        );
+    }
+
+    #[test]
+    fn req_input_003_the_motion_of_the_device_is_reported() {
+        assert_eq!(
+            device_report_of(&DeviceEvent::MouseMotion { delta: (1.5, -2.0) }),
+            Some(WindowReport::RawMotion { x: 1.5, y: -2.0 })
+        );
+        // The wheel comes from the window already.
+        let delta = MouseScrollDelta::LineDelta(0.0, 1.0);
+        assert_eq!(device_report_of(&DeviceEvent::MouseWheel { delta }), None);
+    }
+
+    /// REQ-INPUT-004, criterion 3: the system tells a window that gets the focus which keys
+    /// are down, and repeats the press of the last one. Neither is a new press.
+    #[test]
+    fn req_input_004_a_key_held_while_the_window_gets_the_focus_is_not_reported_as_pressed() {
+        let mut keys = KeyReports::default();
+        let pressed = change(WindowKey::Space, ElementState::Pressed);
+        let released = change(WindowKey::Space, ElementState::Released);
+
+        let at_focus = KeyChange {
+            synthetic: true,
+            ..pressed
+        };
+        assert_eq!(keys.report_of(at_focus), None);
+        // X11 does not mark the first repeat after the focus as a repeat.
+        assert_eq!(keys.report_of(pressed), None);
+
+        assert_eq!(keys.report_of(released), space(false));
+        assert_eq!(keys.report_of(pressed), space(true));
+    }
+
+    #[test]
+    fn req_input_004_a_key_that_came_up_without_the_focus_is_reported_when_pressed_again() {
+        let mut keys = KeyReports::default();
+        let pressed = change(WindowKey::Space, ElementState::Pressed);
+        let at_focus = KeyChange {
+            synthetic: true,
+            ..pressed
+        };
+        assert_eq!(keys.report_of(at_focus), None);
+        keys.focus_lost();
+        assert_eq!(keys.report_of(pressed), space(true));
+    }
+
+    #[test]
+    fn req_input_004_a_repeated_press_is_not_reported() {
+        let repeat = KeyChange {
+            repeat: true,
+            ..change(WindowKey::Space, ElementState::Pressed)
+        };
+        assert_eq!(KeyReports::default().report_of(repeat), None);
     }
 }
