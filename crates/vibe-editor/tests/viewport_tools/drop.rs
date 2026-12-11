@@ -114,3 +114,46 @@ fn req_editor_030_only_models_and_scenes_are_dropped() {
     assert_eq!(harness.state().session.scenes.len(), 1);
     assert!(!harness.state().session.can_undo());
 }
+
+/// Drags the tile `name` over the viewport and drops it there. Returns whether the drag
+/// carried something while it was held over the viewport.
+fn drag_tile_to_viewport(harness: &mut Shell, name: &str) -> bool {
+    let from = tile_centre(harness, name);
+    let to = harness.state().viewport.rect.center();
+    harness.hover_at(from);
+    harness.drag_at(from);
+    harness.run();
+    for step in [0.25, 0.5, 0.75, 1.0] {
+        harness.hover_at(from.lerp(to, step));
+        harness.run();
+    }
+    let carried = egui::DragAndDrop::has_any_payload(&harness.ctx);
+    harness.drop_at(to);
+    harness.run();
+    carried
+}
+
+#[test]
+fn req_editor_030_tiles_of_folders_and_images_cannot_be_dragged() {
+    let dir = TempDir::new().expect("temp dir");
+    let session = project_session(&dir);
+    let content = dir.path().join("demo").join("Content");
+    std::fs::create_dir(content.join("Props")).expect("folder");
+    let image = image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 30, 30, 255]));
+    image.save(content.join("brick.png")).expect("image");
+    let mut harness = harness(session);
+
+    for name in ["Props", "brick.png"] {
+        assert!(
+            !drag_tile_to_viewport(&mut harness, name),
+            "{name} is dragged"
+        );
+    }
+    assert!(entity_names(&harness).is_empty());
+    assert_eq!(harness.state().session.scenes.len(), 1);
+    assert!(!harness.state().session.can_undo());
+
+    // The tile of a model, dragged the same way, is.
+    assert!(drag_tile_to_viewport(&mut harness, "robot.glb"));
+    assert_eq!(entity_names(&harness), ["robot"]);
+}
