@@ -23,6 +23,8 @@ Three cases break this today.
 
 REQ-PHYS-005 covers a body and a collider added in the same frame, and a collider added to an entity that already has a body. It does not cover these cases.
 
+The rationale describes the code before issue #306.
+
 ## Acceptance criteria
 
 1. An entity has a `Collider`. `RigidBodyType` is added in a later update. After that update the parent of the entity's rapier collider is the entity's rapier body.

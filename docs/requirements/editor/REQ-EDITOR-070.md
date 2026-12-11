@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-070 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #125 |
 | Crates | `vibe-editor` |
 
@@ -15,7 +15,7 @@ The viewport SHALL draw every enabled entity of the active scene that a game dra
 
 ## Rationale
 
-`EntityRenderer` has room for 256 entities (`MAX_ENTITIES` in `crates/vibe-editor/src/entity_renderer.rs`). It takes the first 256 entities of the document, disabled ones included, and draws the enabled ones among them; every entity after them is left out with no message. The hit test does not apply that limit (REQ-EDITOR-024, Notes), so an entity that is not drawn can still be clicked.
+`EntityRenderer` has room for 256 entities (`MAX_ENTITIES` in `crates/vibe-editor/src/entity_renderer.rs`). It draws the first 256 enabled entities of the document; every enabled entity after them is left out with no message. Before pull request #443 it took the first 256 entities, disabled ones included, and drew the enabled ones among them. The hit test does not apply that limit (REQ-EDITOR-024, Notes), so an entity that is not drawn can still be clicked.
 
 ## Acceptance criteria
 
@@ -33,5 +33,7 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer.rs`, nam
 With REQ-EDITOR-068 the scene is drawn by the engine's renderer, whose table of objects grows with the scene, so criterion 1 follows from it. Criterion 2 can be met at once in `EntityRenderer::prepare` by counting only enabled entities against the limit; criterion 3 by the warning there. No timing is asked for: how fast a large scene is drawn is a question of the renderer (issue #86).
 
 The work is tracked in issue #321.
+
+Accepted by the maintainer on 2026-12-12 (#471).
 
 **As built (issue #321, first step): criterion 2.** `EntityRenderer::prepare` leaves out the disabled entities before it takes the first 256, so they take no room. `req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones` in `crates/vibe-editor/tests/viewport.rs` draws 300 disabled entities and then one enabled entity, and finds the enabled one in the picture; it is in that file, with the other tests of the viewport's picture, until `crates/vibe-editor/tests/viewport_renderer.rs` exists. Criteria 1, 3 and 4 are left for the next steps.

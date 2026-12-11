@@ -17,6 +17,8 @@ The engine SHALL provide a startup schedule whose systems run exactly once, befo
 
 One-time work such as loading the initial scene is implemented as an ordinary per-frame system guarded by a flag (`crates/vibe-engine/src/game.rs:188`). When the work fails the flag is never set, so it is repeated every frame.
 
+This describes the code before this requirement. The engine now loads the initial scene in a system that runs once, before the startup systems (see the Notes), and line 188 of `game.rs` is other code.
+
 ## Acceptance criteria
 
 1. A system added to the startup schedule runs once over any number of frames.

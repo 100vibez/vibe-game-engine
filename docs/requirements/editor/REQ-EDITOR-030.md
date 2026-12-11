@@ -29,6 +29,8 @@ The old interface accepts the same drops: a scene file is opened, and a model be
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session/viewport.rs` drives the operation of the session.
 
+**Not covered by a test yet (#474):** criterion 1: that tiles of folders and images cannot be dragged; only a file of another type is tested.
+
 ## Notes
 
 When the ray meets the ground behind the camera or more than 100 units away, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The components of the entity are stated by REQ-SCENE-010 to REQ-SCENE-012: a `Mesh` whose source names the file by a path relative to the project folder, and no `Material`. A model can therefore be added only while a project is open. Images are not accepted, as in the old interface.

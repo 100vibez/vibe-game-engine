@@ -43,4 +43,4 @@ Alternatives considered:
 - The viewport reads `base_color` and falls back to `color`. Old scenes would keep their look in the editor, but the editor would again show something that a game does not. Criterion 4 rules this out; drop the criterion to allow it.
 - The editor rewrites `color` to `base_color` when it opens a scene. A migration is worth it only if scenes in the old shape exist outside the repository.
 
-The viewport draws every entity as a cube, with or without a `Mesh`. That is not changed here (issue #125).
+The viewport draws every entity as a cube, with or without a `Mesh`. That is not changed here (REQ-EDITOR-068, issue #321).

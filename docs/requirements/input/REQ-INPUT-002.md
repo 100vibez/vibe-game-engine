@@ -26,3 +26,9 @@ The per-frame mouse delta SHALL be the sum of all movement received during the f
 ## Verification
 
 Unit tests on `Mouse` feeding sequences of motion events and frame resets.
+
+## Notes
+
+Criterion 3 already holds: the system that writes `Mouse` clears the delta before it reads the reports of the frame. `req_core_013_the_mouse_is_written_from_reports_and_its_frame_values_are_cleared` in `crates/vibe-input/tests/systems.rs` checks it.
+
+The unit test `test_mouse_position_and_delta` in `crates/vibe-input/src/mouse.rs` expects the jump of criterion 2: the first motion to (100, 200) gives a delta of (100, 200). It changes with criterion 2.

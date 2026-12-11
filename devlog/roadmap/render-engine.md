@@ -12,7 +12,7 @@ For what works today and for known problems, see [rendering status](../status/re
 Everything that is open, with its issue where there is one, is in the [backlog](rendering-backlog.md).
 The tracker on GitHub is #86.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12 (#471)
 
 ---
 
@@ -31,8 +31,8 @@ The tracker on GitHub is #86.
 ## Step 1: Measure
 
 - [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`, with scenes for many materials, the counters and a check of them in CI.
-- [ ] Counters per frame, checked in CI (REQ-RND-013, #89). In progress: pull request #337 is open.
-- [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing (#90).
+- [x] Counters per frame, checked in CI (REQ-RND-013, #89, #337). The comparison with a capture of a GPU debugger is not recorded.
+- [x] CPU and GPU timings per pass (REQ-RND-014, #90, #355). Showing them in the viewer of REQ-RND-016 is left.
 - [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. Reflections on the screen and indirect light alone moved to #201.
 
 ## Step 2: Reference scene
@@ -41,13 +41,14 @@ The tracker on GitHub is #86.
 - [x] Transparency mode from model files (REQ-RND-011).
 - [x] Double-sided surfaces from model files (REQ-RND-012).
 - [x] Shadows with holes for materials with an alpha cutoff.
-- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, #92). It is drawn and measured; a script that fetches it is missing.
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, accepted on 2026-12-12). It is fetched (`scripts/fetch_sponza.py`, #328), drawn and measured. The viewer, one place for sun and sky, and the credits are missing.
 - [x] Cheaper ambient occlusion (REQ-RND-017).
 - [x] Shadow maps that are kept (REQ-RND-018), for the sun.
 
 ## Step 3: Render scene
 
-- [x] Keep the buffers of objects between frames. Bind groups of effects are still made in every frame.
+- [x] Keep the buffers of objects between frames.
+- [ ] A still frame makes no GPU objects (REQ-RND-035). Buffers are kept since #387 and #403; about 69 bind groups per frame are left (#382).
 - [x] Skip objects outside the view.
 - [x] Draw equal objects as instances.
 
@@ -59,17 +60,17 @@ The tracker on GitHub is #86.
 
 ## Step 5: Frame graph
 
-The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md`, with its own steps (#217). By the maintainer's decision of 2026-12-05 it comes before new techniques. Steps 0 to 2 of that record are done (#225, #228, #265); step 3 is open (#274), and steps 4 to 6 are not started.
+The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md`, with its own steps (#217). All six are done (#225, #228, #265, #274, #384, #421, #431): REQ-RND-029 and REQ-RND-030 are verified.
 
-- [ ] Typed resources. Missing inputs are reported when the graph is built.
+- [x] Typed resources. Missing inputs are reported when the graph is built, with the name of the pass (#274, #384).
 - [ ] Views.
-- [ ] Features that a game can add.
-- [ ] Keep passes and sky textures when the window is resized.
-- [ ] Build debug passes only when a debug view is on.
+- [x] Features that a game can add, at three points, and its own version of ambient occlusion (#431).
+- [ ] Keep passes and sky textures when the window is resized. A pass is kept for one size today.
+- [x] Build debug passes only when a debug view is on (#412).
 
 ## Step 6: Assets and materials
 
-- [ ] Loading in the background, with a budget.
+- [ ] Loading in the background, with a budget. Files are read off the main thread with a budget of time per frame (REQ-ASSET-009). A budget of memory, and placeholders until an asset is there, are left.
 - [x] Compressed textures (REQ-RND-025, REQ-RND-026).
 - [ ] The texture table.
 - [ ] Shared materials and surface functions.
@@ -89,7 +90,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Motion vectors for moving objects.
 - [ ] Skinning.
 - [x] Temporal anti-aliasing on the HDR image.
-- [ ] Upscaling.
+- [ ] Upscaling. Studied (#276, #290); the temporal pass upscales in #283, with a spatial baseline in #285 (parent #268).
 - [ ] Temporal accumulation for SSR.
 
 ## Step 9: GPU-driven drawing
@@ -121,9 +122,9 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
-- [ ] Fonts and layout in their own crate, and the debug overlay on top (REQ-TEXT-001 to REQ-TEXT-004). Before the times per pass are shown.
-- [ ] Text on the screen for games (REQ-TEXT-005).
-- [ ] Text in the world (REQ-TEXT-006). Needs step 5.
+- [x] Fonts and layout in their own crate (`vibe-text`), and the debug overlay on top (#101, #339). REQ-TEXT-002 is verified; 001, 003 and 004 are implemented, with tests missing (#474).
+- [ ] Text on the screen for games (REQ-TEXT-005, accepted).
+- [ ] Text in the world (REQ-TEXT-006, accepted).
 
 ## Studies
 
@@ -134,8 +135,8 @@ A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-ch
 - [ ] Temporal anti-aliasing and motion. Built before its study (ADR-0006), and studied since: [anti-aliasing](../research/study-anti-aliasing.md) (#290) and [temporal upscaling](../research/study-temporal-upscaling.md) (#275, a proposal whose quality is not measured yet). Flicker is not measured against a reference
 - [ ] Shadows of the sun. Built before its study, see ADR-0006
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
-- [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. One picture limit is missed there (#181)
-- [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5. The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn and a second round is open (#201). The rays on an RTX 2080 Super are #184
+- [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. The picture limit that was missed there is met since #344 (#181)
+- [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5, and the rays on an RTX 2080 Super (#184, #364). The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn and a second round is open (#201)
 - [ ] Reflections and many lights, with the same rays
 
 ## During all steps

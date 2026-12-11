@@ -17,6 +17,8 @@ Whether a collider is a sensor SHALL be decided by the `sensor` field of its `Co
 
 The crate has two ways to say that a collider is a sensor. `sync_new_colliders` in `systems.rs` reads the field `Collider::sensor` and passes it to rapier, so the field works. The marker component `Sensor` in `components.rs` is exported from the crate root and the crate prelude and is read by no system. An entity with the `Sensor` marker and `Collider::sensor == false` is a solid collider.
 
+The rationale describes the code before issue #316.
+
 ## Acceptance criteria
 
 1. A dynamic body falls through a static collider whose `Collider::sensor` is `true`.

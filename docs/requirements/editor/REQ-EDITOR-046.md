@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-046 |
 | Area | Editor |
 | Priority | High |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #45; issue #124 |
 | Crates | `vibe-editor` |
 
@@ -30,7 +30,9 @@ Until issue #124, with nothing saved yet in the run, the first check counted the
 
 ## Verification
 
-`req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode` and `req_editor_046_the_first_change_is_not_saved_at_once` in `crates/vibe-editor/tests/play_mode.rs`; `req_editor_051_the_copy_is_next_to_the_scene_and_hidden` and `req_editor_051_every_changed_scene_with_a_file_gets_a_copy` in `crates/vibe-editor/tests/autosave.rs`. They call `EditorSession::autosave_if_due` with chosen times. The messages of criterion 6 have no test of their own.
+`req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode` and `req_editor_046_the_first_change_is_not_saved_at_once` in `crates/vibe-editor/tests/play_mode.rs`; `req_editor_051_the_copy_is_next_to_the_scene_and_hidden` and `req_editor_051_every_changed_scene_with_a_file_gets_a_copy` in `crates/vibe-editor/tests/autosave.rs`. They call `EditorSession::autosave_if_due` with chosen times.
+
+**Not covered by a test yet (#474):** criterion 6: the message for the Console for each copy, and the error for a copy that could not be written.
 
 ## Notes
 

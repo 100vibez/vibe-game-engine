@@ -19,6 +19,8 @@ Each `CollisionStarted` and `CollisionStopped` SHALL be delivered exactly once t
 
 Today the queues stay empty, because nothing sends an event: `physics_step` passes `&()` to rapier as its event handler (REQ-PHYS-001, criterion 4). Once REQ-PHYS-001 is implemented, every event that is sent stays in memory until the app exits.
 
+The rationale describes the code before issue #302.
+
 ## Acceptance criteria
 
 1. Two bodies come into contact. A system with `EventReader<CollisionStarted>` that runs on every update reads one event for the pair, counted over all updates.

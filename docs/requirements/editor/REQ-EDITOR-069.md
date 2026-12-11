@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-069 |
 | Area | Editor |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #125 |
 | Crates | `vibe-editor` |
 
@@ -15,7 +15,7 @@ The viewport SHALL draw, hit-test, focus and put the gizmo on each entity at its
 
 ## Rationale
 
-The transform of an entity in a scene is relative to its parent (`EntityData::transform`, `crates/vibe-scene/src/entity.rs`), and a game combines it with the transforms of the ancestors. The viewport uses the entity's own transform alone: `EntityRenderer::prepare` for the drawing, `entity_at` in `crates/vibe-editor/src/shell/viewport/pick.rs` for the click, `focus_on_selection` in `crates/vibe-editor/src/session/viewport.rs` for Focus, and the gizmo for its position and its local axes (REQ-EDITOR-063, Notes). A child of a moved, rotated or scaled parent is therefore shown, clicked and dragged in another place than the game shows it.
+The transform of an entity in a scene is relative to its parent (`EntityData::transform`, `crates/vibe-scene/src/entity.rs`), and a game combines it with the transforms of the ancestors. Before pull request #443 the viewport used the entity's own transform alone: `EntityRenderer::prepare` for the drawing, `entity_at` in `crates/vibe-editor/src/shell/viewport/pick.rs` for the click, `focus_on_selection` in `crates/vibe-editor/src/session/viewport.rs` for Focus, and the gizmo for its position and its local axes (REQ-EDITOR-063, Notes). A child of a moved, rotated or scaled parent was therefore shown, clicked and dragged in another place than the game shows it.
 
 ## Acceptance criteria
 
@@ -41,6 +41,8 @@ The drawing in criteria 1 and 7 depends on REQ-EDITOR-068. Criteria 2 to 6 do no
 This changes what REQ-EDITOR-024 (Notes), REQ-EDITOR-026 and REQ-EDITOR-063 (Notes) say about the transform of the parent; the implementing pull request updates them.
 
 The work is tracked in issue #321.
+
+Accepted by the maintainer on 2026-12-12 (#471).
 
 **As built (issue #321, first step): criteria 2 to 6 and 8.** The world transform is computed from the `SceneDocument` by `crates/vibe-editor/src/world_transform.rs`. Its unit tests `req_editor_069_*` cover criterion 8 and a chain of parents in a circle, and compare the result with `compute_global_transforms` for the same scene spawned into a world. The hit test (`entity_at`), the gizmo, Focus (`focus_on_selection`) and the cubes that `EntityRenderer` draws use it. The tests of criteria 2 to 6 are in `crates/vibe-editor/tests/viewport_tools/hierarchy.rs`.
 

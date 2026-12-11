@@ -28,6 +28,8 @@ A project's files are spread over many folders; searching folder by folder is sl
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the matching without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_017_*`.
 
+**Not covered by a test yet (#474):** criterion 3: that the grid says "No assets match" when no file is found.
+
 ## Notes
 
 The old interface highlights the matching part of each name; the grid does not. Search text and filter are kept for the run of the editor and are not saved.

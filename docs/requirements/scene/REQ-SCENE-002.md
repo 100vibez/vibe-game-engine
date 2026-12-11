@@ -15,7 +15,7 @@ When the initial scene cannot be loaded or spawned, the engine SHALL report the 
 
 ## Rationale
 
-`load_and_spawn_scene_system` returns early on every error path without marking the scene as handled (`crates/vibe-engine/src/game.rs:188-249`), so the file is read, parsed and logged every frame. Combined with the spawner behaviour this spawns all entities again every frame.
+This describes the code before the change. `load_and_spawn_scene_system` returns early on every error path without marking the scene as handled (`crates/vibe-engine/src/game.rs:188-249`), so the file is read, parsed and logged every frame. Combined with the spawner behaviour this spawns all entities again every frame.
 
 ## Acceptance criteria
 

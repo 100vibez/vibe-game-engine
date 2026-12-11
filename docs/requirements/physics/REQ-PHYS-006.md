@@ -17,6 +17,8 @@ When writing a simulated pose back to the ECS, the physics system SHALL convert 
 
 The rapier world pose is written directly into the local `Transform` (`crates/vibe-physics/src/systems.rs:477-509`), which is wrong for any body with a parent.
 
+The rationale describes the code before issue #306.
+
 ## Acceptance criteria
 
 1. A dynamic body that is a child of an entity translated by (10, 0, 0) has a `GlobalTransform` equal to its rapier pose after write-back.

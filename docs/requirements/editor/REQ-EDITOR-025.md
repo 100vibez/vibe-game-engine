@@ -29,6 +29,8 @@ The transform tools are the editor's way to place entities. The old interface ha
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_025_*`; `req_editor_025_no_transform_drag_in_play_mode` in `crates/vibe-editor/tests/session/viewport.rs` checks that the session refuses a drag in play mode. The snapshot is `tests/snapshots/viewport_move_gizmo.png`.
 
+**Not covered by a test yet (#474):** criterion 4: the case with no selection, and the paused case in the viewport (the session refuses a drag while paused, in `req_editor_025_no_transform_drag_in_play_mode`).
+
 ## Notes
 
 X is red, Y green and Z blue; the handle under the pointer, or being dragged, is drawn brighter. The handles are drawn with the egui painter over the texture of the rendered scene, projected with the camera's view-projection matrix, so that they need no GPU device and can be tested without a window. Their shapes and hit tests are those of the old gizmo (`crate::gizmo`), whose toolkit-free math is reused; its wgpu drawing is not. The gizmo is 0.15 times the distance from the camera to the entity long, so it keeps its size on screen; the old interface uses the distance from the camera to its focus point, so its gizmo grows or shrinks when the entity is far from that point. The keys Q, W, E and R are REQ-EDITOR-043.

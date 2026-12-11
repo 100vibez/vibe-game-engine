@@ -5,7 +5,7 @@
 | ID | REQ-RND-020 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Comparison with a path tracer (REQ-RND-019), issue #116; `docs/decisions/ADR-0006-light-and-frame.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -29,7 +29,7 @@ Without it, the sky lights every surface as if it stood in the open. In Intel Sp
 
 ## Verification
 
-Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs`.
+Built in #156. Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs`.
 
 | Criterion | Test |
 |---|---|
@@ -46,3 +46,5 @@ Picture tests are in `crates/vibe-engine/tests/render_features/indirect_light.rs
 Objects that move receive indirect light. They do not block or reflect it.
 
 The mean difference of the Sponza scene is still 16%. The next technique was compared in `devlog/research/study-rays-and-indirect-light.md`. The limits that REQ-RND-028 proposed for it were withdrawn on 2026-12-05 (pull request #202); the lower limit is open until the second round of the study (#201).
+
+Accepted by the maintainer on 2026-12-12 (#471).

@@ -26,12 +26,12 @@
 
 ## Verification
 
-Integration tests in `crates/vibe-input/tests/`, named `req_input_006_*`, that build an `App` with `InputPlugin`, call `App::update` and read the resource. That the resource is there at all is already checked by `req_core_013_the_plugin_adds_the_input_resources` in `crates/vibe-input/tests/systems.rs`.
+Integration tests in `crates/vibe-input/tests/`, named `req_input_006_*`, that build an `App` with `InputPlugin`, call `App::update` and read the resource. That the resource is there at all is already checked by `req_core_013_the_plugin_adds_the_input_resources` in `crates/vibe-input/tests/systems.rs`. The example of `crates/vibe-input/README.md` is compiled and run as a doctest: a startup system with `ResMut<InputActions>` adds an action in an `App` with `InputPlugin`, without a panic.
+
+**Not covered by a test yet (#474):** no test named `req_input_006_*` exists. Criterion 1: that the resource has no actions. Criterion 2: that the added action is in the resource afterwards. Criterion 3: the whole criterion. Criterion 4: the whole criterion.
 
 ## Notes
 
 Design choice: the engine inserts the resource. The alternative is to leave it to the game and say so in the documentation, or to take `InputActions` out of the prelude. Inserting it is chosen because the other three input resources are inserted, and an empty action map costs nothing.
 
 `InputPlugin` (`crates/vibe-input/src/systems.rs`) inserts the four resources with `init_resource`, which keeps one the app already has, since REQ-CORE-013. `DefaultPlugins` adds `InputPlugin`, so a game built with `Game` has the resource.
-
-The methods `InputActions::pressed`, `just_pressed` and `just_released` take the keyboard, the mouse and the touches as arguments. The example in `crates/vibe-input/README.md` calls `actions.bind(...)` and `actions.pressed("name")` with one argument; neither exists. That is an error of the README and is not part of this requirement.

@@ -34,7 +34,7 @@ The two places also read the hierarchy in different ways: one walks down through
 
 ## Verification
 
-Tests named `req_core_016_*` in `crates/vibe-core/tests/`, each with an app and frames: criteria 1 and 2 with a chain of three entities; criterion 3 with a child that no `Children` lists; criteria 4 to 6 with a system that counts the entities of `Changed<GlobalTransform>` in frames where nothing moved, one entity moved, a parent moved, a parent link changed and was removed. Criterion 7 is measured with an example program of `vibe-core`. Criterion 8 is a test of `vibe-engine` that moves a parent and reads what is given to the renderer, and a search of the workspace for a second walk of the hierarchy. Criterion 9 is the picture tests.
+Tests named `req_core_016_*` in `crates/vibe-core/tests/`, each with an app and frames: criteria 1 and 2 with a chain of three entities; criterion 3 with a child that no `Children` lists; criteria 4 to 6 with a system that counts the entities of `Changed<GlobalTransform>` in frames where nothing moved, one entity moved, a parent moved, a parent link changed and was removed. Criterion 7 is measured with an example program of `vibe-core`. Criterion 8 is `camera_view_follows_the_parent` in `crates/vibe-engine/src/render/extraction/tests.rs`, which moves a parent and reads what is given to the renderer, and a search of the workspace for a second walk of the hierarchy. Criterion 9 is the picture tests.
 
 ## Notes
 

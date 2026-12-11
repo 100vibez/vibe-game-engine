@@ -1,6 +1,6 @@
 # Rendering: Current State
 
-**Last verified:** 2026-12-05 (documents and issues; the tests were last run for 2026-12-04)
+**Last verified:** 2026-12-12: every requirement checked against the code, and the issues against GitHub (#471). The tests were last run on 2026-12-11 (#455).
 
 This page is the source of truth for what the renderer does. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md), and the [backlog](../roadmap/rendering-backlog.md) for everything that is open.
 
@@ -47,12 +47,16 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Bloom | Fixed settings | `post_processing::bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
 | Exposure | By hand, or adapted to the brightness of the picture | `exposure::*` (by hand: not tested) |
-| FXAA | One quality level | `post_processing::fxaa_softens_edges` |
+| FXAA | Three quality levels and their settings (`FxaaSettings`) | `post_processing::fxaa_softens_edges`, `settings::every_setting_of_fxaa_changes_the_picture` |
 | TAA | Before bloom and tone mapping. Follows the camera and each object | `temporal::*` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
 | Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
 | Changes while the game runs | Materials, shadows that are switched off and on, objects that stop | `changes::*` |
 | Every combination of features | | `pipeline::every_feature_combination_renders` |
+| Every setting of a slot changes the picture | Shadows, contact shadows, ambient occlusion, reflections, bloom, FXAA. A setting changed while the game runs gives the picture of a fresh start | `settings::*` |
+| Features of the game | At three points of the frame, and the game's own ambient occlusion (REQ-RND-030) | `game_features::*` |
+| Times of every pass | On the CPU and the GPU, switched on while the game runs (REQ-RND-014) | `pass_times::*` |
+| Counts of every frame | Draw calls, triangles, new GPU objects and uploads, checked in CI (REQ-RND-013) | `crates/vibe-engine/tests/frame_counts.rs` |
 
 ## Compared with a path tracer
 
@@ -79,13 +83,17 @@ The last line is the weakest. Its light is measured by probes that are far apart
 
 `cargo run --release -p vibe-benchmark` draws fixed scenes with a moving camera. See the [readme of the tool](../../tools/benchmark/README.md). On an Apple M5 at 1920×1080, with all effects:
 
-| Scene | 2026-12-03, without indirect light | 2026-12-04, with indirect light |
-|---|---|---|
-| Sponza | 57 FPS (17.5 ms) | 94 FPS (10.7 ms) |
-| 2,500 objects | 23 FPS (44.2 ms) | 137 FPS (7.3 ms) |
-| 10,000 objects | 6 FPS (181 ms) | 118 FPS (8.5 ms) |
-| 64 lights | 22 FPS (45.4 ms) | 121 FPS (8.3 ms) |
-| 1,024 lights | Not possible | 119 FPS (8.4 ms) |
+| Scene | 2026-12-03, without indirect light | 2026-12-04, with indirect light | 2026-12-11 (`76413e5`) |
+|---|---|---|---|
+| Sponza | 57 FPS (17.5 ms) | 94 FPS (10.7 ms) | 85 FPS (11.7 ms) |
+| 2,500 objects | 23 FPS (44.2 ms) | 137 FPS (7.3 ms) | 120 FPS (8.3 ms) |
+| 10,000 objects | 6 FPS (181 ms) | 118 FPS (8.5 ms) | 104 FPS (9.6 ms) |
+| 64 lights | 22 FPS (45.4 ms) | 121 FPS (8.3 ms) | 110 FPS (9.1 ms) |
+| 1,024 lights | Not possible | 119 FPS (8.4 ms) | 110 FPS (9.1 ms) |
+| 64 materials | | | 99 FPS (10.1 ms) |
+| 1,024 materials | | | 89 FPS (11.2 ms) |
+
+The column of 2026-12-11 is the median of five runs, measured for #455 as REQ-RND-031 asks. Runs of one build spread by up to 15% there (Sponza 75 to 88 FPS), so a change of a few percent between the columns is not a finding. Why the numbers are lower than on 2026-12-04 has not been looked into.
 
 The same scenes on an NVIDIA GeForce RTX 2080 Super, with the pictures of the comparison above, are in [the measurement of 2026-12-04](../measurements/2026-12-rtx-2080-super/README.md).
 
@@ -138,7 +146,5 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms.
 - 1,024 lamps cost 1.1 ms. REQ-RND-024 allows 1 ms.
-- On an RTX 2080 Super, compressed textures miss the picture limit of REQ-RND-025 in one picture: 1.01% where 1% is allowed (#181).
-- A game logs an error once per second while its window is not shown on Wayland (#165).
 - Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (finding 22).
-- Loading textures waits in the first frame. Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s.
+- Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s. Frames go on meanwhile, since loading left the main thread (REQ-ASSET-009).

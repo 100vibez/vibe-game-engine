@@ -35,7 +35,7 @@ The only code that reads `is_active` is `camera_update_system`, which `RenderPlu
 | 1 to 4 | Picture tests named `req_rnd_033_*` with the headless renderer in `crates/vibe-engine/tests/render_features/active_camera.rs`, which read the color at the centre of the frame |
 | 4 (the warning) | `the_warning_is_due_once_for_each_set_of_active_cameras` in `crates/vibe-engine/src/render/extraction/active_camera.rs` |
 | 5 | `req_rnd_033_the_fly_camera_moves_the_active_camera` in `crates/vibe-engine/src/render/camera_controls.rs`, with an inactive camera spawned before the active one |
-| 6 | Review: `camera_update_system` is removed, and `RenderPlugin` adds no system |
+| 6 | Review: `camera_update_system` is removed, and `RenderPlugin` was removed too (#374) |
 
 ## Notes
 

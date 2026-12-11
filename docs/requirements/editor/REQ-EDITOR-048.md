@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-048 |
 | Area | Editor |
 | Priority | Low |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #141; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -26,7 +26,9 @@ The title is what the task bar and the window switcher show. With several editor
 
 ## Verification
 
-`req_editor_048_the_title_names_the_project_and_the_active_scene` in `crates/vibe-editor/tests/status.rs` checks `EditorShell::window_title`. That the window applies it (`Gpu::set_title`, called after every frame) is not covered by an automatic test.
+`req_editor_048_the_title_names_the_project_and_the_active_scene` in `crates/vibe-editor/tests/status.rs` checks `EditorShell::window_title`.
+
+**Not covered by a test yet (#474):** criterion 4: that the window applies the title (`Gpu::set_title`, called after every frame).
 
 ## Notes
 

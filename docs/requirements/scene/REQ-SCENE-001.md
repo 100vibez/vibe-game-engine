@@ -15,7 +15,7 @@ Scene spawning SHALL validate the whole document first and SHALL leave the world
 
 ## Rationale
 
-The spawner creates entities and then resolves parents (`crates/vibe-scene/src/spawner.rs:102`). A scene with one dangling parent returns an error after its entities already exist.
+This describes the code before the change. The spawner creates entities and then resolves parents (`crates/vibe-scene/src/spawner.rs:102`). A scene with one dangling parent returns an error after its entities already exist.
 
 ## Acceptance criteria
 

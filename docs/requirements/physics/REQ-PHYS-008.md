@@ -33,7 +33,7 @@ The `GravityScale`, `Damping`, `LockedAxes` and `Ccd` components of an entity SH
 
 ## Verification
 
-Tests named `req_phys_008_*` in `crates/vibe-physics/tests/body_modifiers.rs`, for criteria 1 to 10. Each uses a `vibe_core::App` with a physics plugin, runs a known number of fixed steps and asserts the velocity or the position of the rapier body. Criterion 11 has no test: it waits for the 2D backend (issue #314).
+Tests named `req_phys_008_*` in `crates/vibe-physics/tests/body_modifiers.rs`, for criteria 1 to 10. Each uses a `vibe_core::App` with a physics plugin, runs a known number of fixed steps and asserts the velocity or the position of the rapier body. Criterion 11 has no test: it waits for the 2D job of REQ-PHYS-007, and 2D is designed as a whole first (#373, ADR-0014).
 
 ## Notes
 

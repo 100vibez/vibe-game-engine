@@ -17,6 +17,8 @@ The physics step SHALL run in the fixed-timestep schedule, so that simulated tim
 
 `physics_step` advances the world by a fixed 1/60 s once per rendered frame (`crates/vibe-physics/src/systems.rs:394`). At 144 Hz the simulation runs 2.4 times too fast.
 
+The rationale describes the code before issue #302.
+
 ## Acceptance criteria
 
 1. A body in free fall covers the same distance (± 2%) after one second of wall-clock time at frame rates of 30, 60 and 144 Hz.

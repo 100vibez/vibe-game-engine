@@ -41,7 +41,9 @@ The engine SHALL define the type of the world, with the operations of the list b
 
 ## Verification
 
-Tests named `req_core_008_*` in `crates/vibe-core/tests/ecs_types.rs` cover each row of the table of criterion 2, and criteria 3 and 5. Criteria 1, 6 and 7 hold when the workspace compiles, for the reason given in REQ-CORE-007. Criterion 8 is the test suite.
+Tests named `req_core_008_*` in `crates/vibe-core/tests/ecs_types.rs` cover the rows Entities, Components of one entity, Resources and Queries of the table of criterion 2, and criteria 3 and 5. The row Hierarchy is the tests `req_core_004_*` in `crates/vibe-core/tests/hierarchy.rs`. The row Events is `req_core_014_code_that_holds_the_world_sends_an_event_and_counts_the_kept_ones` in `crates/vibe-core/tests/system_params.rs`. Criteria 1, 6 and 7 hold when the workspace compiles, for the reason given in REQ-CORE-007. Criterion 8 is the test suite.
+
+**Not covered by a test yet (#474):** criterion 2: the row Changes, `World::increment_change_tick`. The only caller is `collect_renderable_entities` in `crates/vibe-engine/src/render/extraction.rs`.
 
 ## Notes
 

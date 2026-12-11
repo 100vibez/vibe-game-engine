@@ -28,6 +28,8 @@ In the old interface the transform fields cannot be edited, and the transform co
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/inspector/` and a test of the operation in `crates/vibe-editor/tests/session/inspector.rs`, all named `req_editor_013_*`.
 
+**Not covered by a test yet (#474):** criterion 1: that the value and the scene change while the drag goes on; criterion 3: that moving the focus elsewhere applies a typed number; criterion 4: a rotation that is dragged.
+
 ## Notes
 
 The Euler angles shown for a rotation set elsewhere (by undo, by a file, by another pane) are one of the triples that describe it; they may differ from the angles first typed.

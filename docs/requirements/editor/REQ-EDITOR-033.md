@@ -30,6 +30,8 @@ Without these the egui editor cannot keep any work. The old interface has the sa
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, named `req_editor_033_*`. The native file dialog is replaced by a picker that answers with prepared paths and records the requests.
 
+**Not covered by a test yet (#474):** criterion 1: that cancelling the file dialog of Open Scene... changes nothing; criterion 4: that the file dialogs start in the content folder when the project has no `Scenes` folder.
+
 ## Notes
 
 The shortcuts are REQ-EDITOR-041, and Open Recent Scene and Save Project are REQ-EDITOR-040. The open scenes are shown as tabs (REQ-EDITOR-036): a scene that New Scene or Open Scene... moved away from stays open in its tab, and is asked about by REQ-EDITOR-034.

@@ -31,6 +31,8 @@ In the old interface a shortcut and its menu item are separate code, and Delete 
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_editor_041_*`; Ctrl+W is in `req_editor_039_closing_a_scene_with_changes_asks_about_that_scene_only`.
 
+**Not covered by a test yet (#474):** criterion 7: that Copy puts the names of the copied entities on the system clipboard.
+
 ## Notes
 
 On macOS Cmd takes the place of Ctrl. The window passes on a Paste only when the system clipboard holds text or a picture, which is why Copy puts the names there; the entities themselves are kept by the editor. This path through the real window is not covered by an automatic test.

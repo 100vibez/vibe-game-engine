@@ -32,6 +32,8 @@ The old interface loses work here (issue #45). On exit its dialog names the firs
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, and `req_editor_034_unsaved_scenes_leave_out_blank_untitled_scenes` and `req_editor_034_a_scene_is_saved_by_its_tab_whether_active_or_not` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_034_*`. The window's close button calls `EditorShell::request_exit`, which the tests call directly; the window closes once `EditorShell::exit_requested` is true. The snapshot is `tests/snapshots/unsaved_changes.png`.
 
+**Not covered by a test yet (#474):** criterion 2: that an untitled scene with no entity but with a description or metadata is asked about.
+
 ## Notes
 
 New Scene and Open Scene... close no scene, so they ask nothing; the old interface asks on New Scene although the scene stays open. Closing one scene asks the same question about that scene (REQ-EDITOR-039). The Stop of play mode and autosave, the other items of issue #45, are REQ-EDITOR-045 and REQ-EDITOR-046.
