@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-052 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #129 |
 | Crates | `vibe-editor` |
 
@@ -28,7 +28,7 @@ Autosave could be turned on only by editing the preferences file, and since the 
 
 `req_editor_052_the_edit_menu_turns_autosave_on_and_off` and `req_editor_052_the_running_editor_autosaves` in `crates/vibe-editor/tests/autosave.rs`.
 
-**Not covered by a test yet (#474):** criterion 3: that a frame is drawn at the end of the interval when no input arrives; criterion 4: that turning autosave on starts a new interval.
+`req_editor_052_turning_autosave_on_starts_a_new_interval` and `req_editor_052_the_editor_asks_for_a_frame_at_the_end_of_the_interval` in the same file check criterion 4 and the frame that the shell asks for (criterion 3); the window trial `req_editor_052_idle_window_draws_a_frame_for_autosave` in `crates/vibe-editor/tests/window.rs` checks that a window that receives no input draws that frame. The trial needs a display.
 
 ## Notes
 

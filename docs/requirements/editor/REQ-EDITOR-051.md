@@ -31,7 +31,9 @@ A copy has a use only when the editor did not end in order: after a crash, or wh
 
 Tests in `crates/vibe-editor/tests/autosave.rs`, named `req_editor_051_*`: with the session alone for the rules, and with `egui_kittest` for the question (`req_editor_051_the_shell_asks_and_recovers`, `req_editor_051_the_shell_discards`).
 
-**Not covered by a test yet (#474):** criterion 2: that Save As and creating a project remove the copy.
+`req_editor_051_creating_a_project_removes_the_copy` checks that creating a project removes the copy.
+
+**Not covered by a test yet (#474):** criterion 2: that Save As removes the copy.
 
 ## Notes
 
