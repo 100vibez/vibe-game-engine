@@ -80,6 +80,7 @@ fn hiz(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<HizPyram
                 ctx.encoder,
                 ctx.device,
                 ctx.queue,
+                ctx.bind_groups,
                 &depth,
                 &pyramid,
                 width,

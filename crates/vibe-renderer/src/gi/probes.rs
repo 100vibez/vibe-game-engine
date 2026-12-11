@@ -1,6 +1,6 @@
 //! The probes on the GPU, and the passes that measure them.
 
-use crate::pass::LightBuffers;
+use crate::pass::{KeptBindGroups, LightBuffers};
 use std::sync::Arc;
 
 use wgpu::{
@@ -170,9 +170,9 @@ impl Probes {
     }
 
     /// Measures the probes that a frame is for.
-    pub fn measure(
+    pub(crate) fn measure(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         queue: &Queue,
         encoder: &mut CommandEncoder,
         frame: &ProbeGridUniform,
@@ -182,9 +182,6 @@ impl Probes {
         let Some((boxes, triangles)) = &self.scene else {
             return;
         };
-        if frame.update_count == 0 {
-            return;
-        }
         let resources = [
             boxes.as_entire_binding(),
             triangles.as_entire_binding(),
@@ -194,7 +191,14 @@ impl Probes {
             wgpu::BindingResource::Sampler(sources.sky_sampler),
             sources.light.lamps.as_entire_binding(),
         ];
-        let sources_group = group(device, &self.sources_layout, resources);
+        let sources_group = groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("Probes"),
+            layout: &self.sources_layout,
+            entries: &entries(resources),
+        });
+        if frame.update_count == 0 {
+            return;
+        }
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Indirect Light"),
             timestamp_writes: None,
@@ -259,15 +263,21 @@ fn group<const N: usize>(
     layout: &BindGroupLayout,
     resources: [wgpu::BindingResource<'_>; N],
 ) -> BindGroup {
-    let entries: Vec<_> = (0..)
-        .zip(resources)
-        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
-        .collect();
     device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Probes"),
         layout,
-        entries: &entries,
+        entries: &entries(resources),
     })
+}
+
+/// Bindings that are numbered in the order of the resources.
+fn entries<const N: usize>(
+    resources: [wgpu::BindingResource<'_>; N],
+) -> Vec<wgpu::BindGroupEntry<'_>> {
+    (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect()
 }
 
 fn create_read_group(

@@ -25,9 +25,9 @@ pub type KeptNode<N> = Arc<Mutex<Option<N>>>;
 
 /// The pass of a feature, kept while the frame keeps its sizes and the feature its settings.
 ///
-/// A pass owns its pipelines and its textures, and makes its bind groups in every frame, so it
-/// can go on in a frame that is put together again. When the sizes or the settings change, the
-/// next frame makes a new one.
+/// A pass owns its pipelines and its textures. Its bind groups do not belong to it: they are
+/// made again when the frame is put together again (`KeptBindGroups`), so the pass can go on in
+/// that frame. When the sizes or the settings change, the next frame makes a new one.
 pub struct KeptPass<N, S = ()> {
     node: KeptNode<N>,
     made_for: Option<(FramePlan, S)>,
@@ -315,6 +315,7 @@ impl FrameBuilder {
             handles: targets,
             declared: Arc::new(declared),
             node,
+            bind_groups: Mutex::new(None),
             run,
         }
     }

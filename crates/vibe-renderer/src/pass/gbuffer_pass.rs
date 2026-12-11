@@ -31,6 +31,7 @@ use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 use crate::{shader, work::CountedDevice};
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 
 /// Normals texture format (view-space normals in Rgba16Float).
@@ -54,11 +55,12 @@ struct GBufferPipeline {
     /// For surfaces that are visible from both sides.
     double_sided: RenderPipeline,
     camera_bind_group_layout: BindGroupLayout,
-    material_bind_group_layout: BindGroupLayout,
+    /// For materials without textures.
+    untextured: BindGroup,
 }
 
 impl GBufferPipeline {
-    fn new(device: &Device, depth_format: TextureFormat, deferred: bool) -> Self {
+    fn new(device: &Device, queue: &Queue, depth_format: TextureFormat, deferred: bool) -> Self {
         let camera_bind_group_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("GBuffer Camera Bind Group Layout"),
@@ -146,11 +148,18 @@ impl GBufferPipeline {
             })
         };
 
+        let textures = DefaultTextures::new(device, queue);
         Self {
             single_sided: create(false),
             double_sided: create(true),
             camera_bind_group_layout,
-            material_bind_group_layout,
+            untextured: create_material_texture_bind_group(
+                device,
+                &material_bind_group_layout,
+                &textures.material_views(),
+                &textures.sampler,
+                "GBuffer Default Material Bind Group",
+            ),
         }
     }
 
@@ -163,8 +172,8 @@ impl GBufferPipeline {
         }
     }
 
-    fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn camera_bind_group(&self, groups: &mut KeptBindGroups, buffer: &wgpu::Buffer) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("GBuffer Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -199,8 +208,6 @@ pub struct GBufferPass {
     deferred: bool,
     /// GBuffer render pipeline.
     gbuffer_pipeline: Option<GBufferPipeline>,
-    /// Fallback textures for materials without any.
-    default_textures: DefaultTextures,
     /// Depth buffer format.
     depth_format: TextureFormat,
     /// Current render target dimensions.
@@ -237,18 +244,17 @@ impl GBufferPass {
             material_views: None,
             deferred,
             gbuffer_pipeline: None,
-            default_textures: DefaultTextures::new(device, queue),
             width,
             height,
             depth_format,
         };
 
-        pass.create_resources(device);
+        pass.create_resources(device, queue);
         pass
     }
 
     /// Creates GPU resources for the GBuffer pass.
-    fn create_resources(&mut self, device: &Device) {
+    fn create_resources(&mut self, device: &Device, queue: &Queue) {
         // Create depth texture
         let depth_texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("GBuffer Depth Texture"),
@@ -350,6 +356,7 @@ impl GBufferPass {
         if self.gbuffer_pipeline.is_none() {
             self.gbuffer_pipeline = Some(GBufferPipeline::new(
                 device,
+                queue,
                 self.depth_format,
                 self.deferred,
             ));
@@ -413,15 +420,7 @@ impl GBufferPass {
 
         let camera_buffer = &resources.view()?.camera;
 
-        let camera_bind_group =
-            pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let default_material_bind_group = create_material_texture_bind_group(
-            ctx.device,
-            &pipeline.material_bind_group_layout,
-            &self.default_textures.material_views(),
-            &self.default_textures.sampler,
-            "GBuffer Default Material Bind Group",
-        );
+        let camera_bind_group = pipeline.camera_bind_group(ctx.bind_groups, camera_buffer.as_ref());
 
         let black = wgpu::Color::TRANSPARENT;
         // Roughness of the sky, which reflects nothing
@@ -467,7 +466,7 @@ impl GBufferPass {
         pass.set_bind_group(0, &camera_bind_group, &[]);
         let lists = &resources.camera_lists;
         for list in [&lists.opaque, &lists.masked] {
-            let material = Some((2, &default_material_bind_group));
+            let material = Some((2, &pipeline.untextured));
             table.draw(&mut pass, list, 1, material, |object| {
                 pipeline.choose(object)
             });

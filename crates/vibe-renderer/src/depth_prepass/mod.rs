@@ -10,12 +10,12 @@
 //! # Usage
 //!
 //! ```ignore
-//! // Create HiZ pyramid
-//! let hiz = HizPyramid::new(&device, width, height);
 //! let hiz_pipeline = HizPyramidPipeline::new(&device);
 //!
-//! // Generate pyramid from depth buffer
-//! hiz_pipeline.generate(&mut encoder, &device, &queue, &depth_view, &hiz);
+//! // Generate the pyramid from the depth buffer, in a texture with all its levels
+//! hiz_pipeline.generate_from_texture(
+//!     &mut encoder, &device, &queue, &mut bind_groups, &depth_view, &pyramid, width, height,
+//! );
 //! ```
 
 mod hiz;

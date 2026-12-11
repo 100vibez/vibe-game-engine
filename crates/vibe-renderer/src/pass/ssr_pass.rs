@@ -264,21 +264,19 @@ impl Node for SsrPass {
             far_and_pad: [resources.camera_far, 0.0, 0.0, 0.0],
         };
 
-        // Create bind groups
-        let params_bind_group = pipeline.create_params_bind_group(ctx.device);
+        let params_bind_group = pipeline.params_bind_group(ctx.bind_groups);
 
-        let gbuffer_bind_group = pipeline.create_gbuffer_bind_group(
-            ctx.device,
+        let gbuffer_bind_group = pipeline.gbuffer_bind_group(
+            ctx.bind_groups,
             depth_view,
             normal_view,
             roughness_view,
             gbuffer_sampler,
         );
 
-        let output_bind_group = pipeline.create_output_bind_group(ctx.device);
+        let output_bind_group = pipeline.output_bind_group(ctx.bind_groups);
 
-        let hiz_bind_group =
-            pipeline.create_hiz_bind_group_from_view(ctx.device, hiz_view, hiz_sampler);
+        let hiz_bind_group = pipeline.hiz_bind_group(ctx.bind_groups, hiz_view, hiz_sampler);
 
         pipeline.trace(
             ctx.encoder,
@@ -328,23 +326,23 @@ impl Node for SsrPass {
             self.settings.debug_mode,
         );
         resolve_params.traced_pixel = ssr_params.traced_pixel;
-        let resolve_params_bind_group = resolve_pipeline.create_params_bind_group(ctx.device);
-        let resolve_ssr_bind_group = resolve_pipeline.create_ssr_bind_group(
-            ctx.device,
+        let resolve_params_bind_group = resolve_pipeline.params_bind_group(ctx.bind_groups);
+        let resolve_ssr_bind_group = resolve_pipeline.ssr_bind_group(
+            ctx.bind_groups,
             &pipeline.output_textures.hit_uv_view,
             &pipeline.output_textures.mask_view,
             &pipeline.result_sampler,
         );
         let resolve_scene_bind_group =
-            resolve_pipeline.create_scene_bind_group(ctx.device, scene_copy_view, gbuffer_sampler);
-        let resolve_gbuffer_bind_group = resolve_pipeline.create_gbuffer_bind_group(
-            ctx.device,
+            resolve_pipeline.scene_bind_group(ctx.bind_groups, scene_copy_view, gbuffer_sampler);
+        let resolve_gbuffer_bind_group = resolve_pipeline.gbuffer_bind_group(
+            ctx.bind_groups,
             roughness_view,
             normal_view,
             gbuffer_sampler,
         );
         let resolve_ibl_bind_group =
-            resolve_pipeline.create_ibl_bind_group(ctx.device, prefilter_view, prefilter_sampler);
+            resolve_pipeline.ibl_bind_group(ctx.bind_groups, prefilter_view, prefilter_sampler);
 
         resolve_pipeline.resolve(
             ctx.encoder,

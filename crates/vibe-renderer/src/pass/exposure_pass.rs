@@ -170,7 +170,7 @@ impl Node for ExposurePass {
             .zip(bindings)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Exposure"),
             layout: &self.layout,
             entries: &entries,

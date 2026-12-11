@@ -35,6 +35,7 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
+use crate::pass::KeptBindGroups;
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
@@ -301,10 +302,7 @@ impl Default for ToneMappingUniform {
 /// ```ignore
 /// let pipeline = ToneMappingPipeline::new(&device, surface_format);
 ///
-/// // Create bind group with HDR texture
-/// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer, &exposure);
-///
-/// // Render
+/// // Render, with a bind group of `pipeline.bind_group_layout`
 /// {
 ///     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
 ///         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -477,35 +475,24 @@ impl ToneMappingPipeline {
         }
     }
 
-    /// Creates a bind group for tone mapping with bloom.
+    /// The bind group of a pass, for this pipeline.
     ///
     /// # Arguments
     ///
-    /// * `device` - The WebGPU device
+    /// * `groups` - The bind groups that the pass keeps
     /// * `hdr_view` - View of the HDR source texture
     /// * `bloom_view` - View of the bloom texture
     /// * `uniform_buffer` - Buffer containing `ToneMappingUniform` data
     /// * `exposure` - Buffer with a factor for the light
-    ///
-    /// # Returns
-    ///
-    /// A bind group for use with this pipeline.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let bind_group = pipeline.create_bind_group(&device, &hdr_view, &bloom_view, &uniform_buffer, &exposure);
-    /// ```
-    #[must_use]
-    pub fn create_bind_group(
+    pub(crate) fn bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         hdr_view: &TextureView,
         bloom_view: &TextureView,
         uniform_buffer: &Buffer,
         exposure: &Buffer,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Tone Mapping Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[

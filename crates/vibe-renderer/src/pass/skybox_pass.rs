@@ -104,7 +104,7 @@ impl Node for SkyboxPass {
         let sampler = res.ibl_prefilter_sampler.as_ref();
         let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
 
-        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Skybox"),
             layout: &self.layout,
             entries: &[

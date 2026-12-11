@@ -8,6 +8,7 @@ use wgpu::{
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass};
 
@@ -83,8 +84,8 @@ impl DepthDebugPipeline {
         }
     }
 
-    fn create_bind_group(&self, device: &Device, depth_view: &TextureView) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn bind_group(&self, groups: &mut KeptBindGroups, depth_view: &TextureView) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Depth Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -135,7 +136,7 @@ impl Node for DepthDebugPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
 
-        let bind_group = self.pipeline.create_bind_group(ctx.device, depth_view);
+        let bind_group = self.pipeline.bind_group(ctx.bind_groups, depth_view);
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Depth Debug Pass"),

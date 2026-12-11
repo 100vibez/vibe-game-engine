@@ -5,13 +5,12 @@
 
 use std::sync::Arc;
 
-use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
+use wgpu::{BindGroup, BindGroupLayout, Buffer, Sampler, TextureView};
 
 use crate::gi::ProbeResources;
-use crate::pbr::{
-    create_fog_bind_group, create_shadow_bind_group, FrameEffects, ShadowInputs, SurfaceShader,
-};
+use crate::pbr::{fog_bind_group, shadow_bind_group, FrameEffects, ShadowInputs, SurfaceShader};
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{NodeError, PassResources};
 
 /// The samplers that the versions read with.
@@ -66,7 +65,7 @@ fn occlusion(
 
 /// Groups 3 and 6 for `shader`, from what the frame has made.
 pub(crate) fn surface_groups(
-    device: &Device,
+    groups: &mut KeptBindGroups,
     shader: SurfaceShader,
     layouts: &SurfaceLayouts<'_>,
     samplers: &SurfaceSamplers<'_>,
@@ -119,7 +118,7 @@ pub(crate) fn surface_groups(
             .map(|probes| (probes, samplers.probes)),
     };
     Ok([
-        create_shadow_bind_group(device, layouts.shadows, &shadows, "Surface Shadows"),
-        create_fog_bind_group(device, layouts.effects, &effects, "Surface Effects"),
+        shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),
+        fog_bind_group(groups, layouts.effects, &effects, "Surface Effects"),
     ])
 }

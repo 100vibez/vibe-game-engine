@@ -3,7 +3,7 @@
 //! This module implements physically-based rendering using a traditional forward
 //! rendering approach with per-object uniform buffers.
 
-use crate::pass::LightBuffers;
+use crate::pass::{KeptBindGroups, LightBuffers};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
     PrimitiveState, RenderPipeline, Sampler, TextureFormat, VertexState,
@@ -12,7 +12,7 @@ use wgpu::{
 use crate::objects::create_objects_layout;
 use crate::{shader, vertex::Vertex};
 
-use super::bindings::{self, ShadowInputs};
+use super::bindings;
 use super::{SurfaceEntry, SurfaceShader};
 use crate::work::CountedDevice;
 
@@ -252,58 +252,31 @@ impl PbrPipeline {
         self.shader
     }
 
-    /// Creates a camera bind group for the given buffer.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `buffer` - Buffer containing `CameraUniformPbr` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 0 during rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let camera_uniform = CameraUniformPbr::from_matrices(view, projection, position);
-    /// let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    ///     label: Some("Camera Buffer"),
-    ///     contents: bytemuck::cast_slice(&[camera_uniform]),
-    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    /// });
-    /// let camera_bind_group = pipeline.create_camera_bind_group(&device, &camera_buffer);
-    /// ```
-    pub fn create_camera_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
-        bindings::create_camera_bind_group(
-            device,
+    /// The camera bind group of a pass, for group 0. `buffer` contains a `CameraUniformPbr`.
+    pub(crate) fn camera_bind_group(
+        &self,
+        groups: &mut KeptBindGroups,
+        buffer: &Buffer,
+    ) -> BindGroup {
+        bindings::camera_bind_group(
+            groups,
             &self.camera_bind_group_layout,
             buffer,
             "PBR Camera Bind Group",
         )
     }
 
-    /// Creates the bind group for the light of the scene, for group 1.
-    pub fn create_lighting_bind_group(&self, device: &Device, light: &LightBuffers) -> BindGroup {
-        bindings::create_lighting_bind_group(
-            device,
+    /// The bind group of a pass for the light of the scene, for group 1.
+    pub(crate) fn lighting_bind_group(
+        &self,
+        groups: &mut KeptBindGroups,
+        light: &LightBuffers,
+    ) -> BindGroup {
+        bindings::lighting_bind_group(
+            groups,
             &self.lighting_bind_group_layout,
             light,
             "PBR Lighting Bind Group",
-        )
-    }
-
-    /// Creates a shadow bind group, for group 3.
-    pub fn create_shadow_bind_group(
-        &self,
-        device: &Device,
-        inputs: &ShadowInputs<'_>,
-    ) -> BindGroup {
-        bindings::create_shadow_bind_group(
-            device,
-            &self.shadow_bind_group_layout,
-            inputs,
-            "PBR Shadow Bind Group",
         )
     }
 
@@ -353,44 +326,5 @@ impl PbrPipeline {
     /// to use full IBL rendering.
     pub fn create_ibl_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         bindings::create_ibl_bind_group_layout(device)
-    }
-
-    /// Creates a fog bind group for atmospheric fog effects.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `buffer` - Buffer containing `FogUniform` data
-    ///
-    /// # Returns
-    ///
-    /// A bind group that can be set at group 6 during rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::{FogSettings, FogUniform, PbrPipeline};
-    /// use wgpu::util::DeviceExt;
-    ///
-    /// let fog_settings = FogSettings::exponential_squared([0.7, 0.8, 0.9], 0.02);
-    /// let fog_uniform = FogUniform::from(&fog_settings);
-    /// let fog_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    ///     label: Some("Fog Buffer"),
-    ///     contents: bytemuck::cast_slice(&[fog_uniform]),
-    ///     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    /// });
-    /// let fog_bind_group = pipeline.create_fog_bind_group(&device, &fog_buffer);
-    /// ```
-    pub fn create_fog_bind_group(
-        &self,
-        device: &Device,
-        effects: &bindings::FrameEffects<'_>,
-    ) -> BindGroup {
-        bindings::create_fog_bind_group(
-            device,
-            &self.fog_bind_group_layout,
-            effects,
-            "PBR Fog Bind Group",
-        )
     }
 }
