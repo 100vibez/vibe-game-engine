@@ -2,7 +2,7 @@
 //!
 //! Only the view that the configuration chooses is in the frame (`debug.mode`).
 
-use super::frame::{FrameBuilder, KeptPass, Slot, Version};
+use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::feature::{Reads, RenderFeature};
 use crate::graph::RenderPassBuilder;
@@ -43,24 +43,24 @@ impl RenderFeature for DebugViews {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let (plan, passes) = (frame.plan, &mut self.passes);
+        let (plan, passes) = (frame.plan(), &mut self.passes);
         match self.settings {
-            DebugVisualization::Depth => depth_debug(frame, targets, passes.depth.slot(plan, &())),
-            DebugVisualization::HiZ => hiz_debug(frame, targets, passes.hiz.slot(plan, &())),
+            DebugVisualization::Depth => depth_debug(frame, targets, passes.depth.node(plan, &())),
+            DebugVisualization::HiZ => hiz_debug(frame, targets, passes.hiz.node(plan, &())),
             DebugVisualization::ShadowCascades | DebugVisualization::ShadowAtlas => {
-                shadow_debug(frame, targets, passes.shadow.slot(plan, &()));
+                shadow_debug(frame, targets, passes.shadow.node(plan, &()));
             }
             DebugVisualization::Overdraw => {
-                overdraw_debug(frame, targets, passes.overdraw.slot(plan, &()));
+                overdraw_debug(frame, targets, passes.overdraw.node(plan, &()));
             }
         }
         if targets.scales() {
-            scale(frame, targets, passes.scale.slot(plan, &()));
+            scale(frame, targets, passes.scale.node(plan, &()));
         }
     }
 }
 
-fn depth_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<DepthDebugPass>) {
+fn depth_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<DepthDebugPass>) {
     let pass = RenderPassBuilder::new("depth_debug")
         .add_color_attachment(targets.hdr, BLACK)
         .read(targets.depth);
@@ -69,7 +69,7 @@ fn depth_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<Dept
     });
 }
 
-fn hiz_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<HizDebugPass>) {
+fn hiz_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<HizDebugPass>) {
     let hdr = targets.hdr;
     let mut pass = RenderPassBuilder::new("hiz_debug")
         .add_color_attachment(hdr, BLACK)
@@ -82,7 +82,7 @@ fn hiz_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<HizDeb
     });
 }
 
-fn shadow_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<ShadowDebugPass>) {
+fn shadow_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ShadowDebugPass>) {
     let hdr = targets.hdr;
     let mut pass = RenderPassBuilder::new("shadow_debug")
         .add_color_attachment(hdr, BLACK)
@@ -96,9 +96,13 @@ fn shadow_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<Sha
     });
 }
 
-fn overdraw_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<OverdrawDebugPass>) {
+fn overdraw_debug(
+    frame: &mut FrameBuilder,
+    targets: &FrameTargets,
+    node: KeptNode<OverdrawDebugPass>,
+) {
     let hdr = targets.hdr;
-    let depth_format = frame.plan.depth_format;
+    let depth_format = frame.plan().depth_format;
     let pass = RenderPassBuilder::new("overdraw_debug")
         .add_color_attachment(hdr, BLACK)
         .read(hdr)
@@ -110,7 +114,7 @@ fn overdraw_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<O
 
 /// The debug views are drawn at the render size, with its depth. While one is shown, it
 /// replaces the picture at the size of the display.
-fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<ScalePass>) {
+fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScalePass>) {
     let pass = RenderPassBuilder::new("debug_scale")
         .read(targets.hdr)
         .add_color_attachment(targets.display_hdr, None)

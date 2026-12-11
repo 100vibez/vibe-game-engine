@@ -53,6 +53,17 @@ fn chosen<'a, T>(
         .ok_or_else(|| NodeError::MissingResource(name.into()))
 }
 
+/// The texture of ambient occlusion, which either version puts at `targets.occlusion`, when
+/// the shader reads it.
+fn occlusion(
+    resources: &PassResources,
+    chosen: bool,
+) -> Result<Option<Arc<TextureView>>, NodeError> {
+    let handles = resources.targets.handles.as_ref().filter(|_| chosen);
+    let handle = handles.and_then(|handles| handles.occlusion);
+    handle.map(|handle| resources.texture(handle)).transpose()
+}
+
 /// Groups 3 and 6 for `shader`, from what the frame has made.
 pub(crate) fn surface_groups(
     device: &Device,
@@ -68,7 +79,7 @@ pub(crate) fn surface_groups(
         cascades: outputs.cascades.clone(),
         lamp_maps: outputs.lamp_shadow_maps.clone(),
         lamp_matrices: outputs.lamp_shadows.clone(),
-        occlusion: outputs.occlusion.clone(),
+        occlusion: occlusion(resources, shader.occlusion)?,
         probes: outputs.probes.clone(),
     };
     drop(outputs);

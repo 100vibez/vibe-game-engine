@@ -32,7 +32,7 @@ use wgpu::{Device, Queue, TextureView};
 
 use crate::ssao::{SsaoCameraUniform, SsaoPipeline, SsaoSettings};
 
-use super::node::{Node, NodeContext, NodeError, PassResources};
+use super::node::{NodeContext, NodeError, PassResources};
 
 /// SSAO pass for computing screen-space ambient occlusion.
 ///
@@ -141,12 +141,14 @@ impl SsaoPass {
     }
 }
 
-impl Node for SsaoPass {
-    fn name(&self) -> &'static str {
-        "ssao"
-    }
-
-    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+impl SsaoPass {
+    /// Measures how open each pixel is, and returns the texture with it. `None` when the frame
+    /// has no normals.
+    pub fn draw(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+    ) -> Result<Option<Arc<wgpu::TextureView>>, NodeError> {
         let pipeline = self
             .pipeline
             .as_ref()
@@ -165,7 +167,7 @@ impl Node for SsaoPass {
             Some(arc) => arc,
             None => {
                 log::debug!("Skipping SSAO pass: normals texture not available");
-                return Ok(());
+                return Ok(None);
             }
         };
         let normal_view: &wgpu::TextureView = &normal_arc;
@@ -184,9 +186,7 @@ impl Node for SsaoPass {
 
         // The opaque pass reads the result to dim indirect light.
         let ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);
-        resources.outputs.borrow_mut().occlusion = Some(Arc::new(ao_view.clone()));
-
-        Ok(())
+        Ok(Some(Arc::new(ao_view.clone())))
     }
 }
 

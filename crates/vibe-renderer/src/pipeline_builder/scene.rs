@@ -3,11 +3,13 @@
 
 use std::sync::Arc;
 
-use super::frame::{FrameBuilder, KeptPass, Slot, Version};
+use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::csm::CsmConfig;
 use crate::feature::{Reads, RenderFeature};
-use crate::graph::{DepthAttachmentDesc, RenderPassBuilder, TextureHandle};
+use crate::graph::{
+    DepthAttachmentDesc, RenderPassBuilder, RenderPassExecutionContext, TextureHandle,
+};
 use crate::pass::{
     DepthPrepass, GBufferPass, IndirectLightPass, LocalShadowPass, OpaquePass, ShadowPass,
     SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
@@ -30,13 +32,13 @@ impl RenderFeature for Cascades {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let maps = frame.graph.declare_pass_texture("shadow_maps");
-        let cascades = frame.graph.declare_pass_buffer("cascades");
+        let maps = frame.declare_texture("shadow_maps");
+        let cascades = frame.declare_buffer("cascades");
         let count = self.settings;
         let pass = RenderPassBuilder::new("shadows")
             .write(maps)
             .write_buffer(cascades);
-        let node = self.passes.slot(frame.plan, &self.settings);
+        let node = self.passes.node(frame.plan(), &self.settings);
         frame.add_kept(pass, targets, node, move |ctx| {
             ShadowPass::new(ctx.device, ctx.queue, count)
         });
@@ -59,13 +61,13 @@ impl RenderFeature for SharedLampMaps {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let maps = frame.graph.declare_pass_texture("lamp_shadow_maps");
-        let lamps = frame.graph.declare_pass_buffer("lamp_shadows");
+        let maps = frame.declare_texture("lamp_shadow_maps");
+        let lamps = frame.declare_buffer("lamp_shadows");
         let resolution = self.settings;
         let pass = RenderPassBuilder::new("local_shadows")
             .write(maps)
             .write_buffer(lamps);
-        let node = self.passes.slot(frame.plan, &self.settings);
+        let node = self.passes.node(frame.plan(), &self.settings);
         frame.add_kept(pass, targets, node, move |ctx| {
             LocalShadowPass::new(ctx.device, ctx.queue, resolution)
         });
@@ -78,7 +80,7 @@ impl RenderFeature for SharedLampMaps {
 /// frame is put together again.
 #[derive(Default)]
 pub(super) struct Probes {
-    node: Slot<IndirectLightPass>,
+    node: KeptNode<IndirectLightPass>,
 }
 
 impl Version for Probes {
@@ -93,7 +95,7 @@ impl Version for Probes {
 
 #[cfg(test)]
 impl Probes {
-    pub fn node(&self) -> Slot<IndirectLightPass> {
+    pub fn node(&self) -> KeptNode<IndirectLightPass> {
         Arc::clone(&self.node)
     }
 }
@@ -104,7 +106,7 @@ impl RenderFeature for Probes {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let probes = frame.graph.declare_pass_texture("probes");
+        let probes = frame.declare_texture("probes");
         let pass = RenderPassBuilder::new("indirect_light").write(probes);
         let node = Arc::clone(&self.node);
         frame.add_kept(pass, targets, node, move |ctx| {
@@ -131,13 +133,13 @@ impl RenderFeature for SurfaceDepth {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let plan = frame.plan;
+        let plan = frame.plan();
         let depth = targets.depth;
         let gbuffer = targets.normals.is_some();
         let name = if gbuffer { "gbuffer" } else { "depth_prepass" };
         if self.settings {
-            targets.base_color = Some(frame.graph.declare_pass_texture("base_color"));
-            targets.emissive = Some(frame.graph.declare_pass_texture("emissive"));
+            targets.base_color = Some(frame.declare_texture("base_color"));
+            targets.emissive = Some(frame.declare_texture("emissive"));
         }
         let t = &*targets;
         let made = [t.normals, t.roughness, t.base_color, t.emissive];
@@ -149,12 +151,12 @@ impl RenderFeature for SurfaceDepth {
         let (width, height, format) = (plan.width, plan.height, plan.depth_format);
         if gbuffer {
             let deferred = self.settings;
-            let node = self.passes.0.slot(plan, &deferred);
+            let node = self.passes.0.node(plan, &deferred);
             frame.add_kept(pass, targets, node, move |ctx| {
                 GBufferPass::new(ctx.device, ctx.queue, width, height, format, deferred)
             });
         } else {
-            let node = self.passes.1.slot(plan, &());
+            let node = self.passes.1.node(plan, &());
             frame.add_kept(pass, targets, node, move |ctx| {
                 DepthPrepass::new(ctx.device, width, height, format)
             });
@@ -187,16 +189,26 @@ impl RenderFeature for ScreenSpaceOcclusion {
         let Some(normals) = frame.need("ssao", "normals", targets.normals) else {
             return;
         };
-        let occlusion = frame.graph.declare_pass_texture("occlusion");
+        let occlusion = frame.declare_texture("occlusion");
         let settings = self.settings.clone();
-        let (width, height) = (frame.plan.width, frame.plan.height);
+        let (width, height) = (frame.plan().width, frame.plan().height);
         let pass = RenderPassBuilder::new("ssao")
             .read_many([targets.depth, normals])
             .write(occlusion);
-        let node = self.passes.slot(frame.plan, &self.settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
+        let node = self.passes.node(frame.plan(), &self.settings);
+        let init = move |ctx: &RenderPassExecutionContext<'_>| {
             SsaoPass::new(ctx.device, width, height, &settings)
-        });
+        };
+        frame.add_pass(
+            pass,
+            targets,
+            node,
+            init,
+            move |ssao, ctx, resources| match ssao.draw(ctx, resources)? {
+                Some(view) => resources.give(occlusion, view),
+                None => Ok(()),
+            },
+        );
         targets.occlusion = Some(occlusion);
     }
 }
@@ -260,7 +272,7 @@ impl RenderFeature for SurfaceLight {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let sky = self.passes.0.slot(frame.plan, &());
+        let sky = self.passes.0.node(frame.plan(), &());
         skybox(frame, targets, sky);
         let settings = self.settings;
         let deferred = settings.deferred;
@@ -278,8 +290,8 @@ impl RenderFeature for SurfaceLight {
             .write_many([hdr, depth])
             .read_many(read.chain(gbuffer).flatten());
         let pass = read_light_buffers(pass, t);
-        let depth_format = frame.plan.depth_format;
-        let node = self.passes.1.slot(frame.plan, &settings);
+        let depth_format = frame.plan().depth_format;
+        let node = self.passes.1.node(frame.plan(), &settings);
         frame.add_kept(pass, targets, node, move |ctx| {
             let shader = settings.shader;
             OpaquePass::new(
@@ -294,9 +306,9 @@ impl RenderFeature for SurfaceLight {
     }
 }
 
-fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets, node: Slot<SkyboxPass>) {
+fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<SkyboxPass>) {
     let (hdr, depth) = (targets.hdr, targets.depth);
-    let depth_format = frame.plan.depth_format;
+    let depth_format = frame.plan().depth_format;
     let pass = RenderPassBuilder::new("skybox")
         .add_color_attachment(hdr, None)
         .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
@@ -365,11 +377,11 @@ impl RenderFeature for ScreenSpaceReflections {
             return;
         };
         let settings = self.settings;
-        let (width, height) = (frame.plan.width, frame.plan.height);
+        let (width, height) = (frame.plan().width, frame.plan().height);
         let pass = RenderPassBuilder::new("ssr")
             .read_many([t.hdr, t.depth, normals, roughness, hiz])
             .write(t.hdr);
-        let node = self.passes.slot(frame.plan, &settings);
+        let node = self.passes.node(frame.plan(), &settings);
         frame.add_kept(pass, targets, node, move |ctx| {
             SsrPass::new(ctx.device, width, height, &settings)
         });
@@ -402,9 +414,9 @@ impl RenderFeature for SortedBlended {
             .read_many(read)
             .write(hdr);
         let pass = read_light_buffers(pass, t);
-        let depth_format = frame.plan.depth_format;
+        let depth_format = frame.plan().depth_format;
         let shader = self.settings;
-        let node = self.passes.slot(frame.plan, &shader);
+        let node = self.passes.node(frame.plan(), &shader);
         frame.add_kept(pass, targets, node, move |ctx| {
             TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, shader)
         });

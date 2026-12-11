@@ -1,30 +1,35 @@
 //! One frame while its features add their passes.
 
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
 use wgpu::TextureUsages;
 
-use super::node::node_callback;
+use super::node::{compute_callback, render_callback, Declared, PassParts};
 use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
 use crate::feature::{Reads, RenderFeature};
 use crate::graph::{
-    RenderGraph, RenderPassBuilder, RenderPassExecutionContext, TextureDesc, TextureHandle,
+    BufferHandle, ComputePassBuilder, ComputePassExecutionContext, RenderGraph, RenderPassBuilder,
+    RenderPassExecutionContext, TextureDesc, TextureHandle,
 };
-use crate::pass::{Node, PassResources, MOTION_VECTORS_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
+use crate::pass::{
+    Node, NodeContext, NodeError, PassResources, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
+    ROUGHNESS_FORMAT,
+};
 use crate::pipeline_config::RenderConfig;
 
-/// A pass that is made the first time it runs. A feature that keeps it hands it to the
-/// frame each time the frame is put together.
-pub(crate) type Slot<N> = Arc<Mutex<Option<N>>>;
+/// The node of a pass, made the first time the pass runs. A feature that keeps it hands it to
+/// the frame each time the frame is put together.
+pub type KeptNode<N> = Arc<Mutex<Option<N>>>;
 
 /// The pass of a feature, kept while the frame keeps its sizes and the feature its settings.
 ///
 /// A pass owns its pipelines and its textures, and makes its bind groups in every frame, so it
 /// can go on in a frame that is put together again. When the sizes or the settings change, the
 /// next frame makes a new one.
-pub(crate) struct KeptPass<N, S = ()> {
-    node: Slot<N>,
+pub struct KeptPass<N, S = ()> {
+    node: KeptNode<N>,
     made_for: Option<(FramePlan, S)>,
 }
 
@@ -39,7 +44,7 @@ impl<N, S> Default for KeptPass<N, S> {
 
 impl<N, S: PartialEq + Clone> KeptPass<N, S> {
     /// The pass for a frame of `plan`, made with `settings`.
-    pub fn slot(&mut self, plan: FramePlan, settings: &S) -> Slot<N> {
+    pub fn node(&mut self, plan: FramePlan, settings: &S) -> KeptNode<N> {
         let same = self
             .made_for
             .as_ref()
@@ -54,7 +59,7 @@ impl<N, S: PartialEq + Clone> KeptPass<N, S> {
 
 /// A version of a slot: a feature that is made from its settings, and told new ones while it
 /// stays chosen.
-pub(crate) trait Version: RenderFeature + Sized {
+pub trait Version: RenderFeature + Sized {
     /// The settings of this version.
     type Settings;
 
@@ -99,10 +104,10 @@ impl FramePlan {
 
 /// One frame while its features add their passes.
 pub struct FrameBuilder {
-    pub(crate) graph: RenderGraph,
-    pub(crate) plan: FramePlan,
+    graph: RenderGraph,
+    plan: FramePlan,
     /// What the passes of one frame give to each other.
-    pub(crate) shared: Arc<Mutex<PassResources>>,
+    shared: Arc<Mutex<PassResources>>,
     /// The first input that a pass needed and no pass before it made.
     missing: Option<PipelineBuildError>,
 }
@@ -146,12 +151,80 @@ impl FrameBuilder {
         made
     }
 
-    /// Adds a pass that works on the light at the size of the display. Its node is `node`.
-    pub(crate) fn add_display<N, F>(
+    /// Makes a texture that lives for this frame. The graph makes it before the first pass that
+    /// uses it and may give its memory to another texture after the last.
+    pub fn create_texture(
+        &mut self,
+        name: impl Into<Cow<'static, str>>,
+        desc: TextureDesc<'static>,
+    ) -> TextureHandle {
+        self.graph.create_texture(name, desc)
+    }
+
+    /// Declares a texture that a pass makes and keeps. The pass gives its view with
+    /// [`PassResources::give`], and the graph runs the passes that read it after that one.
+    pub fn declare_texture(&mut self, name: impl Into<Cow<'static, str>>) -> TextureHandle {
+        self.graph.declare_pass_texture(name)
+    }
+
+    /// Declares a buffer that a pass makes and keeps, as [`Self::declare_texture`] does for a
+    /// texture.
+    pub fn declare_buffer(&mut self, name: impl Into<Cow<'static, str>>) -> BufferHandle {
+        self.graph.declare_pass_buffer(name)
+    }
+
+    /// Adds a pass. `init` makes its node the first time it runs, and `run` draws with the node
+    /// in every frame.
+    ///
+    /// The node is kept while the feature keeps `node`, across frames that are put together
+    /// again. `run` is made again with each of them, so it holds the handles of this frame:
+    /// a node cannot keep handles, which are numbered again each time.
+    pub fn add_pass<N, F, R>(
         &mut self,
         pass: RenderPassBuilder,
         targets: &FrameTargets,
-        node: Slot<N>,
+        node: KeptNode<N>,
+        init: F,
+        run: R,
+    ) where
+        N: Send + 'static,
+        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
+            + Send
+            + Sync
+            + 'static,
+    {
+        let pass = pass.build();
+        let outputs = pass.output_textures();
+        let handles = pass.read_textures.iter().chain(&outputs);
+        let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
+        self.graph
+            .add_render_pass(pass, render_callback(parts, init));
+    }
+
+    /// Adds a pass whose node reads only the fixed fields of [`PassResources`]: `add_pass`
+    /// with the node's own [`Node::run`].
+    pub fn add_kept<N, F>(
+        &mut self,
+        pass: RenderPassBuilder,
+        targets: &FrameTargets,
+        node: KeptNode<N>,
+        init: F,
+    ) where
+        N: Node + 'static,
+        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+    {
+        self.add_pass(pass, targets, node, init, |node, ctx, resources| {
+            node.run(ctx, resources)
+        });
+    }
+
+    /// Adds a pass that works on the light at the size of the display. Its node is `node`.
+    pub fn add_display<N, F>(
+        &mut self,
+        pass: RenderPassBuilder,
+        targets: &FrameTargets,
+        node: KeptNode<N>,
         init: F,
     ) where
         N: Node + 'static,
@@ -159,15 +232,15 @@ impl FrameBuilder {
     {
         let mut targets = targets.clone();
         targets.hdr = targets.display_hdr;
-        self.add_with(pass, node, init, targets);
+        self.add_kept(pass, &targets, node, init);
     }
 
     /// Adds a pass that draws into the light at the size of the display, as its target.
-    pub(crate) fn add_into_display<N, F>(
+    pub fn add_into_display<N, F>(
         &mut self,
         pass: RenderPassBuilder,
         targets: &FrameTargets,
-        node: Slot<N>,
+        node: KeptNode<N>,
         init: F,
     ) where
         N: Node + 'static,
@@ -175,42 +248,55 @@ impl FrameBuilder {
     {
         let mut targets = targets.clone();
         targets.output = targets.display_hdr;
-        self.add_with(pass, node, init, targets);
+        self.add_kept(pass, &targets, node, init);
     }
 
-    /// Adds a pass whose node is `node`, which the feature keeps.
-    pub(crate) fn add_kept<N, F>(
+    /// Adds a compute pass, as [`Self::add_pass`] adds a render pass.
+    pub fn add_compute<N, F, R>(
         &mut self,
-        pass: RenderPassBuilder,
+        pass: ComputePassBuilder,
         targets: &FrameTargets,
-        node: Slot<N>,
+        node: KeptNode<N>,
         init: F,
+        run: R,
     ) where
-        N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
-    {
-        self.add_with(pass, node, init, targets.clone());
-    }
-
-    fn add_with<N, F>(
-        &mut self,
-        pass: RenderPassBuilder,
-        node: Slot<N>,
-        init: F,
-        targets: FrameTargets,
-    ) where
-        N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        N: Send + 'static,
+        F: for<'c> Fn(&ComputePassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
+            + Send
+            + Sync
+            + 'static,
     {
         let pass = pass.build();
-        let callback = node_callback(
-            pass.name.clone(),
-            Arc::clone(&self.shared),
-            targets,
+        let handles = pass.read_textures.iter().chain(&pass.write_textures);
+        let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
+        self.graph
+            .add_compute_pass(pass, compute_callback(parts, init));
+    }
+
+    /// What every pass is run with: the textures that it declares, by their names.
+    fn parts<'h, N, R>(
+        &self,
+        name: Cow<'static, str>,
+        handles: impl Iterator<Item = &'h TextureHandle>,
+        targets: FrameTargets,
+        node: KeptNode<N>,
+        run: R,
+    ) -> PassParts<N, R> {
+        let declared: Declared = handles
+            .map(|&handle| {
+                let name = self.graph.get_texture_name(handle).unwrap_or("a texture");
+                (handle, name.to_owned())
+            })
+            .collect();
+        PassParts {
+            name,
+            shared: Arc::clone(&self.shared),
+            handles: targets,
+            declared: Arc::new(declared),
             node,
-            init,
-        );
-        self.graph.add_render_pass(pass, callback);
+            run,
+        }
     }
 
     pub(crate) fn finish(
@@ -324,17 +410,17 @@ mod tests {
             depth_format: wgpu::TextureFormat::Depth32Float,
         };
         let mut kept: KeptPass<u32, f32> = KeptPass::default();
-        let first = kept.slot(plan, &1.0);
-        assert!(Arc::ptr_eq(&first, &kept.slot(plan, &1.0)), "the same");
+        let first = kept.node(plan, &1.0);
+        assert!(Arc::ptr_eq(&first, &kept.node(plan, &1.0)), "the same");
 
-        let other_settings = kept.slot(plan, &2.0);
+        let other_settings = kept.node(plan, &2.0);
         assert!(!Arc::ptr_eq(&first, &other_settings), "other settings");
         let larger = FramePlan {
             width: 1280,
             ..plan
         };
         assert!(
-            !Arc::ptr_eq(&other_settings, &kept.slot(larger, &2.0)),
+            !Arc::ptr_eq(&other_settings, &kept.node(larger, &2.0)),
             "another size"
         );
     }

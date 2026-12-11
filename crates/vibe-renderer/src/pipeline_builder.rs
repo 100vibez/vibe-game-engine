@@ -42,7 +42,7 @@ mod post;
 mod scene;
 
 pub use features::FrameFeatures;
-pub use frame::{FrameBuilder, FramePlan};
+pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
 
 /// Minimal extracted render data required by pipeline builders.
 ///
