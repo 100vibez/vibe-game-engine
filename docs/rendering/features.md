@@ -357,23 +357,35 @@ pub enum Occlusion {
 
 ### Textures by their handles
 
-- **`FrameBuilder::create_texture(name, desc)`** makes a texture that lives for one frame and that the graph makes and frees. The engine's features declare theirs with `declare_pass_texture`, through a method on `FrameBuilder` in place of its private `graph`.
-- **`PassResources::view(handle)`** gives the view of any texture of the frame from its handle:
+- **`FrameBuilder::create_texture(name, desc)`** makes a texture that lives for one frame and that the graph makes and frees.
+- **`FrameBuilder::declare_texture(name)` and `declare_buffer(name)`** declare one that a pass makes and keeps, as the shadow maps of the sun. They take the place of the graph's `declare_pass_texture` and `declare_pass_buffer`, which the engine's features reach today through the private field `graph`.
+- **`PassResources::texture(handle)`** gives the view of a texture of the frame from its handle:
   - for a texture of the graph, the graph's own;
   - for one that a pass makes and keeps, what that pass gave with `PassResources::give(handle, view)`.
-- **A game's pass reads depth and normals** by `view(targets.depth)` and `view(targets.normals)`: the same handles as the engine's features (criterion 4).
-- **The engine's ambient occlusion gives its texture with `give`,** so that the surface finds the occlusion of either version by `view(targets.occlusion)`. The other fields of `PassOutputs` can move the same way later. They are not changed here.
+  - Only the textures that the pass declares, as read or written, are found. Another is not ordered before the pass, and the graph may give its memory to another texture in between. Unity's render graph refuses such a read in the same way.
+  - The name is not `view`, which `PassResources` already uses for the buffers of the camera.
+- **`PassResources::texture_object(handle)`** gives the texture itself, for a texture of the graph. The pyramid of depth needs it, to copy between its levels.
+- **A game's pass reads depth and normals** by `texture(targets.depth)` and `texture(targets.normals)`: the same handles as the engine's features (criterion 4).
+- **The engine's ambient occlusion gives its texture with `give`,** so that the surface finds the occlusion of either version by `texture(targets.occlusion)`. The other fields of `PassOutputs` can move the same way later. They are not changed here.
+
+### A kept pass and the handles of one frame
+
+A pass is kept across frames that are put together again (`KeptPass`), but the handles are numbered again each time. Switching on temporal anti-aliasing, for one, adds the texture of motion before all others. So a pass cannot keep the handles from when it was made: it gets them each time it runs.
+
+- **`FrameBuilder::add_pass(pass, targets, node, init, run)`**: `init` makes the node the first time, and `run` draws with it. `run` is made again each time the frame is put together, and holds the handles of that frame. This is Unity's render function with its pass data.
+- **`add_kept`** is `add_pass` whose `run` is the node's own `Node::run`, for a node that reads only the fixed fields of `PassResources`. `add_display` and `add_into_display` stay as they are.
+- **`FrameBuilder::add_compute`** does the same for a compute pass. The motion vectors and the pyramid of depth, which add their passes through the graph itself today, use it.
 
 ### What becomes public
 
 For criterion 6: "No item that [the engine's features] use is private to the crate."
 
 - `KeptPass` and `Slot` (as `KeptNode`, the node that a pass keeps), and `Version`;
-- `FrameBuilder::add_kept`, `add_display` and `add_into_display`; `FrameBuilder::create_texture` and `declare_texture`, new;
-- `FrameTargets::replace_picture` and `PassResources::view` and `give`, new;
-- `GameFeature`, `Added` and `Point`.
+- `FrameBuilder::add_kept`, `add_display` and `add_into_display`; `add_pass`, `add_compute`, `create_texture`, `declare_texture` and `declare_buffer`, new;
+- `PassResources::texture`, `texture_object` and `give`, new;
+- `FrameTargets::replace_picture`, `GameFeature`, `Added` and `Point`, with the game's features.
 
-The engine's features stay in `pipeline_builder/`, and stay private themselves: only what they use has to be public. The test of criterion 6 is the file of picture tests. It is in `vibe-engine`, so it can use nothing else.
+The engine's features stay in `pipeline_builder/`, and stay private themselves: only what they use has to be public. No feature reaches the graph, the plan or the shared resources of `FrameBuilder` through its fields. The test of criterion 6 is the file of picture tests. It is in `vibe-engine`, so it can use nothing else.
 
 ### What is checked
 
@@ -381,7 +393,7 @@ The engine's features stay in `pipeline_builder/`, and stay private themselves: 
 |---|---|
 | 1, 2 | A picture test for each point. An effect that tints the picture by a known colour shows that colour, and without it the picture is the same as before |
 | 3 | A version of ambient occlusion that writes a constant. With 1 the picture is that of "none" (within the limit of REQ-RND-031 for shaders, since the shader then reads a texture); with 0 the surfaces that only the sky lights turn darker, and those in the sun do not |
-| 4 | The effects of 1 and 2 read depth and normals with `view(targets.depth)` and `view(targets.normals)`, and bring their own WGSL |
+| 4 | The effects of 1 and 2 read depth and normals with `texture(targets.depth)` and `texture(targets.normals)`, and bring their own WGSL |
 | 5 | The counts of a frame, after the feature is taken out of the configuration, equal those of a frame that never had it |
 | 6 | The tests are in `crates/vibe-engine/tests/render_features/game_features.rs`, which uses the public API only |
 
@@ -390,7 +402,7 @@ REQ-RND-031 applies to every pull request: the engine's own frames do not change
 ### Order of the pull requests
 
 1. **This section** (docs).
-2. **The public interface.** What becomes public, `create_texture`, `view` and `give`, and the engine's ambient occlusion through `give`. No picture changes.
+2. **The public interface.** What becomes public, `add_pass`, `add_compute`, the textures by their handles, and the engine's ambient occlusion through `give`. No picture changes.
 3. **The game's features.** `GameFeature`, `Added`, `Point`, `Occlusion::Custom`, `replace_picture`, the copy at the end, and the tests of REQ-RND-030. Then REQ-RND-030 is Verified, and ADR-0010 is done.
 
 ### What is not decided here
