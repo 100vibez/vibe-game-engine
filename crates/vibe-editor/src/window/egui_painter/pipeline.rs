@@ -157,7 +157,7 @@ fn render_pipeline(
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let fragment_entry = if format.is_srgb() {
+    let fragment_entry = if format.has_srgb_suffix() {
         "fs_main_linear_framebuffer"
     } else {
         "fs_main_gamma_framebuffer"

@@ -235,5 +235,6 @@ fn create_target(context: &RenderContext) -> wgpu::Texture {
         format: context.surface_format(),
         usage: context.surface_config.usage,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }

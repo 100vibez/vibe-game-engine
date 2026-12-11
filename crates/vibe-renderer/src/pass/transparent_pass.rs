@@ -271,6 +271,7 @@ impl TransparentPass {
             format: wgpu::TextureFormat::Depth32Float,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let default_shadow_view =
             default_shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -577,6 +578,7 @@ fn create_default_ibl_bind_group(
         format: wgpu::TextureFormat::Rg16Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let brdf_lut_view = brdf_lut_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -615,6 +617,7 @@ fn create_default_ibl_bind_group(
         format: wgpu::TextureFormat::Rgba16Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
     });
     let irradiance_view = cube_texture.create_view(&wgpu::TextureViewDescriptor {
         label: Some("Transparent Default Irradiance View"),
@@ -700,45 +703,4 @@ fn create_default_ibl_bind_group(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_sort_back_to_front() {
-        let camera = glam::Vec3::ZERO;
-        let objects = vec![
-            glam::Vec3::new(0.0, 0.0, 5.0),  // Index 0: distance 5
-            glam::Vec3::new(0.0, 0.0, 10.0), // Index 1: distance 10
-            glam::Vec3::new(0.0, 0.0, 2.0),  // Index 2: distance 2
-        ];
-
-        let sorted = TransparentPass::sort_back_to_front(camera, &objects);
-
-        // Should be sorted back-to-front (farthest first)
-        assert_eq!(sorted, vec![1, 0, 2]);
-    }
-
-    #[test]
-    fn test_sort_back_to_front_empty() {
-        let camera = glam::Vec3::ZERO;
-        let objects: Vec<glam::Vec3> = vec![];
-
-        let sorted = TransparentPass::sort_back_to_front(camera, &objects);
-        assert!(sorted.is_empty());
-    }
-
-    #[test]
-    fn test_sort_back_to_front_single() {
-        let camera = glam::Vec3::ZERO;
-        let objects = vec![glam::Vec3::new(1.0, 2.0, 3.0)];
-
-        let sorted = TransparentPass::sort_back_to_front(camera, &objects);
-        assert_eq!(sorted, vec![0]);
-    }
-
-    #[test]
-    fn test_transparent_pass_name() {
-        // Verify the pass name matches what pass_priority expects
-        assert_eq!("transparent", "transparent");
-    }
-}
+mod tests;

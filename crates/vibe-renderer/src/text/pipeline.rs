@@ -64,6 +64,7 @@ impl TextPipeline {
             format: wgpu::TextureFormat::R8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = atlas.create_view(&wgpu::TextureViewDescriptor::default());
         let screen = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {

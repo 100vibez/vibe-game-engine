@@ -81,6 +81,7 @@ impl HizPyramid {
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let full_view = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -619,6 +620,7 @@ impl HizPyramidPipeline {
                 format: HIZ_FORMAT,
                 usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             *scratch_guard = Some(ScratchTexture {
                 texture: Arc::new(texture),
@@ -679,24 +681,4 @@ fn mip_dimensions_for_size(width: u32, height: u32, level: u32) -> (u32, u32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_mip_count_calculation() {
-        // 1920x1080 -> log2(1920) = 10.9 -> 11 mips
-        assert_eq!(HizPyramid::mip_count_for_size(1920, 1080), 11);
-        // 2048x2048 -> log2(2048) = 11 -> 12 mips
-        assert_eq!(HizPyramid::mip_count_for_size(2048, 2048), 12);
-        // 1x1 -> 1 mip
-        assert_eq!(HizPyramid::mip_count_for_size(1, 1), 1);
-        // 256x256 -> 9 mips
-        assert_eq!(HizPyramid::mip_count_for_size(256, 256), 9);
-    }
-
-    #[test]
-    fn test_hiz_params_size() {
-        // Should be 16 bytes (4 u32s)
-        assert_eq!(std::mem::size_of::<HizParams>(), 16);
-    }
-}
+mod tests;

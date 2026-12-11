@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
-    BindGroup, BindGroupLayout, CommandEncoder, Device, Queue, RenderPipeline, Sampler, Texture,
+    BindGroup, BindGroupLayout, CommandEncoder, Device, Queue, RenderPipeline, Sampler,
     TextureFormat, TextureView, TextureViewDimension,
 };
 
@@ -12,6 +12,10 @@ use crate::brdf_lut::{f32_to_f16, BrdfLut};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
+
+mod cube_map;
+
+use cube_map::CubeMap;
 
 /// Levels of the map for mirrors. The first is for smooth ones, the last for the roughest.
 pub const MIRRORED_LEVELS: u32 = 5;
@@ -68,6 +72,7 @@ impl SkyPicture {
                 format: FORMAT,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::util::TextureDataOrder::LayerMajor,
             bytemuck::cast_slice(&data),
@@ -105,48 +110,6 @@ struct Params {
     roughness: f32,
     size: f32,
     _padding: [f32; 2],
-}
-
-/// A cube map that is drawn by the GPU.
-struct CubeMap {
-    texture: Texture,
-    view: Arc<TextureView>,
-}
-
-impl CubeMap {
-    fn new(device: &Device, label: &str, size: u32, levels: u32) -> Self {
-        let texture = device.make_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d {
-                width: size,
-                height: size,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: levels,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(TextureViewDimension::Cube),
-            ..Default::default()
-        });
-        Self {
-            texture,
-            view: Arc::new(view),
-        }
-    }
-
-    fn level(&self, level: u32) -> TextureView {
-        self.texture.create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(TextureViewDimension::Cube),
-            base_mip_level: level,
-            mip_level_count: Some(1),
-            ..Default::default()
-        })
-    }
 }
 
 struct Pipelines {
@@ -195,6 +158,7 @@ impl SkyMaps {
                 format: FORMAT,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
             .create_view(&wgpu::TextureViewDescriptor::default());
         let sky = new_sky(device, size_of(source));
