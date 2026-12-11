@@ -4,28 +4,35 @@ use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 
+use crate::parts::EntityParts;
 use crate::{EntityData, SceneDocument, SceneError};
 
 /// The entities of a document by id.
-type ById<'a> = HashMap<Uuid, &'a EntityData>;
+type ById<'a, E = EntityData> = HashMap<Uuid, &'a E>;
 
 /// Checks the whole document: every id is used once, every parent exists, and no entity is
 /// its own ancestor. Disabled entities are checked like the others.
 pub(crate) fn validate(scene: &SceneDocument) -> Result<(), SceneError> {
-    let by_id = entities_by_id(scene)?;
-    for entity in &scene.entities {
-        let Some(parent) = entity.parent else {
+    check(&scene.entities)
+}
+
+/// Checks the entities of a scene, of a text scene or of a runtime scene: every id is used
+/// once, every parent is one of the entities, and no entity is its own ancestor.
+pub(crate) fn check<E: EntityParts>(entities: &[E]) -> Result<(), SceneError> {
+    let by_id = entities_by_id(entities)?;
+    for entity in entities {
+        let Some(parent) = entity.parent() else {
             continue;
         };
         if !by_id.contains_key(&parent) {
             return Err(SceneError::DanglingParent {
-                entity: entity.id,
-                name: entity.name.clone(),
+                entity: entity.id(),
+                name: entity.name().to_owned(),
                 parent,
             });
         }
     }
-    find_cycle(scene, &by_id)
+    find_cycle(entities, &by_id)
 }
 
 impl SceneDocument {
@@ -65,37 +72,38 @@ pub(crate) fn spawned_entities(scene: &SceneDocument) -> Vec<&EntityData> {
         .collect()
 }
 
-fn entities_by_id(scene: &SceneDocument) -> Result<ById<'_>, SceneError> {
-    let mut by_id = ById::with_capacity(scene.entities.len());
-    for entity in &scene.entities {
-        if by_id.insert(entity.id, entity).is_some() {
+fn entities_by_id<E: EntityParts>(entities: &[E]) -> Result<ById<'_, E>, SceneError> {
+    let mut by_id = ById::with_capacity(entities.len());
+    for entity in entities {
+        if by_id.insert(entity.id(), entity).is_some() {
             return Err(SceneError::DuplicateEntity {
-                entity: entity.id,
-                name: entity.name.clone(),
+                entity: entity.id(),
+                name: entity.name().to_owned(),
             });
         }
     }
     Ok(by_id)
 }
 
-/// Fails with the first entity of the document that is its own ancestor.
-fn find_cycle(scene: &SceneDocument, by_id: &ById) -> Result<(), SceneError> {
+/// Fails with the first of the entities that is its own ancestor.
+fn find_cycle<E: EntityParts>(entities: &[E], by_id: &ById<E>) -> Result<(), SceneError> {
     // Entities whose chain of parents is known to end at a root.
-    let mut ends_at_root: HashSet<Uuid> = HashSet::with_capacity(scene.entities.len());
-    for start in &scene.entities {
+    let mut ends_at_root: HashSet<Uuid> = HashSet::with_capacity(entities.len());
+    for start in entities {
         let mut path: HashSet<Uuid> = HashSet::new();
         let mut current = Some(start);
         while let Some(entity) = current {
-            if ends_at_root.contains(&entity.id) {
+            if ends_at_root.contains(&entity.id()) {
                 break;
             }
-            if !path.insert(entity.id) {
+            if !path.insert(entity.id()) {
                 return Err(SceneError::ParentCycle {
-                    entity: entity.id,
-                    name: entity.name.clone(),
+                    entity: entity.id(),
+                    name: entity.name().to_owned(),
                 });
             }
-            current = entity.parent.and_then(|parent| by_id.get(&parent).copied());
+            let parent = entity.parent();
+            current = parent.and_then(|parent| by_id.get(&parent).copied());
         }
         ends_at_root.extend(path);
     }

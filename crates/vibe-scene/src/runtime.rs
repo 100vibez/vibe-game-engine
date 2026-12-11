@@ -5,6 +5,7 @@
 //! of its type (REQ-SCENE-027).
 
 mod build;
+mod spawn;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -16,7 +17,7 @@ use crate::{EncodedComponent, SceneError};
 
 /// The version of the form of a runtime scene. It changes when [`RuntimeScene`] or
 /// [`RuntimeEntity`] changes; older bytes are then refused and the scene is built again.
-pub const RUNTIME_SCENE_VERSION: u32 = 1;
+pub const RUNTIME_SCENE_VERSION: u32 = 2;
 
 /// The first bytes of a runtime scene.
 const MAGIC: &[u8; 4] = b"VSCN";
@@ -43,6 +44,11 @@ pub struct RuntimeScene {
 pub struct RuntimeEntity {
     /// The id of the entity. For an entity of an instance it is the derived id.
     pub id: Uuid,
+    /// Where an entity of an instance comes from: the ids on the way to it, each as it is
+    /// written in its own file. The first is the id of the instance in the text scene; the
+    /// rest are the `source_ids` of [`derived_id`](crate::derived_id), which give `id`.
+    /// Empty for an entity that the text scene has itself.
+    pub source_ids: Vec<Uuid>,
     /// The name of the entity.
     pub name: String,
     /// The id of the parent, which is an entity of the same runtime scene.
@@ -65,6 +71,7 @@ impl PartialEq for RuntimeEntity {
             (entity.id, entity.parent, placed)
         };
         parts(self) == parts(other)
+            && self.source_ids == other.source_ids
             && self.name == other.name
             && self.tags == other.tags
             && self.components == other.components

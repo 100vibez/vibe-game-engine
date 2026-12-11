@@ -61,7 +61,8 @@ impl RuntimeScene {
         sources: &SceneSources,
         registry: &ComponentRegistry,
     ) -> Result<BuiltScene, SceneError> {
-        let (scene, warnings) = scene.without_instances_reporting(sources)?;
+        let put_in = scene.with_instances_put_in(sources)?;
+        let (scene, warnings, mut ways) = (put_in.scene, put_in.warnings, put_in.ways);
         validate(&scene)?;
         let spawned = spawned_entities(&scene);
         // A field that names an entity is read against the entities of a world. This world
@@ -85,6 +86,7 @@ impl RuntimeScene {
                 let components = encoded(entity, registry, &mut built);
                 built.scene.entities.push(RuntimeEntity {
                     id: entity.id,
+                    source_ids: ways.remove(&entity.id).unwrap_or_default(),
                     name: entity.name.clone(),
                     parent: entity.parent,
                     transform: entity.transform,

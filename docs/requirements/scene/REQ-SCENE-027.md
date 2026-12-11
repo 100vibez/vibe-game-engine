@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-027 |
 | Area | Scene |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #444; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -64,4 +64,8 @@ Criterion 7: the bytes of a runtime scene begin with a header that names the enc
 A registered type is now built into a runtime scene with no other registration. **Still open:** reading it from a runtime scene into a world, which is REQ-SCENE-028. The status stays `Accepted` until then.
 
 Test: `req_scene_027_the_bytes_name_the_encoding_and_its_version` in `crates/vibe-scene/tests/runtime_scene.rs`.
+
+### As built (issue #479)
+
+The last open part: a registered type is read from a runtime scene into a world with no other registration (criterion 1). `SceneSpawner::spawn_runtime` puts each encoded component on its entity through the registry. The tests of REQ-SCENE-028 compare the world with that of the text scene, for types of the engine, types of a game, a type that is carried as text (criterion 2), a type with a function of its own (criterion 4), a setting (criterion 5, with `RuntimeEntity::read_setting`) and a field that names an entity (criterion 6). All seven criteria are built, so the status is `Verified`.
 

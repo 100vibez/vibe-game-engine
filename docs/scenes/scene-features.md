@@ -73,7 +73,7 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A binary form that is built from the text form | 🟡&nbsp;Partly | A runtime scene is built from a text scene and written as bytes. Nothing loads one into a world yet | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md)) |
+| A binary form that is built from the text form | 🟡&nbsp;Partly | A runtime scene is built from a text scene, written as bytes, and spawned into a world; tests compare that world with the one of the text scene. A game does not load one yet, and a runtime scene is not spawned as an instance from code | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md), [REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
 | Scenes inside asset packs | 🟡&nbsp;Partly | The build step writes runtime scenes into a pack. A game does not load a scene from one yet | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-031](../requirements/scene/REQ-SCENE-031.md)) |
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them. A runtime scene is one compressed chunk of a pack; nothing loads it from there yet | 2 |
 | A build that makes again only what changed | ❌&nbsp;No | | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
