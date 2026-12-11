@@ -14,8 +14,8 @@ use rapier2d as rapier;
 use rapier3d as rapier;
 
 use glam::{Quat, Vec3};
-use rapier::dynamics::{RigidBody, RigidBodyType as LibraryBodyType};
-use rapier::math::{Isometry, Real};
+use rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyType as LibraryBodyType};
+use rapier::math::Pose;
 use vibe_core::components::Transform;
 use vibe_core::ecs::{Changed, Entity, Query, ResMut};
 
@@ -86,7 +86,7 @@ pub fn sync_changed_transforms(
     }
 }
 
-fn move_to(world: &mut PhysicsWorld, entity: Entity, pose: Isometry<Real>) {
+fn move_to(world: &mut PhysicsWorld, entity: Entity, pose: Pose) {
     let body = world.entity_to_body.get(&entity).copied();
     if let Some(body) = body.and_then(|handle| world.bodies.get_mut(handle)) {
         if body.body_type() == LibraryBodyType::KinematicPositionBased {
@@ -128,54 +128,17 @@ pub fn sync_changed_velocities(
     }
 }
 
-#[cfg(feature = "3d")]
 fn set_velocity(body: &mut RigidBody, velocity: &Velocity) {
-    use crate::convert::convert3d::vec3_to_na;
-    body.set_linvel(vec3_to_na(velocity.linear), true);
-    body.set_angvel(vec3_to_na(velocity.angular), true);
-}
-
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-fn set_velocity(body: &mut RigidBody, velocity: &Velocity) {
-    use crate::convert::convert2d::vec2_to_na;
-    body.set_linvel(vec2_to_na(velocity.linear), true);
+    body.set_linvel(velocity.linear, true);
     body.set_angvel(velocity.angular, true);
 }
 
 /// The velocity of a body, as the component has it.
-#[cfg(feature = "3d")]
 pub(crate) fn velocity_of(body: &RigidBody) -> Velocity {
-    use crate::convert::convert3d::na_to_vec3;
-    Velocity::new(na_to_vec3(body.linvel()), na_to_vec3(body.angvel()))
-}
-
-/// The velocity of a body, as the component has it.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-pub(crate) fn velocity_of(body: &RigidBody) -> Velocity {
-    use crate::convert::convert2d::na_to_vec2;
-    Velocity::new(na_to_vec2(body.linvel()), body.angvel())
+    Velocity::new(body.linvel(), body.angvel())
 }
 
 /// A builder of a body with the velocity of the component.
-#[cfg(feature = "3d")]
-pub(crate) fn with_velocity(
-    builder: rapier::dynamics::RigidBodyBuilder,
-    velocity: &Velocity,
-) -> rapier::dynamics::RigidBodyBuilder {
-    use crate::convert::convert3d::vec3_to_na;
-    builder
-        .linvel(vec3_to_na(velocity.linear))
-        .angvel(vec3_to_na(velocity.angular))
-}
-
-/// A builder of a body with the velocity of the component.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-pub(crate) fn with_velocity(
-    builder: rapier::dynamics::RigidBodyBuilder,
-    velocity: &Velocity,
-) -> rapier::dynamics::RigidBodyBuilder {
-    use crate::convert::convert2d::vec2_to_na;
-    builder
-        .linvel(vec2_to_na(velocity.linear))
-        .angvel(velocity.angular)
+pub(crate) fn with_velocity(builder: RigidBodyBuilder, velocity: &Velocity) -> RigidBodyBuilder {
+    builder.linvel(velocity.linear).angvel(velocity.angular)
 }

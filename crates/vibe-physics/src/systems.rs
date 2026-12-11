@@ -52,28 +52,26 @@ pub fn apply_forces(
             if let Some(body) = world.bodies.get_mut(handle) {
                 #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
-                    use rapier2d::prelude::*;
                     let (force, torque) = force_data;
                     // The library keeps a force until it is reset, so the force of the step
                     // before is taken away first (REQ-PHYS-002).
                     body.reset_forces(false);
                     body.reset_torques(false);
                     if force != Vec2::ZERO || torque != 0.0 {
-                        body.add_force(vector![force.x, force.y], true);
+                        body.add_force(force, true);
                         body.add_torque(torque, true);
                     }
                 }
                 #[cfg(feature = "3d")]
                 {
-                    use rapier3d::prelude::*;
                     let (force, torque) = force_data;
                     // The library keeps a force until it is reset, so the force of the step
                     // before is taken away first (REQ-PHYS-002).
                     body.reset_forces(false);
                     body.reset_torques(false);
                     if force != Vec3::ZERO || torque != Vec3::ZERO {
-                        body.add_force(vector![force.x, force.y, force.z], true);
-                        body.add_torque(vector![torque.x, torque.y, torque.z], true);
+                        body.add_force(force, true);
+                        body.add_torque(torque, true);
                     }
                 }
             }
@@ -109,20 +107,15 @@ pub fn apply_forces(
             if let Some(body) = world.bodies.get_mut(handle) {
                 #[cfg(all(feature = "2d", not(feature = "3d")))]
                 {
-                    use rapier2d::prelude::*;
                     let (impulse, torque_impulse) = *impulse_data;
-                    body.apply_impulse(vector![impulse.x, impulse.y], true);
+                    body.apply_impulse(impulse, true);
                     body.apply_torque_impulse(torque_impulse, true);
                 }
                 #[cfg(feature = "3d")]
                 {
-                    use rapier3d::prelude::*;
                     let (impulse, torque_impulse) = *impulse_data;
-                    body.apply_impulse(vector![impulse.x, impulse.y, impulse.z], true);
-                    body.apply_torque_impulse(
-                        vector![torque_impulse.x, torque_impulse.y, torque_impulse.z],
-                        true,
-                    );
+                    body.apply_impulse(impulse, true);
+                    body.apply_torque_impulse(torque_impulse, true);
                 }
             }
         }
@@ -230,13 +223,14 @@ fn simulated_pose(
     }
     let handle = world.entity_to_body.get(&entity).copied()?;
     let body = world.bodies.get(handle)?;
+    let pose = body.position();
     #[cfg(feature = "3d")]
-    let pose = crate::convert::convert3d::from_isometry(body.position());
+    let pose = (pose.translation, pose.rotation);
     #[cfg(all(feature = "2d", not(feature = "3d")))]
-    let pose = {
-        let (position, angle) = crate::convert::convert2d::from_isometry(body.position());
-        (position.extend(0.0), Quat::from_rotation_z(angle))
-    };
+    let pose = (
+        pose.translation.extend(0.0),
+        Quat::from_rotation_z(pose.rotation.angle()),
+    );
     Some(pose)
 }
 

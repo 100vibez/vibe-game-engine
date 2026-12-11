@@ -11,7 +11,7 @@ use rapier3d as rapier;
 
 use rapier::dynamics::{RigidBodyBuilder, RigidBodyType as LibraryBodyType};
 use rapier::geometry::{ColliderBuilder, SharedShape};
-use rapier::math::{Isometry, Real};
+use rapier::math::Pose;
 use rapier::pipeline::ActiveEvents;
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
 
@@ -151,7 +151,7 @@ fn create(
     entity: Entity,
     (from, groups): (&Collider, Option<&CollisionGroups>),
     shape: SharedShape,
-    pose: Isometry<Real>,
+    pose: Pose,
 ) {
     let collider = ColliderBuilder::new(shape)
         .friction(from.friction)
@@ -167,13 +167,14 @@ fn create(
 
 /// Position and rotation of a place, as the library wants them.
 #[cfg(feature = "3d")]
-pub(crate) fn pose(place: &Place) -> Isometry<Real> {
-    crate::convert::convert3d::to_isometry(place.position, place.rotation)
+pub(crate) fn pose(place: &Place) -> Pose {
+    // The library wants a rotation of length one.
+    Pose::from_parts(place.position, place.rotation.normalize())
 }
 
 /// Position and rotation of a place, as the library wants them.
 #[cfg(all(feature = "2d", not(feature = "3d")))]
-pub(crate) fn pose(place: &Place) -> Isometry<Real> {
+pub(crate) fn pose(place: &Place) -> Pose {
     let angle = place.rotation.to_euler(glam::EulerRot::ZYX).0;
-    crate::convert::convert2d::to_isometry(place.position.truncate(), angle)
+    Pose::new(place.position.truncate(), angle)
 }

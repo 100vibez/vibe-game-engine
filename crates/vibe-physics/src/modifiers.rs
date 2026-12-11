@@ -119,7 +119,7 @@ fn set_locked_axes(body: &mut RigidBody, locked: Option<&LockedAxes>) {
         axes.set(LibraryLockedAxes::ROTATION_LOCKED_Z, locked.rotation_z);
         // The library stops pushing a body along a locked axis, and lets it keep the
         // speed it has there. A locked axis is one the body does not move on.
-        let (mut linear, mut angular) = (*body.linvel(), *body.angvel());
+        let (mut linear, mut angular) = (body.linvel(), body.angvel());
         let translations = [
             locked.translation_x,
             locked.translation_y,
@@ -154,7 +154,7 @@ fn set_locked_axes(body: &mut RigidBody, locked: Option<&LockedAxes>) {
         );
         axes.set(LibraryLockedAxes::ROTATION_LOCKED, locked.rotation);
         // As in three dimensions: a body does not keep its speed on a locked axis.
-        let mut linear = *body.linvel();
+        let mut linear = body.linvel();
         if locked.translation_x {
             linear.x = 0.0;
         }

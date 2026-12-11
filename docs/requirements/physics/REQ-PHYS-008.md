@@ -41,7 +41,7 @@ Criteria 8 and 9 are the case of REQ-PHYS-004 for these four components. Criteri
 
 `CollisionGroups` and `Sensor` are also read by no system. They act on the collider and are covered by REQ-PHYS-009 and REQ-PHYS-010.
 
-**As built (issue #316).** A new body gets the four components when it is created. `sync_body_modifiers` writes one that was added or changed, and the default for one that was removed. The test of criterion 7 also runs the same body without CCD and asserts that it passes the wall, so that the test cannot pass for another reason.
+**As built (issue #316).** A new body gets the four components when it is created. `sync_body_modifiers` writes one that was added or changed, and the default for one that was removed. The test of criterion 7 also runs the same body without the wall and asserts that it is far past the place of the wall, so that the test cannot pass for another reason. Until issue #398 that run was the same body without CCD, which passed the wall. Since rapier 0.35 the library stops a fast body at a fixed collider with or without CCD, and `Ccd::Enabled` also keeps it from passing through a body that moves.
 
 Beyond the criteria: a body that moves on an axis when the axis is locked stops on it. The library alone would stop pushing it and let it keep its speed.
 

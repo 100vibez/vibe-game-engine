@@ -48,11 +48,9 @@ pub(crate) fn build(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
     if scale.abs_diff_eq(Vec3::ONE, 1e-6) {
         return Some(shape);
     }
-    #[cfg(feature = "3d")]
-    let scale = vector![scale.x, scale.y, scale.z];
     #[cfg(all(feature = "2d", not(feature = "3d")))]
-    let scale = vector![scale.x, scale.y];
-    let scaled = shape.scale_dyn(&scale, PARTS_OF_A_ROUND_SHAPE)?;
+    let scale = scale.truncate();
+    let scaled = shape.scale_dyn(scale, PARTS_OF_A_ROUND_SHAPE)?;
     Some(SharedShape(scaled.into()))
 }
 
@@ -75,10 +73,7 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             half_height,
             radius,
         } => SharedShape::cone(*half_height, *radius),
-        ColliderShape::ConvexHull { points } => {
-            let points: Vec<_> = points.iter().map(|p| point![p.x, p.y, p.z]).collect();
-            SharedShape::convex_hull(&points)?
-        }
+        ColliderShape::ConvexHull { points } => SharedShape::convex_hull(points)?,
         ColliderShape::TriMesh { vertices, indices } => {
             // The library does not check that an index names a vertex.
             let count = vertices.len();
@@ -86,8 +81,7 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             if !indices.iter().flatten().all(in_range) {
                 return None;
             }
-            let vertices = vertices.iter().map(|v| point![v.x, v.y, v.z]).collect();
-            SharedShape::trimesh(vertices, indices.clone()).ok()?
+            SharedShape::trimesh(vertices.clone(), indices.clone()).ok()?
         }
     };
     Some(built)
@@ -102,14 +96,9 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             half_height,
             radius,
         } => SharedShape::capsule_y(*half_height, *radius),
-        ColliderShape::ConvexPolygon { points } => {
-            let points: Vec<_> = points.iter().map(|p| point![p.x, p.y]).collect();
-            SharedShape::convex_hull(&points)?
-        }
-        ColliderShape::Segment { a, b } => SharedShape::segment(point![a.x, a.y], point![b.x, b.y]),
-        ColliderShape::Triangle { a, b, c } => {
-            SharedShape::triangle(point![a.x, a.y], point![b.x, b.y], point![c.x, c.y])
-        }
+        ColliderShape::ConvexPolygon { points } => SharedShape::convex_hull(points)?,
+        ColliderShape::Segment { a, b } => SharedShape::segment(*a, *b),
+        ColliderShape::Triangle { a, b, c } => SharedShape::triangle(*a, *b, *c),
     };
     Some(built)
 }

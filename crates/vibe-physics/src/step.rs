@@ -43,6 +43,8 @@ impl EventHandler for Reported {
         _total_force_magnitude: Real,
     ) {
     }
+
+    fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
 /// Advances the simulation by the time of the step that is running, and sends an event for
@@ -64,11 +66,6 @@ pub fn physics_step(
     world.integration_parameters.dt = step;
     world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
 
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
-    let gravity = vector![config.gravity.x, config.gravity.y];
-    #[cfg(feature = "3d")]
-    let gravity = vector![config.gravity.x, config.gravity.y, config.gravity.z];
-
     let reported = Reported::default();
     let PhysicsWorld {
         physics_pipeline,
@@ -80,11 +77,12 @@ pub fn physics_step(
         colliders,
         impulse_joints,
         multibody_joints,
+        soft_bodies,
         ccd_solver,
         ..
     } = &mut *world;
     physics_pipeline.step(
-        &gravity,
+        config.gravity,
         integration_parameters,
         island_manager,
         broad_phase,
@@ -93,6 +91,7 @@ pub fn physics_step(
         colliders,
         impulse_joints,
         multibody_joints,
+        soft_bodies,
         ccd_solver,
         &(),
         &reported,

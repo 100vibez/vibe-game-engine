@@ -58,14 +58,12 @@ pub fn collider(app: &App, entity: Entity) -> &LibraryCollider {
 
 /// Where the collider of an entity is in the world.
 pub fn collider_position(app: &App, entity: Entity) -> Vec3 {
-    let at = collider(app, entity).position().translation;
-    Vec3::new(at.x, at.y, at.z)
+    collider(app, entity).position().translation
 }
 
 /// Where the body of an entity is in the world.
 pub fn body_position(app: &App, entity: Entity) -> Vec3 {
-    let at = body(app, entity).position().translation;
-    Vec3::new(at.x, at.y, at.z)
+    body(app, entity).position().translation
 }
 
 /// The entity that a ray from 10 m over a point, straight down, hits first.

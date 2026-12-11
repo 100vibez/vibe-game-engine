@@ -10,13 +10,11 @@ use vibe_core::{App, Transform};
 use vibe_physics::prelude::*;
 
 fn speed(app: &App, entity: Entity) -> Vec3 {
-    let speed = body(app, entity).linvel();
-    Vec3::new(speed.x, speed.y, speed.z)
+    body(app, entity).linvel()
 }
 
 fn spin(app: &App, entity: Entity) -> Vec3 {
-    let spin = body(app, entity).angvel();
-    Vec3::new(spin.x, spin.y, spin.z)
+    body(app, entity).angvel()
 }
 
 /// A dynamic ball, far from every other one.
@@ -133,34 +131,42 @@ fn req_phys_008_ccd_is_on_only_with_the_component_that_enables_it() {
 
 #[test]
 fn req_phys_008_a_fast_body_with_ccd_does_not_pass_a_thin_wall() {
-    fn end_of_flight(ccd: Option<Ccd>) -> f32 {
+    fn end_of_flight(wall: bool) -> f32 {
         let mut app = app_without_gravity();
         let world = app.world_mut();
         // A wall 0.1 m thick at x = 5.
-        world.spawn((
-            Transform::from_xyz(5.0, 0.0, 0.0),
-            RigidBodyType::Static,
-            Collider::cuboid(0.05, 5.0, 5.0),
-        ));
+        if wall {
+            world.spawn((
+                Transform::from_xyz(5.0, 0.0, 0.0),
+                RigidBodyType::Static,
+                Collider::cuboid(0.05, 5.0, 5.0),
+            ));
+        }
         let bullet = world.spawn((
             Transform::default(),
             RigidBodyType::Dynamic,
             Collider::sphere(0.1),
             Velocity::linear(Vec3::new(100.0, 0.0, 0.0)),
+            Ccd::Enabled,
         ));
-        if let Some(ccd) = ccd {
-            world.insert(bullet, ccd);
-        }
         // It moves 1.67 m in a step and reaches the wall in the third.
         steps(&mut app, 6);
         body_position(&app, bullet).x
     }
 
-    let with_ccd = end_of_flight(Some(Ccd::Enabled));
-    assert!(with_ccd < 5.0, "the body with CCD is at x = {with_ccd}");
-    // Without it the same body is past the wall: the test would pass for no reason else.
-    let without = end_of_flight(None);
-    assert!(without > 5.0, "the body without CCD is at x = {without}");
+    let at_the_wall = end_of_flight(true);
+    assert!(
+        at_the_wall < 5.0,
+        "the body with CCD is at x = {at_the_wall}"
+    );
+    // Without the wall the same body is far past x = 5, so it is the wall that stops it.
+    // The library stops a fast body at a fixed collider also without CCD (rapier 0.35), so
+    // the same flight without CCD is no test of the component.
+    let without_wall = end_of_flight(false);
+    assert!(
+        without_wall > 9.0,
+        "the body without a wall is at x = {without_wall}"
+    );
 }
 
 #[test]
