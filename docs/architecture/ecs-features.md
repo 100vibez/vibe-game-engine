@@ -124,7 +124,7 @@ What each feature costs is in the study, section 1.
 | Entity cloning with policies | Many copies of one scene, duplication | ❌&nbsp;No. 0.16 | ❌&nbsp;No. REQ-SCENE-024 gives it for scenes | REQ-SCENE-024 |
 | World clone/snapshot | Rollback, play mode | ❌&nbsp;No | ❌&nbsp;No | Play mode in the editor, rollback |
 | World diff/patch | Live link, undo, net deltas | ❌&nbsp;No | ❌&nbsp;No | Undo, live editing |
-| Changes of an instance of a scene, also nested | Editor workflows | ❌&nbsp;No | ❌&nbsp;No. REQ-SCENE-018, REQ-SCENE-020 | REQ-SCENE-018, REQ-SCENE-020 |
+| Changes of an instance of a scene, also nested | Editor workflows | ❌&nbsp;No | ✅&nbsp;Yes, in the scene format: `overrides` of an instance (REQ-SCENE-018, REQ-SCENE-020). The editor does not edit them | REQ-SCENE-018, REQ-SCENE-020 |
 | Hot reload of systems | Iteration speed | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
 | Multiple worlds | Isolation | ✅&nbsp;Yes | 🟡&nbsp;Partly. Tests make worlds; a game has one |  |
 | Extraction to a render world (retained) | Parallel sim/render, O(changed) sync | ❌&nbsp;No. In the render crate of the same project | ❌&nbsp;No. The renderer reads the one world in a callback after the systems | Rendering while the next frame is simulated |

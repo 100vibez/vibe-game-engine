@@ -50,9 +50,9 @@ Last compared with the code: 2026-12-06.
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
 | A scene placed inside a scene, as an instance | ✅&nbsp;Yes | The field `instance` of an entity ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)). The editor keeps it and does not show the source | |
-| Changes of one instance, stored as differences | ❌&nbsp;No | | 1 ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
+| Changes of one instance, stored as differences | ✅&nbsp;Yes | The list `overrides` of an instance: name, transform, `enabled`, fields of components, components added and removed ([REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)). Not: removing an entity, adding a child, changing a parent or tags | |
 | Instances inside instances | ✅&nbsp;Yes | To any depth ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md)) | |
-| Variants: a scene that is another scene with changes | ❌&nbsp;No | | 1 ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md), [REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) |
+| Variants: a scene that is another scene with changes | ✅&nbsp;Yes | A scene with one instance and its `overrides` ([REQ-SCENE-018](../requirements/scene/REQ-SCENE-018.md), [REQ-SCENE-020](../requirements/scene/REQ-SCENE-020.md)) | |
 | Stable ids for the entities of an instance | ✅&nbsp;Yes | UUID of version 5 of the instance id and the source id; `derived_id` ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)) | |
 | A scene that contains itself is refused | ✅&nbsp;Yes | `SceneError::SceneInItself` names the chain ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) | |
 
