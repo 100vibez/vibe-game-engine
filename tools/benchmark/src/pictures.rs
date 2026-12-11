@@ -200,11 +200,17 @@ fn lamps(doc: &mut SceneDocument) {
         .build();
 }
 
-fn draw(scene: &Scene, config: &RenderConfig) -> Result<RgbaImage, String> {
+/// Draws `frames` frames along the path of `scene` and returns the last one.
+fn draw(
+    scene: &Scene,
+    config: &RenderConfig,
+    size: (u32, u32),
+    frames: u32,
+) -> Result<RgbaImage, String> {
     let mut renderer =
-        HeadlessRenderer::new(scene.document.clone(), config.clone(), SIZE.0, SIZE.1)?;
-    for frame in 0..FRAMES - 1 {
-        let part = frame as f32 / (FRAMES - 1) as f32;
+        HeadlessRenderer::new(scene.document.clone(), config.clone(), size.0, size.1)?;
+    for frame in 0..frames - 1 {
+        let part = frame as f32 / (frames - 1) as f32;
         let (position, rotation) = scenes::camera_at(&scene.path, part);
         renderer.move_camera(position, rotation);
         renderer.run(1)?;
@@ -227,14 +233,50 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
     };
     let features = features_scene();
     for shot in shots() {
-        save(&shot.name, draw(&features, &shot.config)?)?;
+        save(&shot.name, draw(&features, &shot.config, SIZE, FRAMES)?)?;
     }
     // The scenes of the benchmark, on a short piece in the middle of their paths.
     for mut scene in scenes::all(sponza)? {
         let middle = scenes::camera_at_points(&scene.path, 0.3, 0.33);
         scene.path = middle;
         let config = crate::config(Surface::Deferred);
-        save(&format!("scene-{}", scene.name), draw(&scene, &config)?)?;
+        let picture = draw(&scene, &config, SIZE, FRAMES)?;
+        save(&format!("scene-{}", scene.name), picture)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The last picture of a run of `frames` frames, with every feature on. `None` without
+    /// a GPU, unless `VIBE_REQUIRE_GPU` is set.
+    fn short_run(frames: u32) -> Option<RgbaImage> {
+        let config = crate::config(Surface::Deferred);
+        match draw(&features_scene(), &config, (160, 90), frames) {
+            Ok(picture) => Some(picture),
+            Err(err)
+                if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() =>
+            {
+                eprintln!("Skipped, no GPU: {err}");
+                None
+            }
+            Err(err) => panic!("{err}"),
+        }
+    }
+
+    /// Criterion 3: a picture depends only on the number of the frame.
+    #[test]
+    fn req_rnd_015_two_runs_draw_the_same_picture() {
+        let Some(first) = short_run(8) else {
+            return;
+        };
+        let second = short_run(8).expect("the first run had a GPU");
+        assert!(first == second, "the two runs differ");
+
+        // The comparison can fail: a run with one frame more ends with another picture.
+        let longer = short_run(9).expect("the first run had a GPU");
+        assert!(first != longer, "the number of the frame changes nothing");
+    }
 }

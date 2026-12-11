@@ -5,7 +5,7 @@
 | ID | REQ-RND-015 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Step 1 of the Renderer Design, `docs/rendering/design.md` |
 | Crates | `vibe-benchmark` (`tools/benchmark`) |
 
@@ -32,20 +32,18 @@ The measurements of the assessment came from a scratch program that is not in th
 
 Criteria 1, 2 and 5 to 8 by running the commands; the issue records their output. Criterion 3 by a test that draws two runs of a short path and compares the pictures. Criterion 4 by inspection.
 
-State on 2026-12-10:
+State on 2026-12-11. The output of the commands is in a comment of issue #91.
 
 | Criterion | State |
 |---|---|
 | 1 | `cargo run --release -p vibe-benchmark [-- <scene>...]`, see the README of `tools/benchmark` |
 | 2 | `objects-2500`, `objects-10000`, `lights-64`, `lights-1024`, `materials-64`, `materials-1024` and `sponza` |
-| 3 | `scripts/same_pictures.sh` draws the scenes on a path that depends only on the frame number. The test of two runs is still to be written |
+| 3 | The test `req_rnd_015_two_runs_draw_the_same_picture` in `tools/benchmark/src/pictures.rs`. `scripts/same_pictures.sh` also draws the scenes on such a path |
 | 4 | 450 frames, `WARM_UP` in `tools/benchmark/src/main.rs` |
 | 5 | Times, times per pass, loading time, and the counts of the first frame and of all measured frames |
 | 6 | Commit, machine, GPU, driver, API, size, lighting and texture encoder, as JSON |
 | 7 | `vibe-benchmark compare A B`, which also prints the counts that changed |
 | 8 | `vibe-benchmark counts --check tools/benchmark/counts.json` checks the counts of the smallest size of each generated scene. The CI job `Renderer counts` runs it on every pull request that changes code |
-
-The status becomes `Verified` when CI runs criterion 8 and every criterion has its recorded run.
 
 ## Notes
 

@@ -30,7 +30,7 @@ The tracker on GitHub is #86.
 
 ## Step 1: Measure
 
-- [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`. Scenes for many materials, the counters and the run in CI are missing.
+- [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`, with scenes for many materials, the counters and a check of them in CI.
 - [ ] Counters per frame, checked in CI (REQ-RND-013, #89). In progress: pull request #337 is open.
 - [ ] CPU and GPU timings per pass (REQ-RND-014). The benchmark measures them by waiting for the GPU after each pass. Timers of the GPU and the overlay are missing (#90).
 - [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. Reflections on the screen and indirect light alone moved to #201.
