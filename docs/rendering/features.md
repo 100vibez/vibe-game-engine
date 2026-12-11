@@ -374,6 +374,7 @@ A pass is kept across frames that are put together again (`KeptPass`), but the h
 
 - **`FrameBuilder::add_pass(pass, targets, node, init, run)`**: `init` makes the node the first time, and `run` draws with it. `run` is made again each time the frame is put together, and holds the handles of that frame. This is Unity's render function with its pass data.
 - **`add_kept`** is `add_pass` whose `run` is the node's own `Node::run`, for a node that reads only the fixed fields of `PassResources`. `add_display` and `add_into_display` stay as they are.
+- **`TargetViews::handles`** is the `FrameTargets` that the pass was added with. A node of `add_kept` finds the handles of its frame there, as the surface finds ambient occlusion by `texture(handles.occlusion)`. `add_pass` is for the handles that `FrameTargets` has no field for, such as a texture of the game's own.
 - **`FrameBuilder::add_compute`** does the same for a compute pass. The motion vectors and the pyramid of depth, which add their passes through the graph itself today, use it.
 
 ### What becomes public
@@ -382,7 +383,7 @@ For criterion 6: "No item that [the engine's features] use is private to the cra
 
 - `KeptPass` and `Slot` (as `KeptNode`, the node that a pass keeps), and `Version`;
 - `FrameBuilder::add_kept`, `add_display` and `add_into_display`; `add_pass`, `add_compute`, `create_texture`, `declare_texture` and `declare_buffer`, new;
-- `PassResources::texture`, `texture_object` and `give`, new;
+- `PassResources::texture`, `texture_object` and `give`, and `TargetViews::handles`, new;
 - `FrameTargets::replace_picture`, `GameFeature`, `Added` and `Point`, with the game's features.
 
 The engine's features stay in `pipeline_builder/`, and stay private themselves: only what they use has to be public. No feature reaches the graph, the plan or the shared resources of `FrameBuilder` through its fields. The test of criterion 6 is the file of picture tests. It is in `vibe-engine`, so it can use nothing else.
