@@ -8,6 +8,7 @@
 
 mod drop;
 mod group;
+mod hierarchy;
 mod keys;
 mod local_axes;
 mod menu;

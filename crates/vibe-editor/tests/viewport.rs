@@ -1,4 +1,5 @@
-//! REQ-EDITOR-003: the viewport pane shows the active scene, drawn with no window.
+//! REQ-EDITOR-003: the viewport pane shows the active scene, drawn with no window; and
+//! REQ-EDITOR-070, criterion 2: disabled entities take no room from the enabled ones.
 //!
 //! The scene is rendered into the viewport's texture on a real GPU or a software driver, and
 //! the picture is read back.
@@ -126,4 +127,93 @@ fn req_editor_003_viewport_target_follows_the_pane_size() {
     shell.viewport.size_px = [0, 200];
     target.render(&gpu.device, &gpu.queue, &mut gpu.painter, &mut shell);
     assert_eq!(target.size(), [320, 200]);
+}
+
+#[test]
+fn req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut gpu = gpu();
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
+    let mut shell = shell(&dir);
+    shell.session.new_scene();
+    let empty_scene = render(&mut gpu, &mut target, &mut shell);
+
+    // More disabled entities than the viewport has room for, all at the origin, and then
+    // one enabled entity there.
+    let document = shell
+        .session
+        .active_document_mut()
+        .expect("a scene is open");
+    for index in 0..300 {
+        let mut entity = vibe_scene::EntityData::new(format!("Disabled {index}"));
+        entity.enabled = false;
+        document.add_entity(entity);
+    }
+    let disabled_only = render(&mut gpu, &mut target, &mut shell);
+    assert_eq!(differing(&empty_scene, &disabled_only), 0);
+
+    let document = shell
+        .session
+        .active_document_mut()
+        .expect("a scene is open");
+    document.add_entity(vibe_scene::EntityData::new("Enabled"));
+    let with_enabled = render(&mut gpu, &mut target, &mut shell);
+    let drawn = differing(&empty_scene, &with_enabled);
+    assert!(drawn > 500, "the 301st entity drew {drawn} pixels");
+}
+
+#[test]
+fn req_editor_069_a_child_is_drawn_at_its_world_transform() {
+    use glam::{Quat, Vec3};
+    use vibe_core::Transform;
+    use vibe_scene::EntityData;
+
+    let dir = TempDir::new().expect("temp dir");
+    let mut gpu = gpu();
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
+    let mut shell = shell(&dir);
+    shell.session.new_scene();
+    let parent = Transform {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        scale: Vec3::splat(2.0),
+    };
+    let own = Transform::from_xyz(1.0, 0.0, 0.0);
+    let document = shell
+        .session
+        .active_document_mut()
+        .expect("a scene is open");
+    let parent_id = document.add_entity(EntityData::new("Parent").with_transform(parent));
+    let child_id = document.add_entity(EntityData::new("Child").with_transform(own));
+    let unlinked = render(&mut gpu, &mut target, &mut shell);
+
+    let document = shell
+        .session
+        .active_document_mut()
+        .expect("a scene is open");
+    document.get_entity_mut(child_id).expect("child").parent = Some(parent_id);
+    let linked = render(&mut gpu, &mut target, &mut shell);
+
+    // The same child as a root at the place that the parent gives it.
+    let document = shell
+        .session
+        .active_document_mut()
+        .expect("a scene is open");
+    let child = document.get_entity_mut(child_id).expect("child");
+    child.parent = None;
+    child.transform = Transform {
+        position: Vec3::new(5.0, 0.0, -2.0),
+        ..parent
+    };
+    let placed = render(&mut gpu, &mut target, &mut shell);
+
+    assert!(
+        differing(&unlinked, &linked) > 500,
+        "the parent moves the child"
+    );
+    let off = differing(&placed, &linked);
+    assert!(
+        off < 50,
+        "{off} pixels differ from the child placed by hand"
+    );
 }

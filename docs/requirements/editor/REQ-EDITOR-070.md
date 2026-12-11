@@ -33,3 +33,5 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer.rs`, nam
 With REQ-EDITOR-068 the scene is drawn by the engine's renderer, whose table of objects grows with the scene, so criterion 1 follows from it. Criterion 2 can be met at once in `EntityRenderer::prepare` by counting only enabled entities against the limit; criterion 3 by the warning there. No timing is asked for: how fast a large scene is drawn is a question of the renderer (issue #86).
 
 The work is tracked in issue #321.
+
+**As built (issue #321, first step): criterion 2.** `EntityRenderer::prepare` leaves out the disabled entities before it takes the first 256, so they take no room. `req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones` in `crates/vibe-editor/tests/viewport.rs` draws 300 disabled entities and then one enabled entity, and finds the enabled one in the picture; it is in that file, with the other tests of the viewport's picture, until `crates/vibe-editor/tests/viewport_renderer.rs` exists. Criteria 1, 3 and 4 are left for the next steps.

@@ -198,3 +198,67 @@ fn req_editor_062_a_drag_of_an_entity_that_is_not_selected_changes_only_it() {
     assert_eq!(transform(&harness, "Lead").position, Vec3::ZERO);
     assert_eq!(transform(&harness, "Follower").position, FAR);
 }
+
+/// A shell with Lead at the origin and Follower under Turned, a parent at [`FAR`] turned a
+/// quarter about Z; Lead and Follower are selected, Lead first.
+fn shell_with_a_follower_under_a_turned_parent(dir: &TempDir) -> Shell {
+    let turned = Transform {
+        rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        ..at(FAR)
+    };
+    let entities = [
+        ("Lead", Transform::IDENTITY),
+        ("Turned", turned),
+        ("Follower", Transform::IDENTITY),
+    ];
+    let mut session = session(dir, &entities);
+    let (turned, follower) = (id_in(&session, "Turned"), id_in(&session, "Follower"));
+    assert_eq!(session.reparent(&[follower], Some(turned)), 1);
+    let document = session.active_document_mut().expect("scene");
+    document
+        .get_entity_mut(follower)
+        .expect("follower")
+        .transform = Transform::IDENTITY;
+    session.set_selection(vec![id_in(&session, "Lead"), follower]);
+    harness(session)
+}
+
+/// The rotation of Turned, which the drags of the follower are taken through.
+fn turned_rotation() -> Quat {
+    Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)
+}
+
+#[test]
+fn req_editor_062_a_follower_under_a_turned_parent_moves_the_same_way_in_the_world() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_a_follower_under_a_turned_parent(&dir);
+
+    drag_in_scene(&mut harness, Vec3::X * 1.0, Vec3::X * 2.0);
+
+    let moved = transform(&harness, "Lead").position;
+    assert!((moved.x - 1.0).abs() < 0.3, "{moved}");
+    let followed = turned_rotation() * transform(&harness, "Follower").position;
+    assert_near(followed, moved, 1e-5);
+    assert_eq!(transform(&harness, "Turned").position, FAR);
+}
+
+#[test]
+fn req_editor_062_a_follower_under_a_turned_parent_turns_around_the_same_world_axis() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_a_follower_under_a_turned_parent(&dir);
+    click_button(&mut harness, "Rotate tool");
+
+    let on_ring = |angle: f32| Vec3::new(angle.sin(), 0.0, angle.cos()) * 1.2;
+    let start = std::f32::consts::FRAC_PI_4;
+    drag_in_scene(&mut harness, on_ring(start), on_ring(start + 0.5));
+
+    let turn = transform(&harness, "Lead").rotation;
+    let parent = turned_rotation();
+    let followed = parent * transform(&harness, "Follower").rotation * parent.inverse();
+    assert!(turn.to_axis_angle().1 > 0.2, "the lead turned");
+    assert!(
+        followed.angle_between(turn) < 1e-4,
+        "the same turn in the world"
+    );
+    assert_eq!(transform(&harness, "Follower").position, Vec3::ZERO);
+}

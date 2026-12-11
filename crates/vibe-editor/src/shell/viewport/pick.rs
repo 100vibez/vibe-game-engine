@@ -3,9 +3,10 @@
 
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
-use vibe_scene::{EntityData, SceneDocument};
+use vibe_scene::SceneDocument;
 
 use crate::picking::{ray_aabb_intersection, Aabb, Ray};
+use crate::world_transform::world_matrices;
 
 /// The farthest along the ray a dropped model is placed on the ground.
 const MAX_GROUND_DISTANCE: f32 = 100.0;
@@ -14,26 +15,25 @@ const DROP_DISTANCE: f32 = 5.0;
 
 /// The nearest enabled entity hit by `ray`, if any.
 ///
-/// Each entity is the cube it is drawn as: one unit wide, with its position, rotation and
-/// scale. Disabled entities are not drawn and cannot be hit.
+/// Each entity is the cube it is drawn as: one unit wide, at its world transform, which
+/// combines its own with those of its ancestors (REQ-EDITOR-069). Disabled entities are not
+/// drawn and cannot be hit.
 pub(super) fn entity_at(ray: &Ray, document: &SceneDocument) -> Option<Uuid> {
+    let world = world_matrices(document);
     document
         .entities
         .iter()
         .filter(|entity| entity.enabled)
-        .filter_map(|entity| hit_distance(ray, entity).map(|distance| (distance, entity.id)))
+        .filter_map(|entity| {
+            let model = world.get(&entity.id)?;
+            hit_distance(ray, *model).map(|distance| (distance, entity.id))
+        })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, id)| id)
 }
 
-/// How far along `ray` it first meets the cube of `entity`.
-fn hit_distance(ray: &Ray, entity: &EntityData) -> Option<f32> {
-    let transform = &entity.transform;
-    let model = Mat4::from_scale_rotation_translation(
-        transform.scale,
-        transform.rotation,
-        transform.position,
-    );
+/// How far along `ray` it first meets the cube placed by the world matrix `model`.
+fn hit_distance(ray: &Ray, model: Mat4) -> Option<f32> {
     if model.determinant().abs() <= f32::EPSILON {
         return None;
     }
