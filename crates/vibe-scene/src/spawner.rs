@@ -1,8 +1,10 @@
 //! Scene spawning into ECS world.
 
+use crate::spawned::SpawnedScenes;
 use crate::validate::{spawned_entities, validate};
 use crate::{
-    ComponentRegistry, EntityData, SceneDocument, SceneError, SpawnProblem, SpawnWarning, Tags,
+    ComponentRegistry, EntityData, InScene, SceneDocument, SceneError, SceneHandle, SpawnProblem,
+    SpawnWarning, Tags,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -10,7 +12,11 @@ use vibe_core::ecs::{Entity, Mut, World};
 use vibe_core::{ChildrenIds, EntityId, Name, Parent, ParentId};
 
 /// Maps persistent entity IDs to runtime ECS entities.
-#[derive(Default, Debug)]
+///
+/// A world has one such map as a resource, for the entities of all its scenes
+/// (REQ-SCENE-023). The spawner adds the entities of a spawn to it, and takes them out when
+/// the spawn is removed.
+#[derive(Clone, Default, Debug)]
 pub struct EntityIdMap {
     /// Maps persistent UUIDs to runtime Entity handles.
     id_to_entity: HashMap<Uuid, Entity>,
@@ -64,6 +70,16 @@ impl EntityIdMap {
         }
     }
 
+    /// Adds the mappings of another map. A mapping of this map with the same id or the
+    /// same entity is replaced.
+    pub fn extend(&mut self, other: EntityIdMap) {
+        for (id, entity) in other.id_to_entity {
+            self.remove_by_id(id);
+            self.remove_by_entity(entity);
+            self.insert(id, entity);
+        }
+    }
+
     /// Clears all mappings.
     pub fn clear(&mut self) {
         self.id_to_entity.clear();
@@ -99,15 +115,20 @@ impl SceneSpawner {
     /// in the scene or an entity that is its own ancestor is an error, and nothing is
     /// spawned. An entity that is not enabled is left out, with all its descendants.
     ///
-    /// Returns an `EntityIdMap` that maps the persistent UUIDs to runtime Entity handles.
+    /// A scene can be spawned into a world that has scenes already. An id that an entity
+    /// of the world has is an error too, and nothing is spawned.
+    ///
+    /// Returns the handle of the spawn. Every entity carries it in [`InScene`], and
+    /// [`SceneSpawner::despawn`] removes the spawn by it. The entity of an id is in the
+    /// resource [`EntityIdMap`] of the world.
     /// What the spawner could not use is written to the log as a warning; use
     /// [`SceneSpawner::spawn_reporting`] to get these warnings as values.
-    pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<EntityIdMap, SceneError> {
-        let (id_map, warnings) = Self::spawn_reporting(world, scene)?;
+    pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<SceneHandle, SceneError> {
+        let (handle, warnings) = Self::spawn_reporting(world, scene)?;
         for warning in &warnings {
             log::warn!("Scene '{}': {warning}", scene.name);
         }
-        Ok(id_map)
+        Ok(handle)
     }
 
     /// Spawns all entities from a scene document into the world, as [`SceneSpawner::spawn`]
@@ -119,7 +140,7 @@ impl SceneSpawner {
     pub fn spawn_reporting(
         world: &mut World,
         scene: &SceneDocument,
-    ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
+    ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
         with_registry(world, |world, registry| {
             Self::spawn_with(world, scene, registry)
         })
@@ -131,11 +152,14 @@ impl SceneSpawner {
         world: &mut World,
         scene: &SceneDocument,
         registry: &ComponentRegistry,
-    ) -> Result<(EntityIdMap, Vec<SpawnWarning>), SceneError> {
+    ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
         validate(scene)?;
         let spawned = spawned_entities(scene);
+        not_in_world(world, &spawned)?;
         let mut warnings = Vec::new();
         let mut id_map = EntityIdMap::new();
+        let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
+        let handle = scenes.new_handle();
 
         // First pass: spawn the entities without hierarchy
         for entity_data in &spawned {
@@ -146,10 +170,17 @@ impl SceneSpawner {
                 ParentId::new(entity_data.parent),
                 ChildrenIds::default(),
                 Tags::new(&entity_data.tags),
+                InScene(handle),
             ));
             spawn_components(world, entity, entity_data, registry, &mut warnings);
             id_map.insert(entity_data.id, entity);
         }
+        let made = spawned.iter().filter_map(|entity| {
+            let id = entity.id;
+            id_map.get_entity(id).map(|entity| (id, entity))
+        });
+        scenes.insert(handle, made.collect());
+        world.insert_resource(scenes);
 
         // Second pass: set up parent-child relationships, in the order of the document
         for entity_data in &spawned {
@@ -158,7 +189,10 @@ impl SceneSpawner {
             }
         }
 
-        Ok((id_map, warnings))
+        let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
+        ids.extend(id_map);
+        world.insert_resource(ids);
+        Ok((handle, warnings))
     }
 
     /// Makes the spawned entity `child` a child of the spawned entity `parent`, in the
@@ -185,15 +219,6 @@ impl SceneSpawner {
             world.insert(parent_entity, ChildrenIds(vec![child]));
         }
         Ok(())
-    }
-
-    /// Despawns all entities that were spawned from a scene.
-    pub fn despawn(world: &mut World, id_map: &EntityIdMap) {
-        for entity in id_map.id_to_entity.values() {
-            if world.contains(*entity) {
-                world.despawn(*entity);
-            }
-        }
     }
 
     /// Updates an existing entity from entity data.
@@ -225,6 +250,25 @@ impl SceneSpawner {
             log::warn!("{warning}");
         }
         Ok(())
+    }
+}
+
+/// Refuses a scene with an id that an entity of the world has (REQ-SCENE-023). An entry of
+/// the map whose entity is gone does not count.
+fn not_in_world(world: &World, spawned: &[&EntityData]) -> Result<(), SceneError> {
+    let Some(ids) = world.get_resource::<EntityIdMap>() else {
+        return Ok(());
+    };
+    let in_world = |entity: &&&EntityData| {
+        let known = ids.get_entity(entity.id);
+        known.is_some_and(|known| world.contains(known))
+    };
+    match spawned.iter().find(in_world) {
+        Some(entity) => Err(SceneError::IdInWorld {
+            entity: entity.id,
+            name: entity.name.clone(),
+        }),
+        None => Ok(()),
     }
 }
 
@@ -296,7 +340,8 @@ mod tests {
         let mut world = World::new();
         let scene = SceneDocument::new("Empty");
 
-        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+        SceneSpawner::spawn(&mut world, &scene).unwrap();
+        let id_map = world.resource::<EntityIdMap>().clone();
         assert!(id_map.is_empty());
     }
 
@@ -306,7 +351,8 @@ mod tests {
         let mut scene = SceneDocument::new("Test");
         let entity_id = scene.create_entity("Player");
 
-        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+        SceneSpawner::spawn(&mut world, &scene).unwrap();
+        let id_map = world.resource::<EntityIdMap>().clone();
 
         let entity = id_map.get_entity(entity_id).unwrap();
         let name = world.get::<Name>(entity).unwrap();
@@ -320,7 +366,8 @@ mod tests {
         let parent_id = scene.create_entity("Parent");
         let child_id = scene.create_child_entity(parent_id, "Child").unwrap();
 
-        let id_map = SceneSpawner::spawn(&mut world, &scene).unwrap();
+        SceneSpawner::spawn(&mut world, &scene).unwrap();
+        let id_map = world.resource::<EntityIdMap>().clone();
 
         let child_entity = id_map.get_entity(child_id).unwrap();
         let parent = world.get::<Parent>(child_entity).unwrap();
@@ -353,8 +400,9 @@ mod tests {
         );
         let mut world = World::new();
 
-        let (ids, warnings) =
+        let (_, warnings) =
             SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+        let ids = world.resource::<EntityIdMap>().clone();
 
         assert_eq!(warnings.len(), 1);
         let warning = &warnings[0];
@@ -381,8 +429,9 @@ mod tests {
         let scene = entity_with("Robot", "Mesh", serde_json::json!({ "path": "a.glb" }));
         let mut world = World::new();
 
-        let (ids, warnings) =
+        let (_, warnings) =
             SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+        let ids = world.resource::<EntityIdMap>().clone();
 
         assert_eq!(warnings.len(), 1);
         assert_eq!(warnings[0].component, "Mesh");

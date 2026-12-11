@@ -58,8 +58,9 @@ fn req_scene_003_a_body_and_a_collider_of_a_scene_file_are_spawned() {
     let scene = SceneDocument::from_json(TWO_BODIES).expect("the scene is read");
     let mut world = world();
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     let entity = |index: usize| ids.get_entity(scene.entities[index].id).expect("spawned");
@@ -109,8 +110,9 @@ fn req_scene_003_every_body_type_of_the_builder_spawns_as_that_type() {
         .collect();
     let mut world = world();
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &through_json(&scene)).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     for (id, (_, expected)) in built.iter().zip(cases) {
@@ -128,8 +130,9 @@ fn req_scene_003_every_collider_of_the_builder_spawns_without_loss() {
     let cylinder = scene.spawn("Cylinder").collider_cylinder(0.3, 0.7).build();
     let mut world = world();
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &through_json(&scene)).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     let shape = |id| {

@@ -304,19 +304,17 @@ pub(crate) fn spawn_scene_document(
     scene_doc: SceneDocument,
 ) -> Result<Vec<SpawnWarning>, SceneError> {
     // Spawn all entities from the scene into the ECS world
-    let (id_map, mut warnings) = SceneSpawner::spawn_reporting(world, &scene_doc)?;
+    let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, &scene_doc)?;
     log::info!(
         "Spawned {} entities from scene '{}'",
-        id_map.len(),
+        SceneSpawner::entities(world, handle).map_or(0, |entities| entities.len()),
         scene_doc.name
     );
-    warnings.extend(insert_scene_settings(world, &scene_doc, &id_map));
+    warnings.extend(insert_scene_settings(world, &scene_doc));
     for warning in &warnings {
         log::warn!("Scene '{}': {warning}", scene_doc.name);
     }
 
-    // Store the ID map for later reference
-    world.insert_resource(id_map);
     // Store scene document as resource for later access
     world.insert_resource(scene_doc);
     Ok(warnings)

@@ -21,7 +21,8 @@ Scene serialization and spawning for the Vibe game engine.
 | `EntityData` | Serialized entity data |
 | `ComponentData` | JSON component wrapper |
 | `SceneSpawner` | Spawns scenes into ECS |
-| `EntityIdMap` | UUID to Entity mapping |
+| `EntityIdMap` | UUID to Entity mapping, a resource of the world |
+| `SceneHandle`, `InScene` | One spawn of a scene, and the component that says which spawn an entity came from |
 
 ## Usage
 
@@ -86,13 +87,16 @@ use vibe_scene::{SceneSpawner, EntityIdMap};
 fn load_level(world: &mut World) {
     let scene = SceneDocument::load("levels/level1.vibe").unwrap();
 
-    // Spawn all entities
-    let entity_map = SceneSpawner::spawn(world, &scene).unwrap();
+    // Spawn all entities. The handle names this spawn.
+    let level = SceneSpawner::spawn(world, &scene).unwrap();
 
-    // Access spawned entities by persistent ID
-    if let Some(player_entity) = entity_map.get_entity(player_uuid) {
+    // Access spawned entities by persistent ID, in the map of the world
+    if let Some(player_entity) = world.resource::<EntityIdMap>().get_entity(player_uuid) {
         // Do something with player
     }
+
+    // Remove the entities of this spawn, and no others
+    SceneSpawner::despawn(world, level).unwrap();
 }
 ```
 

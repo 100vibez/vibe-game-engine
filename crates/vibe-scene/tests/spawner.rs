@@ -47,7 +47,8 @@ fn family() -> Family {
 }
 
 fn spawn(world: &mut World, scene: &SceneDocument) -> EntityIdMap {
-    SceneSpawner::spawn(world, scene).expect("the scene spawns")
+    SceneSpawner::spawn(world, scene).expect("the scene spawns");
+    world.resource::<EntityIdMap>().clone()
 }
 
 // --- REQ-SCENE-001 ---

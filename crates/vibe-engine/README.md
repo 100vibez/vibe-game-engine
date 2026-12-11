@@ -178,7 +178,7 @@ use vibe_engine::scene::{SceneDocument, SceneSpawner};
 
 fn load_level(world: &mut World) {
     let scene = SceneDocument::load("levels/level1.vibe").unwrap();
-    let _entity_map = SceneSpawner::spawn(world, &scene).unwrap();
+    let _level = SceneSpawner::spawn(world, &scene).unwrap();
 }
 ```
 

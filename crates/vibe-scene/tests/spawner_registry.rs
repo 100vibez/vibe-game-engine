@@ -40,7 +40,8 @@ fn spawn_with(
     scene: &SceneDocument,
     registry: &ComponentRegistry,
 ) -> (EntityIdMap, Vec<SpawnWarning>) {
-    SceneSpawner::spawn_with(world, scene, registry).expect("the scene spawns")
+    let (_, warnings) = SceneSpawner::spawn_with(world, scene, registry).expect("the scene spawns");
+    (world.resource::<EntityIdMap>().clone(), warnings)
 }
 
 fn problems(warnings: &[SpawnWarning]) -> Vec<(&str, &str, &SpawnProblem)> {
@@ -74,8 +75,9 @@ fn req_scene_006_spawn_uses_the_registry_of_the_world() {
     let mut world = World::new();
     world.insert_resource(with_health());
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     let entity = ids.get_entity(scene.entities[0].id).expect("spawned");
@@ -98,8 +100,9 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     let lamp = lights.entities[0].id;
     let mut world = World::new();
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     let entity = |id| ids.get_entity(id).expect("spawned");
@@ -217,7 +220,8 @@ fn req_scene_006_update_entity_uses_the_same_registry() {
     let id = scene.entities[0].id;
     let mut world = World::new();
     world.insert_resource(with_health());
-    let ids = SceneSpawner::spawn(&mut world, &scene).expect("the scene spawns");
+    SceneSpawner::spawn(&mut world, &scene).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
     let entity = ids.get_entity(id).expect("spawned");
 
     let data = scene

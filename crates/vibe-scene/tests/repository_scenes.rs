@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use vibe_core::World;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType};
-use vibe_scene::{read_setting, SceneDocument, SceneSpawner};
+use vibe_scene::{read_setting, EntityIdMap, SceneDocument, SceneSpawner};
 
 /// The root of the workspace: two folders above this crate.
 fn workspace_root() -> PathBuf {
@@ -102,8 +102,9 @@ fn req_scene_014_the_example_scene_spawns_without_a_warning() {
     let document = SceneDocument::load(&path).expect("the example scene loads");
     let mut world = World::new();
 
-    let (ids, warnings) =
+    let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &document).expect("the example scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     assert_eq!(warnings, []);
     assert_eq!(ids.len(), document.entities.len());
@@ -114,7 +115,8 @@ fn req_scene_015_the_red_cube_of_the_test_scene_is_a_red_cube() {
     let path = workspace_root().join("assets/scenes/test.scene.json");
     let document = SceneDocument::load(&path).expect("the test scene loads");
     let mut world = World::new();
-    let ids = SceneSpawner::spawn(&mut world, &document).expect("the test scene spawns");
+    SceneSpawner::spawn(&mut world, &document).expect("the test scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
 
     let red_cube = document
         .entities
