@@ -91,7 +91,7 @@ impl RenderContext {
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
 
-        let (device, queue) = request_device(&adapter).await?;
+        let (device, queue) = Self::request_device(&adapter).await?;
 
         // Get the surface capabilities and choose the best format
         let surface_caps = surface.get_capabilities(&adapter);
@@ -150,11 +150,29 @@ impl RenderContext {
             })
             .await
             .map_err(|_| RenderError::RequestAdapterError)?;
-        let (device, queue) = request_device(&adapter).await?;
+        let (device, queue) = Self::request_device(&adapter).await?;
+        let gpu = (instance, adapter, device, queue);
+        Ok(Self::on_device(
+            gpu,
+            TextureFormat::Bgra8UnormSrgb,
+            (width, height),
+        ))
+    }
 
+    /// Creates a render context without a window, on a device that the caller has already.
+    ///
+    /// The renderer draws into textures of the caller on this device, of the given format,
+    /// width and height. The device has to be one of [`Self::request_device`], or have at
+    /// least its limits.
+    #[must_use]
+    pub fn on_device(
+        (instance, adapter, device, queue): (Instance, Adapter, Device, Queue),
+        format: TextureFormat,
+        (width, height): (u32, u32),
+    ) -> Self {
         let surface_config = SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            format: TextureFormat::Bgra8UnormSrgb,
+            format,
             width: width.max(1),
             height: height.max(1),
             present_mode: wgpu::PresentMode::AutoVsync,
@@ -164,7 +182,7 @@ impl RenderContext {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
-        Ok(Self {
+        Self {
             instance,
             adapter,
             device,
@@ -172,7 +190,7 @@ impl RenderContext {
             surface: None,
             surface_config,
             work: WorkCounter::new(),
-        })
+        }
     }
 
     /// Turns waiting for the display's vertical blank on or off, and configures the surface
@@ -271,36 +289,41 @@ impl RenderContext {
             Current::Validation => Err(SurfaceError::Validation),
         }
     }
-}
 
-/// Requests a device with the limits the renderer needs.
-async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderError> {
-    // The PBR pipeline uses 7 bind groups:
-    // - Group 0: Camera
-    // - Group 1: Lighting
-    // - Group 2: Table of objects
-    // - Group 3: Shadow
-    // - Group 4: Material textures
-    // - Group 5: Image-based light (BRDF table, irradiance map, prefiltered map)
-    // - Group 6: Fog
-    let required_limits = wgpu::Limits {
-        max_bind_groups: 8, // Default is 4, the PBR pipeline needs 7
-        ..wgpu::Limits::default()
-    };
+    /// Requests a device that the renderer can draw with: it has the limits that the passes
+    /// need, and compressed textures and GPU timers where the adapter has them.
+    ///
+    /// # Errors
+    ///
+    /// When the adapter cannot give such a device.
+    pub async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderError> {
+        // The PBR pipeline uses 7 bind groups:
+        // - Group 0: Camera
+        // - Group 1: Lighting
+        // - Group 2: Table of objects
+        // - Group 3: Shadow
+        // - Group 4: Material textures
+        // - Group 5: Image-based light (BRDF table, irradiance map, prefiltered map)
+        // - Group 6: Fog
+        let required_limits = wgpu::Limits {
+            max_bind_groups: 8, // Default is 4, the PBR pipeline needs 7
+            ..wgpu::Limits::default()
+        };
 
-    let device_and_queue = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("Vibe Render Device"),
-            // Compressed textures are used where the GPU can read them, and GPU timers
-            // where it has them (REQ-RND-014).
-            required_features: adapter.features()
-                & (wgpu::Features::TEXTURE_COMPRESSION_BC | crate::timing::GPU_TIMER_FEATURES),
-            required_limits,
-            memory_hints: Default::default(),
-            trace: Default::default(),
-            experimental_features: Default::default(),
-            default_queue: Default::default(),
-        })
-        .await?;
-    Ok(device_and_queue)
+        let device_and_queue = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("Vibe Render Device"),
+                // Compressed textures are used where the GPU can read them, and GPU timers
+                // where it has them (REQ-RND-014).
+                required_features: adapter.features()
+                    & (wgpu::Features::TEXTURE_COMPRESSION_BC | crate::timing::GPU_TIMER_FEATURES),
+                required_limits,
+                memory_hints: Default::default(),
+                trace: Default::default(),
+                experimental_features: Default::default(),
+                default_queue: Default::default(),
+            })
+            .await?;
+        Ok(device_and_queue)
+    }
 }

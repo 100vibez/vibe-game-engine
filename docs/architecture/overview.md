@@ -16,7 +16,7 @@ This page describes what the code does today.
 | `vibe-audio` | An empty `AudioEngine` type | None |
 | `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
-| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `HeadlessRenderer` and the prelude | All of the above |
+| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `SceneRenderer`, `HeadlessRenderer` and the prelude | All of the above |
 | `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
 
 `vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
