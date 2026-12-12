@@ -24,6 +24,8 @@ The words of the engine, each with one meaning. Code, requirements and documents
 | Commands | Changes to the world that a system asks for and that are done after it has run |
 | Event | A value that says that something happened. One system sends it and others read it |
 | Plugin | A unit that adds resources and systems of one part of the engine, or of a game, to an app |
+| Pose | A position and a rotation, without a scale |
+| Drawn pose | Where the picture shows a body: between its poses before and after the last fixed step. `Transform` has the pose after it |
 | App | The world together with its systems and its window loop |
 | Game | The short way to make an app with every part of the engine in it: `Game::new()` |
 

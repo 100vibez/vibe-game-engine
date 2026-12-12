@@ -107,6 +107,30 @@ fn an_object_that_has_just_stopped_keeps_its_shadow_when_the_scene_changes() {
 
 // REQ-RND-018
 #[test]
+fn an_object_that_has_stopped_keeps_its_shadow_while_another_one_moves() {
+    let scene = shadow_scene(matte(0.5, 0.5, 0.5));
+    let mut renderer = require_gpu!(scene.renderer(&shadows()));
+    renderer.run(3).expect("frames should render");
+    let cube = highest(&mut renderer);
+    let world = renderer.world_mut();
+    let mut meshes = world.query_filtered::<Entity, With<Mesh>>();
+    let floor = meshes.iter(world).find(|entity| *entity != cube);
+    let floor = floor.expect("there is a floor");
+    move_to(&mut renderer, cube, RIGHT + ABOVE);
+    // The floor never stops, and the cube becomes a still object in the meantime.
+    for frame in 1..=40 {
+        let aside = Vec3::X * 0.001 * frame as f32;
+        move_to(&mut renderer, floor, aside);
+        renderer.run(1).expect("a frame should render");
+        if frame % 10 == 0 {
+            move_to(&mut renderer, floor, aside * 1.01);
+            assert!(is_dark(&scene, &mut renderer, RIGHT), "frame {frame}");
+        }
+    }
+}
+
+// REQ-RND-018
+#[test]
 fn shadows_are_right_when_they_are_switched_on_again() {
     let scene = shadow_scene(matte(0.5, 0.5, 0.5));
     let mut renderer = require_gpu!(scene.renderer(&shadows()));

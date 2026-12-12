@@ -11,7 +11,8 @@ pub const MAX_CASCADES: usize = 4;
 /// Distance from the camera at which the logarithmic split begins. It is not the near
 /// plane, which is much closer than anything that is worth a shadow map of its own.
 const SPLIT_START: f32 = 1.0;
-/// How far objects outside a shadow map still cast shadows into it, along the light.
+/// How far the depth of a shadow map goes beyond its area, along the light. What is further
+/// towards the light is drawn at the beginning of the depth (`ShadowPipeline::for_sun`).
 const CASTER_DISTANCE: f32 = 100.0;
 
 /// Configuration for cascaded shadow maps.

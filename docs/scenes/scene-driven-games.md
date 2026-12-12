@@ -34,6 +34,8 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `scene(path)` | Load the scene from a file when the game starts |
 | `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
 | `scene_document(document)` | Use a `SceneDocument` built in code |
+| `scene_pack(pack, index)` | Read every scene that is named by a path from a pack of runtime scenes. See [Scenes from a pack](#scenes-from-a-pack) |
+| `scene_pack_bytes(pack, index)` | The same, for a pack that is in memory |
 | `render_pipeline_config(config)` | Renderer settings. See [Rendering Overview](../rendering/overview.md) |
 | `plugin(plugin)` | Add a plugin |
 | `resource(value)` | Insert a resource |
@@ -112,6 +114,26 @@ Limits:
 - A file is read when it is asked for. A scene file that changes on disk is not loaded again by itself.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
 - There are no instances of a scene inside a scene, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
+
+## Scenes from a pack
+
+A shipped game can read its scenes from a pack of runtime scenes in place of text files. The pack is built from the text scenes by `vibe_engine::build_scene_pack_files`, with the component registry of the game.
+
+```rust,ignore
+Game::new()
+    .scene_pack("scenes.vpack", "scenes.vidx")
+    .scene("levels/one.vscene")
+    .run();
+```
+
+- That line is the only change. The path that the game gives to `scene`, and in `SceneSource::File` to `Scenes`, is the name of the scene in the pack. So the pack is built with the same paths as the game uses.
+- No scene file is opened. A scene that the pack does not have fails, with an error that names the scene and the pack.
+- A pack that cannot be opened, or that was built with other component types than the game has, is written to the log once. Every scene with a path then fails with that reason. Build the pack again when a component type changes.
+- A scene that the game carries itself, with `scene_embedded` or `scene_document`, is spawned from its text as before.
+- The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings` and `EntityIdMap` are the same.
+- `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, for a game on the web.
+
+The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.
 
 ## Game logic
 

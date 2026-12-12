@@ -80,7 +80,6 @@ With `Game`, the system of `Draw` creates the renderer on the first frame, appli
 
 What is missing:
 
-- The drawn pose of a body is that of the last fixed step; it is not interpolated ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - Inside a phase, systems have no defined order unless one of them states it. See [Entity Component System](ecs.md).
 
 ## Threads

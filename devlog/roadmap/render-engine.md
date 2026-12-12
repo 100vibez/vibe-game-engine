@@ -124,7 +124,7 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
 - [x] Fonts and layout in their own crate (`vibe-text`), and the debug overlay on top (#101, #339). REQ-TEXT-002 is verified; 001, 003 and 004 are implemented, with tests missing (#474).
 - [x] Text on the screen for games (REQ-TEXT-005, verified; #484).
-- [ ] Text in the world (REQ-TEXT-006, accepted).
+- [x] Text in the world (REQ-TEXT-006, verified; #485).
 
 ## Studies
 

@@ -10,6 +10,7 @@ use super::scene::{
     Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
     SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight, SurfaceSettings,
 };
+use super::text::WorldTexts;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
@@ -37,6 +38,9 @@ pub struct FrameFeatures {
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
     transparent: Option<SortedBlended>,
+    /// The texts in the world, when [`Self::draws_world_text`].
+    world_text: Option<WorldTexts>,
+    draws_world_text: bool,
     smoothing: Option<SmoothingAndScale>,
     exposure: Option<AdaptingExposure>,
     bloom: Option<Glow>,
@@ -49,6 +53,12 @@ pub struct FrameFeatures {
 }
 
 impl FrameFeatures {
+    /// Puts the pass for texts in the world into the frames that are put together from now on,
+    /// and returns whether it was not there. A game without such a text does not pay for it.
+    pub fn draw_world_text(&mut self) -> bool {
+        !std::mem::replace(&mut self.draws_world_text, true)
+    }
+
     /// Chooses the features of `config`. A feature that stays chosen is kept with what it
     /// made and measured, and gets the settings of now; one that is no longer chosen is
     /// dropped, since it would miss what changes until it is chosen again.
@@ -133,6 +143,8 @@ impl FrameFeatures {
             ..shader
         };
         set(&mut self.transparent, transparent.then_some(blended));
+        let world_text = self.draws_world_text.then_some(blended);
+        set(&mut self.world_text, world_text);
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -154,9 +166,13 @@ impl FrameFeatures {
         .collect();
         order.extend(after_solid);
         order.extend(
-            [chosen(&mut self.reflections), chosen(&mut self.transparent)]
-                .into_iter()
-                .flatten(),
+            [
+                chosen(&mut self.reflections),
+                chosen(&mut self.transparent),
+                chosen(&mut self.world_text),
+            ]
+            .into_iter()
+            .flatten(),
         );
         order.extend(before_tone_mapping);
         let post = [

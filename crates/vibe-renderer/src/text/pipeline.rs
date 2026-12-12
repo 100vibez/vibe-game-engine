@@ -1,5 +1,7 @@
 //! The GPU objects of [`super::ScreenText`], created once.
 
+use super::atlas::Slot;
+use super::{TextDraw, TextOutline};
 use crate::work::prelude::*;
 
 /// The shader that draws text on the screen.
@@ -12,9 +14,40 @@ pub(crate) struct GlyphInstance {
     pub(crate) rect: [f32; 4],
     pub(crate) atlas_origin: [f32; 2],
     pub(crate) outline: f32,
-    pub(crate) _padding: f32,
+    /// The number of the text, for a text in the world.
+    pub(crate) text: u32,
     pub(crate) color: [f32; 4],
     pub(crate) outline_color: [f32; 4],
+}
+
+impl GlyphInstance {
+    /// A glyph of `draw`, whose picture is at `slot` of the atlas and whose top left corner is
+    /// drawn at `place`. `own_color` is that of its part of the text, if it has one.
+    pub(crate) fn new(
+        own_color: Option<[f32; 4]>,
+        draw: &TextDraw<'_>,
+        slot: Slot,
+        place: [f32; 2],
+        widest_outline: f32,
+    ) -> Self {
+        let outline = draw.outline.unwrap_or(TextOutline {
+            width: 0.0,
+            color: [0.0; 4],
+        });
+        Self {
+            rect: [place[0], place[1], slot.width as f32, slot.height as f32],
+            atlas_origin: [slot.x as f32, slot.y as f32],
+            outline: outline.width.clamp(0.0, widest_outline),
+            text: 0,
+            color: own_color.unwrap_or(draw.color),
+            outline_color: outline.color,
+        }
+    }
+
+    /// The same glyph, as one of the text with this number.
+    pub(crate) fn of_text(self, text: u32) -> Self {
+        Self { text, ..self }
+    }
 }
 
 const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
@@ -24,6 +57,24 @@ const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
     attribute(2, 32, wgpu::VertexFormat::Float32x4),
     attribute(3, 48, wgpu::VertexFormat::Float32x4),
 ];
+
+const WORLD_INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 6] = {
+    let [rect, atlas, outline, color, outline_color] = INSTANCE_ATTRIBUTES;
+    let text = attribute(5, 28, wgpu::VertexFormat::Uint32);
+    [rect, atlas, outline, color, outline_color, text]
+};
+
+/// How the shader of texts in the world reads a [`GlyphInstance`].
+pub(crate) const WORLD_GLYPH_LAYOUT: wgpu::VertexBufferLayout<'static> =
+    glyph_layout(&WORLD_INSTANCE_ATTRIBUTES);
+
+const fn glyph_layout(attributes: &[wgpu::VertexAttribute]) -> wgpu::VertexBufferLayout<'_> {
+    wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<GlyphInstance>() as wgpu::BufferAddress,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes,
+    }
+}
 
 const fn attribute(
     shader_location: u32,
@@ -51,21 +102,7 @@ impl TextPipeline {
 
     pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, atlas_size: u32) -> Self {
         let layout = bind_group_layout(device);
-        let atlas = device.make_texture(&wgpu::TextureDescriptor {
-            label: Some("Text Atlas"),
-            size: wgpu::Extent3d {
-                width: atlas_size,
-                height: atlas_size,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let atlas = atlas_texture(device, "Text Atlas", atlas_size);
         let view = atlas.create_view(&wgpu::TextureViewDescriptor::default());
         let screen = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Text Screen"),
@@ -93,6 +130,25 @@ impl TextPipeline {
             bind_group,
         }
     }
+}
+
+/// A texture for the pictures or the distance fields of glyphs, one byte for each texel.
+pub(super) fn atlas_texture(device: &wgpu::Device, label: &str, size: u32) -> wgpu::Texture {
+    device.make_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    })
 }
 
 fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -143,11 +199,7 @@ fn render_pipeline(
         vertex: wgpu::VertexState {
             module: &shader,
             entry_point: Some("vs_main"),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GlyphInstance>() as wgpu::BufferAddress,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &INSTANCE_ATTRIBUTES,
-            })],
+            buffers: &[Some(glyph_layout(&INSTANCE_ATTRIBUTES))],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {

@@ -5,7 +5,39 @@ use serde::de::DeserializeOwned;
 use vibe_core::ecs::World;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::AmbientLight;
-use vibe_scene::{read_setting, EntityData, EntityIdMap, SceneDocument, SpawnWarning};
+use vibe_scene::{
+    read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene, SceneDocument, SpawnWarning,
+};
+
+/// An entity of a scene that carries settings: of a text scene, or of a runtime scene.
+trait WithSettings {
+    /// The setting `name` of the entity, and a warning for what cannot be read of it.
+    fn setting<T: DeserializeOwned>(
+        &self,
+        name: &str,
+        warnings: &mut Vec<SpawnWarning>,
+    ) -> Option<T>;
+}
+
+impl WithSettings for EntityData {
+    fn setting<T: DeserializeOwned>(
+        &self,
+        name: &str,
+        warnings: &mut Vec<SpawnWarning>,
+    ) -> Option<T> {
+        read_setting(self, name, warnings)
+    }
+}
+
+impl WithSettings for RuntimeEntity {
+    fn setting<T: DeserializeOwned>(
+        &self,
+        name: &str,
+        warnings: &mut Vec<SpawnWarning>,
+    ) -> Option<T> {
+        self.read_setting(name, warnings)
+    }
+}
 
 /// Reads `AmbientLight` and `FogSettings` from the spawned entities of `scene` and inserts
 /// each as a resource of the world.
@@ -19,8 +51,26 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
         ids.is_some_and(|ids| ids.get_entity(entity.id).is_some())
     };
     let spawned: Vec<&EntityData> = scene.entities.iter().filter(is_spawned).collect();
+    insert_settings(world, &spawned)
+}
+
+/// Reads the settings of a runtime scene and inserts them, as [`insert_scene_settings`]
+/// does for the text scene that it was built from: the same resources and the same
+/// warnings. The entities that are read are those that the scene has itself; the build
+/// step left out the ones that are not spawned.
+pub(crate) fn insert_runtime_scene_settings(
+    world: &mut World,
+    scene: &RuntimeScene,
+) -> Vec<SpawnWarning> {
+    let own = scene.entities.iter();
+    let own: Vec<&RuntimeEntity> = own.filter(|entity| entity.source_ids.is_empty()).collect();
+    insert_settings(world, &own)
+}
+
+fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<SpawnWarning> {
     let mut warnings = Vec::new();
-    if let Some(ambient) = first_setting::<AmbientLight>(&spawned, "AmbientLight", &mut warnings) {
+    if let Some(ambient) = first_setting::<AmbientLight, E>(spawned, "AmbientLight", &mut warnings)
+    {
         log::info!(
             "Inserting AmbientLight as resource: color={:?}, intensity={}",
             ambient.color,
@@ -28,7 +78,7 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
         );
         world.insert_resource(ambient);
     }
-    if let Some(fog) = first_setting::<FogSettings>(&spawned, "FogSettings", &mut warnings) {
+    if let Some(fog) = first_setting::<FogSettings, E>(spawned, "FogSettings", &mut warnings) {
         log::info!(
             "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
             fog.enabled,
@@ -42,14 +92,14 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
 
 /// The setting `name` of the first of `entities` on which it reads. Every entity's setting
 /// is read, and adds its warnings.
-fn first_setting<T: DeserializeOwned>(
-    entities: &[&EntityData],
+fn first_setting<T: DeserializeOwned, E: WithSettings>(
+    entities: &[&E],
     name: &str,
     warnings: &mut Vec<SpawnWarning>,
 ) -> Option<T> {
     let mut first = None;
     for entity in entities {
-        let setting = read_setting::<T>(entity, name, warnings);
+        let setting = entity.setting::<T>(name, warnings);
         if first.is_none() {
             first = setting;
         }

@@ -39,7 +39,8 @@ pub use instances::derived_id;
 pub use overrides::OverrideData;
 pub use registry::{ComponentRegistry, Encoded, EncodedComponent};
 pub use runtime::{
-    BuiltScene, IdInText, KeptAsText, RuntimeEntity, RuntimeScene, RUNTIME_SCENE_VERSION,
+    BuiltScene, IdInText, KeptAsText, KeptScenes, RuntimeEntity, RuntimeScene, SceneOfBuild,
+    RUNTIME_SCENE_VERSION, SCENE_BUILD_VERSION,
 };
 pub use sources::SceneSources;
 pub use spawned::{InScene, SceneHandle};

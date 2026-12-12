@@ -1,6 +1,7 @@
-//! Text on the screen, drawn from the layouts of `vibe-text`.
+//! Text on the screen and in the world, drawn from the layouts of `vibe-text`.
 //!
-//! The first stage of `docs/decisions/ADR-0004-text-rendering.md`: glyphs are pictures of
+//! Text in the world is in the module `world`. On the screen
+//! (`docs/decisions/ADR-0004-text-rendering.md`, stages 1 and 2), glyphs are pictures of
 //! their exact size, kept in one atlas of a fixed size, and drawn as one quad each, with an
 //! optional outline. Glyphs that were drawn before are not drawn into the atlas again, and
 //! the GPU objects are made once; the counters show both ([`TextCounters`]).
@@ -11,17 +12,23 @@ mod packer;
 mod pipeline;
 #[cfg(test)]
 mod tests;
+mod world;
+mod world_component;
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 use vibe_text::{Fonts, GlyphImage, GlyphKey, PlacedGlyph, TextLayout};
 
-use self::atlas::{AtlasMap, Slot};
+use self::atlas::{AtlasMap, Prepared, Slot};
 use self::pipeline::{GlyphInstance, TextPipeline};
 use crate::work::prelude::*;
 
+pub(crate) use pipeline::WORLD_GLYPH_LAYOUT;
+
 pub use component::{ScreenPlace, TextAlign, TextLook, TextOnScreen, TextShadow};
+pub use world::{WorldText, WorldTextDraw, WorldTextFrame, WorldTextPlace};
+pub use world_component::{TextFacing, TextInWorld, TextLight, TextUnits, MAX_WORLD_TEXT_OUTLINE};
 
 /// The width and height of the atlas in pixels. With one byte per pixel it is the fixed
 /// amount of memory for glyph pictures: 1 MiB.
@@ -185,28 +192,12 @@ impl ScreenText {
         fonts: &mut Fonts,
         glyphs: &[(PlacedGlyph, &TextDraw<'_>)],
     ) {
-        let mut seen = HashSet::new();
-        let keys: Vec<GlyphKey> = glyphs
-            .iter()
-            .map(|(glyph, _)| glyph.key)
-            .filter(|key| seen.insert(*key))
-            .collect();
-        let atlas = &self.pipeline.atlas;
-        let mut upload = |slot: &Slot, image: &GlyphImage| upload_glyph(queue, atlas, slot, image);
-        let prepared = self.map.prepare(fonts, &keys, &mut upload);
-
+        let keys = glyphs.iter().map(|(glyph, _)| glyph.key);
+        let atlas = (&mut self.map, &self.pipeline.atlas);
+        let prepared = fill_atlas(queue, fonts, atlas, keys, &mut self.reported_full);
         self.counters.glyphs_rasterized += prepared.rasterized;
         self.counters.glyphs_left_out += prepared.dropped;
         self.counters.atlas_restarts += u64::from(prepared.restarted);
-        if prepared.dropped > 0 && !self.reported_full {
-            self.reported_full = true;
-            log::warn!(
-                "Text: more different glyphs are shown at once than the atlas of {0}x{0} \
-                 pixels holds; {1} were left out",
-                atlas.width(),
-                prepared.dropped
-            );
-        }
     }
 
     /// The buffer of glyph instances, made larger when it is too small.
@@ -226,23 +217,33 @@ impl ScreenText {
 }
 
 fn instance(glyph: &PlacedGlyph, draw: &TextDraw<'_>, slot: Slot) -> GlyphInstance {
-    let outline = draw.outline.unwrap_or(TextOutline {
-        width: 0.0,
-        color: [0.0; 4],
-    });
-    GlyphInstance {
-        rect: [
-            (glyph.x + slot.left) as f32,
-            (glyph.y - slot.top) as f32,
-            slot.width as f32,
-            slot.height as f32,
-        ],
-        atlas_origin: [slot.x as f32, slot.y as f32],
-        outline: outline.width.clamp(0.0, MAX_TEXT_OUTLINE),
-        _padding: 0.0,
-        color: glyph.color.unwrap_or(draw.color),
-        outline_color: outline.color,
+    let place = [(glyph.x + slot.left) as f32, (glyph.y - slot.top) as f32];
+    GlyphInstance::new(glyph.color, draw, slot, place, MAX_TEXT_OUTLINE)
+}
+
+/// Puts the glyphs with these keys into an atlas, if they are not in it. Those that do not fit
+/// are left out, and the first time that happens is written to the log.
+fn fill_atlas(
+    queue: &wgpu::Queue,
+    fonts: &mut Fonts,
+    (map, atlas): (&mut AtlasMap, &wgpu::Texture),
+    keys: impl Iterator<Item = GlyphKey>,
+    reported_full: &mut bool,
+) -> Prepared {
+    let mut seen = HashSet::new();
+    let keys: Vec<GlyphKey> = keys.filter(|key| seen.insert(*key)).collect();
+    let mut upload = |slot: &Slot, image: &GlyphImage| upload_glyph(queue, atlas, slot, image);
+    let prepared = map.prepare(fonts, &keys, &mut upload);
+    if prepared.dropped > 0 && !*reported_full {
+        *reported_full = true;
+        log::warn!(
+            "Text: more different glyphs are shown at once than the atlas of {0}x{0} \
+             pixels holds; {1} were left out",
+            atlas.width(),
+            prepared.dropped
+        );
     }
+    prepared
 }
 
 fn upload_glyph(queue: &wgpu::Queue, atlas: &wgpu::Texture, slot: &Slot, image: &GlyphImage) {

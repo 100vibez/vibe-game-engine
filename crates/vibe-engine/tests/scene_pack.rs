@@ -88,6 +88,7 @@ type Packed = Result<(ScenePackReport, Vec<u8>, Vec<u8>), ScenePackError>;
 fn packed(names: &[&str], scenes: Vec<(&str, SceneDocument)>, strict: bool) -> Packed {
     let settings = ScenePackSettings {
         warnings_are_errors: strict,
+        ..Default::default()
     };
     let (mut pack, mut index) = (Cursor::new(Vec::new()), Vec::new());
     let sources = sources(scenes);
@@ -215,7 +216,7 @@ fn req_scene_026_a_scene_that_is_not_valid_leaves_the_old_pack() {
             names,
             &sources(scenes),
             &registry(),
-            settings,
+            settings.clone(),
             &pack,
             &index,
         )
@@ -287,6 +288,7 @@ fn req_scene_026_a_setting_makes_a_warning_an_error() {
     scenes[1].1 = with_a_warning();
     let strict = ScenePackSettings {
         warnings_are_errors: true,
+        ..Default::default()
     };
 
     let stopped = build_scene_pack_files(

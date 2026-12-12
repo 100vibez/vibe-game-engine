@@ -37,6 +37,17 @@ impl SceneSpawner {
         Ok(handle)
     }
 
+    /// Checks a runtime scene as [`SceneSpawner::spawn_runtime`] does before it spawns, and
+    /// changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// An id that is used twice, a parent that is not in the scene and an entity that is
+    /// its own ancestor. An id that is in the world already is not looked for.
+    pub fn check_runtime(scene: &RuntimeScene) -> Result<(), SceneError> {
+        check(&scene.entities)
+    }
+
     /// Spawns a runtime scene, as [`SceneSpawner::spawn_runtime`] does, and returns what
     /// could not be used. Nothing is written to the log.
     ///
