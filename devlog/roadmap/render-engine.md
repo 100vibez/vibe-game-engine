@@ -32,7 +32,7 @@ The tracker on GitHub is #86.
 
 - [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`, with scenes for many materials, the counters and a check of them in CI.
 - [x] Counters per frame, checked in CI (REQ-RND-013, #89, #337). The comparison with a capture of a GPU debugger is not recorded.
-- [x] CPU and GPU timings per pass (REQ-RND-014, #90, #355). Showing them in the viewer of REQ-RND-016 is left.
+- [x] CPU and GPU timings per pass (REQ-RND-014, #90, #355), shown in the viewer of Sponza (#483).
 - [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. Reflections on the screen and indirect light alone moved to #201.
 
 ## Step 2: Reference scene
@@ -41,7 +41,7 @@ The tracker on GitHub is #86.
 - [x] Transparency mode from model files (REQ-RND-011).
 - [x] Double-sided surfaces from model files (REQ-RND-012).
 - [x] Shadows with holes for materials with an alpha cutoff.
-- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, accepted on 2026-12-12). It is fetched (`scripts/fetch_sponza.py`, #328), drawn and measured. The viewer, one place for sun and sky, and the credits are missing.
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, accepted on 2026-12-12). It is fetched (`scripts/fetch_sponza.py`, #328), drawn, measured and shown in a window (`examples/sponza-viewer`, #483). Its normal maps and its metal doors do not look as in the supplied pictures; REQ-RND-016 lists the differences.
 - [x] Cheaper ambient occlusion (REQ-RND-017).
 - [x] Shadow maps that are kept (REQ-RND-018), for the sun.
 

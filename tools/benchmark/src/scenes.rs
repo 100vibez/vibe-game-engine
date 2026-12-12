@@ -1,5 +1,6 @@
 //! The scenes, and the path of the camera through each.
 
+use sponza_viewer::{PATH, PATH_FOV_DEGREES};
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::renderer::{DirectionalLight, Material, PointLight};
@@ -79,17 +80,18 @@ pub fn new(name: &'static str, fov: f32, path: Path) -> Scene {
     }
 }
 
-/// Intel Sponza: a walk along the courtyard, into the arcade, and up.
+/// Intel Sponza: a walk along the courtyard, into the arcade, and up into the gallery. Its
+/// light and its path are those of the viewer (`examples/sponza-viewer`).
 fn sponza_courtyard(model: &str) -> Scene {
-    let path = vec![
-        (Vec3::new(-8.8, 1.6, -0.9), Vec3::new(0.0, 2.5, 0.0)),
-        (Vec3::new(0.0, 1.6, 0.0), Vec3::new(9.0, 3.0, 0.5)),
-        (Vec3::new(8.0, 1.6, 3.5), Vec3::new(0.0, 1.6, 4.0)),
-        (Vec3::new(-6.0, 7.0, 4.5), Vec3::new(6.0, 5.0, -2.0)),
-    ];
-    let mut scene = new("sponza", 58.5, path);
-    let _ = scene.document.spawn("Sponza").mesh_asset(model).build();
-    scene
+    let mut document = SceneDocument::new("sponza");
+    let camera = document.spawn("Camera");
+    let _ = camera.camera_perspective(PATH_FOV_DEGREES).build();
+    sponza_viewer::spawn(&mut document, model);
+    Scene {
+        name: "sponza",
+        document,
+        path: PATH.to_vec(),
+    }
 }
 
 /// A field of cubes and spheres, each with its own material. Most are out of view.
