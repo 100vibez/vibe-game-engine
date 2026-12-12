@@ -51,10 +51,8 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
 | #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except that `objects-10000` is 4.4% slower on an RTX 2080 Super. Find the cause, or measure on another GPU |
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | Open |
-| #322 | Draw the pose between two fixed steps of physics (REQ-PHYS-003) | Needs a decision between two ways |
 | #373 | What the engine needs for 2D games | A decision record, not started |
 | #488 to #498 | Bugs, and gaps that need a change of code before a test can see them, found by the tests of #474 | One fix each |
-| #475 | The GPU tests of text pass without a GPU | Found by #471 |
 
 Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI).
 
@@ -83,10 +81,10 @@ After the check of every file against the code (#471), with the changes since, o
 
 | Status | Count |
 |---|---|
-| Verified | 164 |
-| Implemented | 21 |
-| Accepted | 2 |
-| Proposed | 7 |
+| Verified | 169 |
+| Implemented | 19 |
+| Accepted | 1 |
+| Proposed | 5 |
 | Rejected | 1 |
 | Superseded | 1 |
 
