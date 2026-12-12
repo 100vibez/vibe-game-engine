@@ -85,3 +85,7 @@ The second part: the pack. Criteria 1, 2, 5, 6, 7 and the first sentence of 9. *
 
 Tests: `crates/vibe-engine/tests/scene_pack.rs`.
 
+### Changed by REQ-SCENE-029 (issue #517)
+
+The pack has one more entry than the scenes that are named: the stamp of the scenes, under the name `scenes.vstamp`. It is not a scene, and no scene can have that name. The report has the stamp too.
+

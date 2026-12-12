@@ -9,12 +9,13 @@ use vibe_assets::{AssetNames, Assets, EncodedImage};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, RenderConfig, RenderContext};
+use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, RenderConfig};
 
 use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
+use crate::render::test_gpu::headless;
 use crate::render::textures::{TextureId, MATERIAL_CONTENTS};
 use crate::render::TextureSettings;
 
@@ -79,14 +80,7 @@ fn full_gpu() -> Option<(wgpu::Device, wgpu::Queue, u32)> {
 }
 
 fn state() -> Option<RenderState> {
-    let context = match pollster::block_on(RenderContext::new_headless(SIZE, SIZE)) {
-        Ok(context) => context,
-        Err(err) => {
-            let required = std::env::var_os("VIBE_REQUIRE_GPU").is_some();
-            assert!(!required, "there is no GPU: {err}");
-            return None;
-        }
-    };
+    let context = headless(SIZE, SIZE)?;
     let settings = TextureSettings {
         folder: None,
         ..Default::default()

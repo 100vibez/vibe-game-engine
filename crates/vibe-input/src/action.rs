@@ -113,6 +113,12 @@ impl InputActions {
         self.actions.remove(name);
     }
 
+    /// Whether there is no action.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.actions.is_empty()
+    }
+
     /// Get bindings for an action.
     #[must_use]
     pub fn get_bindings(&self, name: &str) -> Option<&ActionBindings> {

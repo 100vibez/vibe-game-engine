@@ -156,7 +156,7 @@ pub(crate) fn unknown_fields<T: for<'de> Deserialize<'de>>(
 ///
 /// A derived `Deserialize` passes them to `deserialize_struct`. [`FieldProbe`] takes them
 /// from there and then stops, so no value of `T` is built.
-fn field_names<T: for<'de> Deserialize<'de>>() -> Option<&'static [&'static str]> {
+pub(crate) fn field_names<T: for<'de> Deserialize<'de>>() -> Option<&'static [&'static str]> {
     let mut names = None;
     // The probe always answers with an error; the names are what it is asked for.
     let _stopped = T::deserialize(FieldProbe(&mut names));
