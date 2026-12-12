@@ -27,4 +27,5 @@ mod reference;
 mod settings;
 mod shadows;
 mod temporal;
+mod text_on_screen;
 mod textures;

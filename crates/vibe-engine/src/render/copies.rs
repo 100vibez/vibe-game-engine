@@ -284,8 +284,8 @@ mod tests {
     #[test]
     fn req_asset_009_the_table_waits_until_a_copy_or_an_asset_is_there() {
         let models = vibe_assets::Assets::default();
-        let (images, skies) = Default::default();
-        let stores = Stores::new(&models, &images, &skies);
+        let (images, skies, fonts) = Default::default();
+        let stores = Stores::new(&models, &images, &skies, &fonts);
         let mut waits = Waits::default();
         // A copy that nobody waits for changes nothing.
         waits.copy_arrived();
@@ -305,6 +305,6 @@ mod tests {
         let mut models = vibe_assets::Assets::<vibe_assets::GltfScene>::default();
         let failed = vibe_assets::LoadState::Failed("no such file".to_string());
         models.set_load_state(&vibe_assets::Handle::new(model), failed);
-        assert!(waits.is_over(Stores::new(&models, &images, &skies)));
+        assert!(waits.is_over(Stores::new(&models, &images, &skies, &fonts)));
     }
 }

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use vibe_assets::{AssetNames, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::{Res, ResMut};
 use vibe_core::Time;
+use vibe_text::FontFile;
 
 use crate::asset_loading::{AssetWork, Named};
 use crate::asset_uses::AssetUses;
@@ -16,6 +17,7 @@ mod kinds {
         Model,
         Image,
         Sky,
+        Font,
     }
 
     /// A type of asset data, with its kind.
@@ -26,7 +28,7 @@ mod kinds {
 use kinds::{Kind, OfKind};
 
 /// A kind of asset that a game can hold: a model (`GltfScene`), a picture of a material
-/// (`EncodedImage`) or a sky picture (`HdrImage`).
+/// (`EncodedImage`), a sky picture (`HdrImage`) or a font (`FontFile`).
 pub trait HeldAsset: OfKind {}
 
 impl OfKind for GltfScene {
@@ -44,11 +46,17 @@ impl OfKind for HdrImage {
 }
 impl HeldAsset for HdrImage {}
 
+impl OfKind for FontFile {
+    const KIND: Kind = Kind::Font;
+}
+impl HeldAsset for FontFile {}
+
 fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
     match T::KIND {
         Kind::Model => Named::Model(handle.id()),
         Kind::Image => Named::Image(handle.id()),
         Kind::Sky => Named::Sky(handle.id()),
+        Kind::Font => Named::Font(handle.id()),
     }
 }
 

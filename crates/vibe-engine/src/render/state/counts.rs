@@ -2,6 +2,7 @@
 
 use std::time::Instant;
 
+use vibe_renderer::graph::{GraphExecuteError, GraphImports, PassTime};
 use vibe_renderer::pass::PassResources;
 use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
@@ -71,5 +72,21 @@ impl RenderState {
         timer.add_step(READ_WORLD, scene_data.read_time);
         timer.add_step(PREPARE_FRAME, prepare);
         prepared
+    }
+
+    /// Runs the passes of the frame. The answer has the time of each if `measure` is set, and
+    /// is empty otherwise.
+    pub(super) fn run_passes(
+        &mut self,
+        imports: &GraphImports<'_>,
+        measure: bool,
+    ) -> Result<Vec<PassTime>, GraphExecuteError> {
+        let (device, queue) = (&self.context.device, &self.context.queue);
+        let executor = &mut self.graph_pipeline.executor;
+        if measure {
+            return executor.measure_with_imports(device, queue, imports);
+        }
+        executor.execute_with_imports(device, queue, imports)?;
+        Ok(Vec::new())
     }
 }

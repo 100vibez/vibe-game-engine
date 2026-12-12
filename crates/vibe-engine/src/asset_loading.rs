@@ -1,7 +1,8 @@
 //! Loading the assets that entities name, into the stores of the world (REQ-ASSET-005 to 008).
 //!
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
-//! (`GltfScene`), the pictures of materials (`EncodedImage`) and sky pictures (`HdrImage`).
+//! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`) and
+//! fonts (`FontFile`).
 //! The systems here run in the phase `Derive`, after the handle components were written. They
 //! give the file of each asset that is new to threads that read and decode it
 //! (REQ-ASSET-009), take what the threads have finished into the stores, and send an event
@@ -22,6 +23,7 @@ use vibe_core::ecs::{
     Changed, Component, Entity, EventWriter, OptionalRes, Query, RemovedComponents, Res, ResMut,
 };
 use vibe_core::Time;
+use vibe_text::FontFile;
 
 use crate::asset_loader::Loader;
 pub(crate) use crate::asset_loader::{fail_pictures, load};
@@ -38,13 +40,15 @@ pub(crate) enum Named {
     Image(AssetId),
     /// A picture of the sky.
     Sky(AssetId),
+    /// The file of a font.
+    Font(AssetId),
 }
 
 impl Named {
     /// The handle of the asset.
     pub fn id(self) -> AssetId {
         match self {
-            Self::Model(id) | Self::Image(id) | Self::Sky(id) => id,
+            Self::Model(id) | Self::Image(id) | Self::Sky(id) | Self::Font(id) => id,
         }
     }
 }
@@ -156,6 +160,7 @@ type StoresMut<'w> = (
     ResMut<'w, Assets<GltfScene>>,
     ResMut<'w, Assets<EncodedImage>>,
     ResMut<'w, Assets<HdrImage>>,
+    ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
     ResMut<'w, AssetUses>,
 );
@@ -177,16 +182,12 @@ type Reading<'w> = (
 pub(crate) fn load_assets(
     mut work: ResMut<AssetWork>,
     mut names: ResMut<AssetNames>,
-    (mut models, mut images, mut skies, mut model_images, mut uses): StoresMut<'_>,
+    (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses): StoresMut<'_>,
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
-    let wanted = if work.wanted.is_empty() {
-        Vec::new()
-    } else {
-        std::mem::take(&mut work.wanted)
-    };
-    let stores = Stores::new(&models, &images, &skies);
+    let wanted = take_wanted(&mut work);
+    let stores = Stores::new(&models, &images, &skies, &fonts);
     let has_new = wanted.iter().any(|named| stores.is_new(*named));
     let mut spent = Duration::ZERO;
     if has_new || queue.is_loading() {
@@ -197,6 +198,7 @@ pub(crate) fn load_assets(
             models: &mut models,
             images: &mut images,
             skies: &mut skies,
+            fonts: &mut fonts,
             model_images: &mut model_images,
         };
         let budget = budget.get().copied().unwrap_or_default();
@@ -228,9 +230,18 @@ pub(crate) fn load_assets(
     changed |= report(&mut models, &mut send);
     changed |= report(&mut images, &mut send);
     changed |= report(&mut skies, &mut send);
+    changed |= report(&mut fonts, &mut send);
     if changed {
         work.states_changed = true;
     }
+}
+
+/// The assets that were noted. The resource is written only when there are any.
+fn take_wanted(work: &mut ResMut<AssetWork>) -> Vec<Named> {
+    if work.wanted.is_empty() {
+        return Vec::new();
+    }
+    std::mem::take(&mut work.wanted)
 }
 
 /// Sets a new asset to loading, and gives its file to the threads.

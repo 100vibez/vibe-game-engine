@@ -2,8 +2,9 @@
 
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
+use vibe_text::FontFile;
 
-use crate::asset_handles::{MaterialAssets, MeshAssets, SkyboxAssets};
+use crate::asset_handles::{MaterialAssets, MeshAssets, SkyboxAssets, TextOnScreenAssets};
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
 /// Marks an entity that names at least one asset that is not loaded yet.
@@ -31,6 +32,7 @@ type Marked<'a> = (
     Option<&'a MeshAssets>,
     Option<&'a MaterialAssets>,
     Option<&'a SkyboxAssets>,
+    Option<&'a TextOnScreenAssets>,
     Option<&'a WaitingForAssets>,
     Option<&'a FailedAssets>,
 );
@@ -40,6 +42,7 @@ type Stores<'w> = (
     Res<'w, Assets<GltfScene>>,
     Res<'w, Assets<EncodedImage>>,
     Res<'w, Assets<HdrImage>>,
+    Res<'w, Assets<FontFile>>,
 );
 
 /// Keeps the marks of the entities in step with the states of their assets.
@@ -63,17 +66,19 @@ pub(crate) fn mark_entities(
         look_at.extend(waiting.iter());
     }
     if std::mem::take(&mut work.loaded_failed) {
-        let named = |(entity, mesh, material, sky, ..): Marked<'_>| {
-            (mesh.is_some() || material.is_some() || sky.is_some()).then_some(entity)
+        let named = |(entity, mesh, material, sky, text, ..): Marked<'_>| {
+            let names = mesh.is_some() || material.is_some() || sky.is_some() || text.is_some();
+            names.then_some(entity)
         };
         look_at.extend(entities.iter().filter_map(named));
     }
     look_at.sort_unstable();
     look_at.dedup();
     for entity in look_at {
-        let Some((_, mesh, material, sky, is_waiting, is_failed)) = entities.get(entity) else {
+        let Some(marked) = entities.get(entity) else {
             continue;
         };
+        let (_, mesh, material, sky, text, is_waiting, is_failed) = marked;
         let (mut waits, mut failed) = (false, false);
         let mut count = |named| match state_of(&stores, named) {
             LoadState::Loaded => {}
@@ -83,6 +88,7 @@ pub(crate) fn mark_entities(
         mesh.inspect(|handles| handles.named(&mut count));
         material.inspect(|handles| handles.named(&mut count));
         sky.inspect(|handles| handles.named(&mut count));
+        text.inspect(|handles| handles.named(&mut count));
         match (waits, is_waiting.is_some()) {
             (true, false) => commands.insert(entity, WaitingForAssets),
             (false, true) => commands.remove::<WaitingForAssets>(entity),
@@ -96,10 +102,11 @@ pub(crate) fn mark_entities(
     }
 }
 
-fn state_of((models, images, skies): &Stores<'_>, named: Named) -> LoadState {
+fn state_of((models, images, skies, fonts): &Stores<'_>, named: Named) -> LoadState {
     match named {
         Named::Model(id) => models.load_state(&Handle::new(id)),
         Named::Image(id) => images.load_state(&Handle::new(id)),
         Named::Sky(id) => skies.load_state(&Handle::new(id)),
+        Named::Font(id) => fonts.load_state(&Handle::new(id)),
     }
 }

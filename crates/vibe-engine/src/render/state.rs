@@ -6,7 +6,7 @@
 use self::sky::SceneSky;
 use super::mesh_cache::MeshCache;
 use super::model::Model;
-use super::overlay::OverlayText;
+use super::text::FrameText;
 use super::textures::{MaterialTextures, Textures};
 use super::TextureSettings;
 use crate::asset_loading::Stores;
@@ -87,8 +87,8 @@ pub struct RenderState {
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,
 
-    /// Draws the debug overlay.
-    pub(crate) overlay: OverlayText,
+    /// Draws the texts of the scene, and the debug overlay.
+    pub(crate) text: FrameText,
 
     /// The configuration that the passes draw with, and what follows from it.
     settings: FrameSettings,
@@ -169,8 +169,7 @@ impl RenderState {
             "Material Texture Bind Group Layout",
         );
 
-        let overlay = OverlayText::new(&context.device, surface_format);
-
+        let text = FrameText::new(&context.device, surface_format);
         let textures = Textures::new(&context.device, &context.queue, textures);
 
         log::info!(
@@ -195,7 +194,7 @@ impl RenderState {
             textures,
             material_bind_group_cache: HashMap::new(),
             material_bind_group_layout,
-            overlay,
+            text,
             settings,
             pipeline_config,
             graph_pipeline,
@@ -529,13 +528,9 @@ impl RenderState {
         let buffers = HashMap::new();
         let imports = GraphImports::new(&textures, &buffers);
 
-        let (device, queue) = (&self.context.device, &self.context.queue);
-        let executor = &mut self.graph_pipeline.executor;
-        if measure {
-            return executor.measure_with_imports(device, queue, &imports);
-        }
-        executor.execute_with_imports(device, queue, &imports)?;
-        Ok(Vec::new())
+        let times = self.run_passes(&imports, measure)?;
+        self.draw_texts(output_view, &scene_data.texts, stores);
+        Ok(times)
     }
 
     /// Whether frames are drawn with their samples at other places, and mixed.

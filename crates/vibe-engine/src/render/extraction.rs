@@ -23,8 +23,10 @@ use crate::asset_loading::Named;
 
 mod active_camera;
 mod buffers;
+mod texts;
 pub(crate) use active_camera::active_camera;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use texts::{collect_texts, ExtractedText, ExtractedTexts};
 
 /// Data needed to render an entity.
 ///
@@ -394,6 +396,8 @@ pub(crate) struct ExtractedSceneData {
     pub named: Vec<Named>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
+    /// The texts on the screen, from the back to the front.
+    pub texts: ExtractedTexts,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
 }
@@ -414,6 +418,8 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         None => Vec::new(),
     };
     named.extend(sky_picture.flatten().map(Named::Sky));
+    let texts = collect_texts(world);
+    named.extend(texts.fonts().map(Named::Font));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -428,6 +434,7 @@ pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSce
         sky_picture: sky_picture.flatten(),
         named,
         fog,
+        texts,
         read_time: start.elapsed(),
     }
 }
