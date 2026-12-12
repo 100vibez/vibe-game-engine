@@ -65,7 +65,7 @@ Last compared with the code: 2026-12-06.
 | A failed load is reported once, as a value | ✅&nbsp;Yes | The state of the request in `Scenes`, and the resource `InitialSceneError` for the first scene ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md), [REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)) | |
 | Several scenes in one world | ✅&nbsp;Yes | Each spawn has a `SceneHandle`; one `EntityIdMap` for all ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) | |
 | Removing one scene and keeping the others | ✅&nbsp;Yes | `SceneSpawner::despawn` with the handle; every entity carries its spawn in `InScene` ([REQ-SCENE-023](../requirements/scene/REQ-SCENE-023.md)) | |
-| A scene spawned from code any number of times | ✅&nbsp;Yes | `SceneSpawner::spawn_instance` with an instance id and a transform, and `spawn_new_instance` with a new id each time ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)) | |
+| A scene spawned from code any number of times | ✅&nbsp;Yes | `SceneSpawner::spawn_instance` with an instance id and a transform, and `spawn_new_instance` with a new id each time ([REQ-SCENE-024](../requirements/scene/REQ-SCENE-024.md)). `spawn_runtime_instance` and `spawn_new_runtime_instance` do the same with a runtime scene ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) | |
 | Loading, removing and changing scenes while the game runs | ✅&nbsp;Yes | The resource `Scenes`: `load`, `remove`, `change_to`, `state` ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md)) | |
 | Loading without stopping the frame | ❌&nbsp;No | Read and spawned whole on the main thread | 3 |
 
@@ -73,12 +73,12 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A binary form that is built from the text form | 🟡&nbsp;Partly | A runtime scene is built from a text scene, written as bytes, and spawned into a world; tests compare that world with the one of the text scene. A game does not load one yet, and a runtime scene is not spawned as an instance from code | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md), [REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
+| A binary form that is built from the text form | 🟡&nbsp;Partly | A runtime scene is built from a text scene, written as bytes, and spawned into a world; tests compare that world with the one of the text scene. A runtime scene is also spawned as an instance from code, any number of times. A game does not load one yet | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md), [REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
 | Scenes inside asset packs | 🟡&nbsp;Partly | The build step writes runtime scenes into a pack. A game does not load a scene from one yet | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-031](../requirements/scene/REQ-SCENE-031.md)) |
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them. A runtime scene is one compressed chunk of a pack; nothing loads it from there yet | 2 |
 | A build that makes again only what changed | ❌&nbsp;No | | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
-| Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
-| A runtime scene that does not fit the types of the program is refused | ❌&nbsp;No | | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
+| Both forms give the same world, checked by a test | ✅&nbsp;Yes | A test spawns each scene from its text and from its runtime form, as it is and as an instance from code, and compares the two worlds: every scene file of the repository and test scenes | 2 ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
+| A runtime scene that does not fit the types of the program is refused | ✅&nbsp;Yes | A pack of scenes carries a stamp: the version of the form, the encoding, and the names of the fields of each component type that a scene uses. `ScenePack` checks it against the registry of the program and refuses the whole pack. A field that keeps its name and changes its type is not seen | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
 | Component data in the layout of the ECS storage, loaded without work for each entity | ❌&nbsp;No | | Later |
 
 ## Very large worlds

@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{BindGroupLayout, ComputePipeline, Device, Texture, TextureView};
+use wgpu::{BindGroupLayout, ComputePipeline, Device, TextureView};
 
 use crate::shader;
 
@@ -29,9 +29,9 @@ const HISTORY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 
 /// Two pictures, which take turns in being the old and the new one.
 struct History {
-    pictures: [Texture; 2],
+    pictures: [TextureView; 2],
     /// The new picture in the format of the passes after this one.
-    output: Texture,
+    output: TextureView,
     /// Frames so far. 0 means that there is nothing old.
     frames: u32,
     /// Number of the frame that was mixed last.
@@ -92,7 +92,7 @@ impl TemporalPass {
 impl History {
     fn new(device: &Device, width: u32, height: u32) -> Self {
         let picture = |label, format, usage| {
-            device.make_texture(&wgpu::TextureDescriptor {
+            let texture = device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
@@ -106,7 +106,8 @@ impl History {
                 usage: wgpu::TextureUsages::STORAGE_BINDING | usage,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
-            })
+            });
+            texture.create_view(&wgpu::TextureViewDescriptor::default())
         };
         let pictures = [0, 1].map(|_| {
             picture(
@@ -165,10 +166,6 @@ fn create_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
-fn view(texture: &Texture) -> TextureView {
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
-}
-
 impl Node for TemporalPass {
     fn name(&self) -> &str {
         "taa"
@@ -191,7 +188,7 @@ impl Node for TemporalPass {
             .clone()
             .ok_or_else(|| missing("motion_vectors"))?;
         let (width, height) = (hdr.texture().width(), hdr.texture().height());
-        let known = &history.pictures[0];
+        let known = history.pictures[0].texture();
         if (known.width(), known.height()) != (width, height) {
             *history = History::new(ctx.device, width, height);
         }
@@ -209,29 +206,29 @@ impl Node for TemporalPass {
             _padding: 0,
         };
         params.write(ctx.queue, bytemuck::bytes_of(&values));
-        let turn = (history.frames % 2) as usize;
-        let (old, new) = (&history.pictures[turn], &history.pictures[1 - turn]);
-        let (old_view, new_view) = (view(old), view(new));
-        let output = view(&history.output);
-        use wgpu::BindingResource::TextureView;
-        let bindings = [
-            params.buffer().as_entire_binding(),
-            TextureView(hdr),
-            TextureView(depth),
-            TextureView(&motion),
-            TextureView(&old_view),
-            TextureView(&new_view),
-            TextureView(&output),
-        ];
-        let entries: Vec<_> = (0..)
-            .zip(bindings)
-            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
-            .collect();
-        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Temporal Anti-Aliasing"),
-            layout: &self.layout,
-            entries: &entries,
+        // The groups of both turns, so that the second frame makes none.
+        let groups = [0, 1].map(|turn| {
+            use wgpu::BindingResource::TextureView;
+            let bindings = [
+                params.buffer().as_entire_binding(),
+                TextureView(hdr),
+                TextureView(depth),
+                TextureView(&motion),
+                TextureView(&history.pictures[turn]),
+                TextureView(&history.pictures[1 - turn]),
+                TextureView(&history.output),
+            ];
+            let entries: Vec<_> = (0..)
+                .zip(bindings)
+                .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+                .collect();
+            ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+                label: Some("Temporal Anti-Aliasing"),
+                layout: &self.layout,
+                entries: &entries,
+            })
         });
+        let turn = (history.frames % 2) as usize;
         {
             let mut pass = ctx
                 .encoder
@@ -240,14 +237,15 @@ impl Node for TemporalPass {
                     timestamp_writes: None,
                 });
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &group, &[]);
+            pass.set_bind_group(0, &groups[turn], &[]);
             pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
         }
         // Everything after this pass reads the picture where it always is.
+        let output = history.output.texture();
         ctx.encoder.copy_texture_to_texture(
-            history.output.as_image_copy(),
+            output.as_image_copy(),
             hdr.texture().as_image_copy(),
-            history.output.size(),
+            output.size(),
         );
         history.frames = history.frames.wrapping_add(1).max(1);
         history.last_frame = resources.frame_index;

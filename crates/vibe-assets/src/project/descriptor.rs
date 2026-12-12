@@ -1,4 +1,4 @@
-//! Project descriptor for parsing `vibe.project.toml` files.
+//! Project descriptor for parsing project files (`<name>.vproject`).
 //!
 //! This module provides types for reading and writing Vibe project configuration
 //! files. The [`ProjectDescriptor`] is the root type representing all project
@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use uuid::Uuid;
 
-/// The canonical name for project descriptor files.
-pub const PROJECT_FILE_NAME: &str = "vibe.project.toml";
+use super::project_file_in;
 
 /// Current schema version for project files.
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
@@ -31,6 +30,15 @@ pub enum ProjectError {
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
 
+    /// A folder has more than one project file, so it does not say which project it is.
+    #[error("The folder {folder} has more than one project file: {files:?}")]
+    SeveralProjectFiles {
+        /// The folder.
+        folder: PathBuf,
+        /// Its project files, in the order of their names.
+        files: Vec<PathBuf>,
+    },
+
     /// Failed to parse the TOML content.
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),
@@ -40,7 +48,7 @@ pub enum ProjectError {
     TomlSerialize(#[from] toml::ser::Error),
 }
 
-/// The root project descriptor, representing the contents of `vibe.project.toml`.
+/// The root project descriptor, representing the contents of a project file.
 ///
 /// This struct represents the full configuration of a Vibe project, including
 /// project metadata, engine requirements, directory paths, and platform targets.
@@ -63,7 +71,7 @@ pub enum ProjectError {
 /// use std::path::Path;
 /// use vibe_assets::project::ProjectDescriptor;
 ///
-/// let descriptor = ProjectDescriptor::load(Path::new("vibe.project.toml"))
+/// let descriptor = ProjectDescriptor::load(Path::new("my-game.vproject"))
 ///     .expect("should load project file");
 /// println!("Project: {}", descriptor.project.name);
 /// ```
@@ -74,7 +82,7 @@ pub enum ProjectError {
 /// use std::path::Path;
 /// use vibe_assets::project::ProjectDescriptor;
 ///
-/// // Searches current dir and parents for vibe.project.toml
+/// // Searches the current folder and its parents for a `.vproject` file
 /// let (path, descriptor) = ProjectDescriptor::find_in_directory(Path::new("."))
 ///     .expect("should find project");
 /// ```
@@ -144,32 +152,24 @@ impl ProjectDescriptor {
         Ok(())
     }
 
-    /// Searches for a `vibe.project.toml` file starting from the given directory
+    /// Searches for a project file (`<name>.vproject`) starting from the given directory
     /// and walking up the directory tree.
     ///
     /// Returns the path to the project file if found, along with the loaded descriptor.
     ///
     /// # Errors
     ///
-    /// Returns `ProjectError::NotFound` if no project file is found in the
-    /// directory tree, or other errors if the found file cannot be parsed.
+    /// Returns `ProjectError::NotFound` with the start directory if no project file is
+    /// found in the directory tree, `ProjectError::SeveralProjectFiles` if a directory
+    /// has more than one, or other errors if the found file cannot be parsed.
     pub fn find_in_directory(start_dir: &Path) -> Result<(PathBuf, Self), ProjectError> {
-        let mut current = start_dir.to_path_buf();
-
-        loop {
-            let project_path = current.join(PROJECT_FILE_NAME);
-            if project_path.exists() {
+        for folder in start_dir.ancestors().filter(|folder| folder.is_dir()) {
+            if let Some(project_path) = project_file_in(folder)? {
                 let descriptor = Self::load(&project_path)?;
                 return Ok((project_path, descriptor));
             }
-
-            match current.parent() {
-                Some(parent) => current = parent.to_path_buf(),
-                None => {
-                    return Err(ProjectError::NotFound(start_dir.join(PROJECT_FILE_NAME)));
-                }
-            }
         }
+        Err(ProjectError::NotFound(start_dir.to_path_buf()))
     }
 
     /// Creates a new project descriptor with default values.
@@ -423,7 +423,7 @@ layout = "default"
     #[test]
     fn test_load_valid_project() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         let mut file = fs::File::create(&project_path).expect("failed to create file");
         file.write_all(create_test_project_toml().as_bytes())
@@ -447,14 +447,14 @@ layout = "default"
 
     #[test]
     fn test_load_missing_project() {
-        let result = ProjectDescriptor::load(Path::new("/nonexistent/vibe.project.toml"));
+        let result = ProjectDescriptor::load(Path::new("/nonexistent/test.vproject"));
         assert!(matches!(result, Err(ProjectError::NotFound(_))));
     }
 
     #[test]
     fn test_load_invalid_toml() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         fs::write(&project_path, "this is not valid { toml").expect("failed to write file");
 
@@ -465,7 +465,7 @@ layout = "default"
     #[test]
     fn test_save_and_reload() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         let original = ProjectDescriptor::new("My Game");
         original
@@ -481,7 +481,7 @@ layout = "default"
     #[test]
     fn test_find_in_directory() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         let mut file = fs::File::create(&project_path).expect("failed to create file");
         file.write_all(create_test_project_toml().as_bytes())
@@ -527,7 +527,7 @@ layout = "default"
     #[test]
     fn test_unsupported_schema_version() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         let toml_content = r#"
 schema_version = 999
@@ -552,7 +552,7 @@ min_version = "0.1.0"
     #[test]
     fn test_minimal_project_file() {
         let temp_dir = TempDir::new().expect("failed to create temp dir");
-        let project_path = temp_dir.path().join(PROJECT_FILE_NAME);
+        let project_path = temp_dir.path().join("test.vproject");
 
         // Minimal valid project file
         let toml_content = r#"

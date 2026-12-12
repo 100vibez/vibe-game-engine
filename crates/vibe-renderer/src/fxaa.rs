@@ -23,9 +23,6 @@
 //! // Create FXAA pipeline with default settings
 //! let settings = FxaaSettings::default();
 //! let fxaa = FxaaPipeline::new(&device, surface_format, settings);
-//!
-//! // During rendering, after main scene is rendered to a texture
-//! fxaa.render(&mut encoder, &source_view, &target_view, width, height, &queue);
 //! ```
 //!
 //! # Quality Presets
@@ -49,6 +46,7 @@ use wgpu::{
     VertexState,
 };
 
+use crate::pass::KeptBindGroups;
 use crate::{shader, work::prelude::*};
 
 /// Embedded FXAA shader source.
@@ -466,19 +464,9 @@ impl FxaaPipeline {
         self.settings = settings;
     }
 
-    /// Creates a bind group for FXAA rendering.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `source_view` - The input texture view to apply FXAA to
-    ///
-    /// # Returns
-    ///
-    /// A bind group configured for FXAA rendering.
-    #[must_use]
-    pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    /// The bind group for a source texture.
+    fn bind_group(&self, groups: &mut KeptBindGroups, source_view: &TextureView) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("FXAA Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -511,27 +499,8 @@ impl FxaaPipeline {
     /// * `width` - Width of the render target in pixels
     /// * `height` - Height of the render target in pixels
     /// * `queue` - The WebGPU queue for buffer updates
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let mut encoder = device.create_command_encoder(&Default::default());
-    ///
-    /// // Render scene to intermediate texture...
-    ///
-    /// // Apply FXAA
-    /// fxaa.render(
-    ///     &mut encoder,
-    ///     &scene_texture_view,
-    ///     &swapchain_view,
-    ///     surface_width,
-    ///     surface_height,
-    ///     &queue,
-    /// );
-    ///
-    /// queue.submit(std::iter::once(encoder.finish()));
-    /// ```
-    pub fn render(
+    /// * `groups` - The bind groups that the pass keeps
+    pub(crate) fn render(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         source_view: &TextureView,
@@ -539,14 +508,13 @@ impl FxaaPipeline {
         width: u32,
         height: u32,
         queue: &Queue,
-        device: &Device,
+        groups: &mut KeptBindGroups,
     ) {
         // Update params buffer with current resolution and settings
         let params = FxaaParams::new(&self.settings, width, height);
         queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
-        // Create bind group for this render
-        let bind_group = self.create_bind_group(device, source_view);
+        let bind_group = self.bind_group(groups, source_view);
 
         // Begin render pass
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -569,59 +537,6 @@ impl FxaaPipeline {
         // Set pipeline and bind group
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, &bind_group, &[]);
-
-        // Draw full-screen triangle (3 vertices, no vertex buffer)
-        render_pass.draw_counted(0..3, 0..1);
-    }
-
-    /// Renders FXAA with a pre-created bind group.
-    ///
-    /// This is useful when you want to reuse a bind group across frames
-    /// without recreating it. Note that the params buffer will still be
-    /// updated with the current resolution.
-    ///
-    /// # Arguments
-    ///
-    /// * `encoder` - The command encoder to record commands into
-    /// * `bind_group` - Pre-created bind group from `create_bind_group`
-    /// * `target_view` - The output texture view
-    /// * `width` - Width of the render target in pixels
-    /// * `height` - Height of the render target in pixels
-    /// * `queue` - The WebGPU queue for buffer updates
-    pub fn render_with_bind_group(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        bind_group: &BindGroup,
-        target_view: &TextureView,
-        width: u32,
-        height: u32,
-        queue: &Queue,
-    ) {
-        // Update params buffer with current resolution and settings
-        let params = FxaaParams::new(&self.settings, width, height);
-        queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
-
-        // Begin render pass
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("FXAA Render Pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target_view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-
-        // Set pipeline and bind group
-        render_pass.set_pipeline(&self.pipeline);
-        render_pass.set_bind_group(0, bind_group, &[]);
 
         // Draw full-screen triangle (3 vertices, no vertex buffer)
         render_pass.draw_counted(0..3, 0..1);

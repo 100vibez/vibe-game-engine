@@ -5,6 +5,7 @@ use serde_json::Value;
 use vibe_core::ecs::{Entity, World};
 
 use super::{RuntimeEntity, RuntimeScene};
+use crate::entity_ref::{with_new_ids, NewIds};
 use crate::fields::setting_of;
 use crate::spawner::{spawn_entities, with_registry};
 use crate::validate::check;
@@ -72,36 +73,79 @@ impl SceneSpawner {
         scene: &RuntimeScene,
         registry: &ComponentRegistry,
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-        check(&scene.entities)?;
-        let spawned: Vec<&RuntimeEntity> = scene.entities.iter().collect();
-        let mut warnings = Vec::new();
-        let handle = spawn_entities(world, &spawned, |world, entity, data| {
-            spawn_components(world, entity, data, registry, &mut warnings);
-        })?;
-        Ok((handle, warnings))
+        spawn_with_ids(world, scene, registry, None)
     }
 }
 
-/// Puts the components of a runtime entity onto an entity of the world, and adds a warning
-/// for each thing that could not be used.
-fn spawn_components(
+/// Spawns a runtime scene, as [`SceneSpawner::spawn_runtime_with`] does. With `new_ids`,
+/// an entity that the bytes of a component name by an id of the map is the entity with the
+/// new id: the scene is an instance from code, whose entities have the new ids already.
+pub(super) fn spawn_with_ids(
     world: &mut World,
-    entity: Entity,
-    data: &RuntimeEntity,
+    scene: &RuntimeScene,
     registry: &ComponentRegistry,
-    warnings: &mut Vec<SpawnWarning>,
-) {
-    for (name, encoded) in &data.components {
-        if registry.is_setting(name) {
-            continue;
-        }
-        match registry.spawn_encoded(name, world, entity, encoded) {
-            Ok(fields) => {
-                let fields = fields.into_iter().map(SpawnProblem::UnknownField);
-                warnings.extend(fields.map(|problem| data.warning(name, problem)));
+    mut new_ids: Option<NewIds>,
+) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
+    check(&scene.entities)?;
+    let spawned: Vec<&RuntimeEntity> = scene.entities.iter().collect();
+    let mut warnings = Vec::new();
+    let handle = spawn_entities(world, &spawned, |world, entity, data| {
+        let mut read = Read {
+            registry,
+            new_ids: &mut new_ids,
+            warnings: &mut warnings,
+        };
+        read.spawn_components(world, entity, data);
+    })?;
+    Ok((handle, warnings))
+}
+
+/// What the components of a runtime scene are read with.
+struct Read<'a> {
+    registry: &'a ComponentRegistry,
+    /// See [`spawn_with_ids`].
+    new_ids: &'a mut Option<NewIds>,
+    warnings: &'a mut Vec<SpawnWarning>,
+}
+
+impl Read<'_> {
+    /// Puts the components of a runtime entity onto an entity of the world, and adds a
+    /// warning for each thing that could not be used.
+    fn spawn_components(&mut self, world: &mut World, entity: Entity, data: &RuntimeEntity) {
+        for (name, encoded) in &data.components {
+            if self.registry.is_setting(name) {
+                continue;
             }
-            Err(problem) => warnings.push(data.warning(name, problem)),
+            match self.spawn(world, entity, name, encoded) {
+                Ok(fields) => {
+                    let fields = fields.into_iter().map(SpawnProblem::UnknownField);
+                    let warnings = fields.map(|problem| data.warning(name, problem));
+                    self.warnings.extend(warnings);
+                }
+                Err(problem) => self.warnings.push(data.warning(name, problem)),
+            }
         }
+    }
+
+    /// Puts one component on the entity. The new ids are for bytes only: text has them
+    /// written already.
+    fn spawn(
+        &mut self,
+        world: &mut World,
+        entity: Entity,
+        name: &str,
+        encoded: &EncodedComponent,
+    ) -> Result<Vec<String>, SpawnProblem> {
+        let registry = self.registry;
+        let binary = matches!(encoded, EncodedComponent::Binary(_));
+        let Some(new_ids) = self.new_ids.take_if(|_| binary) else {
+            return registry.spawn_encoded(name, world, entity, encoded);
+        };
+        let (new_ids, spawned) = with_new_ids(new_ids, || {
+            registry.spawn_encoded(name, world, entity, encoded)
+        });
+        *self.new_ids = Some(new_ids);
+        spawned
     }
 }
 

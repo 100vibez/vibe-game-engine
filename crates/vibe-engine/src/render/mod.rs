@@ -19,6 +19,8 @@ mod overlay;
 mod scene_renderer;
 mod setup;
 mod state;
+#[cfg(test)]
+mod test_gpu;
 mod text;
 mod texture_settings;
 mod textures;

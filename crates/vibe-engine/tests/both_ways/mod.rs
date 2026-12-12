@@ -66,7 +66,8 @@ pub fn id_of(world: &World, entity: Entity) -> Uuid {
         .0
 }
 
-fn bits(transform: &Transform) -> Vec<u32> {
+/// The position, the rotation and the scale of a transform, each number by its bits.
+pub fn bits(transform: &Transform) -> Vec<u32> {
     let position = transform.position.to_array().into_iter();
     let numbers = position
         .chain(transform.rotation.to_array())

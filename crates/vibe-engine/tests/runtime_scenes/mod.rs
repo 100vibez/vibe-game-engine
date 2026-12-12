@@ -96,15 +96,15 @@ pub fn id(number: u128) -> Uuid {
     Uuid::from_u128(number)
 }
 
-fn entity(number: u128, name: &str) -> EntityData {
+pub fn entity(number: u128, name: &str) -> EntityData {
     EntityData::with_id(id(number), name)
 }
 
-fn with(entity: EntityData, name: &str, data: Value) -> EntityData {
+pub fn with(entity: EntityData, name: &str, data: Value) -> EntityData {
     entity.with_component(name, ComponentData::from(data))
 }
 
-fn off(mut entity: EntityData) -> EntityData {
+pub fn off(mut entity: EntityData) -> EntityData {
     entity.enabled = false;
     entity
 }
@@ -118,7 +118,7 @@ fn default_of<T: Default + Serialize>() -> Value {
     serde_json::to_value(T::default()).expect("the default is written as text")
 }
 
-fn at(x: f32, y: f32, z: f32) -> Transform {
+pub fn at(x: f32, y: f32, z: f32) -> Transform {
     Transform {
         position: Vec3::new(x, y, z),
         rotation: Quat::from_rotation_y(0.7),
@@ -126,14 +126,14 @@ fn at(x: f32, y: f32, z: f32) -> Transform {
     }
 }
 
-fn scene(name: &str, entities: Vec<EntityData>) -> SceneDocument {
+pub fn scene(name: &str, entities: Vec<EntityData>) -> SceneDocument {
     let mut scene = SceneDocument::new(name);
     scene.id = id(1000);
     scene.entities = entities;
     scene
 }
 
-fn change(way: &[u128]) -> OverrideData {
+pub fn change(way: &[u128]) -> OverrideData {
     let way: Vec<Uuid> = way.iter().map(|number| id(*number)).collect();
     OverrideData::of(&way)
 }
