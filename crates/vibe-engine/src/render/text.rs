@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_renderer::{ScreenText, TextDraw, TextOnScreen, TextOutline, TEXT_ATLAS_SIZE};
-use vibe_text::{Fonts, LayoutCache, Text, TextLayout, TextStyle};
+use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout, TextStyle};
 
 use super::extraction::{ExtractedText, ExtractedTexts};
 use super::RenderState;
@@ -101,12 +101,7 @@ impl FrameText {
                 Some((_, Found::Waiting)) => continue,
                 None | Some((_, Found::Failed)) => None,
                 Some((id, Found::Loaded(file))) => {
-                    if self.loaded.insert(id) {
-                        self.fonts.add_as(&family_of(id), file);
-                        // The new font can have a character that a text did not find before.
-                        self.scene_layouts = LayoutCache::new();
-                        self.prepared = None;
-                    }
+                    self.add_font(id, file);
                     Some(id)
                 }
             };
@@ -116,6 +111,16 @@ impl FrameText {
         ExtractedTexts {
             texts: ready,
             scale: texts.scale,
+        }
+    }
+
+    /// Adds a font that is loaded, if it is new. All texts are laid out again then: the font
+    /// can have a character that a text did not find before.
+    fn add_font(&mut self, id: AssetId, file: &FontFile) {
+        if self.loaded.insert(id) {
+            self.fonts.add_as(&family_of(id), file);
+            self.scene_layouts = LayoutCache::new();
+            self.prepared = None;
         }
     }
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use vibe_assets::{Assets, Handle};
 use vibe_core::ecs::World;
 use vibe_renderer::{RenderContext, ScreenPlace, TextLook};
-use vibe_text::{FontFile, BUILTIN_FONT};
+use vibe_text::BUILTIN_FONT;
 
 use super::*;
 use crate::render::capture::read_texture;

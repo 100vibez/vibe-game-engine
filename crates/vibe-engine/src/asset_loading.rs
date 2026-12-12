@@ -186,11 +186,7 @@ pub(crate) fn load_assets(
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
-    let wanted = if work.wanted.is_empty() {
-        Vec::new()
-    } else {
-        std::mem::take(&mut work.wanted)
-    };
+    let wanted = take_wanted(&mut work);
     let stores = Stores::new(&models, &images, &skies, &fonts);
     let has_new = wanted.iter().any(|named| stores.is_new(*named));
     let mut spent = Duration::ZERO;
@@ -238,6 +234,14 @@ pub(crate) fn load_assets(
     if changed {
         work.states_changed = true;
     }
+}
+
+/// The assets that were noted. The resource is written only when there are any.
+fn take_wanted(work: &mut ResMut<AssetWork>) -> Vec<Named> {
+    if work.wanted.is_empty() {
+        return Vec::new();
+    }
+    std::mem::take(&mut work.wanted)
 }
 
 /// Sets a new asset to loading, and gives its file to the threads.

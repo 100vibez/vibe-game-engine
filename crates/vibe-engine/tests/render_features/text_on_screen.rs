@@ -3,12 +3,13 @@
 //! Each test draws a picture without text first. The pixels that a text changed are its
 //! pixels, whatever the scene behind it looks like.
 
-use image::{Rgba, RgbaImage};
+mod screen;
 
+use image::Rgba;
+
+use self::screen::*;
 use crate::common::*;
-use vibe_engine::ecs::Entity;
-use vibe_engine::math::{Vec3, Vec4};
-use vibe_engine::render::{DisplayScale, HeadlessRenderer};
+use vibe_engine::math::Vec4;
 use vibe_engine::renderer::{
     RenderConfig, ScreenPlace, TextAlign, TextLook, TextOnScreen, Tonemapping,
 };
@@ -23,157 +24,6 @@ const OTHER_FONT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../vibe-editor/assets/fonts/Inter-Regular.ttf"
 );
-
-/// The colour of a pixel as a text asks for it. The colours used are 0 or 1, which are the
-/// same in linear light and on the screen.
-fn linear(color: Rgba<u8>) -> Vec4 {
-    Vec4::from_array(color.0.map(|channel| f32::from(channel) / 255.0))
-}
-
-/// The box around the pixels of a text. `right` and `bottom` are the first ones after it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Ink {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-}
-
-impl Ink {
-    fn around(pixels: impl Iterator<Item = (u32, u32)>) -> Option<Self> {
-        pixels.fold(None, |ink: Option<Self>, (x, y)| {
-            let (x, y) = (x as i32, y as i32);
-            let ink = ink.unwrap_or(Self {
-                left: x,
-                top: y,
-                right: x,
-                bottom: y,
-            });
-            Some(Self {
-                left: ink.left.min(x),
-                top: ink.top.min(y),
-                right: ink.right.max(x + 1),
-                bottom: ink.bottom.max(y + 1),
-            })
-        })
-    }
-
-    fn width(&self) -> i32 {
-        self.right - self.left
-    }
-
-    fn height(&self) -> i32 {
-        self.bottom - self.top
-    }
-
-    /// Both corners, for comparing every edge at once.
-    fn edges(&self) -> [i32; 4] {
-        [self.left, self.top, self.right, self.bottom]
-    }
-}
-
-fn near(a: i32, b: i32, by: i32) -> bool {
-    (a - b).abs() <= by
-}
-
-/// The pixels with exactly this colour.
-fn pixels_of(picture: &RgbaImage, color: Rgba<u8>) -> Vec<(u32, u32)> {
-    let pixels = picture.enumerate_pixels();
-    let pixels = pixels.filter(|(.., pixel)| **pixel == color);
-    pixels.map(|(x, y, _)| (x, y)).collect()
-}
-
-/// Whether all these pixels are white, or nearly: at the edge of a glyph a little of what is
-/// behind it is seen.
-fn are_white(picture: &RgbaImage, pixels: &[(u32, u32)]) -> bool {
-    let white = |(x, y): &(u32, u32)| picture.get_pixel(*x, *y).0.iter().all(|c| *c > 230);
-    !pixels.is_empty() && pixels.iter().all(white)
-}
-
-/// A renderer, and what it draws without a text.
-struct Screen {
-    renderer: HeadlessRenderer,
-    empty: RgbaImage,
-}
-
-impl Screen {
-    /// A grey floor in the sun.
-    fn new(config: &RenderConfig) -> Option<Self> {
-        let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 6.0), Vec3::ZERO);
-        scene.sun(sun_light());
-        let mut renderer = scene.renderer(config)?;
-        let empty = renderer.render(1).expect("frame should render");
-        Some(Self { renderer, empty })
-    }
-
-    fn add(&mut self, text: TextOnScreen) -> Entity {
-        self.renderer.world_mut().spawn(text)
-    }
-
-    fn change(&mut self, entity: Entity, change: impl FnOnce(&mut TextOnScreen)) {
-        let world = self.renderer.world_mut();
-        let mut text = world.get_mut::<TextOnScreen>(entity).expect("the text");
-        change(&mut text);
-    }
-
-    fn scale(&mut self, scale: f32) {
-        self.renderer
-            .world_mut()
-            .insert_resource(DisplayScale(scale));
-    }
-
-    /// Changes the size, and draws the picture without texts again. No text may be there.
-    fn resize(&mut self, width: u32, height: u32) {
-        self.renderer.resize(width, height);
-        self.empty = self.picture();
-    }
-
-    fn picture(&mut self) -> RgbaImage {
-        self.renderer.render(1).expect("frame should render")
-    }
-
-    /// The picture, which is also written to a file for review.
-    fn saved(&mut self, name: &str) -> RgbaImage {
-        let picture = self.picture();
-        let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("../render-tests");
-        std::fs::create_dir_all(&folder).expect("create image directory");
-        let file = folder.join(format!("screen_text_{name}.png"));
-        picture.save(file).expect("save image");
-        picture
-    }
-
-    /// Where the picture differs from the one without texts. `None` when no text is seen.
-    fn ink_of(&self, picture: &RgbaImage) -> Option<Ink> {
-        let differ = |x: &u32, y: &u32| picture.get_pixel(*x, *y) != self.empty.get_pixel(*x, *y);
-        let pixels = picture.enumerate_pixels().map(|(x, y, _)| (x, y));
-        Ink::around(pixels.filter(|(x, y)| differ(x, y)))
-    }
-
-    fn seen(&mut self) -> Option<Ink> {
-        let picture = self.picture();
-        self.ink_of(&picture)
-    }
-
-    /// Where a text is drawn when it is the only one.
-    fn ink(&mut self, text: TextOnScreen) -> Ink {
-        let entity = self.add(text);
-        let ink = self.seen().expect("the text is seen");
-        self.remove(entity);
-        ink
-    }
-
-    /// The pixels with exactly the colour, when a text is the only one.
-    fn solid(&mut self, text: TextOnScreen, color: Rgba<u8>) -> Vec<(u32, u32)> {
-        let entity = self.add(text);
-        let picture = self.picture();
-        self.remove(entity);
-        pixels_of(&picture, color)
-    }
-
-    fn remove(&mut self, entity: Entity) {
-        assert!(self.renderer.world_mut().despawn(entity));
-    }
-}
 
 fn screen() -> Option<Screen> {
     Screen::new(&RenderConfig::default())
