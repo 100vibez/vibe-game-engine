@@ -7,9 +7,6 @@ use vibe_input::{
     ActionBindings, InputActions, InputBinding, InputPlugin, Keyboard, Mouse, Touches,
 };
 
-/// The names of the actions of the examples of the crate.
-const NAMES: [&str; 4] = ["Jump", "Fire", "Move", "Pause"];
-
 /// What a system saw of the action "Jump" in each frame: whether it was there, and whether
 /// it was pressed.
 #[derive(Default)]
@@ -54,18 +51,18 @@ fn has_pause(app: &App) -> bool {
     actions.get_bindings("Pause").is_some()
 }
 
-/// Criterion 1. `InputActions` has no way to count or list its actions, so the test asks
-/// for the names that the examples use.
+/// Criterion 1.
 #[test]
 fn req_input_006_the_plugin_adds_input_actions_without_actions() {
     let mut app = App::new();
     app.add_plugin(InputPlugin);
     app.update();
 
-    let actions = app.world().resource::<InputActions>();
-    for name in NAMES {
-        assert!(actions.get_bindings(name).is_none(), "{name} is there");
-    }
+    assert!(app.world().resource::<InputActions>().is_empty());
+    let mut actions = of_the_game();
+    assert!(!actions.is_empty());
+    actions.remove_action("Pause");
+    assert!(actions.is_empty());
 }
 
 /// Criteria 2 and 3: a system adds an action in the first frame, and it is there in every

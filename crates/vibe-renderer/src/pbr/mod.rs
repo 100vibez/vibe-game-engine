@@ -31,11 +31,6 @@
 //!     Some(wgpu::TextureFormat::Depth32Float),
 //!     true,
 //! );
-//!
-//! // Create bind groups for rendering
-//! let camera_bind_group = pbr_pipeline.create_camera_bind_group(&device, &camera_buffer);
-//! let lighting_bind_group = pbr_pipeline.create_lighting_bind_group(&device, &lighting_buffer);
-//! let model_bind_group = pbr_pipeline.create_model_bind_group(&device, &model_buffer);
 //! ```
 
 mod bindings;
@@ -44,13 +39,15 @@ mod surface_shader;
 mod uniforms;
 
 // Re-export public types from submodules
-pub use bindings::{
-    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group,
-    create_fog_bind_group_layout, create_ibl_bind_group, create_ibl_bind_group_layout,
-    create_lighting_bind_group, create_lighting_bind_group_layout,
-    create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    create_shadow_bind_group, create_shadow_bind_group_layout, FrameEffects, MaterialTextureViews,
+pub(crate) use bindings::{
+    camera_bind_group, fog_bind_group, lighting_bind_group, shadow_bind_group, FrameEffects,
     ShadowInputs,
+};
+pub use bindings::{
+    create_camera_bind_group_layout, create_fog_bind_group_layout, create_ibl_bind_group,
+    create_ibl_bind_group_layout, create_lighting_bind_group_layout,
+    create_material_texture_bind_group, create_material_texture_bind_group_layout,
+    create_shadow_bind_group_layout, MaterialTextureViews,
 };
 pub use forward::PbrPipeline;
 pub use surface_shader::{SurfaceEntry, SurfaceShader};

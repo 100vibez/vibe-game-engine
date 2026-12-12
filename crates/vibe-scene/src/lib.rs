@@ -24,6 +24,7 @@ mod runtime;
 mod sources;
 mod spawned;
 mod spawner;
+mod stamp;
 mod tags;
 mod validate;
 
@@ -37,10 +38,13 @@ pub use id_map::EntityIdMap;
 pub use instances::derived_id;
 pub use overrides::OverrideData;
 pub use registry::{ComponentRegistry, Encoded, EncodedComponent};
-pub use runtime::{BuiltScene, KeptAsText, RuntimeEntity, RuntimeScene, RUNTIME_SCENE_VERSION};
+pub use runtime::{
+    BuiltScene, IdInText, KeptAsText, RuntimeEntity, RuntimeScene, RUNTIME_SCENE_VERSION,
+};
 pub use sources::SceneSources;
 pub use spawned::{InScene, SceneHandle};
 pub use spawner::SceneSpawner;
+pub use stamp::{SceneStamp, TypeStamp};
 pub use tags::Tags;
 
 /// Version information for the scene crate.

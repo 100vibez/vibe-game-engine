@@ -72,6 +72,10 @@ impl Serialize for EntityRef {
 impl<'de> Deserialize<'de> for EntityRef {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let id = Uuid::deserialize(deserializer)?;
+        let id = NEW_IDS.with_borrow(|new_ids| {
+            let new = new_ids.as_ref().and_then(|new_ids| new_ids.get(&id));
+            new.copied().unwrap_or(id)
+        });
         let found = ENTITIES.with_borrow(|entities| match entities {
             Some(entities) => entities
                 .get_entity(id)
@@ -105,6 +109,24 @@ pub(crate) fn with_entities<R>(
 /// The ids of the entities of one scene file, each with the id that it gets in the world.
 pub(crate) type NewIds = HashMap<Uuid, Uuid>;
 
+thread_local! {
+    /// The new id of each entity that an [`EntityRef`] names, while the bytes of the
+    /// components of a runtime scene are read for an instance from code.
+    static NEW_IDS: RefCell<Option<NewIds>> = const { RefCell::new(None) };
+}
+
+/// Runs `work` while an [`EntityRef`] that is read with an id of `new_ids` gets the new id,
+/// and gives the map back.
+///
+/// It is for the bytes of a runtime scene, which cannot be renamed as text is
+/// ([`rename_ids`]).
+pub(crate) fn with_new_ids<R>(new_ids: NewIds, work: impl FnOnce() -> R) -> (NewIds, R) {
+    let before = NEW_IDS.replace(Some(new_ids));
+    let done = work();
+    let new_ids = NEW_IDS.replace(before);
+    (new_ids.unwrap_or_default(), done)
+}
+
 /// Writes the new id in place of each id of the file, in the data of the components of an
 /// entity and in the data that its changes set or add.
 ///
@@ -124,19 +146,38 @@ pub(crate) fn rename_ids(
 }
 
 fn rename_in(data: &mut Value, new_ids: &NewIds) {
-    match data {
-        Value::String(text) => {
-            let id = Uuid::try_parse(text).ok();
-            if let Some(new) = id.and_then(|id| new_ids.get(&id)) {
-                *text = new.to_string();
-            }
+    each_text(data, &mut |text| {
+        let id = Uuid::try_parse(text).ok();
+        if let Some(new) = id.and_then(|id| new_ids.get(&id)) {
+            *text = new.to_string();
         }
-        Value::Array(values) => values
-            .iter_mut()
-            .for_each(|value| rename_in(value, new_ids)),
+    });
+}
+
+/// Gives every text in the data of a component to `visit`, in the order of [`texts`].
+pub(crate) fn each_text(data: &mut Value, visit: &mut impl FnMut(&mut String)) {
+    match data {
+        Value::String(text) => visit(text),
+        Value::Array(values) => values.iter_mut().for_each(|value| each_text(value, visit)),
         Value::Object(fields) => fields
             .values_mut()
-            .for_each(|value| rename_in(value, new_ids)),
+            .for_each(|value| each_text(value, visit)),
         _ => {}
     }
+}
+
+/// Every text in the data of a component, in the order of the data. The place of a text in
+/// this list says which text it is (see [`IdInText`](crate::IdInText)).
+pub(crate) fn texts(data: &Value) -> Vec<&str> {
+    fn add<'a>(data: &'a Value, found: &mut Vec<&'a str>) {
+        match data {
+            Value::String(text) => found.push(text),
+            Value::Array(values) => values.iter().for_each(|value| add(value, found)),
+            Value::Object(fields) => fields.values().for_each(|value| add(value, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    add(data, &mut found);
+    found
 }

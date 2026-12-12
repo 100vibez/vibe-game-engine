@@ -5,6 +5,7 @@
 //! of its type (REQ-SCENE-027).
 
 mod build;
+mod instance;
 mod spawn;
 
 use serde::{Deserialize, Serialize};
@@ -17,7 +18,7 @@ use crate::{EncodedComponent, SceneError};
 
 /// The version of the form of a runtime scene. It changes when [`RuntimeScene`] or
 /// [`RuntimeEntity`] changes; older bytes are then refused and the scene is built again.
-pub const RUNTIME_SCENE_VERSION: u32 = 2;
+pub const RUNTIME_SCENE_VERSION: u32 = 3;
 
 /// The first bytes of a runtime scene.
 const MAGIC: &[u8; 4] = b"VSCN";
@@ -60,6 +61,28 @@ pub struct RuntimeEntity {
     /// The components and the settings of the scene that the entity carries, by name, in
     /// the order of the names.
     pub components: Vec<(String, EncodedComponent)>,
+    /// The texts that name an entity, in the components that are carried as text. They
+    /// get another id when the scene is spawned as an instance from code.
+    pub ids_in_text: Vec<IdInText>,
+}
+
+/// A text, in the data of a component that a runtime scene carries as text, that names an
+/// entity of the scene.
+///
+/// The text has the id for a scene that is spawned as it is. In an instance from code
+/// with the id `instance`, the text is [`derived_id`](crate::derived_id) of `instance` and
+/// `way`, as the spawner of a text scene writes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdInText {
+    /// The name of the component.
+    pub component: String,
+    /// Which text of the data it is: the place among all texts of the data, from 0, in
+    /// the order of the data.
+    pub text: u32,
+    /// The ids on the way to the entity that is named, each as it is written in its own
+    /// file: its `source_ids` when it comes from an instance, and its id alone when the
+    /// text scene has it itself.
+    pub way: Vec<Uuid>,
 }
 
 impl PartialEq for RuntimeEntity {
@@ -75,6 +98,7 @@ impl PartialEq for RuntimeEntity {
             && self.name == other.name
             && self.tags == other.tags
             && self.components == other.components
+            && self.ids_in_text == other.ids_in_text
     }
 }
 
@@ -151,4 +175,9 @@ fn take<'a>(rest: &mut &'a [u8], count: usize) -> Option<&'a [u8]> {
 fn take_u32(rest: &mut &[u8]) -> Option<u32> {
     let bytes = take(rest, 4)?.try_into().ok()?;
     Some(u32::from_le_bytes(bytes))
+}
+
+/// The name of the encoding of the bytes of a runtime scene, and its version.
+pub(crate) fn encoding() -> (&'static str, u32) {
+    (ENCODING, ENCODING_VERSION)
 }

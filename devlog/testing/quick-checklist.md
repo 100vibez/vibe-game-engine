@@ -18,7 +18,7 @@ cargo run --package vibe-editor
 # After creating "QuickTest" project at ~/Projects/QuickTest
 ```
 - [ ] Window title shows project name
-- [ ] `~/Projects/QuickTest/vibe.project.toml` exists
+- [ ] `~/Projects/QuickTest/QuickTest.vproject` exists
 - [ ] `~/Projects/QuickTest/Content/` exists
 - [ ] `~/Projects/QuickTest/.vibe/AssetDb/` exists
 

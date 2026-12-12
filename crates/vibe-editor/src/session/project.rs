@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_assets::project::PROJECT_FILE_NAME;
+use vibe_assets::project::has_project_file;
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
@@ -118,7 +118,7 @@ impl EditorSession {
         if root.is_file() {
             return Err(format!("A file is in the way: {}", root.display()));
         }
-        if root.join(PROJECT_FILE_NAME).exists() {
+        if has_project_file(&root) {
             return Err(format!("A project exists already in {}", root.display()));
         }
         Ok(root)
@@ -251,8 +251,7 @@ impl EditorSession {
             return false;
         };
         let project_name = project.name().to_string();
-        let descriptor_path = project.root.join("vibe.project.toml");
-        let descriptor_result = project.descriptor.save(&descriptor_path);
+        let descriptor_result = project.descriptor.save(&project.file);
 
         let (saved, unsaved) = self.save_dirty_scenes();
 

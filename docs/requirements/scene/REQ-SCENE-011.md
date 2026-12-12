@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The path that the editor writes for a model file in a scene SHALL be relative to the folder of the open project (the folder that holds `vibe.project.toml`) and SHALL use `/` between its parts.
+The path that the editor writes for a model file in a scene SHALL be relative to the folder of the open project (the folder that holds the project file) and SHALL use `/` between its parts.
 
 ## Rationale
 
@@ -44,3 +44,5 @@ Alternatives considered:
 The texture fields of `Material` also hold paths. The editor does not write them today; when it does, the same rule should apply.
 
 The existing test `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` calls `add_model` with a relative path; criterion 4 changes what it has to set up.
+
+Changed by REQ-ASSET-015: the requirement named the project file `vibe.project.toml`. The project file is now `<name>.vproject`, so the requirement says "the project file".

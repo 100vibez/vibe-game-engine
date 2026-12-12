@@ -125,7 +125,7 @@ impl Node for IndirectLightPass {
             };
             state
                 .probes
-                .measure(ctx.device, ctx.queue, ctx.encoder, &frame, &sources);
+                .measure(ctx.bind_groups, ctx.queue, ctx.encoder, &frame, &sources);
         } else if scene_changed {
             state.probes.disable(ctx.queue);
         }

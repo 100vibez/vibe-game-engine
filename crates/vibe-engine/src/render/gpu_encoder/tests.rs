@@ -1,10 +1,11 @@
-//! The bytes of the GPU encoder, for fixed pictures. Each test returns early when there is
-//! no GPU.
+//! The bytes of the GPU encoder, for fixed pictures. Without a GPU the tests are
+//! skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 use vibe_assets::gpu_texture::{MipChain, TextureContent, TextureEncoder};
 use vibe_renderer::RenderContext;
 
 use super::GpuTextureEncoder;
+use crate::render::test_gpu::headless;
 
 /// Soft waves, with a transparent right half if asked for.
 fn waves(width: u32, height: u32, transparent_half: bool) -> MipChain {
@@ -69,7 +70,7 @@ fn hash(levels: &[Vec<u8>]) -> u64 {
 }
 
 fn encoder() -> Option<(RenderContext, GpuTextureEncoder)> {
-    let context = pollster::block_on(RenderContext::new_headless(64, 64)).ok()?;
+    let context = headless(64, 64)?;
     let encoder = GpuTextureEncoder::new(&context.device, &context.queue);
     Some((context, encoder))
 }
