@@ -12,7 +12,8 @@
 
 use vibe_assets::{AssetId, AssetNames, AssetRoot, GltfScene, HdrImage, Texture};
 use vibe_core::ecs::World;
-use vibe_renderer::{Material, MeshSource, Skybox};
+use vibe_renderer::{Material, MeshSource, Skybox, TextLook};
+use vibe_text::FontFile;
 
 /// The asset root of a world. A world without one reads paths against the working directory.
 pub(super) fn root_of(world: &World) -> AssetRoot {
@@ -49,6 +50,11 @@ pub(super) fn texture_ids(names: &mut AssetNames, material: &Material) -> Textur
 /// The handle of the picture that a sky names.
 pub(super) fn picture_id(names: &mut AssetNames, sky: &Skybox) -> Option<AssetId> {
     Some(names.handle::<HdrImage>(sky.picture.as_deref()?).id())
+}
+
+/// The handle of the font that a text names.
+pub(super) fn font_id(names: &mut AssetNames, look: &TextLook) -> Option<AssetId> {
+    Some(names.handle::<FontFile>(look.font.as_deref()?).id())
 }
 
 /// A copy of a mesh source with the file of its model.

@@ -244,6 +244,17 @@ mod tests {
         }
     }
 
+    // REQ-RND-024, criterion 3: solid and transparent objects are drawn with these shaders.
+    #[test]
+    fn req_rnd_024_every_shader_of_a_surface_reads_lamps_only_through_the_lists() {
+        for (key, entry) in cases() {
+            let source = key.source(entry);
+            let reads: Vec<&str> = source.split(" lamps[").skip(1).collect();
+            assert_eq!(reads.len(), 1, "{key:?} {entry:?}");
+            assert!(reads[0].starts_with("lamp_lists["), "{key:?} {entry:?}");
+        }
+    }
+
     #[test]
     fn every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings() {
         for (key, entry) in cases() {

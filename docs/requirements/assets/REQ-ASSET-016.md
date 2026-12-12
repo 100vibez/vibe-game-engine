@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-016 |
 | Area | Assets |
 | Priority | Low |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #468; decision 1 of `docs/decisions/ADR-0017-file-formats.md`; `devlog/research/study-file-formats.md` |
 | Crates | `vibe-assets`, `vibe-editor` |
 
@@ -35,3 +35,22 @@ The old syntax is not read after this change, by the decision of the maintainer 
 It goes well together with REQ-ASSET-014, which is the first reader of these files in a game.
 
 The ending `.vmeta` stays.
+
+### As built (issue #487)
+
+All four criteria.
+
+**Writing.** `VMeta::save` writes what `VMeta::to_json` gives: JSON with an indentation of two spaces, the fields in the order of the type (`schema_version`, `guid`, `source_path`, `type`, `import`), an import setting only when it is set, and a line end at the end. A test compares a file with its expected text, byte for byte.
+
+**Reading.** `VMeta::load` and `VMeta::from_json` read that JSON and nothing else. `to_toml` and `from_toml` are removed. The crate still uses TOML for the project file.
+
+**A file that is not this JSON** is `VMetaError::ParseFailed`, with the path of the file. `load_or_create_vmeta` makes a new file only when there is none, so such a file stays as it is and its asset gets no new GUID. The scan of a folder stops at that file with the same error. The cases of the test: the TOML of before, JSON that is cut short, JSON without the fields, and an empty file.
+
+**A scan that changes nothing writes no file (criterion 2).** This held before: a `.vmeta` that is there is only read. The test makes the files read-only after the first scan, so that a write would fail, and scans again.
+
+**`VMETA_SCHEMA_VERSION` stays 1.** A file of before is not JSON, so it is refused whatever number it has.
+
+**In the editor:** a scan that fails is written to the log, and the assets after the failing file are not in the registry. The editor shows no message for it. That was so before this change, and no file of the editor was changed.
+
+Tests: `req_asset_016_*` in `crates/vibe-assets/tests/vmeta_files.rs`.
+
