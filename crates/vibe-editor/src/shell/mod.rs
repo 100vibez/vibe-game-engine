@@ -29,6 +29,7 @@ pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
 pub use dialogs::{FilePicker, FileRequest};
 pub use fonts::install_fonts;
 pub use layout::{LayoutPreset, Pane};
+pub(crate) use viewport::SELECTION_COLOUR;
 
 /// What the viewport pane needs from, and reports to, the code that renders the scene.
 pub struct ViewportLink {

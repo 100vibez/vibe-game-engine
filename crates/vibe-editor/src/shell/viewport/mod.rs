@@ -2,11 +2,12 @@
 //! the transform gizmos, the context menu and the drop of an asset.
 //!
 //! The scene is rendered elsewhere ([`crate::window`]) into the texture of [`ViewportLink`].
-//! This pane paints that texture, draws the gizmo over it with the egui painter and turns
-//! the pointer into operations of the session, so it needs no GPU device.
+//! This pane paints that texture, draws the markers and the gizmo over it with the egui
+//! painter and turns the pointer into operations of the session, so it needs no GPU device.
 
 mod camera;
 mod gizmo;
+mod markers;
 mod menu;
 mod pick;
 mod toolbar;
@@ -18,6 +19,11 @@ use crate::session::{EditorSession, GizmoMode};
 
 use super::assets::DraggedAsset;
 use super::ViewportLink;
+
+/// The colour that marks what is selected: the outline around a mesh, and a marker.
+pub(crate) const SELECTION_COLOUR: egui::Color32 = egui::Color32::from_rgb(255, 160, 40);
+/// How far a message is from the edges of the pane, in points.
+const MESSAGE_MARGIN: f32 = 8.0;
 
 /// What the Viewport pane remembers between frames.
 #[derive(Default)]
@@ -60,10 +66,28 @@ pub(super) fn show(
     }
 
     let view = View::new(rect, session);
+    markers::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
+    if let Some(text) = session.left_out_text() {
+        missing(ui, rect, text);
+    }
     if session.active_document().is_none() {
         ui.put(rect, egui::Label::new("No scene is open"));
     }
+}
+
+/// Says in a corner of the pane what the picture does not show.
+fn missing(ui: &mut egui::Ui, rect: egui::Rect, text: String) {
+    let colour = ui.visuals().warn_fg_color;
+    let text = egui::RichText::new(text).color(colour);
+    let place = rect.shrink(MESSAGE_MARGIN);
+    let place = place.with_max_y(place.top() + ui.spacing().interact_size.y);
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let corner = egui::UiBuilder::new().max_rect(place).layout(layout);
+    ui.scope_builder(corner, |ui| {
+        let frame = egui::Frame::popup(ui.style());
+        frame.show(ui, |ui| ui.add(egui::Label::new(text).selectable(false)));
+    });
 }
 
 /// The texture of the rendered scene, or a dark area until a renderer is attached.
@@ -87,10 +111,10 @@ fn click(ui: &egui::Ui, response: &egui::Response, view: &View, session: &mut Ed
     let Some(position) = response.interact_pointer_pos() else {
         return;
     };
-    let Some(document) = session.active_document() else {
+    if session.active_document().is_none() {
         return;
-    };
-    let hit = pick::entity_at(&view.ray(position), document);
+    }
+    let hit = pick::entity_at(position, view, session);
     let toggle = ui.input(|input| input.modifiers.command);
     match (hit, toggle) {
         (Some(entity), true) => session.toggle_selection(entity),

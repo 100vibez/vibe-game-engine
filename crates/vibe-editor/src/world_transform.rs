@@ -12,21 +12,42 @@ use glam::{Mat4, Quat};
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
 
-/// The world matrix of every entity of `document`, by id.
+/// Where the entities of a document are.
+#[derive(Default)]
+pub(crate) struct Places {
+    /// The place of every entity, by id.
+    pub by_id: HashMap<Uuid, Place>,
+    /// The entities that name a parent and are placed without it: the parent is not in the
+    /// document, or it is a descendant of the entity.
+    pub cut: Vec<Uuid>,
+}
+
+/// Where one entity is.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Place {
+    /// Its world matrix.
+    pub matrix: Mat4,
+    /// Whether it and all its ancestors are enabled. A game leaves out an entity that is not
+    /// enabled with everything under it.
+    pub enabled: bool,
+}
+
+/// The place of every entity of `document`.
 ///
 /// An entity whose parent is not in the document is placed as if it had no parent. A chain
 /// of parents that comes back to an entity it passed is cut there, as in a game.
-pub(crate) fn world_matrices(document: &SceneDocument) -> HashMap<Uuid, Mat4> {
+pub(crate) fn places(document: &SceneDocument) -> Places {
     let by_id: HashMap<Uuid, &EntityData> = document
         .entities
         .iter()
         .map(|entity| (entity.id, entity))
         .collect();
-    let mut world = HashMap::with_capacity(by_id.len());
+    let mut places = Places::default();
+    places.by_id.reserve(by_id.len());
     for entity in &document.entities {
-        place(entity.id, &by_id, &mut world);
+        place(entity.id, &by_id, &mut places);
     }
-    world
+    places
 }
 
 /// The world matrix of the entity `id` of `document`; `None` when it is not in it.
@@ -69,18 +90,21 @@ pub(crate) fn rotation_of(matrix: Mat4) -> Quat {
     matrix.to_scale_rotation_translation().1.normalize()
 }
 
-/// Computes the world matrix of `id` and of the ancestors that `world` does not have yet.
-fn place(id: Uuid, by_id: &HashMap<Uuid, &EntityData>, world: &mut HashMap<Uuid, Mat4>) {
+/// Computes the place of `id` and of the ancestors that `places` does not have yet.
+fn place(id: Uuid, by_id: &HashMap<Uuid, &EntityData>, places: &mut Places) {
     let mut chain = Vec::new();
     let mut passed = HashSet::new();
     let mut above = None;
     let mut current = Some(id);
     while let Some(at) = current {
-        if let Some(&known) = world.get(&at) {
+        if let Some(&known) = places.by_id.get(&at) {
             above = Some(known);
             break;
         }
         let Some(entity) = by_id.get(&at).filter(|_| passed.insert(at)) else {
+            places
+                .cut
+                .extend(chain.last().map(|top: &&EntityData| top.id));
             break;
         };
         chain.push(*entity);
@@ -88,9 +112,12 @@ fn place(id: Uuid, by_id: &HashMap<Uuid, &EntityData>, world: &mut HashMap<Uuid,
     }
     for entity in chain.into_iter().rev() {
         let local = entity.transform.to_matrix();
-        let matrix = above.map_or(local, |above| above * local);
-        world.insert(entity.id, matrix);
-        above = Some(matrix);
+        let place = Place {
+            matrix: above.map_or(local, |above| above.matrix * local),
+            enabled: entity.enabled && above.is_none_or(|above| above.enabled),
+        };
+        places.by_id.insert(entity.id, place);
+        above = Some(place);
     }
 }
 
@@ -133,19 +160,25 @@ mod tests {
     #[test]
     fn req_editor_069_a_child_is_placed_by_the_transforms_of_its_ancestors() {
         let (document, [parent, child, grandchild]) = family();
-        let world = world_matrices(&document);
+        let world = places(&document).by_id;
 
-        assert_eq!(world[&parent].w_axis.truncate(), Vec3::new(5.0, 0.0, 0.0));
+        assert_eq!(
+            world[&parent].matrix.w_axis.truncate(),
+            Vec3::new(5.0, 0.0, 0.0)
+        );
         // A quarter turn about Y takes X to -Z, and the scale doubles the distance.
-        assert_near(world[&child].w_axis.truncate(), Vec3::new(5.0, 0.0, -2.0));
         assert_near(
-            world[&grandchild].w_axis.truncate(),
+            world[&child].matrix.w_axis.truncate(),
+            Vec3::new(5.0, 0.0, -2.0),
+        );
+        assert_near(
+            world[&grandchild].matrix.w_axis.truncate(),
             Vec3::new(5.0, 2.0, -2.0),
         );
         for id in [parent, child, grandchild] {
-            assert_eq!(world_matrix(&document, id), Some(world[&id]));
+            assert_eq!(world_matrix(&document, id), Some(world[&id].matrix));
         }
-        assert_eq!(parent_matrix(&document, child), world[&parent]);
+        assert_eq!(parent_matrix(&document, child), world[&parent].matrix);
         assert_eq!(parent_matrix(&document, parent), Mat4::IDENTITY);
     }
 
@@ -159,7 +192,7 @@ mod tests {
             .expect("child")
             .transform
             .to_matrix();
-        assert_eq!(world_matrices(&document)[&child], local);
+        assert_eq!(places(&document).by_id[&child].matrix, local);
         assert_eq!(world_matrix(&document, child), Some(local));
         assert_eq!(parent_matrix(&document, child), Mat4::IDENTITY);
     }
@@ -169,7 +202,7 @@ mod tests {
         let (mut document, [parent, _, grandchild]) = family();
         document.get_entity_mut(parent).expect("parent").parent = Some(grandchild);
 
-        let world = world_matrices(&document);
+        let world = places(&document).by_id;
         assert_eq!(world.len(), 3);
         assert!(world_matrix(&document, parent).is_some());
     }
@@ -190,14 +223,14 @@ mod tests {
         }
         compute_global_transforms(&mut world);
 
-        let editor = world_matrices(&document);
+        let editor = places(&document).by_id;
         for id in ids {
             let entity = spawned.get_entity(id).expect("spawned");
             let game = world
                 .get::<GlobalTransform>(entity)
                 .expect("placed")
                 .matrix();
-            assert!(editor[&id].abs_diff_eq(game, 1e-5), "{id}");
+            assert!(editor[&id].matrix.abs_diff_eq(game, 1e-5), "{id}");
         }
     }
 

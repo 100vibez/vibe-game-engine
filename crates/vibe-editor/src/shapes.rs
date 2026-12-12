@@ -1,0 +1,245 @@
+//! The shapes of the meshes that the engine draws, for the hit test and for Focus.
+//!
+//! The renderer keeps its meshes on the GPU. The editor keeps the triangles of those that
+//! the user clicked at or focused on in memory of its own, so that neither needs a GPU.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use glam::{Mat4, Vec3};
+use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfPrimitive, GltfScene};
+use vibe_assets::AssetPath;
+use vibe_renderer::{MeshData, MeshSource};
+
+use crate::picking::{ray_aabb_intersection, Aabb, Ray};
+
+/// Triangles that are drawn with one material.
+struct Part {
+    corners: Vec<[Vec3; 3]>,
+    /// Whether the material of the file shows the back of the triangles too.
+    both_sides: bool,
+}
+
+/// The triangles of a mesh, as it is before the transform of its entity.
+pub(crate) struct Shape {
+    parts: Vec<Part>,
+    bounds: Aabb,
+}
+
+impl Shape {
+    /// `None` when there is no triangle.
+    fn new(parts: Vec<Part>) -> Option<Self> {
+        let points = || parts.iter().flat_map(|part| part.corners.iter().flatten());
+        let bounds = Aabb {
+            min: points().copied().reduce(Vec3::min)?,
+            max: points().copied().reduce(Vec3::max)?,
+        };
+        Some(Self { parts, bounds })
+    }
+
+    fn of_mesh(mesh: &MeshData) -> Option<Self> {
+        let point = |index: &u32| Some(Vec3::from(mesh.vertices.get(*index as usize)?.position));
+        let corners = triangles(&mesh.indices, point);
+        Self::new(vec![Part {
+            corners,
+            both_sides: false,
+        }])
+    }
+
+    fn of_model(model: &GltfScene) -> Option<Self> {
+        let parts = model.nodes.iter().flat_map(|node| {
+            let place = Mat4::from_cols_array_2d(&node.transform);
+            let mesh = model.meshes.get(node.mesh_index);
+            let primitives = mesh.map_or(&[][..], |mesh| &mesh.primitives[..]);
+            primitives
+                .iter()
+                .map(move |primitive| part_of(model, primitive, place))
+        });
+        Self::new(parts.collect())
+    }
+
+    /// The smallest box with the axes of the mesh that holds it.
+    pub(crate) fn bounds(&self) -> Aabb {
+        self.bounds
+    }
+
+    /// How far along `ray` it meets the shape, placed by the world matrix `place`, or `None`.
+    ///
+    /// The back of a triangle is met only where it is drawn: `both_sides` says whether the
+    /// material of the entity shows it, and without one the materials of the file do.
+    pub(crate) fn hit(&self, ray: &Ray, place: Mat4, both_sides: Option<bool>) -> Option<f32> {
+        let turns = place.determinant();
+        if turns.abs() <= f32::MIN_POSITIVE || !turns.is_finite() {
+            return None;
+        }
+        let to_local = place.inverse();
+        // Not normalised, so that a distance along it is the same as along `ray`.
+        let local = Ray {
+            origin: to_local.transform_point3(ray.origin),
+            direction: to_local.transform_vector3(ray.direction),
+        };
+        ray_aabb_intersection(&local, &self.bounds)?;
+        let hits = self.parts.iter().flat_map(|part| {
+            // A mirrored entity shows the other side of its triangles.
+            let front_only = !both_sides.unwrap_or(part.both_sides);
+            let side = front_only.then_some(turns.signum());
+            let corners = part.corners.iter();
+            corners.filter_map(move |corners| triangle_hit(&local, corners, side))
+        });
+        hits.min_by(f32::total_cmp)
+    }
+}
+
+/// The corners of each triangle of a list of indices. A triangle with an index that names
+/// no point is left out.
+fn triangles(indices: &[u32], point: impl Fn(&u32) -> Option<Vec3>) -> Vec<[Vec3; 3]> {
+    let corners = |[a, b, c]: &[u32; 3]| Some([point(a)?, point(b)?, point(c)?]);
+    let triangles = indices.as_chunks::<3>().0;
+    triangles.iter().filter_map(corners).collect()
+}
+
+/// The triangles of a primitive of a model, at the place of its node.
+fn part_of(model: &GltfScene, primitive: &GltfPrimitive, place: Mat4) -> Part {
+    let positions = &primitive.positions;
+    let point = |index: &u32| {
+        let position = positions.get(*index as usize)?;
+        Some(place.transform_point3(Vec3::from(*position)))
+    };
+    let mut corners = match &primitive.indices {
+        Some(indices) => triangles(indices, point),
+        None => triangles(&Vec::from_iter(0..positions.len() as u32), point),
+    };
+    // A mirrored node turns its triangles inside out, and the engine turns them back.
+    if place.determinant() < 0.0 {
+        corners.iter_mut().for_each(|corners| corners.swap(1, 2));
+    }
+    let material = primitive.material_index;
+    let material = material.and_then(|index| model.materials.get(index));
+    let both_sides = material.is_some_and(|material| {
+        material.double_sided || matches!(material.alpha_mode, GltfAlphaMode::Blend)
+    });
+    Part {
+        corners,
+        both_sides,
+    }
+}
+
+/// How far along `ray` it meets a triangle. With a `side`, only a triangle whose corners turn
+/// counter-clockwise as the ray sees them is met (1), or clockwise (-1).
+fn triangle_hit(ray: &Ray, [a, b, c]: &[Vec3; 3], side: Option<f32>) -> Option<f32> {
+    let (ab, ac) = (*b - *a, *c - *a);
+    let across = ray.direction.cross(ac);
+    // Positive when the ray comes from the front.
+    let facing = ab.dot(across);
+    if facing == 0.0 || side.is_some_and(|side| facing * side < 0.0) {
+        return None;
+    }
+    let from = ray.origin - *a;
+    let u = from.dot(across) / facing;
+    let along = from.cross(ab);
+    let v = ray.direction.dot(along) / facing;
+    if !(u >= 0.0 && v >= 0.0 && u + v <= 1.0) {
+        return None;
+    }
+    Some(ac.dot(along) / facing).filter(|distance| *distance >= 0.0)
+}
+
+/// The shapes that were asked for, by the mesh. A model file is read once, as by the engine.
+#[derive(Default)]
+pub(crate) struct Shapes {
+    /// The folder that the paths of the model files are relative to.
+    root: PathBuf,
+    models: HashMap<AssetPath, Option<Arc<Shape>>>,
+}
+
+impl Shapes {
+    /// The shape of a mesh, or `None` when there is nothing to see of it. A model file is read
+    /// from the folder `root`.
+    pub(crate) fn of(&mut self, source: &MeshSource, root: &Path) -> Option<Arc<Shape>> {
+        let path = match source {
+            MeshSource::Primitive(primitive) => {
+                return Shape::of_mesh(&MeshData::from_primitive(primitive)).map(Arc::new);
+            }
+            MeshSource::Asset(path) => AssetPath::new(path.as_str()),
+        };
+        if self.root != root {
+            self.root = root.to_path_buf();
+            self.models.clear();
+        }
+        let file = path.to_path_buf(root);
+        let read = || match GltfLoader::load_from_file(&file) {
+            Ok(model) => Shape::of_model(&model).map(Arc::new),
+            Err(error) => {
+                log::debug!("No shape of {}: {error}", file.display());
+                None
+            }
+        };
+        self.models.entry(path).or_insert_with(read).clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use vibe_renderer::PrimitiveType;
+
+    use super::*;
+
+    fn shape(primitive: PrimitiveType) -> Shape {
+        Shape::of_mesh(&MeshData::from_primitive(&primitive)).expect("triangles")
+    }
+
+    /// A ray down the Z axis through (x, y).
+    fn down_z(x: f32, y: f32) -> Ray {
+        Ray::new(Vec3::new(x, y, 10.0), Vec3::NEG_Z)
+    }
+
+    fn assert_at(hit: Option<f32>, expected: f32) {
+        let hit = hit.expect("a hit");
+        assert!((hit - expected).abs() < 1e-4, "{hit} is not {expected}");
+    }
+
+    #[test]
+    fn req_editor_071_a_shape_is_met_where_its_triangles_are() {
+        let cube = shape(PrimitiveType::Cube);
+        assert_at(
+            cube.hit(&down_z(0.4, 0.4), Mat4::IDENTITY, Some(false)),
+            9.5,
+        );
+        assert_eq!(
+            cube.hit(&down_z(0.6, 0.0), Mat4::IDENTITY, Some(false)),
+            None
+        );
+
+        // The corner of the box around a ball is empty.
+        let ball = shape(PrimitiveType::Sphere { subdivisions: 32 });
+        assert!(ball
+            .hit(&down_z(0.1, 0.1), Mat4::IDENTITY, Some(false))
+            .is_some());
+        assert_eq!(
+            ball.hit(&down_z(0.45, 0.45), Mat4::IDENTITY, Some(false)),
+            None
+        );
+
+        // The distance is that in the world, whatever the scale.
+        let place = Mat4::from_scale(Vec3::new(4.0, 1.0, 6.0));
+        assert_at(cube.hit(&down_z(1.9, 0.0), place, Some(false)), 7.0);
+        let flat = Mat4::from_scale(Vec3::new(1.0, 0.0, 1.0));
+        assert_eq!(cube.hit(&down_z(0.0, 0.0), flat, Some(false)), None);
+    }
+
+    #[test]
+    fn req_editor_071_the_back_of_a_surface_is_met_only_where_it_is_drawn() {
+        let plane = shape(PrimitiveType::Plane);
+        let above = Ray::new(Vec3::new(0.1, 5.0, 0.1), Vec3::NEG_Y);
+        let below = Ray::new(Vec3::new(0.1, -5.0, 0.1), Vec3::Y);
+        assert_at(plane.hit(&above, Mat4::IDENTITY, Some(false)), 5.0);
+        assert_eq!(plane.hit(&below, Mat4::IDENTITY, Some(false)), None);
+        assert_at(plane.hit(&below, Mat4::IDENTITY, Some(true)), 5.0);
+
+        // A mirror turns the surface to the other side.
+        let mirrored = Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
+        assert_eq!(plane.hit(&above, mirrored, Some(false)), None);
+        assert_at(plane.hit(&below, mirrored, Some(false)), 5.0);
+    }
+}

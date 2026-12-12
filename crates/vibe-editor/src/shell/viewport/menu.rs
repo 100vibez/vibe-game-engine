@@ -57,10 +57,7 @@ fn select_under_pointer(
     let Some(position) = response.interact_pointer_pos() else {
         return false;
     };
-    let Some(document) = session.active_document() else {
-        return false;
-    };
-    let Some(entity) = pick::entity_at(&view.ray(position), document) else {
+    let Some(entity) = pick::entity_at(position, view, session) else {
         return false;
     };
     if !session.selection().contains(&entity) {

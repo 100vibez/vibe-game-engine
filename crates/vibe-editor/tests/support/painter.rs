@@ -9,7 +9,9 @@ use std::time::Duration;
 use egui::TexturesDelta;
 use egui_kittest::TestRenderer;
 use image::RgbaImage;
-use vibe_editor::window::{EguiPainter, PainterOptions, Screen};
+use vibe_editor::shell::EditorShell;
+use vibe_editor::window::{EguiPainter, PainterOptions, Screen, ViewportTarget};
+use vibe_engine::renderer::RenderContext;
 
 /// The format of the picture: a target that is not sRGB, as egui prefers.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -25,6 +27,8 @@ pub fn renderer() -> PainterRenderer {
 /// A device of its own and the editor's painter, with the options for pictures that are the
 /// same on every GPU.
 pub struct PainterRenderer {
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     painter: EguiPainter,
@@ -39,27 +43,28 @@ impl PainterRenderer {
         let instance = wgpu::Instance::new(descriptor);
         let adapters = pollster::block_on(instance.enumerate_adapters(backends));
         let adapter = choose_adapter(adapters).expect("a GPU adapter or a software driver");
-        let base = if adapter.get_info().backend == wgpu::Backend::Gl {
-            wgpu::Limits::downlevel_webgl2_defaults()
-        } else {
-            wgpu::Limits::default()
-        };
-        let descriptor = wgpu::DeviceDescriptor {
-            label: Some("picture tests"),
-            required_limits: wgpu::Limits {
-                max_texture_dimension_2d: 8192,
-                ..base
-            },
-            ..Default::default()
-        };
         let (device, queue) =
-            pollster::block_on(adapter.request_device(&descriptor)).expect("a device is created");
+            pollster::block_on(RenderContext::request_device(&adapter)).expect("a device");
         let painter = EguiPainter::new(&device, FORMAT, PainterOptions::PREDICTABLE);
         Self {
+            instance,
+            adapter,
             device,
             queue,
             painter,
         }
+    }
+
+    /// Draws the viewport of `shell` as the window does, for the pictures that follow.
+    pub fn draw_viewport(&mut self, shell: &mut EditorShell) {
+        let gpu = (
+            self.instance.clone(),
+            self.adapter.clone(),
+            self.device.clone(),
+            self.queue.clone(),
+        );
+        let mut target = ViewportTarget::new(gpu, &mut self.painter).expect("the renderer");
+        target.render(&mut self.painter, shell);
     }
 
     fn target(&self, size: [u32; 2]) -> wgpu::Texture {
