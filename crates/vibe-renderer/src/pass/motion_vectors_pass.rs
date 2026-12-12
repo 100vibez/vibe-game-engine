@@ -16,6 +16,8 @@
 //! manager.add_pass(motion_pass);
 //! ```
 
+use std::sync::Mutex;
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device, Extent3d, Queue,
@@ -29,6 +31,8 @@ use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
+use super::kept_bind_groups::KeptBindGroups;
+use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -201,7 +205,6 @@ impl MotionVectorsPass {
 
         self.pipeline = Some(pipeline);
 
-        // Create uniform buffer
         let uniform_buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Motion Vectors Uniform Buffer"),
             size: std::mem::size_of::<MotionVectorsUniform>() as u64,
@@ -244,17 +247,17 @@ impl MotionVectorsPass {
         self.motion_view = Some(motion_view);
     }
 
-    /// Creates a bind group for the compute pass.
-    fn create_bind_group(
+    /// The bind group of the compute pass.
+    fn bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         depth_view: &TextureView,
         output_view: &TextureView,
     ) -> Option<BindGroup> {
         let layout = self.bind_group_layout.as_ref()?;
         let uniform_buffer = self.uniform_buffer.as_ref()?;
 
-        Some(device.make_bind_group(&wgpu::BindGroupDescriptor {
+        Some(groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Motion Vectors Bind Group"),
             layout,
             entries: &[
@@ -352,7 +355,9 @@ fn create_motion_pipeline(
 struct ObjectMotion {
     solid: wgpu::RenderPipeline,
     masked: wgpu::RenderPipeline,
-    views_layout: BindGroupLayout,
+    /// The matrices of this frame, with and without jitter, and of the frame before.
+    views: Mutex<KeptUniform>,
+    views_group: BindGroup,
     /// Textures for materials that have none.
     untextured: BindGroup,
 }
@@ -370,6 +375,16 @@ impl ObjectMotion {
                     min_binding_size: None,
                 },
                 count: None,
+            }],
+        });
+        let size = std::mem::size_of::<[[[f32; 4]; 4]; 3]>();
+        let views = KeptUniform::new(device, "Object Motion Views", size);
+        let views_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Object Motion Views"),
+            layout: &views_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: views.buffer().as_entire_binding(),
             }],
         });
         let material_layout =
@@ -397,7 +412,8 @@ impl ObjectMotion {
         Self {
             solid: pipeline("fs_main"),
             masked: pipeline("fs_masked"),
-            views_layout,
+            views: Mutex::new(views),
+            views_group,
             untextured,
         }
     }
@@ -422,21 +438,10 @@ impl ObjectMotion {
         }
         let now = resources.camera_projection_unjittered * resources.camera_view;
         let views = [drawn, now, resources.prev_view_proj].map(|view| view.to_cols_array_2d());
-        let buffer = ctx
-            .device
-            .make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Object Motion Views"),
-                contents: bytemuck::bytes_of(&views),
-                usage: BufferUsages::UNIFORM,
-            });
-        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Object Motion Views"),
-            layout: &self.views_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        });
+        self.views
+            .lock()
+            .expect("object motion views lock poisoned")
+            .write(ctx.queue, bytemuck::bytes_of(&views));
         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Object Motion"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -457,7 +462,7 @@ impl ObjectMotion {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_bind_group(0, &group, &[]);
+        pass.set_bind_group(0, &self.views_group, &[]);
         let material = Some((2, &self.untextured));
         table.draw(&mut pass, &list, 1, material, |object| {
             if object.kind == SurfaceKind::Masked {
@@ -476,7 +481,6 @@ impl Node for MotionVectorsPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        // Get depth texture from resources
         let depth_view = resources
             .targets
             .depth
@@ -495,13 +499,11 @@ impl Node for MotionVectorsPass {
             .ok_or_else(|| NodeError::MissingResource("motion vectors output".into()))?;
 
         let bind_group = self
-            .create_bind_group(ctx.device, &depth_view, output_view)
+            .bind_group(ctx.bind_groups, &depth_view, output_view)
             .ok_or_else(|| NodeError::MissingResource("motion vectors bind group".into()))?;
 
-        // Update uniforms
         self.update_uniforms(ctx.queue, resources);
 
-        // Dispatch compute shader
         let workgroups_x = (self.width + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE;
         let workgroups_y = (self.height + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE;
 
@@ -518,9 +520,7 @@ impl Node for MotionVectorsPass {
 
         drop(pass);
         self.object_motion
-            .draw(ctx, resources, &depth_view, output_view)?;
-
-        Ok(())
+            .draw(ctx, resources, &depth_view, output_view)
     }
 }
 

@@ -121,6 +121,8 @@ mod graph;
 mod handle;
 mod measure;
 mod pass;
+#[cfg(test)]
+mod pool_tests;
 mod resource;
 
 // Re-export handle types

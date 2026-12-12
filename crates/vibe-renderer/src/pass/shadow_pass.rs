@@ -9,17 +9,16 @@ use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
 use wgpu::{
-    Buffer, CommandEncoder, Device, LoadOp, Operations, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, Texture, TextureView, TextureViewDescriptor,
-    TextureViewDimension,
+    BindGroup, Buffer, CommandEncoder, Device, LoadOp, Operations,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, Texture, TextureView,
+    TextureViewDescriptor, TextureViewDimension,
 };
 
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
-use crate::shadow::{light_bytes, ShadowPipeline, LIGHT_SIZE, SHADOW_DEPTH_FORMAT};
+use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
-use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -49,13 +48,14 @@ struct State {
     maps: Maps,
     kept: [Option<KeptCascade>; MAX_CASCADES],
     /// The view and projection of each map, for drawing it.
-    lights: [KeptUniform; MAX_CASCADES],
+    lights: [ShadowLight; MAX_CASCADES],
 }
 
 /// Draws the shadow maps of the first directional light that casts shadows.
 pub struct ShadowPass {
     pipeline: ShadowPipeline,
-    default_textures: DefaultTextures,
+    /// For materials without textures.
+    untextured: BindGroup,
     uniform: Arc<Buffer>,
     state: Mutex<State>,
 }
@@ -69,19 +69,18 @@ impl ShadowPass {
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
+        let pipeline = ShadowPipeline::new(device);
         Self {
-            pipeline: ShadowPipeline::new(device),
-            default_textures: DefaultTextures::new(device, queue),
+            untextured: pipeline.create_untextured(device, &DefaultTextures::new(device, queue)),
             uniform: Arc::new(uniform),
             state: Mutex::new(State {
                 config: cascades,
                 to_light: Vec3::ZERO,
                 maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
-                lights: std::array::from_fn(|_| {
-                    KeptUniform::new(device, "Sun Shadow Light", LIGHT_SIZE)
-                }),
+                lights: std::array::from_fn(|_| pipeline.create_light(device, "Sun Shadow Light")),
             }),
+            pipeline,
         }
     }
 
@@ -113,12 +112,10 @@ impl ShadowPass {
         let cascade = kept.cascade;
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
 
-        let buffer = &mut state.lights[layer];
-        buffer.write(ctx.queue, &light_bytes(&cascade.view_proj));
-        let light = self.pipeline.create_light(ctx.device, buffer.buffer());
+        let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
             let target = layer_view(&state.maps.still, layer);
-            self.draw(ctx, table, &target, &light, LoadOp::Clear(1.0), |object| {
+            self.draw(ctx, table, &target, light, LoadOp::Clear(1.0), |object| {
                 !object.moving && sees(object)
             });
         }
@@ -128,7 +125,7 @@ impl ShadowPass {
         }
         if has_moving {
             let target = layer_view(&state.maps.shown, layer);
-            self.draw(ctx, table, &target, &light, LoadOp::Load, |object| {
+            self.draw(ctx, table, &target, light, LoadOp::Load, |object| {
                 object.moving && sees(object)
             });
         }
@@ -142,7 +139,7 @@ impl ShadowPass {
         ctx: &mut NodeContext<'_>,
         table: &ObjectTable,
         target: &TextureView,
-        light: &wgpu::BindGroup,
+        light: &BindGroup,
         load: LoadOp<f32>,
         sees: impl Fn(&DrawObject) -> bool,
     ) {
@@ -164,11 +161,8 @@ impl ShadowPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let untextured = self
-            .pipeline
-            .create_untextured(ctx.device, &self.default_textures);
         self.pipeline
-            .draw(&mut pass, table, &list, light, &untextured);
+            .draw(&mut pass, table, &list, light, &self.untextured);
     }
 }
 

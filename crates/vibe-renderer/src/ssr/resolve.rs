@@ -8,6 +8,7 @@ use wgpu::{
     TextureView,
 };
 
+use crate::pass::KeptBindGroups;
 use crate::shader;
 use crate::sky::MIRRORED_LEVELS;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
@@ -295,9 +296,9 @@ impl SsrResolvePipeline {
         }
     }
 
-    /// Creates a params bind group.
-    pub fn create_params_bind_group(&self, device: &Device) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    /// The params bind group of a pass.
+    pub(crate) fn params_bind_group(&self, groups: &mut KeptBindGroups) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve Params Bind Group"),
             layout: &self.params_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -307,15 +308,15 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// Creates an SSR results bind group.
-    pub fn create_ssr_bind_group(
+    /// The SSR results bind group of a pass.
+    pub(crate) fn ssr_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         hit_uv_view: &TextureView,
         mask_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve SSR Bind Group"),
             layout: &self.ssr_layout,
             entries: &[
@@ -335,14 +336,14 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// Creates a scene color bind group.
-    pub fn create_scene_bind_group(
+    /// The scene color bind group of a pass.
+    pub(crate) fn scene_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         scene_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve Scene Bind Group"),
             layout: &self.scene_layout,
             entries: &[
@@ -358,15 +359,15 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// Creates a GBuffer bind group for resolve.
-    pub fn create_gbuffer_bind_group(
+    /// The GBuffer bind group of a pass, for resolve.
+    pub(crate) fn gbuffer_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         roughness_view: &TextureView,
         normal_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve GBuffer Bind Group"),
             layout: &self.gbuffer_layout,
             entries: &[
@@ -386,14 +387,14 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// Creates an IBL bind group.
-    pub fn create_ibl_bind_group(
+    /// The IBL bind group of a pass.
+    pub(crate) fn ibl_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         prefilter_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve IBL Bind Group"),
             layout: &self.ibl_layout,
             entries: &[

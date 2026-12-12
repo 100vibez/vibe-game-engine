@@ -12,6 +12,7 @@ use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 use crate::vertex::Vertex;
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
@@ -111,8 +112,8 @@ impl OverdrawDebugPipeline {
         }
     }
 
-    fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn camera_bind_group(&self, groups: &mut KeptBindGroups, buffer: &wgpu::Buffer) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Overdraw Debug Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -159,7 +160,7 @@ impl Node for OverdrawDebugPass {
         let camera_buffer = &resources.view()?.camera;
         let camera_bind_group = self
             .pipeline
-            .create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+            .camera_bind_group(ctx.bind_groups, camera_buffer.as_ref());
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Overdraw Debug Pass"),

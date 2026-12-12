@@ -3,14 +3,14 @@
 use std::sync::{Arc, Mutex};
 
 use wgpu::{
-    Device, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
-    Texture, TextureViewDescriptor, TextureViewDimension,
+    BindGroup, Device, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor,
+    StoreOp, Texture, TextureView, TextureViewDescriptor, TextureViewDimension,
 };
 
 use crate::culling::Frustum;
-use crate::local_shadows::LocalShadowUniform;
+use crate::local_shadows::{layers_to_keep, LocalShadowUniform};
 use crate::objects::SurfaceKind;
-use crate::shadow::{light_bytes, ShadowPipeline, LIGHT_SIZE, SHADOW_DEPTH_FORMAT};
+use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
 use super::kept_uniform::KeptUniform;
@@ -21,7 +21,8 @@ use crate::work::CountedDevice;
 /// [`PassResources::local_shadow_matrices`].
 pub struct LocalShadowPass {
     pipeline: ShadowPipeline,
-    default_textures: DefaultTextures,
+    /// For materials without textures.
+    untextured: BindGroup,
     resolution: u32,
     state: Mutex<State>,
 }
@@ -29,23 +30,28 @@ pub struct LocalShadowPass {
 struct State {
     /// Depth texture array, replaced when more layers are needed.
     maps: Texture,
+    /// All layers of `maps`, for the passes that read them.
+    all_layers: Arc<TextureView>,
     /// The matrices of all layers, for the passes that read the maps.
     uniform: KeptUniform,
     /// The view and projection of each layer, for drawing it. One more is made when a frame
     /// has more layers than any before.
-    lights: Vec<KeptUniform>,
+    lights: Vec<ShadowLight>,
 }
 
 impl LocalShadowPass {
     /// Creates the pass with the given size for each shadow map.
     #[must_use]
     pub fn new(device: &Device, queue: &wgpu::Queue, resolution: u32) -> Self {
+        let pipeline = ShadowPipeline::new(device);
+        let (maps, all_layers) = create_maps(device, resolution, 1);
         Self {
-            pipeline: ShadowPipeline::new(device),
-            default_textures: DefaultTextures::new(device, queue),
+            untextured: pipeline.create_untextured(device, &DefaultTextures::new(device, queue)),
+            pipeline,
             resolution,
             state: Mutex::new(State {
-                maps: create_maps(device, resolution, 1),
+                maps,
+                all_layers,
                 uniform: KeptUniform::new(
                     device,
                     "Local Shadow Uniform Buffer",
@@ -57,8 +63,8 @@ impl LocalShadowPass {
     }
 }
 
-fn create_maps(device: &Device, resolution: u32, layers: u32) -> Texture {
-    device.make_texture(&wgpu::TextureDescriptor {
+fn create_maps(device: &Device, resolution: u32, layers: u32) -> (Texture, Arc<TextureView>) {
+    let maps = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Local Shadow Maps"),
         size: wgpu::Extent3d {
             width: resolution,
@@ -72,7 +78,13 @@ fn create_maps(device: &Device, resolution: u32, layers: u32) -> Texture {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    })
+    });
+    let all_layers = maps.create_view(&TextureViewDescriptor {
+        label: Some("Local Shadow Maps View"),
+        dimension: Some(TextureViewDimension::D2Array),
+        ..Default::default()
+    });
+    (maps, Arc::new(all_layers))
 }
 
 impl Node for LocalShadowPass {
@@ -84,34 +96,27 @@ impl Node for LocalShadowPass {
         let matrices = &resources.local_shadow_matrices;
         let mut state = self.state.lock().expect("local shadow maps lock poisoned");
         let state = &mut *state;
-        if state.maps.depth_or_array_layers() < matrices.len() as u32 {
-            state.maps = create_maps(ctx.device, self.resolution, matrices.len() as u32);
+        let layers = layers_to_keep(matrices.len());
+        if state.maps.depth_or_array_layers() < layers as u32 {
+            (state.maps, state.all_layers) =
+                create_maps(ctx.device, self.resolution, layers as u32);
         }
-        while state.lights.len() < matrices.len() {
-            let light = KeptUniform::new(ctx.device, "Local Shadow Light", LIGHT_SIZE);
+        while state.lights.len() < layers {
+            let light = self.pipeline.create_light(ctx.device, "Local Shadow Light");
             state.lights.push(light);
         }
 
         let uniform = LocalShadowUniform::new(matrices, self.resolution);
         state.uniform.write(ctx.queue, bytemuck::bytes_of(&uniform));
         let maps = &state.maps;
-        let all_layers = maps.create_view(&TextureViewDescriptor {
-            label: Some("Local Shadow Maps View"),
-            dimension: Some(TextureViewDimension::D2Array),
-            ..Default::default()
-        });
         {
             let mut outputs = resources.outputs.borrow_mut();
             outputs.lamp_shadows = Some(Arc::clone(state.uniform.buffer()));
-            outputs.lamp_shadow_maps = Some(Arc::new(all_layers));
+            outputs.lamp_shadow_maps = Some(Arc::clone(&state.all_layers));
         }
 
         let table = resources.object_table()?;
-        let untextured = self
-            .pipeline
-            .create_untextured(ctx.device, &self.default_textures);
-
-        for ((layer, matrix), buffer) in matrices.iter().enumerate().zip(&mut state.lights) {
+        for ((layer, matrix), light) in matrices.iter().enumerate().zip(&mut state.lights) {
             let view = maps.create_view(&TextureViewDescriptor {
                 label: Some("Local Shadow Map Layer"),
                 dimension: Some(TextureViewDimension::D2),
@@ -119,8 +124,7 @@ impl Node for LocalShadowPass {
                 array_layer_count: Some(1),
                 ..Default::default()
             });
-            buffer.write(ctx.queue, &light_bytes(matrix));
-            let light = self.pipeline.create_light(ctx.device, buffer.buffer());
+            let light = light.write(ctx.queue, matrix);
             let frustum = Frustum::from_view_proj(matrix);
             let list = table.list(ctx.queue, None, |object| {
                 object.kind != SurfaceKind::Transparent
@@ -143,7 +147,7 @@ impl Node for LocalShadowPass {
                 multiview_mask: None,
             });
             self.pipeline
-                .draw(&mut pass, &table, &list, &light, &untextured);
+                .draw(&mut pass, &table, &list, light, &self.untextured);
         }
         Ok(())
     }

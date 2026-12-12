@@ -44,6 +44,7 @@ use wgpu::{
     BindGroup, BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView,
 };
 
+use crate::pass::KeptBindGroups;
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
 
@@ -448,8 +449,6 @@ impl BloomPipeline {
             mip_width /= 2;
             mip_height /= 2;
         }
-
-        // Note: Bind groups will be created during render() since they need the source texture
     }
 
     /// Resizes the bloom pipeline for a new render target size.
@@ -518,22 +517,17 @@ impl BloomPipeline {
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
+    /// * `groups` - The bind groups that the pass keeps
     /// * `encoder` - Command encoder for recording render passes
     /// * `source_hdr` - The source HDR texture view
     ///
     /// # Returns
     ///
     /// A reference to the bloom result texture view at the first mip level.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let bloom_result = bloom.render(&device, &mut encoder, &hdr_texture_view);
-    /// // Use bloom_result in final composite pass
-    /// ```
-    pub fn render<'a>(
+    pub(crate) fn render<'a>(
         &'a mut self,
         device: &Device,
+        groups: &mut KeptBindGroups,
         encoder: &mut wgpu::CommandEncoder,
         source_hdr: &TextureView,
         exposure: &Buffer,
@@ -558,8 +552,7 @@ impl BloomPipeline {
 
             let params_buffer = &self.downsample_params[i];
 
-            // Create bind group for this pass
-            let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+            let bind_group = groups.get(&wgpu::BindGroupDescriptor {
                 label: Some(&format!("Bloom Downsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[
@@ -613,8 +606,7 @@ impl BloomPipeline {
 
             let params_buffer = &self.upsample_params[i];
 
-            // Create bind group for this pass
-            let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+            let bind_group = groups.get(&wgpu::BindGroupDescriptor {
                 label: Some(&format!("Bloom Upsample Bind Group {i}")),
                 layout: &self.bind_group_layout,
                 entries: &[

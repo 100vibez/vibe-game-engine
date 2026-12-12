@@ -49,7 +49,7 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 | #268 | Four features for parity with shipped engines: temporal upscaling, light and reflections with rays, virtualised geometry, virtual shadow maps | Parent of #283 and #285. Order: upscaling first |
 | #283 | The temporal pass upscales | The study is done (#276, #290). It proposes the algorithm of FSR 3.1. Requirements first |
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
-| #382 | Frames of a still scene make about 69 bind groups each (REQ-RND-035) | Buffers are kept since #387 and #403. Bind groups are left |
+| #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except that `objects-10000` is 4.4% slower on an RTX 2080 Super. Find the cause, or measure on another GPU |
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | Open |
 | #322 | Draw the pose between two fixed steps of physics (REQ-PHYS-003) | Needs a decision between two ways |
 | #373 | What the engine needs for 2D games | A decision record, not started |
@@ -78,7 +78,7 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-026, compressed textures in memory | Implemented | Criteria 1 and 3 are checked by inspection only |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
 | REQ-RND-031, the same pictures and speed | Implemented | The set of pictures has none without transparent objects |
-| REQ-RND-035, a still frame makes nothing | Accepted | About 69 bind groups per frame (#382) |
+| REQ-RND-035, a still frame makes nothing | Implemented | Criterion 6: `objects-10000` is 4.4% slower, where 3% is allowed (#382) |
 | REQ-RND-028, limits for indirect light | Rejected | Replaced by the second round of the study (#201) |
 
 REQ-RND-029 criterion 8 has three settings without a test (#474).
@@ -120,7 +120,7 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 
 | Candidate | Source |
 |---|---|
-| ~~A still scene creates no GPU objects and uploads only the data of the view~~ | REQ-RND-035, accepted. Bind groups are left (#382) |
+| ~~A still scene creates no GPU objects~~ and uploads only the data of the view | The first half is done (REQ-RND-035, #382). Of the second half: the contents of a buffer that did not change are not sent again (#387) |
 | Targets at 2560×1440 and 60 FPS on a mid-range card: 100,000 objects, 10,000 visible within 2 ms of CPU, 1,000 lights. The design says that they "are adjusted after the first measurements", and they were not | `design.md`, "Targets" |
 | Culling and draw commands on the GPU, objects hidden behind others are skipped, levels of detail | `design.md`, "Visibility" |
 | Loading in the background with a budget of time and memory, and placeholders until an asset is there | `design.md`, "Assets". Loading is in the background with a budget since REQ-ASSET-009 |

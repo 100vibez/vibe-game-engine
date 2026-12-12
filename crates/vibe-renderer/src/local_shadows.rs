@@ -106,6 +106,18 @@ pub fn assign_local_shadows(
     matrices
 }
 
+/// How many layers the shadow maps need, now and when the camera moves, if a frame uses `used`.
+///
+/// A light is left out only when fewer layers are free than a point light needs. Another place
+/// of the camera then lets other lights in, which may fill all layers.
+pub(crate) fn layers_to_keep(used: usize) -> usize {
+    if used > MAX_LOCAL_SHADOW_LAYERS - POINT_LIGHT_LAYERS {
+        MAX_LOCAL_SHADOW_LAYERS
+    } else {
+        used
+    }
+}
+
 fn projection(field_of_view: f32, range: f32) -> Mat4 {
     directx::perspective(
         field_of_view + FIELD_OF_VIEW_MARGIN,
@@ -169,6 +181,14 @@ mod tests {
         assert_eq!(lamps[0].color[3], 0.0);
         assert_eq!(lamps[1].color[3], 1.0);
         assert_eq!(lamps[2].color[3], 7.0);
+    }
+
+    #[test]
+    fn maps_are_made_for_all_layers_once_a_light_may_be_left_out() {
+        assert_eq!(layers_to_keep(0), 0);
+        assert_eq!(layers_to_keep(18), 18, "another point light would fit");
+        assert_eq!(layers_to_keep(19), MAX_LOCAL_SHADOW_LAYERS);
+        assert_eq!(layers_to_keep(24), MAX_LOCAL_SHADOW_LAYERS);
     }
 
     #[test]

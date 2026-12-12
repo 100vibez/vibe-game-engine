@@ -185,7 +185,7 @@ impl SsaoPass {
         );
 
         // The opaque pass reads the result to dim indirect light.
-        let ao_view = pipeline.render(ctx.device, ctx.encoder, depth_view, normal_view);
+        let ao_view = pipeline.render(ctx.bind_groups, ctx.encoder, depth_view, normal_view);
         Ok(Some(Arc::new(ao_view.clone())))
     }
 }

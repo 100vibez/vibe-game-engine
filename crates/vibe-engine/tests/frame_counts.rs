@@ -4,14 +4,16 @@
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 use vibe_engine::core::Transform;
+use vibe_engine::ecs::With;
 use vibe_engine::math::{Quat, Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
-    AutoExposure, Bloom, BloomSettings, DirectionalLight, Exposure, LampShadows, Material,
-    MeshData, Occlusion, PointLight, QualityTier, Reflections, RenderConfig, Smoothing, SpotLight,
-    SunShadows, Tonemapping,
+    AutoExposure, Bloom, BloomSettings, ContactShadowSettings, ContactShadows, DebugVisualization,
+    DirectionalLight, Exposure, FxaaSettings, IndirectLight, LampShadows, Material, Mesh, MeshData,
+    Occlusion, PointLight, QualityTier, Reflections, RenderConfig, Smoothing, SpotLight,
+    SunShadows, Surface, Tonemapping,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -225,66 +227,153 @@ fn a_new_size_counts_towards_the_next_frame() {
     assert!(resized.textures > still.textures, "{still:?} {resized:?}");
 }
 
-// REQ-RND-035, criterion 3, for the buffers (#382, parts 1 and 2). The parameters of the
-// passes, and the data of the view and the scene, are written into buffers that are kept.
-#[test]
-fn later_frames_make_no_buffers() {
-    let mut config = many_features();
-    config.exposure = Exposure::Adapting(AutoExposure::default());
-    let Some(without_lamps) = later_frame(cubes(3, true), &config) else {
-        return;
+/// Frames with every version of every slot at least once.
+fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
+    let mut all = many_features();
+    all.exposure = Exposure::Adapting(AutoExposure::default());
+    all.indirect_light = IndirectLight::Probes;
+    all.contact_shadows = ContactShadows::ScreenSpace(ContactShadowSettings::default());
+    all.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
+    let mut forward = all.clone();
+    forward.surface = Surface::Forward;
+    forward.smoothing = Smoothing::Fast(FxaaSettings::default());
+    let mut half = all.clone();
+    half.output.scale = 0.5;
+    half.smoothing = Smoothing::None;
+    let mut frames = vec![
+        ("default", RenderConfig::default()),
+        ("all", all.clone()),
+        ("forward, FXAA", forward),
+        ("half the size", half),
+    ];
+    let views = [
+        ("depth", DebugVisualization::Depth),
+        ("HiZ", DebugVisualization::HiZ),
+        ("cascades", DebugVisualization::ShadowCascades),
+        ("shadow atlas", DebugVisualization::ShadowAtlas),
+        ("overdraw", DebugVisualization::Overdraw),
+    ];
+    for (name, view) in views {
+        let mut debug = all.clone();
+        debug.debug.mode = Some(view);
+        frames.push((name, debug));
+    }
+    frames
+}
+
+/// `cubes_and_lamps`, with a pane of glass.
+fn cubes_lamps_and_glass() -> SceneDocument {
+    let mut doc = cubes_and_lamps();
+    let glass = Material {
+        base_color: Vec4::new(0.2, 0.8, 0.3, 0.4),
+        ..grey()
     };
-    let with_lamps = later_frame(cubes_and_lamps(), &config).expect("GPU");
-    assert!(
-        with_lamps.draw_calls > without_lamps.draw_calls,
-        "the lamps draw shadow maps: {without_lamps:?} {with_lamps:?}"
-    );
-    for moving in [false, true] {
-        let mut renderer = renderer(cubes_and_lamps(), &config).expect("GPU");
-        renderer.run(1).expect("frame should render");
-        for frame in 1..4 {
-            if moving {
-                let position = Vec3::new(frame as f32 * 0.5, 2.0, 10.0);
-                renderer.move_camera(position, Quat::from_rotation_y(frame as f32 * 0.05));
+    doc.spawn("Glass")
+        .position(0.0, 0.5, 2.0)
+        .mesh_cube()
+        .material(glass)
+        .build();
+    doc
+}
+
+/// Runs one frame and returns how many buffers, textures, bind groups and pipelines it made.
+fn made_in_a_frame(renderer: &mut HeadlessRenderer) -> [u64; 4] {
+    renderer.run(1).expect("frame should render");
+    let counts = renderer.frame_counts();
+    [
+        counts.buffers,
+        counts.textures,
+        counts.bind_groups,
+        counts.pipelines,
+    ]
+}
+
+const NOTHING: [u64; 4] = [0; 4];
+
+// REQ-RND-035, criterion 3: what the passes need is made in the first frame and kept. The
+// camera sees nothing in the first frame. It turns to the cubes and the glass, stands still,
+// and then the cubes move.
+#[test]
+fn later_frames_make_no_gpu_objects() {
+    for (name, config) in frames_of_all_features() {
+        let Some(mut renderer) = renderer(cubes_lamps_and_glass(), &config) else {
+            return;
+        };
+        let away = std::f32::consts::PI;
+        let place = |frame: u32| Vec3::new(frame as f32 * 0.5, 2.0, 10.0);
+        renderer.move_camera(place(0), Quat::from_rotation_y(away));
+        assert_ne!(made_in_a_frame(&mut renderer), NOTHING, "{name}");
+        for frame in 1..=4 {
+            let angle = away * (1.0 - frame as f32 / 4.0);
+            renderer.move_camera(place(frame), Quat::from_rotation_y(angle));
+            let made = made_in_a_frame(&mut renderer);
+            assert_eq!(made, NOTHING, "{name}, the camera turns, frame {frame}");
+        }
+        for frame in 5..=8 {
+            let made = made_in_a_frame(&mut renderer);
+            assert_eq!(made, NOTHING, "{name}, nothing moves, frame {frame}");
+        }
+        for frame in 9..=12 {
+            let world = renderer.world_mut();
+            let mut cubes = world.query_filtered::<&mut Transform, With<Mesh>>();
+            for mut transform in cubes.iter_mut(world) {
+                transform.position.y += 0.1;
             }
-            renderer.run(1).expect("frame should render");
-            let counts = renderer.frame_counts();
-            assert_eq!(
-                counts.buffers, 0,
-                "frame {frame}, camera moving: {moving}, {counts:?}"
-            );
+            let made = made_in_a_frame(&mut renderer);
+            assert_eq!(made, NOTHING, "{name}, the cubes move, frame {frame}");
         }
     }
 }
 
-/// Runs one frame and returns how many buffers it made.
-fn buffers_of_a_frame(renderer: &mut HeadlessRenderer) -> u64 {
-    renderer.run(1).expect("frame should render");
-    renderer.frame_counts().buffers
+// REQ-RND-035, criterion 3: with more lamps than shadow maps, the place of the camera decides
+// which lamps cast shadows, and how many maps they use.
+#[test]
+fn a_camera_that_moves_to_other_lamps_makes_no_shadow_maps() {
+    let mut doc = cubes(3, true);
+    // Near the spot light: it and three point lights, 19 maps. Far from it: four point lights, 24.
+    for index in 0..4 {
+        let lamp = PointLight::new(Vec3::ONE, 12.0).with_shadows(true);
+        doc.spawn("Point")
+            .position(index as f32, 3.0, 0.0)
+            .component("PointLight", &lamp)
+            .build();
+    }
+    let spot = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 12.0, 0.6).with_shadows(true);
+    doc.spawn("Spot")
+        .position(0.0, 3.0, 20.0)
+        .component("SpotLight", &spot)
+        .build();
+    let Some(mut renderer) = renderer(doc, &many_features()) else {
+        return;
+    };
+    renderer.move_camera(Vec3::new(0.0, 2.0, 20.0), Quat::IDENTITY);
+    assert_ne!(made_in_a_frame(&mut renderer), NOTHING);
+    renderer.move_camera(Vec3::new(0.0, 2.0, 5.0), Quat::IDENTITY);
+    assert_eq!(made_in_a_frame(&mut renderer), NOTHING, "other lamps");
 }
 
-// REQ-RND-035, criterion 4, for the buffers (#382, part 1). A new size, a new setting or more
-// lamps than before may make buffers in the next frame, but not in the frame after it.
+// REQ-RND-035, criterion 4: a new size, a new setting or more lamps than before may make
+// objects in the next frame, but not in the frame after it. `KeptBindGroups` has a test that
+// what is no longer used is dropped.
 #[test]
-fn buffers_are_made_again_only_in_the_frame_after_a_change() {
+fn gpu_objects_are_made_again_only_in_the_frame_after_a_change() {
     let config = many_features();
     let Some(mut renderer) = renderer(cubes_and_lamps(), &config) else {
         return;
     };
     renderer.run(2).expect("frame should render");
 
-    renderer.resize(SIZE * 2, SIZE);
-    assert!(buffers_of_a_frame(&mut renderer) > 0, "a new size");
-    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after a new size");
-
-    let mut changed = config;
-    if let Bloom::Glow(bloom) = &mut changed.bloom {
-        bloom.intensity *= 2.0;
+    for (width, height) in [(SIZE * 2, SIZE), (SIZE, SIZE), (SIZE * 2, SIZE)] {
+        renderer.resize(width, height);
+        assert_ne!(made_in_a_frame(&mut renderer), NOTHING, "a new size");
+        assert_eq!(made_in_a_frame(&mut renderer), NOTHING, "after a new size");
     }
-    changed.reflections = Reflections::ScreenSpace(QualityTier::Medium.ssr_settings());
-    renderer.set_config(changed);
-    buffers_of_a_frame(&mut renderer);
-    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after a new setting");
+
+    for (name, config) in frames_of_all_features() {
+        renderer.set_config(config);
+        assert_ne!(made_in_a_frame(&mut renderer), NOTHING, "{name}");
+        assert_eq!(made_in_a_frame(&mut renderer), NOTHING, "after {name}");
+    }
 
     // Many more lamps than the buffer of the lamps holds.
     for index in 0..64 {
@@ -294,8 +383,8 @@ fn buffers_are_made_again_only_in_the_frame_after_a_change() {
             .world_mut()
             .spawn((Transform::from_position(position), lamp));
     }
-    assert!(buffers_of_a_frame(&mut renderer) > 0, "more lamps");
-    assert_eq!(buffers_of_a_frame(&mut renderer), 0, "after more lamps");
+    assert_ne!(made_in_a_frame(&mut renderer), NOTHING, "more lamps");
+    assert_eq!(made_in_a_frame(&mut renderer), NOTHING, "after more lamps");
 }
 
 // Features keep their passes while their settings stay (#384). A setting that a kept pass takes

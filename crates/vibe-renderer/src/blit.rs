@@ -3,6 +3,7 @@
 //! This module provides a lightweight pipeline for blitting HDR textures
 //! to the display surface with basic ACES tonemapping.
 
+use crate::pass::KeptBindGroups;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, TextureFormat,
@@ -184,9 +185,9 @@ impl BlitPipeline {
         self.params.exposure
     }
 
-    /// Creates a bind group for blitting from a source texture.
-    pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    /// The bind group for a source texture.
+    fn bind_group(&self, groups: &mut KeptBindGroups, source_view: &TextureView) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Blit Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -212,21 +213,21 @@ impl BlitPipeline {
     ///
     /// * `encoder` - The command encoder
     /// * `queue` - The queue for buffer updates
+    /// * `groups` - The bind groups that the pass keeps
     /// * `source_view` - The source HDR texture view
     /// * `target_view` - The target surface view
-    pub fn blit(
+    pub(crate) fn blit(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         queue: &Queue,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         source_view: &TextureView,
         target_view: &TextureView,
     ) {
         // Update params buffer
         queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&self.params));
 
-        // Create bind group
-        let bind_group = self.create_bind_group(device, source_view);
+        let bind_group = self.bind_group(groups, source_view);
 
         // Begin render pass
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
