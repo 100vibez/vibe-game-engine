@@ -1,5 +1,5 @@
-//! REQ-TEXT-002: the debug overlay, drawn without a window. Each test returns early when
-//! there is no GPU.
+//! REQ-TEXT-002: the debug overlay, drawn without a window. Without a GPU the tests are
+//! skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 use image::RgbaImage;
 use vibe_core::ecs::World;
@@ -10,6 +10,7 @@ use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
+use crate::render::test_gpu::headless;
 use crate::render::TextureSettings;
 
 const WIDTH: u32 = 320;
@@ -22,7 +23,7 @@ struct Target {
 }
 
 fn target() -> Option<Target> {
-    let context = pollster::block_on(RenderContext::new_headless(WIDTH, HEIGHT)).ok()?;
+    let context = headless(WIDTH, HEIGHT)?;
     let texture = context.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Overlay Test Target"),
         size: wgpu::Extent3d {
@@ -182,7 +183,7 @@ fn req_text_002_4_the_program_chooses_the_size() {
 
 #[test]
 fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
-    let Some(context) = pollster::block_on(RenderContext::new_headless(WIDTH, HEIGHT)).ok() else {
+    let Some(context) = headless(WIDTH, HEIGHT) else {
         return;
     };
     let mut config = RenderConfig::default();

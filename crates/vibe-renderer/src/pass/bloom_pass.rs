@@ -94,7 +94,7 @@ impl Node for BloomPass {
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
         let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
-        let _bloom_result = pipeline.render(ctx.device, ctx.encoder, hdr_view, exposure);
+        pipeline.render(ctx.device, ctx.bind_groups, ctx.encoder, hdr_view, exposure);
 
         // Get the bloom result as an Arc and register it with PassResources
         // so that TonemapPass can consume it

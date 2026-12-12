@@ -50,6 +50,7 @@
 
 mod frame_buffers;
 mod frame_settings;
+mod kept_bind_groups;
 mod kept_uniform;
 mod node;
 mod outputs;
@@ -79,6 +80,8 @@ mod temporal_pass;
 mod tonemap_pass;
 mod transparent_pass;
 
+pub(crate) use kept_bind_groups::KeptBindGroups;
+pub(crate) use kept_uniform::KeptUniform;
 // Re-export the Node trait and related types
 pub use frame_buffers::{SceneBuffers, ViewBuffers};
 pub use frame_settings::FrameSettings;
@@ -108,3 +111,19 @@ pub use ssr_pass::SsrPass;
 pub use temporal_pass::TemporalPass;
 pub use tonemap_pass::TonemapPass;
 pub use transparent_pass::TransparentPass;
+
+/// A device for a unit test, or `None` without a GPU, unless `VIBE_REQUIRE_GPU` is set.
+#[cfg(test)]
+pub(crate) fn test_device() -> Option<wgpu::Device> {
+    match pollster::block_on(crate::RenderContext::new_headless(8, 8)) {
+        Ok(context) => Some(context.device),
+        Err(err) => {
+            assert!(
+                std::env::var_os("VIBE_REQUIRE_GPU").is_none(),
+                "no GPU adapter: {err}"
+            );
+            eprintln!("skipped: {err}");
+            None
+        }
+    }
+}

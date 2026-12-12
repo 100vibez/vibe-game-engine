@@ -1,15 +1,16 @@
 //! Project descriptor and path management.
 //!
 //! This module provides functionality for loading and managing Vibe project files
-//! (`vibe.project.toml`), including path resolution for content, configuration,
+//! (`<name>.vproject`), including path resolution for content, configuration,
 //! and generated asset directories.
 //!
 //! # Overview
 //!
-//! A Vibe project is defined by a `vibe.project.toml` file at its root. This module
-//! provides:
+//! A Vibe project is defined by one file at its root whose name ends in `.vproject`. Its
+//! content is TOML. This module provides:
 //!
 //! - [`ProjectDescriptor`] - Parses and represents the project configuration
+//! - [`project_file_in`] and [`project_file_name`] - Find and name the project file
 //! - [`ResolvedPaths`] - Resolves relative paths to absolute paths for runtime use
 //!
 //! # Examples
@@ -23,7 +24,7 @@
 //! // Find and load project from current directory or parents
 //! let (project_path, descriptor) = ProjectDescriptor::find_in_directory(
 //!     Path::new(".")
-//! ).expect("should find vibe.project.toml");
+//! ).expect("should find the project file");
 //!
 //! // Resolve paths relative to project root
 //! let project_root = project_path.parent().unwrap();
@@ -38,14 +39,18 @@
 //!
 //! ```no_run
 //! use std::path::Path;
-//! use vibe_assets::project::ProjectDescriptor;
+//! use vibe_assets::project::{project_file_name, ProjectDescriptor};
 //!
 //! let project = ProjectDescriptor::new("My Game");
-//! project.save(Path::new("vibe.project.toml")).expect("should save");
+//! let file = project_file_name(&project.project.name);
+//! assert_eq!(file, "My Game.vproject");
+//! project.save(Path::new(&file)).expect("should save");
 //! ```
 
 mod descriptor;
+mod file;
 mod paths;
 
 pub use descriptor::*;
+pub use file::*;
 pub use paths::*;

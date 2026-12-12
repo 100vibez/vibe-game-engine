@@ -16,7 +16,7 @@ use vibe_engine::scene::{
 };
 use vibe_engine::{
     build_scene_pack, build_scene_pack_files, component_registry, ScenePackError, ScenePackReport,
-    ScenePackSettings,
+    ScenePackSettings, SCENE_STAMP_NAME,
 };
 
 const ONE: &str = "levels/one.vscene";
@@ -137,7 +137,8 @@ fn req_scene_026_the_pack_has_a_runtime_scene_under_each_name() {
         .map(|scene| scene.name.as_str())
         .collect();
     assert_eq!(names, [ONE, TWO]);
-    assert_eq!(report.pack.names, [ONE, TWO]);
+    // The pack has the two scenes, and the stamp of REQ-SCENE-029.
+    assert_eq!(report.pack.names, [ONE, TWO, SCENE_STAMP_NAME]);
     let documents: HashMap<_, _> = scenes().into_iter().collect();
     for name in [ONE, TWO] {
         let built = RuntimeScene::build(&documents[name], &sources(scenes()), &registry());
@@ -166,7 +167,11 @@ fn req_scene_026_only_the_named_scenes_are_in_the_pack() {
     let (_, pack, index) = packed(&[ONE, TWO, ONE], scenes(), false).expect("the pack is built");
 
     let store = AssetStore::open(Cursor::new(pack), &index).expect("the pack opens");
-    assert_eq!(store.len(), 2);
+    // The two scenes, and the stamp of REQ-SCENE-029, which is not a scene.
+    assert_eq!(store.len(), 3);
+    let stamp = store.get_entry(&guid_of_name(SCENE_STAMP_NAME));
+    let stamp = stamp.expect("the stamp is there");
+    assert_ne!(stamp.asset_type, u16::from(AssetTypeId::Scene));
     assert!(!store.contains(&guid_of_name(TREE)));
     for name in [ONE, TWO] {
         let entry = store

@@ -5,7 +5,7 @@
 | ID | REQ-INPUT-007 |
 | Area | Input |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #51; `fly_camera_system` in `crates/vibe-engine/src/render/camera_controls.rs` |
 | Crates | `vibe-engine` |
 
@@ -15,7 +15,7 @@ The camera moved by `FlyCameraPlugin` SHALL turn left and right and up and down 
 
 ## Rationale
 
-`fly_camera_system` reads the `Keyboard` resource only. It moves the camera along its own forward and right directions and along the world's up direction, and never changes the rotation of the camera's `Transform`. The camera keeps the direction it has in the scene, so the user cannot look at anything that is not already in front of it. `FlyCameraPlugin` is in the prelude, and the quick-start guide offers it "to move around a scene while developing".
+Before #481, `fly_camera_system` read the `Keyboard` resource only. It moved the camera along its own forward and right directions and along the world's up direction, and never changed the rotation of the camera's `Transform`. The camera kept the direction it had in the scene, so the user could not look at anything that was not already in front of it. `FlyCameraPlugin` is in the prelude, and the quick-start guide offers it "to move around a scene while developing".
 
 ## Acceptance criteria
 
@@ -30,7 +30,18 @@ The camera moved by `FlyCameraPlugin` SHALL turn left and right and up and down 
 
 ## Verification
 
-To be written. Unit tests in the test module of `crates/vibe-engine/src/render/camera_controls.rs`, named `req_input_007_*`: a world with a camera entity and the `Keyboard`, `Mouse`, `Time` and `FlyCameraSettings` resources; the test feeds `Mouse::process_motion` and `Mouse::process_button`, runs `fly_camera_system` and asserts the rotation and the position.
+Unit tests in the test module of `crates/vibe-engine/src/render/camera_controls.rs`. Each makes a world with a camera and the `Keyboard`, `Mouse` and `FlyCameraSettings` resources, feeds `Mouse::process_motion` and `Mouse::process_button`, and runs `fly_camera_system`:
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_input_007_1_the_mouse_turns_the_camera_right_and_left` |
+| 2 | `req_input_007_2_the_mouse_turns_the_camera_up_and_down` |
+| 3 | `req_input_007_3_the_angle_follows_the_sensitivity_and_not_the_time` |
+| 4 | `req_input_007_4_the_camera_stays_level_and_below_the_limit`, with 10,000 movements |
+| 5 | `req_input_007_5_without_the_button_the_camera_does_not_turn` |
+| 6 | `req_input_007_6_the_forward_key_follows_the_turn_of_the_same_frame` |
+| 7 | `req_input_007_7_the_settings_have_the_button_and_keep_the_keys` |
+| 8 | `req_input_007_8_no_camera_jumps_when_the_button_goes_down`, with cameras that are tilted, upside down, or look straight up or down |
 
 ## Notes
 
@@ -41,3 +52,7 @@ Design choice: the camera turns while a button is held, so the cursor stays free
 The turn reads `Mouse::delta`, so it is only correct once REQ-INPUT-002 holds.
 
 `fly_camera_system` moves the camera that the frame is drawn from, which REQ-RND-033 defines: an active camera, chosen by the same function as the renderer's.
+
+**As built (#481).** The settings are `turn_button` and `turn_sensitivity`, in radians for each pixel, 0.003 by default. A camera that is tilted in the scene keeps its tilt, and one that looks further up or down than 89 degrees stays there until it is turned back towards the horizon: levelling it or moving it to the limit would be the jump that criterion 8 forbids. Criterion 4 therefore holds for every camera that starts level and within the limit.
+
+The rotation is that of the camera's own `Transform`, as the movement with the keys already was. For a camera with a turned parent, "the world's up axis" is the up axis of the parent.

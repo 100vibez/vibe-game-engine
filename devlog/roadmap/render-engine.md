@@ -48,7 +48,7 @@ The tracker on GitHub is #86.
 ## Step 3: Render scene
 
 - [x] Keep the buffers of objects between frames.
-- [ ] A still frame makes no GPU objects (REQ-RND-035). Buffers are kept since #387 and #403; about 69 bind groups per frame are left (#382).
+- [x] A still frame makes no GPU objects (REQ-RND-035). One scene of the benchmark got slower, see #382.
 - [x] Skip objects outside the view.
 - [x] Draw equal objects as instances.
 
