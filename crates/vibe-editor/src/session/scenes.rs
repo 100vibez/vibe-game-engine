@@ -147,7 +147,8 @@ impl EditorSession {
 
     /// Saves the open scene `tab_id` to `path`, which becomes its file.
     ///
-    /// `now` restarts the autosave interval.
+    /// The autosaved copy of the file the scene had before is removed too: its changes are
+    /// in `path` now. `now` restarts the autosave interval.
     pub fn save_scene_as(&mut self, tab_id: u64, path: &Path, now: Instant) -> SaveOutcome {
         let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
             return self.no_scene_to_save();
@@ -155,10 +156,15 @@ impl EditorSession {
         let Some(scene) = self.scenes.get_mut(index) else {
             return self.no_scene_to_save();
         };
+        let old_path = scene.path().map(Path::to_path_buf);
         let result = scene.save_as(path);
         let name = scene.display_name().to_string();
         let message = format!("Saved scene: {name} ({})", path.to_string_lossy());
-        self.finish_save(index, result, message, now)
+        let outcome = self.finish_save(index, result, message, now);
+        if let (SaveOutcome::Saved, Some(old_path)) = (outcome, old_path) {
+            autosave::remove_copy(&old_path);
+        }
+        outcome
     }
 
     /// Whether the editor is in play mode, where the active scene must stay; then a notice

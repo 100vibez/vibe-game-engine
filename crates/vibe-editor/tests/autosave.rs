@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use tempfile::TempDir;
-use vibe_editor::session::{autosave_path, EditorSession};
+use vibe_editor::session::{autosave_path, EditorSession, SaveOutcome};
 use vibe_editor::shell::EditorShell;
 
 use crate::support::*;
@@ -109,6 +109,24 @@ fn req_editor_051_saving_or_closing_the_scene_removes_its_copy() {
     let tab_id = session.scenes.active_scene().expect("scene").tab_id();
     assert!(session.close_scene(tab_id));
     assert!(!autosave_path(&file).exists(), "closed without saving");
+}
+
+#[test]
+fn req_editor_051_save_as_removes_the_copy_of_the_old_file() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = session_with_saved_scene(&dir);
+    change_and_autosave(&mut session, "Cone");
+    assert!(autosave_path(&file).is_file());
+    let other = dir.path().join("other.vscene");
+    assert_eq!(
+        session.save_active_scene_as(&other, Instant::now()),
+        SaveOutcome::Saved
+    );
+    assert!(!autosave_path(&file).exists(), "the copy of the old file");
+    assert!(!autosave_path(&other).exists(), "the new file has none");
+
+    let session = reopened(&dir, &file);
+    assert_eq!(session.recoverable_scene(), None, "nothing to recover");
 }
 
 #[test]
