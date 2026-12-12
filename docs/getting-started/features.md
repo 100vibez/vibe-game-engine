@@ -55,7 +55,7 @@ It is at an early stage. The viewport does not use the engine's renderer, the Pl
 
 ## User interface
 
-The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
+The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen` and at an entity in the world with `TextInWorld`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 

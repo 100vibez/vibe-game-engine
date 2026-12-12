@@ -211,7 +211,7 @@ After the scene is lit.
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
 | Text on the screen | Glyph pictures, outlines, all scripts | ✅&nbsp;Yes | A component, and the debug overlay. ADR-0004, ADR-0019 |
-| Text in the world | Distance fields | ❌&nbsp;No | ADR-0004, after step 5 |
+| Text in the world | Distance fields, outlines, lit or shining | ✅&nbsp;Yes | A component. ADR-0004, ADR-0021 |
 
 ## Tools and checking
 
