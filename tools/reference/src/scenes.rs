@@ -4,6 +4,7 @@
 mod occlusion;
 
 use serde::Serialize;
+use sponza_viewer::{SUN_DIRECTION, SUN_IRRADIANCE};
 use vibe_engine::renderer::{MeshData, PrimitiveType};
 
 /// Everything that both renderers have to agree on. Y points up, distances are
@@ -191,15 +192,16 @@ impl Scene {
     fn sponza(name: &'static str, purpose: &'static str, model: String) -> Self {
         let mut scene = Self::new(name, purpose);
         scene.size = [960, 540];
-        // The first camera of the file.
+        // The first camera of the file, rounded. The pictures of the path tracer were made
+        // with these numbers.
         scene.camera = Camera {
             eye: [-8.81, 1.59, -0.86],
             target: [-7.84, 1.8, -0.75],
             fov_degrees: 58.5,
         };
         scene.sun = Some(Sun {
-            direction: [-0.25, -1.0, -0.2],
-            irradiance: 4.0,
+            direction: SUN_DIRECTION.to_array(),
+            irradiance: SUN_IRRADIANCE,
         });
         scene.objects.push(Object {
             shape: Shape::Model(model),
