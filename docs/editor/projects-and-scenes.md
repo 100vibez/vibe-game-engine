@@ -1,6 +1,6 @@
 # Projects and Scenes
 
-A project is a folder with a `vibe.project.toml` file. The Assets pane shows its content folder, `Content/` in a project made by the editor. The editor works with one project at a time, or with none.
+A project is a folder with one project file: a file whose name ends in `.vproject`, such as `My Game.vproject`. Its content is TOML. The Assets pane shows its content folder, `Content/` in a project made by the editor. The editor works with one project at a time, or with none.
 
 ## The project browser
 
@@ -9,7 +9,7 @@ The editor shows the project browser when it starts, unless the setting `project
 | Control | Result |
 |---|---|
 | A project in the list | Click it and press **Open**, or double-click it |
-| **Open Other...** | Choose a folder that contains a `vibe.project.toml` file |
+| **Open Other...** | Choose a folder that contains a project file (`<name>.vproject`) |
 | **New Project...** | Shows the New Project dialog |
 | **Cancel** or Escape | Closes the browser. The editor runs without a project |
 
@@ -25,11 +25,13 @@ The editor creates a folder named after the project inside the location:
 
 ```text
 <location>/<name>/
-├── vibe.project.toml
+├── <name>.vproject
 ├── Content/
 │   └── Scenes/
 └── Config/
 ```
+
+The project file is named after the project. A character that a file name cannot have (`< > : " / \ | ? *`) is written as `_`. The file keeps its name when the project gets another name later; the editor finds it by its ending. A folder with more than one `.vproject` file is not opened, and the message names the files.
 
 It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
 
@@ -68,7 +70,7 @@ The scene opens in a new tab and becomes the active scene. If the file is alread
 |---|---|
 | **File > Save Scene** or Ctrl+S | Writes the active scene to its file. A scene with no file gets the Save As dialog |
 | **File > Save Scene As...** or Ctrl+Shift+S | A file dialog. The suggested name is `<scene name>.vscene`. A name without that ending gets it: `level` is written as `level.vscene`, and the Console names the file |
-| **File > Save Project** | Saves every changed scene that already has a file, then `vibe.project.toml` and the asset registry |
+| **File > Save Project** | Saves every changed scene that already has a file, then the project file and the asset registry |
 
 Saving sets the scene's name to the file name without `.vscene`. For example, `level1.vscene` gives the name "level1".
 
