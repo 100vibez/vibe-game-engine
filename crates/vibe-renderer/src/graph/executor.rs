@@ -597,7 +597,7 @@ impl ResourcePool {
     ) -> TextureResource {
         // Try to find a compatible texture in the pool
         if let Some(index) = self.find_compatible_texture(desc) {
-            let pooled = self.available_textures.swap_remove(index);
+            let pooled = self.available_textures.remove(index);
             let resource = TextureResource {
                 texture: Some(pooled.texture.clone()),
                 view: pooled.view.clone(),
@@ -644,7 +644,7 @@ impl ResourcePool {
     ) -> Arc<Buffer> {
         // Try to find a compatible buffer in the pool
         if let Some(index) = self.find_compatible_buffer(desc) {
-            let pooled = self.available_buffers.swap_remove(index);
+            let pooled = self.available_buffers.remove(index);
             let buffer = pooled.buffer.clone();
             self.in_use_buffers.push(pooled);
             return buffer;
@@ -680,13 +680,14 @@ impl ResourcePool {
             .position(|pooled| pooled.size >= desc.size && pooled.usage.contains(desc.usage))
     }
 
-    /// Recycles all in-use resources back to the available pool.
+    /// Makes all in-use resources available again, at the end of each frame.
     ///
-    /// Call this at the end of each frame to make resources available
-    /// for the next frame.
+    /// They come first, in the order in which they were acquired. A graph that acquires in the
+    /// same order again gives each handle what it had, and its passes keep their bind groups.
     pub fn recycle(&mut self) {
-        self.available_textures.append(&mut self.in_use_textures);
-        self.available_buffers.append(&mut self.in_use_buffers);
+        let (textures, buffers) = (&mut self.available_textures, &mut self.available_buffers);
+        textures.splice(0..0, self.in_use_textures.drain(..));
+        buffers.splice(0..0, self.in_use_buffers.drain(..));
     }
 
     /// Clears all resources from the pool.
@@ -768,26 +769,6 @@ mod tests {
         assert_eq!(pool.available_buffer_count(), 0);
         assert_eq!(pool.in_use_texture_count(), 0);
         assert_eq!(pool.in_use_buffer_count(), 0);
-    }
-
-    #[test]
-    fn test_resource_pool_recycle() {
-        // This test verifies the recycle logic works correctly.
-        // With a real device, we would:
-        // 1. Create textures/buffers with acquire_*
-        // 2. Call recycle() to move them to available pool
-        // 3. Verify counts change accordingly
-        //
-        // Since we can't create real GPU resources in unit tests,
-        // we test the counts remain consistent.
-        let mut pool = ResourcePool::new();
-        assert_eq!(pool.in_use_texture_count(), 0);
-        assert_eq!(pool.available_texture_count(), 0);
-
-        pool.recycle();
-
-        assert_eq!(pool.in_use_texture_count(), 0);
-        assert_eq!(pool.available_texture_count(), 0);
     }
 
     #[test]

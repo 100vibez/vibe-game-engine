@@ -84,7 +84,7 @@ impl ResolvedPaths {
     ///
     /// # Arguments
     ///
-    /// * `root` - The project root directory (where `vibe.project.toml` is located)
+    /// * `root` - The project root directory (where the project file is located)
     /// * `paths` - The path configuration from the project descriptor
     #[must_use]
     pub fn from_project(root: &Path, paths: &ProjectPathsConfig) -> Self {

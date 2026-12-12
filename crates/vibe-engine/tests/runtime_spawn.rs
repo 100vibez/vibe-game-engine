@@ -1,6 +1,7 @@
 //! A runtime scene gives the same world as its text scene (REQ-SCENE-028).
 
 mod both_ways;
+mod runtime_instances;
 mod runtime_scenes;
 
 use both_ways::*;
@@ -352,6 +353,9 @@ fn req_scene_028_time_to_load_a_scene_both_ways() {
             .scene
             .to_bytes()
             .expect("the runtime scene is written");
+        let build = middle_ms(5, || {
+            RuntimeScene::build(&scene, &sources(), &registry).expect("built");
+        });
         let from_text = middle_ms(21, || {
             let scene = SceneDocument::from_json(&text).expect("the text is read");
             let spawned = SceneSpawner::spawn_with(&mut World::new(), &scene, &registry);
@@ -364,7 +368,8 @@ fn req_scene_028_time_to_load_a_scene_both_ways() {
         });
         println!(
             "2000 entities, materials {materials}: text {} bytes in {from_text:.2} ms, \
-             runtime {} bytes in {from_bytes:.2} ms, {} components carried as text",
+             runtime {} bytes in {from_bytes:.2} ms, {} components carried as text, \
+             built in {build:.2} ms",
             text.len(),
             bytes.len(),
             built.kept_as_text.len()

@@ -4,7 +4,9 @@
 //! used in both forward and indirect PBR rendering pipelines.
 
 use super::SurfaceShader;
-use crate::{gi::ProbeResources, pass::LightBuffers, work::CountedDevice};
+use crate::gi::ProbeResources;
+use crate::pass::{KeptBindGroups, LightBuffers};
+use crate::work::CountedDevice;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
 /// Creates a camera bind group layout for PBR rendering.
@@ -226,14 +228,14 @@ pub fn create_fog_bind_group_layout(
 // Bind Group Creation Functions
 // ============================================================================
 
-/// Creates a camera bind group.
-pub fn create_camera_bind_group(
-    device: &Device,
+/// The camera bind group of a pass.
+pub(crate) fn camera_bind_group(
+    groups: &mut KeptBindGroups,
     layout: &BindGroupLayout,
     buffer: &Buffer,
     label: &str,
 ) -> BindGroup {
-    device.make_bind_group(&wgpu::BindGroupDescriptor {
+    groups.get(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[wgpu::BindGroupEntry {
@@ -243,9 +245,9 @@ pub fn create_camera_bind_group(
     })
 }
 
-/// Creates the bind group for the light of the scene (group 1).
-pub fn create_lighting_bind_group(
-    device: &Device,
+/// The bind group of a pass for the light of the scene (group 1).
+pub(crate) fn lighting_bind_group(
+    groups: &mut KeptBindGroups,
     layout: &BindGroupLayout,
     light: &LightBuffers,
     label: &str,
@@ -256,7 +258,7 @@ pub fn create_lighting_bind_group(
             resource: buffer.as_entire_binding(),
         }
     }
-    device.make_bind_group(&wgpu::BindGroupDescriptor {
+    groups.get(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
@@ -269,7 +271,7 @@ pub fn create_lighting_bind_group(
 
 /// What the chosen versions give group 3. A version that is not chosen gives nothing.
 #[derive(Default)]
-pub struct ShadowInputs<'a> {
+pub(crate) struct ShadowInputs<'a> {
     /// Contact shadows: their settings and the depth pyramid.
     pub contact: Option<(&'a Buffer, &'a TextureView)>,
     /// The sun: its shadow maps (one layer for each cascade), their comparison sampler and
@@ -277,9 +279,9 @@ pub struct ShadowInputs<'a> {
     pub sun: Option<(&'a TextureView, &'a Sampler, &'a Buffer)>,
 }
 
-/// Creates the bind group of group 3.
-pub fn create_shadow_bind_group(
-    device: &Device,
+/// The bind group of a pass for group 3.
+pub(crate) fn shadow_bind_group(
+    groups: &mut KeptBindGroups,
     layout: &BindGroupLayout,
     inputs: &ShadowInputs<'_>,
     label: &str,
@@ -300,7 +302,7 @@ pub fn create_shadow_bind_group(
         .into_iter()
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
-    device.make_bind_group(&wgpu::BindGroupDescriptor {
+    groups.get(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &entries,
@@ -380,7 +382,7 @@ pub fn create_ibl_bind_group(
 
 /// What group 6 holds for everything drawn in a frame: fog, and what the chosen versions
 /// give. A version that is not chosen gives nothing.
-pub struct FrameEffects<'a> {
+pub(crate) struct FrameEffects<'a> {
     pub fog: &'a Buffer,
     /// Ambient occlusion measured on the picture.
     pub occlusion: Option<&'a TextureView>,
@@ -391,9 +393,9 @@ pub struct FrameEffects<'a> {
     pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
 }
 
-/// Creates the bind group of group 6.
-pub fn create_fog_bind_group(
-    device: &Device,
+/// The bind group of a pass for group 6.
+pub(crate) fn fog_bind_group(
+    groups: &mut KeptBindGroups,
     layout: &BindGroupLayout,
     effects: &FrameEffects<'_>,
     label: &str,
@@ -423,7 +425,7 @@ pub fn create_fog_bind_group(
         .into_iter()
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect();
-    device.make_bind_group(&wgpu::BindGroupDescriptor {
+    groups.get(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &entries,

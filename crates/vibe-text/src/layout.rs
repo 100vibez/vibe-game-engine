@@ -1,8 +1,8 @@
 //! Arranging the characters of a text, and the result.
 
 use cosmic_text::{
-    Attrs, Buffer, CacheKey, Ellipsize, EllipsizeHeightLimit, Family, LayoutGlyph, Metrics,
-    Shaping, Style, Weight, Wrap,
+    fontdb, Attrs, Buffer, CacheKey, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
+    LayoutGlyph, Metrics, Shaping, Style, Weight, Wrap,
 };
 
 use crate::{Align, Fonts, Text, TextReport, TextStyle, BUILTIN_FAMILY};
@@ -94,6 +94,13 @@ impl Fonts {
             .spans
             .first()
             .map_or_else(|| TextStyle::new(16.0), |(_, style)| style.clone());
+        let spans: Vec<Attrs<'_>> = text
+            .spans
+            .iter()
+            .enumerate()
+            .map(|(i, (_, style))| nearest_face(&mut self.system, attrs(style, i)))
+            .collect();
+        let default_attrs = nearest_face(&mut self.system, attrs(&default_style, 0));
         let mut buffer = Buffer::new_empty(metrics(&default_style));
         {
             let mut buffer = buffer.borrow_with(&mut self.system);
@@ -102,10 +109,10 @@ impl Fonts {
                 buffer.set_ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(lines)));
             }
             buffer.set_size(text.width, None);
-            let spans = text.spans.iter().enumerate();
+            let parts = text.spans.iter().map(|(part, _)| part.as_str());
             buffer.set_rich_text(
-                spans.map(|(i, (part, style))| (part.as_str(), attrs(style, i))),
-                &attrs(&default_style, 0),
+                parts.zip(spans),
+                &default_attrs,
                 Shaping::Advanced,
                 Some(align(text.align)),
             );
@@ -182,6 +189,44 @@ fn attrs(style: &TextStyle, span: usize) -> Attrs<'_> {
         })
         .metrics(metrics(style))
         .metadata(span)
+}
+
+/// `attrs` with the weight of the face of its family that is drawn: the face it asks for
+/// when the family has it, otherwise the nearest one, chosen as CSS chooses (REQ-TEXT-001,
+/// criterion 3). cosmic-text takes a face of the family only when its weight is the one
+/// asked for, or within the range of a variable font, and would otherwise draw the text with
+/// another family. The style stays as asked: cosmic-text slants an upright face itself when
+/// the family has no italic one.
+fn nearest_face<'a>(system: &mut FontSystem, attrs: Attrs<'a>) -> Attrs<'a> {
+    let query = fontdb::Query {
+        families: &[attrs.family],
+        weight: attrs.weight,
+        stretch: attrs.stretch,
+        style: attrs.style,
+    };
+    let database = system.db();
+    let Some(face) = database.query(&query).and_then(|id| database.face(id)) else {
+        return attrs;
+    };
+    let (id, weight) = (face.id, face.weight);
+    if weight == attrs.weight || has_weight(system, id, attrs.weight) {
+        return attrs;
+    }
+    attrs.weight(weight)
+}
+
+/// Whether the face `id` is a variable font whose weight axis holds `weight`.
+fn has_weight(system: &mut FontSystem, id: fontdb::ID, weight: Weight) -> bool {
+    const WEIGHT_AXIS: u32 = u32::from_be_bytes(*b"wght");
+    let Some(font) = system.get_font(id, weight) else {
+        return false;
+    };
+    let swash = font.as_swash();
+    let mut axes = swash.variations();
+    let value = f32::from(weight.0);
+    axes.any(|axis| {
+        axis.tag() == WEIGHT_AXIS && (axis.min_value()..=axis.max_value()).contains(&value)
+    })
 }
 
 fn align(align: Align) -> cosmic_text::Align {

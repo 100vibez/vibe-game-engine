@@ -7,7 +7,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vibe_assets::project::{ProjectDescriptor, ResolvedPaths, PROJECT_FILE_NAME};
+use vibe_assets::project::{
+    has_project_file, project_file_in, project_file_name, ProjectDescriptor, ResolvedPaths,
+};
 
 /// State of the currently loaded project.
 #[derive(Debug)]
@@ -18,6 +20,9 @@ pub struct ProjectState {
     pub paths: ResolvedPaths,
     /// Project root directory.
     pub root: PathBuf,
+    /// The project file, `<name>.vproject` in the root. Its name is given when the project
+    /// is made, and does not follow a later change of the name of the project.
+    pub file: PathBuf,
     /// Whether project has unsaved changes.
     #[allow(dead_code)] // Reserved for project dirty tracking
     pub dirty: bool,
@@ -57,7 +62,7 @@ pub enum ProjectError {
 }
 
 impl ProjectState {
-    /// Loads a project from a directory containing `vibe.project.toml`.
+    /// Loads a project from a directory that has one project file (`<name>.vproject`).
     ///
     /// # Arguments
     ///
@@ -65,9 +70,10 @@ impl ProjectState {
     ///
     /// # Errors
     ///
-    /// Returns `ProjectError::NotFound` if the project file does not exist,
-    /// `ProjectError::InvalidPath` if the path is not a directory, or
-    /// `ProjectError::Descriptor` if the project file cannot be parsed.
+    /// Returns `ProjectError::NotFound` if the directory does not exist or has no project
+    /// file, `ProjectError::InvalidPath` if the path is not a directory, or
+    /// `ProjectError::Descriptor` if the directory has more than one project file or the
+    /// project file cannot be parsed.
     ///
     /// # Examples
     ///
@@ -92,12 +98,10 @@ impl ProjectState {
             )));
         }
 
-        // Build the project file path
-        let project_file = project_root.join(PROJECT_FILE_NAME);
-
-        if !project_file.exists() {
-            return Err(ProjectError::NotFound(project_file));
-        }
+        // Find the project file
+        let Some(project_file) = project_file_in(project_root)? else {
+            return Err(ProjectError::NotFound(project_root.to_path_buf()));
+        };
 
         // Load the descriptor
         let descriptor = ProjectDescriptor::load(&project_file)?;
@@ -112,6 +116,7 @@ impl ProjectState {
             descriptor,
             paths,
             root: project_root.to_path_buf(),
+            file: project_file,
             dirty: false,
         })
     }
@@ -120,7 +125,7 @@ impl ProjectState {
     ///
     /// This creates:
     /// - The project directory (if it doesn't exist)
-    /// - `vibe.project.toml` with the project descriptor
+    /// - `<name>.vproject` with the project descriptor, see [`project_file_name`]
     /// - The default Content directory structure
     /// - The `.vibe/` generated directories
     ///
@@ -145,8 +150,7 @@ impl ProjectState {
     /// ```
     pub fn create(project_root: &Path, name: &str) -> Result<Self, ProjectError> {
         // Check if project already exists
-        let project_file = project_root.join(PROJECT_FILE_NAME);
-        if project_file.exists() {
+        if has_project_file(project_root) {
             return Err(ProjectError::CreateError(format!(
                 "Project already exists at: {}",
                 project_root.display()
@@ -157,6 +161,7 @@ impl ProjectState {
         if !project_root.exists() {
             fs::create_dir_all(project_root)?;
         }
+        let project_file = project_root.join(project_file_name(name));
 
         // Create the descriptor
         let descriptor = ProjectDescriptor::new(name);
@@ -196,6 +201,7 @@ impl ProjectState {
             descriptor,
             paths,
             root: project_root.to_path_buf(),
+            file: project_file,
             dirty: false,
         })
     }
@@ -267,18 +273,17 @@ impl ProjectState {
     /// Returns `ProjectError` if the file cannot be written.
     #[allow(dead_code)] // Reserved for project save workflow
     pub fn save(&mut self) -> Result<(), ProjectError> {
-        let project_file = self.root.join(PROJECT_FILE_NAME);
-        self.descriptor.save(&project_file)?;
+        self.descriptor.save(&self.file)?;
         self.dirty = false;
-        log::info!("Saved project: {}", project_file.display());
+        log::info!("Saved project: {}", self.file.display());
         Ok(())
     }
 
-    /// Gets the path to the project file (`vibe.project.toml`).
+    /// Gets the path to the project file (`<name>.vproject`).
     #[must_use]
     #[allow(dead_code)] // Public API for accessing project file path
     pub fn project_file_path(&self) -> PathBuf {
-        self.root.join(PROJECT_FILE_NAME)
+        self.file.clone()
     }
 }
 

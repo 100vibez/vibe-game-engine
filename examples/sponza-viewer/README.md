@@ -16,7 +16,7 @@ Without the scene, the viewer and the benchmark say which command fetches it. Th
 | Key | What it does |
 |---|---|
 | W, A, S, D, E, Q | Move forward, left, back, right, up, down. With Shift three times as fast |
-| Arrows | Turn |
+| Arrows, or the mouse while the right button is held | Turn |
 | 1 to 6 | Jump to a camera of the file |
 | F1 to F8 | Switch an effect off and on: sun shadows, contact shadows, ambient occlusion, indirect light, reflections, bloom, automatic exposure, TAA |
 | V | Wait for the display, or draw as fast as possible. The text shows the present mode that the window has |

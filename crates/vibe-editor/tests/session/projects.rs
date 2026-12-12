@@ -1,11 +1,12 @@
-//! Saving a scene by its tab (REQ-EDITOR-034), and switching and creating projects
-//! (REQ-EDITOR-031, REQ-EDITOR-032).
+//! Saving a scene by its tab (REQ-EDITOR-034), switching and creating projects
+//! (REQ-EDITOR-031, REQ-EDITOR-032), and the project file (REQ-ASSET-015).
 
 use std::path::Path;
 use std::time::Instant;
 
 use tempfile::TempDir;
-use vibe_editor::project::ProjectState;
+use vibe_assets::project::ProjectDescriptor;
+use vibe_editor::project::{ProjectError, ProjectState};
 use vibe_editor::session::{EditorSession, NoticeLevel, SaveOutcome};
 
 use super::session;
@@ -149,10 +150,110 @@ fn req_editor_032_create_project_checks_the_name_and_the_location() {
     assert!(session.project.is_none());
     let root = session.create_project(location, "Game").expect("created");
     assert_eq!(root, location.join("Game"));
-    assert!(root.join("vibe.project.toml").is_file());
+    assert!(root.join("Game.vproject").is_file());
     assert_eq!(
         session.project.as_ref().map(ProjectState::name),
         Some("Game")
     );
     assert_eq!(session.scenes.len(), 1);
+}
+
+/// The names of the files of a folder, without its folders.
+fn files_in(folder: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(folder).expect("the folder is read");
+    let files = entries.filter_map(|entry| {
+        let path = entry.expect("an entry").path();
+        let name = path.file_name()?.to_str()?.to_owned();
+        path.is_file().then_some(name)
+    });
+    let mut files: Vec<String> = files.collect();
+    files.sort();
+    files
+}
+
+/// Criterion 1: the file of a new project is `<name>.vproject`, with the name in a form
+/// that is safe for a file. The file keeps its name when the project gets another one.
+#[test]
+fn req_asset_015_a_new_project_has_a_project_file_with_its_name() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+
+    let root = session.create_project(dir.path(), "Space: Game");
+
+    let root = root.expect("the project is created");
+    assert_eq!(files_in(&root), ["Space_ Game.vproject"]);
+    let project = session.project.as_mut().expect("the project is open");
+    assert_eq!(project.file, root.join("Space_ Game.vproject"));
+    project.descriptor.project.name = "Moon".to_owned();
+    assert!(session.save_project());
+    assert_eq!(files_in(&root), ["Space_ Game.vproject"]);
+    let saved = ProjectState::load(&root).expect("the project is loaded");
+    assert_eq!(saved.name(), "Moon");
+}
+
+/// Criterion 3: a folder that has only the file with the old name is not opened, and a
+/// new project can be made in it.
+#[test]
+fn req_asset_015_a_folder_with_only_the_old_file_is_not_opened() {
+    let dir = TempDir::new().expect("temp dir");
+    let root = dir.path().join("Old");
+    std::fs::create_dir(&root).expect("a folder");
+    let old = ProjectDescriptor::new("Old").save(&root.join("vibe.project.toml"));
+    old.expect("the old file is written");
+    let mut session = session(&dir);
+
+    let opened = session.open_project(&root);
+
+    assert!(
+        matches!(&opened, Err(ProjectError::NotFound(path)) if *path == root),
+        "{opened:?}"
+    );
+    assert!(session.project.is_none());
+    let folder = EditorSession::new_project_folder(dir.path(), "Old");
+    assert_eq!(folder, Ok(root));
+}
+
+/// Criterion 5: a folder with two project files is not opened, and the error names them.
+#[test]
+fn req_asset_015_a_folder_with_two_project_files_is_not_opened() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    let root = session.create_project(dir.path(), "Game").expect("created");
+    std::fs::copy(root.join("Game.vproject"), root.join("Copy.vproject")).expect("a copy");
+
+    let opened = ProjectState::load(&root);
+
+    let error = opened.expect_err("two project files").to_string();
+    assert!(
+        error.contains("Game.vproject") && error.contains("Copy.vproject"),
+        "{error}"
+    );
+    let taken = EditorSession::new_project_folder(dir.path(), "Game");
+    assert!(taken.is_err(), "a project is there");
+}
+
+/// Criterion 6: the list of recent projects keeps a folder that has a project file,
+/// whatever the name of the file, and opens the project by that file. A folder with only
+/// the old file is taken off the list.
+#[test]
+fn req_asset_015_the_recent_projects_open_a_project_by_its_project_file() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut earlier = session(&dir);
+    let old = earlier.create_project(dir.path(), "Old").expect("created");
+    let game = earlier.create_project(dir.path(), "Game").expect("created");
+    let renamed = game.join("renamed.vproject");
+    std::fs::rename(game.join("Game.vproject"), &renamed).expect("renamed");
+    std::fs::rename(old.join("Old.vproject"), old.join("vibe.project.toml")).expect("renamed");
+
+    let mut later = session(&dir);
+
+    let recent: Vec<_> = later.recent_projects.iter().collect();
+    let recent: Vec<&Path> = recent
+        .iter()
+        .map(|project| project.path.as_path())
+        .collect();
+    assert_eq!(recent, [game.as_path()]);
+    later.open_project(&game).expect("the project opens");
+    let open = later.project.as_ref().expect("the project is open");
+    assert_eq!((open.name(), &open.file), ("Game", &renamed));
 }
