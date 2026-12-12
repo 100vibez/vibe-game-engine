@@ -1,6 +1,7 @@
 //! What is different between the former and the new contents of the table.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 
 use super::{BatchKey, Bounds, DrawObject, SurfaceKind};
 use crate::gi::TraceObject;
@@ -9,9 +10,27 @@ use crate::pbr::ModelUniformPbr;
 /// Objects, and the rows of the table that they use.
 type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
 
-/// Everything about an object that its shadow depends on: its mesh and material, its place
-/// and transform, whether it moves, and its holes. Numbers are compared by their bits.
-type Look = (BatchKey, [u32; 4], [u32; 16], bool, Option<[u32; 5]>);
+/// Everything about an object that its shadow depends on. Numbers are compared by their bits.
+#[derive(PartialEq, Eq)]
+struct Look {
+    mesh_and_material: BatchKey,
+    place: [u32; 4],
+    transform: [u32; 16],
+    moving: bool,
+    holes: Option<[u32; 5]>,
+}
+
+/// Only the place and the transform, mixed into one number. They tell nearly all objects
+/// apart, and hashing everything takes several milliseconds for 10,000 objects that move.
+impl Hash for Look {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let bits = self.place.iter().chain(&self.transform);
+        let mixed = bits.fold(0_u64, |mixed, bits| {
+            (mixed.rotate_left(5) ^ u64::from(*bits)).wrapping_mul(0x517c_c1b7_2722_0a95)
+        });
+        state.write_u64(mixed);
+    }
+}
 
 fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
     let row = &rows[object.row as usize];
@@ -21,9 +40,13 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         [row.base_color[3], a, b, c, d].map(f32::to_bits)
     });
     let Bounds { center, radius } = object.bounds;
-    let place = center.extend(radius).to_array().map(f32::to_bits);
-    let transform = bytemuck::cast(row.model);
-    (object.batch_key(), place, transform, object.moving, holes)
+    Look {
+        mesh_and_material: object.batch_key(),
+        place: center.extend(radius).to_array().map(f32::to_bits),
+        transform: bytemuck::cast(row.model),
+        moving: object.moving,
+        holes,
+    }
 }
 
 /// Whether a surface reflects or sends out other light than before. Objects that appear
@@ -49,7 +72,7 @@ pub(super) fn changed_places(before: Contents<'_>, after: Contents<'_>) -> Vec<(
     let former = || others.iter().filter_map(|index| before.0.get(*index));
     let new = || others.iter().filter_map(|index| after.0.get(*index));
 
-    let mut unmatched: HashMap<Look, usize> = HashMap::new();
+    let mut unmatched: HashMap<Look, usize> = HashMap::with_capacity(others.len());
     for object in new() {
         *unmatched.entry(look(object, after.1)).or_default() += 1;
     }
