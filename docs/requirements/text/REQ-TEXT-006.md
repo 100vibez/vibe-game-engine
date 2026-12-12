@@ -29,7 +29,7 @@ Signs, names above characters and damage numbers are part of many games. The dra
 
 ## Verification
 
-Tests named `req_text_006_<criterion>_*`. Most draw a white text that shines in a black world and read the light before tone mapping, so that each pixel has as much light as the part of it that the text covers. Each test was seen to fail with the behaviour that it checks broken.
+Tests named `req_text_006_<criterion>_*`. Most draw a white text that shines in a black world and read the light before tone mapping, so that each pixel has as much light as the part of it that the text covers. Each rendering test of a criterion, and the one of the field, was seen to fail with the behaviour that it checks broken.
 
 | Criterion | Tests in `crates/vibe-engine/tests/render_features/` |
 |---|---|
