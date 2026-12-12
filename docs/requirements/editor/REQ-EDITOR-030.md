@@ -27,9 +27,7 @@ The old interface accepts the same drops: a scene file is opened, and a model be
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session/viewport.rs` drives the operation of the session.
-
-**Not covered by a test yet (#474):** criterion 1: that tiles of folders and images cannot be dragged; only a file of another type is tested.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `req_editor_030_*`, drag a tile of a project made in a temporary directory onto the viewport. `req_editor_030_a_model_is_added_as_one_step_but_not_during_play` in `crates/vibe-editor/tests/session/viewport.rs` drives the operation of the session. That tiles of folders and images cannot be dragged (criterion 1) is checked by `req_editor_030_tiles_of_folders_and_images_cannot_be_dragged`.
 
 ## Notes
 

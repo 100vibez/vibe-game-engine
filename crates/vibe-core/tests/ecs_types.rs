@@ -3,7 +3,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 use vibe_core::ecs::{
-    Commands, Entity, Query, RemovedComponents, Res, ResMut, SystemOrder, With, World,
+    Commands, DetectChanges, Entity, Query, Ref, RemovedComponents, Res, ResMut, SystemOrder, Tick,
+    With, World,
 };
 use vibe_core::{component, resource, App, Parent};
 
@@ -192,6 +193,51 @@ fn req_core_008_an_entity_that_does_not_exist_gives_nothing_and_does_not_panic()
     assert!(!world.remove::<Health>(gone));
     assert!(world.query::<&Health>().get(&world, gone).is_none());
     assert_eq!(world.entity_count(), 0);
+}
+
+/// The moment at which the health of `entity` was last changed, read by code that holds
+/// the world.
+fn health_changed_at(world: &mut World, entity: Entity) -> Tick {
+    world
+        .query::<Ref<Health>>()
+        .get(world, entity)
+        .expect("the entity has health")
+        .last_changed()
+}
+
+#[test]
+fn req_core_008_the_world_starts_a_new_moment_for_what_changed() {
+    let mut world = World::new();
+    let hero = world.spawn(Health(10));
+    let spawned = health_changed_at(&mut world, hero);
+
+    // Without a new moment, a change is as old as the one before it.
+    world
+        .get_mut::<Health>(hero)
+        .expect("the hero has health")
+        .0 = 9;
+    let first = health_changed_at(&mut world, hero);
+    assert_eq!(first, spawned);
+
+    world.increment_change_tick();
+    world
+        .get_mut::<Health>(hero)
+        .expect("the hero has health")
+        .0 = 8;
+    let second = health_changed_at(&mut world, hero);
+    assert!(
+        second.get() > first.get(),
+        "a change after the new moment is newer: {} after {}",
+        second.get(),
+        first.get()
+    );
+
+    world.increment_change_tick();
+    assert_eq!(
+        health_changed_at(&mut world, hero),
+        second,
+        "a new moment alone changes nothing"
+    );
 }
 
 fn note_pre_startup(world: &mut World) {

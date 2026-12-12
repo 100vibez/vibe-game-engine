@@ -12,6 +12,7 @@ mod hierarchy;
 mod keys;
 mod local_axes;
 mod menu;
+mod no_gizmo;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

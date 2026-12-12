@@ -13,6 +13,7 @@ use vibe_engine::renderer::DebugVisualization;
 use vibe_engine::renderer::{
     Bloom, ContactShadows, Exposure, FxaaSettings, IndirectLight, LampShadows, Material, Occlusion,
     PointLight, Reflections, RenderConfig, Smoothing, SpotLight, SunShadows, Surface, Tonemapping,
+    Transparent,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -95,6 +96,7 @@ fn feature_shots() -> Vec<Shot> {
         }),
         shot("no-ssr", |c| c.reflections = Reflections::SkyOnly),
         shot("no-bloom", |c| c.bloom = Bloom::None),
+        shot("no-transparent", |c| c.transparent = Transparent::None),
         shot("no-auto-exposure", |c| c.exposure = Exposure::Fixed),
         shot("no-taa", |c| c.smoothing = Smoothing::None),
         shot("fxaa", |c| {
@@ -248,6 +250,8 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     /// The last picture of a run of `frames` frames, with every feature on. `None` without
@@ -264,6 +268,143 @@ mod tests {
             }
             Err(err) => panic!("{err}"),
         }
+    }
+
+    /// The version of each slot that a configuration chooses, as `slot: version`. The
+    /// matches name every version, so that a new one does not compile until it is here.
+    fn versions(c: &RenderConfig) -> Vec<String> {
+        let chosen = [shadow_versions(c), light_versions(c), picture_versions(c)];
+        chosen
+            .iter()
+            .flatten()
+            .map(|(slot, version)| format!("{slot}: {version}"))
+            .collect()
+    }
+
+    /// The slots of solid objects, shadows and indirect light.
+    fn shadow_versions(c: &RenderConfig) -> Vec<(&'static str, &'static str)> {
+        let surface = match c.surface {
+            Surface::Deferred => "deferred",
+            Surface::Forward => "forward",
+        };
+        let sun = match c.sun_shadows {
+            SunShadows::Cascades(_) => "cascades",
+            SunShadows::None => "none",
+        };
+        let lamps = match c.lamp_shadows {
+            LampShadows::SharedMaps { .. } => "shared-maps",
+            LampShadows::None => "none",
+        };
+        let contact = match c.contact_shadows {
+            ContactShadows::ScreenSpace(_) => "screen-space",
+            ContactShadows::None => "none",
+        };
+        let indirect = match c.indirect_light {
+            IndirectLight::Probes => "probes",
+            IndirectLight::SkyOnly => "sky-only",
+        };
+        vec![
+            ("surface", surface),
+            ("sun_shadows", sun),
+            ("lamp_shadows", lamps),
+            ("contact_shadows", contact),
+            ("indirect_light", indirect),
+        ]
+    }
+
+    /// The slots of occlusion, reflections, transparent objects and smoothing.
+    fn light_versions(c: &RenderConfig) -> Vec<(&'static str, &'static str)> {
+        // A feature of the game is not a version of the engine.
+        let occlusion = match c.occlusion {
+            Occlusion::ScreenSpace(_) => "screen-space",
+            Occlusion::Custom(_) => "of-the-game",
+            Occlusion::None => "none",
+        };
+        let reflections = match c.reflections {
+            Reflections::ScreenSpace(_) => "screen-space",
+            Reflections::SkyOnly => "sky-only",
+        };
+        let transparent = match c.transparent {
+            Transparent::SortedBlended => "sorted-blended",
+            Transparent::None => "none",
+        };
+        let smoothing = match c.smoothing {
+            Smoothing::Temporal => "temporal",
+            Smoothing::Fast(_) => "fast",
+            Smoothing::None => "none",
+        };
+        vec![
+            ("occlusion", occlusion),
+            ("reflections", reflections),
+            ("transparent", transparent),
+            ("smoothing", smoothing),
+        ]
+    }
+
+    /// The slots of exposure, bloom and tone mapping.
+    fn picture_versions(c: &RenderConfig) -> Vec<(&'static str, &'static str)> {
+        let exposure = match c.exposure {
+            Exposure::Adapting(_) => "adapting",
+            Exposure::Fixed => "fixed",
+        };
+        let bloom = match c.bloom {
+            Bloom::Glow(_) => "glow",
+            Bloom::None => "none",
+        };
+        let tonemapping = match c.tonemapping {
+            Tonemapping::None => "none",
+            Tonemapping::Reinhard => "reinhard",
+            Tonemapping::ACES => "aces",
+            Tonemapping::Filmic => "filmic",
+            Tonemapping::AgX => "agx",
+        };
+        vec![
+            ("exposure", exposure),
+            ("bloom", bloom),
+            ("tonemapping", tonemapping),
+        ]
+    }
+
+    /// REQ-RND-031, criterion 1: the set draws every version of every slot of the engine at
+    /// least once.
+    #[test]
+    fn req_rnd_031_the_set_has_every_version_of_every_slot() {
+        let drawn: BTreeSet<String> = shots().iter().flat_map(|s| versions(&s.config)).collect();
+        let every = [
+            "surface: deferred",
+            "surface: forward",
+            "sun_shadows: cascades",
+            "sun_shadows: none",
+            "lamp_shadows: shared-maps",
+            "lamp_shadows: none",
+            "contact_shadows: screen-space",
+            "contact_shadows: none",
+            "indirect_light: probes",
+            "indirect_light: sky-only",
+            "occlusion: screen-space",
+            "occlusion: none",
+            "reflections: screen-space",
+            "reflections: sky-only",
+            "transparent: sorted-blended",
+            "transparent: none",
+            "smoothing: temporal",
+            "smoothing: fast",
+            "smoothing: none",
+            "exposure: adapting",
+            "exposure: fixed",
+            "bloom: glow",
+            "bloom: none",
+            "tonemapping: none",
+            "tonemapping: reinhard",
+            "tonemapping: aces",
+            "tonemapping: filmic",
+            "tonemapping: agx",
+        ];
+        let missing: Vec<&str> = every
+            .into_iter()
+            .filter(|version| !drawn.contains(*version))
+            .collect();
+        assert!(missing.is_empty(), "no picture draws {missing:?}");
     }
 
     /// Criterion 3: a picture depends only on the number of the frame.

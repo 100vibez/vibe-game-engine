@@ -8,6 +8,8 @@ mod asset_files;
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{self, ThreadId};
 use std::time::Duration;
 
 use asset_files::*;
@@ -183,6 +185,75 @@ fn req_asset_013_a_budget_of_zero_takes_one_asset_in_each_frame() {
         assert_eq!(loaded(&app), frame);
     }
     assert!(app.world().resource::<AssetQueue>().is_idle());
+}
+
+/// A gate in front of a reader: a read waits while the gate is closed, but not longer than
+/// ten seconds, so that a read on the main thread makes the test fail and not hang.
+#[derive(Clone, Default)]
+struct Gate {
+    closed: Arc<(Mutex<bool>, Condvar)>,
+    /// The threads that read, one entry for each read.
+    readers: Arc<Mutex<Vec<ThreadId>>>,
+}
+
+impl Gate {
+    fn set(&self, closed: bool) {
+        let (lock, changed) = &*self.closed;
+        *lock.lock().expect("the gate") = closed;
+        changed.notify_all();
+    }
+
+    /// `reader` behind this gate.
+    fn in_front_of(&self, reader: AssetReader) -> AssetReader {
+        let gate = self.clone();
+        AssetReader::new(move |file| {
+            gate.readers
+                .lock()
+                .expect("the readers")
+                .push(thread::current().id());
+            let (lock, opened) = &*gate.closed;
+            let closed = lock.lock().expect("the gate");
+            let wait = Duration::from_secs(10);
+            drop(opened.wait_timeout_while(closed, wait, |closed| *closed));
+            reader.read(file)
+        })
+    }
+
+    fn readers(&self) -> Vec<ThreadId> {
+        self.readers.lock().expect("the readers").clone()
+    }
+}
+
+/// Criterion 6: reading from the pack runs off the main thread, as reading a file does
+/// (REQ-ASSET-009). The reader of the pack that the game made is put behind a gate: while
+/// it has not returned, frames go on, and the asset is loading.
+#[test]
+fn req_asset_013_frames_go_on_while_the_pack_is_read() {
+    let mut app = app_with(good_pack());
+    let gate = Gate::default();
+    gate.set(true);
+    let of_the_pack = app.world().resource::<AssetReader>().clone();
+    app.insert_resource(gate.in_front_of(of_the_pack));
+    let entity = app.world_mut().spawn(textured(WOOD, None));
+
+    for _ in 0..5 {
+        app.update();
+        assert_eq!(image_state(&app, WOOD), LoadState::Loading);
+        assert!(has::<WaitingForAssets>(&app, entity));
+    }
+    assert_eq!(app.world().resource::<AssetQueue>().reading(), 1);
+
+    gate.set(false);
+    settle(&mut app);
+    assert_eq!(image_state(&app, WOOD), LoadState::Loaded);
+    assert!(!has::<WaitingForAssets>(&app, entity));
+    let readers = gate.readers();
+    assert_eq!(readers.len(), 1);
+    assert_ne!(
+        readers[0],
+        thread::current().id(),
+        "the pack was read on the main thread"
+    );
 }
 
 /// Criterion 7: the pack is given as two files, with the same result as from memory.

@@ -226,3 +226,46 @@ fn req_text_004_5_glyphs_that_do_not_fit_are_left_out_and_the_rest_drawn() {
     assert!(counters.glyphs_left_out > 0);
     assert!(counters.glyphs_drawn > 0 && counters.glyphs_drawn < 16);
 }
+
+#[test]
+fn req_text_004_3_a_moved_or_recoloured_text_is_drawn_without_new_work() {
+    let Some(gpu) = gpu() else { return };
+    let mut fonts = Fonts::new();
+    let mut layouts = LayoutCache::new();
+    let mut text = ScreenText::new(&gpu.context.device, FORMAT);
+    let hello = Text::new("Hello", TextStyle::new(20.0));
+    // One frame: the text at `position` in `color`. Returns the place of what was drawn,
+    // the layouts made so far and the counters.
+    let mut frame = |text: &mut ScreenText, position: [f32; 2], color: [f32; 4]| {
+        let layout = layouts.get(&mut fonts, &hello);
+        let draw = TextDraw {
+            layout: &layout,
+            position,
+            color,
+            outline: None,
+        };
+        let (device, queue) = (&gpu.context.device, &gpu.context.queue);
+        text.prepare(device, queue, &mut fonts, [SIZE, SIZE], &[draw]);
+        layouts.end_frame();
+        let drawn = bounds(&gpu.draw(text, 0.0), 0);
+        (drawn, layouts.layouts(), text.counters())
+    };
+    let (first, layouts_made, counters) = frame(&mut text, [10.0, 10.0], WHITE);
+    let [left, top, ..] = first.expect("the white text is drawn");
+
+    // Moved by whole pixels: drawn at the new place, with no new layout, glyph or object.
+    let (moved, layouts_after, after) = frame(&mut text, [30.0, 50.0], WHITE);
+    let [moved_left, moved_top, ..] = moved.expect("the moved text is drawn");
+    assert_eq!((moved_left - left, moved_top - top), (20, 40));
+    assert_eq!(layouts_after, layouts_made);
+    assert_eq!(after.gpu_objects_created, counters.gpu_objects_created);
+    assert_eq!(after.glyphs_rasterized, counters.glyphs_rasterized);
+
+    // In blue: the red channel shows nothing, and again nothing new is made.
+    let (blue, layouts_after, after) = frame(&mut text, [30.0, 50.0], [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(blue, None, "the text is still white");
+    assert_eq!(after.glyphs_drawn, counters.glyphs_drawn);
+    assert_eq!(layouts_after, layouts_made);
+    assert_eq!(after.gpu_objects_created, counters.gpu_objects_created);
+    assert_eq!(after.glyphs_rasterized, counters.glyphs_rasterized);
+}

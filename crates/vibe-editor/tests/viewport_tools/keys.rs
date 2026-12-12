@@ -2,6 +2,7 @@
 //! controls).
 
 use egui::{Key, Modifiers};
+use egui_kittest::kittest::Queryable;
 use glam::Vec3;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, PlayState};
@@ -114,4 +115,50 @@ fn req_editor_050_the_play_keys_need_a_scene_and_no_dialog() {
     harness.run();
     press(&mut harness, Modifiers::NONE, Key::F5);
     assert_eq!(play_state(&harness), PlayState::Editing);
+}
+
+/// Rests the pointer on the button `label` until its tooltip shows, and gives whether the
+/// tooltip `text` is shown.
+fn tooltip_of(harness: &mut Shell, label: &str, text: &str) -> bool {
+    let centre = harness.get_by_label(label).rect().center();
+    harness.hover_at(centre);
+    // The tooltip waits half a second; each step is a quarter.
+    harness.run_steps(4);
+    harness.run();
+    harness.query_by_label(text).is_some()
+}
+
+#[test]
+fn req_editor_050_each_play_button_shows_its_key() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_selected_cube(&dir);
+    assert!(harness.query_by_label("F5").is_none(), "no tooltip yet");
+    assert!(tooltip_of(&mut harness, "Play", "F5"));
+
+    press(&mut harness, Modifiers::NONE, Key::F5);
+    assert!(tooltip_of(&mut harness, "Pause", "F6"));
+    assert!(tooltip_of(&mut harness, "Stop", "Shift+F5"));
+}
+
+#[test]
+fn req_editor_050_the_play_keys_do_nothing_while_typing() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_selected_cube(&dir);
+    // The search field of the Console, which stays enabled in play mode.
+    let type_in_the_console = |harness: &mut Shell| {
+        harness.get_by_label("Console").click();
+        harness.run();
+        harness.get_by_label("Search console").focus();
+        harness.run();
+    };
+    type_in_the_console(&mut harness);
+    press(&mut harness, Modifiers::NONE, Key::F5);
+    assert_eq!(play_state(&harness), PlayState::Editing);
+
+    harness.state_mut().session.play();
+    harness.run();
+    type_in_the_console(&mut harness);
+    press(&mut harness, Modifiers::NONE, Key::F6);
+    press(&mut harness, Modifiers::SHIFT, Key::F5);
+    assert_eq!(play_state(&harness), PlayState::Playing);
 }

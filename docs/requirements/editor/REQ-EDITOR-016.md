@@ -28,9 +28,7 @@ The Assets pane is where the user finds the files of a project. The old interfac
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the scan without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_016_*`.
-
-**Not covered by a test yet (#474):** criterion 4: that an empty folder shows "This folder is empty".
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the scan without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_016_*`. That an empty folder shows "This folder is empty" (criterion 4) is checked by `req_editor_016_an_empty_folder_says_so` in `crates/vibe-editor/tests/assets/empty_grid.rs`.
 
 ## Notes
 

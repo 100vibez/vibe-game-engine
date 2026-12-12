@@ -30,7 +30,7 @@ Characters cannot be placed one by one: Arabic letters join, accents move, Hebre
 
 Tests named `req_text_003_*` in `crates/vibe-text/tests/layout.rs`, without a GPU, for criteria 2 and 4 to 6, and a test of parts with their own size and colour for criterion 3. Criterion 1, and the weight and font of criterion 3, need picture tests with fonts for the scripts, which are still to be written.
 
-**Not covered by a test yet (#474):** criterion 1: the whole criterion; the engine has one font, JetBrains Mono, and no font for the scripts is in the tests. Criterion 3: parts with their own weight and their own font.
+**Not covered by a test yet (#497):** criterion 1: the whole criterion; the engine has one font, JetBrains Mono, and no font for the scripts is in the tests. Criterion 3: parts with their own weight and their own font.
 
 ## Notes
 

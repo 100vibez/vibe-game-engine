@@ -26,9 +26,9 @@ The viewport is how the user sees what the other panels change. In the egui edit
 
 ## Verification
 
-Tests in `crates/vibe-editor/tests/viewport.rs`, named `req_editor_003_*`: they render on a GPU or a software driver with no window, read the picture back and compare pixels. The text of criterion 1 is checked by `req_editor_002_file_menu_opens_a_scene_and_requests_exit` in `tests/shell.rs`.
+Tests in `crates/vibe-editor/tests/viewport.rs`, named `req_editor_003_*`: they render on a GPU or a software driver with no window, read the picture back and compare pixels. The text of criterion 1 is checked by `req_editor_002_file_menu_opens_a_scene_and_requests_exit` in `tests/shell.rs`. That the size of the pane is turned into physical pixels (criterion 4) is checked by `req_editor_003_the_pane_asks_for_its_size_in_physical_pixels`, at two pixels per point.
 
-**Not covered by a test yet (#474):** criterion 4: that the size of the pane is turned into physical pixels; the test sets the size in pixels directly.
+**To be confirmed (#493):** criterion 4: the pane rounds its size up to one pixel, so in the editor the rule that keeps the last size may never run.
 
 ## Notes
 

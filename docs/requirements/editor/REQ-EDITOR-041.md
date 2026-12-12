@@ -31,7 +31,7 @@ In the old interface a shortcut and its menu item are separate code, and Delete 
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_editor_041_*`; Ctrl+W is in `req_editor_039_closing_a_scene_with_changes_asks_about_that_scene_only`.
 
-**Not covered by a test yet (#474):** criterion 7: that Copy puts the names of the copied entities on the system clipboard.
+`req_editor_041_copy_puts_the_names_on_the_system_clipboard` checks the text that Copy, from the Edit menu and as the clipboard event, gives the window for the system clipboard.
 
 ## Notes
 
