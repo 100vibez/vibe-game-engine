@@ -4,8 +4,10 @@ use vibe_core::ecs::World;
 use vibe_renderer::{TextDraw, TextOutline};
 use vibe_text::{Text, TextStyle};
 
+use super::extraction::ExtractedSceneData;
 use super::text::FrameText;
 use super::{DisplayScale, RenderState};
+use crate::asset_loading::Stores;
 
 /// The size of the text when the program does not choose one, in the same units as the
 /// window size. The display scales it.
@@ -92,8 +94,21 @@ impl ExtractedOverlay {
 }
 
 impl RenderState {
-    /// Draws the overlay over the finished picture, at the size of the display.
-    pub(super) fn draw_overlay(&mut self, output: &wgpu::TextureView, overlay: &ExtractedOverlay) {
+    /// Draws what is over the finished picture, at the size of the display: the texts of the
+    /// scene if the picture is `complete`, and the overlay in front of them. The overlay is
+    /// drawn also when a pass has failed, as its lines can help to find out why.
+    pub(super) fn draw_over_picture(
+        &mut self,
+        output: &wgpu::TextureView,
+        (scene, stores): (&ExtractedSceneData, Stores<'_>),
+        complete: bool,
+    ) {
+        if complete {
+            self.draw_texts(output, &scene.texts, stores);
+        }
+        let Some(overlay) = &scene.overlay else {
+            return;
+        };
         let (width, height) = self.dimensions();
         self.text.draw_overlay(
             (&self.context.device, &self.context.queue),

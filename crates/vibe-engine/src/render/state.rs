@@ -529,13 +529,7 @@ impl RenderState {
         let imports = GraphImports::new(&textures, &buffers);
 
         let times = self.run_passes(&imports, measure);
-        if times.is_ok() {
-            self.draw_texts(output_view, &scene_data.texts, stores);
-        }
-        // Also when a pass has failed: the lines can help to find out why.
-        if let Some(overlay) = &scene_data.overlay {
-            self.draw_overlay(output_view, overlay);
-        }
+        self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
         times
     }
 
