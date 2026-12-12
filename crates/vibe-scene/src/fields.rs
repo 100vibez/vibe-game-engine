@@ -12,7 +12,7 @@ use crate::EntityData;
 /// Something in the data of a scene entity that the spawner could not use.
 ///
 /// The entity is spawned with everything else it has.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpawnWarning {
     /// The id of the entity.
     pub entity_id: Uuid,
@@ -25,7 +25,7 @@ pub struct SpawnWarning {
 }
 
 /// What the spawner found wrong with a component of a scene entity.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpawnProblem {
     /// The component type has no field of this name. The component is spawned from the
     /// fields it has. It usually is a typing error, or a name from an older shape of the
