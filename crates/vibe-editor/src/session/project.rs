@@ -6,6 +6,7 @@ use vibe_assets::project::has_project_file;
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
+use crate::scene::OpenScene;
 
 use super::{EditorSession, NoticeLevel};
 
@@ -242,7 +243,9 @@ impl EditorSession {
     }
 
     /// Saves the project: every changed scene that has a file, the project descriptor and
-    /// the asset registry. Scenes without a file are skipped and counted in the notice.
+    /// the asset registry. Scenes without a file are skipped and counted in the notice,
+    /// except an untitled scene that holds nothing (see [`EditorSession::unsaved_scenes`]).
+    /// The shell asks for their files first.
     ///
     /// Returns `false` when no project is loaded.
     pub fn save_project(&mut self) -> bool {
@@ -277,16 +280,17 @@ impl EditorSession {
     }
 
     /// Saves every changed scene that has a file. Returns how many were saved and how many
-    /// were skipped because they have no file.
+    /// were skipped because they have no file; a blank untitled scene is not counted.
     fn save_dirty_scenes(&mut self) -> (usize, usize) {
+        let without_file = self
+            .unsaved_scenes()
+            .iter()
+            .filter(|scene| !scene.has_file)
+            .count();
         let mut saved = 0;
-        let mut without_file = 0;
         let mut failures = Vec::new();
-        for scene in self.scenes.iter_mut().filter(|scene| scene.is_dirty()) {
-            if scene.path().is_none() {
-                without_file += 1;
-                continue;
-            }
+        let with_file = |scene: &&mut OpenScene| scene.is_dirty() && scene.path().is_some();
+        for scene in self.scenes.iter_mut().filter(with_file) {
             match scene.save() {
                 Ok(()) => saved += 1,
                 Err(e) => failures.push(format!(

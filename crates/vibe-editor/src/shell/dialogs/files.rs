@@ -95,6 +95,25 @@ impl EditorShell {
         }
     }
 
+    /// File > Save Project: asks for a file for each open scene that has unsaved changes and
+    /// no file, saves it there, then saves the project. A scene whose dialog is cancelled
+    /// keeps its changes; the other scenes are saved all the same.
+    pub(in crate::shell) fn save_project(&mut self) {
+        let needs_file: Vec<u64> = self
+            .session
+            .unsaved_scenes()
+            .into_iter()
+            .filter(|scene| !scene.has_file)
+            .map(|scene| scene.tab_id)
+            .collect();
+        for tab_id in needs_file {
+            if let Some(path) = self.pick_scene_file(tab_id) {
+                self.session.save_scene_as(tab_id, &path, Instant::now());
+            }
+        }
+        self.session.save_project();
+    }
+
     /// Asks for the file to save the open scene `tab_id` to. The answer is the path that is
     /// written: the chosen one, with the ending of a scene file when it does not have it.
     pub(super) fn pick_scene_file(&mut self, tab_id: u64) -> Option<PathBuf> {

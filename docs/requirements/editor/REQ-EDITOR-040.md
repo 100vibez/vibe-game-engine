@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #47; issue #73; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Source | Issue #47; issue #73; issue #545; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -28,13 +28,14 @@ A menu item that does nothing when clicked gives no feedback. In the old interfa
 7. Save Project and About Vibe Editor report in the Console; About shows the Console when it is hidden.
 8. An item with a shortcut (REQ-EDITOR-041) shows it at its right side.
 9. The picture of the open File menu matches a stored snapshot.
+10. Save Project asks for a file, with the file dialog of Save Scene As (REQ-EDITOR-033), for each open scene that has unsaved changes and no file, except an untitled scene that holds nothing (REQ-EDITOR-034), and saves the scene there. A scene whose dialog is cancelled keeps its changes and is counted in the report as needing Save As; the other scenes are saved.
 
 ## Verification
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_editor_040_*`. The project and scene file items are verified by REQ-EDITOR-031 to REQ-EDITOR-035 and Close Scene by REQ-EDITOR-039. The snapshot is `tests/snapshots/file_menu.png`. The limit of 10 scenes and their order in criterion 5 are checked by the unit test `test_recent_files_capped_at_10` in `crates/vibe-editor/src/preferences/tests.rs`.
 
-`req_editor_040_select_all_and_create_empty_need_a_scene` and `req_editor_040_about_shows_the_console_when_it_is_hidden` check criteria 4 and 7.
+`req_editor_040_select_all_and_create_empty_need_a_scene` and `req_editor_040_about_shows_the_console_when_it_is_hidden` check criteria 4 and 7. `req_editor_040_save_project_asks_for_a_file_for_each_new_scene_with_changes` checks criterion 10.
 
 ## Notes
 
-The Window menu is REQ-EDITOR-042. The layout presets (Standard, Wide Viewport, Debug) are REQ-EDITOR-066. The shortcut texts in the snapshot are those of Linux and Windows.
+Before #545, Save Project skipped every scene with no file and only counted it in the report, so the scene that a new project opens with was not saved. The Window menu is REQ-EDITOR-042. The layout presets (Standard, Wide Viewport, Debug) are REQ-EDITOR-066. The shortcut texts in the snapshot are those of Linux and Windows.

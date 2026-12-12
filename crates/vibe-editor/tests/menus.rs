@@ -132,6 +132,53 @@ fn req_editor_040_save_project_and_about_report_in_the_console() {
 }
 
 #[test]
+fn req_editor_040_save_project_asks_for_a_file_for_each_new_scene_with_changes() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    let root = session.create_project(dir.path(), "Game").expect("created");
+    session.create_entity("Cube");
+    session.new_scene();
+    session.new_scene();
+    session.create_entity("Cone");
+    let (mut harness, picker) = shell_with_picker(session);
+
+    let scenes = root.join("Content").join("Scenes");
+    let file = scenes.join("Untitled Scene.vscene");
+    picker.answer(Some(&file));
+    picker.answer(None);
+    click_menu(&mut harness, "File", "Save Project");
+
+    let names: Vec<_> = picker
+        .requests()
+        .into_iter()
+        .map(|request| match request {
+            FileRequest::SaveScene { start, file_name } => {
+                assert_eq!(start.as_deref(), Some(scenes.as_path()));
+                file_name
+            }
+            other => panic!("unexpected request: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        names,
+        ["Untitled Scene.vscene", "Untitled Scene 3.vscene"],
+        "the blank Untitled Scene 2 is not asked about"
+    );
+    assert!(file.is_file(), "the first scene is saved where chosen");
+    let unsaved = harness.state().session.unsaved_scenes();
+    let unsaved: Vec<_> = unsaved.iter().map(|scene| scene.name.as_str()).collect();
+    assert_eq!(
+        unsaved,
+        ["Untitled Scene 3"],
+        "cancelled, so kept as it was"
+    );
+    assert!(console_has(
+        &mut harness,
+        "Project 'Game' saved, 1 scenes need Save As"
+    ));
+}
+
+#[test]
 fn req_editor_040_select_all_and_create_empty_need_a_scene() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_picker(session(&dir));
