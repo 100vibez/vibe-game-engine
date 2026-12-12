@@ -152,9 +152,7 @@ impl EditorShell {
         match action {
             Action::NewProject => self.show_create_project(),
             Action::OpenProject => self.show_project_browser(),
-            Action::SaveProject => {
-                self.session.save_project();
-            }
+            Action::SaveProject => self.save_project(),
             Action::NewScene => self.session.new_scene(),
             Action::OpenScene => self.open_scene_file(),
             Action::SaveScene => self.save_active_scene(),
