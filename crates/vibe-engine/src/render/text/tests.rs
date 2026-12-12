@@ -1,5 +1,6 @@
 //! What the tests of the pictures (`tests/render_features/text_on_screen.rs`) cannot see of the
-//! texts of a scene. Each test that draws returns early when there is no GPU.
+//! texts of a scene. Without a GPU the tests that draw are skipped, unless
+//! `VIBE_REQUIRE_GPU` is set.
 
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use vibe_text::BUILTIN_FONT;
 use super::*;
 use crate::render::capture::read_texture;
 use crate::render::extraction::collect_texts;
+use crate::render::test_gpu::headless;
 use crate::render::DisplayScale;
 
 const SIZE: u32 = 128;
@@ -25,7 +27,7 @@ struct Target {
 
 impl Target {
     fn new(format: wgpu::TextureFormat) -> Option<Self> {
-        let context = pollster::block_on(RenderContext::new_headless(SIZE, SIZE)).ok()?;
+        let context = headless(SIZE, SIZE)?;
         let text = FrameText::new(&context.device, format);
         let mut world = World::new();
         world.insert_resource(Assets::<FontFile>::default());

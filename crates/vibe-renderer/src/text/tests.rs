@@ -1,10 +1,11 @@
-//! Tests that draw text on the GPU. Each returns early when there is no GPU.
+//! Tests that draw text on the GPU. Without a GPU they are skipped, unless
+//! `VIBE_REQUIRE_GPU` is set.
 
 use vibe_text::{Fonts, LayoutCache, Text, TextStyle};
 
 use super::{ScreenText, TextDraw, TextOutline};
 use crate::work::prelude::*;
-use crate::RenderContext;
+use crate::{RenderContext, RenderError};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 128;
@@ -17,7 +18,16 @@ struct Gpu {
 }
 
 fn gpu() -> Option<Gpu> {
-    let context = pollster::block_on(RenderContext::new_headless(SIZE, SIZE)).ok()?;
+    let context = match pollster::block_on(RenderContext::new_headless(SIZE, SIZE)) {
+        Ok(context) => context,
+        Err(error) => {
+            let is_missing = matches!(error, RenderError::RequestAdapterError);
+            let is_required = std::env::var_os("VIBE_REQUIRE_GPU").is_some();
+            assert!(is_missing && !is_required, "no GPU for the test: {error}");
+            eprintln!("skipped: {error}");
+            return None;
+        }
+    };
     let target = context.device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Text Test Target"),
         size: wgpu::Extent3d {
