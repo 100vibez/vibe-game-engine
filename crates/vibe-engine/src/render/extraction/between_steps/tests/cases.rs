@@ -144,6 +144,38 @@ fn req_phys_003_a_body_that_stands_still_is_drawn_with_the_same_bits() {
 }
 
 #[test]
+fn req_phys_003_a_body_that_sleeps_costs_nothing() {
+    let mut app = app();
+    app.world_mut().resource_mut::<PhysicsConfig>().gravity = Vec3::NEG_Y * 9.81;
+    let world = app.world_mut();
+    world.spawn((
+        Transform::from_xyz(0.0, -0.5, 0.0),
+        RigidBodyType::Static,
+        Collider::cuboid(10.0, 0.5, 10.0),
+    ));
+    let cube = world.spawn((
+        Transform::from_xyz(0.0, 1.0, 0.0),
+        RigidBodyType::Dynamic,
+        Collider::cuboid(0.5, 0.5, 0.5),
+        picture(),
+    ));
+    run_steps(&mut app, 5);
+    assert!(DrawnPlaces::of(app.world()).is_some(), "the cube falls");
+
+    run_steps(&mut app, 600);
+
+    let physics = app.world().resource::<PhysicsWorld>();
+    let handle = physics.body_handle(cube).expect("a body");
+    assert!(physics.bodies()[handle].is_sleeping());
+    assert_eq!(app.world().resource::<StepPoses>().entities().count(), 0);
+    let first = drawn(&frame(&mut app, FRAME), cube);
+    for _ in 0..20 {
+        assert_eq!(drawn(&frame(&mut app, FRAME), cube), first);
+        assert!(DrawnPlaces::of(app.world()).is_none());
+    }
+}
+
+#[test]
 fn req_phys_003_a_paused_simulation_stands_still_in_the_picture() {
     let mut app = app();
     let body = mover(&mut app, RigidBodyType::Dynamic);

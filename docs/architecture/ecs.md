@@ -122,7 +122,7 @@ Orders that form a loop stop the app at the first update, with an error that nam
 
 The phase `FixedStep` does not follow the rate of the display ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)). The resource `FixedTime` holds the length of a step, 1/60 of a second unless the game sets another. In each frame the phase runs once for every whole step of time that has passed: no time at 144 frames per second in most frames, twice in a frame at 30. A system of this phase reads the step from `Time::delta`.
 
-After a frame that is longer than `FixedTime::max_steps` steps, 8 by default, the rest of its time is dropped, so that one long pause is not followed by a burst of work. `FixedTime::interpolation` says how far the frame is between the last step and the next one, from 0 to 1, for a system that draws a thing between its last two fixed states.
+After a frame that is longer than `FixedTime::max_steps` steps, 8 by default, the rest of its time is dropped, so that one long pause is not followed by a burst of work. `FixedTime::interpolation` says how far the frame is between the last step and the next one, from 0 to 1, for a system that draws a thing between its last two fixed states. The renderer does this for the bodies of physics, with the poses that the resource `StepPoses` holds ([The drawn pose](../systems/physics.md#the-drawn-pose)).
 
 ### The clock and the window
 
@@ -267,7 +267,7 @@ The system computes an entity again only when its `Transform` or its `Parent` ch
 
 It is `Parent` that says where an entity is. The system goes down through `Children`, which the engine keeps in agreement with `Parent`; a list that is removed by hand from an entity that still has children is put back.
 
-The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. Physics is the one exception: its systems run in `FixedStep`, before `Derive` has computed `GlobalTransform` for the frame, so it multiplies the `Transform`s along `Parent` itself to place a body ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)). A world without a frame, as that of the headless renderer and of tests, calls `vibe_core::systems::compute_global_transforms(world)` first.
+The code that reads the world for the renderer takes the place of every mesh, light and camera from `GlobalTransform`. For a body that physics moves, and what is under it, it then goes back by the part of the last step that the picture is behind ([The drawn pose](../systems/physics.md#the-drawn-pose)). Physics itself does not read `GlobalTransform`: its systems run in `FixedStep`, before `Derive` has computed `GlobalTransform` for the frame, so it multiplies the `Transform`s along `Parent` itself to place a body ([REQ-PHYS-005](../requirements/physics/REQ-PHYS-005.md)). A world without a frame, as that of the headless renderer and of tests, calls `vibe_core::systems::compute_global_transforms(world)` first.
 
 To measure the system: `cargo run --release -p vibe-core --example transform_speed`.
 

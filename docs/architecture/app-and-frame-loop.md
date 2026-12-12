@@ -115,7 +115,7 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 The system of `Draw` does this:
 
 - In the first frame in which there is a `WindowHandle`, it creates the renderer from `RenderConfigResource`, `TextureSettings` and the `vsync` of `WindowConfig`, and draws nothing. When that fails, it writes the error to the log and tries again in the next frame.
-- In every later frame, it applies a `PendingResize` and removes it, reads cameras, lights and meshes from the world, draws them and presents the picture. See [Rendering Overview](../rendering/overview.md).
+- In every later frame, it applies a `PendingResize` and removes it, reads cameras, lights and meshes from the world, draws them and presents the picture. What physics moves is drawn between its last two fixed steps ([The drawn pose](../systems/physics.md#the-drawn-pose)). See [Rendering Overview](../rendering/overview.md).
 - When the window gives no picture to draw into, the frame is not drawn. When the surface reports the window as hidden from view, the frame also waits 10 ms, so that the loop does not use a whole processor core.
 
 With vertical sync, presenting the picture waits for the display, and that sets the rate of the loop. Without it, presenting does not wait if the surface offers a way not to, and the loop runs as fast as it can ([REQ-RND-034](../requirements/rendering/REQ-RND-034.md)).
@@ -161,4 +161,3 @@ While the phase `FixedStep` runs, `Time::delta` is the length of one step, `Fixe
 - `WindowConfig` is read once, when the window is created, and its `vsync` once, when the renderer is created. Changing the resource later has no effect.
 - There is no full screen mode in `WindowConfig`.
 - A game cannot add a phase.
-- The drawn pose of a physics body is that of the last fixed step. `FixedTime::interpolation` says how far the frame is between two steps, but the renderer does not use it ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)).

@@ -43,9 +43,11 @@ pub(super) fn find_drawn_places(world: &mut World) {
     let poses = world.resource::<StepPoses>();
     let fixed = world.get_resource::<FixedTime>();
     let part = fixed.map_or(1.0, FixedTime::interpolation);
+    let mut open = Vec::new();
     for entity in poses.entities() {
         if let Some(shift) = shift_of(world, poses, entity, part) {
-            place_with_children((world, poses), entity, &shift, &mut places);
+            open.push(entity);
+            place_with_children((world, poses), &mut open, &shift, &mut places);
         }
     }
     world.insert_resource(places);
@@ -73,17 +75,16 @@ fn pose_in_world(world: &World, entity: Entity, transform: &Transform) -> Option
     Some(Pose { position, rotation })
 }
 
-/// Writes the places of an entity and of everything under it.
+/// Writes the places of the body in `open` and of everything under it.
 ///
 /// What is under a body keeps its place relative to the body. Another body under it has poses
 /// of its own, so the walk ends there.
 fn place_with_children(
     (world, poses): (&World, &StepPoses),
-    top: Entity,
+    open: &mut Vec<Entity>,
     shift: &Shift,
     places: &mut DrawnPlaces,
 ) {
-    let mut open = vec![top];
     while let Some(entity) = open.pop() {
         let place = shift.apply(drawn_place(None, world, entity));
         if places.0.insert(entity, place).is_some() {
