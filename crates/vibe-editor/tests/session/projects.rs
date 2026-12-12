@@ -7,7 +7,7 @@ use std::time::Instant;
 use tempfile::TempDir;
 use vibe_assets::project::ProjectDescriptor;
 use vibe_editor::project::{ProjectError, ProjectState};
-use vibe_editor::session::{EditorSession, NoticeLevel, SaveOutcome};
+use vibe_editor::session::{open_scenes_file, EditorSession, NoticeLevel, SaveOutcome};
 
 use super::session;
 
@@ -256,4 +256,76 @@ fn req_asset_015_the_recent_projects_open_a_project_by_its_project_file() {
     later.open_project(&game).expect("the project opens");
     let open = later.project.as_ref().expect("the project is open");
     assert_eq!((open.name(), &open.file), ("Game", &renamed));
+}
+
+/// The names of the open scenes of `session`, and the name of the active one.
+fn open_scene_names(session: &EditorSession) -> (Vec<String>, Option<String>) {
+    let names = session
+        .scenes
+        .iter()
+        .map(|scene| scene.display_name().to_string());
+    let active = session.scenes.active_scene();
+    (
+        names.collect(),
+        active.map(|scene| scene.display_name().to_string()),
+    )
+}
+
+/// Creates the project `Game` in `dir` with the scene files Main and Second open, Main
+/// active, and a blank untitled scene. Returns the project folder and the two files.
+fn project_with_two_scenes(dir: &TempDir) -> (std::path::PathBuf, [std::path::PathBuf; 2]) {
+    let mut session = session(dir);
+    let root = session.create_project(dir.path(), "Game").expect("created");
+    let scenes = root.join("Content").join("Scenes");
+    let files = [scenes.join("Main.vscene"), scenes.join("Second.vscene")];
+    session.create_entity("Cube");
+    session.save_active_scene_as(&files[0], Instant::now());
+    let main = session.scenes.active_scene().expect("open").tab_id();
+    session.new_scene();
+    session.create_entity("Cone");
+    session.save_active_scene_as(&files[1], Instant::now());
+    session.new_scene();
+    session.activate_scene(main);
+    session.remember_open_scenes();
+    (root, files)
+}
+
+#[test]
+fn req_editor_031_a_project_opens_with_the_scenes_that_were_open_in_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let (root, _) = project_with_two_scenes(&dir);
+
+    let mut session = session(&dir);
+    session.switch_project(&root).expect("opens");
+    let (names, active) = open_scene_names(&session);
+    assert_eq!(names, ["Main", "Second"], "the untitled scene had no file");
+    assert_eq!(active.as_deref(), Some("Main"));
+    let document = session.active_document().expect("a scene is active");
+    assert_eq!(document.entities[0].name, "Cube");
+
+    let project = session.project.as_ref().expect("open");
+    let file = open_scenes_file(project);
+    assert!(file.starts_with(root.join(".vibe").join("Saved")));
+    let text = std::fs::read_to_string(&file).expect("written");
+    assert!(!text.contains(&*root.to_string_lossy()), "relative: {text}");
+}
+
+#[test]
+fn req_editor_031_a_scene_file_that_is_gone_is_left_out() {
+    let dir = TempDir::new().expect("temp dir");
+    let (root, files) = project_with_two_scenes(&dir);
+
+    std::fs::remove_file(&files[0]).expect("removed");
+    let mut session = session(&dir);
+    session.switch_project(&root).expect("opens");
+    assert_eq!(
+        open_scene_names(&session),
+        (vec!["Second".to_string()], Some("Second".to_string()))
+    );
+
+    std::fs::remove_file(&files[1]).expect("removed");
+    let mut session = self::session(&dir);
+    session.switch_project(&root).expect("opens");
+    let (names, _) = open_scene_names(&session);
+    assert_eq!(names, ["Untitled Scene"], "nothing left: a new empty scene");
 }
