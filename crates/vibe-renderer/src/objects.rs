@@ -8,6 +8,7 @@
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
 
+mod bounds;
 mod changes;
 
 use std::collections::{HashMap, HashSet};
@@ -23,6 +24,8 @@ use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use changes::{changed_places, surfaces_differ};
 
+pub use bounds::Bounds;
+
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
 /// Frames without moving after which an object counts as still again.
@@ -36,45 +39,6 @@ pub enum SurfaceKind {
     Masked,
     /// Blended with what is behind it.
     Transparent,
-}
-
-/// A ball around an object.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Bounds {
-    pub center: Vec3,
-    pub radius: f32,
-}
-
-impl Bounds {
-    /// A ball around points.
-    #[must_use]
-    pub fn around(points: impl Iterator<Item = Vec3> + Clone) -> Self {
-        let min = points.clone().reduce(Vec3::min).unwrap_or_default();
-        let max = points.clone().reduce(Vec3::max).unwrap_or_default();
-        let center = (min + max) / 2.0;
-        let radius = points.map(|p| p.distance(center)).fold(0.0, f32::max);
-        Self { center, radius }
-    }
-
-    /// The ball after a transform. Uneven scales make it larger than needed.
-    #[must_use]
-    pub fn transformed(&self, transform: &Mat4) -> Self {
-        let scale = [transform.x_axis, transform.y_axis, transform.z_axis]
-            .map(|axis| axis.truncate().length_squared())
-            .into_iter()
-            .fold(0.0, f32::max)
-            .sqrt();
-        Self {
-            center: transform.transform_point3(self.center),
-            radius: self.radius * scale,
-        }
-    }
-
-    #[must_use]
-    pub fn touches(&self, other: &Self) -> bool {
-        let reach = self.radius + other.radius;
-        self.center.distance_squared(other.center) <= reach * reach
-    }
 }
 
 /// A part of a mesh that is drawn with one material.
@@ -190,6 +154,8 @@ pub struct ObjectTable {
     changes: Vec<Bounds>,
     /// Places where the still objects changed in this frame.
     still_changes: Vec<Bounds>,
+    /// Places of the objects that count as still from this frame on.
+    settled: Vec<Bounds>,
     /// Whether a still object has another colour or glow in this frame.
     surfaces_changed: bool,
     /// Rows that moved in the last frame, whose former transform is not up to date.
@@ -219,6 +185,7 @@ impl ObjectTable {
             bind_group,
             changes: Vec::new(),
             still_changes: Vec::new(),
+            settled: Vec::new(),
             surfaces_changed: false,
             moved: Vec::new(),
             moving: HashMap::new(),
@@ -246,6 +213,7 @@ impl ObjectTable {
         self.changes = places.iter().map(|(place, _)| *place).collect();
         let still = places.iter().filter(|(_, moving)| !moving);
         self.still_changes = still.map(|(place, _)| *place).collect();
+        self.settled.clear();
         self.moved = (0..)
             .zip(&rows)
             .filter(|(_, row)| row.previous_model != row.model)
@@ -286,6 +254,7 @@ impl ObjectTable {
         self.frame = self.frame.wrapping_add(1);
         self.changes.clear();
         self.still_changes.clear();
+        self.settled.clear();
         self.surfaces_changed = false;
         let mut written: Vec<u32> = std::mem::take(&mut self.moved);
         for &row in &written {
@@ -324,7 +293,7 @@ impl ObjectTable {
         let Self {
             moving,
             objects,
-            still_changes,
+            settled,
             frame,
             ..
         } = self;
@@ -332,7 +301,7 @@ impl ObjectTable {
             let moves = frame.wrapping_sub(*last) < SETTLE_FRAMES;
             if !moves {
                 objects[*index].moving = false;
-                still_changes.push(objects[*index].bounds);
+                settled.push(objects[*index].bounds);
             }
             moves
         });
@@ -537,6 +506,20 @@ impl ObjectTable {
     #[must_use]
     pub fn still_changes(&self) -> &[Bounds] {
         &self.still_changes
+    }
+
+    /// Places of the objects that count as still from this frame on, because they have not
+    /// moved for a while. They look as in the frame before.
+    #[must_use]
+    pub(crate) fn settled(&self) -> &[Bounds] {
+        &self.settled
+    }
+
+    /// Number of the frame that the changes are of. Every frame has the next one, so who
+    /// misses a number has missed changes.
+    #[must_use]
+    pub(crate) fn frame(&self) -> u32 {
+        self.frame
     }
 
     /// Whether an object has another colour or glow in this frame, so that it reflects or
