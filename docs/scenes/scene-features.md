@@ -78,7 +78,7 @@ Last compared with the code: 2026-12-06.
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them. A runtime scene is one compressed chunk of a pack; nothing loads it from there yet | 2 |
 | A build that makes again only what changed | ❌&nbsp;No | | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
 | Both forms give the same world, checked by a test | ❌&nbsp;No | | 2 ([REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
-| A runtime scene that does not fit the types of the program is refused | ❌&nbsp;No | | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
+| A runtime scene that does not fit the types of the program is refused | ✅&nbsp;Yes | A pack of scenes carries a stamp: the version of the form, the encoding, and the names of the fields of each component type that a scene uses. `ScenePack` checks it against the registry of the program and refuses the whole pack. A field that keeps its name and changes its type is not seen | 2 ([REQ-SCENE-029](../requirements/scene/REQ-SCENE-029.md)) |
 | Component data in the layout of the ECS storage, loaded without work for each entity | ❌&nbsp;No | | Later |
 
 ## Very large worlds

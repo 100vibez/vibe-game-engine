@@ -1,4 +1,7 @@
-//! The build step that writes runtime scenes into a pack (REQ-SCENE-026).
+//! The build step that writes runtime scenes into a pack (REQ-SCENE-026), with the stamp
+//! of what they were built with (REQ-SCENE-029).
+
+mod read;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -10,8 +13,14 @@ use vibe_assets::{
     AssetReader, AssetRoot,
 };
 use vibe_scene::{
-    ComponentRegistry, KeptAsText, RuntimeScene, SceneError, SceneSources, SpawnWarning,
+    ComponentRegistry, KeptAsText, RuntimeScene, SceneError, SceneSources, SceneStamp, SpawnWarning,
 };
+
+pub use read::{PackedSceneError, ScenePack};
+
+/// The name under which a pack of scenes has its stamp (REQ-SCENE-029). No scene of a pack
+/// has this name.
+pub const SCENE_STAMP_NAME: &str = "scenes.vstamp";
 
 /// How the build step of scenes works.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,6 +46,9 @@ pub struct BuiltSceneReport {
 pub struct ScenePackReport {
     /// The scenes of the pack, each once, in the order of their names.
     pub scenes: Vec<BuiltSceneReport>,
+    /// What the scenes were built with. The pack has it under [`SCENE_STAMP_NAME`], and
+    /// [`ScenePack`] checks it when the pack is opened.
+    pub stamp: SceneStamp,
     /// The size and the id of the pack.
     pub pack: AssetPackReport,
 }
@@ -54,6 +66,8 @@ pub enum ScenePackError {
     /// Scenes have warnings, and [`ScenePackSettings::warnings_are_errors`] is set. Every
     /// scene with a warning is here.
     Warnings(Vec<BuiltSceneReport>),
+    /// A scene has the name that the pack keeps for its stamp, [`SCENE_STAMP_NAME`].
+    ReservedName(String),
     /// The pack cannot be written.
     Pack(AssetPackError),
 }
@@ -78,6 +92,10 @@ impl fmt::Display for ScenePackError {
                 }
                 Ok(())
             }
+            Self::ReservedName(name) => write!(
+                out,
+                "A scene cannot have the name '{name}': the pack keeps it for its stamp"
+            ),
             Self::Pack(error) => error.fmt(out),
         }
     }
@@ -88,32 +106,35 @@ impl std::error::Error for ScenePackError {
         match self {
             Self::Scene { error, .. } => Some(error),
             Self::Pack(error) => Some(error),
-            Self::Warnings(_) => None,
+            Self::Warnings(_) | Self::ReservedName(_) => None,
         }
     }
 }
 
-/// The runtime scenes of a build, as bytes, before a pack is written.
+/// The runtime scenes of a build and their stamp, as bytes, before a pack is written.
 struct Built {
     reports: Vec<BuiltSceneReport>,
+    stamp: SceneStamp,
     bytes: HashMap<String, Vec<u8>>,
 }
 
 impl Built {
-    fn names(&self) -> Vec<&str> {
-        let reports = self.reports.iter();
-        reports.map(|scene| scene.name.as_str()).collect()
+    /// The names of what the pack gets: the scenes and the stamp.
+    fn names(&self) -> Vec<String> {
+        let scenes = self.reports.iter().map(|scene| scene.name.as_str());
+        let names = scenes.chain([SCENE_STAMP_NAME]);
+        names.map(str::to_owned).collect()
     }
 
-    /// A reader that gives the bytes of each runtime scene under its name, for the function
-    /// that writes a pack.
-    fn into_reader(self) -> (Vec<BuiltSceneReport>, AssetReader) {
+    /// A reader that gives the bytes of each runtime scene and of the stamp under its
+    /// name, for the function that writes a pack.
+    fn into_reader(self) -> (Vec<BuiltSceneReport>, SceneStamp, AssetReader) {
         let bytes = self.bytes;
         let reader = AssetReader::new(move |file: &Path| {
             let found = file.to_str().and_then(|name| bytes.get(name));
             found.cloned().ok_or_else(|| io::ErrorKind::NotFound.into())
         });
-        (self.reports, reader)
+        (self.reports, self.stamp, reader)
     }
 }
 
@@ -129,10 +150,12 @@ fn build<N: AsRef<str>>(
     let mut names: Vec<String> = names.iter().map(spelled).collect();
     names.sort();
     names.dedup();
-    let mut built = Built {
-        reports: Vec::with_capacity(names.len()),
-        bytes: HashMap::with_capacity(names.len()),
-    };
+    if let Some(reserved) = names.iter().find(|name| *name == SCENE_STAMP_NAME) {
+        return Err(ScenePackError::ReservedName(reserved.clone()));
+    }
+    let mut reports = Vec::with_capacity(names.len());
+    let mut scenes = Vec::with_capacity(names.len());
+    let mut bytes = HashMap::with_capacity(names.len() + 1);
     for name in names {
         let failed = |error| ScenePackError::Scene {
             scene: name.clone(),
@@ -140,9 +163,9 @@ fn build<N: AsRef<str>>(
         };
         let document = sources.read(&name).map_err(failed)?;
         let scene = RuntimeScene::build(&document, sources, registry).map_err(failed)?;
-        let bytes = scene.scene.to_bytes().map_err(failed)?;
-        built.bytes.insert(name.clone(), bytes);
-        built.reports.push(BuiltSceneReport {
+        bytes.insert(name.clone(), scene.scene.to_bytes().map_err(failed)?);
+        scenes.push(scene.scene);
+        reports.push(BuiltSceneReport {
             name,
             warnings: scene.warnings,
             kept_as_text: scene.kept_as_text,
@@ -150,13 +173,23 @@ fn build<N: AsRef<str>>(
     }
     if settings.warnings_are_errors {
         let with_warnings = |scene: &BuiltSceneReport| !scene.warnings.is_empty();
-        let stopped: Vec<_> = built.reports.iter().filter(|s| with_warnings(s)).collect();
+        let stopped: Vec<_> = reports.iter().filter(|s| with_warnings(s)).collect();
         if !stopped.is_empty() {
             let stopped = stopped.into_iter().cloned().collect();
             return Err(ScenePackError::Warnings(stopped));
         }
     }
-    Ok(built)
+    let stamp = SceneStamp::of(registry, &scenes);
+    let text = stamp.to_json().map_err(|error| ScenePackError::Scene {
+        scene: SCENE_STAMP_NAME.to_owned(),
+        error,
+    })?;
+    bytes.insert(SCENE_STAMP_NAME.to_owned(), text.into_bytes());
+    Ok(Built {
+        reports,
+        stamp,
+        bytes,
+    })
 }
 
 /// Builds a runtime scene for each name and writes them into one pack and its index.
@@ -168,6 +201,10 @@ fn build<N: AsRef<str>>(
 /// under the name of its text scene. The index says that an entry is a scene when its name
 /// ends in `.vscene`.
 ///
+/// The pack also has the stamp of the scenes, under [`SCENE_STAMP_NAME`]: the version of
+/// the runtime form, the encoding, and the fields of each component type that a scene
+/// uses. [`ScenePack`] reads the pack, and refuses it when the program has other types.
+///
 /// Every scene is built before the first byte is written. The same scenes, sources and
 /// registry give the same bytes.
 ///
@@ -175,7 +212,8 @@ fn build<N: AsRef<str>>(
 ///
 /// [`ScenePackError::Scene`] for the first scene that cannot be read or is not valid,
 /// [`ScenePackError::Warnings`] when a scene has a warning and the settings say that a
-/// warning is an error, and [`ScenePackError::Pack`] when the pack cannot be written.
+/// warning is an error, [`ScenePackError::ReservedName`] for a scene with the name of the
+/// stamp, and [`ScenePackError::Pack`] when the pack cannot be written.
 pub fn build_scene_pack<N: AsRef<str>>(
     names: &[N],
     sources: &SceneSources,
@@ -185,11 +223,15 @@ pub fn build_scene_pack<N: AsRef<str>>(
     index: impl Write,
 ) -> Result<ScenePackReport, ScenePackError> {
     let built = build(names, sources, registry, settings)?;
-    let names: Vec<String> = built.names().into_iter().map(str::to_owned).collect();
-    let (scenes, reader) = built.into_reader();
+    let names = built.names();
+    let (scenes, stamp, reader) = built.into_reader();
     let pack = build_asset_pack(&AssetRoot::new(""), &reader, &names, pack, index);
     let pack = pack.map_err(ScenePackError::Pack)?;
-    Ok(ScenePackReport { scenes, pack })
+    Ok(ScenePackReport {
+        scenes,
+        stamp,
+        pack,
+    })
 }
 
 /// Builds a runtime scene for each name, as [`build_scene_pack`] does, and writes the pack
@@ -210,9 +252,13 @@ pub fn build_scene_pack_files<N: AsRef<str>>(
     index: &Path,
 ) -> Result<ScenePackReport, ScenePackError> {
     let built = build(names, sources, registry, settings)?;
-    let names: Vec<String> = built.names().into_iter().map(str::to_owned).collect();
-    let (scenes, reader) = built.into_reader();
+    let names = built.names();
+    let (scenes, stamp, reader) = built.into_reader();
     let pack = build_asset_pack_files(&AssetRoot::new(""), &reader, &names, pack, index);
     let pack = pack.map_err(ScenePackError::Pack)?;
-    Ok(ScenePackReport { scenes, pack })
+    Ok(ScenePackReport {
+        scenes,
+        stamp,
+        pack,
+    })
 }
