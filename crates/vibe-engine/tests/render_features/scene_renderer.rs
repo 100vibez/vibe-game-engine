@@ -39,6 +39,7 @@ impl Caller {
 
     /// The same, with the folder that the files of a scene are read from.
     pub fn with_root(config: RenderConfig, root: AssetRoot) -> Option<Self> {
+        crate::gpu_driver::keep_driver_loaded();
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()

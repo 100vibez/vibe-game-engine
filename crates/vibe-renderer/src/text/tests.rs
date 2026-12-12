@@ -18,6 +18,7 @@ struct Gpu {
 }
 
 fn gpu() -> Option<Gpu> {
+    crate::test_gpu::keep_driver_loaded();
     let context = match pollster::block_on(RenderContext::new_headless(SIZE, SIZE)) {
         Ok(context) => context,
         Err(error) => {

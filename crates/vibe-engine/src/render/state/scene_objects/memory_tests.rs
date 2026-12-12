@@ -15,7 +15,7 @@ use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
-use crate::render::test_gpu::headless;
+use crate::render::test_gpu::{headless, keep_driver_loaded};
 use crate::render::textures::{TextureId, MATERIAL_CONTENTS};
 use crate::render::TextureSettings;
 
@@ -30,6 +30,7 @@ const LARGE: [&str; 5] = ["color.png", "metal.png", "normal.png", "glow.png", "a
 /// the textures are as large as the GPU allows. `None` if there is no such limit: not every
 /// backend has one.
 fn full_gpu() -> Option<(wgpu::Device, wgpu::Queue, u32)> {
+    keep_driver_loaded();
     let (device, queue, side) = (1..=100).find_map(|percent| {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
