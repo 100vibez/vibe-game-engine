@@ -15,7 +15,7 @@ The assets of the Vibe game engine: names and handles, loaders for models and pi
 | `build_asset_pack`, `build_asset_pack_files`, `guid_of_name` | Write a list of assets into one pack file (`.vpack`) and its index (`.vidx`) |
 | `AssetStore` | Reads assets out of a pack |
 | `AssetGuid`, `VMeta`, `AssetRegistry` | Ids that stay the same when a file moves, the `.vmeta` file next to an asset, and the list of the assets of a project |
-| `ProjectDescriptor` | The file `vibe.project.toml` of a project |
+| `ProjectDescriptor` | The project file of a project, `<name>.vproject` |
 
 A game does not call the loaders. It names an asset by text in a `Mesh`, a `Material` or a `Skybox`, and `vibe-engine` loads the file on other threads and keeps it in `Assets<T>`. This crate is for tools, and for code that wants the data itself.
 
