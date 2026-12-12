@@ -107,7 +107,8 @@ fn req_rnd_024_indirect_light_takes_every_one_of_many_lamps_into_account() {
     let lamps = COLORS.map(|color| [(color, INTENSITY / EACH as f32); EACH]);
     let many = mean(&lamps.concat()).expect("there is a GPU");
     assert!(one.min_element() > 0.1, "one lamp gives {one}");
-    // The rays of a frame are few, so each colour is off by up to 4% after these frames.
+    // The rays choose their lamps by chance. From frame to frame, a colour was off by up to 4%
+    // on an RTX 2080 Super, and without the lamps of one colour it would be off by 100%.
     let difference = (many / one - 1.0).abs().max_element();
     assert!(difference < 0.1, "{many} from many lamps, {one} from one");
 }
