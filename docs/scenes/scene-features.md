@@ -85,17 +85,17 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 |
-| Cells of a grid, computed by the build | ❌&nbsp;No | | 3 |
-| A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 |
-| A header of the world that is read alone | ❌&nbsp;No | | 3 |
-| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 |
-| Content that is always loaded | ❌&nbsp;No | | 3 |
-| Named layers that the game turns on and off | ❌&nbsp;No | | 3 |
-| Loading on worker threads | ❌&nbsp;No | | 3 |
-| A budget in each frame for making loaded content active | ❌&nbsp;No | | 3 |
-| A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 |
-| Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 |
+| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Cells of a grid, computed by the build | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A header of the world that is read alone | ❌&nbsp;No | | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 ([REQ-SCENE-037](../requirements/scene/REQ-SCENE-037.md)) |
+| Content that is always loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md)) |
+| Named layers that the game turns on and off | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md), [REQ-SCENE-038](../requirements/scene/REQ-SCENE-038.md)) |
+| Loading on worker threads | ❌&nbsp;No | Assets are read and decoded on threads. The entities of a scene are not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
+| A budget in each frame for making loaded content active | ❌&nbsp;No | Assets have one. The entities of a scene do not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
+| A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-040](../requirements/scene/REQ-SCENE-040.md)) |
+| Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 ([REQ-SCENE-041](../requirements/scene/REQ-SCENE-041.md)) |
 | Stand-ins for far cells (merged and simplified meshes, impostors) | ❌&nbsp;No | | Later, with the renderer |
 | Compact buffers of instances for scattered content | ❌&nbsp;No | | Later |
 | Placement by rules and a seed at run time | ❌&nbsp;No | | Later |
