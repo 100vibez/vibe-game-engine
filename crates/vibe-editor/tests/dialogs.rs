@@ -166,6 +166,25 @@ fn req_editor_031_opening_a_project_replaces_the_open_scenes() {
 }
 
 #[test]
+fn req_editor_031_a_scene_saved_in_a_new_project_opens_with_the_project() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    let root = session.create_project(dir.path(), "Game").expect("created");
+    session.create_entity("Cube");
+    let (mut harness, picker) = shell_with_picker(session);
+    let file = root.join("Content").join("Scenes").join("Main.vscene");
+    picker.answer(Some(&file));
+    click_menu(&mut harness, "File", "Save Scene As...");
+    drop(harness);
+
+    let mut reopened = self::session(&dir);
+    reopened.switch_project(&root).expect("opens");
+    assert_eq!(reopened.scenes.len(), 1);
+    let active = reopened.scenes.active_scene().expect("a scene is active");
+    assert_eq!(active.path(), Some(file.as_path()));
+}
+
+#[test]
 fn req_editor_031_cancel_and_escape_close_the_browser() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_picker(session(&dir));

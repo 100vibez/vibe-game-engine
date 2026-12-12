@@ -6,6 +6,7 @@ use vibe_assets::project::has_project_file;
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
+use crate::scene::OpenScene;
 
 use super::{EditorSession, NoticeLevel};
 
@@ -16,7 +17,8 @@ impl EditorSession {
     /// Opens the project in the directory `path`.
     ///
     /// Records it in the recent projects and in the preferences, scans its assets, and opens
-    /// its default scene when that file exists. The scenes that are open stay open.
+    /// the scenes that were open in it last, or else its default scene when that file
+    /// exists. The scenes that are open stay open.
     ///
     /// # Errors
     ///
@@ -35,7 +37,7 @@ impl EditorSession {
     /// When the project loads, every open scene is closed, whatever its changes: the caller
     /// asks the user first (see [`EditorSession::unsaved_scenes`]). Then the project is
     /// opened as by [`EditorSession::open_project`], and a new empty scene is added when it
-    /// has no default scene to open.
+    /// has no scene to open.
     ///
     /// # Errors
     ///
@@ -124,8 +126,10 @@ impl EditorSession {
         Ok(root)
     }
 
-    /// Closes every open scene, then makes `project` the open project.
+    /// Closes every open scene, then makes `project` the open project. The scenes of the
+    /// project that was open are remembered first.
     fn replace_scenes_with(&mut self, project: ProjectState, path: &Path) {
+        self.remember_open_scenes();
         let closed_scenes = self.scenes.close_all();
         for path in closed_scenes.iter().filter_map(|scene| scene.path()) {
             super::autosave::remove_copy(path);
@@ -142,7 +146,9 @@ impl EditorSession {
     }
 
     /// Makes `project`, loaded from `path`, the open project: records it, scans its assets
-    /// and opens its default scene when that file exists.
+    /// and opens the scenes that were open in it last (see
+    /// [`EditorSession::remember_open_scenes`]), or else its default scene when that file
+    /// exists.
     fn adopt_project(&mut self, project: ProjectState, path: &Path) {
         let name = project.name().to_string();
 
@@ -157,9 +163,13 @@ impl EditorSession {
 
         let default_scene = project.default_scene_path();
         self.project = Some(project);
+        self.remembered_scenes = None;
         self.initialize_asset_registry();
         self.notify(NoticeLevel::Info, format!("Opened project: {name}"));
 
+        if self.reopen_scenes() > 0 {
+            return;
+        }
         match default_scene {
             Some(scene) if scene.exists() => {
                 log::info!("Loading default scene: {}", scene.display());
@@ -242,7 +252,9 @@ impl EditorSession {
     }
 
     /// Saves the project: every changed scene that has a file, the project descriptor and
-    /// the asset registry. Scenes without a file are skipped and counted in the notice.
+    /// the asset registry. Scenes without a file are skipped and counted in the notice,
+    /// except an untitled scene that holds nothing (see [`EditorSession::unsaved_scenes`]).
+    /// The shell asks for their files first.
     ///
     /// Returns `false` when no project is loaded.
     pub fn save_project(&mut self) -> bool {
@@ -254,6 +266,7 @@ impl EditorSession {
         let descriptor_result = project.descriptor.save(&project.file);
 
         let (saved, unsaved) = self.save_dirty_scenes();
+        self.remember_open_scenes();
 
         if let Err(e) = descriptor_result {
             self.notify(
@@ -277,16 +290,17 @@ impl EditorSession {
     }
 
     /// Saves every changed scene that has a file. Returns how many were saved and how many
-    /// were skipped because they have no file.
+    /// were skipped because they have no file; a blank untitled scene is not counted.
     fn save_dirty_scenes(&mut self) -> (usize, usize) {
+        let without_file = self
+            .unsaved_scenes()
+            .iter()
+            .filter(|scene| !scene.has_file)
+            .count();
         let mut saved = 0;
-        let mut without_file = 0;
         let mut failures = Vec::new();
-        for scene in self.scenes.iter_mut().filter(|scene| scene.is_dirty()) {
-            if scene.path().is_none() {
-                without_file += 1;
-                continue;
-            }
+        let with_file = |scene: &&mut OpenScene| scene.is_dirty() && scene.path().is_some();
+        for scene in self.scenes.iter_mut().filter(with_file) {
             match scene.save() {
                 Ok(()) => saved += 1,
                 Err(e) => failures.push(format!(

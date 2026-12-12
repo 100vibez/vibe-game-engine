@@ -10,6 +10,7 @@
 mod autosave;
 mod components;
 mod entities;
+mod open_scenes;
 mod picture;
 mod play;
 mod project;
@@ -34,6 +35,7 @@ pub use crate::gizmo::{GizmoMode, GizmoSpace};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
+pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, MarkerKind, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
@@ -91,6 +93,8 @@ pub struct EditorSession {
     last_autosave: Option<Instant>,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
+    /// The open scenes last written for the loaded project.
+    remembered_scenes: Option<open_scenes::OpenScenes>,
     notices: Vec<Notice>,
     preferences_path: PathBuf,
 }
@@ -130,6 +134,7 @@ impl EditorSession {
             clipboard: Vec::new(),
             last_autosave: None,
             autosave_offers: Vec::new(),
+            remembered_scenes: None,
             notices: Vec::new(),
             preferences_path,
         }

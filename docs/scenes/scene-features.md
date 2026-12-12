@@ -85,7 +85,7 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Bounds for each entity, known without loading it | ❌&nbsp;No | A function of the build step computes a box around each entity. Nothing uses it yet | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
 | Cells of a grid, computed by the build | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
 | A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
 | A header of the world that is read alone | ❌&nbsp;No | | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |

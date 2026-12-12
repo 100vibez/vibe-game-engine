@@ -11,6 +11,9 @@ use vibe_scene::ComponentRegistry;
 /// | `RigidBody` | [`RigidBodyType`] |
 /// | `Collider` | [`Collider`]; a field that is left out takes its default |
 ///
+/// A `Collider` adds the box of its shape to the box of its entity, when the boxes of a
+/// world are computed ([`EntityBoxes`](vibe_scene::EntityBoxes)).
+///
 /// A program that spawns scenes without `Game` inserts this registry into its world as a
 /// resource, or the spawner knows only the built-in components.
 #[must_use]
@@ -18,5 +21,6 @@ pub fn component_registry() -> ComponentRegistry {
     let mut registry = ComponentRegistry::with_builtins();
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
+    registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry
 }
