@@ -35,7 +35,7 @@ The placeholder is wrong twice in a game. It is a `Material`, so the materials o
 
 Depends on REQ-SCENE-010.
 
-Without the placeholder, the editor's viewport draws the entity in its default colour, grey, and no longer blue (`EntityRenderer::prepare` in `crates/vibe-editor/src/entity_renderer.rs`). A way to tell models from other entities in the viewport, if one is wanted, has to come from the `Mesh` component and not from data written to the scene.
+Without the placeholder, the editor's viewport draws the model with the materials of its file, as a game does (REQ-EDITOR-068).
 
 Alternative considered: keep a `Material`, written with `base_color`. Rejected because of ADR-0003: it would hide the materials of the file in every scene made with the editor.
 

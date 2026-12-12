@@ -170,7 +170,7 @@ Two paths that differ only in `.`, `..` and the kind of slash are the same scene
 
 An entity with `"enabled": false` is not spawned, and neither is any entity below it in the hierarchy, whatever its own `enabled` says ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)). The `EntityIdMap` has no entry for them. `AmbientLight` and `FogSettings` on such an entity are not read.
 
-A game cannot switch such an entity on later; it has to spawn it itself. The editor's viewport hides only the disabled entity, not its children.
+A game cannot switch such an entity on later; it has to spawn it itself. The editor's viewport leaves out the same entities.
 
 ### Tags
 
@@ -415,7 +415,7 @@ This is usually a typing error, or a name from an older shape of the format. The
 
 ## Scenes from the editor
 
-The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport takes an entity's colour from `Material.base_color`.
+The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport draws the file as a game does.
 
 Scenes saved by the editor before that are in another shape:
 

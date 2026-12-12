@@ -56,13 +56,13 @@ Drag a model or a scene from the grid and release it over the viewport. Folders,
 
 The entity for a model is named after the file. It is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone. In play mode nothing is added.
 
-The editor does not load the model: in the viewport the entity is a grey cube. The entity gets one component, which names the file by its path from the project folder:
+The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
 
 ```json
 "Mesh": { "source": { "Asset": "Content/Models/robot.glb" } }
 ```
 
-It gets no `Material`, so a game draws the model with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
+It gets no `Material`, so the model is drawn with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
 
 ## Thumbnails
 

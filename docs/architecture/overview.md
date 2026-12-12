@@ -17,13 +17,13 @@ This page describes what the code does today.
 | `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
 | `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `SceneRenderer`, `HeadlessRenderer` and the prelude | All of the above |
-| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
+| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-engine`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
 
 `vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
 
 `vibe-audio` cannot play sound yet.
 
-The editor does not use `vibe-engine` or `vibe-physics`. Its viewport draws every entity as a coloured cube. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](../scenes/scene-format.md#scenes-from-the-editor).
+The editor draws its viewport with `SceneRenderer` of `vibe-engine`, as a game draws the same scene. It runs no `Game`. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](../scenes/scene-format.md#scenes-from-the-editor).
 
 `vibe-engine` exposes the other crates as modules: `vibe_engine::core`, `input`, `renderer`, `physics`, `assets`, `audio` and `scene`. `vibe_engine::prelude` holds the types most games need.
 

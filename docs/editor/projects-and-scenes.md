@@ -110,7 +110,7 @@ Nothing is autosaved in play mode. A scene that was never saved has no file and 
 
 ## Play, Pause and Stop
 
-These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, do not run the scene. No game systems, physics or scripts are started, and the viewport looks the same.
+These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, do not run the scene. No game systems, physics or scripts are started. The viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
 
 | Button | What happens |
 |---|---|

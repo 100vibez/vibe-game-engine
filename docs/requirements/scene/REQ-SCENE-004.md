@@ -15,7 +15,7 @@ Scene spawning SHALL NOT spawn an entity whose `enabled` field is `false`, nor a
 
 ## Rationale
 
-`EntityData` has an `enabled` field that defaults to `true` (`crates/vibe-scene/src/entity.rs`). `SceneSpawner::spawn` and `SceneSpawner::spawn_entity_data` never read it, so a game spawns and draws an entity that the scene marks as disabled. The editor reads the field: `EntityRenderer::prepare` in `crates/vibe-editor/src/entity_renderer.rs` skips a disabled entity, `entity_at` in `crates/vibe-editor/src/shell/viewport/pick.rs` does not pick it, and the Inspector has a checkbox for it. The editor and the game therefore show different things for the same file.
+`EntityData` has an `enabled` field that defaults to `true` (`crates/vibe-scene/src/entity.rs`). `SceneSpawner::spawn` and `SceneSpawner::spawn_entity_data` never read it, so a game spawns and draws an entity that the scene marks as disabled. The editor reads the field: its viewport does not draw a disabled entity, a click does not select it, and the Inspector has a checkbox for it. The editor and the game therefore show different things for the same file.
 
 `spawn_scene_document` in `crates/vibe-engine/src/game.rs` reads `AmbientLight` and `FogSettings` from every entity of the document, also without reading `enabled`.
 

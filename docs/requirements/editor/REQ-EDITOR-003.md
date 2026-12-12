@@ -32,4 +32,4 @@ Tests in `crates/vibe-editor/tests/viewport.rs`, named `req_editor_003_*`: they 
 
 ## Notes
 
-The scene is drawn by the editor's own small renderer, as in the old interface: every entity is a cube. Drawing it with the engine renderer is a separate piece of work.
+The scene is drawn by the engine's renderer (REQ-EDITOR-068), and the grid over it (REQ-EDITOR-071).

@@ -214,7 +214,7 @@ fn req_editor_068_a_scene_without_a_light_is_lit_and_stays_without_one() {
     let lit = viewport.render(&mut shell);
     let brighter = brighter_pixels(&lit, &background);
     assert!(brighter > 500, "{brighter} pixels of the cube are brighter");
-    let file = dir.path().join("dark.vibe");
+    let file = dir.path().join("dark.vscene");
     shell
         .session
         .save_active_scene_as(&file, std::time::Instant::now());
@@ -294,7 +294,7 @@ fn req_editor_068_a_scene_that_a_game_refuses_is_shown_with_a_message() {
     // An instance of a scene that is not there, beside it.
     let document = shell.session.active_document_mut().expect("scene");
     document.get_entity_mut(cube).expect("cube").parent = None;
-    document.add_entity(EntityData::new("House").with_instance("house.vibe"));
+    document.add_entity(EntityData::new("House").with_instance("house.vscene"));
     assert_eq!(differing(&whole, &viewport.render(&mut shell)), 0);
     assert_eq!(shell.session.take_notices().len(), 1);
 }

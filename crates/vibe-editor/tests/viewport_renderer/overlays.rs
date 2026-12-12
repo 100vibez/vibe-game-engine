@@ -177,7 +177,7 @@ fn req_editor_071_the_overlays_put_nothing_into_the_scene() {
         before.expect("text"),
         "the scene is another one"
     );
-    let file = dir.path().join("demo.vibe");
+    let file = dir.path().join("demo.vscene");
     shell
         .session
         .save_active_scene_as(&file, std::time::Instant::now());
