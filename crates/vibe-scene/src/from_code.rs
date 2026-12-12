@@ -57,7 +57,11 @@ impl SceneSpawner {
 /// by the transform. An instance inside the scene gets a derived id here; the spawner then
 /// derives the ids of its entities from that id, which is the rule for a scene inside a
 /// scene inside a scene.
-fn as_instance(scene: &SceneDocument, instance: Uuid, transform: &Transform) -> SceneDocument {
+pub(crate) fn as_instance(
+    scene: &SceneDocument,
+    instance: Uuid,
+    transform: &Transform,
+) -> SceneDocument {
     let mut scene = scene.clone();
     let new_id = |entity: &EntityData| (entity.id, derived_id(instance, &[entity.id]));
     let new_ids: NewIds = scene.entities.iter().map(new_id).collect();
@@ -77,7 +81,7 @@ fn as_instance(scene: &SceneDocument, instance: Uuid, transform: &Transform) -> 
 /// The transform `local`, which is relative to `outer`, in the space that `outer` is in.
 /// This is what an entity with `local` under a parent with `outer` would get, when the
 /// scale of `outer` is the same on all axes or `local` is not rotated.
-fn placed(outer: &Transform, local: &Transform) -> Transform {
+pub(crate) fn placed(outer: &Transform, local: &Transform) -> Transform {
     Transform {
         position: outer.position + outer.rotation * (outer.scale * local.position),
         rotation: outer.rotation * local.rotation,
