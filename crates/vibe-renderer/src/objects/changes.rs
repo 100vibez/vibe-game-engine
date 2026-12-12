@@ -1,0 +1,72 @@
+//! What is different between the former and the new contents of the table.
+
+use std::collections::HashMap;
+
+use super::{BatchKey, Bounds, DrawObject, SurfaceKind};
+use crate::gi::TraceObject;
+use crate::pbr::ModelUniformPbr;
+
+/// Objects, and the rows of the table that they use.
+type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
+
+/// Everything about an object that its shadow depends on: its mesh and material, its place
+/// and transform, whether it moves, and its holes. Numbers are compared by their bits.
+type Look = (BatchKey, [u32; 4], [u32; 16], bool, Option<[u32; 5]>);
+
+fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
+    let row = &rows[object.row as usize];
+    // Where a masked object has holes depends on the values of its material.
+    let holes = (object.kind == SurfaceKind::Masked).then(|| {
+        let [a, b, c, d] = row.texture_params;
+        [row.base_color[3], a, b, c, d].map(f32::to_bits)
+    });
+    let Bounds { center, radius } = object.bounds;
+    let place = center.extend(radius).to_array().map(f32::to_bits);
+    let transform = bytemuck::cast(row.model);
+    (object.batch_key(), place, transform, object.moving, holes)
+}
+
+/// Whether a surface reflects or sends out other light than before. Objects that appear
+/// or disappear are found by their place.
+pub(super) fn surfaces_differ(before: &[TraceObject], after: &[TraceObject]) -> bool {
+    let mut pairs = before.iter().zip(after);
+    pairs.any(|(a, b)| a.albedo != b.albedo || a.emissive != b.emissive)
+}
+
+/// Where two sets of objects differ, and whether what is there moves.
+///
+/// An object that only has another number is not a difference. When an entity is removed,
+/// the world puts another one in its place, and the order of the objects changes.
+pub(super) fn changed_places(before: Contents<'_>, after: Contents<'_>) -> Vec<(Bounds, bool)> {
+    let is_kept = |index: usize| match (before.0.get(index), after.0.get(index)) {
+        (Some(a), Some(b)) => look(a, before.1) == look(b, after.1),
+        _ => false,
+    };
+    // Most objects keep their number, and are not looked for.
+    let others: Vec<usize> = (0..before.0.len().max(after.0.len()))
+        .filter(|index| !is_kept(*index))
+        .collect();
+    let former = || others.iter().filter_map(|index| before.0.get(*index));
+    let new = || others.iter().filter_map(|index| after.0.get(*index));
+
+    let mut unmatched: HashMap<Look, usize> = HashMap::new();
+    for object in new() {
+        *unmatched.entry(look(object, after.1)).or_default() += 1;
+    }
+    // Whether there is one more object with this look, which is then used up.
+    let mut take = |look: Look| match unmatched.get_mut(&look) {
+        Some(count) if *count > 0 => {
+            *count -= 1;
+            true
+        }
+        _ => false,
+    };
+    let gone: Vec<_> = former()
+        .filter(|object| !take(look(object, before.1)))
+        .collect();
+    let come = new().filter(|object| take(look(object, after.1)));
+    let changed = gone.into_iter().chain(come);
+    changed
+        .map(|object| (object.bounds, object.moving))
+        .collect()
+}
