@@ -25,8 +25,8 @@ const CAMERA_KEYS: [KeyCode; 6] = [
     KeyCode::Digit5,
     KeyCode::Digit6,
 ];
-const KEYS: &str = "1-6 cameras of the file, W A S D Q E move (Shift: faster), arrows turn, \
-                    V wait for the display, T times of the passes, H hide the text";
+const KEYS: &str = "1-6 cameras of the file, W A S D Q E move (Shift: faster), \
+                    arrows or the right mouse button turn, V wait for the display, T times of the passes, H hide the text";
 
 /// Moves the camera with keys, switches effects and writes the text. Moving is the job of
 /// the engine's `FlyCameraPlugin`.
