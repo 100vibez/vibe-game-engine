@@ -171,6 +171,35 @@ fn req_editor_003_the_pane_asks_for_its_size_in_physical_pixels() {
 }
 
 #[test]
+fn req_editor_003_a_pane_with_no_area_keeps_the_last_size() {
+    let dir = TempDir::new().expect("temp dir");
+    let session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_fonts)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    let mut gpu = gpu();
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
+    let shell = harness.state_mut();
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, shell);
+    let size = target.size();
+    assert!(size[0] > 100 && size[1] > 100, "{size:?}");
+
+    // A window made as small as it gets, as when it is minimized: the pane has no area.
+    harness.set_size(egui::vec2(0.0, 0.0));
+    harness.run();
+    let asked = harness.state().viewport.size_px;
+    assert!(asked.contains(&0), "the pane asks for {asked:?}");
+    let shell = harness.state_mut();
+    target.render(&gpu.device, &gpu.queue, &mut gpu.painter, shell);
+    assert_eq!(target.size(), size);
+}
+
+#[test]
 fn req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones() {
     let dir = TempDir::new().expect("temp dir");
     let mut gpu = gpu();

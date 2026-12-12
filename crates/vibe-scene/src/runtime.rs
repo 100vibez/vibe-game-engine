@@ -176,3 +176,8 @@ fn take_u32(rest: &mut &[u8]) -> Option<u32> {
     let bytes = take(rest, 4)?.try_into().ok()?;
     Some(u32::from_le_bytes(bytes))
 }
+
+/// The name of the encoding of the bytes of a runtime scene, and its version.
+pub(crate) fn encoding() -> (&'static str, u32) {
+    (ENCODING, ENCODING_VERSION)
+}

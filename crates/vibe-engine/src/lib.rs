@@ -73,8 +73,8 @@ mod scenes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 pub use scene_pack::{
-    build_scene_pack, build_scene_pack_files, BuiltSceneReport, ScenePackError, ScenePackReport,
-    ScenePackSettings,
+    build_scene_pack, build_scene_pack_files, BuiltSceneReport, PackedSceneError, ScenePack,
+    ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
 };
 
 // Re-export all engine modules

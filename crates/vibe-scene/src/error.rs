@@ -99,6 +99,11 @@ pub enum SceneError {
     #[error("The runtime scene cannot be used: {0}")]
     RuntimeScene(String),
 
+    /// Runtime scenes were built with other component types, or another form or encoding,
+    /// than this program has (REQ-SCENE-029). The text names the first thing that differs.
+    #[error("The runtime scenes were built for another program: {0}. Build the scenes again")]
+    Stamp(String),
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),

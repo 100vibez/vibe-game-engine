@@ -59,7 +59,8 @@ fn req_text_006_a_text_that_stands_still_costs_its_draw_and_no_uploads() {
     // Seven letters of two triangles.
     assert_eq!(with.triangles, without.triangles + 14);
     assert_eq!(with.uploaded_bytes, without.uploaded_bytes);
-    assert_eq!((with.buffers, with.textures, with.pipelines), (0, 0, 0));
+    assert_eq!((with.buffers, with.textures), (0, 0));
+    assert_eq!((with.bind_groups, with.pipelines), (0, 0));
     assert!(passes(&mut stage.renderer).iter().any(|name| name == PASS));
 
     // Moving a text sends its place, and no glyphs.
@@ -69,7 +70,16 @@ fn req_text_006_a_text_that_stands_still_costs_its_draw_and_no_uploads() {
     let moved = counts(&mut stage.renderer);
     let sent = moved.uploaded_bytes - without.uploaded_bytes;
     assert!((1..=256).contains(&sent), "{sent} bytes for a moved text");
-    assert_eq!((moved.buffers, moved.textures), (0, 0));
+    assert_eq!((moved.buffers, moved.bind_groups), (0, 0));
+
+    // A text that is hidden for some frames and shown again makes no new objects.
+    for visible in [false, false, false, true] {
+        let world = stage.renderer.world_mut();
+        let mut text = world.get_mut::<TextInWorld>(entity).expect("the text");
+        text.visible = visible;
+        let counts = counts(&mut stage.renderer);
+        assert_eq!((counts.buffers, counts.bind_groups), (0, 0), "{visible}");
+    }
 
     // After the last text, only the empty pass is left.
     stage.renderer.world_mut().despawn(entity);

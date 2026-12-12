@@ -61,8 +61,9 @@ fn trail(text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) -> Optio
 }
 
 /// Checks the light of a text in motion. Measured: 0.0001 behind it, and 0.004 when the camera
-/// moves, as the wall then reflects another part of the sky; and 0.01 to 0.03 lost. When the pass does not draw the motion, the smoothing takes a black wall for the past of the
-/// letters, and 0.24 to 0.33 of their light is lost.
+/// moves, as the wall then reflects another part of the sky; and 0.01 to 0.02 lost. When the pass
+/// does not draw the motion, the smoothing takes a black wall for the past of the letters, and
+/// 0.12 to 0.35 of their light is lost.
 fn check(name: &str, text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) {
     let (behind, lost) = require_gpu!(trail(text, advance));
     println!("{name}: {behind} behind, {lost} lost");
@@ -103,19 +104,32 @@ fn req_text_006_7_a_text_that_moves_leaves_no_trail() {
     check("over objects", &text.over_objects(), to_the_side);
 }
 
-/// The engine moves these texts itself, when the camera moves.
+/// The engine turns and scales these texts itself when the camera moves. Two of them also move to
+/// the side, as they would stay at the middle of the picture otherwise.
 #[test]
 fn req_text_006_7_a_text_that_follows_the_camera_leaves_no_trail() {
-    let around = |stage: &mut Stage, _, frame: u32| {
+    let around = |stage: &mut Stage, frame: u32| {
         let turned = Quat::from_rotation_y((frame as f32 - FRAMES as f32) * 0.02);
         stage.look_from(turned * Vec3::new(0.0, 0.0, DISTANCE));
     };
-    let nearer = |stage: &mut Stage, _, frame: u32| {
+    let nearer = |stage: &mut Stage, frame: u32| {
         stage.look_from(Vec3::new(0.0, 0.0, DISTANCE + 2.0 - frame as f32 * 0.1));
     };
     let text = white("Moving", 0.8);
-    check("standing still", &text, around);
-    check("facing", &text.clone().facing_camera(), around);
+    check("standing still", &text, |stage, _, frame| {
+        around(stage, frame);
+    });
+    check(
+        "facing",
+        &text.clone().facing_camera(),
+        |stage, text, frame| {
+            around(stage, frame);
+            to_the_side(stage, text, frame);
+        },
+    );
     let on_screen = white("Moving", 40.0).sized_on_screen();
-    check("of one size", &on_screen, nearer);
+    check("of one size", &on_screen, |stage, text, frame| {
+        nearer(stage, frame);
+        to_the_side(stage, text, frame);
+    });
 }

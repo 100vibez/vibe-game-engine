@@ -135,16 +135,13 @@ impl WorldText {
     }
 
     /// Puts the texts at their places in a frame, one for each text of [`Self::set_texts`], and
-    /// returns what the pass draws. `None` when there is nothing to draw.
+    /// returns what the pass draws. `None` before the first text that has a glyph.
     pub fn place(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         places: &[WorldTextPlace],
     ) -> Option<WorldTextFrame> {
-        if self.runs.is_empty() {
-            return None;
-        }
         let rows: Vec<PlaceRow> = places.iter().map(row_of).collect();
         self.places
             .write(device, queue, bytemuck::cast_slice(&rows));
@@ -176,6 +173,10 @@ fn row_of(place: &WorldTextPlace) -> PlaceRow {
     }
 }
 
+/// The size of a new buffer in bytes, if its contents need no more: room for 256 glyphs, or the
+/// places of 113 texts.
+const SMALLEST_BUFFER: u64 = 16 * 1024;
+
 /// A buffer that is made larger when its contents need it, and written only when they change.
 struct KeptBuffer {
     label: &'static str,
@@ -203,7 +204,7 @@ impl KeptBuffer {
             Some(buffer) if buffer.size() >= size => buffer,
             _ => device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some(self.label),
-                size: size.next_power_of_two().max(1024),
+                size: size.next_power_of_two().max(SMALLEST_BUFFER),
                 usage: self.usage,
                 mapped_at_creation: false,
             }),

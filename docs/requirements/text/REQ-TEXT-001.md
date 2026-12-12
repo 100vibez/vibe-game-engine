@@ -32,7 +32,7 @@ Tests named `req_text_001_*` in `crates/vibe-text/tests/fonts.rs`, without a GPU
 
 **Not covered by a test yet (#496):** criterion 2: the same widths and line breaks on macOS and Windows; CI runs only on Linux.
 
-**Not met yet (#492):** criterion 3: with only a bold face loaded, a weight of 400 is drawn in the built-in font, not in the nearest face.
+A weight that the family does not have takes the nearest face, as CSS chooses it: `req_text_001_3_a_weight_or_a_style_the_family_lacks_uses_the_nearest_face` loads one face at a time and then the regular and bold faces together. `req_text_001_3_a_variable_font_draws_the_weight_asked_for` checks that a variable font draws each weight of its range as asked (#492).
 
 ## Notes
 

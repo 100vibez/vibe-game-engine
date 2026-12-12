@@ -113,7 +113,7 @@ impl Node for ScalePass {
         // The builder gives this pass the light at the size of the display as its target.
         let target = resources.targets.surface.as_ref();
         let target = target.ok_or_else(|| missing("display"))?;
-        let group = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Scale to Display"),
             layout: &self.layout,
             entries: &[

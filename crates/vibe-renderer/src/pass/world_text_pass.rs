@@ -7,15 +7,16 @@ use std::sync::Mutex;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Device, Queue, RenderPipeline, Sampler, ShaderStages};
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 use super::MOTION_VECTORS_FORMAT;
 use crate::pbr::{
-    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group_layout,
-    create_ibl_bind_group_layout, create_lighting_bind_group, create_lighting_bind_group_layout,
-    create_shadow_bind_group_layout, SurfaceEntry, SurfaceShader,
+    camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group_layout,
+    create_ibl_bind_group_layout, create_lighting_bind_group_layout,
+    create_shadow_bind_group_layout, lighting_bind_group, SurfaceEntry, SurfaceShader,
 };
 use crate::shader;
 use crate::text::{WorldTextFrame, WORLD_GLYPH_LAYOUT};
@@ -101,14 +102,15 @@ impl WorldTextPass {
         }
     }
 
-    /// The bind groups of a frame, each with its number.
+    /// The bind groups of a frame, each with its number. They are asked for also when there is
+    /// nothing to draw, so that a text that comes and goes makes none.
     fn groups(
         &self,
-        ctx: &NodeContext<'_>,
+        ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         texts: &WorldTextFrame,
     ) -> Result<[(u32, wgpu::BindGroup); 6], NodeError> {
-        let (device, layouts) = (ctx.device, &self.layouts);
+        let (kept, layouts) = (&mut *ctx.bind_groups, &self.layouts);
         let camera = &resources.view()?.camera;
         let light = resources.light_buffers()?;
         let surface_layouts = SurfaceLayouts {
@@ -121,19 +123,16 @@ impl WorldTextPass {
         };
         let shader = self.settings.shader;
         let [shadows, effects] =
-            surface_groups(device, shader, &surface_layouts, &samplers, resources)?;
+            surface_groups(kept, shader, &surface_layouts, &samplers, resources)?;
         let sky = resources.ibl_bind_group().ok_or_else(|| missing("sky"))?;
         let label = "World Text";
         Ok([
-            (
-                0,
-                create_camera_bind_group(device, &layouts.camera, camera, label),
-            ),
+            (0, camera_bind_group(kept, &layouts.camera, camera, label)),
             (
                 1,
-                create_lighting_bind_group(device, &layouts.lighting, &light, label),
+                lighting_bind_group(kept, &layouts.lighting, &light, label),
             ),
-            (2, self.text_group((device, ctx.queue), resources, texts)),
+            (2, self.text_group((kept, ctx.queue), resources, texts)),
             (3, shadows),
             (5, wgpu::BindGroup::clone(sky)),
             (6, effects),
@@ -143,7 +142,7 @@ impl WorldTextPass {
     /// Writes the views of the frame, and binds them with the texts (group 2).
     fn text_group(
         &self,
-        (device, queue): (&Device, &Queue),
+        (kept, queue): (&mut KeptBindGroups, &Queue),
         resources: &PassResources,
         texts: &WorldTextFrame,
     ) -> wgpu::BindGroup {
@@ -167,7 +166,7 @@ impl WorldTextPass {
             .zip(bindings)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        kept.get(&wgpu::BindGroupDescriptor {
             label: Some("World Text"),
             layout: &self.layouts.text,
             entries: &entries,
@@ -321,6 +320,9 @@ impl Node for WorldTextPass {
         }
         let groups = self.groups(ctx, resources, texts)?;
 
+        if texts.runs.is_empty() {
+            return Ok(());
+        }
         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("World Text"),
             color_attachments: &attachments,

@@ -11,6 +11,7 @@ use wgpu::{BindGroup, Buffer, CommandEncoder, Device, Queue, Sampler, TextureFor
 
 use super::frame_buffers::{SceneBuffers, ViewBuffers};
 use super::frame_settings::FrameSettings;
+use super::kept_bind_groups::KeptBindGroups;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::objects::{CameraLists, ObjectTable};
@@ -70,6 +71,8 @@ pub struct NodeContext<'a> {
     pub queue: &'a Queue,
     /// Command encoder for recording GPU commands.
     pub encoder: &'a mut CommandEncoder,
+    /// The bind groups that the pass keeps from frame to frame.
+    pub(crate) bind_groups: &'a mut KeptBindGroups,
     /// Current frame index (for double/triple buffering).
     pub frame_index: u64,
     /// Time since last frame in seconds.
@@ -106,7 +109,7 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
-    /// The texts in the world, if there are any.
+    /// The texts in the world, from the first one on.
     pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,

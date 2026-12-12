@@ -32,7 +32,7 @@
 
 ### What tells the smoothing that a text moves
 
-1. **Nothing**, as for transparent objects. A third of the light of a moving text is lost (measured below).
+1. **Nothing**, as for transparent objects. Up to a third of the light of a moving text is lost (measured below).
 2. **The text is drawn after the smoothing.** No trail, but its depth test against a picture whose samples move in every frame makes its edges at objects jump.
 3. **The text is drawn into the motion vectors too**, by the same pass.
 
@@ -56,7 +56,7 @@ Option 3, option 2, option 3 and option 3.
 - **The layout** is made once, at the size of the field. A new size, place or angle of a text sends one matrix and lays out nothing.
 - **The shader** lights a text with the functions of every other surface (`light_of` and `apply_fog` in `crates/vibe-renderer/src/shaders/surface/shared.wgsl`), as a matt surface whose front is where the camera is.
 - **The motion.** The engine keeps the matrix of each text from the frame before, also for texts that the engine turns or scales itself. The pass writes the motion of every pixel within 1.5 pixels of a glyph, because the smoothing takes the motion of one of the pixels around each.
-- **A game without a text in the world** has no pass, pipeline, buffer or atlas for it. The first such text puts the pass into the frame, where it stays. A frame in which no text is left draws nothing in it.
+- **A game without a text in the world** has no pass, pipeline, buffer or atlas for it. The first such text puts the pass into the frame, where it stays. A frame in which no text is left draws nothing in it. Later frames make no buffer, bind group or pipeline for texts that stand still, move, or are hidden and shown again (REQ-RND-035).
 
 ## What was measured
 
@@ -67,7 +67,7 @@ On an RTX 2080 Super, at 480 x 270 pixels, by the tests of the requirement.
 | Width of an edge from 10 to 90 percent of the light, letters as high as the picture | 0.7 pixels; 1.1 with temporal anti-aliasing | |
 | Small text (5 to 12 pixels) while the camera moves: change of the light of the letters that has no reason, as a part of the change that has one | 0.01 to 0.07; 0.14 when turned by 69 degrees | 0.33 to 1.9 with one sample for each pixel |
 | The same with temporal anti-aliasing | 0.64 | 0.99 for solid bars one pixel wide |
-| Light that a text loses while it moves 2.3 pixels in each frame, with temporal anti-aliasing | 0.01 to 0.03 | 0.24 to 0.33 without its motion |
+| Light that a text loses while it moves 2.3 pixels in each frame, with temporal anti-aliasing | 0.01 to 0.02 | 0.19 to 0.35 without its motion; 0.12 for a text that stands still while the camera goes around it |
 
 The pass takes 0.08 ms of GPU time at 1920 x 1080 for a lit text that fills the picture, and 0.02 ms for 720 letters that are 10 pixels high.
 

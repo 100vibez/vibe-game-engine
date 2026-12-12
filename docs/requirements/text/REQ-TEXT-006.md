@@ -39,9 +39,9 @@ Tests named `req_text_006_<criterion>_*`. Most draw a white text that shines in 
 | 4 | `text_in_world/look.rs`: a cube hides the half of a text that is behind it, and nothing of a text in front of it or of one over objects; texts hide each other |
 | 5 | `text_in_world/look.rs`: light that follows the strength of the sun, as bright as a wall of the same colour, dark in a shadow; a shining text that the sun does not change |
 | 6 | `text_in_world/look.rs`: the pixels of each colour against the same text on the screen, for an outline, a shadow and both; the glyphs stay in front |
-| 7 | `text_in_world/motion.rs`: the light behind a moving text and the light that it lacks, against the same text standing still, when the text moves or turns and when the camera moves; also for texts that face the camera or keep their size. Without the motion that the pass draws, 24 to 33 percent of the light is lost, and with it 1 to 3 |
+| 7 | `text_in_world/motion.rs`: the light behind a moving text and the light that it lacks, against the same text standing still, when the text moves or turns and when the camera moves; also for texts that face the camera or keep their size. Without the motion that the pass draws, 12 to 35 percent of the light is lost, and with it at most 2 |
 
-Beyond the criteria: `text_in_world/cost.rs` checks that a world without a text has the same work and the same passes as before, and that a text that stands still sends nothing. `crates/vibe-engine/tests/world_text_scene.rs` checks scene files, runtime scenes and the font as an asset.
+Beyond the criteria: `text_in_world/cost.rs` checks that a world without a text has the same work and the same passes as before, and that a text that stands still sends nothing and makes no GPU object. `crates/vibe-engine/tests/frame_counts.rs` has texts in the scene whose later frames make no GPU objects, with every version of every slot. `crates/vibe-engine/tests/world_text_scene.rs` checks scene files, runtime scenes and the font as an asset.
 
 ## Notes
 

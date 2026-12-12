@@ -23,8 +23,8 @@ use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use vibe_core::ecs::{Component, Entity, World};
 
-use crate::fields::unknown_fields;
-use crate::SpawnProblem;
+use crate::fields::{field_names, unknown_fields};
+use crate::{SpawnProblem, TypeStamp};
 
 mod encoding;
 
@@ -52,6 +52,9 @@ struct ComponentInfo {
     unknown_fields: Option<fn(&serde_json::Value) -> Vec<String>>,
     /// The binary encoding of the type, when the type is known (REQ-SCENE-027).
     codec: Option<Codec>,
+    /// The names of the fields of the type in their order, when the type is known and is a
+    /// struct with named fields (REQ-SCENE-029).
+    fields: Option<fn() -> Option<&'static [&'static str]>>,
 }
 
 /// Registry for serializable components.
@@ -155,6 +158,7 @@ impl ComponentRegistry {
             type_id,
             unknown_fields: Some(unknown_fields::<T>),
             codec: Some(Codec::of(read::<T>)),
+            fields: Some(field_names::<T>),
         };
 
         self.components.insert(name_string.clone(), info);
@@ -212,6 +216,7 @@ impl ComponentRegistry {
             type_id,
             unknown_fields: None,
             codec: None,
+            fields: None,
         };
 
         self.components.insert(name_string.clone(), info);
@@ -264,6 +269,24 @@ impl ComponentRegistry {
         Ok(info
             .unknown_fields
             .map_or_else(Vec::new, |find| find(value)))
+    }
+
+    /// What the stamp of runtime scenes has for a registered name (REQ-SCENE-029): the name
+    /// and the names of the fields of its type, in their order. The fields are `None` for a
+    /// name whose type does not give them: a setting, a type with a function of its own,
+    /// and a type that is not a struct with named fields. `None` for a name that the
+    /// registry does not have.
+    pub(crate) fn type_stamp(&self, name: &str) -> Option<TypeStamp> {
+        let fields = match self.components.get(name) {
+            Some(info) => info.fields.and_then(|fields| fields()),
+            None if self.is_setting(name) => None,
+            None => return None,
+        };
+        let fields = fields.map(|fields| fields.iter().map(ToString::to_string).collect());
+        Some(TypeStamp {
+            name: name.to_owned(),
+            fields,
+        })
     }
 
     /// Checks if a component type is registered.
