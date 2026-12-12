@@ -293,11 +293,33 @@ fn req_rnd_018_new_settings_and_a_new_size_of_the_window_change_no_rule() {
     check_rules(&mut maps, "in a window of another size");
 }
 
+// REQ-RND-018, criterion 5
+#[test]
+fn req_rnd_018_a_tower_that_begins_in_the_map_and_ends_far_above_it_throws_its_shadow() {
+    // The sun comes from the left, and the shadow of the top falls 100 m to the right.
+    let mut scene = TestScene::with_floor(Vec3::new(100.0, 8.0, 16.0), Vec3::X * 100.0);
+    let down = Vec3::new(0.25, -1.0, 0.0).normalize();
+    let mut sun = DirectionalLight::new(down, Vec3::ONE).with_shadows(true);
+    sun.shadow_distance = f32::MAX;
+    scene.sun(sun);
+    scene.cube(
+        Vec3::ZERO,
+        Vec3::new(400.0, 0.1, 400.0),
+        matte(0.5, 0.5, 0.5),
+    );
+    let tower = Vec3::new(3.0, 440.0, 3.0);
+    scene.cube(Vec3::Y * tower.y / 2.0, tower, matte(0.5, 0.5, 0.5));
+    let shot = require_gpu!(scene.shoot("shadow_of_a_tower", &config(), 1));
+    let place = Vec3::new(100.0, 0.05, 0.0);
+    let (shadow, open) = (shot.luma(place), shot.luma(place + Vec3::Z * 5.0));
+    assert!(shadow < open - 0.1, "{shadow}, and {open} beside");
+}
+
 // REQ-RND-018, criterion 5. The counters say that an object is drawn, and this says that it
-// is not cut off. Objects more than 100 m above the area of a map are (see the requirement).
+// is not cut off. The depth of a map begins 100 m above its area.
 #[test]
 fn req_rnd_018_an_object_high_above_the_ground_throws_its_shadow() {
-    for height in [20.0, 90.0] {
+    for height in [20.0, 90.0, 150.0, 2000.0] {
         let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 12.0), Vec3::ZERO);
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_shadows(true));
         let place = Vec3::Y * height;

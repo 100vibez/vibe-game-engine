@@ -75,7 +75,7 @@ impl ShadowPass {
             contents: bytemuck::bytes_of(&CsmUniform::disabled()),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let pipeline = ShadowPipeline::new(device);
+        let pipeline = ShadowPipeline::for_sun(device);
         Self {
             untextured: pipeline.create_untextured(device, &DefaultTextures::new(device, queue)),
             uniform: Arc::new(uniform),
