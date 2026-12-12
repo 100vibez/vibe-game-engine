@@ -8,6 +8,8 @@
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
 
+mod changes;
+
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -19,6 +21,7 @@ use crate::culling::Frustum;
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
+use changes::{changed_places, surfaces_differ};
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
@@ -548,43 +551,6 @@ impl ObjectTable {
     pub fn changes(&self) -> &[Bounds] {
         &self.changes
     }
-}
-
-/// Whether a surface reflects or sends out other light than before. Objects that appear
-/// or disappear are found by their place.
-fn surfaces_differ(before: &[TraceObject], after: &[TraceObject]) -> bool {
-    let mut pairs = before.iter().zip(after);
-    pairs.any(|(a, b)| a.albedo != b.albedo || a.emissive != b.emissive)
-}
-
-/// Where two sets of objects differ, and whether what is there moves. Objects in the same
-/// order are compared with each other, which finds all changes, and more than needed when
-/// something is inserted.
-fn changed_places(
-    before: (&[DrawObject], &[ModelUniformPbr]),
-    after: (&[DrawObject], &[ModelUniformPbr]),
-) -> Vec<(Bounds, bool)> {
-    // Where a masked object has holes depends on the values of its material.
-    let holes = |object: &DrawObject, rows: &[ModelUniformPbr]| {
-        let row = &rows[object.row as usize];
-        let alpha = (row.base_color[3], row.texture_params);
-        (object.kind == SurfaceKind::Masked).then_some(alpha)
-    };
-    let same = |a: &DrawObject, b: &DrawObject| {
-        a.batch_key() == b.batch_key()
-            && a.bounds == b.bounds
-            && a.moving == b.moving
-            && before.1[a.row as usize].model == after.1[b.row as usize].model
-            && holes(a, before.1) == holes(b, after.1)
-    };
-    let place = |object: &DrawObject| (object.bounds, object.moving);
-    let common = before.0.len().min(after.0.len());
-    let pairs = before.0.iter().zip(after.0).filter(|(a, b)| !same(a, b));
-    pairs
-        .flat_map(|(a, b)| [place(a), place(b)])
-        .chain(before.0[common..].iter().map(place))
-        .chain(after.0[common..].iter().map(place))
-        .collect()
 }
 
 /// Creates the layout of the table for pipelines. The shader needs

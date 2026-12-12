@@ -5,6 +5,8 @@
 //! names repeat, by their size or place.
 
 mod context_menu;
+mod empty_grid;
+mod thumbnails;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

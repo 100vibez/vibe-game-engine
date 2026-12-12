@@ -18,6 +18,7 @@ mod from_code;
 mod id_map;
 mod instances;
 mod overrides;
+mod parts;
 mod registry;
 mod runtime;
 mod sources;

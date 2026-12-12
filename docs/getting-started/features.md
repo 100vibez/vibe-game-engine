@@ -31,11 +31,11 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Device | State |
 |---|---|
 | Keyboard | Pressed, just pressed and just released, per key |
-| Mouse | Position, movement, buttons, scroll wheel |
+| Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel |
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 
-See [Input](../systems/input.md). Known input defects and missing parts are recorded as requirements REQ-INPUT-001 to 007 in the [requirements index](../requirements/catalog.md).
+See [Input](../systems/input.md). Missing parts are listed there, and recorded as requirements of the area `INPUT` in the [requirements index](../requirements/catalog.md).
 
 ## Physics
 
@@ -55,7 +55,7 @@ It is at an early stage. The viewport does not use the engine's renderer, the Pl
 
 ## User interface
 
-The editor's interface is drawn with egui. Games have no user interface yet: the engine draws text, such as the debug overlay, with its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
+The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 

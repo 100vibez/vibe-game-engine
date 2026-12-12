@@ -53,7 +53,7 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | Open |
 | #322 | Draw the pose between two fixed steps of physics (REQ-PHYS-003) | Needs a decision between two ways |
 | #373 | What the engine needs for 2D games | A decision record, not started |
-| #474 | Tests for the criteria of requirements that no test checks yet | Found by #471 |
+| #488 to #498 | Bugs, and gaps that need a change of code before a test can see them, found by the tests of #474 | One fix each |
 | #475 | The GPU tests of text pass without a GPU | Found by #471 |
 
 Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI).
@@ -70,18 +70,14 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-014, times of every pass | Implemented | Criterion 6 waits for the viewer of REQ-RND-016 |
 | REQ-RND-016, Sponza | Accepted | Fetched and measured. The viewer, one place for sun and sky, and the credits are missing |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
-| REQ-RND-018, kept shadow maps | Implemented | No test yet checks with the counters that a still frame draws no shadow map |
+| REQ-RND-018, kept shadow maps | Implemented | The maps of an object that has stopped are drawn for 30 more frames. Objects more than 100 m above the area of a map throw no shadow |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-021, motion of objects in TAA | Implemented | The study of anti-aliasing finds criterion 1 not met |
 | REQ-RND-024, clustered lamps | Implemented | 1.1 ms for 1,024 lamps, where 1 ms is allowed |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
-| REQ-RND-026, compressed textures in memory | Implemented | Criteria 1 and 3 are checked by inspection only |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
-| REQ-RND-031, the same pictures and speed | Implemented | The set of pictures has none without transparent objects |
 | REQ-RND-035, a still frame makes nothing | Implemented | Criterion 6: `objects-10000` is 4.4% slower, where 3% is allowed (#382) |
 | REQ-RND-028, limits for indirect light | Rejected | Replaced by the second round of the study (#201) |
-
-REQ-RND-029 criterion 8 has three settings without a test (#474).
 
 ### All requirements of the engine
 
@@ -89,13 +85,13 @@ After the check of every file against the code (#471), on 2026-12-12:
 
 | Status | Count |
 |---|---|
-| Verified | 141 |
+| Verified | 153 |
 | Implemented | 23 |
-| Accepted | 8 |
-| Proposed | 20 |
+| Accepted | 6 |
+| Proposed | 12 |
 | Rejected | 1 |
 
-27 verified requirements have a case inside a criterion that no test checks, and 10 others are `Implemented` because a whole criterion has none. Each file names its gap under *Verification*, with #474, where the tests are written.
+The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
 
 ### Promised in the design or in a decision, without a requirement
 
@@ -110,7 +106,7 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | ~~Frame graph: typed resources, and an error when it is built that names the pass~~ | Done: REQ-RND-029, criterion 7. Passes that nobody reads are still not left out by the graph |
 | Several views in one frame: split screen, mirrors, the viewport of the editor | `design.md`, "Views" |
 | A resize creates textures only, no passes and no pipelines | `design.md`, "Frame graph". Today a resize makes the passes again (a pass is kept for one size) |
-| ~~Every public setting has an effect or is removed~~ | REQ-RND-029, criterion 8. Three settings have no test yet (#474) |
+| ~~Every public setting has an effect or is removed~~ | Done: REQ-RND-029, criterion 8 (#474) |
 | Forward and deferred give the same picture, and both can be chosen | ADR-0006. Both can be chosen (`Surface`) |
 | Shaders: each piece of maths exists once, variants come from a key, pipelines are kept | `design.md`, "Shaders". The shader of surfaces has a key (#421). Other functions are still copied (section 5) |
 | Shaders and settings reload while the game runs, and an error keeps the old one | `design.md`, "Shaders" |

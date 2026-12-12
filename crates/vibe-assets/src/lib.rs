@@ -36,7 +36,7 @@
 //! ## `VMeta` Sidecar Files
 //!
 //! Each source asset has a `.vmeta` companion file storing its GUID, type, and
-//! import settings. These TOML files are human-readable and VCS-friendly.
+//! import settings. The editor writes these files, as JSON.
 //!
 //! ## Asset Registry
 //!

@@ -28,9 +28,7 @@ The old interface cannot make an entity the child of another or change a parent;
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs` and a test of the rules in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_009_*`.
-
-**Not covered by a test yet (#474):** criterion 1: that a collapsed parent is expanded by the drop; criterion 3: that dragging a row that is not selected moves only that entity while other entities are selected.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs` and a test of the rules in `crates/vibe-editor/tests/session/main.rs`, all named `req_editor_009_*`. That a collapsed parent is expanded by the drop (criterion 1) is checked by `req_editor_009_a_drop_on_a_collapsed_row_expands_it`, and that a row that is not selected moves alone (criterion 3) by `req_editor_009_a_drag_of_a_row_that_is_not_selected_moves_that_entity_only`.
 
 ## Notes
 

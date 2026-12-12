@@ -3,8 +3,10 @@
 use std::fmt;
 
 use serde::de::{self, Deserialize, DeserializeOwned, Deserializer, Visitor};
+use serde_json::Value;
 use uuid::Uuid;
 
+use crate::parts::EntityParts;
 use crate::EntityData;
 
 /// Something in the data of a scene entity that the spawner could not use.
@@ -103,9 +105,21 @@ pub fn read_setting<T: DeserializeOwned>(
     warnings: &mut Vec<SpawnWarning>,
 ) -> Option<T> {
     let data = entity.components.get(name)?.as_json();
+    setting_of(entity, name, data, warnings)
+}
+
+/// Reads the data of the setting `name` of an entity as a `T`, by the rules of
+/// [`read_setting`]. It is the one place that reads a setting, for a text scene and for a
+/// runtime scene.
+pub(crate) fn setting_of<T: DeserializeOwned>(
+    entity: &impl EntityParts,
+    name: &str,
+    data: &Value,
+    warnings: &mut Vec<SpawnWarning>,
+) -> Option<T> {
     let warning = |problem| SpawnWarning {
-        entity_id: entity.id,
-        entity: entity.name.clone(),
+        entity_id: entity.id(),
+        entity: entity.name().to_owned(),
         component: name.to_string(),
         problem,
     };

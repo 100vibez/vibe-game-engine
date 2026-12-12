@@ -5,7 +5,7 @@
 | ID | REQ-INPUT-005 |
 | Area | Input |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Finding #13, `devlog/research/engine-review-2026-12-02.md` |
 | Crates | `vibe-input` |
 
@@ -15,7 +15,7 @@ A key or button that is pressed and released between two frames SHALL report bot
 
 ## Rationale
 
-The release handler clears `just_pressed` (`crates/vibe-input/src/keyboard.rs:78`, `crates/vibe-input/src/mouse.rs:109`), so a quick tap that completes within one frame is never seen as a press.
+Before #480, the release of a key or button cleared `just_pressed` (`crates/vibe-input/src/keyboard.rs`, `crates/vibe-input/src/mouse.rs`), so a quick tap that completed within one frame was never seen as a press.
 
 ## Acceptance criteria
 
@@ -25,8 +25,16 @@ The release handler clears `just_pressed` (`crates/vibe-input/src/keyboard.rs:78
 
 ## Verification
 
-Unit tests on `Keyboard` and `Mouse`.
+Unit tests in `crates/vibe-input/src/keyboard.rs` and `crates/vibe-input/src/mouse.rs`, and a test in `crates/vibe-input/tests/systems.rs` that sends reports to an app without a window:
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_input_005_a_tap_within_a_frame_shows_as_pressed_and_released`, and `req_input_005_a_tap_between_two_frames_is_seen_in_one_frame` as a system of the game sees it |
+| 2 | `req_input_005_a_click_within_a_frame_shows_as_pressed_and_released` |
+| 3 | `req_input_005_a_tap_between_two_frames_is_seen_in_one_frame`: the frame after the tap has neither flag |
 
 ## Notes
 
-Criterion 3 already holds: the systems that write `Keyboard` and `Mouse` clear both flags before they read the reports of the frame (`crates/vibe-input/src/systems.rs`).
+**As built.** The opposite order is seen too: a key that was held, and is released and pressed again within one frame, is just released, just pressed and pressed (`req_input_005_a_release_and_a_new_press_within_a_frame_show_as_both`).
+
+Criterion 3 held before #480 too: the systems that write `Keyboard` and `Mouse` clear both flags before they read the reports of the frame (`crates/vibe-input/src/systems.rs`).

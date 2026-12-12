@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-043 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #47; issue #73; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -29,7 +29,7 @@ These are the keys of the old interface, documented in `docs/editor/keyboard-sho
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/menus.rs`, named `req_editor_043_*`.
 
-**Not covered by a test yet (#474):** criterion 4: that the keys do nothing while a text field has the keyboard or a dialog is open.
+`req_editor_043_the_keys_do_nothing_while_typing_or_in_a_dialog` checks criterion 4.
 
 ## Notes
 

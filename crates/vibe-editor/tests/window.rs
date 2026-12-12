@@ -1,4 +1,5 @@
-//! REQ-EDITOR-005: the editor opens a real window and presents frames.
+//! REQ-EDITOR-005: the editor opens a real window and presents frames. REQ-EDITOR-052: with
+//! autosave on, it draws a frame at the end of each interval also when no input arrives.
 //!
 //! The headless tests cannot find a fault in the creation of the window or its surface, so
 //! these tests open the window. A window needs the main thread, so the binary has its own
@@ -7,6 +8,7 @@
 use std::time::Duration;
 
 use libtest_mimic::{Arguments, Failed, Trial};
+use vibe_editor::session::EditorSession;
 use vibe_editor::window::{run, RunOptions};
 
 const FRAMES: u64 = 3;
@@ -18,6 +20,11 @@ const IDLE_RUN: Duration = Duration::from_secs(3);
 /// How long before the end of the idle run the last frame must have been presented. The
 /// frames of the start, with the project browser fading in, are over long before.
 const IDLE_AT_END: Duration = Duration::from_secs(1);
+/// How long the run with autosave on lasts: the frames of the start are over long before
+/// its end, so a frame near the end was asked for by autosave.
+const AUTOSAVE_RUN: Duration = Duration::from_secs(5);
+/// The autosave interval of that run, the shortest the editor waits.
+const AUTOSAVE_INTERVAL_SECS: u32 = 1;
 
 fn has_display() -> bool {
     if cfg!(all(unix, not(target_os = "macos"))) {
@@ -78,9 +85,37 @@ fn idle_window_draws_no_frames() -> Result<(), Failed> {
     Ok(())
 }
 
+fn idle_window_draws_a_frame_for_autosave() -> Result<(), Failed> {
+    let dir = tempfile::TempDir::new()?;
+    let preferences_path = dir.path().join("preferences.json");
+    let mut session = EditorSession::with_preferences_path(preferences_path.clone());
+    session.preferences.auto_save = true;
+    session.preferences.auto_save_interval_secs = AUTOSAVE_INTERVAL_SECS;
+    session.save_preferences()?;
+    let report = run(RunOptions {
+        preferences_path: Some(preferences_path),
+        exit_after_frames: None,
+        exit_after: Some(AUTOSAVE_RUN),
+    })?;
+    let Some(idle) = report.idle_at_end else {
+        return Err("presented no frame".into());
+    };
+    let limit = Duration::from_secs(u64::from(AUTOSAVE_INTERVAL_SECS) * 2);
+    if idle >= limit {
+        return Err(format!(
+            "with autosave every {AUTOSAVE_INTERVAL_SECS} s and no input, the last of {} frames \
+             was presented {} ms before the end",
+            report.frames_presented,
+            idle.as_millis()
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// The tests by name. Each opens a window, and a process can have only one event loop, so
 /// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
-const TESTS: [(&str, fn() -> Result<(), Failed>); 2] = [
+const TESTS: [(&str, fn() -> Result<(), Failed>); 3] = [
     (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
@@ -88,6 +123,10 @@ const TESTS: [(&str, fn() -> Result<(), Failed>); 2] = [
     (
         "req_editor_005_idle_window_draws_no_frames",
         idle_window_draws_no_frames,
+    ),
+    (
+        "req_editor_052_idle_window_draws_a_frame_for_autosave",
+        idle_window_draws_a_frame_for_autosave,
     ),
 ];
 /// Names the test that this process runs on its main thread.

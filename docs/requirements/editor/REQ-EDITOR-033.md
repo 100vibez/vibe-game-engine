@@ -28,9 +28,7 @@ Without these the egui editor cannot keep any work. The old interface has the sa
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, named `req_editor_033_*`. The native file dialog is replaced by a picker that answers with prepared paths and records the requests.
-
-**Not covered by a test yet (#474):** criterion 1: that cancelling the file dialog of Open Scene... changes nothing; criterion 4: that the file dialogs start in the content folder when the project has no `Scenes` folder.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/save_dialogs.rs`, named `req_editor_033_*`. That cancelling the file dialog of Open Scene... changes nothing (criterion 1) is checked by `req_editor_033_cancelling_open_scene_changes_nothing`, and that the file dialogs start in the content folder when the project has no `Scenes` folder (criterion 4) by `req_editor_033_without_a_scenes_folder_the_dialogs_start_in_the_content_folder`. The native file dialog is replaced by a picker that answers with prepared paths and records the requests.
 
 ## Notes
 

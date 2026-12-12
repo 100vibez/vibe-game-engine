@@ -107,6 +107,26 @@ fn req_editor_036_the_active_scene_stays_in_play_mode() {
 }
 
 #[test]
+fn req_editor_036_open_recent_scene_is_disabled_in_play_mode() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    session.save_active_scene_as(&dir.path().join("level.vscene"), Instant::now());
+    let (mut harness, _) = shell_with_picker(session);
+    harness.get_by_label("File").click();
+    harness.run();
+    assert!(!is_disabled(&harness, "Open Recent Scene"), "while editing");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+
+    assert!(harness.state_mut().session.play());
+    harness.run();
+    harness.get_by_label("File").click();
+    harness.run();
+    assert!(is_disabled(&harness, "Open Recent Scene"));
+}
+
+#[test]
 fn req_editor_036_the_tabs_match_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = two_scenes(&dir);
@@ -193,4 +213,40 @@ fn req_editor_039_closing_a_scene_with_changes_asks_about_that_scene_only() {
         picker.requests().as_slice(),
         [FileRequest::SaveScene { .. }, FileRequest::SaveScene { .. }]
     ));
+}
+
+/// A shell whose only scene, Untitled Scene, has unsaved changes and no file.
+fn shell_with_a_changed_scene(dir: &TempDir) -> (Shell, Picker) {
+    let mut session = session(dir);
+    session.new_scene();
+    session.create_entity("Cube");
+    shell_with_picker(session)
+}
+
+#[test]
+fn req_editor_039_a_failed_save_keeps_the_scene_and_the_question() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, picker) = shell_with_a_changed_scene(&dir);
+    click_menu(&mut harness, "File", "Close Scene");
+
+    picker.answer(Some(&dir.path().join("missing").join("a.vscene")));
+    click(&mut harness, "Save");
+    assert_eq!(scene_names(&harness), ["Untitled Scene"], "the save failed");
+    harness.get_by_label("Do you want to save the changes to 'Untitled Scene'?");
+    harness.get_by_label_contains("Failed to save scene");
+    assert!(harness.state().session.is_active_scene_dirty());
+}
+
+#[test]
+fn req_editor_039_escape_leaves_the_scene_open() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_a_changed_scene(&dir);
+    click(&mut harness, "Close Untitled Scene");
+    harness.get_by_label("Unsaved Changes");
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Unsaved Changes").is_none());
+    assert_eq!(scene_names(&harness), ["Untitled Scene"]);
+    assert!(harness.state().session.is_active_scene_dirty());
 }

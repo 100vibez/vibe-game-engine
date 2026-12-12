@@ -26,9 +26,7 @@ A project's files are spread over many folders; searching folder by folder is sl
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the matching without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_017_*`.
-
-**Not covered by a test yet (#474):** criterion 3: that the grid says "No assets match" when no file is found.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, and tests of the matching without an interface in `crates/vibe-editor/src/shell/assets/tests.rs`, all named `req_editor_017_*`. That the grid says "No assets match" when no file is found (criterion 3) is checked by `req_editor_017_a_search_that_finds_nothing_says_so` in `crates/vibe-editor/tests/assets/empty_grid.rs`.
 
 ## Notes
 
