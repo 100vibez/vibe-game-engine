@@ -6,7 +6,7 @@ use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{RenderConfig, Smoothing};
+use vibe_engine::renderer::{Bloom, BloomSettings, RenderConfig, Smoothing};
 
 fn config(taa: bool) -> RenderConfig {
     RenderConfig {
@@ -156,4 +156,88 @@ fn taa_smooths_while_the_camera_moves() {
         let eye = start.eye.lerp(end.eye, step as f32 / 20.0);
         renderer.move_camera(eye, rotation);
     });
+}
+
+/// The bar, with a light that is much brighter than white.
+fn bright_bar(renderer: &mut HeadlessRenderer) {
+    let world = renderer.world_mut();
+    for mut material in world.query::<&mut Material>().iter_mut(world) {
+        if material.emissive_intensity > 0.0 {
+            material.emissive_intensity = BRIGHT;
+        }
+    }
+}
+
+/// Light of the bright bar. Tone mapping makes everything above 1 white.
+const BRIGHT: f32 = 20.0;
+
+// REQ-RND-021, criterion 5
+#[test]
+fn req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping() {
+    let scene = edge_scene(0.0);
+    // Pixels at the edge whose light is brighter than white and darker than the bar.
+    let between = |taa: bool| {
+        let mut renderer = scene.renderer(&config(taa))?;
+        bright_bar(&mut renderer);
+        let light = renderer.render_hdr(32).expect("frames should render");
+        let values: Vec<f32> = light.pixels().map(|pixel| pixel.0[1]).collect();
+        let brightest = values.iter().copied().fold(0.0, f32::max);
+        assert!((brightest - BRIGHT).abs() < 0.1, "the bar has {brightest}");
+        let mixed = |value: &&f32| (1.5..0.9 * BRIGHT).contains(*value);
+        Some(values.iter().filter(mixed).count())
+    };
+    let without = require_gpu!(between(false));
+    let with = between(true).expect("there is a GPU");
+    assert_eq!(without, 0, "the light of the scene has no such values");
+    assert!(with > 100, "only {with} pixels hold mixed light");
+
+    // The passes are listed in the order in which they ran.
+    let mut config = config(true);
+    config.bloom = Bloom::Glow(BloomSettings::default());
+    let mut renderer = scene.renderer(&config).expect("there is a GPU");
+    renderer.set_measuring(true);
+    renderer.run(4).expect("frames should render");
+    let times = renderer.frame_times().expect("measuring is on");
+    let names: Vec<&str> = times.passes.iter().map(|pass| pass.name.as_str()).collect();
+    let place = |name: &str| {
+        let place = names.iter().position(|pass| *pass == name);
+        place.unwrap_or_else(|| panic!("no pass {name} in {names:?}"))
+    };
+    assert!(place("opaque") < place("taa"), "{names:?}");
+    assert!(place("taa") < place("bloom"), "{names:?}");
+    assert!(place("bloom") < place("tonemap"), "{names:?}");
+}
+
+// REQ-RND-021, criterion 6
+#[test]
+fn req_rnd_021_no_old_picture_is_mixed_in_after_a_pause() {
+    // The places of the samples repeat after 16 frames, so the next frame of this renderer
+    // has the same one as the first frame of another.
+    const ROUND: u32 = 16;
+    let (before, after) = (edge_scene(-1.0), edge_scene(1.0));
+    let picture = |pause: bool| {
+        let mut renderer = before.renderer(&config(true))?;
+        renderer.run(ROUND).expect("frames should render");
+        if pause {
+            renderer.set_config(config(false));
+        }
+        move_bar(&mut renderer, 2.0);
+        if pause {
+            renderer.run(3).expect("frames should render");
+            renderer.set_config(config(true));
+        }
+        Some(renderer.render_hdr(1).expect("a frame should render"))
+    };
+    let mut fresh = require_gpu!(after.renderer(&config(true)));
+    let fresh = fresh.render_hdr(1).expect("a frame should render");
+    let with_pause = picture(true).expect("there is a GPU");
+    let without = picture(false).expect("there is a GPU");
+    assert!(
+        with_pause.as_raw() == fresh.as_raw(),
+        "the first frame after a pause is not like the first frame of all"
+    );
+    assert!(
+        without.as_raw() != fresh.as_raw(),
+        "a history makes no difference, so the test shows nothing"
+    );
 }

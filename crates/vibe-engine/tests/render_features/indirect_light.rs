@@ -10,10 +10,10 @@ use crate::common::*;
 
 /// Frames in which each probe measures several times. More would be more exact, and take
 /// minutes on the software driver of CI.
-const SETTLED: u32 = 24;
+pub(crate) const SETTLED: u32 = 24;
 
 /// A renderer whose only light from above is a sky that is the same everywhere.
-fn renderer(scene: &TestScene, indirect: bool, sky: f32) -> Option<HeadlessRenderer> {
+pub(crate) fn renderer(scene: &TestScene, indirect: bool, sky: f32) -> Option<HeadlessRenderer> {
     renderer_with(scene, indirect, sky, false)
 }
 
@@ -52,7 +52,7 @@ fn light(scene: &TestScene, renderer: &mut HeadlessRenderer, frames: u32, place:
 
 /// Walls, a floor and a ceiling around the origin. The camera is inside. With an opening,
 /// one wall is left out.
-fn room(wall: &Material, opening: bool) -> TestScene {
+pub(crate) fn room(wall: &Material, opening: bool) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 1.5, 2.5), Vec3::new(0.0, 0.5, -1.0));
     scene.sun(sun_light().with_intensity(0.0));
     let thick = 0.5;
@@ -72,7 +72,7 @@ fn room(wall: &Material, opening: bool) -> TestScene {
     scene
 }
 
-const FLOOR: Vec3 = Vec3::new(0.0, 0.0, 0.0);
+pub(crate) const FLOOR: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 
 // REQ-RND-020
 #[test]
