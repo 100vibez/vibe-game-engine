@@ -8,6 +8,7 @@
 //! - High-level entity builder API
 //! - Extensible component registry
 
+mod boxes;
 mod builder;
 mod document;
 mod entity;
@@ -28,11 +29,12 @@ mod stamp;
 mod tags;
 mod validate;
 
+pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
 pub use entity::{ComponentData, Components, EntityData, InstanceData};
 pub use entity_ref::EntityRef;
-pub use error::SceneError;
+pub use error::{ModelError, SceneError};
 pub use fields::{read_setting, SpawnProblem, SpawnWarning};
 pub use id_map::EntityIdMap;
 pub use instances::derived_id;

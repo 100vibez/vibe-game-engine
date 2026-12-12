@@ -115,7 +115,29 @@ pub enum SceneError {
         error: std::sync::Arc<dyn std::error::Error + Send + Sync>,
     },
 
+    /// The box of a model file cannot be found (REQ-SCENE-033).
+    #[error(
+        "The model '{}' of the entity '{}' ({}) of the scene '{}' cannot be read: {}",
+        .0.file, .0.name, .0.entity, .0.scene, .0.error
+    )]
+    Model(Box<ModelError>),
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),
+}
+
+/// A model file whose box cannot be found, in [`SceneError::Model`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelError {
+    /// The name of the scene that is built.
+    pub scene: String,
+    /// The id of the entity that names the model.
+    pub entity: uuid::Uuid,
+    /// The name of that entity.
+    pub name: String,
+    /// The model file, as the component names it.
+    pub file: String,
+    /// Why the model cannot be read.
+    pub error: String,
 }
