@@ -79,8 +79,10 @@ fn req_phys_001_the_systems_run_in_one_order_in_the_fixed_step() {
         "sync_changed_transforms",
         "sync_changed_velocities",
         "apply_forces",
+        "keep_poses_before_step",
         "physics_step",
         "sync_transforms_to_ecs",
+        "record_step_poses",
         "sync_velocities_from_rapier",
     ];
     for with_config in [false, true] {
