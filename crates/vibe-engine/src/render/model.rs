@@ -133,6 +133,11 @@ impl Model {
         Arc::clone(&self.meshes)
     }
 
+    /// Whether no mesh could be made, because the file has no triangles or the GPU no memory.
+    pub fn is_broken(&self) -> bool {
+        self.meshes.is_empty()
+    }
+
     /// The parts of the model with the materials of its file. The textures of the file are
     /// asked for at the first call, and the model has no parts until all of them are made.
     /// One that cannot be made is reported and left out.

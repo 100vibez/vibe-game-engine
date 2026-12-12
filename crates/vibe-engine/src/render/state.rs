@@ -71,7 +71,7 @@ pub struct RenderState {
     /// Everything that can be drawn.
     objects: Arc<RwLock<ObjectTable>>,
     /// The entities that the table was made from.
-    known_entities: Vec<scene_objects::KnownEntity>,
+    known: scene_objects::KnownEntities,
     /// The copies of assets that threads are making, and what the table waits for.
     copies: super::copies::Copies,
 
@@ -188,7 +188,7 @@ impl RenderState {
             mesh_cache: MeshCache::default(),
             models: HashMap::new(),
             objects,
-            known_entities: Vec::new(),
+            known: Default::default(),
             copies: Default::default(),
             default_textures,
             textures,

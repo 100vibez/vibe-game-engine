@@ -25,6 +25,8 @@ mod pipeline;
 mod post_processing;
 mod read_once;
 mod reference;
+mod scene_depth;
+mod scene_missing;
 mod scene_renderer;
 mod settings;
 mod shadow_maps;

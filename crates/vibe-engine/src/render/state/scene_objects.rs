@@ -30,6 +30,16 @@ pub(super) struct KnownEntity {
     rows: Vec<(u32, Range<usize>)>,
 }
 
+/// What the table was made from.
+#[derive(Default)]
+pub(super) struct KnownEntities {
+    entities: Vec<KnownEntity>,
+    /// Those of which nothing is in the table, because there is no room or no memory for them.
+    left_out: Vec<Entity>,
+    /// The most rows that the table may have, if it is fewer than the GPU allows.
+    room: Option<usize>,
+}
+
 impl KnownEntity {
     /// Whether only the place of an entity can be different from what is known.
     fn is_same(&self, other: &RenderableEntity) -> bool {
@@ -80,6 +90,20 @@ struct NewTable {
     traced: Vec<TraceObject>,
 }
 
+impl NewTable {
+    /// The numbers of rows, objects and traced objects.
+    fn size(&self) -> [usize; 3] {
+        [self.rows.len(), self.objects.len(), self.traced.len()]
+    }
+
+    /// Takes away what was added since the table had this size.
+    fn shrink_to(&mut self, [rows, objects, traced]: [usize; 3]) {
+        self.rows.truncate(rows);
+        self.objects.truncate(objects);
+        self.traced.truncate(traced);
+    }
+}
+
 impl RenderState {
     /// Brings the table of objects up to date. `stores` has the models and the pictures that
     /// the copies of the renderer are made from. The table is made again when the entities
@@ -91,7 +115,7 @@ impl RenderState {
             return;
         }
         let mut moves = Vec::new();
-        for (known, entity) in self.known_entities.iter_mut().zip(entities) {
+        for (known, entity) in self.known.entities.iter_mut().zip(entities) {
             if known.transform != entity.transform {
                 known.transform = entity.transform;
                 let rows = known.rows.iter();
@@ -105,9 +129,10 @@ impl RenderState {
     /// Whether the table has to be made again: an entity is not as it is known, or an asset
     /// or a copy that the table waited for is there.
     fn objects_changed(&self, entities: &[RenderableEntity], stores: Stores<'_>) -> bool {
-        let same = self.known_entities.len() == entities.len()
+        let same = self.known.entities.len() == entities.len()
             && self
-                .known_entities
+                .known
+                .entities
                 .iter()
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
@@ -118,12 +143,21 @@ impl RenderState {
         let former = self.former_entities();
         let mut new = NewTable::default();
         let mut known = Vec::with_capacity(entities.len());
+        let (room, mut left_out) = (self.room(), Vec::new());
         for entity in entities {
             let before = former.get(&entity.entity).copied().unwrap_or(Former {
                 transform: entity.transform,
                 moving: false,
             });
-            let rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
+            let size = new.size();
+            let mut rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
+            if new.rows.len() > room {
+                new.shrink_to(size);
+                rows.clear();
+                left_out.push(entity.entity);
+            } else if rows.is_empty() && self.has_broken_model(entity) {
+                left_out.push(entity.entity);
+            }
             known.push(KnownEntity {
                 entity: entity.entity,
                 material: entity.material.clone(),
@@ -134,7 +168,8 @@ impl RenderState {
                 rows,
             });
         }
-        self.known_entities = known;
+        self.known.entities = known;
+        self.note_left_out(left_out);
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
     }
@@ -189,7 +224,7 @@ impl RenderState {
             let mut objects = known.rows.iter().flat_map(|(_, objects)| objects.clone());
             objects.any(|index| table.objects()[index].moving)
         };
-        let former = self.known_entities.iter().map(|known| {
+        let former = self.known.entities.iter().map(|known| {
             let former = Former {
                 transform: known.transform,
                 moving: moves(known),
@@ -301,7 +336,9 @@ impl RenderState {
 }
 
 mod copies;
+mod depth;
 mod freeing;
+mod left_out;
 #[cfg(test)]
 mod memory_tests;
 #[cfg(test)]
