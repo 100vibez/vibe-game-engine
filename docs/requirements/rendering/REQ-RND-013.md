@@ -37,7 +37,7 @@ Tests that draw without a window and compare only the counts are in `crates/vibe
 | 3 | `the_same_scene_gives_the_same_counts_in_two_runs` |
 | 4 | `one_more_object_adds_its_triangles_in_every_pass_that_draws_it` |
 | 5 | `passes_that_are_switched_off_are_not_counted` |
-| 6 | The renderer creates, uploads and draws only through the counted methods of `vibe_renderer::work`: `crates/vibe-renderer/clippy.toml` forbids the methods of `wgpu` that they replace. In `vibe-engine` the places are in `crates/vibe-engine/src/render/` and were found by inspection. `a_new_size_counts_towards_the_next_frame` |
+| 6 | The renderer creates, uploads and draws only through the counted methods of `vibe_renderer::work`: `crates/vibe-renderer/clippy.toml` forbids the methods of `wgpu` that they replace. In `vibe-engine` the places are in `crates/vibe-engine/src/render/` and were found by inspection. `a_new_size_counts_towards_the_next_frame`, and `req_text_004_the_counts_of_a_frame_have_the_work_of_the_overlay` |
 
 **Not counted:** the objects that the library `block_compression` creates inside itself when textures are compressed on the GPU; the engine's own buffer and upload around it are counted.
 
@@ -47,4 +47,4 @@ The status becomes `Verified` when the report was compared once with a capture o
 
 The targets of step 3, such as "a still scene creates no GPU objects", are checked with these numbers. This requirement only asks for the numbers, not for good ones.
 
-Not covered: the work of the debug overlay and of the editor's own renderer.
+The work of the debug overlay is counted since #498: it is drawn within the frame that is counted. Not covered: the work of the editor's own renderer.

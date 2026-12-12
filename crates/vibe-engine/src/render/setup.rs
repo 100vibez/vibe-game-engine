@@ -13,7 +13,6 @@ use crate::asset_queue::{AssetBudget, AssetQueue};
 use crate::core::WindowHandle;
 
 use super::extraction::extract_scene_data;
-use super::overlay::DebugOverlay;
 use super::state::RenderState;
 
 mod surface_watch;
@@ -93,14 +92,6 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
 
     let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
 
-    let overlay: Option<DebugOverlay> = world
-        .get_resource::<DebugOverlay>()
-        .filter(|d| !d.lines.is_empty())
-        .map(|d| DebugOverlay {
-            lines: d.lines.clone(),
-            font_size: d.font_size,
-        });
-
     let window = world.get_resource::<WindowHandle>().cloned();
     // Read every frame, as the window can move to another display.
     let scale_factor = window
@@ -139,11 +130,6 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         }
         note_copies(world, render_state.pending_copies());
         note_undecoded(world, render_state.take_undecoded());
-
-        // Render debug overlay
-        if let Some(overlay) = overlay {
-            render_debug_overlay(render_state, &view, &overlay, scale_factor);
-        }
 
         let frame = render_state.frame_index();
         let wanted = capture_request.filter(|request| request.should_capture(frame));
@@ -262,22 +248,4 @@ fn recreate_surface(render_state: &mut RenderState, window: Option<&WindowHandle
         }
     }
     reconfigure_surface(render_state);
-}
-
-/// Draws the debug overlay over the finished frame, at the size of the display.
-fn render_debug_overlay(
-    render_state: &mut RenderState,
-    view: &wgpu::TextureView,
-    overlay: &DebugOverlay,
-    scale_factor: f32,
-) {
-    let (width, height) = render_state.dimensions();
-    let context = &render_state.context;
-    render_state.text.draw_overlay(
-        (&context.device, &context.queue),
-        (view, [width, height]),
-        &overlay.lines,
-        overlay.font_size,
-        scale_factor,
-    );
 }

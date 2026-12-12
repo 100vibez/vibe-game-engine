@@ -1,9 +1,13 @@
 //! Debug overlay for displaying runtime information on screen.
 
+use vibe_core::ecs::World;
 use vibe_renderer::{TextDraw, TextOutline};
 use vibe_text::{Text, TextStyle};
 
+use super::extraction::ExtractedSceneData;
 use super::text::FrameText;
+use super::{DisplayScale, RenderState};
+use crate::asset_loading::Stores;
 
 /// The size of the text when the program does not choose one, in the same units as the
 /// window size. The display scales it.
@@ -23,7 +27,7 @@ const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// Debug overlay for displaying runtime information on screen.
 ///
 /// Add lines of text to display in the top-left corner of the screen.
-/// The overlay is rendered after post-processing, in the engine's built-in font, whose
+/// The overlay is rendered after post-processing and over the texts of the scene, in the engine's built-in font, whose
 /// digits are equally wide. The text is white with a dark outline, and has the same size on
 /// displays of any pixel density.
 pub struct DebugOverlay {
@@ -67,6 +71,52 @@ impl DebugOverlay {
             self.lines.resize(index + 1, String::new());
         }
         self.lines[index] = text;
+    }
+}
+
+/// The overlay of a frame, as it is read from the world.
+pub(crate) struct ExtractedOverlay {
+    lines: Vec<String>,
+    font_size: f32,
+    scale: f32,
+}
+
+impl ExtractedOverlay {
+    /// The overlay of a world. `None` when there is none, or when it has no lines.
+    pub(super) fn of(world: &World) -> Option<Self> {
+        let overlay = world.get_resource::<DebugOverlay>()?;
+        (!overlay.lines.is_empty()).then(|| Self {
+            lines: overlay.lines.clone(),
+            font_size: overlay.font_size,
+            scale: DisplayScale::of(world).0,
+        })
+    }
+}
+
+impl RenderState {
+    /// Draws what is over the finished picture, at the size of the display: the texts of the
+    /// scene if the picture is `complete`, and the overlay in front of them. The overlay is
+    /// drawn also when a pass has failed, as its lines can help to find out why.
+    pub(super) fn draw_over_picture(
+        &mut self,
+        output: &wgpu::TextureView,
+        (scene, stores): (&ExtractedSceneData, Stores<'_>),
+        complete: bool,
+    ) {
+        if complete {
+            self.draw_texts(output, &scene.texts, stores);
+        }
+        let Some(overlay) = &scene.overlay else {
+            return;
+        };
+        let (width, height) = self.dimensions();
+        self.text.draw_overlay(
+            (&self.context.device, &self.context.queue),
+            (output, [width, height]),
+            &overlay.lines,
+            overlay.font_size,
+            overlay.scale,
+        );
     }
 }
 
