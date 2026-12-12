@@ -30,6 +30,9 @@ pub(super) struct Thumbnails {
     /// not looked up again in every frame.
     models_not_cached: HashSet<PathBuf>,
     requests_this_frame: usize,
+    /// The frame that `requests_this_frame` counts for. egui may run more than one pass in a
+    /// frame, and each pass calls [`Self::begin_frame`].
+    frame: Option<u64>,
 }
 
 impl Thumbnails {
@@ -42,14 +45,19 @@ impl Thumbnails {
             textures: HashMap::new(),
             models_not_cached: HashSet::new(),
             requests_this_frame: 0,
+            frame: None,
         }
     }
 
-    /// Collects what the background thread finished. Call once per frame, before
-    /// [`Self::texture`].
+    /// Collects what the background thread finished. Call in each pass of a frame, before
+    /// [`Self::texture`]. The requests are counted per frame, not per pass.
     pub(super) fn begin_frame(&mut self, ctx: &egui::Context) {
         self.cache.poll();
-        self.requests_this_frame = 0;
+        let frame = ctx.cumulative_frame_nr();
+        if self.frame != Some(frame) {
+            self.frame = Some(frame);
+            self.requests_this_frame = 0;
+        }
         if self.cache.pending_count() + self.cache.mesh_queue_count() > 0 {
             ctx.request_repaint_after(POLL_INTERVAL);
         }
@@ -125,5 +133,70 @@ impl Thumbnails {
         let name = format!("thumbnail:{}", path.display());
         let texture = ctx.load_texture(name, image, egui::TextureOptions::LINEAR);
         self.textures.insert(path.to_path_buf(), texture);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use tempfile::TempDir;
+
+    use super::{Thumbnails, MAX_REQUESTS_PER_FRAME};
+    use crate::thumbnails::ThumbnailStatus;
+
+    /// Twelve images of 4 by 4 pixels in `dir`.
+    fn images(dir: &TempDir) -> Vec<PathBuf> {
+        (0..12)
+            .map(|n| {
+                let path = dir.path().join(format!("image{n:02}.png"));
+                image::RgbaImage::new(4, 4).save(&path).expect("image");
+                path
+            })
+            .collect()
+    }
+
+    /// REQ-EDITOR-019, criterion 2: egui may run a frame in two passes, and each pass asks
+    /// for the pictures of the tiles it draws. The limit holds for the frame.
+    #[test]
+    fn req_editor_019_at_most_eight_pictures_are_asked_for_in_a_frame_of_two_passes() {
+        let dir = TempDir::new().expect("temp dir");
+        let paths = images(&dir);
+        let mut thumbnails = Thumbnails::new(dir.path().join("cache"));
+        let ctx = egui::Context::default();
+        let mut passes = 0;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            passes += 1;
+            thumbnails.begin_frame(ui.ctx());
+            for path in &paths {
+                thumbnails.texture(ui.ctx(), path);
+            }
+            if ui.ctx().current_pass_index() == 0 {
+                ui.ctx()
+                    .request_discard("a second pass, as egui runs after a layout change");
+            }
+        });
+        // egui's fonts are a texture that no renderer takes here.
+        output.textures_delta.clear();
+        assert_eq!(passes, 2);
+        let asked = paths
+            .iter()
+            .filter(|path| thumbnails.cache.status(path) != ThumbnailStatus::NotLoaded)
+            .count();
+        assert_eq!(asked, MAX_REQUESTS_PER_FRAME);
+
+        // The next frame asks for the rest.
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            thumbnails.begin_frame(ui.ctx());
+            for path in &paths {
+                thumbnails.texture(ui.ctx(), path);
+            }
+        });
+        output.textures_delta.clear();
+        let asked = paths
+            .iter()
+            .filter(|path| thumbnails.cache.status(path) != ThumbnailStatus::NotLoaded)
+            .count();
+        assert_eq!(asked, paths.len());
     }
 }
