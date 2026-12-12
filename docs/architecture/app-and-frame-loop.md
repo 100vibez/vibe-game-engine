@@ -58,7 +58,7 @@ A plugin is a type that implements `Plugin`. Its method `build(&self, app: &mut 
 |---|---|---|
 | `CorePlugin` | `vibe-core` | The system `propagate_transforms`, in the phase `Derive` ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)) |
 | `InputPlugin` | `vibe-input` | The resources `Keyboard`, `Mouse`, `Touches` and `InputActions`, and the systems that write the first three in the phase `Input`. See [Input](../systems/input.md) |
-| `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material` and `Skybox` name |
+| `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material`, `Skybox` and `TextOnScreen` name |
 | `PhysicsPlugin` | `vibe-physics` | `PhysicsConfig` unless the app has one, the physics world, the collision events, and the systems of physics in the phase `FixedStep`. See [Physics](../systems/physics.md) |
 | `DefaultPlugins` | `vibe-engine` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
 | `FlyCameraPlugin` | `vibe-engine` | `FlyCameraSettings` unless the app has them, and a system in the phase `Update` that moves the camera with the keyboard |
@@ -92,7 +92,7 @@ The loop then handles what the window reports ([REQ-CORE-013](../requirements/co
 |---|---|
 | That it is to be closed | Ends the loop |
 | That it is to be redrawn | Runs one frame with `App::update`, then asks for the next redraw |
-| A key, a move of the pointer, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event |
+| A key, a move of the pointer, that it entered or left the window, a motion of the mouse itself, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event |
 | Anything else | Nothing |
 
 The loop changes nothing else in the world. Time, input and the new size are written by systems of the frame, so a test that calls `App::update` and sends `WindowReport` events by hand gets the same state as a game with a window.

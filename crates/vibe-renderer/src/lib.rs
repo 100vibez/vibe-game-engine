@@ -116,7 +116,8 @@ pub use tonemapping::{
 
 // Text on the screen (ADR-0004)
 pub use text::{
-    ScreenText, TextCounters, TextDraw, TextOutline, MAX_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
+    ScreenPlace, ScreenText, TextAlign, TextCounters, TextDraw, TextLook, TextOnScreen,
+    TextOutline, TextShadow, MAX_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
 };
 
 // Temporal anti-aliasing

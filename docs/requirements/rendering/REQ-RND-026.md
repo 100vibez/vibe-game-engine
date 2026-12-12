@@ -5,7 +5,7 @@
 | ID | REQ-RND-026 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #163 |
 | Crates | `vibe-engine` |
 
@@ -27,10 +27,10 @@ When the memory of the GPU is not enough for a texture of a material, the engine
 
 | Criterion | How |
 |---|---|
-| 1 and 3 | By inspection of `Textures::add` in `crates/vibe-engine/src/render/textures.rs`: the error of the GPU is caught for each texture, the texture is left out, and its material draws the default one. **Not tested:** a lack of memory cannot be made on every machine, and nothing in the tests can stand in for the GPU yet |
-| 2 | `a_texture_that_does_not_fit_is_named_with_its_size` in the same file |
+| 1 and 3 | `req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay` in `crates/vibe-engine/src/render/state/scene_objects/memory_tests.rs`: a texture of each kind does not fit, and the scene is drawn |
+| 2 | `a_texture_that_does_not_fit_is_named_with_its_size` in `crates/vibe-engine/src/render/textures.rs` |
 
-The status becomes `Verified` when a scene that does not fit was drawn once on a real GPU.
+The test does not fill the memory of the GPU. It makes a second device that may use only a small part of it (`MemoryBudgetThresholds` of `wgpu`), so that `wgpu` refuses each texture with the same error as for a full memory. Not every driver tells how much memory is in use; there the test is skipped with a message. It ran on an RTX 2080 Super with Vulkan on 2026-12-12.
 
 ## Notes
 

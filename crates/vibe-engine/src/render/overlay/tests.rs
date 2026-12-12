@@ -5,7 +5,7 @@ use image::RgbaImage;
 use vibe_core::ecs::World;
 use vibe_renderer::{RenderConfig, RenderContext};
 
-use super::OverlayText;
+use super::FrameText;
 use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
@@ -18,7 +18,7 @@ const HEIGHT: u32 = 200;
 struct Target {
     context: RenderContext,
     texture: wgpu::Texture,
-    overlay: OverlayText,
+    text: FrameText,
 }
 
 fn target() -> Option<Target> {
@@ -38,11 +38,11 @@ fn target() -> Option<Target> {
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
-    let overlay = OverlayText::new(&context.device, context.surface_format());
+    let text = FrameText::new(&context.device, context.surface_format());
     Some(Target {
         context,
         texture,
-        overlay,
+        text,
     })
 }
 
@@ -56,8 +56,8 @@ impl Target {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let (device, queue) = (&self.context.device, &self.context.queue);
         let target = (&view, [WIDTH, HEIGHT]);
-        self.overlay
-            .draw(device, queue, target, &lines, size, scale);
+        self.text
+            .draw_overlay((device, queue), target, &lines, size, scale);
         read_texture(device, queue, &self.texture).expect("read back")
     }
 
@@ -214,9 +214,10 @@ fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
     let lines = ["Hx".to_string(), "Hx".to_string()];
     let state = &mut state;
     let (device, queue) = (&state.context.device, &state.context.queue);
+    let target = (&view, [WIDTH, HEIGHT]);
     state
-        .overlay
-        .draw(device, queue, (&view, [WIDTH, HEIGHT]), &lines, 20.0, 1.0);
+        .text
+        .draw_overlay((device, queue), target, &lines, 20.0, 1.0);
     let image = read_texture(device, queue, &texture).expect("read back");
     let tops = line_tops(&image);
     assert_eq!(tops.len(), 2, "{tops:?}");
@@ -228,9 +229,9 @@ fn req_text_004_1_req_text_004_2_only_changed_lines_are_laid_out() {
     let Some(mut target) = target() else { return };
     let black = plain(0);
     target.draw(&black, &["FPS 60", "Frame 16.7 ms", "Draws 12"], 20.0, 1.0);
-    assert_eq!(target.overlay.layouts(), 3);
+    assert_eq!(target.text.overlay_layouts.layouts(), 3);
     target.draw(&black, &["FPS 60", "Frame 16.7 ms", "Draws 12"], 20.0, 1.0);
-    assert_eq!(target.overlay.layouts(), 3);
+    assert_eq!(target.text.overlay_layouts.layouts(), 3);
     target.draw(&black, &["FPS 61", "Frame 16.7 ms", "Draws 12"], 20.0, 1.0);
-    assert_eq!(target.overlay.layouts(), 4);
+    assert_eq!(target.text.overlay_layouts.layouts(), 4);
 }

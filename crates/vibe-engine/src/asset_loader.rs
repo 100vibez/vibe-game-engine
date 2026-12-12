@@ -10,6 +10,7 @@ use vibe_assets::{
     Handle, HdrImage, HdrLoader, LoadState,
 };
 use vibe_core::ecs::{Resource, World};
+use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
 use crate::asset_stores::Stores;
@@ -19,6 +20,7 @@ pub(crate) enum Content {
     Model(GltfScene),
     Image(EncodedImage),
     Sky(HdrImage),
+    Font(FontFile),
 }
 
 /// Reads and decodes the file of an asset. Any thread can call it.
@@ -36,6 +38,10 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
         Named::Sky(_) => {
             let picture = HdrLoader::load_from_bytes(&bytes()?);
             picture.map(Content::Sky).map_err(|err| err.to_string())
+        }
+        Named::Font(_) => {
+            let font = FontFile::new(bytes()?).map(Content::Font);
+            font.ok_or_else(|| "the file is not a font that can be read".to_string())
         }
     }
 }
@@ -57,6 +63,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     let mut models: Assets<GltfScene> = take(world);
     let mut images: Assets<EncodedImage> = take(world);
     let mut skies: Assets<HdrImage> = take(world);
+    let mut fonts: Assets<FontFile> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: reader.unwrap_or_default(),
@@ -65,6 +72,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
         models: &mut models,
         images: &mut images,
         skies: &mut skies,
+        fonts: &mut fonts,
         model_images: &mut model_images,
     };
     for named in wanted {
@@ -74,10 +82,12 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     models.take_changes();
     images.take_changes();
     skies.take_changes();
+    fonts.take_changes();
     world.insert_resource(names);
     world.insert_resource(models);
     world.insert_resource(images);
     world.insert_resource(skies);
+    world.insert_resource(fonts);
     world.insert_resource(model_images);
 }
 
@@ -107,6 +117,7 @@ pub(crate) struct Loader<'a> {
     pub models: &'a mut Assets<GltfScene>,
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
+    pub fonts: &'a mut Assets<FontFile>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -129,7 +140,8 @@ impl Loader<'_> {
     /// Sets an asset that is new to its store to the state loading, and returns its file.
     /// `None` for an asset that is not new, and for one without a name, which fails here.
     pub fn begin(&mut self, named: Named) -> Option<String> {
-        if !Stores::new(self.models, self.images, self.skies).is_new(named) {
+        let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
+        if !stores.is_new(named) {
             return None;
         }
         self.set_state(named, LoadState::Loading);
@@ -159,6 +171,9 @@ impl Loader<'_> {
             }
             Ok(Content::Sky(picture)) => {
                 self.skies.insert_with_id(named.id(), picture);
+            }
+            Ok(Content::Font(font)) => {
+                self.fonts.insert_with_id(named.id(), font);
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
@@ -199,6 +214,7 @@ impl Loader<'_> {
             Named::Model(id) => self.models.set_load_state(&Handle::new(id), state),
             Named::Image(id) => self.images.set_load_state(&Handle::new(id), state),
             Named::Sky(id) => self.skies.set_load_state(&Handle::new(id), state),
+            Named::Font(id) => self.fonts.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -209,6 +225,7 @@ impl Loader<'_> {
             Named::Model(_) => "model",
             Named::Image(_) => "texture",
             Named::Sky(_) => "sky picture",
+            Named::Font(_) => "font",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));
