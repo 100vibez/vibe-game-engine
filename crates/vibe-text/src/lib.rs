@@ -24,14 +24,16 @@
 
 mod cache;
 mod fallback;
+mod field;
 mod fonts;
 mod layout;
 mod raster;
 mod style;
 
 pub use cache::LayoutCache;
+pub use field::{GlyphField, FIELD_REACH, FIELD_SIZE};
 pub use fonts::{FontError, FontFile, Fonts, TextReport};
-pub use layout::{GlyphKey, LineBox, PlacedGlyph, TextLayout};
+pub use layout::{FreeGlyph, GlyphKey, LineBox, PlacedGlyph, TextLayout};
 pub use raster::GlyphImage;
 pub use style::{Align, Text, TextStyle};
 
