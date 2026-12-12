@@ -8,6 +8,7 @@ mod camera_controls;
 mod capture;
 mod config;
 mod copies;
+mod display_scale;
 mod extraction;
 #[cfg(feature = "encoder-block-compression")]
 mod gpu_encoder;
@@ -18,12 +19,14 @@ mod overlay;
 mod scene_renderer;
 mod setup;
 mod state;
+mod text;
 mod texture_settings;
 mod textures;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use capture::RenderCaptureRequest;
 pub use config::RenderConfigResource;
+pub use display_scale::DisplayScale;
 #[cfg(feature = "encoder-block-compression")]
 pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;

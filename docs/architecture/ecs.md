@@ -179,6 +179,7 @@ A system that reads or writes an event type that was not added stops the app at 
 | `Mesh`, `Material` | `vibe-renderer` | Shape and surface |
 | `DirectionalLight`, `PointLight`, `SpotLight` | `vibe-renderer` | Lights |
 | `Skybox` | `vibe-renderer` | Sky |
+| `TextOnScreen` | `vibe-renderer` | Text at a place on the screen ([Text](../systems/text.md#text-on-the-screen)) |
 
 The renderer components are described in [Rendering Basics](../rendering/basics.md), [PBR Pipeline](../rendering/pbr-pipeline.md) and [Materials](../rendering/materials.md).
 

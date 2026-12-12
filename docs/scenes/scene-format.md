@@ -353,6 +353,29 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 
 `intensity` is required. See [Image-Based Lighting](../rendering/ibl.md).
 
+### TextOnScreen
+
+```json
+"TextOnScreen": {
+  "text": "Score 0",
+  "look": {
+    "font": "fonts/title.ttf",
+    "size": 32.0,
+    "color": [1.0, 0.8, 0.2, 1.0],
+    "align": "Left",
+    "width": null,
+    "outline": { "width": 1.5, "color": [0.0, 0.0, 0.0, 1.0] },
+    "shadow": null
+  },
+  "place": "TopRight",
+  "offset": [-16.0, 16.0],
+  "order": 0,
+  "visible": true
+}
+```
+
+Every field can be left out, except the two of an `outline` or a `shadow` that is there. `place` is `"TopLeft"`, `"Top"`, `"TopRight"`, `"Left"`, `"Center"`, `"Right"`, `"BottomLeft"`, `"Bottom"` or `"BottomRight"`. [Text](../systems/text.md#text-on-the-screen) says what each field means.
+
 ### Physics
 
 With the registry of the engine, a scene gives an entity the components of `vibe-physics` ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)):
