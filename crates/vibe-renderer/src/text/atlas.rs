@@ -36,13 +36,35 @@ pub(crate) struct Prepared {
 pub(crate) struct AtlasMap {
     packer: ShelfPacker,
     slots: HashMap<GlyphKey, Option<Slot>>,
+    /// Makes what the atlas holds of a glyph.
+    make: fn(&mut Fonts, GlyphKey) -> Option<GlyphImage>,
 }
 
 impl AtlasMap {
+    /// An atlas of the pictures of glyphs in their exact size.
     pub(crate) fn new(size: u32) -> Self {
+        Self::of(size, Fonts::rasterize)
+    }
+
+    /// An atlas of the distance fields of glyphs.
+    pub(crate) fn of_fields(size: u32) -> Self {
+        Self::of(size, |fonts, key| {
+            let field = fonts.field(key)?;
+            Some(GlyphImage {
+                width: field.width,
+                height: field.height,
+                left: field.left,
+                top: field.top,
+                coverage: field.distances,
+            })
+        })
+    }
+
+    fn of(size: u32, make: fn(&mut Fonts, GlyphKey) -> Option<GlyphImage>) -> Self {
         Self {
             packer: ShelfPacker::new(size),
             slots: HashMap::new(),
+            make,
         }
     }
 
@@ -91,7 +113,7 @@ impl AtlasMap {
                 continue;
             }
             prepared.rasterized += 1;
-            let Some(image) = fonts.rasterize(*key) else {
+            let Some(image) = (self.make)(fonts, *key) else {
                 self.slots.insert(*key, None);
                 continue;
             };

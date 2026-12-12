@@ -81,11 +81,15 @@ The second part: the pack. Criteria 1, 2, 5, 6, 7 and the first sentence of 9. *
 
 **The type in the index** is "scene" for a name that ends in `.vscene` (REQ-SCENE-032), because the function that writes the pack takes the type from the ending. A scene under another name is in the pack with an unknown type, and is found by its name all the same.
 
-**Scenes and assets** are two packs for now: this function writes scenes only. Whether a game gets one pack with both is decided with REQ-SCENE-031, which loads them.
+**Scenes and assets** are two packs for now: this function writes scenes only. REQ-SCENE-031, which loads them, kept the two packs: a game is given each by a setting of its own.
 
 Tests: `crates/vibe-engine/tests/scene_pack.rs`.
 
 ### Changed by REQ-SCENE-029 (issue #517)
 
 The pack has one more entry than the scenes that are named: the stamp of the scenes, under the name `scenes.vstamp`. It is not a scene, and no scene can have that name. The report has the stamp too.
+
+### Changed by REQ-SCENE-030 (issue #529)
+
+`ScenePackSettings` has two more settings: a folder where the build step keeps what it built, and whether every scene is built. The report says for each scene whether it was built or kept. The settings are no longer copied without a call: a caller that uses them twice clones them.
 

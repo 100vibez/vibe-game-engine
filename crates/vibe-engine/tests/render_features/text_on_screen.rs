@@ -3,7 +3,7 @@
 //! Each test draws a picture without text first. The pixels that a text changed are its
 //! pixels, whatever the scene behind it looks like.
 
-mod screen;
+pub mod screen;
 
 use image::Rgba;
 

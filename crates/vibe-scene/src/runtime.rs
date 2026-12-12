@@ -6,6 +6,7 @@
 
 mod build;
 mod instance;
+mod kept;
 mod spawn;
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,8 @@ use uuid::Uuid;
 use vibe_core::Transform;
 
 pub use build::{BuiltScene, KeptAsText};
+pub(crate) use kept::TypeOfBuild;
+pub use kept::{KeptScenes, SceneOfBuild, SCENE_BUILD_VERSION};
 
 use crate::{EncodedComponent, SceneError};
 

@@ -33,6 +33,7 @@
 use crate::asset_pack::AssetPack;
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
+use crate::packed_scenes::{PackedScenes, ScenePackSource};
 use crate::render::setup_renderer;
 use crate::render::{RenderConfigResource, TextureSettings};
 use crate::scene::{
@@ -71,6 +72,7 @@ pub struct Game {
     pipeline_config: Option<RenderConfig>,
     components: ComponentRegistry,
     asset_pack: Option<AssetPack>,
+    scene_pack: Option<ScenePackSource>,
 }
 
 impl Default for Game {
@@ -92,6 +94,7 @@ impl Game {
             pipeline_config: None,
             components: crate::component_registry(),
             asset_pack: None,
+            scene_pack: None,
         }
     }
 
@@ -229,6 +232,42 @@ impl Game {
         self
     }
 
+    /// Makes the game load its scenes from a pack of runtime scenes: the pack file and its
+    /// index file, as [`build_scene_pack_files`](crate::build_scene_pack_files) writes them.
+    ///
+    /// The game names its scenes as before. The path that is given to [`Game::scene`] and
+    /// in [`SceneSource::File`] is the name of the scene in the pack, and no scene file is
+    /// opened. A scene that the pack does not have fails, with an error that names the
+    /// scene and the pack; the file is not read in its place. A pack that cannot be opened,
+    /// or that was built for other component types, is written to the log once, and every
+    /// such scene fails with that reason.
+    ///
+    /// A scene that the game carries itself ([`Game::scene_embedded`],
+    /// [`Game::scene_document`]) has no name, and is spawned from its text as before.
+    ///
+    /// ```no_run
+    /// use vibe_engine::Game;
+    ///
+    /// Game::new()
+    ///     .scene_pack("scenes.vpack", "scenes.vidx")
+    ///     .scene("assets/main.vscene")
+    ///     .run();
+    /// ```
+    #[must_use]
+    pub fn scene_pack(mut self, pack: impl Into<PathBuf>, index: impl Into<PathBuf>) -> Self {
+        self.scene_pack = Some(ScenePackSource::Files(pack.into(), index.into()));
+        self
+    }
+
+    /// Makes the game load its scenes from a pack that is in memory, as
+    /// [`Game::scene_pack`] does from files. A game on the web carries its pack this way,
+    /// for example with `include_bytes!`.
+    #[must_use]
+    pub fn scene_pack_bytes(mut self, pack: Vec<u8>, index: Vec<u8>) -> Self {
+        self.scene_pack = Some(ScenePackSource::Bytes(pack, index));
+        self
+    }
+
     /// Runs the game.
     ///
     /// This method does not return until the game exits.
@@ -269,13 +308,18 @@ impl Game {
         let config = self.pipeline_config.take().unwrap_or_default();
         self.app.insert_resource(RenderConfigResource(config));
 
-        // The components that a scene of this game can have
-        self.app.insert_resource(self.components);
-
         // The initial scene is loaded before every startup system and every system of a
         // frame. It is the first request for a scene; the later ones are done at the start
         // of a frame, before the systems of the game.
         let mut scenes = Scenes::default();
+        // The pack of scenes is opened for the components of this game
+        if let Some(pack) = self.scene_pack.take() {
+            scenes.read_from_pack(PackedScenes::open(pack, &self.components));
+        }
+
+        // The components that a scene of this game can have
+        self.app.insert_resource(self.components);
+
         if let Some(scene_source) = self.initial_scene {
             scenes.load_initial(scene_source);
             self.app.add_pre_startup_system(load_initial_scene);

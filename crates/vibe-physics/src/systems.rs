@@ -8,6 +8,10 @@ use vibe_core::ecs::{Entity, Query, RemovedComponents, ResMut};
 #[cfg(all(feature = "2d", not(feature = "3d")))]
 use glam::Vec2;
 use glam::{Mat4, Quat, Vec3};
+#[cfg(all(feature = "2d", not(feature = "3d")))]
+use rapier2d::dynamics::RigidBody;
+#[cfg(feature = "3d")]
+use rapier3d::dynamics::RigidBody;
 
 use vibe_core::components::{Parent, Transform};
 
@@ -222,7 +226,11 @@ fn simulated_pose(
         return None;
     }
     let handle = world.entity_to_body.get(&entity).copied()?;
-    let body = world.bodies.get(handle)?;
+    Some(pose_of(world.bodies.get(handle)?))
+}
+
+/// The position and the rotation of a body in the world.
+pub(crate) fn pose_of(body: &RigidBody) -> (Vec3, Quat) {
     let pose = body.position();
     #[cfg(feature = "3d")]
     let pose = (pose.translation, pose.rotation);
@@ -231,7 +239,7 @@ fn simulated_pose(
         pose.translation.extend(0.0),
         Quat::from_rotation_z(pose.rotation.angle()),
     );
-    Some(pose)
+    pose
 }
 
 #[cfg(feature = "3d")]

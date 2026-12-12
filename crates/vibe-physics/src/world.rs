@@ -40,6 +40,9 @@ pub struct PhysicsWorld {
     // for each entity with a body or a collider (REQ-PHYS-004).
     pub(crate) seen: HashMap<Entity, crate::changes::Seen>,
     pub(crate) seen_velocities: HashMap<Entity, crate::components::Velocity>,
+
+    // The bodies that the step can move, and where they were before it (REQ-PHYS-003).
+    pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
 }
 vibe_core::resource!(PhysicsWorld);
 
@@ -71,6 +74,7 @@ impl PhysicsWorld {
             collider_to_entity: HashMap::new(),
             seen: HashMap::new(),
             seen_velocities: HashMap::new(),
+            before_step: Vec::new(),
         }
     }
 

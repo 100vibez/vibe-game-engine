@@ -78,7 +78,7 @@ Two trials showed that B and C can be built: a game crate with a component, a re
 | 2b | Border, second part: the engine's entity and world types in every public signature | 2a | Done (#250, #261) |
 | 2c | Border, third part: the engine's system parameters | 1, 2b | Done (#277, #286) |
 | 3 | Transforms: computed once, for what changed, read by every part | 1 | Done (#279, #293) |
-| 4 | Physics on systems, events and the fixed step | 1 | Done (#302, #311). Drawing the pose between two fixed steps is open (#322) |
+| 4 | Physics on systems, events and the fixed step | 1 | Done (#302, #311, #322: [ADR-0022](ADR-0022-poses-between-two-steps.md)) |
 | 5 | The renderer: the copy step as a phase that reads changes | 1, 3; with the rendering work | Not started |
 | 6 | Assets: handles in components, loading state as data | | Study done (#327). Decided in [ADR-0013](ADR-0013-assets.md); lines 1 to 6 of its order of work are done |
 | 7 | World to document, through the registry | 2b | Not started |

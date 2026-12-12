@@ -376,6 +376,23 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 
 Every field can be left out, except the two of an `outline` or a `shadow` that is there. `place` is `"TopLeft"`, `"Top"`, `"TopRight"`, `"Left"`, `"Center"`, `"Right"`, `"BottomLeft"`, `"Bottom"` or `"BottomRight"`. [Text](../systems/text.md#text-on-the-screen) says what each field means.
 
+### TextInWorld
+
+```json
+"TextInWorld": {
+  "text": "Harbour",
+  "look": { "size": 0.3 },
+  "anchor": "Bottom",
+  "facing": "Camera",
+  "units": "World",
+  "light": { "Own": 1.0 },
+  "hidden_by_objects": true,
+  "visible": true
+}
+```
+
+Every field can be left out. `look` has the fields that it has in `TextOnScreen`, and its size is 20 when it is left out. `anchor` takes the same names as `place` there. `facing` is `"Entity"` or `"Camera"`, `units` is `"World"` or `"Screen"`, and `light` is `"Scene"` or `{ "Own": strength }`. [Text](../systems/text.md#text-in-the-world) says what each field means.
+
 ### Physics
 
 With the registry of the engine, a scene gives an entity the components of `vibe-physics` ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)):
