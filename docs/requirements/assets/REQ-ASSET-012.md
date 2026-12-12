@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-012 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-assets` |
 
@@ -78,3 +78,37 @@ Criterion 2, and the scene and the entity in the error of criterion 4. Criterion
 `SceneDocument::spawned_entities` of `vibe-scene` is new: the entities that the spawner spawns.
 
 Tests: `crates/vibe-engine/tests/scene_assets.rs`.
+
+### As built (issue #537): only what changed
+
+Criterion 6 is built, so every criterion is met and the status is `Verified`. The rules are those of REQ-SCENE-030: the content counts and not the time of a file, and the result is the one of a build from nothing.
+
+**What is kept is the pack itself.** There is no other folder. `build_asset_pack_files` reads every file once and makes the id of the build, as before. Then it opens the pack and the index that are at the two files.
+
+**Nothing changed.** When that pack has the id of the build, and for every asset the bytes of its content, nothing is written: the two files keep their bytes and their times. `AssetPackReport::written` is `false`. The check reads the whole pack, expands each asset and hashes it, so a pack that is damaged is not taken for the pack of the build.
+
+**Something changed.** The pack is written again, under another name and then put in its place, as before. An asset whose content is the same as in the old pack is taken from it: its compressed bytes are copied, and its file is not read a second time and not compressed. `AssetPackReport::kept` has the names of these assets. The copied bytes are expanded and hashed first, so damaged bytes of the old pack are not taken into the new one; such an asset is read and compressed again.
+
+**The bytes of a build from nothing.** The same content compresses to the same bytes, so a pack with copied bytes is the pack of a build from nothing. Tests compare the two files with such a build after each change of a list of changes, and with every byte of the old pack damaged in turn.
+
+**The version of the build step** is a number in the code, `PACK_BUILD_VERSION`, and is part of the id of a build. It is raised when the build step gives other bytes for the same files, for example with another compression. A pack of an older build step is then written again whole. So the id of a build is another number than before this issue, for the same files.
+
+**`build_asset_pack`**, which writes to two writers, has no earlier pack: it writes everything, as before.
+
+**A pack of scenes** (REQ-SCENE-026) is written by the same function, so it gets the same: a build of scenes that gives the same runtime scenes writes nothing.
+
+**Limits.**
+
+- A byte of the old pack that nothing reads, such as a byte between two chunks, can be damaged and stay, when nothing changed. The pack is still read right.
+- Every file is still read once in every build, for its hash. The time of a file is never used.
+
+**Measured** (release build, 32 files of 1 MiB on the disk, 3 runs):
+
+| Content | From nothing | Nothing changed | One file changed |
+|---|---|---|---|
+| Bytes of 64 values in no order (a pack of 25 MB) | 40 to 54 ms | 30 to 41 ms | 44 to 49 ms |
+| Text with lines that are alike (a pack of 4 MB) | 64 to 65 ms | 22 ms | 25 ms |
+
+So taking an asset from the old pack saves time for content that takes work to compress, and saves nothing for content that does not compress: checking the copied bytes costs as much as compressing them again. A picture or a model with compressed data is of the second kind. Copying without the check was not measured; it would take damaged bytes along.
+
+Tests: `crates/vibe-assets/tests/pack_build_again.rs`, and `req_asset_012_a_pack_of_scenes_that_did_not_change_is_not_written` in `crates/vibe-engine/tests/scene_pack.rs`.

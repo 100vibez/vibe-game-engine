@@ -1,5 +1,7 @@
 //! The build step that writes the files of assets into a pack (REQ-ASSET-012).
 
+mod old;
+
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +12,16 @@ use xxhash_rust::xxh64::xxh64;
 
 use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
 use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter};
+
+use old::OldPack;
+
+/// The version of the build step. It is raised when the build step gives other bytes for
+/// the same files, for example with another compression. It is part of the id of a build,
+/// so a pack of an older build step is written again whole.
+const PACK_BUILD_VERSION: u32 = 1;
+
+/// How the bytes of an asset are compressed in a pack.
+const CODEC: CompressionCodec = CompressionCodec::Zstd;
 
 /// The namespace of the GUIDs that are made from names: a fixed, random UUID.
 const NAMES: Uuid = Uuid::from_u128(0x6f1d_3c0a_52b7_4e0e_9a43_0d5c_8e21_b7f4);
@@ -74,6 +86,12 @@ pub struct AssetPackReport {
     /// The id of the build, which the pack and its index both carry. It is made from the
     /// names and the content of the files, so the same input gives the same id.
     pub build_id: [u8; 16],
+    /// Whether the pack and its index were written. `false` when the two files that were
+    /// there are the pack of this input: [`build_asset_pack_files`] then writes nothing.
+    pub written: bool,
+    /// The names of the assets whose bytes in the pack are those of the pack that was
+    /// there: their content did not change, so they were not compressed again.
+    pub kept: Vec<String>,
 }
 
 /// One asset of a build: its name, its GUID in the pack, the file that is read for it, and
@@ -84,6 +102,12 @@ struct Entry {
     file: String,
     size: u64,
     hash: u64,
+}
+
+impl Entry {
+    fn name(&self) -> String {
+        self.name.as_str().to_owned()
+    }
 }
 
 /// Writes the files of the named assets into a pack and its index.
@@ -105,47 +129,27 @@ pub fn build_asset_pack<N: AsRef<str>>(
     reader: &AssetReader,
     names: &[N],
     pack: impl Write + Seek,
-    mut index: impl Write,
+    index: impl Write,
 ) -> Result<AssetPackReport, AssetPackError> {
     let entries = entries(root, reader, names)?;
     let build_id = build_id(&entries);
-    let mut pack = PackWriter::new(pack, build_id)?;
-    let mut index_writer = IndexWriter::new(build_id);
-    let codec = CompressionCodec::Zstd;
-    for entry in &entries {
-        let data = read(reader, entry)?;
-        if data.len() as u64 != entry.size || xxh64(&data, 0) != entry.hash {
-            let name = entry.name.as_str().to_owned();
-            return Err(AssetPackError::Changed { name });
-        }
-        let payload = codec.compress(&data).map_err(PackError::from)?;
-        let (payload_size, size) = (size_of(&payload)?, size_of(&data)?);
-        let mut header = ChunkHeader::new(0, payload_size, size);
-        header.codec = codec.as_u8();
-        header.content_hash = entry.hash;
-        let offset = pack.write_raw_chunk(header, &payload)?;
-        let kind = AssetTypeId::from(AssetType::from_path(&entry.name));
-        index_writer.add(entry.guid, kind, offset, payload_size, size, codec);
-    }
-    let mut index_bytes = Vec::new();
-    let index_hash = index_writer.write(&mut index_bytes)?;
-    index.write_all(&index_bytes).map_err(PackError::from)?;
-    pack.finalize(index_hash)?;
-    Ok(AssetPackReport {
-        names: entries
-            .iter()
-            .map(|entry| entry.name.as_str().to_owned())
-            .collect(),
-        bytes: entries.iter().map(|entry| entry.size).sum(),
-        build_id,
-    })
+    let kept = write(&entries, reader, build_id, None, pack, index)?;
+    Ok(report(&entries, build_id, true, kept))
 }
 
 /// Writes the files of the named assets into the pack file `pack` and the index file
 /// `index`, as [`build_asset_pack`] does.
 ///
-/// Both are written under other names first and put in their places when the build is done.
-/// When the build fails, files that were at `pack` and `index` before stay as they were.
+/// When the two files are there and are the pack of the same names and the same content,
+/// nothing is written. Otherwise the pack is written again, and it has the bytes of a
+/// build into two new files. An asset whose content is the same as in the pack that is
+/// there is taken from that pack, and its file is not read and compressed again. The
+/// content counts, not the time of a file. [`AssetPackReport::written`] and
+/// [`AssetPackReport::kept`] say what was done.
+///
+/// Both files are written under other names first and put in their places when the build
+/// is done. When the build fails, files that were at `pack` and `index` before stay as
+/// they were.
 ///
 /// # Errors
 ///
@@ -158,14 +162,33 @@ pub fn build_asset_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<AssetPackReport, AssetPackError> {
+    let entries = entries(root, reader, names)?;
+    let build_id = build_id(&entries);
+    let mut old = OldPack::open(pack, index);
+    if old
+        .as_mut()
+        .is_some_and(|old| old.is_the_pack_of(&build_id, &entries, CODEC))
+    {
+        let kept = entries.iter().map(Entry::name).collect();
+        return Ok(report(&entries, build_id, false, kept));
+    }
     let (new_pack, new_index) = (beside(pack), beside(index));
     let built = (|| {
         let pack_file = BufWriter::new(create(&new_pack)?);
         let index_file = BufWriter::new(create(&new_index)?);
-        let report = build_asset_pack(root, reader, names, pack_file, index_file)?;
+        let kept = write(
+            &entries,
+            reader,
+            build_id,
+            old.as_mut(),
+            pack_file,
+            index_file,
+        )?;
+        // The pack that was there is closed before its file is replaced.
+        drop(old);
         rename(&new_pack, pack)?;
         rename(&new_index, index)?;
-        Ok(report)
+        Ok(report(&entries, build_id, true, kept))
     })();
     if built.is_err() {
         // Whatever is left of the new files; one that was never made is not an error.
@@ -173,6 +196,68 @@ pub fn build_asset_pack_files<N: AsRef<str>>(
         let _gone = std::fs::remove_file(&new_index);
     }
     built
+}
+
+/// Writes the pack and the index of the entries, and returns the names of the assets
+/// whose bytes were taken from the pack that was there.
+fn write(
+    entries: &[Entry],
+    reader: &AssetReader,
+    build_id: [u8; 16],
+    mut old: Option<&mut OldPack>,
+    pack: impl Write + Seek,
+    mut index: impl Write,
+) -> Result<Vec<String>, AssetPackError> {
+    let mut pack = PackWriter::new(pack, build_id)?;
+    let mut index_writer = IndexWriter::new(build_id);
+    let mut kept = Vec::new();
+    for entry in entries {
+        let from_old = old.as_mut().and_then(|old| old.payload_of(entry, CODEC));
+        let payload = match from_old {
+            Some(payload) => {
+                kept.push(entry.name());
+                payload
+            }
+            None => compressed(reader, entry)?,
+        };
+        let (payload_size, size) = (size_of(payload.len() as u64)?, size_of(entry.size)?);
+        let mut header = ChunkHeader::new(0, payload_size, size);
+        header.codec = CODEC.as_u8();
+        header.content_hash = entry.hash;
+        let offset = pack.write_raw_chunk(header, &payload)?;
+        let kind = AssetTypeId::from(AssetType::from_path(&entry.name));
+        index_writer.add(entry.guid, kind, offset, payload_size, size, CODEC);
+    }
+    let mut index_bytes = Vec::new();
+    let index_hash = index_writer.write(&mut index_bytes)?;
+    index.write_all(&index_bytes).map_err(PackError::from)?;
+    pack.finalize(index_hash)?;
+    Ok(kept)
+}
+
+/// Reads the file of an entry a second time and compresses it. A file that is not the one
+/// of the first reading is an error.
+fn compressed(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> {
+    let data = read(reader, entry)?;
+    if data.len() as u64 != entry.size || xxh64(&data, 0) != entry.hash {
+        return Err(AssetPackError::Changed { name: entry.name() });
+    }
+    Ok(CODEC.compress(&data).map_err(PackError::from)?)
+}
+
+fn report(
+    entries: &[Entry],
+    build_id: [u8; 16],
+    written: bool,
+    kept: Vec<String>,
+) -> AssetPackReport {
+    AssetPackReport {
+        names: entries.iter().map(Entry::name).collect(),
+        bytes: entries.iter().map(|entry| entry.size).sum(),
+        build_id,
+        written,
+        kept,
+    }
 }
 
 /// The assets of a build, each name once, sorted by name, with every file read once.
@@ -214,10 +299,11 @@ fn read(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> 
         })
 }
 
-/// The id of a build: two hashes over the GUID, the size and the content hash of each
-/// asset, in the order of the pack.
+/// The id of a build: two hashes over the version of the build step and the GUID, the size
+/// and the content hash of each asset, in the order of the pack.
 fn build_id(entries: &[Entry]) -> [u8; 16] {
-    let mut all = Vec::with_capacity(entries.len() * 32);
+    let mut all = Vec::with_capacity(4 + entries.len() * 32);
+    all.extend_from_slice(&PACK_BUILD_VERSION.to_le_bytes());
     for entry in entries {
         all.extend_from_slice(entry.guid.as_bytes());
         all.extend_from_slice(&entry.size.to_le_bytes());
@@ -230,8 +316,8 @@ fn build_id(entries: &[Entry]) -> [u8; 16] {
 }
 
 /// A size as the pack stores it. One asset of a pack is smaller than 4 GiB.
-fn size_of(bytes: &[u8]) -> Result<u32, PackError> {
-    u32::try_from(bytes.len()).map_err(|_| {
+fn size_of(bytes: u64) -> Result<u32, PackError> {
+    u32::try_from(bytes).map_err(|_| {
         let reason = "an asset of a pack has to be smaller than 4 GiB";
         PackError::Io(io::Error::new(io::ErrorKind::InvalidInput, reason))
     })

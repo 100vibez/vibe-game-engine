@@ -344,3 +344,31 @@ fn req_scene_026_the_same_scenes_give_the_same_pack() {
         "another scene gives the same pack"
     );
 }
+
+/// REQ-ASSET-012, criterion 6: a pack of scenes is written by the function that writes a
+/// pack of assets. So a second build of the same scenes writes nothing, and when one scene
+/// changed, the other one and the stamp are taken from the pack that was there.
+#[test]
+fn req_asset_012_a_pack_of_scenes_that_did_not_change_is_not_written() {
+    let out = folder("scene_pack_not_written");
+    let (pack, index) = (out.join("scenes.vpack"), out.join("scenes.vidx"));
+    let build = |scenes| {
+        let settings = ScenePackSettings::default();
+        let (sources, registry) = (sources(scenes), registry());
+        let built =
+            build_scene_pack_files(&[ONE, TWO], &sources, &registry, settings, &pack, &index);
+        built.expect("the pack is built").pack
+    };
+
+    let first = build(scenes());
+    let second = build(scenes());
+    let mut changed = scenes();
+    changed[1].1.name = "Another name".to_owned();
+    let third = build(changed);
+
+    assert!(first.written && first.kept.is_empty());
+    assert!(!second.written);
+    assert_eq!(second.build_id, first.build_id);
+    assert!(third.written);
+    assert_eq!(third.kept, [ONE, SCENE_STAMP_NAME]);
+}
