@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-019 |
 | Area | Editor |
 | Priority | Low |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #70; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -29,9 +29,9 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, named `req_editor_019_*`. The snapshot is `tests/snapshots/assets_pane.png`.
 
-`crates/vibe-editor/tests/assets/thumbnails.rs` checks criterion 2, all but the limit of eight requests in one frame, and criterion 4 through the project's cache folder, the frames and the textures that egui holds: `req_editor_019_pictures_are_made_on_a_background_thread`, `req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unchanged` and `req_editor_019_refresh_reads_the_pictures_again_from_the_files`.
+`crates/vibe-editor/tests/assets/thumbnails.rs` checks criterion 2 and criterion 4 through the project's cache folder, the frames and the textures that egui holds: `req_editor_019_pictures_are_made_on_a_background_thread`, `req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unchanged` and `req_editor_019_refresh_reads_the_pictures_again_from_the_files`.
 
-**Not met yet (#491):** criterion 2: the limit of eight requests is counted per pass of egui, so a frame of two passes can ask for sixteen.
+The limit of eight requests in one frame is checked by `req_editor_019_at_most_eight_pictures_are_asked_for_in_a_frame_of_two_passes`, a unit test in `crates/vibe-editor/src/shell/assets/thumbnails.rs`. It runs one frame of egui in two passes, which a test through `egui_kittest` cannot do: its harness runs at least two frames when it starts (#491).
 
 ## Notes
 
