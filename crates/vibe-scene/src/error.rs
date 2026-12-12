@@ -104,6 +104,17 @@ pub enum SceneError {
     #[error("The runtime scenes were built for another program: {0}. Build the scenes again")]
     Stamp(String),
 
+    /// A scene is not read from the pack of runtime scenes of a game (REQ-SCENE-031).
+    #[error("The scene '{scene}' is not loaded from the pack of scenes ({pack}): {error}")]
+    FromPack {
+        /// The name of the scene, as the game gave it.
+        scene: String,
+        /// The pack: its file, or `in memory`.
+        pack: String,
+        /// What went wrong: the error of the reader of the pack.
+        error: std::sync::Arc<dyn std::error::Error + Send + Sync>,
+    },
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),

@@ -81,7 +81,7 @@ The second part: the pack. Criteria 1, 2, 5, 6, 7 and the first sentence of 9. *
 
 **The type in the index** is "scene" for a name that ends in `.vscene` (REQ-SCENE-032), because the function that writes the pack takes the type from the ending. A scene under another name is in the pack with an unknown type, and is found by its name all the same.
 
-**Scenes and assets** are two packs for now: this function writes scenes only. Whether a game gets one pack with both is decided with REQ-SCENE-031, which loads them.
+**Scenes and assets** are two packs for now: this function writes scenes only. REQ-SCENE-031, which loads them, kept the two packs: a game is given each by a setting of its own.
 
 Tests: `crates/vibe-engine/tests/scene_pack.rs`.
 
