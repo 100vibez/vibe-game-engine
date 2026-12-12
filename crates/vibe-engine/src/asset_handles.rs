@@ -1,7 +1,7 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
-//! A game writes the path of a model, a texture or a sky picture as text, in `Mesh`,
-//! `Material` and `Skybox`. For each of them the engine keeps a second component on the same
+//! A game writes the path of a model, a texture, a sky picture or a font as text, in `Mesh`,
+//! `Material`, `Skybox` and `TextOnScreen`. For each of them the engine keeps a second component on the same
 //! entity, with the handles of the assets that the text names. A game reads it and never
 //! writes it. The pattern is that of `Transform` and `GlobalTransform`.
 
@@ -11,7 +11,8 @@ use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
 };
 use vibe_core::{App, Phase, Plugin};
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextOnScreen};
+use vibe_text::FontFile;
 
 use crate::asset_holds::{count_holds, AssetHolds};
 use crate::asset_loading::{
@@ -103,6 +104,23 @@ impl SkyboxAssets {
     }
 }
 
+/// The handle of the font that the `TextOnScreen` of an entity names.
+///
+/// A text in the font that comes with the engine has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextOnScreenAssets {
+    font: Handle<FontFile>,
+}
+vibe_core::component!(TextOnScreenAssets);
+
+impl TextOnScreenAssets {
+    /// The font.
+    #[must_use]
+    pub fn font(&self) -> Handle<FontFile> {
+        self.font
+    }
+}
+
 impl AssetHandles for MeshAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Model(self.model.id()));
@@ -127,6 +145,12 @@ impl AssetHandles for MaterialAssets {
 impl AssetHandles for SkyboxAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Sky(self.picture.id()));
+    }
+}
+
+impl AssetHandles for TextOnScreenAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Font(self.font.id()));
     }
 }
 
@@ -196,6 +220,15 @@ impl NamesAssets for Skybox {
     }
 }
 
+impl NamesAssets for TextOnScreen {
+    type Handles = TextOnScreenAssets;
+
+    fn handles(&self, names: &mut AssetNames) -> Option<TextOnScreenAssets> {
+        let font = names.handle(self.look.font.as_deref()?);
+        Some(TextOnScreenAssets { font })
+    }
+}
+
 /// Keeps the handle component of every entity in step with the component that names assets.
 ///
 /// It looks only at entities whose component was added, changed or removed, and writes only
@@ -227,8 +260,9 @@ fn derive_handles<T: NamesAssets>(
 /// the entities and remove the assets that nothing uses.
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
-/// pictures of materials and `Assets<HdrImage>` for sky pictures. Each answers for a handle
-/// with the state of the asset, and with its data when it is loaded.
+/// pictures of materials, `Assets<HdrImage>` for sky pictures and `Assets<FontFile>` for
+/// fonts. Each answers for a handle with the state of the asset, and with its data when it is
+/// loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
 /// marks, removal. So a system in `Collect` or later sees, in the frame in which a name was
@@ -244,6 +278,7 @@ impl Plugin for AssetPlugin {
         app.insert_resource(Assets::<GltfScene>::default());
         app.insert_resource(Assets::<EncodedImage>::default());
         app.insert_resource(Assets::<HdrImage>::default());
+        app.insert_resource(Assets::<FontFile>::default());
         app.insert_resource(ModelImages::default());
         app.insert_resource(AssetWork::default());
         app.insert_resource(AssetQueue::default());
@@ -259,9 +294,11 @@ impl Plugin for AssetPlugin {
                 derive_handles::<Mesh>,
                 derive_handles::<Material>,
                 derive_handles::<Skybox>,
+                derive_handles::<TextOnScreen>,
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
+                note_changed::<TextOnScreenAssets>,
                 count_holds,
                 load_assets,
                 mark_entities,

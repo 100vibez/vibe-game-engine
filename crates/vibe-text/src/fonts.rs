@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use cosmic_text::fontdb::{self, Source};
+use cosmic_text::fontdb::{self, Language, Source, Stretch, Style, Weight};
 use cosmic_text::{FontSystem, SwashCache};
 
 use crate::fallback::EngineFallback;
@@ -61,6 +61,38 @@ impl fmt::Display for TextReport {
                 )
             }
         }
+    }
+}
+
+/// The content of a font file, such as a `.ttf` or `.otf` file, that was read and checked.
+///
+/// This is what a store of assets keeps for a font. Clones share the bytes, and so do the
+/// [`Fonts`] that the file is added to.
+///
+/// ```
+/// use vibe_text::{FontFile, BUILTIN_FONT};
+///
+/// assert!(FontFile::new(BUILTIN_FONT.to_vec()).is_some());
+/// assert!(FontFile::new(b"not a font".to_vec()).is_none());
+/// ```
+#[derive(Clone, Debug)]
+pub struct FontFile {
+    bytes: Arc<Vec<u8>>,
+}
+
+impl FontFile {
+    /// Takes the content of a font file. `None` when it is not a font that can be read.
+    #[must_use]
+    pub fn new(bytes: Vec<u8>) -> Option<Self> {
+        let bytes = Arc::new(bytes);
+        let faces = fontdb::Database::new().load_font_source(Source::Binary(bytes.clone()));
+        (!faces.is_empty()).then_some(Self { bytes })
+    }
+
+    /// The bytes of the file.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
     }
 }
 
@@ -134,6 +166,28 @@ impl Fonts {
         }
         self.update_families();
         Ok(families)
+    }
+
+    /// Adds a font file under a family name that the caller chooses, in place of the names,
+    /// the weight and the style that the file has. A text that asks for `family`, regular, is
+    /// drawn with exactly this file, also when another file has the same names.
+    ///
+    /// Of a file with several faces, the first is added.
+    pub fn add_as(&mut self, family: &str, file: &FontFile) {
+        let database = self.system.db_mut();
+        let faces = database.load_font_source(Source::Binary(file.bytes.clone()));
+        let first = faces.first().and_then(|id| database.face(*id)).cloned();
+        for id in faces {
+            database.remove_face(id);
+        }
+        // A `FontFile` has at least one face.
+        let Some(mut face) = first else { return };
+        face.families = vec![(family.to_string(), Language::English_UnitedStates)];
+        face.weight = Weight::NORMAL;
+        face.style = Style::Normal;
+        face.stretch = Stretch::Normal;
+        database.push_face_info(face);
+        self.update_families();
     }
 
     /// Adds the fonts of the operating system. They differ between machines and do not exist

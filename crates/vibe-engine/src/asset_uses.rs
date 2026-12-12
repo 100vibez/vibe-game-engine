@@ -12,6 +12,7 @@ use std::time::Duration;
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
+use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
 
@@ -60,6 +61,7 @@ pub(crate) struct StoresMut<'a> {
     pub models: &'a mut Assets<GltfScene>,
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
+    pub fonts: &'a mut Assets<FontFile>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -69,6 +71,7 @@ impl StoresMut<'_> {
             Named::Model(id) => self.models.load_state(&Handle::new(id)),
             Named::Image(id) => self.images.load_state(&Handle::new(id)),
             Named::Sky(id) => self.skies.load_state(&Handle::new(id)),
+            Named::Font(id) => self.fonts.load_state(&Handle::new(id)),
         }
     }
 
@@ -77,6 +80,7 @@ impl StoresMut<'_> {
             Named::Model(id) => self.models.discard(id),
             Named::Image(id) => self.images.discard(id),
             Named::Sky(id) => self.skies.discard(id),
+            Named::Font(id) => self.fonts.discard(id),
         };
     }
 }
@@ -221,6 +225,7 @@ type Stores<'w> = (
     ResMut<'w, Assets<GltfScene>>,
     ResMut<'w, Assets<EncodedImage>>,
     ResMut<'w, Assets<HdrImage>>,
+    ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
 );
 
@@ -232,7 +237,7 @@ pub(crate) fn remove_unused(
     mut uses: ResMut<AssetUses>,
     time: Res<Time>,
     wait: OptionalRes<AssetRemovalWait>,
-    (mut models, mut images, mut skies, mut model_images): Stores<'_>,
+    (mut models, mut images, mut skies, mut fonts, mut model_images): Stores<'_>,
 ) {
     if !uses.has_unused() {
         return;
@@ -243,6 +248,7 @@ pub(crate) fn remove_unused(
         Named::Model(id) => models.load_state(&Handle::new(id)),
         Named::Image(id) => images.load_state(&Handle::new(id)),
         Named::Sky(id) => skies.load_state(&Handle::new(id)),
+        Named::Font(id) => fonts.load_state(&Handle::new(id)),
     };
     if !uses.has_due(now, wait, state) {
         return;
@@ -251,6 +257,7 @@ pub(crate) fn remove_unused(
         models: &mut models,
         images: &mut images,
         skies: &mut skies,
+        fonts: &mut fonts,
         model_images: &mut model_images,
     };
     uses.remove_unused(now, wait, &mut stores);

@@ -91,7 +91,7 @@ impl ComponentRegistry {
     /// depend on the physics crate.
     pub fn register_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
+            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextOnScreen,
         };
 
         self.register::<Camera>("Camera");
@@ -101,6 +101,7 @@ impl ComponentRegistry {
         self.register::<PointLight>("PointLight");
         self.register::<Skybox>("Skybox");
         self.register::<SpotLight>("SpotLight");
+        self.register::<TextOnScreen>("TextOnScreen");
 
         // Resources of the world, which the loader of a game reads from the scene.
         self.register_setting("AmbientLight");

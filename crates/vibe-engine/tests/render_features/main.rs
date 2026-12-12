@@ -24,6 +24,7 @@ mod pipeline;
 mod post_processing;
 mod read_once;
 mod reference;
+mod screen_text;
 mod settings;
 mod shadows;
 mod temporal;
