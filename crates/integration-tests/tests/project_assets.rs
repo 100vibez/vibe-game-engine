@@ -12,14 +12,15 @@ use std::path::Path;
 
 use tempfile::TempDir;
 use vibe_assets::{
-    vmeta_path_for, AssetRegistry, ProjectDescriptor, ResolvedPaths, PROJECT_FILE_NAME,
+    project_file_in, project_file_name, vmeta_path_for, AssetRegistry, ProjectDescriptor,
+    ResolvedPaths,
 };
 
 /// Helper to create a minimal project structure for testing.
 fn create_test_project(root: &Path, name: &str) -> ResolvedPaths {
     // Create project descriptor
     let descriptor = ProjectDescriptor::new(name);
-    let project_file = root.join(PROJECT_FILE_NAME);
+    let project_file = root.join(project_file_name(name));
     descriptor
         .save(&project_file)
         .expect("Failed to save project descriptor");
@@ -64,9 +65,11 @@ fn test_project_creation_creates_correct_structure() {
     let paths = create_test_project(&project_root, "TestProject");
 
     // Verify project file exists
-    assert!(
-        project_root.join(PROJECT_FILE_NAME).exists(),
-        "vibe.project.toml should exist"
+    let project_file = project_file_in(&project_root).expect("the folder is read");
+    assert_eq!(
+        project_file,
+        Some(project_root.join("TestProject.vproject")),
+        "the project file should exist"
     );
 
     // Verify Content directory exists
@@ -94,7 +97,7 @@ fn test_project_creation_creates_correct_structure() {
 #[test]
 fn test_project_descriptor_roundtrip() {
     let temp_dir = TempDir::new().expect("Failed to create temp dir");
-    let project_file = temp_dir.path().join(PROJECT_FILE_NAME);
+    let project_file = temp_dir.path().join("RoundtripTest.vproject");
 
     // Create and save
     let original = ProjectDescriptor::new("RoundtripTest");
