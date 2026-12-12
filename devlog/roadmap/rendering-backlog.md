@@ -80,14 +80,14 @@ All other rendering requirements are verified: every criterion has a test.
 
 ### All requirements of the engine
 
-After the check of every file against the code (#471), on 2026-12-12:
+After the check of every file against the code (#471), with the changes since, on 2026-12-12:
 
 | Status | Count |
 |---|---|
-| Verified | 154 |
-| Implemented | 23 |
-| Accepted | 5 |
-| Proposed | 12 |
+| Verified | 160 |
+| Implemented | 21 |
+| Accepted | 4 |
+| Proposed | 9 |
 | Rejected | 1 |
 
 The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
