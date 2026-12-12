@@ -83,10 +83,10 @@ After the check of every file against the code (#471), with the changes since, o
 
 | Status | Count |
 |---|---|
-| Verified | 161 |
-| Implemented | 20 |
-| Accepted | 4 |
-| Proposed | 9 |
+| Verified | 167 |
+| Implemented | 17 |
+| Accepted | 3 |
+| Proposed | 7 |
 | Rejected | 1 |
 
 The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
