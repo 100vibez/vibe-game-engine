@@ -7,6 +7,8 @@ use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
+use vibe_engine::renderer::RenderContext;
+
 use crate::shell::EditorShell;
 
 use super::egui_painter::{EguiPainter, PainterOptions, Screen};
@@ -47,8 +49,7 @@ impl Gpu {
             ..Default::default()
         }))?;
         log::info!("Using GPU: {}", adapter.get_info().name);
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
+        let (device, queue) = pollster::block_on(RenderContext::request_device(&adapter))?;
 
         let physical = window.inner_size();
         let mut config = surface
@@ -74,7 +75,8 @@ impl Gpu {
             Some(device.limits().max_texture_dimension_2d as usize),
         );
         let mut painter = EguiPainter::new(&device, config.format, PainterOptions::WINDOW);
-        let viewport = ViewportTarget::new(&device, &mut painter);
+        let gpu = (instance, adapter, device.clone(), queue.clone());
+        let viewport = ViewportTarget::new(gpu, &mut painter).map_err(WindowError::Renderer)?;
         Ok(Self {
             window,
             surface,
@@ -138,14 +140,15 @@ impl Gpu {
                 return None;
             }
         };
-        self.viewport
-            .render(&self.device, &self.queue, &mut self.painter, shell);
         shell.render_model_thumbnails(&self.device, &self.queue);
 
         let input = self.egui_state.take_egui_input(&self.window);
         let mut output = ctx.run_ui(input, |ui| shell.ui(ui));
         self.egui_state
             .handle_platform_output(&self.window, output.platform_output);
+        // After the interface, so that the picture has the size of the pane, the camera and
+        // the changes of this frame, as the gizmo and the markers have.
+        let has_news = self.viewport.render(&mut self.painter, shell);
         let jobs = ctx.tessellate(output.shapes, output.pixels_per_point);
         for (id, deltas) in output.textures_delta.set.drain() {
             for delta in deltas {
@@ -162,6 +165,9 @@ impl Gpu {
         self.queue.present(frame);
         for id in output.textures_delta.free.drain() {
             self.painter.free_texture(id);
+        }
+        if has_news {
+            return Some(Duration::ZERO);
         }
         let viewport = output.viewport_output.get(&egui::ViewportId::ROOT);
         Some(viewport.map_or(Duration::MAX, |viewport| viewport.repaint_delay))

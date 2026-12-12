@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-068 |
 | Area | Editor |
 | Priority | High |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #125 |
 | Crates | `vibe-editor`, `vibe-engine` |
 
@@ -15,7 +15,7 @@ The viewport SHALL draw the active scene with the renderer that a game uses, fro
 
 ## Rationale
 
-The editor draws the scene with its own small renderer (`crates/vibe-editor/src/entity_renderer.rs`). Every enabled entity is a unit cube in one flat colour (REQ-EDITOR-061) under a fixed light, whatever its `Mesh`, its model file, its textures, the lights of the scene or its sky. A light, a camera or an empty entity is a cube as well, and a plane or a sphere from the Create menu looks like a cube. What the user arranges in the editor is therefore not what the game shows, and a change of a material, a light or the sky shows nothing in the viewport (REQ-EDITOR-067, Notes).
+Before, the editor drew the scene with a small renderer of its own. Every enabled entity was a unit cube in one flat colour under a fixed light, whatever its `Mesh`, its model file, its textures, the lights of the scene or its sky. A light, a camera or an empty entity was a cube as well, and a plane or a sphere from the Create menu looked like a cube. What the user arranged in the editor was therefore not what the game showed, and a change of a material, a light or the sky showed nothing in the viewport.
 
 ## Acceptance criteria
 
@@ -29,21 +29,28 @@ The editor draws the scene with its own small renderer (`crates/vibe-editor/src/
 
 ## Verification
 
-Tests on a GPU or a software driver with no window, in `crates/vibe-editor/tests/viewport_renderer.rs`, named `req_editor_068_*`. Criteria 1 to 3: the scene is drawn by `ViewportTarget` and by `HeadlessRenderer` and the pictures are compared pixel by pixel. Criterion 4: the picture changes after each operation and equals the picture of a fresh viewport of the changed scene. Criterion 5: a scene with one cube and no light has pixels of the cube brighter than the background, and the saved scene has no light. Criterion 6 is covered by `req_editor_005_idle_window_draws_no_frames` in `crates/vibe-editor/tests/window.rs` and by comparing the settled picture in criterion 1. Criterion 7: a scene with a missing model file is drawn and the Console has the message.
+Tests on a GPU or a software driver with no window, in `crates/vibe-editor/tests/viewport_renderer.rs`, named `req_editor_068_*`. They draw with `ViewportTarget`, as the window does, and read the picture back.
+
+| Criterion | Test |
+|---|---|
+| 1, 2 | `req_editor_068_the_picture_is_the_one_that_a_game_draws` compares the picture with that of `HeadlessRenderer`, pixel by pixel |
+| 3 | `req_editor_068_an_entity_without_a_mesh_and_a_disabled_one_add_nothing` |
+| 4 | `req_editor_068_each_operation_is_in_the_next_picture`: after each operation the picture is another one, and equals that of a fresh viewport |
+| 5 | `req_editor_068_a_scene_without_a_light_is_lit_and_stays_without_one` |
+| 6 | `req_editor_005_idle_window_draws_no_frames` in `tests/window.rs`, with the engine's renderer in the window. The test of criterion 1 checks that the second picture equals the first. The unit test `req_editor_068_the_default_configuration_is_settled_after_one_picture` in `src/window/scene_picture.rs` fails when the default configuration gets an effect that needs several frames |
+| 7 | `req_editor_068_a_model_that_cannot_be_read_is_named_in_the_console` |
+
+`req_editor_068_the_pane_shows_the_picture_unchanged` in `tests/viewport_tools/overlays.rs` checks that the window shows the colours of the picture as they are. `req_editor_068_the_camera_of_the_engine_sees_what_the_camera_of_the_editor_sees` in `src/window/scene_picture.rs` compares the two cameras.
 
 ## Notes
 
-What blocks it, as of `develop` at `1528638`:
+The scene is drawn by `SceneRenderer` (REQ-RND-036, ADR-0018) on the editor's device, which is requested with `RenderContext::request_device`. `crates/vibe-editor/src/window/scene_picture.rs` gives it the document and the camera before each picture.
 
-- **Solved by REQ-RND-036** (`SceneRenderer`, `docs/decisions/ADR-0018-scene-renderer.md`): `vibe-engine` had no public way to draw a scene into a texture of the caller, on the caller's device, from a camera that is not in the scene. `HeadlessRenderer` (`crates/vibe-engine/src/render/headless.rs`) creates its own device (`RenderContext::new_headless`) and its own target, and looks through the `Camera` entities of the scene (`move_camera`). `spawn_scene_document`, `extract_scene_data` and `RenderState::render_graph_frame` are `pub(crate)`. The egui renderer can show only a texture of its own device, so the engine has to draw on the editor's device. The fields of `RenderContext` are public, so a context can be made from the editor's adapter, device and queue without a second device. The new entry point must not take types of `bevy_ecs` (ADR-0012) and must not grow `crates/vibe-engine/src/render/state.rs`, which is at its line limit.
-- The editor requests its device with `wgpu::DeviceDescriptor::default()` (`crates/vibe-editor/src/window/gpu.rs`), which allows 4 bind groups. The engine's renderer needs 8, and block-compressed textures where the adapter has them (`RenderContext::request_device` in `crates/vibe-renderer/src/context.rs`, public since REQ-RND-036). The editor has to request its device with it.
-- `vibe-editor` does not depend on `vibe-engine`. Adding the dependency changes `Cargo.lock`, which is a shared file and is changed under its own issue.
-- **Solved by REQ-RND-036**: the engine spawns a world from a `SceneDocument` once, and the editor changes the document by commands. `SceneRenderer::show` takes the changed document and brings the world up to date (criterion 4).
-- With temporal anti-aliasing a picture needs several frames to settle; criterion 6 asks the viewport to draw them before it stops.
+The light of criterion 5 is the one that the engine gives to every scene without a light, also in a game. The editor adds none of its own, so criterion 1 holds for such a scene too.
 
-Since pull request #420 (ADR-0015) the editor draws egui with its own painter (`crates/vibe-editor/src/window/egui_painter/`) instead of `egui-wgpu`. The editor's wgpu version no longer follows egui. None of the points above is changed by it.
+A scene that a game refuses, such as one with a parent that is not in it or an instance whose file cannot be read, is still shown: the viewport draws a copy of the document without the broken part, and the Console says what the mistake is. `req_editor_068_a_scene_that_a_game_refuses_is_shown_with_a_message` checks it.
 
-This replaces the drawing of `EntityRenderer`. When it is implemented: REQ-EDITOR-003 (Notes), REQ-EDITOR-024 (criterion 5, the cube), REQ-EDITOR-028 (criterion 1, the cubes) and REQ-EDITOR-061 (the flat colour and its brightening) are changed or superseded in the same pull request. Picking and the gizmo follow REQ-EDITOR-069, the marking of the selection REQ-EDITOR-071.
+A model file is read once. A file that another program changes while the editor runs is drawn as it was.
 
 The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderConfig`. Taking it from the project is a separate requirement.
 

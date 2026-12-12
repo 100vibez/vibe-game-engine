@@ -9,12 +9,10 @@ use vibe_core::Transform;
 use vibe_scene::SceneDocument;
 
 use crate::commands::{AddAssetToSceneCommand, DraggedTransform, TransformDragCommand};
-use crate::world_transform::{parent_matrix, rotation_of, world_matrix};
+use crate::world_transform::{parent_matrix, rotation_of};
 
 use super::{EditorSession, NoticeLevel};
 
-/// Half the size of the cube an entity is drawn as, before its scale.
-const ENTITY_HALF_SIZE: f32 = 0.5;
 /// How much room Focus leaves around the selection: the distance is this many times the
 /// distance at which the selection would just fill the view.
 const FOCUS_MARGIN: f32 = 1.5;
@@ -191,19 +189,11 @@ impl EditorSession {
     /// Points the camera at the centre of the selected entities and moves it to a distance
     /// from which they fit in the view, keeping its direction.
     ///
-    /// Each entity counts as the cube it is drawn as, at its world transform
-    /// (REQ-EDITOR-069). Returns `false`, and leaves the camera, when nothing is selected.
+    /// Each entity counts with the bounds of its mesh at its world transform
+    /// (REQ-EDITOR-069), and as a cube of one unit when it has no mesh. Returns `false`, and
+    /// leaves the camera, when nothing is selected.
     pub fn focus_on_selection(&mut self) -> bool {
-        let Some(document) = self.active_document() else {
-            return false;
-        };
-        let spheres: Vec<(Vec3, f32)> = self
-            .selection()
-            .iter()
-            .filter_map(|&id| world_matrix(document, id))
-            .map(|world| (world.w_axis.truncate(), cube_radius(world)))
-            .collect();
-        let Some((centre, radius)) = enclosing_sphere(&spheres) else {
+        let Some((centre, radius)) = enclosing_sphere(&self.selected_spheres()) else {
             return false;
         };
         let fit = radius / (self.camera.fov / 2.0).sin();
@@ -309,18 +299,6 @@ fn with_same_change(follower: &Dragged, lead: &Dragged, lead_now: &Transform) ->
         transform.scale *= scale_factor(lead_before.scale, lead_now.scale);
     }
     transform
-}
-
-/// The radius of the sphere around the cube placed by the world matrix `world`: the farthest
-/// of its corners from its centre.
-fn cube_radius(world: Mat4) -> f32 {
-    (0..8)
-        .map(|corner| {
-            let sign = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
-            let offset = Vec3::new(sign(1), sign(2), sign(4)) * ENTITY_HALF_SIZE;
-            world.transform_vector3(offset).length()
-        })
-        .fold(0.0, f32::max)
 }
 
 /// By how much each axis of a scale grew from `before` to `now`; 1 for an axis that was 0.

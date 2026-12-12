@@ -10,6 +10,7 @@
 mod autosave;
 mod components;
 mod entities;
+mod picture;
 mod play;
 mod project;
 mod scenes;
@@ -26,12 +27,15 @@ use crate::preferences::EditorPreferences;
 use crate::project::ProjectState;
 use crate::recent_projects::RecentProjectsManager;
 use crate::scene::SceneManager;
+use crate::shapes::Shapes;
 use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::{GizmoMode, GizmoSpace};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
+pub(crate) use picture::{Look, MarkerKind, Visible};
+pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use scenes::{SaveOutcome, UnsavedScene};
 
@@ -65,6 +69,8 @@ pub struct EditorSession {
     pub gizmo_mode: GizmoMode,
     /// Whether the handles of the gizmo follow the world or the entity.
     pub gizmo_space: GizmoSpace,
+    /// Whether the viewport draws the grid. It is not saved.
+    pub show_grid: bool,
     /// The preferences, saved to [`EditorSession::preferences_path`].
     pub preferences: EditorPreferences,
     /// The loaded project, if any.
@@ -79,6 +85,8 @@ pub struct EditorSession {
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
     transform_drag: Option<viewport::TransformDrag>,
+    picture: picture::PictureState,
+    shapes: Shapes,
     clipboard: Vec<EntityData>,
     last_autosave: Option<Instant>,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
@@ -108,6 +116,7 @@ impl EditorSession {
             camera: OrbitCamera::default(),
             gizmo_mode: GizmoMode::Translate,
             gizmo_space: GizmoSpace::World,
+            show_grid: true,
             preferences,
             project: None,
             asset_registry: None,
@@ -116,6 +125,8 @@ impl EditorSession {
             play_state: PlayState::default(),
             saved_play_state: None,
             transform_drag: None,
+            picture: picture::PictureState::default(),
+            shapes: Shapes::default(),
             clipboard: Vec::new(),
             last_autosave: None,
             autosave_offers: Vec::new(),

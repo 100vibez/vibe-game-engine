@@ -93,10 +93,13 @@ The arrangement is saved when the window closes and restored at the next start. 
 
 ## Viewport
 
-The viewport shows the active scene from an orbit camera.
+The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky.
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
-- Each enabled entity is drawn as a cube, one unit wide before scaling. The colour is the `base_color` of the entity's `Material` component, and grey for an entity without one. A selected entity is drawn brighter.
+- A selected entity has an orange outline around its mesh, also where another mesh hides it.
+- An enabled entity that a game draws nothing for has a marker, which has the same size at any distance: a light, a camera, or a diamond for any other. The marker of a selected entity is orange. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too.
+- A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
+- A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the viewport and the Console say how many are not drawn.
 - When no scene is open the viewport says "No scene is open".
 
 ### Toolbar
@@ -106,6 +109,7 @@ The viewport shows the active scene from an orbit camera.
 | Select, Move, Rotate, Scale | Choose the [transform tool](entity-operations.md#transform-tools). The active one is highlighted |
 | Local | Makes the handles of the gizmo follow the [rotation of the entity](entity-operations.md#world-and-local-axes). Off at the start |
 | Focus | Brings the selected entities into view. Disabled with nothing selected |
+| Grid | Shows or hides the grid. On at the start |
 | Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 
 The text next to the buttons says "Editing", "Playing" or "Paused".
@@ -118,16 +122,16 @@ Focus, with F or the Focus button, makes the centre of the selected entities the
 
 ### Selecting
 
-A click on a cube selects that entity only, and a click on empty space clears the selection. Ctrl + click adds an entity to the selection or removes it; see [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
+A click on a mesh or a marker selects that entity only, and a click on empty space clears the selection. Ctrl + click adds an entity to the selection or removes it; see [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
 
-A right click opens the context menu. On a cube that is not selected it selects that entity first.
+A right click opens the context menu. On an entity that is not selected it selects that entity first.
 
 | Where | Items of the context menu |
 |---|---|
-| A cube | Create, Duplicate, Copy, Paste, Delete, Focus on Selection, Reset Camera |
+| An entity | Create, Duplicate, Copy, Paste, Delete, Focus on Selection, Reset Camera |
 | Empty space | Create, Paste, Focus on Selection, Reset Camera |
 
-A click with Alt held does not select. The test follows the cube as it is drawn, with the entity's position, rotation and scale. A disabled entity cannot be selected in the viewport.
+A click with Alt held does not select. The click follows the shape of the mesh as it is drawn. A disabled entity, and an entity below one, cannot be selected in the viewport. The contents of an instance of another scene cannot be selected; the entity of the instance has a marker.
 
 ## Hierarchy
 
@@ -196,4 +200,4 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 - The Hierarchy cannot change the order of entities under one parent.
 - The Inspector cannot change several entities together.
 - The Console shows no time for a message.
-- The viewport has the limits listed in the [overview](overview.md#the-viewport-is-a-placeholder).
+- The viewport has the limits listed in the [overview](overview.md#the-viewport).

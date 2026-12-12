@@ -6,6 +6,8 @@
 mod egui_painter;
 mod file_picker;
 mod gpu;
+mod outline;
+mod scene_picture;
 mod viewport_target;
 
 use std::path::PathBuf;
@@ -16,12 +18,15 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
+use vibe_engine::renderer::RenderError;
+
 use crate::session::EditorSession;
 use crate::shell::{install_fonts, EditorShell};
 
 use gpu::Gpu;
 
 pub use egui_painter::{EguiPainter, PainterOptions, Screen};
+pub use scene_picture::GpuHandles;
 pub use viewport_target::ViewportTarget;
 
 /// How to run the editor window.
@@ -66,7 +71,10 @@ pub enum WindowError {
     NoAdapter(#[from] wgpu::RequestAdapterError),
     /// The GPU device could not be created.
     #[error("cannot create the GPU device: {0}")]
-    Device(#[from] wgpu::RequestDeviceError),
+    Device(#[from] RenderError),
+    /// The engine's renderer, which draws the viewport, could not be created.
+    #[error("cannot create the renderer of the viewport: {0}")]
+    Renderer(String),
     /// The adapter cannot present to the window's surface.
     #[error("the GPU adapter cannot present to the window")]
     UnsupportedSurface,

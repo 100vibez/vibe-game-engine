@@ -29,5 +29,6 @@ mod session;
 mod shell;
 mod status;
 mod viewport;
+mod viewport_renderer;
 #[path = "viewport_tools/main.rs"]
 mod viewport_tools;

@@ -16,13 +16,14 @@ const FRAMES: u64 = 3;
 /// that is off, presents none.
 const FRAME_TIME_LIMIT: Duration = Duration::from_secs(60);
 /// How long the idle run lasts.
-const IDLE_RUN: Duration = Duration::from_secs(3);
+const IDLE_RUN: Duration = Duration::from_secs(8);
 /// How long before the end of the idle run the last frame must have been presented. The
-/// frames of the start, with the project browser fading in, are over long before.
+/// frames of the start are over long before, also where a software driver has to make the
+/// engine's renderer and the first picture: they end with the project browser faded in.
 const IDLE_AT_END: Duration = Duration::from_secs(1);
 /// How long the run with autosave on lasts: the frames of the start are over long before
 /// its end, so a frame near the end was asked for by autosave.
-const AUTOSAVE_RUN: Duration = Duration::from_secs(5);
+const AUTOSAVE_RUN: Duration = Duration::from_secs(8);
 /// The autosave interval of that run, the shortest the editor waits.
 const AUTOSAVE_INTERVAL_SECS: u32 = 1;
 

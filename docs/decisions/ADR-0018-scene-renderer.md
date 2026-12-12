@@ -60,6 +60,6 @@ Option 3.
 
 ## Not decided here
 
-- How the caller learns which files could not be read (REQ-EDITOR-068, criterion 7). Today they are in the log.
-- Drawing over the picture with its depth: the grid, the outline of the selection and the gizmo (REQ-EDITOR-071).
+- How the caller learns which files could not be read (REQ-EDITOR-068, criterion 7). Decided in ADR-0020.
+- Drawing over the picture with its depth: the grid and the outline of the selection (REQ-EDITOR-071). Decided in ADR-0020.
 - Several views of one scene in one frame.

@@ -1,7 +1,6 @@
 //! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030).
 //!
-//! Points of the scene are found on screen with the session's camera, the way the pane
-//! projects them. With the default camera an entity at the origin gets a gizmo 1.5 units
+//! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units
 //! long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
 //!
 //! The drops from the Assets pane (REQ-EDITOR-030) are in [`drop`].
@@ -13,30 +12,36 @@ mod keys;
 mod local_axes;
 mod menu;
 mod no_gizmo;
+mod overlays;
 
 use egui_kittest::kittest::{NodeT, Queryable};
-use egui_kittest::Harness;
+use egui_kittest::{Harness, SnapshotOptions};
 use glam::{Quat, Vec3};
 use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_editor::session::{EditorSession, GizmoMode, PlayState};
 use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_scene::SceneBuilderExt;
 
 type Shell = Harness<'static, EditorShell>;
 
 /// The size of the window: tall enough for a row of tiles in the Assets pane.
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 1000.0);
 
-/// A session with a new scene that holds the entities, each with its transform.
+/// How many pixels of the picture with the cube may differ between two GPUs.
+const EDGE_PIXELS: usize = 100;
+
+/// A session with a new scene that holds the entities, each a cube with its transform.
 fn session(dir: &TempDir, entities: &[(&str, Transform)]) -> EditorSession {
     let mut session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
     session.new_scene();
     for (name, transform) in entities {
-        session.create_entity(name);
-        let id = id_in(&session, name);
         let document = session.active_document_mut().expect("a scene is open");
-        document.get_entity_mut(id).expect("entity").transform = *transform;
+        let mut cube = document.spawn_cube().into_entity();
+        cube.name = (*name).to_string();
+        cube.transform = *transform;
+        document.add_entity(cube);
     }
     session
 }
@@ -309,18 +314,28 @@ fn req_editor_025_the_move_gizmo_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir, &[("Cube", Transform::IDENTITY)]);
     session.set_selection(vec![id_in(&session, "Cube")]);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
-        .renderer(crate::support::painter::renderer())
-        .build_ui_state(
-            |ui, shell: &mut EditorShell| shell.ui(ui),
-            EditorShell::new(session),
-        );
+    // The lines of the grid are one pixel wide, and no two GPUs draw them alike.
+    session.show_grid = false;
+    let builder = || {
+        Harness::builder()
+            .with_size(egui::vec2(1280.0, 720.0))
+            .with_context_setup(install_fonts)
+    };
+    let ui = |ui: &mut egui::Ui, shell: &mut EditorShell| shell.ui(ui);
+    // The first run tells the size of the pane, and then the picture is drawn for it.
+    let mut harness = builder().build_ui_state(ui, EditorShell::new(session));
+    harness.run();
+    let mut shell = harness.into_state();
+    let mut renderer = crate::support::painter::renderer();
+    renderer.draw_viewport(&mut shell);
+
+    let mut harness = builder().renderer(renderer).build_ui_state(ui, shell);
     harness.run();
     harness.remove_cursor();
     harness.run();
-    harness.snapshot("viewport_move_gizmo");
+    // GPUs do not agree on each pixel along the edge of a mesh.
+    let options = SnapshotOptions::new().max_failed_pixels(EDGE_PIXELS);
+    harness.snapshot_options("viewport_move_gizmo", &options);
 }
 
 // --- REQ-EDITOR-026: dragging a handle -----------------------------------------------------

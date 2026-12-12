@@ -9,7 +9,9 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+pub mod demo;
 pub mod painter;
+pub mod viewport;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

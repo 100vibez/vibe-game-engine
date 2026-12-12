@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-061 |
 | Area | Editor |
 | Priority | High |
-| Status | Verified |
+| Status | Superseded |
 | Source | Issue #46; `EntityRenderer::prepare` in `crates/vibe-editor/src/entity_renderer.rs` |
 | Crates | `vibe-editor` |
 
@@ -35,6 +35,8 @@ The choice of the colour is the function `entity_color` in `crates/vibe-editor/s
 
 ## Notes
 
+**Superseded by REQ-EDITOR-068** (issue #321): the engine's renderer draws each entity with its whole material, so its colour is the one that a game shows, and an entity without a `Material` is drawn as a game draws it. The mark of a selected entity is an outline (REQ-EDITOR-071, criterion 3). `EntityRenderer` and `entity_color.rs`, which the text above names, no longer exist, and neither do their tests.
+
 After REQ-SCENE-012 the editor itself writes no `Material` with `color`. Scenes saved before that still have it. `assets/scenes/test_scene.json` had it until REQ-SCENE-015.
 
 Alternatives considered:
@@ -42,5 +44,3 @@ Alternatives considered:
 - The engine accepts `color` as a second name for `base_color` (a `serde` alias). The format would keep two names for one field for good, and the deprecated field `color` of `Material` shows that the direction of the code is `base_color`.
 - The viewport reads `base_color` and falls back to `color`. Old scenes would keep their look in the editor, but the editor would again show something that a game does not. Criterion 4 rules this out; drop the criterion to allow it.
 - The editor rewrites `color` to `base_color` when it opens a scene. A migration is worth it only if scenes in the old shape exist outside the repository.
-
-The viewport draws every entity as a cube, with or without a `Mesh`. That is not changed here (REQ-EDITOR-068, issue #321).

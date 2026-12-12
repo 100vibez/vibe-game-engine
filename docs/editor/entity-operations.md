@@ -15,20 +15,20 @@ All operations act on the active scene. One must be open: use File > New Scene f
 
 A new entity is placed at the origin with no rotation, scale 1 and no parent. An empty entity has no components.
 
-A game draws the three shapes as they are named. In the viewport of the editor every entity is a cube, in the colour of its material: white for the cube and the sphere, grey for the plane.
+The viewport draws the three shapes as a game does. An empty entity has a [marker](user-interface.md#viewport).
 
 ## Selecting
 
 | Way | Result |
 |---|---|
-| Click a cube in the viewport | Selects that entity |
+| Click a mesh or a marker in the viewport | Selects that entity |
 | Click empty space in the viewport | Clears the selection |
 | Click a row in the Hierarchy | Selects that entity |
-| Ctrl + click a cube or a row (Cmd on macOS) | Adds or removes that entity |
+| Ctrl + click a mesh, a marker or a row (Cmd on macOS) | Adds or removes that entity |
 | Shift + click a row | Selects a range |
 | **Edit > Select All** or Ctrl+A | Selects every entity in the scene |
 
-Selected entities are drawn brighter, and their rows in the Hierarchy are highlighted. The status bar shows the name of the selected entity or the number selected.
+Selected entities have an orange outline or an orange marker, and their rows in the Hierarchy are highlighted. The status bar shows the name of the selected entity or the number selected.
 
 Each scene keeps its own selection.
 
@@ -42,7 +42,7 @@ Spaces around the name are dropped. An empty name is refused. Two entities may h
 
 Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, and the values of its components. The [transform tools](#transform-tools) change the transform in the viewport.
 
-A disabled entity is not drawn in the viewport.
+A disabled entity and the entities below it are not drawn in the viewport.
 
 ## Transform tools
 
@@ -113,7 +113,7 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 
 A new component has the default values of the engine, and its section appears in the Inspector. **Remove** in a section takes that component away, also one that the editor cannot add. Each is one undo step.
 
-The viewport draws no lights, cameras, sky or colliders, so adding one changes nothing there; a game shows its effect.
+The viewport shows the effect of a light, a sky, a mesh and a material at once. It does not draw colliders, and a camera of the scene is only a marker.
 
 ### Physics
 
@@ -176,9 +176,7 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 - **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text, except in the [physics components](#physics). A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
 - **Colliders are not drawn.** The size of a shape is seen only in its numbers.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
-- **A child of a disabled parent is still shown.** The viewport draws and picks an enabled child of a disabled parent, which a game leaves out.
 - **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.
-- **Only the first 256 enabled entities are drawn.** Disabled entities do not use up places. The rest can still be selected in the Hierarchy.
 - **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
 - **World axes and scale.** With the world axes, the Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows. Use Local for that.
 - **No common pivot.** Several entities cannot be rotated or scaled around one point.

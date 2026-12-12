@@ -53,6 +53,20 @@ impl Aabb {
             max: Vec3::splat(0.5),
         }
     }
+
+    /// The ball around the box after the transform `place`, as its centre and its radius.
+    pub fn sphere(&self, place: Mat4) -> (Vec3, f32) {
+        let centre = (self.min + self.max) / 2.0;
+        let half = (self.max - self.min) / 2.0;
+        let sign = |corner: u32, bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
+        let radius = (0..8)
+            .map(|corner| {
+                let corner = Vec3::new(sign(corner, 1), sign(corner, 2), sign(corner, 4));
+                place.transform_vector3(corner * half).length()
+            })
+            .fold(0.0, f32::max);
+        (place.transform_point3(centre), radius)
+    }
 }
 
 impl Default for Aabb {

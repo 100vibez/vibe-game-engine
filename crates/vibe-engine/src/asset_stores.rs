@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage};
+use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
 use vibe_core::ecs::World;
 use vibe_text::FontFile;
 
@@ -123,6 +123,22 @@ impl<'a> Stores<'a> {
             Named::Image(id) => is_new(self.images, id),
             Named::Sky(id) => is_new(self.skies, id),
             Named::Font(id) => is_new(self.fonts, id),
+        }
+    }
+
+    /// Why an asset failed, if it did.
+    pub fn failure(&self, named: Named) -> Option<String> {
+        fn reason<T>(store: Option<&Assets<T>>, id: AssetId) -> Option<String> {
+            match store?.load_state(&Handle::new(id)) {
+                LoadState::Failed(reason) => Some(reason),
+                _ => None,
+            }
+        }
+        match named {
+            Named::Model(id) => reason(self.models, id),
+            Named::Image(id) => reason(self.images, id),
+            Named::Sky(id) => reason(self.skies, id),
+            Named::Font(id) => reason(self.fonts, id),
         }
     }
 

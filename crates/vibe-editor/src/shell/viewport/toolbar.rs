@@ -1,5 +1,5 @@
-//! The toolbar at the top of the Viewport pane: the transform tools, Focus and the play
-//! controls.
+//! The toolbar at the top of the Viewport pane: the transform tools, Focus, the grid and the
+//! play controls.
 
 use crate::session::{EditorSession, GizmoMode, GizmoSpace, PlayState};
 
@@ -26,6 +26,7 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession) {
         if focus.clicked() {
             session.focus_on_selection();
         }
+        grid(ui, session);
         ui.separator();
         play_controls(ui, session);
     });
@@ -57,6 +58,17 @@ fn local_axes(ui: &mut egui::Ui, session: &mut EditorSession) {
         } else {
             GizmoSpace::Local
         };
+    }
+}
+
+/// The button Grid: while it is on, the picture has the grid on the ground.
+fn grid(ui: &mut egui::Ui, session: &mut EditorSession) {
+    let response = ui
+        .add(egui::Button::selectable(session.show_grid, "Grid"))
+        .on_hover_text("Lines on the ground, one unit apart")
+        .accessible_name("Show grid");
+    if response.clicked() {
+        session.show_grid = !session.show_grid;
     }
 }
 

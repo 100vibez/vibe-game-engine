@@ -2,7 +2,7 @@
 
 The Vibe Editor is a native desktop application for arranging the entities of a scene and saving them as a JSON scene file. It is the `vibe-editor` crate, built on `winit`, `wgpu` and [egui](https://github.com/emilk/egui), as decided in [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md).
 
-This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and a game draws the shapes and models that it adds. Its Inspector adds lights, cameras, the sky, meshes and materials. It cannot yet show what a scene looks like in a game, run a scene, or add physics components.
+This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and its viewport shows the scene as a game draws it. Its Inspector adds lights, cameras, the sky, meshes, materials and physics components. It cannot yet run a scene.
 
 The behaviour of the editor is stated by the [editor requirements](../requirements/catalog.md); each one names the test that checks it.
 
@@ -22,11 +22,12 @@ The behaviour of the editor is stated by the [editor requirements](../requiremen
 
 Each page has its own list. The most important ones are here.
 
-### The viewport is a placeholder
+### The viewport
 
-- The viewport is drawn by the editor's own small renderer, not by the [engine renderer](../rendering/overview.md). Every entity is a cube with one flat colour. Meshes, materials, lights, shadows, cameras and the sky are not shown.
-- A child entity is drawn at its place in the world, under its parents. An enabled child of a disabled parent is still drawn, although a game leaves it out.
-- Only the first 256 enabled entities of a scene are drawn. There is no warning when a scene has more.
+- The viewport draws with the default settings of the [engine renderer](../rendering/overview.md). A game that chooses others, such as another exposure or other effects, looks different.
+- A model or picture file is read once. After a change by another program, the editor shows the old one until it is started again.
+- Colliders are not drawn, and neither is what a camera of the scene sees.
+- Nothing moves: animations, physics and scripts do not run.
 
 ### What a scene made in the editor lacks
 

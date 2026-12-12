@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-070 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #125 |
 | Crates | `vibe-editor` |
 
@@ -15,7 +15,7 @@ The viewport SHALL draw every enabled entity of the active scene that a game dra
 
 ## Rationale
 
-`EntityRenderer` has room for 256 entities (`MAX_ENTITIES` in `crates/vibe-editor/src/entity_renderer.rs`). It draws the first 256 enabled entities of the document; every enabled entity after them is left out with no message. Before pull request #443 it took the first 256 entities, disabled ones included, and drew the enabled ones among them. The hit test does not apply that limit (REQ-EDITOR-024, Notes), so an entity that is not drawn can still be clicked.
+The editor's own renderer had room for 256 entities. Every enabled entity after them was left out with no message, and could still be clicked, because the hit test did not apply the limit.
 
 ## Acceptance criteria
 
@@ -26,14 +26,21 @@ The viewport SHALL draw every enabled entity of the active scene that a game dra
 
 ## Verification
 
-GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer.rs`, named `req_editor_070_*`: criteria 1 and 2 render the scenes and check a pixel of the last cube against the background and the picture against `HeadlessRenderer`. Criterion 3 is a test that limits the room of the viewport to fewer entities than the scene has, through a setting that exists for tests, and checks the Console and the text in the viewport with `egui_kittest`. Criterion 4 is checked by inspection: the hit test and the drawing take their entities from the same list.
+GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer/placement.rs` and tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/overlays.rs`, named `req_editor_070_*`.
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_editor_070_two_thousand_cubes_are_drawn` compares the picture with that of `HeadlessRenderer`, and with the one without the last cube |
+| 2 | `req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones` |
+| 3 | `req_editor_070_one_warning_says_how_many_entities_are_left_out` (the picture and the messages) and `req_editor_070_what_is_left_out_is_said_in_the_viewport_and_cannot_be_hit` (the text in the viewport and in the Console). They limit the room with `ViewportTarget::set_room`, which exists for tests |
+| 4 | Inspection of `EditorSession::visible_entities` in `crates/vibe-editor/src/session/picture.rs`: the hit test and the markers take their entities from it, and it has no entity that the picture left out. The second test of criterion 3 clicks on entities that are left out, and on one of them when it is drawn again |
 
 ## Notes
 
-With REQ-EDITOR-068 the scene is drawn by the engine's renderer, whose table of objects grows with the scene, so criterion 1 follows from it. Criterion 2 can be met at once in `EntityRenderer::prepare` by counting only enabled entities against the limit; criterion 3 by the warning there. No timing is asked for: how fast a large scene is drawn is a question of the renderer (issue #86).
+The scene is drawn by the engine's renderer, whose table of objects grows with the scene up to what the GPU can bind (REQ-RND-037). An entity is also left out when its model has no mesh that can be drawn. How fast a large scene is drawn is a question of the renderer (issue #86).
+
+The contents of an instance of another scene are drawn but are not entities of the document. A click selects the entity of the instance, by its marker.
 
 The work is tracked in issue #321.
 
 Accepted by the maintainer on 2026-12-12 (#471).
-
-**As built (issue #321, first step): criterion 2.** `EntityRenderer::prepare` leaves out the disabled entities before it takes the first 256, so they take no room. `req_editor_070_disabled_entities_take_no_room_from_the_enabled_ones` in `crates/vibe-editor/tests/viewport.rs` draws 300 disabled entities and then one enabled entity, and finds the enabled one in the picture; it is in that file, with the other tests of the viewport's picture, until `crates/vibe-editor/tests/viewport_renderer.rs` exists. Criteria 1, 3 and 4 are left for the next steps.
