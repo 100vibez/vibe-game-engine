@@ -89,3 +89,7 @@ Tests: `crates/vibe-engine/tests/scene_pack.rs`.
 
 The pack has one more entry than the scenes that are named: the stamp of the scenes, under the name `scenes.vstamp`. It is not a scene, and no scene can have that name. The report has the stamp too.
 
+### Changed by REQ-SCENE-030 (issue #529)
+
+`ScenePackSettings` has two more settings: a folder where the build step keeps what it built, and whether every scene is built. The report says for each scene whether it was built or kept. The settings are no longer copied without a call: a caller that uses them twice clones them.
+

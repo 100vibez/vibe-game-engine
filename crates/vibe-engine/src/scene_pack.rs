@@ -1,19 +1,21 @@
 //! The build step that writes runtime scenes into a pack (REQ-SCENE-026), with the stamp
-//! of what they were built with (REQ-SCENE-029).
+//! of what they were built with (REQ-SCENE-029). It builds again only what changed
+//! (REQ-SCENE-030).
 
 mod read;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::io::{self, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use vibe_assets::{
     build_asset_pack, build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath,
     AssetReader, AssetRoot,
 };
 use vibe_scene::{
-    ComponentRegistry, KeptAsText, RuntimeScene, SceneError, SceneSources, SceneStamp, SpawnWarning,
+    BuiltScene, ComponentRegistry, KeptAsText, KeptScenes, RuntimeScene, SceneError, SceneSources,
+    SceneStamp, SpawnWarning,
 };
 
 pub use read::{PackedSceneError, ScenePack};
@@ -23,11 +25,21 @@ pub use read::{PackedSceneError, ScenePack};
 pub const SCENE_STAMP_NAME: &str = "scenes.vstamp";
 
 /// How the build step of scenes works.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScenePackSettings {
     /// Whether a warning stops the build. Without it, the warnings are returned with the
     /// report and the pack is written.
     pub warnings_are_errors: bool,
+    /// The folder where the build step keeps the runtime scenes that it built, each with a
+    /// record of what it was made from (REQ-SCENE-030). With it, a scene is built again
+    /// only when its text, a source that it uses, a component type that it uses or the
+    /// build step changed, and the pack has the same bytes as without it. The folder can be
+    /// deleted; the next build then builds every scene. Without a folder every scene is
+    /// built every time.
+    pub kept_in: Option<PathBuf>,
+    /// Whether every scene is built, also one that the folder has. The folder is written
+    /// again.
+    pub build_every_scene: bool,
 }
 
 /// What the build step found in one scene.
@@ -39,6 +51,10 @@ pub struct BuiltSceneReport {
     pub warnings: Vec<SpawnWarning>,
     /// The components that are carried as text though their type has a binary encoding.
     pub kept_as_text: Vec<KeptAsText>,
+    /// Whether the scene was built in this build. `false` for a scene that was kept from
+    /// an earlier build ([`ScenePackSettings::kept_in`]); its warnings are those of the
+    /// build that made it.
+    pub built: bool,
 }
 
 /// What [`build_scene_pack`] wrote.
@@ -138,12 +154,34 @@ impl Built {
     }
 }
 
-/// Builds the runtime scene of each name. Nothing is written.
+/// Builds the runtime scene of one name, or takes the one that the folder of the settings
+/// has kept: the scene, its bytes, and whether it was built now.
+fn build_one(
+    name: &str,
+    sources: &SceneSources,
+    registry: &ComponentRegistry,
+    kept: Option<&mut KeptScenes>,
+    every_scene: bool,
+) -> Result<(BuiltScene, Vec<u8>, bool), SceneError> {
+    let Some(kept) = kept else {
+        let scene = RuntimeScene::build(&sources.read(name)?, sources, registry)?;
+        let bytes = scene.scene.to_bytes()?;
+        return Ok((scene, bytes, true));
+    };
+    let scene = if every_scene {
+        kept.build_again(name, sources, registry)?
+    } else {
+        kept.build(name, sources, registry)?
+    };
+    Ok((scene.scene, scene.bytes, scene.built_now))
+}
+
+/// Builds the runtime scene of each name. No pack is written.
 fn build<N: AsRef<str>>(
     names: &[N],
     sources: &SceneSources,
     registry: &ComponentRegistry,
-    settings: ScenePackSettings,
+    settings: &ScenePackSettings,
 ) -> Result<Built, ScenePackError> {
     // Each name in its one spelling: a scene is read by it, and it is its name in the pack.
     let spelled = |given: &N| AssetPath::new(given.as_ref()).as_str().to_owned();
@@ -156,19 +194,21 @@ fn build<N: AsRef<str>>(
     let mut reports = Vec::with_capacity(names.len());
     let mut scenes = Vec::with_capacity(names.len());
     let mut bytes = HashMap::with_capacity(names.len() + 1);
+    let mut kept = settings.kept_in.as_ref().map(KeptScenes::in_folder);
     for name in names {
-        let failed = |error| ScenePackError::Scene {
+        let every_scene = settings.build_every_scene;
+        let one = build_one(&name, sources, registry, kept.as_mut(), every_scene);
+        let (scene, of_scene, built) = one.map_err(|error| ScenePackError::Scene {
             scene: name.clone(),
             error,
-        };
-        let document = sources.read(&name).map_err(failed)?;
-        let scene = RuntimeScene::build(&document, sources, registry).map_err(failed)?;
-        bytes.insert(name.clone(), scene.scene.to_bytes().map_err(failed)?);
+        })?;
+        bytes.insert(name.clone(), of_scene);
         scenes.push(scene.scene);
         reports.push(BuiltSceneReport {
             name,
             warnings: scene.warnings,
             kept_as_text: scene.kept_as_text,
+            built,
         });
     }
     if settings.warnings_are_errors {
@@ -222,7 +262,7 @@ pub fn build_scene_pack<N: AsRef<str>>(
     pack: impl Write + Seek,
     index: impl Write,
 ) -> Result<ScenePackReport, ScenePackError> {
-    let built = build(names, sources, registry, settings)?;
+    let built = build(names, sources, registry, &settings)?;
     let names = built.names();
     let (scenes, stamp, reader) = built.into_reader();
     let pack = build_asset_pack(&AssetRoot::new(""), &reader, &names, pack, index);
@@ -251,7 +291,7 @@ pub fn build_scene_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<ScenePackReport, ScenePackError> {
-    let built = build(names, sources, registry, settings)?;
+    let built = build(names, sources, registry, &settings)?;
     let names = built.names();
     let (scenes, stamp, reader) = built.into_reader();
     let pack = build_asset_pack_files(&AssetRoot::new(""), &reader, &names, pack, index);

@@ -24,6 +24,7 @@ use std::collections::{HashMap, HashSet};
 use vibe_core::ecs::{Component, Entity, World};
 
 use crate::fields::{field_names, unknown_fields};
+use crate::runtime::TypeOfBuild;
 use crate::{SpawnProblem, TypeStamp};
 
 mod encoding;
@@ -287,6 +288,21 @@ impl ComponentRegistry {
             name: name.to_owned(),
             fields,
         })
+    }
+
+    /// What the registry has under a name, as far as the build step of runtime scenes sees
+    /// it (REQ-SCENE-030): a scene that uses the name is built again when this changes.
+    pub(crate) fn type_of_build(&self, name: &str) -> TypeOfBuild {
+        let info = self.components.get(name);
+        let fields = info
+            .and_then(|info| info.fields)
+            .and_then(|fields| fields());
+        TypeOfBuild {
+            setting: self.is_setting(name),
+            registered: info.is_some(),
+            binary: info.is_some_and(|info| info.codec.is_some()),
+            fields: fields.map(|fields| fields.iter().map(ToString::to_string).collect()),
+        }
     }
 
     /// Checks if a component type is registered.
