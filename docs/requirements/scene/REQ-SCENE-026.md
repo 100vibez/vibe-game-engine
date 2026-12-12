@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-026 |
 | Area | Scene |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #444; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-assets` |
 
@@ -93,3 +93,39 @@ The pack has one more entry than the scenes that are named: the stamp of the sce
 
 `ScenePackSettings` has two more settings: a folder where the build step keeps what it built, and whether every scene is built. The report says for each scene whether it was built or kept. The settings are no longer copied without a call: a caller that uses them twice clones them.
 
+### As built (issue #540): the program
+
+The second sentence of criterion 9, the last open part. Every criterion is met, so the status is `Verified`.
+
+**The program** is `vibe-scene-pack`, a program of the crate `vibe-engine`:
+
+```text
+cargo run -p vibe-engine --bin vibe-scene-pack -- --pack scenes.vpack levels/one.vscene levels/two.vscene
+```
+
+It calls `build_scene_pack_files` with the registry of the engine, `vibe_engine::component_registry`, and with scene files as sources. A test compares its two files, byte for byte, with those that the function writes.
+
+**A scene is named by its path from the working directory**, as a game names it in `Game::scene`. So the program is run in the folder in which the game runs, and the pack has each scene under the path that the game asks for.
+
+| Argument | What it does |
+|---|---|
+| `--pack <file>` | The pack file. It has to be given. |
+| `--index <file>` | The index file. Without it: the pack file with the ending `.vidx`. |
+| `--kept <folder>` | The folder for what was built (REQ-SCENE-030). |
+| `--every-scene` | Every scene is built, also one that the folder has. It needs `--kept`. |
+| `--warnings-are-errors` | A warning stops the build (criterion 6). |
+| `-h`, `--help` | Prints how the program is called. |
+
+**What it prints.** A line for each scene, `<name>: built` or `<name>: kept`, and a line for the pack that ends in `written` or `as it was` (REQ-ASSET-012). A warning is a line `warning: scene '<name>': ...` on the error output.
+
+**How it ends.** With 0 when the pack is built, with 1 when a scene cannot be built or the pack cannot be written, and with 2 when the arguments are wrong. After 1 and 2 the pack that was there is as it was.
+
+**The types of a game.** A component type that the engine does not have is a warning, "no component type is registered", and the component is not in the runtime scene. A game with types of its own calls the function with its registry, as before.
+
+**Limits.**
+
+- The program does not print the components that are carried as text (REQ-SCENE-027). The report of the function has them.
+- The folder of the pack file has to be there. The program does not make it.
+- It builds the pack of scenes only. The pack of the assets that the scenes name (REQ-ASSET-012) has no program.
+
+Tests: `crates/vibe-engine/tests/scene_pack_program.rs`, which runs the program.
