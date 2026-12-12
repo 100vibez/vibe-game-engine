@@ -9,12 +9,13 @@ use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, HdrImage};
 use vibe_core::ecs::{Entity, World};
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::{Material, Mesh, RenderContext};
+use vibe_renderer::{Material, Mesh};
 
 use super::RenderState;
 use crate::asset_loading::{ModelImages, Named, Stores};
 use crate::asset_uses::{AssetUses, StoresMut};
 use crate::render::extraction::extract_scene_data;
+use crate::render::test_gpu::headless;
 use crate::render::TextureSettings;
 
 const MODEL: &str = "triangle.gltf";
@@ -53,7 +54,7 @@ fn picture() -> EncodedImage {
 }
 
 fn state() -> Option<RenderState> {
-    let context = pollster::block_on(RenderContext::new_headless(64, 64)).ok()?;
+    let context = headless(64, 64)?;
     let settings = TextureSettings {
         folder: None,
         ..Default::default()

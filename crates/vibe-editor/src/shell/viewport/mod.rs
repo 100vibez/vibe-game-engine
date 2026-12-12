@@ -37,9 +37,11 @@ pub(super) fn show(
     let rect = ui.available_rect_before_wrap();
     let scale = ui.ctx().pixels_per_point();
     link.rect = rect;
+    // A pane with no area asks for 0, and the picture keeps its last size. A negative size
+    // turns into 0 too.
     link.size_px = [
-        (rect.width() * scale).round().max(1.0) as u32,
-        (rect.height() * scale).round().max(1.0) as u32,
+        (rect.width() * scale).round() as u32,
+        (rect.height() * scale).round() as u32,
     ];
     let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
     paint_scene(ui, rect, link.texture);

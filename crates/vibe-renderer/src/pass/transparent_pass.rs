@@ -44,24 +44,24 @@
 //! ```
 
 use wgpu::{
-    BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, Buffer, ColorTargetState,
-    Device, FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout, PrimitiveState,
-    Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
+    BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, Device,
+    FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout, PrimitiveState, Queue,
+    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
     RenderPipeline, Sampler, StoreOp, TextureFormat, VertexState,
 };
 
 use crate::objects::create_objects_layout;
 use crate::pbr::{
-    create_camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group_layout,
-    create_ibl_bind_group_layout, create_lighting_bind_group, create_lighting_bind_group_layout,
+    camera_bind_group, create_camera_bind_group_layout, create_fog_bind_group_layout,
+    create_ibl_bind_group_layout, create_lighting_bind_group_layout,
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    create_shadow_bind_group_layout, SurfaceEntry, SurfaceShader,
+    create_shadow_bind_group_layout, lighting_bind_group, SurfaceEntry, SurfaceShader,
 };
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 
-use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
+use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -96,14 +96,14 @@ pub struct TransparentPass {
     lighting_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group layout for shadow data (group 3).
     shadow_bind_group_layout: wgpu::BindGroupLayout,
-    /// Bind group layout for material textures (group 4).
-    material_texture_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group layout for fog uniform (group 6).
     fog_bind_group_layout: wgpu::BindGroupLayout,
 
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
+    /// For materials without textures.
+    untextured: BindGroup,
     /// Shadow comparison sampler.
     shadow_sampler: Sampler,
     /// Default IBL bind group (dummy cubemaps).
@@ -244,6 +244,13 @@ impl TransparentPass {
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
+        let untextured = create_material_texture_bind_group(
+            device,
+            &material_texture_bind_group_layout,
+            &default_textures.material_views(),
+            &default_textures.sampler,
+            "Transparent Material Bind Group",
+        );
 
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -266,9 +273,9 @@ impl TransparentPass {
             camera_bind_group_layout,
             lighting_bind_group_layout,
             shadow_bind_group_layout,
-            material_texture_bind_group_layout,
             fog_bind_group_layout,
             default_textures,
+            untextured,
             shadow_sampler,
             default_ibl_bind_group,
         }
@@ -316,37 +323,6 @@ impl TransparentPass {
 
         indices
     }
-
-    /// Creates a camera bind group.
-    fn create_camera_bind_group(&self, device: &Device, buffer: &Buffer) -> BindGroup {
-        create_camera_bind_group(
-            device,
-            &self.camera_bind_group_layout,
-            buffer,
-            "Transparent Camera Bind Group",
-        )
-    }
-
-    /// Creates a lighting bind group.
-    fn create_lighting_bind_group(&self, device: &Device, light: &LightBuffers) -> BindGroup {
-        create_lighting_bind_group(
-            device,
-            &self.lighting_bind_group_layout,
-            light,
-            "Transparent Lighting Bind Group",
-        )
-    }
-
-    /// Creates a material texture bind group with defaults.
-    fn create_default_material_bind_group(&self, device: &Device) -> BindGroup {
-        create_material_texture_bind_group(
-            device,
-            &self.material_texture_bind_group_layout,
-            &self.default_textures.material_views(),
-            &self.default_textures.sampler,
-            "Transparent Material Bind Group",
-        )
-    }
 }
 
 impl Node for TransparentPass {
@@ -373,16 +349,21 @@ impl Node for TransparentPass {
 
         let light = resources.light_buffers()?;
 
-        let list = &resources.camera_lists.transparent;
-        if list.is_empty() {
-            return Ok(());
-        }
-
-        // Create bind groups for this frame
-        let camera_bind_group = self.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let lighting_bind_group = self.create_lighting_bind_group(ctx.device, &light);
+        // Also when nothing is visible, so that a camera that turns makes none.
+        let camera_bind_group = camera_bind_group(
+            ctx.bind_groups,
+            &self.camera_bind_group_layout,
+            camera_buffer,
+            "Transparent Camera Bind Group",
+        );
+        let lighting_bind_group = lighting_bind_group(
+            ctx.bind_groups,
+            &self.lighting_bind_group_layout,
+            &light,
+            "Transparent Lighting Bind Group",
+        );
         let [shadow_bind_group, fog_bind_group] = surface_groups(
-            ctx.device,
+            ctx.bind_groups,
             self.shader,
             &SurfaceLayouts {
                 shadows: &self.shadow_bind_group_layout,
@@ -394,7 +375,11 @@ impl Node for TransparentPass {
             },
             resources,
         )?;
-        let default_material_bind_group = self.create_default_material_bind_group(ctx.device);
+
+        let list = &resources.camera_lists.transparent;
+        if list.is_empty() {
+            return Ok(());
+        }
 
         // Begin render pass
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
@@ -437,7 +422,7 @@ impl Node for TransparentPass {
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
         let table = resources.object_table()?;
-        let material = Some((4, &default_material_bind_group));
+        let material = Some((4, &self.untextured));
         table.draw(&mut pass, list, 2, material, |_| &self.pipeline);
 
         Ok(())

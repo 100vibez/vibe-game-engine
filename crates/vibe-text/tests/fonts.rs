@@ -8,6 +8,8 @@ const INTER: &[u8] = include_bytes!("../../vibe-editor/assets/fonts/Inter-Regula
 /// The bold and the italic face of the same family and release, for the tests only.
 const INTER_BOLD: &[u8] = include_bytes!("fonts/Inter-Bold.ttf");
 const INTER_ITALIC: &[u8] = include_bytes!("fonts/Inter-Italic.ttf");
+/// One face with every weight from 100 to 900: a variable font.
+const INTER_VARIABLE: &[u8] = include_bytes!("fonts/InterVariable.ttf");
 
 fn width(fonts: &mut Fonts, text: &str, style: TextStyle) -> f32 {
     fonts.layout(&Text::new(text, style)).size().0
@@ -112,6 +114,65 @@ fn req_text_001_3_a_weight_and_a_style_choose_their_face() {
     assert_eq!(width(&mut fonts, "Hello", inter), regular);
     assert_eq!(width(&mut fonts, "Hello", bold_style), bold);
     assert_eq!(width(&mut fonts, "Hello", italic_style), italic);
+    assert!(fonts.take_reports().is_empty());
+}
+
+#[test]
+fn req_text_001_3_a_weight_or_a_style_the_family_lacks_uses_the_nearest_face() {
+    let inter = TextStyle::new(20.0).with_family("Inter");
+    let regular = width_with_only(INTER, inter.clone());
+    let bold = width_with_only(INTER_BOLD, inter.clone().with_weight(700));
+    let italic = width_with_only(INTER_ITALIC, inter.clone().italic());
+
+    // With one face, every weight and style of the family gets that face.
+    for weight in [100, 400, 900] {
+        let style = inter.clone().with_weight(weight);
+        assert_eq!(
+            width_with_only(INTER_BOLD, style),
+            bold,
+            "bold face, {weight}"
+        );
+    }
+    let style = inter.clone().with_weight(700);
+    assert_eq!(width_with_only(INTER, style), regular, "regular face, 700");
+    assert_eq!(
+        width_with_only(INTER_ITALIC, inter.clone()),
+        italic,
+        "upright"
+    );
+
+    // With two, the nearest as CSS chooses: above 500 the heavier face first, below 400 the
+    // lighter one first.
+    let mut fonts = Fonts::new();
+    for (name, file) in [("Inter-Regular.ttf", INTER), ("Inter-Bold.ttf", INTER_BOLD)] {
+        fonts.load(name, file.to_vec()).expect("Inter loads");
+    }
+    let width_at =
+        |fonts: &mut Fonts, weight| width(fonts, "Hello", inter.clone().with_weight(weight));
+    assert_eq!(width_at(&mut fonts, 600), bold);
+    assert_eq!(width_at(&mut fonts, 300), regular);
+    assert!(fonts.take_reports().is_empty());
+}
+
+#[test]
+fn req_text_001_3_a_variable_font_draws_the_weight_asked_for() {
+    let mut fonts = Fonts::new();
+    let families = fonts
+        .load("InterVariable.ttf", INTER_VARIABLE.to_vec())
+        .expect("Inter loads");
+    let [family] = families.as_slice() else {
+        panic!("one family: {families:?}");
+    };
+    let style = TextStyle::new(20.0).with_family(family.clone());
+    let widths: Vec<f32> = [100, 400, 700, 900]
+        .into_iter()
+        .map(|weight| width(&mut fonts, "Hello", style.clone().with_weight(weight)))
+        .collect();
+    // Heavier glyphs of Inter are wider, so each weight was drawn as its own.
+    assert!(
+        widths.windows(2).all(|pair| pair[0] < pair[1]),
+        "{widths:?}"
+    );
     assert!(fonts.take_reports().is_empty());
 }
 

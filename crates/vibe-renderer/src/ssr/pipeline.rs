@@ -7,7 +7,7 @@ use wgpu::{
     Texture, TextureView,
 };
 
-use crate::depth_prepass::HizPyramid;
+use crate::pass::KeptBindGroups;
 use crate::{shader, work::prelude::*};
 
 use super::uniforms::{SsrCameraParams, SsrParams};
@@ -348,9 +348,9 @@ impl SsrPipeline {
         }
     }
 
-    /// Creates a params bind group.
-    pub fn create_params_bind_group(&self, device: &Device) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    /// The params bind group of a pass.
+    pub(crate) fn params_bind_group(&self, groups: &mut KeptBindGroups) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Params Bind Group"),
             layout: &self.params_layout,
             entries: &[
@@ -366,16 +366,16 @@ impl SsrPipeline {
         })
     }
 
-    /// Creates a GBuffer bind group.
-    pub fn create_gbuffer_bind_group(
+    /// The GBuffer bind group of a pass.
+    pub(crate) fn gbuffer_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         depth_view: &TextureView,
         normal_view: &TextureView,
         roughness_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR GBuffer Bind Group"),
             layout: &self.gbuffer_layout,
             entries: &[
@@ -399,19 +399,14 @@ impl SsrPipeline {
         })
     }
 
-    /// Creates a HiZ bind group.
-    pub fn create_hiz_bind_group(&self, device: &Device, hiz: &HizPyramid) -> BindGroup {
-        self.create_hiz_bind_group_from_view(device, &hiz.full_view, &hiz.sampler)
-    }
-
-    /// Creates a HiZ bind group from explicit view and sampler.
-    pub fn create_hiz_bind_group_from_view(
+    /// The HiZ bind group of a pass.
+    pub(crate) fn hiz_bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         hiz_view: &TextureView,
         sampler: &Sampler,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR HiZ Bind Group"),
             layout: &self.hiz_layout,
             entries: &[
@@ -427,9 +422,9 @@ impl SsrPipeline {
         })
     }
 
-    /// Creates an output bind group.
-    pub fn create_output_bind_group(&self, device: &Device) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    /// The output bind group of a pass.
+    pub(crate) fn output_bind_group(&self, groups: &mut KeptBindGroups) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Output Bind Group"),
             layout: &self.output_layout,
             entries: &[

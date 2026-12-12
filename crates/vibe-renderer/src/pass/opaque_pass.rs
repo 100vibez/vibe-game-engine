@@ -49,6 +49,7 @@ use crate::pbr::{PbrPipeline, SurfaceEntry, SurfaceShader};
 use crate::texture_utils::DefaultTextures;
 use crate::{shader, work::prelude::*};
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 
@@ -87,6 +88,8 @@ pub struct OpaquePass {
     // ===== Default Resources =====
     /// Default textures for materials without explicit textures.
     default_textures: DefaultTextures,
+    /// For materials without textures.
+    untextured: BindGroup,
     /// Shadow comparison sampler.
     shadow_sampler: Sampler,
     /// Default IBL bind group (dummy cubemaps).
@@ -166,14 +169,13 @@ impl DeferredLighting {
         Self { pipeline, layout }
     }
 
-    fn run(
+    /// The bind group of the pictures (group 2).
+    fn pictures(
         &self,
-        ctx: &mut NodeContext<'_>,
+        groups: &mut KeptBindGroups,
         resources: &PassResources,
-        hdr_view: &TextureView,
         depth_view: &TextureView,
-        groups: &[(u32, &BindGroup)],
-    ) -> Result<(), NodeError> {
+    ) -> Result<BindGroup, NodeError> {
         let outputs = resources.outputs.borrow();
         let targets = &resources.targets;
         let pictures = [
@@ -196,15 +198,18 @@ impl DeferredLighting {
                 resource: wgpu::BindingResource::TextureView(view),
             })
             .collect();
-        let gbuffer = ctx.device.make_bind_group(&wgpu::BindGroupDescriptor {
+        Ok(groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Deferred Lighting"),
             layout: &self.layout,
             entries: &entries,
-        });
+        }))
+    }
+
+    fn run(&self, ctx: &mut NodeContext<'_>, hdr: &TextureView, groups: &[(u32, &BindGroup)]) {
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Deferred Lighting"),
             color_attachments: &[Some(RenderPassColorAttachment {
-                view: hdr_view,
+                view: hdr,
                 resolve_target: None,
                 ops: Operations {
                     load: LoadOp::Load,
@@ -221,9 +226,7 @@ impl DeferredLighting {
         for (index, group) in groups {
             pass.set_bind_group(*index, *group, &[]);
         }
-        pass.set_bind_group(2, &gbuffer, &[]);
         pass.draw_counted(0..3, 0..1);
-        Ok(())
     }
 }
 
@@ -276,6 +279,11 @@ impl OpaquePass {
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
+        let untextured = pipeline.create_material_texture_bind_group(
+            device,
+            &default_textures.material_views(),
+            &default_textures.sampler,
+        );
 
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -300,6 +308,7 @@ impl OpaquePass {
             clear_color: false,
             clear_color_value: wgpu::Color::BLACK,
             default_textures,
+            untextured,
             shadow_sampler,
             default_ibl_bind_group,
         }
@@ -342,7 +351,6 @@ impl Node for OpaquePass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("pbr_pipeline".into()))?;
 
-        // Get required resources
         let hdr_view = resources
             .targets
             .hdr
@@ -355,10 +363,32 @@ impl Node for OpaquePass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("depth_view".into()))?;
 
-        // Get scene buffers from PassResources
         let camera_buffer = &resources.view()?.camera;
 
         let light = resources.light_buffers()?;
+
+        // Also when nothing is visible, so that a camera that turns makes none.
+        let camera_bind_group = pipeline.camera_bind_group(ctx.bind_groups, camera_buffer.as_ref());
+        let lighting_bind_group = pipeline.lighting_bind_group(ctx.bind_groups, &light);
+
+        let [shadow_bind_group, fog_bind_group] = surface_groups(
+            ctx.bind_groups,
+            pipeline.shader(),
+            &SurfaceLayouts {
+                shadows: &pipeline.shadow_bind_group_layout,
+                effects: &pipeline.fog_bind_group_layout,
+            },
+            &SurfaceSamplers {
+                shadow: &self.shadow_sampler,
+                probes: &self.default_textures.sampler,
+            },
+            resources,
+        )?;
+
+        let pictures = match &self.deferred {
+            Some(deferred) => Some(deferred.pictures(ctx.bind_groups, resources, depth_view)?),
+            None => None,
+        };
 
         // Skip if nothing is visible
         let lists = &resources.camera_lists;
@@ -392,44 +422,20 @@ impl Node for OpaquePass {
             return Ok(());
         }
 
-        // Create bind groups for this frame
-        let camera_bind_group =
-            pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
-        let lighting_bind_group = pipeline.create_lighting_bind_group(ctx.device, &light);
-
-        let [shadow_bind_group, fog_bind_group] = surface_groups(
-            ctx.device,
-            pipeline.shader(),
-            &SurfaceLayouts {
-                shadows: &pipeline.shadow_bind_group_layout,
-                effects: &pipeline.fog_bind_group_layout,
-            },
-            &SurfaceSamplers {
-                shadow: &self.shadow_sampler,
-                probes: &self.default_textures.sampler,
-            },
-            resources,
-        )?;
-
-        // Create default material texture bind group
-        let material_bind_group = pipeline.create_material_texture_bind_group(
-            ctx.device,
-            &self.default_textures.material_views(),
-            &self.default_textures.sampler,
-        );
-
-        if let Some(deferred) = &self.deferred {
-            let ibl = resources
-                .ibl_bind_group()
-                .map_or(&self.default_ibl_bind_group, |group| group.as_ref());
+        let ibl = resources
+            .ibl_bind_group()
+            .map_or(&self.default_ibl_bind_group, |group| group.as_ref());
+        if let Some((deferred, pictures)) = self.deferred.as_ref().zip(pictures.as_ref()) {
             let groups = [
                 (0, &camera_bind_group),
                 (1, &lighting_bind_group),
+                (2, pictures),
                 (3, &shadow_bind_group),
                 (5, ibl),
                 (6, &fog_bind_group),
             ];
-            return deferred.run(ctx, resources, hdr_view, depth_view, &groups);
+            deferred.run(ctx, hdr_view, &groups);
+            return Ok(());
         }
 
         // Determine load operation for color target
@@ -439,7 +445,6 @@ impl Node for OpaquePass {
             LoadOp::Load
         };
 
-        // Begin render pass
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Opaque Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
@@ -467,18 +472,13 @@ impl Node for OpaquePass {
         // Set pipeline and shared bind groups
         pass.set_bind_group(0, &camera_bind_group, &[]);
         pass.set_bind_group(1, &lighting_bind_group, &[]);
-        // Use IBL from PassResources if available (proper IBL), otherwise use fallback
-        if let Some(ibl_bind_group) = resources.ibl_bind_group() {
-            pass.set_bind_group(5, ibl_bind_group.as_ref(), &[]);
-        } else {
-            pass.set_bind_group(5, &self.default_ibl_bind_group, &[]);
-        }
+        pass.set_bind_group(5, ibl, &[]);
         pass.set_bind_group(6, &fog_bind_group, &[]);
 
         pass.set_bind_group(3, &shadow_bind_group, &[]);
 
         let table = resources.object_table()?;
-        let material = Some((4, &material_bind_group));
+        let material = Some((4, &self.untextured));
         table.draw(&mut pass, &lists.opaque, 2, material, |object| {
             self.solid.choose(object)
         });

@@ -1,9 +1,10 @@
 //! Draws objects into shadow maps.
 
 use glam::Mat4;
-use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, RenderPass, RenderPipeline, TextureFormat};
+use wgpu::{BindGroup, BindGroupLayout, Device, Queue, RenderPass, RenderPipeline, TextureFormat};
 
 use crate::objects::{create_objects_layout, DrawList, ObjectTable, SurfaceKind};
+use crate::pass::KeptUniform;
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::texture_utils::DefaultTextures;
 use crate::work::CountedDevice;
@@ -14,13 +15,19 @@ pub use crate::shader::SHADOW_SHADER;
 /// Depth texture format used for shadow maps.
 pub const SHADOW_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
-/// Size of the buffer of a light: its view and projection.
-pub(crate) const LIGHT_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
+/// The view and projection with which a shadow map is drawn, in a buffer that is kept.
+pub(crate) struct ShadowLight {
+    view_proj: KeptUniform,
+    group: BindGroup,
+}
 
-/// The contents of the buffer of a light with this view and projection.
-#[must_use]
-pub(crate) fn light_bytes(view_proj: &Mat4) -> [u8; LIGHT_SIZE] {
-    bytemuck::cast(view_proj.to_cols_array_2d())
+impl ShadowLight {
+    /// Sets the view and projection. Once per frame, as a [`KeptUniform`] needs.
+    pub(crate) fn write(&mut self, queue: &Queue, view_proj: &Mat4) -> &BindGroup {
+        let columns = view_proj.to_cols_array_2d();
+        self.view_proj.write(queue, bytemuck::bytes_of(&columns));
+        &self.group
+    }
 }
 
 /// Pipelines that write only the depth of what a light sees.
@@ -107,18 +114,19 @@ impl ShadowPipeline {
         }
     }
 
-    /// Creates the bind group of a light from a uniform buffer with its view and projection,
-    /// a matrix of 4 columns.
+    /// Creates the buffer and the bind group of a shadow map.
     #[must_use]
-    pub fn create_light(&self, device: &Device, buffer: &Buffer) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Shadow Light"),
+    pub(crate) fn create_light(&self, device: &Device, label: &str) -> ShadowLight {
+        let view_proj = KeptUniform::new(device, label, std::mem::size_of::<[[f32; 4]; 4]>());
+        let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
             layout: &self.light_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: buffer.as_entire_binding(),
+                resource: view_proj.buffer().as_entire_binding(),
             }],
-        })
+        });
+        ShadowLight { view_proj, group }
     }
 
     /// Creates the textures for materials that have none.

@@ -12,6 +12,7 @@ use wgpu::{
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
@@ -125,8 +126,8 @@ impl HizDebugPipeline {
         queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 
-    fn create_bind_group(&self, device: &Device, hiz_view: &TextureView) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn bind_group(&self, groups: &mut KeptBindGroups, hiz_view: &TextureView) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -189,7 +190,7 @@ impl Node for HizDebugPass {
         let pipeline = &self.pipeline;
 
         pipeline.write_params(ctx.queue, resources.settings.config.debug.hiz_mip);
-        let bind_group = pipeline.create_bind_group(ctx.device, hiz_view);
+        let bind_group = pipeline.bind_group(ctx.bind_groups, hiz_view);
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("HiZ Debug Pass"),
