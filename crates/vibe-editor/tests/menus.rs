@@ -260,15 +260,6 @@ fn req_editor_041_copy_and_paste_arrive_as_clipboard_events() {
     assert_eq!(entity_names(&harness), ["Cube", "Sphere", "Cube (Copy)"]);
 }
 
-/// The text that the last frame put on the system clipboard, if any.
-fn copied_text(harness: &Shell) -> Option<String> {
-    let commands = &harness.output().platform_output.commands;
-    commands.iter().find_map(|command| match command {
-        egui::OutputCommand::CopyText(text) => Some(text.clone()),
-        _ => None,
-    })
-}
-
 #[test]
 fn req_editor_041_copy_puts_the_names_on_the_system_clipboard() {
     let dir = TempDir::new().expect("temp dir");

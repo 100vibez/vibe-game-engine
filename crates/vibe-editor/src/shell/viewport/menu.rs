@@ -2,6 +2,7 @@
 
 use crate::session::{EditorSession, NewEntity};
 
+use super::super::actions::copy_entities;
 use super::{pick, View};
 
 /// What the context menu remembers while it is open.
@@ -42,7 +43,7 @@ impl MenuState {
         let on_entity = self.on_entity;
         response.context_menu(|ui| choice = items(ui, session, on_entity));
         if let Some(choice) = choice {
-            apply(choice, session);
+            apply(choice, session, &response.ctx);
         }
     }
 }
@@ -102,7 +103,7 @@ fn items(ui: &mut egui::Ui, session: &EditorSession, on_entity: bool) -> Option<
     choice
 }
 
-fn apply(choice: Choice, session: &mut EditorSession) {
+fn apply(choice: Choice, session: &mut EditorSession, ctx: &egui::Context) {
     match choice {
         Choice::Create(kind) => {
             session.create(kind);
@@ -110,9 +111,7 @@ fn apply(choice: Choice, session: &mut EditorSession) {
         Choice::Duplicate => {
             session.duplicate_selected();
         }
-        Choice::Copy => {
-            session.copy_selected();
-        }
+        Choice::Copy => copy_entities(session, ctx),
         Choice::Paste => {
             session.paste();
         }

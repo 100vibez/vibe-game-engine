@@ -4,6 +4,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use tempfile::TempDir;
 
 use super::{click, names, parent_name, right_click, selected_names, shell};
+use crate::support::copied_text;
 
 #[test]
 fn req_editor_010_the_menu_acts_on_the_row_under_the_pointer() {
@@ -59,6 +60,16 @@ fn req_editor_010_copy_paste_and_duplicate() {
         names(&harness).last().map(String::as_str),
         Some("Light (Copy)")
     );
+}
+
+#[test]
+fn req_editor_010_copy_also_puts_the_names_on_the_system_clipboard() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+    right_click(&mut harness, "Sphere");
+    harness.get_by_label("Copy").click();
+    harness.step();
+    assert_eq!(copied_text(&harness).as_deref(), Some("Sphere"));
 }
 
 #[test]

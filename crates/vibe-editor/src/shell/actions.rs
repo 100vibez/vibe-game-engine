@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use egui::{Key, KeyboardShortcut, Modifiers};
 
-use crate::session::{Notice, NoticeLevel};
+use crate::session::{EditorSession, Notice, NoticeLevel};
 
 use super::layout::LayoutPreset;
 use super::{layout, EditorShell, Pane};
@@ -174,7 +174,7 @@ impl EditorShell {
             Action::Redo => {
                 self.session.redo();
             }
-            Action::Copy => self.copy_entities(ctx),
+            Action::Copy => copy_entities(&mut self.session, ctx),
             Action::Paste => {
                 self.session.paste();
             }
@@ -224,21 +224,6 @@ impl EditorShell {
             }
             _ => {}
         }
-    }
-
-    /// Copies the selected entities, and puts their names on the system clipboard: the
-    /// window passes on a Paste only when the system clipboard holds something.
-    fn copy_entities(&mut self, ctx: &egui::Context) {
-        if self.session.copy_selected() == 0 {
-            return;
-        }
-        let names: Vec<&str> = self
-            .session
-            .clipboard()
-            .iter()
-            .map(|entity| entity.name.as_str())
-            .collect();
-        ctx.copy_text(names.join("\n"));
     }
 
     /// Help > About: writes the name and the version of the editor to the Console and
@@ -301,4 +286,19 @@ fn clipboard_action(event: &egui::Event) -> Option<Action> {
         egui::Event::Paste(_) => Some(Action::Paste),
         _ => None,
     }
+}
+
+/// Copies the selected entities, and puts their names on the system clipboard: the window
+/// passes on a Paste only when the system clipboard holds something. Copy of the Edit menu,
+/// of its shortcut and of the context menus all come here.
+pub(super) fn copy_entities(session: &mut EditorSession, ctx: &egui::Context) {
+    if session.copy_selected() == 0 {
+        return;
+    }
+    let names: Vec<&str> = session
+        .clipboard()
+        .iter()
+        .map(|entity| entity.name.as_str())
+        .collect();
+    ctx.copy_text(names.join("\n"));
 }
