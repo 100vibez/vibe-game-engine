@@ -64,12 +64,14 @@ On an RTX 2080 Super, at 480 x 270 pixels, by the tests of the requirement.
 
 | What | Result | Without the solution |
 |---|---|---|
-| Width of an edge from 10 to 90 percent of the light, letters as high as the picture | 0.7 pixels; 1.1 with temporal anti-aliasing | |
+| Width of an edge from 10 to 90 percent of the light, letters as high as the picture | 0.7 pixels; 1.1 with temporal anti-aliasing | 1.33 when the sampler mixes the texels in 8 bits |
 | Small text (5 to 12 pixels) while the camera moves: change of the light of the letters that has no reason, as a part of the change that has one | 0.01 to 0.07; 0.14 when turned by 69 degrees | 0.33 to 1.9 with one sample for each pixel |
 | The same with temporal anti-aliasing | 0.64 | 0.99 for solid bars one pixel wide |
 | Light that a text loses while it moves 2.3 pixels in each frame, with temporal anti-aliasing | 0.01 to 0.02 | 0.19 to 0.35 without its motion; 0.12 for a text that stands still while the camera goes around it |
 
-The pass takes 0.08 ms of GPU time at 1920 x 1080 for a lit text that fills the picture, and 0.02 ms for 720 letters that are 10 pixels high.
+The shader mixes the four texels around a sample itself. Some drivers, such as the software driver of CI, give a value that the sampler mixed back in 8 bits. That is a step of a tenth of a texel, which is most of a pixel when a letter fills the picture.
+
+The pass takes 0.09 ms of GPU time at 1920 x 1080 for a lit text that fills the picture, and 0.03 ms for 720 letters that are 10 pixels high. With the sampler it takes 0.004 ms less.
 
 Temporal anti-aliasing itself moves the samples in every frame, so small text that moves is less steady with it than without. It is steadier than solid objects of the same width.
 

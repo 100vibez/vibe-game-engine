@@ -119,8 +119,17 @@ fn vs_text(@builtin(vertex_index) index: u32, glyph: Glyph) -> GlyphVertex {
 /// How far a place is inside of the glyph, in texels; less than 0 outside of it.
 fn inside_by(field: vec4<f32>, local: vec2<f32>) -> f32 {
     let near = clamp(local, vec2<f32>(0.5), field.zw - 0.5);
-    let uv = (field.xy + near) / vec2<f32>(textureDimensions(glyph_fields));
-    let stored = textureSampleLevel(glyph_fields, glyph_sampler, uv, 0.0).r;
+    // The four texels around the place are mixed here, and not by the sampler: some drivers give
+    // a mixed value back in 8 bits. That is a tenth of a texel, which is most of a pixel for a
+    // text that is seen from near, and its edges become twice as wide.
+    let place = field.xy + near - 0.5;
+    let first = floor(place);
+    let part = place - first;
+    let uv = (first + 1.0) / vec2<f32>(textureDimensions(glyph_fields));
+    let texels = textureGather(0, glyph_fields, glyph_sampler, uv);
+    let above = mix(texels.w, texels.z, part.x);
+    let below = mix(texels.x, texels.y, part.x);
+    let stored = mix(above, below, part.y);
     return (stored * 2.0 - 1.0) * FIELD_REACH - length(local - near);
 }
 
