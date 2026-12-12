@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::World;
+use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
 use crate::asset_uses::AssetUses;
@@ -24,6 +25,7 @@ pub(crate) struct Stores<'a> {
     models: Option<&'a Assets<GltfScene>>,
     images: Option<&'a Assets<EncodedImage>>,
     skies: Option<&'a Assets<HdrImage>>,
+    fonts: Option<&'a Assets<FontFile>>,
     model_images: Option<&'a ModelImages>,
     /// See [`AssetUses::removals`].
     removals: u64,
@@ -35,11 +37,13 @@ impl<'a> Stores<'a> {
         models: &'a Assets<GltfScene>,
         images: &'a Assets<EncodedImage>,
         skies: &'a Assets<HdrImage>,
+        fonts: &'a Assets<FontFile>,
     ) -> Self {
         Self {
             models: Some(models),
             images: Some(images),
             skies: Some(skies),
+            fonts: Some(fonts),
             model_images: None,
             removals: 0,
         }
@@ -51,6 +55,7 @@ impl<'a> Stores<'a> {
             models: world.get_resource(),
             images: world.get_resource(),
             skies: world.get_resource(),
+            fonts: world.get_resource(),
             model_images: world.get_resource(),
             removals: world
                 .get_resource::<AssetUses>()
@@ -73,6 +78,11 @@ impl<'a> Stores<'a> {
         find(self.skies, id)
     }
 
+    /// A font.
+    pub fn font(&self, id: AssetId) -> Found<&'a FontFile> {
+        find(self.fonts, id)
+    }
+
     /// A loaded model, to give to a thread. Nothing is copied.
     pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
         self.models?.share(id)
@@ -84,6 +94,7 @@ impl<'a> Stores<'a> {
             Named::Model(id) => matches!(self.model(id), Found::Waiting),
             Named::Image(id) => matches!(self.image(id), Found::Waiting),
             Named::Sky(id) => matches!(self.sky(id), Found::Waiting),
+            Named::Font(id) => matches!(self.font(id), Found::Waiting),
         }
     }
 
@@ -93,6 +104,7 @@ impl<'a> Stores<'a> {
             Named::Model(id) => matches!(self.model(id), Found::Loaded(_)),
             Named::Image(id) => matches!(self.image(id), Found::Loaded(_)),
             Named::Sky(id) => matches!(self.sky(id), Found::Loaded(_)),
+            Named::Font(id) => matches!(self.font(id), Found::Loaded(_)),
         }
     }
 
@@ -110,6 +122,7 @@ impl<'a> Stores<'a> {
             Named::Model(id) => is_new(self.models, id),
             Named::Image(id) => is_new(self.images, id),
             Named::Sky(id) => is_new(self.skies, id),
+            Named::Font(id) => is_new(self.fonts, id),
         }
     }
 

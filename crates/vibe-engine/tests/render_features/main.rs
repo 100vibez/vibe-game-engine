@@ -30,4 +30,5 @@ mod settings;
 mod shadow_maps;
 mod shadows;
 mod temporal;
+mod text_on_screen;
 mod textures;

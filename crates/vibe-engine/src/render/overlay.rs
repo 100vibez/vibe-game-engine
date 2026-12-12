@@ -1,7 +1,9 @@
 //! Debug overlay for displaying runtime information on screen.
 
-use vibe_renderer::{ScreenText, TextDraw, TextOutline};
-use vibe_text::{Fonts, LayoutCache, Text, TextStyle};
+use vibe_renderer::{TextDraw, TextOutline};
+use vibe_text::{Text, TextStyle};
+
+use super::text::FrameText;
 
 /// The size of the text when the program does not choose one, in the same units as the
 /// window size. The display scales it.
@@ -12,6 +14,8 @@ const LINE_HEIGHT: f32 = 1.3;
 const PADDING: f32 = 12.0;
 /// The width of the dark outline around the text, in the units of the window size.
 const OUTLINE: f32 = 1.5;
+/// The most pixels that the outline is wide, on a display of any scale.
+const WIDEST_OUTLINE: f32 = 4.0;
 
 const WHITE: [f32; 4] = [1.0; 4];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
@@ -66,29 +70,13 @@ impl DebugOverlay {
     }
 }
 
-/// Draws the lines of the overlay. Each line is laid out only when it changes.
-pub(crate) struct OverlayText {
-    fonts: Fonts,
-    layouts: LayoutCache,
-    screen: ScreenText,
-}
-
-impl OverlayText {
-    /// Makes what is needed to draw on targets of `format`.
-    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        Self {
-            fonts: Fonts::new(),
-            layouts: LayoutCache::new(),
-            screen: ScreenText::new(device, format),
-        }
-    }
-
-    /// Draws `lines` over what the target shows. The target is a view and its size in
-    /// pixels, and `scale` is the number of pixels per unit of the window size.
-    pub(crate) fn draw(
+impl FrameText {
+    /// Draws the `lines` of the overlay over what the target shows. Each line is laid out only
+    /// when it changes. The target is a view and its size in pixels, and `scale` is the number
+    /// of pixels per unit of the window size.
+    pub(crate) fn draw_overlay(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        gpu: (&wgpu::Device, &wgpu::Queue),
         target: (&wgpu::TextureView, [u32; 2]),
         lines: &[String],
         font_size: f32,
@@ -98,11 +86,11 @@ impl OverlayText {
         let layouts: Vec<_> = lines
             .iter()
             .map(|line| {
-                self.layouts
-                    .get(&mut self.fonts, &Text::new(line, style.clone()))
+                let text = Text::new(line, style.clone());
+                self.overlay_layouts.get(&mut self.fonts, &text)
             })
             .collect();
-        self.layouts.end_frame();
+        self.overlay_layouts.end_frame();
         let draws: Vec<TextDraw> = layouts
             .iter()
             .enumerate()
@@ -111,24 +99,13 @@ impl OverlayText {
                 position: line_position(i, font_size, scale),
                 color: WHITE,
                 outline: Some(TextOutline {
-                    width: OUTLINE * scale,
+                    width: (OUTLINE * scale).min(WIDEST_OUTLINE),
                     color: BLACK,
                 }),
             })
             .collect();
-        self.screen
-            .prepare(device, queue, &mut self.fonts, target.1, &draws);
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Debug Overlay Encoder"),
-        });
-        self.screen.render(&mut encoder, target.0);
-        queue.submit(std::iter::once(encoder.finish()));
-    }
-
-    /// How many layouts were made since this was created.
-    #[cfg(test)]
-    pub(crate) fn layouts(&self) -> u64 {
-        self.layouts.layouts()
+        self.prepare(gpu, target.1, &draws);
+        self.render(gpu, target.0, "Debug Overlay Encoder");
     }
 }
 
