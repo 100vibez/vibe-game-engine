@@ -528,9 +528,15 @@ impl RenderState {
         let buffers = HashMap::new();
         let imports = GraphImports::new(&textures, &buffers);
 
-        let times = self.run_passes(&imports, measure)?;
-        self.draw_texts(output_view, &scene_data.texts, stores);
-        Ok(times)
+        let times = self.run_passes(&imports, measure);
+        if times.is_ok() {
+            self.draw_texts(output_view, &scene_data.texts, stores);
+        }
+        // Also when a pass has failed: the lines can help to find out why.
+        if let Some(overlay) = &scene_data.overlay {
+            self.draw_overlay(output_view, overlay);
+        }
+        times
     }
 
     /// Whether frames are drawn with their samples at other places, and mixed.

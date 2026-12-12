@@ -110,7 +110,7 @@ overlay.clear();
 overlay.add_line(format!("FPS {fps:.1}"));
 ```
 
-The overlay is drawn without a window too: the tests in `crates/vibe-engine/src/render/overlay/tests.rs` draw it into a texture and measure the height of its lines, its contrast over white, black and a detailed picture, and the width of lines with different digits.
+`HeadlessRenderer` draws the overlay too, if its world has one. The tests in `crates/vibe-engine/src/render/overlay/tests.rs` draw it into a texture and measure the height of its lines, its contrast over white, black and a detailed picture, and the width of lines with different digits.
 
 ## Requirements
 
