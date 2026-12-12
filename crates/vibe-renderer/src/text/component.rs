@@ -63,8 +63,8 @@ pub struct TextLook {
     pub font: Option<String>,
     /// The size of the font. A text with a size of zero or less is not drawn.
     pub size: f32,
-    /// The colour, linear RGBA, as the colours of materials are. Exposure and tone mapping
-    /// do not change it.
+    /// The colour, linear RGBA, as the colours of materials are. On the screen, exposure
+    /// and tone mapping do not change it.
     pub color: [f32; 4],
     /// How the lines are placed in the width of the text.
     pub align: TextAlign,

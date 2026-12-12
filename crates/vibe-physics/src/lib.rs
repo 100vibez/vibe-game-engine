@@ -52,6 +52,7 @@ mod place;
 mod plugin;
 mod shape;
 mod step;
+mod step_poses;
 mod sync;
 mod systems;
 mod world;

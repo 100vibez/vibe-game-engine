@@ -11,7 +11,7 @@ use vibe_assets::{
     build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath, AssetReader, AssetRoot,
     GltfLoader,
 };
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextOnScreen};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
@@ -142,9 +142,9 @@ impl SceneAssets {
 }
 
 /// Finds the assets that the scenes name: every model, picture, sky picture and font that a
-/// `Mesh`, a `Material`, a `Skybox` or a `TextOnScreen` of an entity names, and every file
-/// that such a model names as a file of its own (a buffer, and a picture that one of its
-/// materials shows).
+/// `Mesh`, a `Material`, a `Skybox`, a `TextOnScreen` or a `TextInWorld` of an entity names,
+/// and every file that such a model names as a file of its own (a buffer, and a picture that one
+/// of its materials shows).
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
 /// changes applied, as the spawner does. Only the entities that are spawned count: one
@@ -212,7 +212,7 @@ fn model_of(entity: &EntityData) -> Option<String> {
 }
 
 /// The pictures that the `Material` and the `Skybox` of an entity name, and the font that
-/// its `TextOnScreen` names.
+/// its `TextOnScreen` and its `TextInWorld` name.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
@@ -226,6 +226,10 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     }
     let text = entity.get_component("TextOnScreen");
     if let Some(text) = text.and_then(|data| data.to_value::<TextOnScreen>().ok()) {
+        files.extend(text.look.font);
+    }
+    let text = entity.get_component("TextInWorld");
+    if let Some(text) = text.and_then(|data| data.to_value::<TextInWorld>().ok()) {
         files.extend(text.look.font);
     }
     files

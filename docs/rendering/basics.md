@@ -63,7 +63,7 @@ A model file is loaded with the transforms of its nodes applied. Without a `Mate
 
 ### Where files are read from
 
-The path of a model, of a texture of a `Material`, of the picture of a `Skybox` and of the font of a `TextOnScreen` is read against the **asset root**. A game names the root before it runs:
+The path of a model, of a texture of a `Material`, of the picture of a `Skybox` and of the font of a `TextOnScreen` or a `TextInWorld` is read against the **asset root**. A game names the root before it runs:
 
 ```rust,ignore
 Game::new()
@@ -90,10 +90,11 @@ A game names an asset by text. For each entity the engine keeps a second compone
 | `Material` that names a texture | `MaterialAssets` | `base_color()`, `metallic_roughness()`, `normal()`, `emissive()`, `ao()` |
 | `Skybox` that names a picture | `SkyboxAssets` | `picture()` |
 | `TextOnScreen` that names a font | `TextOnScreenAssets` | `font()` |
+| `TextInWorld` that names a font | `TextInWorldAssets` | `font()` |
 
 - Two entities that name the same file have equal handles, however the path is spelled.
 - The handle is there from the frame in which the name is written, for a system in the phase `Collect` or later. It follows the name when the name changes, and goes when the component goes.
-- A `Mesh` of a primitive shape, a `Material` without a texture, a `Skybox` without a picture and a `TextOnScreen` without a font have no handle component.
+- A `Mesh` of a primitive shape, a `Material` without a texture, a `Skybox` without a picture and a `TextOnScreen` or a `TextInWorld` without a font have no handle component.
 - A game reads these components and does not write them. They are not part of a scene file.
 
 ### A file is read once

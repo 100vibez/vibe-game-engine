@@ -14,6 +14,7 @@ The base of the Vibe game engine: the app and its frame, the entity component sy
 | `Parent`, `Children` | Components: the hierarchy. A game writes `Parent`, and the engine keeps `Children` |
 | `Name`, `EntityId`, `ParentId`, `ChildrenIds` | Components: the name of an entity, and the ids that a scene file keeps |
 | `Time`, `Clock`, `FixedTime` | Resources: the time of the frame, where its length comes from, and the fixed step |
+| `StepPoses`, `Pose` | Resource: where the last fixed step moved the bodies from and to, for drawing between two steps |
 | `WindowConfig`, `WindowHandle` | Resources: the settings of the window, and the window once it is open |
 | `WindowReport` | Event: a key, the pointer, the mouse, a touch, a new size or a change of focus, as the window reported it |
 

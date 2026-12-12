@@ -12,7 +12,7 @@ use glam::{Mat4, Quat, Vec3};
 use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
 use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
-use vibe_core::{GlobalTransform, Transform};
+use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
     Lighting, Material, Mesh, MeshSource, PointLight, Skybox, SpotLight,
@@ -22,11 +22,16 @@ use super::asset_paths::{self, TextureIds};
 use crate::asset_loading::Named;
 
 mod active_camera;
+mod between_steps;
 mod buffers;
 mod texts;
 pub(crate) use active_camera::active_camera;
+use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
-pub(crate) use texts::{collect_texts, ExtractedText, ExtractedTexts};
+pub(crate) use texts::{
+    collect_texts, collect_world_texts, ExtractedText, ExtractedTexts, ExtractedWorldText,
+    SceneText,
+};
 
 /// Data needed to render an entity.
 ///
@@ -65,11 +70,9 @@ struct ExtractionCache {
 vibe_core::resource!(ExtractionCache);
 
 /// Returns an entity's world transform, as `propagate_transforms` computed it in this
-/// frame. An entity without one is at the origin.
+/// frame, or between two steps if physics moves it. An entity without one is at the origin.
 fn world_transform(world: &World, entity: Entity) -> Mat4 {
-    world
-        .get::<GlobalTransform>(entity)
-        .map_or(Mat4::IDENTITY, GlobalTransform::matrix)
+    between_steps::drawn_place(DrawnPlaces::of(world), world, entity)
 }
 
 /// Returns an entity's world rotation, without the scale.
@@ -281,6 +284,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
         let mut assets = (&root, names, &mut named);
         let mut query =
             world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
+        let places = DrawnPlaces::of(world);
         let drawn = query.iter(world).filter(|(_, mesh, material)| {
             material.is_some() || matches!(mesh.source, MeshSource::Asset(_))
         });
@@ -304,7 +308,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                 let material = known.material.as_ref();
                 RenderableEntity {
                     entity,
-                    transform: world_transform(world, entity),
+                    transform: between_steps::drawn_place(places, world, entity),
                     material: material.map(|(_, copy, _)| Arc::clone(copy)),
                     textures: material.map_or([None; 5], |(_, _, textures)| *textures),
                     mesh: Arc::clone(&known.mesh.1),
@@ -399,6 +403,8 @@ pub(crate) struct ExtractedSceneData {
     pub fog: FogSettings,
     /// The texts on the screen, from the back to the front.
     pub texts: ExtractedTexts,
+    /// The texts in the world.
+    pub world_texts: Vec<ExtractedWorldText>,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
 }
@@ -408,6 +414,7 @@ pub(crate) struct ExtractedSceneData {
 /// This is the main entry point for the extraction phase, collecting
 /// camera, lights, and entities in a single pass.
 pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
+    between_steps::find_drawn_places(world);
     let camera = collect_camera_data(world, aspect);
     extract_from(world, camera)
 }
@@ -425,7 +432,9 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     };
     named.extend(sky_picture.flatten().map(Named::Sky));
     let texts = collect_texts(world);
-    named.extend(texts.fonts().map(Named::Font));
+    let world_texts = collect_world_texts(world);
+    let fonts = world_texts.iter().filter_map(|text| text.text.font);
+    named.extend(texts.fonts().chain(fonts).map(Named::Font));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -441,6 +450,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         named,
         fog,
         texts,
+        world_texts,
         read_time: start.elapsed(),
     }
 }

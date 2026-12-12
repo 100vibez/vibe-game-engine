@@ -38,7 +38,7 @@ fn main() {
 
 This sample simulates the bodies but does not draw them. The `physics-demo` example draws the bodies with its own system in the phase `Draw`.
 
-**The step.** The phase `FixedStep` runs zero or more times in a frame, once for each step of the resource `FixedTime` (1/60 of a second by default). Each run advances the simulation by that step, so a body moves at the same speed at any frame rate ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)). To change the rate, set the step of `FixedTime`; physics has no step length of its own ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)). The drawn pose is that of the last step: it is not interpolated between two steps yet.
+**The step.** The phase `FixedStep` runs zero or more times in a frame, once for each step of the resource `FixedTime` (1/60 of a second by default). Each run advances the simulation by that step, so a body moves at the same speed at any frame rate ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md)). To change the rate, set the step of `FixedTime`; physics has no step length of its own ([REQ-PHYS-015](../requirements/physics/REQ-PHYS-015.md)). The picture shows a body between its last two steps: see [The drawn pose](#the-drawn-pose).
 
 The plugin runs these systems in this order, in every fixed step:
 
@@ -52,9 +52,58 @@ The plugin runs these systems in this order, in every fixed step:
 | `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
 | `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
+| `keep_poses_before_step` | Keeps where each body is before the step |
 | `physics_step` | Advances the Rapier world by one step |
 | `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
+| `record_step_poses` | Writes the poses before and after the step into the resource `StepPoses`, for the renderer |
 | `sync_velocities_from_rapier` | Writes the velocity of the body into `Velocity`, when it differs from what it has |
+
+## The drawn pose
+
+On a display with 144 pictures in a second, most frames have no fixed step in them. If the pose of the last step were drawn, a body would stand still in those frames and jump in the others. So the renderer draws a mix of the poses before and after the last step, `FixedTime::interpolation` of the way from the first to the second. A body with a constant velocity then moves by the same distance in each picture ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), [ADR-0022](../decisions/ADR-0022-poses-between-two-steps.md)).
+
+- `Transform` and `GlobalTransform` are not changed by this. They are the pose of the simulation, after the last step. The picture is up to one step behind it.
+- What is under a body goes with the picture of the body: meshes, lights and cameras. A body that is under another body is drawn between its own poses.
+- The rotation takes the short way. The scale is that of the `Transform`.
+- A body at rest, or a paused simulation, is drawn at its `Transform` and gives the GPU no work.
+
+**Putting a body somewhere else.** When the game changes the position or the rotation in the `Transform` of a body, and the body is put there, nothing is drawn on the way:
+
+| Where the `Transform` is changed | Dynamic, static, or kinematic by velocity | `KinematicPositionBased` |
+|---|---|---|
+| In `Update`, or any phase but `FixedStep` | The body is drawn at the new place in the same frame | The body is drawn at the new place in the same frame |
+| In `FixedStep` | The body jumps to the new place, in the same frame or in the next step | The body moves there in one step, and is drawn on the way |
+
+So move a platform in `FixedStep`: it goes evenly, and what stands on it is drawn at the same moment of time. Put a kinematic body somewhere else, as when a character starts again, in `Update`. A kinematic body that is moved in each `Update` is drawn at its `Transform`, as any entity without physics.
+
+**A camera that follows a body** can be under the body: it then goes with its picture. A system that moves the camera itself asks `StepPoses` for the pose that is drawn. If it reads the `Transform` of the body, the camera jumps from step to step while the body does not, and the body shakes in the picture.
+
+```rust,no_run
+use vibe_engine::core::{Pose, StepPoses};
+use vibe_engine::prelude::*;
+
+struct Player;
+component!(Player);
+
+fn follow(
+    poses: Res<StepPoses>,
+    fixed: Res<FixedTime>,
+    players: Query<(Entity, &Transform), With<Player>>,
+    mut cameras: Query<&mut Transform, (With<Camera>, Without<Player>)>,
+) {
+    let Some((player, transform)) = players.single() else {
+        return;
+    };
+    let drawn = poses.drawn(player, transform, fixed.interpolation());
+    // `None`: the player is drawn where its transform is.
+    let place = drawn.unwrap_or(Pose::of(transform)).position;
+    for mut camera in &mut cameras {
+        camera.position = place + Vec3::new(0.0, 2.0, 6.0);
+    }
+}
+```
+
+`StepPoses::drawn` gives a pose in the world, and `Transform` is one only for an entity without a parent. `SceneRenderer` and `HeadlessRenderer` have no fixed step, and draw every entity at its `Transform`.
 
 ## Components
 
@@ -236,7 +285,6 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, 
 
 ## Not working yet
 
-- **The drawn pose is not interpolated** between two steps of the simulation ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), criterion 2).
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).

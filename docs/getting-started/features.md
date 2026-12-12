@@ -39,9 +39,9 @@ See [Input](../systems/input.md). Missing parts are listed there, and recorded a
 
 ## Physics
 
-Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts. Bodies and colliders can come from a scene file.
+Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
 
-Not there yet: the drawn pose is not interpolated between two steps, no event reports the force of a contact, and there are no joints or character controller. See [Physics](../systems/physics.md).
+Not there yet: no event reports the force of a contact, and there are no joints or character controller. See [Physics](../systems/physics.md).
 
 ## Audio
 
@@ -55,7 +55,7 @@ It is at an early stage. The viewport does not use the engine's renderer, the Pl
 
 ## User interface
 
-The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
+The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen` and at an entity in the world with `TextInWorld`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 

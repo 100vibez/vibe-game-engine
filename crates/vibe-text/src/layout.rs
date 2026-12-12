@@ -5,6 +5,7 @@ use cosmic_text::{
     LayoutGlyph, Metrics, Shaping, Style, Weight, Wrap,
 };
 
+use crate::field::FIELD_SIZE;
 use crate::{Align, Fonts, Text, TextReport, TextStyle, BUILTIN_FAMILY};
 
 /// Names one glyph of one font at one size and sub-pixel offset: the key of its picture.
@@ -21,6 +22,22 @@ pub struct PlacedGlyph {
     pub x: i32,
     /// See [`Self::x`].
     pub y: i32,
+    /// The colour of the glyph's part of the text, if it has one of its own.
+    pub color: Option<[f32; 4]>,
+}
+
+/// A glyph of a laid out text at its exact place, for a text that is drawn at any size and not
+/// on the pixels of a screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FreeGlyph {
+    /// Which distance field to draw, see [`Fonts::field`]. A glyph has the same key at every
+    /// place and in every size.
+    pub key: GlyphKey,
+    /// The point on the baseline where the glyph starts, in pixels of the layout from the top
+    /// left corner of the text. The field is placed relative to it, see [`crate::GlyphField`].
+    pub x: f32,
+    /// See [`Self::x`].
+    pub y: f32,
     /// The colour of the glyph's part of the text, if it has one of its own.
     pub color: Option<[f32; 4]>,
 }
@@ -67,6 +84,22 @@ impl TextLayout {
     #[must_use]
     pub fn glyph_count(&self) -> usize {
         self.glyphs.len()
+    }
+
+    /// The glyphs of the text at their exact places, from its top left corner.
+    pub fn glyphs(&self) -> impl Iterator<Item = FreeGlyph> + '_ {
+        self.glyphs.iter().map(|(glyph, line_y)| {
+            let size = glyph.font_size;
+            let (flags, weight) = (glyph.cache_key_flags, glyph.font_weight);
+            let id = (glyph.font_id, glyph.glyph_id);
+            let (key, ..) = CacheKey::new(id.0, id.1, FIELD_SIZE, (0.0, 0.0), weight, flags);
+            FreeGlyph {
+                key: GlyphKey(key),
+                x: glyph.x + size * glyph.x_offset,
+                y: line_y + glyph.y - size * glyph.y_offset,
+                color: self.colors.get(glyph.metadata).copied().flatten(),
+            }
+        })
     }
 
     /// The glyphs of the text when its top left corner is at `origin`, in pixels.

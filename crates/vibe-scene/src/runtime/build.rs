@@ -1,7 +1,8 @@
 //! Building a runtime scene from a text scene.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, World};
@@ -32,7 +33,7 @@ pub struct BuiltScene {
 
 /// A component that is carried as text though its type has a binary encoding
 /// (REQ-SCENE-027). It is loaded correctly, and more slowly.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptAsText {
     /// The id of the entity.
     pub entity_id: Uuid,
@@ -73,46 +74,72 @@ impl RuntimeScene {
         sources: &SceneSources,
         registry: &ComponentRegistry,
     ) -> Result<BuiltScene, SceneError> {
-        let put_in = scene.with_instances_put_in(sources)?;
-        let (whole, warnings, mut ways) = (put_in.scene, put_in.warnings, put_in.ways);
-        validate(&whole)?;
-        let spawned = spawned_entities(&whole);
-        let mut tried = Tried::of(scene, &whole, &ways, sources)?;
-        // A field that names an entity is read against the entities of a world. This world
-        // is only for that: the bytes have the id, not the entity.
-        let mut stand_ins = World::new();
-        let mut ids = EntityIdMap::new();
-        for entity in &spawned {
-            let stand_in = stand_ins.spawn_empty();
-            ids.insert(entity.id, stand_in);
-            tried.spawns(entity.id, stand_in);
-        }
-        let mut built = BuiltScene {
-            scene: RuntimeScene {
-                id: whole.id,
-                name: whole.name.clone(),
-                entities: Vec::with_capacity(spawned.len()),
-            },
-            warnings,
-            kept_as_text: Vec::new(),
-        };
-        with_entities(ids, || {
-            for entity in spawned {
-                let (components, ids_in_text) = encoded(entity, registry, &mut tried, &mut built);
-                built.scene.entities.push(RuntimeEntity {
-                    id: entity.id,
-                    source_ids: ways.remove(&entity.id).unwrap_or_default(),
-                    name: entity.name.clone(),
-                    parent: entity.parent,
-                    transform: entity.transform,
-                    tags: entity.tags.clone(),
-                    components,
-                    ids_in_text,
-                });
-            }
-        });
-        Ok(built)
+        Ok(build_noting(scene, sources, registry)?.0)
     }
+}
+
+/// What a build used besides the text scene and the registry (REQ-SCENE-030).
+pub(super) struct Noted {
+    /// The sources that were read, directly or through other sources, by path.
+    pub sources: HashMap<String, SceneDocument>,
+    /// Every component name of the scene with its instances put in. The registry is asked
+    /// for these names and for no other.
+    pub components: BTreeSet<String>,
+}
+
+/// Builds a runtime scene, as [`RuntimeScene::build`] does, and notes what it used.
+pub(super) fn build_noting(
+    scene: &SceneDocument,
+    sources: &SceneSources,
+    registry: &ComponentRegistry,
+) -> Result<(BuiltScene, Noted), SceneError> {
+    let put_in = scene.with_instances_put_in(sources)?;
+    let (whole, warnings, mut ways) = (put_in.scene, put_in.warnings, put_in.ways);
+    validate(&whole)?;
+    let names = whole
+        .entities
+        .iter()
+        .flat_map(|entity| entity.components.keys());
+    let noted = Noted {
+        sources: put_in.sources,
+        components: names.cloned().collect(),
+    };
+    let spawned = spawned_entities(&whole);
+    let mut tried = Tried::of(scene, &whole, &ways, sources)?;
+    // A field that names an entity is read against the entities of a world. This world
+    // is only for that: the bytes have the id, not the entity.
+    let mut stand_ins = World::new();
+    let mut ids = EntityIdMap::new();
+    for entity in &spawned {
+        let stand_in = stand_ins.spawn_empty();
+        ids.insert(entity.id, stand_in);
+        tried.spawns(entity.id, stand_in);
+    }
+    let mut built = BuiltScene {
+        scene: RuntimeScene {
+            id: whole.id,
+            name: whole.name.clone(),
+            entities: Vec::with_capacity(spawned.len()),
+        },
+        warnings,
+        kept_as_text: Vec::new(),
+    };
+    with_entities(ids, || {
+        for entity in spawned {
+            let (components, ids_in_text) = encoded(entity, registry, &mut tried, &mut built);
+            built.scene.entities.push(RuntimeEntity {
+                id: entity.id,
+                source_ids: ways.remove(&entity.id).unwrap_or_default(),
+                name: entity.name.clone(),
+                parent: entity.parent,
+                transform: entity.transform,
+                tags: entity.tags.clone(),
+                components,
+                ids_in_text,
+            });
+        }
+    });
+    Ok((built, noted))
 }
 
 /// The instance id that the build step tries every scene with.

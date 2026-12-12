@@ -1,18 +1,22 @@
 //! The texts that are drawn over the finished picture: those of the scene (REQ-TEXT-005), and
-//! the debug overlay over them ([`super::overlay`]).
+//! the debug overlay over them ([`super::overlay`]). And the texts in the world, which a pass of
+//! the render graph draws ([`world`]).
 //!
-//! Both use the same fonts, the same pipeline and the same atlas of glyphs.
+//! The first two use the same pipeline and the same atlas of glyphs, and all use the same fonts.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use vibe_assets::AssetId;
-use vibe_renderer::{ScreenText, TextDraw, TextOnScreen, TextOutline, TEXT_ATLAS_SIZE};
+use vibe_renderer::{ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline, TEXT_ATLAS_SIZE};
 use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout, TextStyle};
 
-use super::extraction::{ExtractedText, ExtractedTexts};
+use self::world::WorldTexts;
+use super::extraction::{ExtractedText, ExtractedTexts, SceneText};
 use super::RenderState;
 use crate::asset_loading::{Found, Stores};
+
+mod world;
 
 /// A device and its queue.
 type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
@@ -24,6 +28,7 @@ pub(crate) struct FrameText {
     screen: ScreenText,
     format: wgpu::TextureFormat,
     scene_layouts: LayoutCache,
+    world: WorldTexts,
     /// The fonts of the game that `fonts` has.
     loaded: HashSet<AssetId>,
     /// See [`Stores::removals`].
@@ -42,6 +47,7 @@ impl FrameText {
             screen: ScreenText::new(device, format),
             format,
             scene_layouts: LayoutCache::new(),
+            world: WorldTexts::default(),
             loaded: HashSet::new(),
             removals: 0,
             prepared: None,
@@ -95,23 +101,31 @@ impl FrameText {
     /// whose font is still loading, and with the built-in font for those whose font failed.
     /// Fonts that are new are added.
     fn with_fonts(&mut self, texts: &ExtractedTexts, stores: Stores<'_>) -> ExtractedTexts {
-        let mut ready = Vec::with_capacity(texts.texts.len());
-        for text in &texts.texts {
-            let font = match text.font.map(|id| (id, stores.font(id))) {
-                Some((_, Found::Waiting)) => continue,
-                None | Some((_, Found::Failed)) => None,
-                Some((id, Found::Loaded(file))) => {
-                    self.add_font(id, file);
-                    Some(id)
-                }
-            };
-            let text = Arc::clone(&text.text);
-            ready.push(ExtractedText { text, font });
-        }
+        let ready = texts.texts.iter();
         ExtractedTexts {
-            texts: ready,
+            texts: ready
+                .filter_map(|text| self.with_font(text, stores))
+                .collect(),
             scale: texts.scale,
         }
+    }
+
+    /// The same for one text. `None` while its font is loading.
+    fn with_font<T: SceneText>(
+        &mut self,
+        text: &ExtractedText<T>,
+        stores: Stores<'_>,
+    ) -> Option<ExtractedText<T>> {
+        let font = match text.font.map(|id| (id, stores.font(id))) {
+            Some((_, Found::Waiting)) => return None,
+            None | Some((_, Found::Failed)) => None,
+            Some((id, Found::Loaded(file))) => {
+                self.add_font(id, file);
+                Some(id)
+            }
+        };
+        let text = Arc::clone(&text.text);
+        Some(ExtractedText { text, font })
     }
 
     /// Adds a font that is loaded, if it is new. All texts are laid out again then: the font
@@ -121,6 +135,8 @@ impl FrameText {
             self.fonts.add_as(&family_of(id), file);
             self.scene_layouts = LayoutCache::new();
             self.prepared = None;
+            self.world.layouts = LayoutCache::new();
+            self.world.shown.clear();
         }
     }
 
@@ -129,7 +145,7 @@ impl FrameText {
         let scale = texts.scale;
         let mut laid_out = Vec::with_capacity(texts.texts.len());
         for ExtractedText { text, font } in &texts.texts {
-            if let Some(described) = describe(text, *font, scale) {
+            if let Some(described) = describe(&text.text, &text.look, *font, scale) {
                 let layout = self.scene_layouts.get(&mut self.fonts, &described);
                 laid_out.push((text, layout));
             }
@@ -137,7 +153,11 @@ impl FrameText {
         self.scene_layouts.end_frame();
         let mut draws = Vec::with_capacity(laid_out.len());
         for (text, layout) in &laid_out {
-            add_draws(&mut draws, text, layout, *target, scale);
+            let position = position_of(text, layout.size(), *target, scale);
+            // A shadow is in whole pixels, as the text is.
+            let shadow = text.look.shadow.map_or(0.0, |shadow| shadow.width * scale);
+            let shadow = shadow.round();
+            draws.extend(layers(layout, &text.look, position, scale, shadow));
         }
         if !self.format.has_srgb_suffix() {
             draws.iter_mut().for_each(encode_colors);
@@ -182,9 +202,9 @@ fn family_of(font: AssetId) -> String {
     format!("asset {}", font.id())
 }
 
-/// The text as `vibe-text` lays it out, in pixels. `None` for a size that cannot be drawn.
-fn describe(text: &TextOnScreen, font: Option<AssetId>, scale: f32) -> Option<Text> {
-    let look = &text.look;
+/// The text as `vibe-text` lays it out, in pixels, of which a length of the look has `scale`.
+/// `None` for a size that cannot be drawn.
+fn describe(text: &str, look: &TextLook, font: Option<AssetId>, scale: f32) -> Option<Text> {
     let size = look.size * scale;
     if !(size.is_finite() && size > 0.0) {
         return None;
@@ -192,50 +212,49 @@ fn describe(text: &TextOnScreen, font: Option<AssetId>, scale: f32) -> Option<Te
     // A glyph larger than the atlas has no place in it.
     let mut style = TextStyle::new(size.min(TEXT_ATLAS_SIZE as f32));
     style.family = font.map(family_of);
-    let described = Text::new(text.text.as_str(), style).with_align(look.align.into());
+    let described = Text::new(text, style).with_align(look.align.into());
     Some(match look.width {
         Some(width) => described.with_width((width * scale).max(0.0)),
         None => described,
     })
 }
 
-/// Adds what a text is drawn as, from the back to the front: its shadow, its outline, and its
+/// What a text is drawn as, from the back to the front: its shadow, its outline, and its
 /// glyphs. Each is drawn for the whole text before the next, so that the outline of a glyph
 /// does not cover the glyph beside it.
-fn add_draws<'a>(
-    draws: &mut Vec<TextDraw<'a>>,
-    text: &TextOnScreen,
+///
+/// `position` and `shadow_by`, how far the shadow is moved, are in pixels of the layout, of which
+/// a length of the look has `scale`.
+fn layers<'a>(
     layout: &'a TextLayout,
-    target: [u32; 2],
+    look: &TextLook,
+    position: [f32; 2],
     scale: f32,
-) {
-    let look = &text.look;
-    let position = position_of(text, layout.size(), target, scale);
+    shadow_by: f32,
+) -> impl Iterator<Item = TextDraw<'a>> {
     let outline = look.outline.filter(|outline| outline.width > 0.0);
     let width = outline.map_or(0.0, |outline| outline.width * scale);
     // The outline of a text covers the inside of its glyphs too.
-    let outline_only = |position, color| TextDraw {
+    let outline_only = move |position, color| TextDraw {
         layout,
         position,
         color: [0.0; 4],
         outline: Some(TextOutline { width, color }),
     };
-    let glyphs_only = |position, color| TextDraw {
+    let glyphs_only = move |position, color| TextDraw {
         layout,
         position,
         color,
         outline: None,
     };
-    if let Some(shadow) = look.shadow {
-        let by = (shadow.width * scale).round();
-        let behind = [position[0] + by, position[1] + by];
-        draws.push(match outline {
-            Some(_) => outline_only(behind, shadow.color),
-            None => glyphs_only(behind, shadow.color),
-        });
-    }
-    draws.extend(outline.map(|outline| outline_only(position, outline.color)));
-    draws.push(glyphs_only(position, look.color));
+    let behind = [position[0] + shadow_by, position[1] + shadow_by];
+    let shadow = look.shadow.map(|shadow| match outline {
+        Some(_) => outline_only(behind, shadow.color),
+        None => glyphs_only(behind, shadow.color),
+    });
+    let outline = outline.map(|outline| outline_only(position, outline.color));
+    let glyphs = glyphs_only(position, look.color);
+    shadow.into_iter().chain(outline).chain([glyphs])
 }
 
 /// Where the top left corner of a text is, in whole pixels, so that its glyphs are sharp.

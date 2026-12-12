@@ -70,7 +70,6 @@ assert!((place.position.y - 0.5).abs() < 0.01);
 
 ## Not there yet
 
-- The drawn pose is not interpolated between two steps.
 - A body or a collider does not follow a change of the parent of its entity.
 - Ray casts return no surface normal and cannot be filtered.
 - There are no joints, shape casts or character controller.

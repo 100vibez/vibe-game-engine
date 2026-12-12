@@ -104,6 +104,7 @@ Notes on the table:
 
 - **The surface is two features from one setting**, `SurfaceDepth` and `SurfaceLight`, because shadows, occlusion and contact shadows have to come between its depth and its light. The one function that turns the configuration into features makes both. The pass of the sky belongs to the second.
 - **Contact shadows** add no pass. They make the surface read the depth pyramid and switch the effect on in its shader. Today they need the shadows of the sun; the slot says so with `need`.
+- **Texts in the world** are a feature after the transparent objects, without a setting ([ADR-0021](../decisions/ADR-0021-text-in-the-world.md)). It is in the frame from the first such text on (`FrameFeatures::draw_world_text`); a game that shows none has no pass and no shader for it.
 - **Smoothing** includes the step from the render size to the display size, which today is the pass `scale` after temporal anti-aliasing. FXAA reads the tone mapped picture, so `Fast` also gives a second feature, `FastSmoothing`, after tone mapping, as today. A game switches between `Temporal` and `Fast` by changing the setting. Today it can switch without a new frame (`set_anti_aliasing`); afterwards the frame is put together again, and temporal anti-aliasing starts its history again when it is chosen anew.
 - **Exposure in stops** (`output.exposure`) stays a setting of the frame, not of a slot: it applies to both versions.
 - **The debug views** become one feature at the end of the frame, which adds the pass of the chosen view only (`debug.mode`). Until #384 their four passes were part of every frame.
@@ -330,7 +331,7 @@ config.occlusion = Occlusion::Custom(GameFeature::new(ConstantOcclusion(0.5)));
 | Point | Comes after | Comes before | The picture there |
 |---|---|---|---|
 | `AfterSolid` | The light of solid objects and the sky (`SurfaceLight`) | Reflections, transparent objects | `targets.hdr`, at the render size |
-| `BeforeToneMapping` | Transparent objects | Smoothing, exposure, bloom and tone mapping | `targets.hdr`, at the render size |
+| `BeforeToneMapping` | Transparent objects and texts in the world | Smoothing, exposure, bloom and tone mapping | `targets.hdr`, at the render size |
 | `AfterToneMapping` | Tone mapping | Fast smoothing (FXAA) | `targets.ldr_output`, for the display |
 
 - **"Before tone mapping" is before all of post-processing,** as in Unity, Godot and Unreal. An effect there is smoothed by temporal anti-aliasing and measured by the exposure, like the rest of the scene.

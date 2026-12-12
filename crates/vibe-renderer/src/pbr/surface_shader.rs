@@ -14,6 +14,7 @@ const SHARED: &str = include_str!("../shaders/surface/shared.wgsl");
 const OCTAHEDRAL: &str = include_str!("../shaders/octahedral.wgsl");
 const FORWARD: &str = include_str!("../shaders/surface/forward.wgsl");
 const DEFERRED: &str = include_str!("../shaders/surface/deferred.wgsl");
+const TEXT: &str = include_str!("../shaders/surface/text.wgsl");
 
 const SUN_CASCADES: &str = include_str!("../shaders/surface/sun_cascades.wgsl");
 const SUN_NONE: &str = include_str!("../shaders/surface/sun_none.wgsl");
@@ -51,6 +52,8 @@ pub enum SurfaceEntry {
     Forward,
     /// `vs_deferred` and `fs_deferred`: the pictures of the G-buffer are lit at once.
     Deferred,
+    /// `vs_text` with `fs_lit` and `fs_shining`: texts in the world.
+    Text,
 }
 
 impl SurfaceShader {
@@ -75,6 +78,7 @@ impl SurfaceShader {
         parts.push(match entry {
             SurfaceEntry::Forward => FORWARD,
             SurfaceEntry::Deferred => DEFERRED,
+            SurfaceEntry::Text => TEXT,
         });
         parts.concat()
     }
@@ -164,7 +168,11 @@ mod tests {
     use super::*;
     use wgpu::naga;
 
-    const ENTRIES: [SurfaceEntry; 2] = [SurfaceEntry::Forward, SurfaceEntry::Deferred];
+    const ENTRIES: [SurfaceEntry; 3] = [
+        SurfaceEntry::Forward,
+        SurfaceEntry::Deferred,
+        SurfaceEntry::Text,
+    ];
 
     /// All 32 choices.
     fn every_key() -> impl Iterator<Item = SurfaceShader> {

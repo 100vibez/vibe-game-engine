@@ -114,10 +114,11 @@ pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
 };
 
-// Text on the screen (ADR-0004)
+// Text on the screen and in the world (ADR-0004)
 pub use text::{
-    ScreenPlace, ScreenText, TextAlign, TextCounters, TextDraw, TextLook, TextOnScreen,
-    TextOutline, TextShadow, MAX_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
+    ScreenPlace, ScreenText, TextAlign, TextCounters, TextDraw, TextFacing, TextInWorld, TextLight,
+    TextLook, TextOnScreen, TextOutline, TextShadow, TextUnits, WorldText, WorldTextDraw,
+    WorldTextFrame, WorldTextPlace, MAX_TEXT_OUTLINE, MAX_WORLD_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
 };
 
 // Temporal anti-aliasing
