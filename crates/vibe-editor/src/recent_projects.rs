@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use vibe_assets::project::has_project_file;
 
 /// Default maximum number of recent projects to track.
 const DEFAULT_MAX_PROJECTS: usize = 10;
@@ -31,9 +32,9 @@ const DEFAULT_MAX_PROJECTS: usize = 10;
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecentProject {
-    /// Project name (typically from vibe.project.toml).
+    /// Project name (typically from the project file).
     pub name: String,
-    /// Path to project root (directory containing vibe.project.toml).
+    /// Path to project root (directory containing the project file, `<name>.vproject`).
     pub path: PathBuf,
     /// Last time this project was opened.
     #[serde(with = "system_time_serde")]
@@ -240,14 +241,14 @@ impl RecentProjectsManager {
 
     /// Removes entries for projects that no longer exist on disk.
     ///
-    /// A project is considered to exist if its directory contains a
-    /// vibe.project.toml file.
+    /// A project is considered to exist if its directory contains a project file
+    /// (`<name>.vproject`). A directory with more than one is kept: opening it says what
+    /// is wrong.
     ///
     /// Returns the number of entries removed.
     pub fn prune_missing(&mut self) -> usize {
         let initial_len = self.projects.len();
-        self.projects
-            .retain(|p| p.path.join("vibe.project.toml").exists());
+        self.projects.retain(|p| has_project_file(&p.path));
         initial_len - self.projects.len()
     }
 

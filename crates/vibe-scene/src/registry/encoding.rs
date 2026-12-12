@@ -10,6 +10,7 @@ use serde_json::Value;
 use vibe_core::ecs::{Component, Entity, World};
 
 use super::ComponentRegistry;
+use crate::entity_ref::{with_new_ids, NewIds};
 use crate::SpawnProblem;
 
 /// The data of one component in a runtime scene.
@@ -40,6 +41,7 @@ pub struct Encoded {
 pub(super) struct Codec {
     encode: Box<dyn Fn(&Value) -> Result<Tried, String> + Send + Sync>,
     decode: fn(&mut World, Entity, &[u8]) -> Result<(), String>,
+    same: Box<dyn Fn(&Value, &[u8], NewIds) -> (NewIds, bool) + Send + Sync>,
 }
 
 /// The bytes of a component, or why its type cannot be trusted with them.
@@ -58,8 +60,28 @@ impl Codec {
         Self {
             encode: Box::new(move |value| Ok(checked(&read(value)?))),
             decode: insert::<T>,
+            same: Box::new(move |value, bytes, new_ids| same(read(value), bytes, new_ids)),
         }
     }
+}
+
+/// Whether a component that was read from text and the component of the bytes, read while
+/// `new_ids` rename the entities that it names, are written as the same text.
+fn same<T: Serialize + DeserializeOwned>(
+    from_text: Result<T, String>,
+    bytes: &[u8],
+    new_ids: NewIds,
+) -> (NewIds, bool) {
+    let (new_ids, from_bytes) = with_new_ids(new_ids, || decoded::<T>(bytes));
+    let written = |component: Result<T, String>| {
+        let component = component.ok()?;
+        serde_json::to_value(component).ok()
+    };
+    let same = match (written(from_text), written(from_bytes)) {
+        (Some(from_text), Some(from_bytes)) => from_text == from_bytes,
+        _ => false,
+    };
+    (new_ids, same)
 }
 
 /// Encodes a component, and checks the bytes: they have to give back a component that is
@@ -144,6 +166,25 @@ impl ComponentRegistry {
             encoded.unknown_fields = find(value);
         }
         Ok(encoded)
+    }
+
+    /// Whether the bytes of a component, read while `new_ids` rename the entities that it
+    /// names, give the component that the type reads from `value`. `false` also when either
+    /// cannot be read, and for a name without a binary encoding. The map is given back.
+    ///
+    /// The build step asks this for a scene as an instance from code (REQ-SCENE-028).
+    pub(crate) fn same_from_bytes(
+        &self,
+        name: &str,
+        value: &Value,
+        bytes: &[u8],
+        new_ids: NewIds,
+    ) -> (NewIds, bool) {
+        let info = self.components.get(name);
+        match info.and_then(|info| info.codec.as_ref()) {
+            Some(codec) => (codec.same)(value, bytes, new_ids),
+            None => (new_ids, false),
+        }
     }
 
     /// Puts an encoded component on an entity, as [`Self::spawn_reporting`] does for the

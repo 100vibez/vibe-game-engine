@@ -100,7 +100,7 @@ fn req_editor_031_a_double_click_opens_a_project() {
 fn req_editor_031_a_project_that_cannot_open_is_reported_in_the_browser() {
     let dir = TempDir::new().expect("temp dir");
     let (session, alpha, _) = session_with_recent_projects(&dir);
-    std::fs::write(alpha.join("vibe.project.toml"), "not = [valid").expect("broken file");
+    std::fs::write(alpha.join("Alpha.vproject"), "not = [valid").expect("broken file");
     let mut shell = EditorShell::new(session);
     shell.show_project_browser();
     let mut harness = harness_of(shell);
@@ -208,7 +208,7 @@ fn req_editor_032_enter_creates_and_opens_the_project() {
     harness.run();
 
     let root = dir.path().join("Space Game");
-    assert!(root.join("vibe.project.toml").is_file());
+    assert!(root.join("Space Game.vproject").is_file());
     assert!(root.join("Content").join("Scenes").is_dir());
     assert!(root.join("Config").is_dir());
     for generated in ["AssetDb", "Cache", "Built", "Logs", "Thumbnails", "Saved"] {

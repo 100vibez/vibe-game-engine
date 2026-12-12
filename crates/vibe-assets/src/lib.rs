@@ -23,7 +23,7 @@
 //!
 //! ## Project System
 //!
-//! Projects are defined by `vibe.project.toml` files containing metadata, engine
+//! Projects are defined by `<name>.vproject` files containing metadata, engine
 //! requirements, and path configuration. The [`ProjectDescriptor`] type handles
 //! loading and validation.
 //!
@@ -136,9 +136,10 @@ pub use pack_build::{
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};
 pub use project::{
-    EditorConfig, EngineRequirements, ProjectDescriptor, ProjectError, ProjectInfo, ProjectPaths,
+    has_project_file, is_project_file, project_file_in, project_file_name, EditorConfig,
+    EngineRequirements, ProjectDescriptor, ProjectError, ProjectInfo, ProjectPaths,
     ProjectPathsConfig, ResolvedPaths, StartupConfig, TargetConfig, TargetConfigs,
-    CURRENT_SCHEMA_VERSION, PROJECT_FILE_NAME,
+    CURRENT_SCHEMA_VERSION, PROJECT_FILE_ENDING,
 };
 pub use reader::AssetReader;
 pub use registry::{

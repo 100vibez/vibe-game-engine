@@ -1,14 +1,19 @@
 //! Building a runtime scene from a text scene.
 
-use uuid::Uuid;
-use vibe_core::ecs::World;
+use std::collections::HashMap;
 
-use super::{RuntimeEntity, RuntimeScene};
-use crate::entity_ref::with_entities;
+use serde_json::Value;
+use uuid::Uuid;
+use vibe_core::ecs::{Entity, World};
+use vibe_core::Transform;
+
+use super::{IdInText, RuntimeEntity, RuntimeScene};
+use crate::entity_ref::{texts, with_entities, NewIds};
+use crate::from_code::as_instance;
 use crate::validate::{spawned_entities, validate};
 use crate::{
-    ComponentRegistry, EncodedComponent, EntityData, EntityIdMap, SceneDocument, SceneError,
-    SceneSources, SpawnProblem, SpawnWarning,
+    derived_id, ComponentRegistry, Encoded, EncodedComponent, EntityData, EntityIdMap,
+    SceneDocument, SceneError, SceneSources, SpawnProblem, SpawnWarning,
 };
 
 /// What [`RuntimeScene::build`] gives.
@@ -48,6 +53,13 @@ impl RuntimeScene {
     /// not enabled is left out, with every entity under it. Each component is encoded by
     /// `registry`; a setting of the scene is carried as its text.
     ///
+    /// The runtime scene is also spawned as an instance from code
+    /// ([`SceneSpawner::spawn_runtime_instance`](crate::SceneSpawner::spawn_runtime_instance)),
+    /// so the build step makes the text scene such an instance once, and compares each
+    /// component with it. A component whose bytes would give another component in an
+    /// instance is carried as text, and [`BuiltScene::kept_as_text`] says so. A text that
+    /// names an entity is noted in [`RuntimeEntity::ids_in_text`].
+    ///
     /// The text scene is not changed. The same scene, sources and registry give the same
     /// runtime scene.
     ///
@@ -62,20 +74,23 @@ impl RuntimeScene {
         registry: &ComponentRegistry,
     ) -> Result<BuiltScene, SceneError> {
         let put_in = scene.with_instances_put_in(sources)?;
-        let (scene, warnings, mut ways) = (put_in.scene, put_in.warnings, put_in.ways);
-        validate(&scene)?;
-        let spawned = spawned_entities(&scene);
+        let (whole, warnings, mut ways) = (put_in.scene, put_in.warnings, put_in.ways);
+        validate(&whole)?;
+        let spawned = spawned_entities(&whole);
+        let mut tried = Tried::of(scene, &whole, &ways, sources)?;
         // A field that names an entity is read against the entities of a world. This world
         // is only for that: the bytes have the id, not the entity.
         let mut stand_ins = World::new();
         let mut ids = EntityIdMap::new();
         for entity in &spawned {
-            ids.insert(entity.id, stand_ins.spawn_empty());
+            let stand_in = stand_ins.spawn_empty();
+            ids.insert(entity.id, stand_in);
+            tried.spawns(entity.id, stand_in);
         }
         let mut built = BuiltScene {
             scene: RuntimeScene {
-                id: scene.id,
-                name: scene.name.clone(),
+                id: whole.id,
+                name: whole.name.clone(),
                 entities: Vec::with_capacity(spawned.len()),
             },
             warnings,
@@ -83,7 +98,7 @@ impl RuntimeScene {
         };
         with_entities(ids, || {
             for entity in spawned {
-                let components = encoded(entity, registry, &mut built);
+                let (components, ids_in_text) = encoded(entity, registry, &mut tried, &mut built);
                 built.scene.entities.push(RuntimeEntity {
                     id: entity.id,
                     source_ids: ways.remove(&entity.id).unwrap_or_default(),
@@ -92,6 +107,7 @@ impl RuntimeScene {
                     transform: entity.transform,
                     tags: entity.tags.clone(),
                     components,
+                    ids_in_text,
                 });
             }
         });
@@ -99,13 +115,144 @@ impl RuntimeScene {
     }
 }
 
-/// The components of an entity as the registry encodes them, in the order of their names.
-/// What cannot be encoded is a warning and is left out.
+/// The instance id that the build step tries every scene with.
+const TRIED_INSTANCE: Uuid = Uuid::from_u128(0x7669_6265_2d74_7269_6564_2d69_6e73_7421);
+
+const NOT_THE_SAME_IN_AN_INSTANCE: &str =
+    "in an instance from code, the bytes give another component than the text";
+
+/// The text scene as an instance from code with the id [`TRIED_INSTANCE`], as the spawner
+/// makes it. The build step reads from it what an instance changes in each component.
+struct Tried {
+    /// The entity of the instance, by the id that the entity has in the scene as it is.
+    entities: HashMap<Uuid, EntityData>,
+    /// The ids on the way to each entity, by the id that it has in the scene as it is:
+    /// for one that the text scene has itself, its id alone. An entity that is not
+    /// enabled is here too, because a text can name it.
+    ways: HashMap<Uuid, Vec<Uuid>>,
+    /// The id in the instance of each entity that is spawned.
+    new_ids: NewIds,
+    /// A stand-in for each entity that is spawned, by its id in the instance.
+    stand_ins: EntityIdMap,
+}
+
+impl Tried {
+    /// `whole` is `scene` with its instances put in, and `ways` are the ways of that.
+    fn of(
+        scene: &SceneDocument,
+        whole: &SceneDocument,
+        ways: &HashMap<Uuid, Vec<Uuid>>,
+        sources: &SceneSources,
+    ) -> Result<Self, SceneError> {
+        let tried = as_instance(scene, TRIED_INSTANCE, &Transform::default());
+        let tried = tried.with_instances_put_in(sources)?.scene;
+        let mut ways = ways.clone();
+        let own = scene.entities.iter();
+        ways.extend(own.map(|entity| (entity.id, vec![entity.id])));
+        let ids = whole.entities.iter().map(|entity| entity.id);
+        Ok(Self {
+            entities: ids.zip(tried.entities).collect(),
+            ways,
+            new_ids: NewIds::new(),
+            stand_ins: EntityIdMap::new(),
+        })
+    }
+
+    /// Takes note of an entity that is spawned, with the stand-in that it has.
+    fn spawns(&mut self, id: Uuid, stand_in: Entity) {
+        let Some(way) = self.ways.get(&id) else {
+            return;
+        };
+        let new = derived_id(TRIED_INSTANCE, way);
+        self.new_ids.insert(id, new);
+        self.stand_ins.insert(new, stand_in);
+    }
+
+    /// The data that a component of an entity has in the instance.
+    fn data(&self, entity: Uuid, component: &str) -> Option<&Value> {
+        let data = self.entities.get(&entity)?.components.get(component)?;
+        Some(data.as_json())
+    }
+
+    /// Whether the data has a text that is the id of an entity of the scene.
+    fn names_an_entity(&self, data: &Value) -> bool {
+        let named = |text: &&str| {
+            let id = Uuid::try_parse(text).ok();
+            id.is_some_and(|id| self.ways.contains_key(&id))
+        };
+        texts(data).iter().any(named)
+    }
+
+    /// The texts of the data of a component that the instance has with another id.
+    fn ids_in_text(&self, entity: Uuid, component: &str, data: &Value) -> Vec<IdInText> {
+        let Some(tried) = self.data(entity, component) else {
+            return Vec::new();
+        };
+        let both = texts(data).into_iter().zip(texts(tried)).enumerate();
+        let named = both.filter(|(_, (text, tried))| text != tried);
+        let noted = named.filter_map(|(place, (text, _))| {
+            let named = Uuid::try_parse(text).ok()?;
+            Some(IdInText {
+                component: component.to_owned(),
+                text: place as u32,
+                way: self.ways.get(&named)?.clone(),
+            })
+        });
+        noted.collect()
+    }
+
+    /// Whether the bytes of a component, read as an instance from code reads them, give
+    /// the component that the type reads from the data of the instance.
+    fn same_from_bytes(
+        &mut self,
+        registry: &ComponentRegistry,
+        (entity, component): (Uuid, &str),
+        bytes: &[u8],
+    ) -> bool {
+        let data = self.entities.get(&entity);
+        let Some(data) = data.and_then(|entity| entity.components.get(component)) else {
+            return false;
+        };
+        let stand_ins = std::mem::take(&mut self.stand_ins);
+        let new_ids = std::mem::take(&mut self.new_ids);
+        let (stand_ins, (new_ids, same)) = with_entities(stand_ins, || {
+            registry.same_from_bytes(component, data.as_json(), bytes, new_ids)
+        });
+        (self.stand_ins, self.new_ids) = (stand_ins, new_ids);
+        same
+    }
+
+    /// Makes the encoded data of a component right for an instance from code too: bytes
+    /// that an instance would read as another component give way to the text. Returns
+    /// the texts of data that is carried as text that name an entity.
+    fn checked(
+        &mut self,
+        registry: &ComponentRegistry,
+        (entity, component): (Uuid, &str),
+        data: &Value,
+        encoded: &mut Encoded,
+    ) -> Vec<IdInText> {
+        if let EncodedComponent::Binary(bytes) = &encoded.data {
+            let named = self.names_an_entity(data);
+            if !named || self.same_from_bytes(registry, (entity, component), bytes) {
+                return Vec::new();
+            }
+            encoded.data = EncodedComponent::Text(data.to_string());
+            encoded.kept_as_text = Some(NOT_THE_SAME_IN_AN_INSTANCE.to_string());
+        }
+        self.ids_in_text(entity, component, data)
+    }
+}
+
+/// The components of an entity as the registry encodes them, in the order of their names,
+/// and the texts in them that name an entity. What cannot be encoded is a warning and is
+/// left out.
 fn encoded(
     entity: &EntityData,
     registry: &ComponentRegistry,
+    tried: &mut Tried,
     built: &mut BuiltScene,
-) -> Vec<(String, EncodedComponent)> {
+) -> (Vec<(String, EncodedComponent)>, Vec<IdInText>) {
     let warning = |component: &str, problem| SpawnWarning {
         entity_id: entity.id,
         entity: entity.name.clone(),
@@ -113,14 +260,17 @@ fn encoded(
         problem,
     };
     let mut components = Vec::with_capacity(entity.components.len());
+    let mut ids_in_text = Vec::new();
     for (name, data) in &entity.components {
-        let encoded = match registry.encode(name, data.as_json()) {
+        let data = data.as_json();
+        let mut encoded = match registry.encode(name, data) {
             Ok(encoded) => encoded,
             Err(problem) => {
                 built.warnings.push(warning(name, problem));
                 continue;
             }
         };
+        ids_in_text.extend(tried.checked(registry, (entity.id, name), data, &mut encoded));
         let unknown = encoded.unknown_fields.into_iter();
         let unknown = unknown.map(|field| warning(name, SpawnProblem::UnknownField(field)));
         built.warnings.extend(unknown);
@@ -134,5 +284,5 @@ fn encoded(
         }
         components.push((name.clone(), encoded.data));
     }
-    components
+    (components, ids_in_text)
 }

@@ -218,7 +218,7 @@ After the scene is lit.
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
 | Debug views | Surface data, light parts, overdraw | 🟡&nbsp;Partly | Depth, depth pyramid, overdraw, shadow maps and cascades |
-| Times per pass and counters |  | 🟡&nbsp;Partly | Times of every pass on the CPU and the GPU (REQ-RND-014), and counts of every frame, checked in CI (REQ-RND-013). The viewer that shows them while a game runs is missing |
+| Times per pass and counters |  | 🟡&nbsp;Partly | Times of every pass on the CPU and the GPU (REQ-RND-014), and counts of every frame, checked in CI (REQ-RND-013). `examples/sponza-viewer` shows the times while it runs. Nothing shows the counts in a window |
 | Benchmarks |  | 🟡&nbsp;Partly | `tools/benchmark`: four scenes and Sponza, each with a moving camera, reports that can be compared. Not in CI |
 | Reference by path tracing | In the engine or outside | 🟡&nbsp;Partly | `tools/reference` compares twelve scenes with Blender Cycles, also by FLIP, and ambient occlusion alone. A moving camera is measured; flicker between frames is not. REQ-RND-019 |
 | Pictures without a window |  | ✅&nbsp;Yes | Used by the picture tests in CI |

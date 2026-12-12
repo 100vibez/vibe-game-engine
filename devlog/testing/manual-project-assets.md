@@ -39,7 +39,7 @@ cargo run --package vibe-editor
 
 ### Expected Results
 - [ ] Project directory created at `~/Projects/TestProject/`
-- [ ] `vibe.project.toml` file exists in project root
+- [ ] `TestProject.vproject` file exists in project root
 - [ ] `Content/` directory created
 - [ ] `.vibe/` directory created with subdirectories:
   - [ ] `.vibe/AssetDb/`
@@ -58,7 +58,7 @@ cargo run --package vibe-editor
 # In terminal, check created structure
 ls -la ~/Projects/TestProject/
 ls -la ~/Projects/TestProject/.vibe/
-cat ~/Projects/TestProject/vibe.project.toml
+cat ~/Projects/TestProject/TestProject.vproject
 ```
 
 ---
