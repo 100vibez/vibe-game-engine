@@ -198,6 +198,10 @@ fn req_scene_018_a_source_that_is_not_valid_stops_the_spawn() {
 /// Criterion 7: without sources in the world, the path is read as a file. With sources in
 /// the world, those are used.
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "makes a folder and reads files, which Miri does not allow"
+)]
 fn req_scene_018_the_default_source_is_a_file_and_the_caller_can_replace_it() {
     let folder = std::env::temp_dir().join(format!("vibe-instances-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("the folder is made");
