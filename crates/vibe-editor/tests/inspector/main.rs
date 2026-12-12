@@ -3,6 +3,7 @@
 //! Fields are found by their accessible name, such as "Name" or "Position X".
 
 mod components;
+mod transform;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

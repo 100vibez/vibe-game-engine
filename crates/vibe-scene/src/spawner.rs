@@ -2,6 +2,7 @@
 
 use crate::entity_ref::with_entities;
 use crate::id_map::EntityIdMap;
+use crate::parts::EntityParts;
 use crate::spawned::SpawnedScenes;
 use crate::validate::{spawned_entities, validate};
 use crate::{
@@ -71,49 +72,9 @@ impl SceneSpawner {
         let scene = &*scene;
         validate(scene)?;
         let spawned = spawned_entities(scene);
-        not_in_world(world, &spawned)?;
-        let mut id_map = EntityIdMap::new();
-        let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
-        let handle = scenes.new_handle();
-
-        let mut entities = Vec::with_capacity(spawned.len());
-        // First pass: spawn the entities without hierarchy and without their components
-        for entity_data in &spawned {
-            let entity = world.spawn((
-                EntityId::from_uuid(entity_data.id),
-                Name::new(&entity_data.name),
-                entity_data.transform,
-                ParentId::new(entity_data.parent),
-                ChildrenIds::default(),
-                Tags::new(&entity_data.tags),
-                InScene(handle),
-            ));
-            id_map.insert(entity_data.id, entity);
-            entities.push(entity);
-        }
-        // The components, now that an `EntityRef` can name any entity of the scene.
-        let (id_map, ()) = with_entities(id_map, || {
-            for (entity_data, entity) in spawned.iter().zip(entities) {
-                spawn_components(world, entity, entity_data, registry, &mut warnings);
-            }
-        });
-        let made = spawned.iter().filter_map(|entity| {
-            let id = entity.id;
-            id_map.get_entity(id).map(|entity| (id, entity))
-        });
-        scenes.insert(handle, made.collect());
-        world.insert_resource(scenes);
-
-        // Second pass: set up parent-child relationships, in the order of the document
-        for entity_data in &spawned {
-            if let Some(parent) = entity_data.parent {
-                Self::link(world, &id_map, entity_data.id, parent)?;
-            }
-        }
-
-        let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
-        ids.extend(id_map);
-        world.insert_resource(ids);
+        let handle = spawn_entities(world, &spawned, |world, entity, data| {
+            spawn_components(world, entity, data, registry, &mut warnings);
+        })?;
         Ok((handle, warnings))
     }
 
@@ -191,6 +152,60 @@ impl SceneSpawner {
     }
 }
 
+/// Spawns the entities of a scene that is checked, of a text scene or of a runtime scene,
+/// as one spawn with a new handle. `components` puts the components on one entity.
+///
+/// The steps are those of [`SceneSpawner::spawn`]: every entity without its components,
+/// then the components, so that an [`EntityRef`](crate::EntityRef) can name any entity of
+/// the scene, then the parents, in the order of the entities.
+pub(crate) fn spawn_entities<E: EntityParts>(
+    world: &mut World,
+    spawned: &[&E],
+    mut components: impl FnMut(&mut World, Entity, &E),
+) -> Result<SceneHandle, SceneError> {
+    not_in_world(world, spawned)?;
+    let mut id_map = EntityIdMap::new();
+    let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
+    let handle = scenes.new_handle();
+
+    let mut entities = Vec::with_capacity(spawned.len());
+    for data in spawned {
+        let entity = world.spawn((
+            EntityId::from_uuid(data.id()),
+            Name::new(data.name()),
+            data.transform(),
+            ParentId::new(data.parent()),
+            ChildrenIds::default(),
+            Tags::new(data.tags()),
+            InScene(handle),
+        ));
+        id_map.insert(data.id(), entity);
+        entities.push(entity);
+    }
+    let (id_map, ()) = with_entities(id_map, || {
+        for (data, entity) in spawned.iter().zip(&entities) {
+            components(world, *entity, data);
+        }
+    });
+    let made = spawned.iter().zip(&entities);
+    scenes.insert(
+        handle,
+        made.map(|(data, entity)| (data.id(), *entity)).collect(),
+    );
+    world.insert_resource(scenes);
+
+    for data in spawned {
+        if let Some(parent) = data.parent() {
+            SceneSpawner::link(world, &id_map, data.id(), parent)?;
+        }
+    }
+
+    let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
+    ids.extend(id_map);
+    world.insert_resource(ids);
+    Ok(handle)
+}
+
 /// The scene with its instances put in, from the sources of the world or, when the world
 /// has none, from files. A scene without instances is given back as it is.
 fn without_instances<'a>(
@@ -214,26 +229,24 @@ fn without_instances<'a>(
 
 /// Refuses a scene with an id that an entity of the world has (REQ-SCENE-023). An entry of
 /// the map whose entity is gone does not count.
-fn not_in_world(world: &World, spawned: &[&EntityData]) -> Result<(), SceneError> {
+fn not_in_world<E: EntityParts>(world: &World, spawned: &[&E]) -> Result<(), SceneError> {
     let Some(ids) = world.get_resource::<EntityIdMap>() else {
         return Ok(());
     };
-    let in_world = |entity: &&&EntityData| {
-        let known = ids.get_entity(entity.id);
+    let in_world = |entity: &&&E| {
+        let known = ids.get_entity(entity.id());
         known.is_some_and(|known| world.contains(known))
     };
     match spawned.iter().find(in_world) {
         Some(entity) => Err(SceneError::IdInWorld {
-            entity: entity.id,
-            name: entity.name.clone(),
+            entity: entity.id(),
+            name: entity.name().to_owned(),
         }),
         None => Ok(()),
     }
 }
 
-/// Runs `work` with the registry of the world, or with the built-in one when the world has
-/// none.
-fn with_registry<R>(
+pub(crate) fn with_registry<R>(
     world: &mut World,
     work: impl FnOnce(&mut World, &ComponentRegistry) -> R,
 ) -> R {

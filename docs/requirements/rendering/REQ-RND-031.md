@@ -5,7 +5,7 @@
 | ID | REQ-RND-031 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | ADR-0010, "Steps"; issue #217 |
 | Crates | `vibe-renderer`, `vibe-engine`, `tools` |
 
@@ -30,13 +30,11 @@ The steps of ADR-0010 move every pass of the renderer. The picture tests measure
 
 | Criterion | How |
 |---|---|
-| 1 to 4 | `scripts/same_pictures.sh`. Unit tests of the comparison in `tools/benchmark/src/same.rs`: equal pictures pass, one changed byte fails, the limits for shaders hold on both sides, and `a_changed_picture_makes_the_comparison_fail_and_writes_the_difference` |
+| 1 to 4 | `scripts/same_pictures.sh`. That the set has every version of every slot (criterion 1): `req_rnd_031_the_set_has_every_version_of_every_slot` in `tools/benchmark/src/pictures.rs`, without a GPU. Unit tests of the comparison in `tools/benchmark/src/same.rs`: equal pictures pass, one changed byte fails, the limits for shaders hold on both sides, and `a_changed_picture_makes_the_comparison_fail_and_writes_the_difference` |
 | 5 | `vibe-benchmark`, run by hand on an Apple M5 and reported in the pull request |
 | 6 | Review |
 
 The comparison was first tried on a change of the engine that alters a picture in pull request #315: `scripts/same_pictures.sh` found 26 of 27 pictures equal in every byte and reported the one that differed, `scale-half`, the only picture at a render size smaller than the display, which that change was meant to alter. Criterion 5 has no command: the runs are started by hand.
-
-**Not covered by a test yet (#474):** criterion 1: the set of `vibe-benchmark pictures` (`feature_shots` in `tools/benchmark/src/pictures.rs`) has no picture with `Transparent::None`, so not every version of every slot is drawn.
 
 ## Notes
 

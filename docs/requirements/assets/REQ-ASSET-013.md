@@ -35,11 +35,9 @@ Tests named `req_asset_013_*` in `crates/vibe-engine/tests/asset_pack.rs` and `c
 - Criteria 1, 4 and 5: `req_asset_013_every_asset_is_read_from_the_pack_and_no_file_of_the_root`. The asset root has files of the same names with other content, and none of them is read. Criterion 4 also: `req_asset_013_a_missing_name_is_an_error_that_names_the_asset`.
 - Criterion 2: the tests of loading without a pack, in `crates/vibe-engine/tests/asset_loading.rs`. The tests with a pack use the same components and systems.
 - Criterion 3: `req_asset_013_states_events_and_marks_are_those_of_files`.
-- Criterion 6, the budget: `req_asset_013_a_budget_of_zero_takes_one_asset_in_each_frame`. Several threads read from one pack in `req_asset_013_threads_read_from_one_pack_in_files`.
+- Criterion 6: `req_asset_013_frames_go_on_while_the_pack_is_read` puts the reader of the pack that the game made behind a gate that the test opens: while it is closed, frames go on and the asset is loading, and the pack is read on a thread other than the one of the frames. The budget: `req_asset_013_a_budget_of_zero_takes_one_asset_in_each_frame`. Several threads read from one pack in `req_asset_013_threads_read_from_one_pack_in_files`.
 - Criterion 7: `req_asset_013_the_pack_is_given_as_files`. The other tests of `asset_pack.rs` give the pack as bytes in memory.
 - Criterion 8: `req_asset_013_a_changed_asset_fails_and_the_others_load`, `req_asset_013_a_pack_that_is_cut_short_fails_the_asset`, `req_asset_013_a_changed_byte_is_an_error_and_not_other_data`, `req_asset_013_an_index_of_another_build_is_refused` and `req_asset_013_a_pack_that_cannot_be_opened_fails_every_asset`.
-
-**Not covered by a test yet (#474):** criterion 6: that loading from a pack happens off the main thread.
 
 ## Notes
 
@@ -57,7 +55,7 @@ One pack is enough here. Several packs, and one that replaces assets of another,
 
 **A damaged pack** (criterion 8). The reader checks each asset when it reads it: the sizes of the chunk against those of the index, and the bytes against the hash that the chunk has for them. An asset that fails the check is failed with a reason that says that it is damaged, and the other assets of the pack are loaded. A pack whose header is not valid, or whose index is of another build or does not fit the hash in the pack, cannot be opened: this is written to the log once, and every asset fails with a reason that names the pack. No file is read in its place.
 
-**Different from the first text of "Verification".** The existing tests of loading, states and the budget were not run a second time with a pack. New tests cover the same ground with a pack: the states and the data, the events, the marks, a budget of zero, and a model with a picture of its own. That reading is off the main thread is not tested with a pack: the pack reader cannot be made to wait as the reader of the other tests can. It is the same system as for files.
+**Different from the first text of "Verification".** The existing tests of loading, states and the budget were not run a second time with a pack. New tests cover the same ground with a pack: the states and the data, the events, the marks, a budget of zero, and a model with a picture of its own. That reading is off the main thread was not tested with a pack then: the pack reader cannot be made to wait as the reader of the other tests can. Issue #474 added the test, with the reader of the pack behind a gate of the test.
 
 Not built: a scene file is not read from the pack (REQ-SCENE-031), and nothing tells a game apart from the failed assets that its pack could not be opened.
 

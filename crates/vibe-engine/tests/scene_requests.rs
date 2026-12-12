@@ -5,6 +5,7 @@
 //! writes down the names of the entities that it sees in each frame.
 
 use std::path::PathBuf;
+use std::sync::{Mutex, Once};
 
 use serde::{Deserialize, Serialize};
 use vibe_engine::core::{App, Name};
@@ -46,6 +47,57 @@ const BROKEN: &str = r#"{
         }
     ]
 }"#;
+
+/// A scene that fails, with names that no other scene of this file has, so that its line in
+/// the log is found among the lines that other tests write at the same time.
+const LOGGED: &str = r#"{
+    "id": "00000000-0000-0000-0000-0000000000d0",
+    "name": "Logged",
+    "entities": [
+        {
+            "id": "00000000-0000-0000-0000-0000000000d1",
+            "name": "Logged orphan",
+            "parent": "00000000-0000-0000-0000-0000000000d9"
+        }
+    ]
+}"#;
+
+/// Every line that was written to the log, with its level.
+static LINES: Mutex<Vec<(log::Level, String)>> = Mutex::new(Vec::new());
+
+struct Collect;
+
+impl log::Log for Collect {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        let mut lines = LINES.lock().unwrap_or_else(|held| held.into_inner());
+        lines.push((record.level(), record.args().to_string()));
+    }
+
+    fn flush(&self) {}
+}
+
+/// Sends the log of this test program to `LINES`.
+fn collect_the_log() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        log::set_logger(&Collect).expect("no other logger in this test program");
+        log::set_max_level(log::LevelFilter::Trace);
+    });
+}
+
+/// The lines of the log that name `what`, with their level.
+fn lines_with(what: &str) -> Vec<(log::Level, String)> {
+    let lines = LINES.lock().unwrap_or_else(|held| held.into_inner());
+    lines
+        .iter()
+        .filter(|(_, line)| line.contains(what))
+        .cloned()
+        .collect()
+}
 
 #[derive(Serialize, Deserialize)]
 struct Health {
@@ -245,6 +297,26 @@ fn req_scene_025_a_failed_load_leaves_the_world_as_it_was() {
     assert!(matches!(*error(3), SceneError::Json(_)));
     assert!(matches!(*error(4), SceneError::DanglingParent { .. }));
     assert!(!app.world().contains_resource::<InitialSceneError>());
+}
+
+/// Criterion 5: a failed load is written to the log once, as an error, and not again in the
+/// frames after it.
+#[test]
+fn req_scene_025_a_failed_load_is_written_to_the_log_once() {
+    collect_the_log();
+    let steps = vec![Step::Load(text(LOGGED))];
+    let mut app = game(Game::new(), steps);
+
+    run(&mut app, 6);
+    assert!(matches!(state(&app, 0), SceneState::Failed(_)));
+    let lines = lines_with("Logged orphan");
+    assert_eq!(lines.len(), 1, "the failure is written once: {lines:?}");
+    let (level, line) = &lines[0];
+    assert_eq!(*level, log::Level::Error);
+    assert!(
+        line.contains("is not loaded") && line.contains("0000000000d9"),
+        "the line says that the scene is not loaded, and why: {line}"
+    );
 }
 
 /// Criterion 6: the scene of `Game` is the first request. It is there before the first

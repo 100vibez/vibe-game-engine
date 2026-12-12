@@ -29,7 +29,7 @@ Play, Pause and Stop were buttons of the viewport's toolbar only. Starting and s
 
 `req_editor_050_keys_play_pause_resume_and_stop` and `req_editor_050_the_play_keys_need_a_scene_and_no_dialog` in `crates/vibe-editor/tests/viewport_tools/keys.rs`.
 
-**Not covered by a test yet (#474):** criterion 4: that each button shows its key when the pointer rests on it; criterion 5: that the keys do nothing while a text field has the keyboard (the general rule of REQ-EDITOR-041, criterion 6).
+`req_editor_050_each_play_button_shows_its_key` and `req_editor_050_the_play_keys_do_nothing_while_typing` in the same file check criteria 4 and 5.
 
 ## Notes
 

@@ -67,23 +67,50 @@ impl SceneDocument {
         &self,
         sources: &SceneSources,
     ) -> Result<(Self, Vec<SpawnWarning>), SceneError> {
+        let put_in = self.with_instances_put_in(sources)?;
+        Ok((put_in.scene, put_in.warnings))
+    }
+
+    /// The document with the entities of every instance put in, and where each of them
+    /// comes from.
+    pub(crate) fn with_instances_put_in(
+        &self,
+        sources: &SceneSources,
+    ) -> Result<PutIn, SceneError> {
         let mut work = Work {
             sources,
             read: HashMap::new(),
             chain: Vec::new(),
             entities: Vec::with_capacity(self.entities.len()),
             warnings: Vec::new(),
+            ways: HashMap::new(),
         };
         for entity in &self.entities {
-            work.put(entity.clone(), Vec::new())?;
+            work.put(entity.clone(), Vec::new(), Vec::new())?;
         }
         let scene = Self {
             format_version: SCENE_FORMAT_VERSION,
             entities: work.entities,
             ..self.clone()
         };
-        Ok((scene, work.warnings))
+        Ok(PutIn {
+            scene,
+            warnings: work.warnings,
+            ways: work.ways,
+        })
     }
+}
+
+/// A document with its instances put in.
+pub(crate) struct PutIn {
+    /// The document, as [`SceneDocument::without_instances`] gives it.
+    pub scene: SceneDocument,
+    /// The changes of instances that could not be applied.
+    pub warnings: Vec<SpawnWarning>,
+    /// For each entity that comes from an instance, by the id that it has in `scene`: the
+    /// ids on the way to it, each as it is written in its own file. The first is the id of
+    /// the instance in the document; the rest are the `source_ids` of [`derived_id`].
+    pub ways: HashMap<Uuid, Vec<Uuid>>,
 }
 
 /// The state of putting the instances of one document in.
@@ -97,6 +124,8 @@ struct Work<'a> {
     entities: Vec<EntityData>,
     /// The changes of instances that could not be applied.
     warnings: Vec<SpawnWarning>,
+    /// See [`PutIn::ways`].
+    ways: HashMap<Uuid, Vec<Uuid>>,
 }
 
 /// An instance whose source is put in: its final id, its name, and its changes. Those of
@@ -105,23 +134,37 @@ struct Instance {
     id: Uuid,
     name: String,
     changes: Vec<OverrideData>,
+    /// The ids on the way to the instance, see [`PutIn::ways`].
+    way: Vec<Uuid>,
 }
 
 impl Work<'_> {
     /// Adds an entity whose id and parent are final, and then the entities of its source.
     /// `outer` are the changes that the scenes around it make to the entities of its
     /// source.
-    fn put(&mut self, mut entity: EntityData, outer: Vec<OverrideData>) -> Result<(), SceneError> {
+    /// Puts in an entity and, when it is an instance, the entities of its source. `way`
+    /// has the ids on the way to an entity of a source, and is empty for an entity of the
+    /// document itself.
+    fn put(
+        &mut self,
+        mut entity: EntityData,
+        outer: Vec<OverrideData>,
+        mut way: Vec<Uuid>,
+    ) -> Result<(), SceneError> {
         let Some(data) = entity.instance.take() else {
             self.entities.push(entity);
             return Ok(());
         };
         let mut changes = data.overrides;
         changes.extend(outer);
+        if way.is_empty() {
+            way.push(entity.id);
+        }
         let instance = Instance {
             id: entity.id,
             name: entity.name.clone(),
             changes,
+            way,
         };
         self.entities.push(entity);
         let scene = normal_path(&data.scene);
@@ -159,8 +202,11 @@ impl Work<'_> {
                 .parent
                 .map(|parent| derived_id(instance.id, &[parent]));
             entity.parent = Some(parent.unwrap_or(instance.id));
+            let mut way = instance.way.clone();
+            way.push(entity.id);
             entity.id = derived_id(instance.id, &[entity.id]);
-            self.put(entity, deeper)?;
+            self.ways.insert(entity.id, way.clone());
+            self.put(entity, deeper, way)?;
         }
         self.chain.pop();
         let unused = instance.changes.iter().zip(used).filter(|(_, used)| !used);

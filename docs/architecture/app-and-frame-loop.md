@@ -92,7 +92,7 @@ The loop then handles what the window reports ([REQ-CORE-013](../requirements/co
 |---|---|
 | That it is to be closed | Ends the loop |
 | That it is to be redrawn | Runs one frame with `App::update`, then asks for the next redraw |
-| A key, a move of the pointer, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event |
+| A key, a move of the pointer, that it entered or left the window, a motion of the mouse itself, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event |
 | Anything else | Nothing |
 
 The loop changes nothing else in the world. Time, input and the new size are written by systems of the frame, so a test that calls `App::update` and sends `WindowReport` events by hand gets the same state as a game with a window.

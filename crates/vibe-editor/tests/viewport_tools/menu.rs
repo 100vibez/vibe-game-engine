@@ -150,3 +150,58 @@ fn req_editor_053_play_mode_and_no_scene() {
     right_click_at(&mut harness, pos);
     assert!(harness.query_by_label("Reset Camera").is_none());
 }
+
+/// A shell with Box at the origin and Far at x = 3: no entity has the name of a kind that
+/// Create offers.
+fn shell_with_box(dir: &TempDir) -> Shell {
+    let entities = [
+        ("Box", Transform::IDENTITY),
+        ("Far", Transform::from_xyz(3.0, 0.0, 0.0)),
+    ];
+    harness(session(dir, &entities))
+}
+
+/// The name of the last entity of the scene and whether it has a mesh.
+fn last_entity(harness: &Shell) -> (String, bool) {
+    let document = harness.state().session.active_document().expect("scene");
+    let entity = document.entities.last().expect("an entity");
+    (entity.name.clone(), entity.components.contains_key("Mesh"))
+}
+
+#[test]
+fn req_editor_053_create_offers_each_kind_and_copy_copies() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_box(&dir);
+    for (item, name, mesh) in [
+        ("Empty Entity", "New Entity", false),
+        ("Cube", "Cube", true),
+        ("Plane", "Plane", true),
+    ] {
+        right_click_in_scene(&mut harness, EMPTY_SPACE);
+        choose(&mut harness, "Create");
+        choose(&mut harness, item);
+        assert_eq!(last_entity(&harness), (name.to_string(), mesh), "{item}");
+    }
+    assert_eq!(entity_names(&harness).len(), 5);
+
+    right_click_in_scene(&mut harness, Vec3::new(3.0, 0.0, 0.0));
+    choose(&mut harness, "Copy");
+    let copied = harness.state().session.clipboard().iter();
+    let copied: Vec<&str> = copied.map(|entity| entity.name.as_str()).collect();
+    assert_eq!(copied, ["Far"]);
+}
+
+#[test]
+fn req_editor_053_create_is_disabled_in_play_mode() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_box(&dir);
+    assert!(harness.state_mut().session.play());
+    harness.run();
+    right_click_in_scene(&mut harness, EMPTY_SPACE);
+    choose(&mut harness, "Create");
+    for item in ["Empty Entity", "Cube", "Plane", "Sphere"] {
+        assert!(is_disabled(&harness, item), "{item}");
+    }
+    choose(&mut harness, "Sphere");
+    assert_eq!(entity_names(&harness), ["Box", "Far"]);
+}

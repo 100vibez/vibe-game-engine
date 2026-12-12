@@ -28,7 +28,7 @@ The title is what the task bar and the window switcher show. With several editor
 
 `req_editor_048_the_title_names_the_project_and_the_active_scene` in `crates/vibe-editor/tests/status.rs` checks `EditorShell::window_title`.
 
-**Not covered by a test yet (#474):** criterion 4: that the window applies the title (`Gpu::set_title`, called after every frame).
+**Not covered by a test yet (#494):** criterion 4: that the window applies the title (`Gpu::set_title`, called after every frame).
 
 ## Notes
 

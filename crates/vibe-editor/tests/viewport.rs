@@ -4,9 +4,10 @@
 //! The scene is rendered into the viewport's texture on a real GPU or a software driver, and
 //! the picture is read back.
 
+use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::EditorShell;
+use vibe_editor::shell::{install_fonts, EditorShell};
 use vibe_editor::window::{EguiPainter, PainterOptions, ViewportTarget};
 
 const SIZE: [u32; 2] = [640, 360];
@@ -127,6 +128,46 @@ fn req_editor_003_viewport_target_follows_the_pane_size() {
     shell.viewport.size_px = [0, 200];
     target.render(&gpu.device, &gpu.queue, &mut gpu.painter, &mut shell);
     assert_eq!(target.size(), [320, 200]);
+}
+
+#[test]
+fn req_editor_003_the_pane_asks_for_its_size_in_physical_pixels() {
+    let dir = TempDir::new().expect("temp dir");
+    let session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(install_fonts)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    // Two physical pixels per point, as on a Retina display.
+    let in_pixels = |rect: egui::Rect| {
+        [rect.width(), rect.height()].map(|points| (points * 2.0).round() as u32)
+    };
+
+    let pane = harness.state().viewport.rect;
+    assert!(pane.width() > 100.0 && pane.height() > 100.0, "{pane:?}");
+    assert_eq!(harness.state().viewport.size_px, in_pixels(pane));
+
+    harness.set_size(egui::vec2(1000.0, 600.0));
+    harness.run();
+    let resized = harness.state().viewport.rect;
+    assert!(resized.width() < pane.width(), "{pane:?} -> {resized:?}");
+    assert_eq!(harness.state().viewport.size_px, in_pixels(resized));
+
+    // The picture is rendered at that size.
+    let mut gpu = gpu();
+    let mut target = ViewportTarget::new(&gpu.device, &mut gpu.painter);
+    target.render(
+        &gpu.device,
+        &gpu.queue,
+        &mut gpu.painter,
+        harness.state_mut(),
+    );
+    assert_eq!(target.size(), in_pixels(resized));
 }
 
 #[test]

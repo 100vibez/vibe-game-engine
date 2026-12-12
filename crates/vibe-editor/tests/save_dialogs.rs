@@ -150,6 +150,62 @@ fn req_editor_060_a_scene_with_another_name_is_opened_and_saved_in_place() {
 }
 
 #[test]
+fn req_editor_033_cancelling_open_scene_changes_nothing() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_scene();
+    session.create_entity("Cube");
+    let (mut harness, picker) = shell_with_picker(session);
+    let tab = |harness: &Shell| {
+        let scene = harness.state().session.scenes.active_scene();
+        scene.expect("a scene is active").tab_id()
+    };
+    let before = tab(&harness);
+
+    picker.answer(None);
+    click_menu(&mut harness, "File", "Open Scene...");
+
+    assert_eq!(picker.requests().len(), 1, "the file dialog was shown");
+    let session = &harness.state().session;
+    assert_eq!(session.scenes.len(), 1);
+    assert_eq!(tab(&harness), before);
+    let document = session.active_document().expect("a scene is active");
+    assert_eq!(document.entities.len(), 1);
+    assert!(session.is_active_scene_dirty());
+}
+
+#[test]
+fn req_editor_033_without_a_scenes_folder_the_dialogs_start_in_the_content_folder() {
+    let dir = TempDir::new().expect("temp dir");
+    let root = project(&dir, "demo", "Demo");
+    let content = root.join("Content");
+    std::fs::remove_dir_all(content.join("Scenes")).expect("Scenes is removed");
+    let mut session = session(&dir);
+    session.open_project(&root).expect("project opens");
+    session.new_scene();
+    session.create_entity("Cube");
+    let (mut harness, picker) = shell_with_picker(session);
+
+    picker.answer(None);
+    click_menu(&mut harness, "File", "Save Scene As...");
+    picker.answer(None);
+    click_menu(&mut harness, "File", "Open Scene...");
+
+    assert_eq!(
+        picker.requests(),
+        [
+            FileRequest::SaveScene {
+                start: Some(content.clone()),
+                file_name: "Untitled Scene.vscene".to_string(),
+            },
+            FileRequest::OpenScene {
+                start: Some(content)
+            },
+        ]
+    );
+}
+
+#[test]
 fn req_editor_033_a_failed_save_is_reported_in_the_console() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
@@ -278,6 +334,28 @@ fn req_editor_034_a_blank_untitled_scene_is_not_asked_about() {
     let (mut harness, _) = shell_with_picker(session);
     click_menu(&mut harness, "File", "Exit");
     assert!(harness.state().exit_requested());
+}
+
+#[test]
+fn req_editor_034_an_untitled_scene_with_a_description_or_metadata_is_asked_about() {
+    for kept in ["description", "metadata"] {
+        let dir = TempDir::new().expect("temp dir");
+        let mut session = session(&dir);
+        session.new_scene();
+        let document = session.active_document_mut().expect("a scene is open");
+        if kept == "description" {
+            document.description = Some("The first level".to_string());
+        } else {
+            let author = serde_json::json!("Ann");
+            document.metadata.insert("author".to_string(), author);
+        }
+        let (mut harness, _) = shell_with_picker(session);
+
+        click_menu(&mut harness, "File", "Exit");
+
+        assert!(!harness.state().exit_requested(), "with a {kept}");
+        harness.get_by_label("Do you want to save the changes to 'Untitled Scene'?");
+    }
 }
 
 #[test]

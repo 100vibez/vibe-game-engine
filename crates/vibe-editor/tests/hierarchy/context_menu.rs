@@ -116,3 +116,35 @@ fn req_editor_010_create_from_the_menu_of_a_row_and_of_the_empty_area() {
         Some("New Entity")
     );
 }
+
+/// Clicks the item `name` of the open Create menu. The rows of the tree have names of
+/// shapes too, and are shown selected or not; a menu item is neither.
+fn click_create_item(harness: &mut super::Shell, name: &str) {
+    harness
+        .get_by(|node| node.label().as_deref() == Some(name) && node.toggled().is_none())
+        .click();
+    harness.run();
+}
+
+#[test]
+fn req_editor_010_create_cube_and_create_sphere_add_a_root_named_after_the_shape() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir);
+    let before = names(&harness).len();
+
+    for shape in ["Cube", "Sphere"] {
+        right_click(&mut harness, "Wheel");
+        click(&mut harness, "Create");
+        click_create_item(&mut harness, shape);
+
+        let document = harness.state().session.active_document().expect("scene");
+        let created = document.entities.last().expect("an entity was created");
+        assert_eq!(created.name, shape);
+        assert_eq!(created.parent, None, "{shape} is a root");
+        assert!(
+            created.components.contains_key("Mesh"),
+            "{shape} has a mesh"
+        );
+    }
+    assert_eq!(names(&harness).len(), before + 2);
+}
