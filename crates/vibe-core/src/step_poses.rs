@@ -26,9 +26,9 @@ impl Pose {
         }
     }
 
-    /// The pose that is `part` of the way from this one to `next`: this one at 0, `next` at
-    /// 1. The rotation takes the short way. Between two equal poses it is that pose, with no
-    /// rounding.
+    /// The pose that is `part` of the way from this one to `next`: this one at zero, `next`
+    /// at one. The rotation takes the short way. Between two equal poses it is that pose, with
+    /// no rounding.
     #[must_use]
     pub fn mix(self, next: Self, part: f32) -> Self {
         if part >= 1.0 || self == next {

@@ -8,7 +8,7 @@ use glam::Quat;
 use vibe_core::ecs::{OrderedSystems, Query, Res, SystemOrder};
 use vibe_core::{App, Clock, CorePlugin, Phase, Time};
 use vibe_physics::prelude::*;
-use vibe_renderer::{Camera, Material, Mesh, PointLight};
+use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight};
 
 use super::super::{extract_scene_data, ExtractedSceneData};
 use super::*;
@@ -197,6 +197,10 @@ fn req_phys_003_what_is_under_a_body_goes_with_the_picture_of_the_body() {
         Parent(body),
         Camera::default(),
     ));
+    // A light without a transform keeps its own direction, also here.
+    let down = Vec3::new(0.6, -0.8, 0.0);
+    let sun = DirectionalLight::new(down, Vec3::ONE);
+    app.world_mut().spawn((sun, Parent(body)));
     run_steps(&mut app, 2);
 
     let mut behind = 0;
@@ -208,6 +212,7 @@ fn req_phys_003_what_is_under_a_body_goes_with_the_picture_of_the_body() {
         close(position(drawn(&scene, wheel)), at(0.0, 0.0, 2.0));
         close(scene.lights.point[0].0, at(0.0, 3.0, 2.0));
         close(scene.camera.position, at(0.0, 1.0, 5.0));
+        assert_eq!(scene.lights.directional[0].direction, down);
         // The body stands still in the picture of a camera that is on it.
         let seen = scene.camera.view * place;
         close(position(seen), Vec3::new(0.0, -1.0, -5.0));

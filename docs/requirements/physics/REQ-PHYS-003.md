@@ -46,7 +46,7 @@ For criterion 2, the tests read the scene as the renderer gets it:
 | Kinematic bodies | `a_kinematic_body_moved_in_the_fixed_step_goes_evenly`, `a_kinematic_body_that_starts_to_move_does_not_go_back`, `a_body_that_is_moved_in_update_is_drawn_where_it_was_put` |
 | The first step, and the end of physics | `a_body_begins_at_the_place_where_it_was_made`, `a_body_whose_physics_is_removed_is_drawn_at_its_transform` |
 | Rest, sleep and pause | `a_body_that_stands_still_is_drawn_with_the_same_bits`, `a_body_that_sleeps_costs_nothing`, `a_paused_simulation_stands_still_in_the_picture` |
-| The uploads and the shadow maps of a body at rest, on the GPU | `a_body_at_rest_uploads_nothing_and_draws_no_shadow_map` |
+| The uploads and the shadow maps of a body at rest and in a pause, on the GPU | `a_body_at_rest_uploads_nothing_and_draws_no_shadow_map`, `a_pause_ends_the_work_for_a_body_that_moves` |
 | The picture, its shadows and its motion vectors, on the GPU: equal in every byte to a world without physics whose objects stand at the drawn poses | `the_picture_and_its_motion_follow_the_drawn_poses` |
 | Game logic reads the pose of the simulation | `game_logic_reads_the_pose_of_the_simulation` |
 | A program without physics | `a_program_without_physics_gets_nothing` |

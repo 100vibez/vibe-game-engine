@@ -86,7 +86,9 @@ fn place_with_children(
     places: &mut DrawnPlaces,
 ) {
     while let Some(entity) = open.pop() {
-        let place = shift.apply(drawn_place(None, world, entity));
+        // An entity without a transform is at the origin, also under a body.
+        let global = world.get::<GlobalTransform>(entity);
+        let place = global.map_or(Mat4::IDENTITY, |global| shift.apply(global.matrix()));
         if places.0.insert(entity, place).is_some() {
             // The parents of the entity form a cycle.
             continue;

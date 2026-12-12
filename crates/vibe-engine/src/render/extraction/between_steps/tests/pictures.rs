@@ -4,7 +4,7 @@
 use image::RgbaImage;
 use vibe_core::systems::compute_global_transforms;
 use vibe_renderer::work::FrameCounts;
-use vibe_renderer::{DirectionalLight, QualityTier, RenderConfig, Smoothing, SunShadows};
+use vibe_renderer::{QualityTier, RenderConfig, Smoothing, SunShadows};
 
 use super::*;
 use crate::asset_loading::Stores;
@@ -115,63 +115,73 @@ fn req_phys_003_the_picture_and_its_motion_follow_the_drawn_poses() {
     );
 }
 
-/// A body at rest and a simulation that is paused cost the GPU what a still scene costs.
+/// The stage with three bodies at rest: one that is dynamic, one that is kinematic by
+/// position, and the one that is given back, which has a parent.
+fn bodies_at_rest() -> (App, Entity) {
+    let mut app = app();
+    stage(app.world_mut());
+    let body = |x: f32, kind: RigidBodyType| {
+        let place = Transform::from_xyz(x, 0.0, 0.0);
+        (place, kind, Collider::sphere(0.5), picture())
+    };
+    let world = app.world_mut();
+    let group = world.spawn(Transform::default());
+    world.spawn(body(-2.0, RigidBodyType::Dynamic));
+    world.spawn(body(2.0, RigidBodyType::KinematicPositionBased));
+    let under = world.spawn((body(0.0, RigidBodyType::Dynamic), Parent(group)));
+    (app, under)
+}
+
+/// The work of each of the next frames of an app.
+fn counts(renderer: &mut Renderer, app: &mut App, frames: u32) -> Vec<FrameCounts> {
+    let mut count = || {
+        let scene = frame(app, FRAME);
+        renderer.draw(app.world(), &scene)
+    };
+    (0..frames).map(|_| count()).collect()
+}
+
+/// Bodies at rest cost the GPU what the same objects cost without physics.
 #[test]
 fn req_phys_003_a_body_at_rest_uploads_nothing_and_draws_no_shadow_map() {
     let (Some(mut with), Some(mut without)) = (Renderer::new(), Renderer::new()) else {
         return;
     };
-    let mut app = app();
-    stage(app.world_mut());
-    let at = |x: f32| Transform::from_xyz(x, 0.0, 0.0);
-    let sphere = Collider::sphere(0.5);
-    let world = app.world_mut();
-    let group = world.spawn(at(0.0));
-    world.spawn((at(-2.0), RigidBodyType::Dynamic, sphere.clone(), picture()));
-    let platform = RigidBodyType::KinematicPositionBased;
-    world.spawn((at(2.0), platform, sphere.clone(), picture()));
-    let body = (at(0.0), RigidBodyType::Dynamic, sphere, picture());
-    let moving = world.spawn((body, Parent(group)));
+    let (mut app, _) = bodies_at_rest();
     let mut plain = World::new();
     stage(&mut plain);
-    let copies = [-2.0, 2.0, 0.0].map(|x| plain.spawn((at(x), picture())));
-    assert_eq!(copies.len(), 3);
+    for x in [-2.0, 2.0, 0.0] {
+        plain.spawn((Transform::from_xyz(x, 0.0, 0.0), picture()));
+    }
 
-    let mut still = Vec::new();
-    for _ in 0..8 {
-        let scene = frame(&mut app, FRAME);
-        let counts = with.draw(app.world(), &scene);
+    for counts in counts(&mut with, &mut app, 8) {
         compute_global_transforms(&mut plain);
         let scene = extract_scene_data(&mut plain, 1.0);
         assert_eq!(counts, without.draw(&plain, &scene));
-        still.push(counts);
     }
-    let still = still[7];
+}
 
-    // While a body moves, each frame between two steps costs its upload and its shadow.
+/// While a body moves, each frame costs its upload and its shadow. A pause ends that. The body
+/// counts as a moving object for 30 frames more (REQ-RND-018), and then a frame costs what it
+/// did before.
+#[test]
+fn req_phys_003_a_pause_ends_the_work_for_a_body_that_moves() {
+    let Some(mut renderer) = Renderer::new() else {
+        return;
+    };
+    let (mut app, body) = bodies_at_rest();
+    let still = counts(&mut renderer, &mut app, 8)[7];
+
     app.world_mut()
-        .insert(moving, Velocity::linear(Vec3::X * 0.5));
-    let moved: Vec<_> = (0..12)
-        .map(|_| {
-            let scene = frame(&mut app, FRAME);
-            with.draw(app.world(), &scene)
-        })
-        .collect();
-    for counts in &moved[6..] {
-        assert!(counts.uploaded_bytes > still.uploaded_bytes, "{moved:?}");
-        assert!(counts.draw_calls > still.draw_calls, "{moved:?}");
+        .insert(body, Velocity::linear(Vec3::X * 0.5));
+    let moving = counts(&mut renderer, &mut app, 12);
+    for counts in &moving[6..] {
+        assert!(counts.uploaded_bytes > still.uploaded_bytes, "{counts:?}");
+        assert!(counts.draw_calls > still.draw_calls, "{counts:?}");
     }
 
-    // A pause. The body counts as a moving object for 30 frames more (REQ-RND-018), and then
-    // a frame costs what it did before.
     app.world_mut().resource_mut::<PhysicsConfig>().paused = true;
-    for _ in 0..36 {
-        let scene = frame(&mut app, FRAME);
-        with.draw(app.world(), &scene);
-    }
-    for _ in 0..6 {
-        let scene = frame(&mut app, FRAME);
-        let counts = with.draw(app.world(), &scene);
+    for counts in &counts(&mut renderer, &mut app, 42)[36..] {
         assert_eq!(counts.draw_calls, still.draw_calls);
         assert_eq!(counts.uploaded_bytes, still.uploaded_bytes);
     }
