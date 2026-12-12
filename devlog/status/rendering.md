@@ -99,6 +99,8 @@ The same scenes on an NVIDIA GeForce RTX 2080 Super, with the pictures of the co
 
 The first run after a rest of two minutes or more is 5% to 11% faster than the runs that follow it. Whether heat or a limit on power is the cause is not known (REQ-RND-031, notes).
 
+Frames after the first make no buffer, texture, bind group or pipeline until the size of the picture or a setting changes, also when the camera or objects move (REQ-RND-035, tests in `crates/vibe-engine/tests/frame_counts.rs`).
+
 Loading Sponza takes 4.8 seconds. It took 6.5 before, without the simplified meshes for the rays.
 
 Sponza with a still camera, for each pass. Passes below 0.3 ms are left out. A pass that is measured alone takes about 0.2 ms longer than in a normal frame:

@@ -5,7 +5,7 @@
 | ID | REQ-RND-035 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #382; step 3 of the Renderer Design, `docs/rendering/design.md`, "Render scene" |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -35,15 +35,26 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 | Criterion | How |
 |---|---|
 | 1, 2 | `vibe-benchmark counts --check tools/benchmark/counts.json`, in CI |
-| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`. `later_frames_make_no_buffers` checks criterion 3 for the buffers, with a lamp that casts a shadow. `buffers_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the buffers. Bind groups have no such test yet |
+| 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`, with lamps that cast shadows and a pane of glass, over the default frame, all features, forward lighting, half the size and each debug view. `later_frames_make_no_gpu_objects` checks criterion 3 for buffers, textures, bind groups and pipelines: the camera turns until it sees the scene, stands still, and then the objects move. `gpu_objects_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the same four: sizes, settings and more lamps. `a_camera_that_moves_to_other_lamps_makes_no_shadow_maps` checks criterion 3 for a scene with more lamps than shadow maps |
+| 4 | What a change leaves behind is dropped: `a_run_drops_what_it_did_not_ask_for` in `crates/vibe-renderer/src/pass/kept_bind_groups/tests.rs` |
 | 5 | `scripts/same_pictures.sh`, reported in each pull request |
-| 6 | `vibe-benchmark`, run by hand and reported in the pull request |
+| 6 | `vibe-benchmark`, run by hand and reported in the pull request. **Not met in one scene:** `objects-10000` is 4.4% slower on an RTX 2080 Super, where REQ-RND-031 allows 3% (see the notes) |
 
 ## Notes
 
 REQ-RND-013 gives the counts with which this is checked.
 
-Issue #382 does the work in three pull requests: the buffers of the view and the scene, the parameter buffers of the passes, and the bind groups. The first two are merged (#387 and #403): frames after the first make no buffer. The bind groups are not done yet. `tools/benchmark/counts.json` has 2,081 bind groups over the 30 frames of each scene, about 69 in each frame, so criterion 1 is not met. Issue #382 stays open for them. The uploaded bytes already meet criterion 2: about 11,345 bytes in each frame for `objects-2500` and `materials-64`, and 87,009 for `lights-64`.
+Issue #382 did the work in three pull requests: the buffers of the view and the scene (#387), the parameter buffers of the passes (#403), and the bind groups. The last one took the bind groups of the 30 frames from 2,081 to 0 in each of the three scenes. The uploaded bytes of criterion 2 are about 11,345 in each frame for `objects-2500` and `materials-64`, and 87,009 for `lights-64`.
+
+**How a pass keeps its bind groups.** Each pass has a `KeptBindGroups` (`crates/vibe-renderer/src/pass/kept_bind_groups.rs`), which finds a bind group again by its layout and the objects that it binds. A pass asks in every run for each bind group that depends on the frame, also when it then finds nothing to draw, and what it did not ask for is dropped at the end of the run. The key is the objects and not their handles in the graph, because the graph may give a handle another texture in the next frame. `ResourcePool` therefore hands its textures out in the same order in every frame. When the size or a setting changes, the frame is put together again and all kept bind groups go.
+
+**Sizes that depend on the place of the camera.** When the shadow maps of lamps do not suffice for all lamps, the camera decides which lamps get one, and so how many maps are used. The maps (`layers_to_keep` in `crates/vibe-renderer/src/local_shadows.rs`) and the list of visible rows are therefore made for the most that another place can need. The lists of lamps have room for 64 lamps in every block of the view from the start (1 MiB).
+
+**What is not covered.** In a scene with more than 64 lamps, a camera that moves to a place where more than 64 of them reach a block on average makes the buffer of the lists larger, once, with room to grow. A feature of a game (`GameFeature`) that makes bind groups in its `run` makes them in every frame.
+
+**Speed.** Measured on 2026-12-12 on an RTX 2080 Super as REQ-RND-031, criterion 5, says, against 62f80be: median of five runs, in two rounds, the second with the other version first. `objects-10000` came out 2.9% and 5.9% slower, so the mean misses the limit. The other scenes are within it: `sponza` +1.5% and +1.9%, `objects-2500` -2.9% and -3.9%, `lights-64` -2.5% and -3.5%, `lights-1024` -0.6% and -0.7%, `materials-64` -0.9% and +1.2%, `materials-1024` -6.1% and -9.1%.
+
+In `objects-10000` the CPU part of a frame is not slower. The GPU takes up to 2 ms longer in about 50 of the 300 frames, always around the same place of the camera, for the same draw calls and the same pictures. The time comes back to that of the old version when some of the bind groups are made in every frame again, also ones that have nothing to do with each other, such as those of bloom, tone mapping, exposure and the sky together. The order of the textures in the pool and textures made beforehand do not change it. In the old version, light on solid objects took as long or longer near the same place when the passes were measured one by one. This looks like an effect of the driver or the GPU, but the cause is not known. No other GPU was measured.
 
 The second half of the target of the design, that such a frame "uploads only the data of its views", is not part of this requirement. It stays a candidate in `devlog/roadmap/rendering-backlog.md`.
 
