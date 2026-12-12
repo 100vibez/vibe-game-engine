@@ -335,10 +335,17 @@ impl Fields<'_> {
                 self.actions.push(Action::CommitText(buffer.target, text));
             }
         } else if response.has_focus() {
-            // Keep the entity the text was first typed for.
             let target = match self.state.text.take() {
+                // Keep the entity the text was first typed for.
                 Some(buffer) if buffer.id == id => buffer.target,
-                _ => target,
+                // The focus came here from a field drawn below this one, which loses it
+                // later in this frame and would find no text: apply its text now.
+                Some(buffer) => {
+                    self.actions
+                        .push(Action::CommitText(buffer.target, buffer.text));
+                    target
+                }
+                None => target,
             };
             self.state.text = Some(TextBuffer { id, text, target });
             self.state.text_drawn = true;

@@ -81,8 +81,8 @@ After the check of every file against the code (#471), with the changes since, o
 
 | Status | Count |
 |---|---|
-| Verified | 170 |
-| Implemented | 18 |
+| Verified | 171 |
+| Implemented | 17 |
 | Accepted | 1 |
 | Proposed | 5 |
 | Rejected | 1 |

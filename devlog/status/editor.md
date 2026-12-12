@@ -39,18 +39,18 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 66: 62 `Verified`, 3 `Implemented` (014, 019, 048), 1 `Superseded` (061) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 333 |
-| Functions marked `#[test]` in the crate | 512 |
+| Editor requirements | 66: 63 `Verified`, 2 `Implemented` (019, 048), 1 `Superseded` (061) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 334 |
+| Functions marked `#[test]` in the crate | 513 |
 | Picture snapshots | 9 |
 
-Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. #488 and #489 are fixed, so 051 and 053 are `Verified` again; 048 needs a change of code before a test can see the title (#494).
+Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. #488, #489 and #490 are fixed, so 014, 051 and 053 are `Verified` again; 048 needs a change of code before a test can see the title (#494).
 
 ## Not done
 
 | Item | Issue | Waits for |
 |---|---|---|
-| Fixes for the bugs that the tests of #474 found, and the window title for a test | #490, #491, #494 | |
+| Fixes for the bugs that the tests of #474 found, and the window title for a test | #491, #494 | |
 | Play mode that runs the scene | none | |
 | File operations in the Assets pane | none | |
 
