@@ -40,8 +40,8 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Measure | Value |
 |---|---|
 | Editor requirements | 66: 64 `Verified`, 1 `Implemented` (048), 1 `Superseded` (061) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 339 |
-| Functions marked `#[test]` in the crate | 518 |
+| Tests named after a requirement (`req_editor_NNN_*`) | 340 |
+| Functions marked `#[test]` in the crate | 519 |
 | Picture snapshots | 9 |
 
 Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. All four are fixed, so 014, 019, 051 and 053 are `Verified` again; 048 needs a change of code before a test can see the title (#494).

@@ -98,6 +98,11 @@ impl Gpu {
         }
     }
 
+    /// Minimises the window.
+    pub fn minimise(&self) {
+        self.window.set_minimized(true);
+    }
+
     /// The size of the window's content in logical pixels.
     pub fn logical_size(&self) -> winit::dpi::LogicalSize<u32> {
         self.window

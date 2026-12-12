@@ -1,15 +1,17 @@
 //! REQ-EDITOR-005: the editor opens a real window and presents frames. REQ-EDITOR-052: with
-//! autosave on, it draws a frame at the end of each interval also when no input arrives.
+//! autosave on, it writes the copies also when no input arrives and when the window cannot
+//! draw.
 //!
 //! The headless tests cannot find a fault in the creation of the window or its surface, so
 //! these tests open the window. A window needs the main thread, so the binary has its own
 //! `main` (`harness = false`). Without a display the tests are reported as ignored.
 
-use std::time::Duration;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use libtest_mimic::{Arguments, Failed, Trial};
-use vibe_editor::session::EditorSession;
-use vibe_editor::window::{run, RunOptions};
+use vibe_editor::session::{autosave_path, EditorSession};
+use vibe_editor::window::{run, RunOptions, RunReport};
 
 const FRAMES: u64 = 3;
 /// The longest the test waits for [`FRAMES`] frames. A window that is hidden, or a display
@@ -44,6 +46,7 @@ fn window_presents_frames() -> Result<(), Failed> {
         preferences_path: Some(preferences_path.clone()),
         exit_after_frames: Some(FRAMES),
         exit_after: Some(FRAME_TIME_LIMIT),
+        ..RunOptions::default()
     })?;
     if report.frames_presented != FRAMES {
         return Err(format!(
@@ -71,6 +74,7 @@ fn idle_window_draws_no_frames() -> Result<(), Failed> {
         preferences_path: Some(dir.path().join("preferences.json")),
         exit_after_frames: None,
         exit_after: Some(IDLE_RUN),
+        ..RunOptions::default()
     })?;
     let Some(idle) = report.idle_at_end else {
         return Err("presented no frame".into());
@@ -86,18 +90,50 @@ fn idle_window_draws_no_frames() -> Result<(), Failed> {
     Ok(())
 }
 
-fn idle_window_draws_a_frame_for_autosave() -> Result<(), Failed> {
+/// Runs the editor with autosave on and no input, in a project that opens with the scene
+/// `Main` changed. Returns the report, the scene file and the folder that holds them.
+fn autosave_run(
+    minimise_after_frames: Option<u64>,
+) -> Result<(RunReport, PathBuf, tempfile::TempDir), Failed> {
     let dir = tempfile::TempDir::new()?;
     let preferences_path = dir.path().join("preferences.json");
     let mut session = EditorSession::with_preferences_path(preferences_path.clone());
+    let root = session.create_project(dir.path(), "Game")?;
+    let scene = root.join("Content").join("Scenes").join("Main.vscene");
+    session.create_entity("Cube");
+    session.save_active_scene_as(&scene, Instant::now());
+    session.remember_open_scenes();
+    session.preferences.project.auto_load_last_project = true;
     session.preferences.auto_save = true;
     session.preferences.auto_save_interval_secs = AUTOSAVE_INTERVAL_SECS;
     session.save_preferences()?;
     let report = run(RunOptions {
         preferences_path: Some(preferences_path),
-        exit_after_frames: None,
         exit_after: Some(AUTOSAVE_RUN),
+        // The project opens with Main, and a change makes it need an autosaved copy.
+        prepare: Some(|session| {
+            session.create_entity("Sphere");
+        }),
+        minimise_after_frames,
+        ..RunOptions::default()
     })?;
+    if !autosave_path(&scene).is_file() {
+        return Err(format!(
+            "with autosave every {AUTOSAVE_INTERVAL_SECS} s and no input, no copy of the \
+             changed scene was written ({} frames presented, {} skipped)",
+            report.frames_presented, report.frames_skipped
+        )
+        .into());
+    }
+    Ok((report, scene, dir))
+}
+
+fn idle_window_autosaves() -> Result<(), Failed> {
+    let (report, _, _dir) = autosave_run(None)?;
+    // Covered by other windows, the window draws no frame, as a minimised one does.
+    if report.frames_skipped > 0 {
+        return Ok(());
+    }
     let Some(idle) = report.idle_at_end else {
         return Err("presented no frame".into());
     };
@@ -114,9 +150,38 @@ fn idle_window_draws_a_frame_for_autosave() -> Result<(), Failed> {
     Ok(())
 }
 
+fn minimised_window_autosaves() -> Result<(), Failed> {
+    let (report, scene, _dir) = autosave_run(Some(FRAMES))?;
+    let copy_age = std::fs::metadata(autosave_path(&scene))?
+        .modified()?
+        .elapsed()?;
+    let Some(idle) = report.idle_at_end else {
+        return Err("presented no frame".into());
+    };
+    // The window draws until it is minimised, and none after that.
+    if report.frames_skipped == 0 {
+        return Err(format!(
+            "the window went on drawing after it was minimised ({} frames); was it visible?",
+            report.frames_presented
+        )
+        .into());
+    }
+    if copy_age >= idle {
+        return Err(format!(
+            "the minimised window presented its last frame {} ms before the end and skipped \
+             {} frames; the copy was written {} ms before the end, not after that frame",
+            idle.as_millis(),
+            report.frames_skipped,
+            copy_age.as_millis()
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// The tests by name. Each opens a window, and a process can have only one event loop, so
 /// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
-const TESTS: [(&str, fn() -> Result<(), Failed>); 3] = [
+const TESTS: [(&str, fn() -> Result<(), Failed>); 4] = [
     (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
@@ -126,8 +191,12 @@ const TESTS: [(&str, fn() -> Result<(), Failed>); 3] = [
         idle_window_draws_no_frames,
     ),
     (
-        "req_editor_052_idle_window_draws_a_frame_for_autosave",
-        idle_window_draws_a_frame_for_autosave,
+        "req_editor_052_idle_window_autosaves",
+        idle_window_autosaves,
+    ),
+    (
+        "req_editor_052_minimised_window_autosaves",
+        minimised_window_autosaves,
     ),
 ];
 /// Names the test that this process runs on its main thread.

@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #129 |
+| Source | Issue #129; issue #551 |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -21,15 +21,17 @@ Autosave could be turned on only by editing the preferences file, and since the 
 
 1. Edit > Autosave is shown selected while autosave is on. A click turns it on when it is off and off when it is on.
 2. The choice is written to the preferences file at once and holds at the next start. It is off until the user turns it on.
-3. With autosave on, the running editor writes the copies when the interval is over, also when no input arrives: it asks for a frame at the end of the interval.
+3. With autosave on, the running editor writes the copies when the interval is over, also when no input arrives: it asks for a frame at the end of the interval. It writes them also while its window cannot draw, because it is minimised, hidden or covered by other windows: autosave does not wait for a frame.
 4. Turning autosave on starts a new interval.
 
 ## Verification
 
 `req_editor_052_the_edit_menu_turns_autosave_on_and_off` and `req_editor_052_the_running_editor_autosaves` in `crates/vibe-editor/tests/autosave.rs`.
 
-`req_editor_052_turning_autosave_on_starts_a_new_interval` and `req_editor_052_the_editor_asks_for_a_frame_at_the_end_of_the_interval` in the same file check criterion 4 and the frame that the shell asks for (criterion 3); the window trial `req_editor_052_idle_window_draws_a_frame_for_autosave` in `crates/vibe-editor/tests/window.rs` checks that a window that receives no input draws that frame. The trial needs a display.
+`req_editor_052_turning_autosave_on_starts_a_new_interval` and `req_editor_052_the_editor_asks_for_a_frame_at_the_end_of_the_interval` in the same file check criterion 4 and the frame that the shell asks for (criterion 3), and `req_editor_052_autosave_runs_when_the_window_cannot_draw` checks the work that the window runs when it draws no frame (`EditorShell::run_without_frame`). Two window trials in `crates/vibe-editor/tests/window.rs` open a project whose scene has changes and leave the editor without input for 8 s, with autosave every second; both need a display. `req_editor_052_idle_window_autosaves` expects the copy, and, while the window was visible all along, a frame in the last 2 s. `req_editor_052_minimised_window_autosaves` minimises the window once the system has shown it, and expects the copy to have been written after the last frame. Without `run_without_frame`, no copy is written.
 
 ## Notes
 
 The interval is the preference `auto_save_interval_secs`, 300 seconds by default; it is chosen in the Edit menu (REQ-EDITOR-065). The item is in the Edit menu, not the File menu, so that this change and the pull request of issue #125, which changes the picture of the File menu, do not touch the same snapshot; it can move later.
+
+Before #551, autosave ran only in a frame. macOS gives no texture to a window that was visible and is no longer (wgpu reports `Occluded`), so a minimised or covered editor drew no frame and wrote no copy. The window now calls `EditorShell::run_without_frame` when it cannot draw, which also writes the list of open scenes (REQ-EDITOR-031). While it cannot draw, it tries again every 100 ms.
