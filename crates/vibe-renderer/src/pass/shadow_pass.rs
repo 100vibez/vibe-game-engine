@@ -1,9 +1,13 @@
 //! The shadow maps of the sun.
 //!
 //! A map is kept from frame to frame. It is drawn again when the camera has moved away
-//! from its centre, when the light turns, or when something in it changes. Objects that
-//! move are drawn in every frame, on top of a copy of the map with those that do not.
+//! from its centre, when the light turns, or when something in it changes. While objects
+//! move, they are drawn in every frame, on top of a copy of the map with those that do not.
 //! Shipped engines do the same and call it mixed cached shadow maps.
+//!
+//! An object that has stopped stays in the map as it was drawn last. It joins the map of
+//! the still objects the next time that something changes there, so that a scene in which
+//! nothing happens draws no map.
 
 use std::sync::{Arc, Mutex};
 
@@ -15,7 +19,7 @@ use wgpu::{
 };
 
 use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
-use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
@@ -29,8 +33,8 @@ const FREE_MOVE: f32 = 0.1;
 /// One map and what it shows.
 struct KeptCascade {
     cascade: Cascade,
-    /// Whether moving objects were drawn in the last frame.
-    had_moving: bool,
+    /// Whether objects that are still by now are missing in the map of the still ones.
+    lacks_settled: bool,
 }
 
 /// The maps, which are replaced when their size changes.
@@ -47,6 +51,8 @@ struct State {
     to_light: Vec3,
     maps: Maps,
     kept: [Option<KeptCascade>; MAX_CASCADES],
+    /// The frame of the object table that the maps are of.
+    frame: u32,
     /// The view and projection of each map, for drawing it.
     lights: [ShadowLight; MAX_CASCADES],
 }
@@ -78,13 +84,14 @@ impl ShadowPass {
                 to_light: Vec3::ZERO,
                 maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
+                frame: 0,
                 lights: std::array::from_fn(|_| pipeline.create_light(device, "Sun Shadow Light")),
             }),
             pipeline,
         }
     }
 
-    /// Draws a map again, or the moving objects on it, as far as needed.
+    /// Draws a map again, or only the moving objects on it, as far as needed.
     fn update(
         &self,
         ctx: &mut NodeContext<'_>,
@@ -93,23 +100,27 @@ impl ShadowPass {
         layer: usize,
         (eye, reach): (Vec3, f32),
     ) -> Cascade {
-        let kept = state.kept[layer].take();
-        let valid = kept.filter(|kept| {
-            let cascade = &kept.cascade;
+        let mut changed = false;
+        let valid = state.kept[layer].take().and_then(|mut kept| {
+            let cascade = kept.cascade;
+            let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
+            changed = sees(table.changes());
+            kept.lacks_settled |= sees(table.settled());
             let moved = cascade.center.distance(eye) > FREE_MOVE * reach;
-            let changed = table
-                .still_changes()
-                .iter()
-                .any(|place| cascade.sees(place.center, place.radius));
-            (cascade.reach - reach).abs() < 1e-3 && !moved && !changed
+            let is_outdated = sees(table.still_changes()) || (changed && kept.lacks_settled);
+            ((cascade.reach - reach).abs() < 1e-3 && !moved && !is_outdated).then_some(kept)
         });
         let redraw = valid.is_none();
         let resolution = state.config.cascade_resolution;
-        let mut kept = valid.unwrap_or_else(|| KeptCascade {
+        let kept = valid.unwrap_or_else(|| KeptCascade {
             cascade: Cascade::new(eye, reach, state.to_light, resolution),
-            had_moving: false,
+            lacks_settled: false,
         });
         let cascade = kept.cascade;
+        state.kept[layer] = Some(kept);
+        if !redraw && !changed {
+            return cascade;
+        }
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
 
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
@@ -119,18 +130,13 @@ impl ShadowPass {
                 !object.moving && sees(object)
             });
         }
-        let has_moving = table.objects().iter().any(|o| o.moving && sees(o));
-        if redraw || has_moving || kept.had_moving {
-            copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
-        }
-        if has_moving {
+        copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
+        if table.objects().iter().any(|o| o.moving && sees(o)) {
             let target = layer_view(&state.maps.shown, layer);
             self.draw(ctx, table, &target, light, LoadOp::Load, |object| {
                 object.moving && sees(object)
             });
         }
-        kept.had_moving = has_moving;
-        state.kept[layer] = Some(kept);
         cascade
     }
 
@@ -248,6 +254,11 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             let table = resources.object_table()?;
+            if table.frame() != state.frame.wrapping_add(1) {
+                // Nobody has followed what changed in the maps since they were drawn.
+                state.kept = Default::default();
+            }
+            state.frame = table.frame();
             let eye = resources.camera_position;
             let cascades: Vec<_> = config
                 .reaches()
@@ -256,9 +267,6 @@ impl Node for ShadowPass {
                 .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (eye, reach)))
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
-        } else {
-            // Nobody follows what changes in the maps now.
-            state.kept = Default::default();
         }
         ctx.queue
             .upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));

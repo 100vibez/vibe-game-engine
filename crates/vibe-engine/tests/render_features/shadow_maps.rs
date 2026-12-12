@@ -20,8 +20,7 @@ use vibe_engine::renderer::{
 const EYE: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 /// The sphere of `mesh_sphere`.
 const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
-/// Frames without moving after which an object counts as still, and the one that draws it
-/// into the maps of still objects.
+/// More frames than an object has to stand still for until it counts as one that does.
 const SETTLED: u32 = 31;
 
 fn config_with(cascades: CsmConfig) -> RenderConfig {
@@ -166,6 +165,24 @@ fn req_rnd_018_a_still_scene_draws_no_map_after_the_first_frame() {
     for frame in 2..5 {
         assert_eq!(maps.frame(), Drawn::nothing(), "frame {frame}");
     }
+}
+
+// REQ-RND-018, criterion 1
+#[test]
+fn req_rnd_018_an_object_that_has_stopped_draws_no_map() {
+    let mut maps = require_gpu!(Maps::new(place(2), &config()));
+    maps.frame();
+    for (x, still) in [(1.0, vec![2, 3]), (2.0, vec![])] {
+        maps.move_sphere(place(2) + Vec3::X * x);
+        assert_eq!(maps.frame(), Drawn::new(still, 2), "it moves to {x}");
+    }
+    for frame in 1..=SETTLED + 5 {
+        assert_eq!(maps.frame(), Drawn::nothing(), "{frame} after it stopped");
+    }
+    // The maps of the still objects never had it at this place, and are drawn once.
+    maps.move_sphere(place(2));
+    assert_eq!(maps.frame(), Drawn::new([2, 3], 2), "it moves again");
+    assert_eq!(maps.frame(), Drawn::nothing(), "and stops again");
 }
 
 // REQ-RND-018, criterion 2
