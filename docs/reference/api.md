@@ -22,7 +22,7 @@ Games depend on `vibe-engine`, which re-exports the others.
 | `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
 | `vibe-audio` | A placeholder; no audio is implemented | `vibe_engine::audio` |
-| `vibe-text` | Fonts and text layout; the debug overlay draws with it | not re-exported |
+| `vibe-text` | Fonts and text layout; the engine draws text with it | not re-exported, except `FontFile` in the prelude |
 | `vibe-editor` | The scene editor, a binary | not re-exported |
 
 ## The prelude
@@ -40,6 +40,7 @@ brings in what most games need:
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
+| Text | `TextOnScreen`, `TextLook`, `TextAlign`, `ScreenPlace` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |

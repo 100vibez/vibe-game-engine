@@ -4,7 +4,7 @@
 //! render graph executor with vibe-engine's game loop.
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
-use super::{RenderConfigResource, TextureSettings};
+use super::{DisplayScale, RenderConfigResource, TextureSettings};
 use vibe_core::ecs::{Mut, World};
 use vibe_core::{PendingResize, Phase};
 
@@ -106,6 +106,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     let scale_factor = window
         .as_ref()
         .map_or(1.0, |handle| handle.window().scale_factor() as f32);
+    DisplayScale(scale_factor).put_into(world);
 
     let scene_data = extract_scene_data(world, aspect);
     let delta_time = world
@@ -272,9 +273,8 @@ fn render_debug_overlay(
 ) {
     let (width, height) = render_state.dimensions();
     let context = &render_state.context;
-    render_state.overlay.draw(
-        &context.device,
-        &context.queue,
+    render_state.text.draw_overlay(
+        (&context.device, &context.queue),
         (view, [width, height]),
         &overlay.lines,
         overlay.font_size,

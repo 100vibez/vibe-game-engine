@@ -63,7 +63,7 @@ A model file is loaded with the transforms of its nodes applied. Without a `Mate
 
 ### Where files are read from
 
-The path of a model, of a texture of a `Material` and of the picture of a `Skybox` is read against the **asset root**. A game names the root before it runs:
+The path of a model, of a texture of a `Material`, of the picture of a `Skybox` and of the font of a `TextOnScreen` is read against the **asset root**. A game names the root before it runs:
 
 ```rust,ignore
 Game::new()
@@ -89,15 +89,16 @@ A game names an asset by text. For each entity the engine keeps a second compone
 | `Mesh` that names a model | `MeshAssets` | `model()` |
 | `Material` that names a texture | `MaterialAssets` | `base_color()`, `metallic_roughness()`, `normal()`, `emissive()`, `ao()` |
 | `Skybox` that names a picture | `SkyboxAssets` | `picture()` |
+| `TextOnScreen` that names a font | `TextOnScreenAssets` | `font()` |
 
 - Two entities that name the same file have equal handles, however the path is spelled.
 - The handle is there from the frame in which the name is written, for a system in the phase `Collect` or later. It follows the name when the name changes, and goes when the component goes.
-- A `Mesh` of a primitive shape, a `Material` without a texture and a `Skybox` without a picture have no handle component.
+- A `Mesh` of a primitive shape, a `Material` without a texture, a `Skybox` without a picture and a `TextOnScreen` without a font have no handle component.
 - A game reads these components and does not write them. They are not part of a scene file.
 
 ### A file is read once
 
-The engine reads the file of a model, of a texture and of the picture of the sky once, however many entities name it and however they spell its path.
+The engine reads the file of a model, of a texture, of the picture of the sky and of a font once, however many entities name it and however they spell its path.
 
 - A model that one entity draws with a `Material` and another without one is read once, and both draw the same meshes.
 - The pictures that a model file names are read with the model. A `Material` that names one of them shows the same picture, and the file is read once.
@@ -138,7 +139,7 @@ Game::new()
 - The game names its assets as before, by their paths against the asset root. No component and no scene changes.
 - No file under the root is opened. A name that the pack does not have is an asset that failed; the file is not read in its place.
 - A file that a model names as a file of its own has to be in the list too.
-- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture and sky picture that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
+- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture, sky picture and font that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
 - `Game::asset_pack_bytes` takes the pack and its index from memory.
 - A scene file is not read from the pack.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
@@ -151,7 +152,7 @@ The engine starts to load an asset in the frame in which an entity names it. Oth
 
 The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
 
-- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials and `Assets<HdrImage>` for sky pictures. `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
+- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures and `Assets<FontFile>` for fonts. `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
 - **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
 - **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
 
@@ -169,7 +170,7 @@ fn show_the_world(
 
 The marks say that the assets are loaded. `AssetQueue::copying` says how many copies the renderer is still making, so 0 means that the picture shows what is loaded. The renderer writes the count when it has drawn a frame: read both in the phase `Update`, where they fit together.
 
-A model that failed is not drawn. A texture that failed is replaced by the default texture. Each failure is written to the log once, and the file is not read again while the program runs.
+A model that failed is not drawn. A texture that failed is replaced by the default texture, and a font that failed by the built-in font. Each failure is written to the log once, and the file is not read again while the program runs.
 
 A picture whose file is damaged after its first bytes is `Loaded` at first. The renderer finds the damage when it makes the texture, and the asset becomes `Failed` in the next frame, with its event and its mark.
 
@@ -180,7 +181,7 @@ The engine has no setting that makes a frame wait for an asset. A game that want
 - `AssetQueue` counts the files that are still read (`reading`), the assets that are read and wait to be taken (`finished`), and the copies that the renderer is still making (`copying`).
 - `AssetBudget` is the time that the engine may use in one frame to take finished assets into the stores and to send finished copies to the GPU. It takes at least one of each. The default is 2 milliseconds.
 
-`HeadlessRenderer` is different: it loads every asset and waits for every copy before it draws a frame, so a picture never misses one.
+`SceneRenderer` and `HeadlessRenderer` are different: they load every asset and wait for every copy before they draw a frame, so a picture never misses one.
 
 ### When an asset is removed
 
@@ -262,3 +263,34 @@ image.save("cube.png").map_err(|err| err.to_string())?;
 ```
 
 Pass a larger frame count when TAA is on, as it needs several frames to settle.
+
+## Rendering into a texture of your own
+
+A program that has a window and a GPU device already, such as a tool with an interface, draws a scene with `SceneRenderer`. The picture is the one that `Game` draws. The program gives the texture and, if it wants, a camera that is not in the scene:
+
+```rust,no_run
+use vibe_engine::advanced::RenderContext;
+use vibe_engine::assets::AssetRoot;
+use vibe_engine::prelude::*;
+use vibe_engine::render::{SceneRenderer, TextureSettings};
+
+# fn example(
+#     gpu: (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue),
+#     format: wgpu::TextureFormat,
+#     view: &wgpu::TextureView,
+#     scene: &SceneDocument,
+# ) -> Result<(), Box<dyn std::error::Error>> {
+// `gpu` is the instance, the adapter, the device and the queue of the program.
+let context = RenderContext::on_device(gpu, format, (1280, 720));
+let (config, textures) = (RenderConfig::default(), TextureSettings::default());
+let mut renderer = SceneRenderer::new(context, config, &textures, AssetRoot::default())?;
+
+// In every frame:
+renderer.show(scene)?; // costs little when the scene did not change
+renderer.look_from(Vec3::new(0.0, 2.0, 8.0), Quat::IDENTITY, Camera::default());
+renderer.draw(view, 1.0 / 60.0)?;
+# Ok(())
+# }
+```
+
+Ask for the device with `RenderContext::request_device`: the renderer needs more than the default limits of `wgpu`.

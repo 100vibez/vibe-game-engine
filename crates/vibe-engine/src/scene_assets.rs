@@ -11,7 +11,7 @@ use vibe_assets::{
     build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath, AssetReader, AssetRoot,
     GltfLoader,
 };
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextOnScreen};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
@@ -141,9 +141,10 @@ impl SceneAssets {
     }
 }
 
-/// Finds the assets that the scenes name: every model, picture and sky picture that a
-/// `Mesh`, a `Material` or a `Skybox` of an entity names, and every file that such a model
-/// names as a file of its own (a buffer, and a picture that one of its materials shows).
+/// Finds the assets that the scenes name: every model, picture, sky picture and font that a
+/// `Mesh`, a `Material`, a `Skybox` or a `TextOnScreen` of an entity names, and every file
+/// that such a model names as a file of its own (a buffer, and a picture that one of its
+/// materials shows).
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
 /// changes applied, as the spawner does. Only the entities that are spawned count: one
@@ -187,8 +188,8 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 let model = AssetPath::new(model).as_str().to_owned();
                 models.entry(model).or_insert_with(|| from.clone());
             }
-            for picture in pictures_named_by(entity) {
-                assets.add(&picture, &from);
+            for file in files_named_by(entity) {
+                assets.add(&file, &from);
             }
         }
     }
@@ -210,19 +211,24 @@ fn model_of(entity: &EntityData) -> Option<String> {
     }
 }
 
-/// The pictures that the `Material` and the `Skybox` of an entity name.
-fn pictures_named_by(entity: &EntityData) -> Vec<String> {
-    let mut pictures = Vec::new();
+/// The pictures that the `Material` and the `Skybox` of an entity name, and the font that
+/// its `TextOnScreen` names.
+fn files_named_by(entity: &EntityData) -> Vec<String> {
+    let mut files = Vec::new();
     let material = entity.get_component("Material");
     if let Some(material) = material.and_then(|data| data.to_value::<Material>().ok()) {
         let named = pictures_of(&material).into_iter().flatten();
-        pictures.extend(named.map(str::to_owned));
+        files.extend(named.map(str::to_owned));
     }
     let sky = entity.get_component("Skybox");
     if let Some(sky) = sky.and_then(|data| data.to_value::<Skybox>().ok()) {
-        pictures.extend(sky.picture);
+        files.extend(sky.picture);
     }
-    pictures
+    let text = entity.get_component("TextOnScreen");
+    if let Some(text) = text.and_then(|data| data.to_value::<TextOnScreen>().ok()) {
+        files.extend(text.look.font);
+    }
+    files
 }
 
 /// The files that a model names as files of its own, by their names under the root: the
