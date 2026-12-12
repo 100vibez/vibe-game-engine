@@ -8,7 +8,6 @@
     "crates/vibe-assets/src/vmeta.rs": 728,
     "crates/vibe-editor/src/grid.rs": 501,
     "crates/vibe-engine/src/render/state.rs": 674,
-    "crates/vibe-engine/tests/render_features/models.rs": 504,
     "crates/vibe-physics/src/components.rs": 606,
     "crates/vibe-renderer/src/bloom.rs": 703,
     "crates/vibe-renderer/src/brdf_lut.rs": 687,
@@ -38,7 +37,6 @@
   "function_lines": {
     "crates/vibe-assets/src/gltf_loader/mod.rs": 1,
     "crates/vibe-editor/src/grid.rs": 3,
-    "crates/vibe-engine/src/render/setup.rs": 1,
     "crates/vibe-engine/src/render/state.rs": 2,
     "crates/vibe-engine/tests/render_features/models.rs": 1,
     "crates/vibe-physics/src/systems.rs": 1,

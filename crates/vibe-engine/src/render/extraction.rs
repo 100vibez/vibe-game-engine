@@ -19,6 +19,7 @@ use vibe_renderer::{
 };
 
 use super::asset_paths::{self, TextureIds};
+use super::overlay::ExtractedOverlay;
 use crate::asset_loading::Named;
 
 mod active_camera;
@@ -390,6 +391,8 @@ pub(crate) struct ExtractedSceneData {
     pub lighting: Lighting,
     /// Shadow mapping settings.
     pub lights: CollectedLights,
+    /// The debug overlay, if it has lines.
+    pub overlay: Option<ExtractedOverlay>,
     /// All renderable entities with transforms and materials.
     pub entities: Vec<RenderableEntity>,
     /// The sky, if the scene describes one.
@@ -444,6 +447,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         camera,
         lighting,
         lights,
+        overlay: ExtractedOverlay::of(world),
         entities,
         skybox,
         sky_picture: sky_picture.flatten(),

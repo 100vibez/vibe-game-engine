@@ -530,9 +530,9 @@ impl RenderState {
         let buffers = HashMap::new();
         let imports = GraphImports::new(&textures, &buffers);
 
-        let times = self.run_passes(&imports, measure)?;
-        self.draw_texts(output_view, &scene_data.texts, stores);
-        Ok(times)
+        let times = self.run_passes(&imports, measure);
+        self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
+        times
     }
 
     /// Whether frames are drawn with their samples at other places, and mixed.

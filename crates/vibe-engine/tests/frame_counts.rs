@@ -6,7 +6,7 @@
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::With;
 use vibe_engine::math::{Quat, Vec3, Vec4};
-use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::render::{DebugOverlay, HeadlessRenderer};
 use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
@@ -454,4 +454,47 @@ fn versions_that_are_no_longer_chosen_leave_nothing_in_the_frame() {
     renderer.set_config(default);
     renderer.run(3).expect("frame should render");
     assert_eq!(renderer.frame_counts(), alone);
+}
+
+// REQ-RND-013, criterion 6, and REQ-TEXT-004, criteria 1 and 2
+#[test]
+fn req_text_004_the_counts_of_a_frame_have_the_work_of_the_overlay() {
+    let Some(mut renderer) = renderer(cubes(3, true), &RenderConfig::default()) else {
+        return;
+    };
+    let mut frame = |lines: &[&str]| {
+        let mut overlay = DebugOverlay::new();
+        for line in lines {
+            overlay.add_line(*line);
+        }
+        renderer.world_mut().insert_resource(overlay);
+        renderer.run(1).expect("frame should render");
+        renderer.frame_counts()
+    };
+    frame(&[]);
+    let without = frame(&[]);
+    let first = frame(&["FPS 60", "16.7 ms"]);
+    assert_eq!(first.draw_calls, without.draw_calls + 1);
+    // Two triangles for each character that is not a space.
+    assert_eq!(first.triangles, without.triangles + 2 * 11);
+    assert!(first.buffers > without.buffers, "{first:?}");
+
+    let second = frame(&["FPS 60", "16.7 ms"]);
+    let places = second.uploaded_bytes - without.uploaded_bytes;
+    let expected = FrameCounts {
+        draw_calls: without.draw_calls + 1,
+        triangles: without.triangles + 2 * 11,
+        uploaded_bytes: without.uploaded_bytes + places,
+        ..without
+    };
+    assert_eq!(second, expected, "the same lines make nothing");
+    assert!(places > 0 && second.uploaded_bytes < first.uploaded_bytes);
+
+    // Only the glyph that is new is drawn into the atlas.
+    let changed = frame(&["FPS 69", "16.7 ms"]);
+    assert_eq!(changed.buffers, 0, "{changed:?}");
+    let glyph = changed.uploaded_bytes - second.uploaded_bytes;
+    assert!(glyph > 0, "{changed:?}");
+    assert!(glyph < first.uploaded_bytes - second.uploaded_bytes);
+    assert_eq!(frame(&[]), without, "without lines it costs nothing");
 }
