@@ -34,7 +34,7 @@ Tests named `req_text_005_<criterion>_*`. Those of criteria 1 to 7 draw a scene 
 
 | Criterion | Tests |
 |---|---|
-| 1 | `crates/vibe-engine/tests/render_features/screen_text.rs`, three tests: text, size and colour; line breaks and alignment; the font, a font that is missing and a file that is no font |
+| 1 | `crates/vibe-engine/tests/render_features/text_on_screen.rs`, three tests: text, size and colour; line breaks and alignment; the font, a font that is missing and a file that is no font |
 | 2 | The same file: each of the nine places with and without an offset, in pictures of three sizes |
 | 3 | The same file: every edge of a text with an outline and a shadow is twice as far from its place at a scale of 2. `crates/vibe-engine/src/render/text/tests.rs`: the scale that a world without one has |
 | 4 | The same file, one test for the outline and one for the shadow: colour, width, and that the glyphs stay in front |

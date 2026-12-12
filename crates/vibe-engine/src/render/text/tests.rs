@@ -1,4 +1,4 @@
-//! What the tests of the pictures (`tests/render_features/screen_text.rs`) cannot see of the
+//! What the tests of the pictures (`tests/render_features/text_on_screen.rs`) cannot see of the
 //! texts of a scene. Each test that draws returns early when there is no GPU.
 
 use std::sync::Arc;
