@@ -167,10 +167,13 @@ fn req_text_005_a_size_that_cannot_be_drawn_is_left_out() {
     let mut fonts = Fonts::new();
     for size in [0.0, -5.0, f32::NAN, f32::INFINITY] {
         let text = TextOnScreen::new("text").with_look(TextLook::new(size));
-        assert!(describe(&text, None, 1.0).is_none(), "{size}");
+        assert!(
+            describe(&text.text, &text.look, None, 1.0).is_none(),
+            "{size}"
+        );
     }
     let huge = TextOnScreen::new("text").with_look(TextLook::new(1e9).with_width(-1.0));
-    let huge = describe(&huge, None, 1.0).expect("a size that is made smaller");
+    let huge = describe(&huge.text, &huge.look, None, 1.0).expect("a size that is made smaller");
     assert!(fonts.layout(&huge).size().1.is_finite());
 }
 

@@ -26,7 +26,10 @@ mod buffers;
 mod texts;
 pub(crate) use active_camera::active_camera;
 pub(crate) use buffers::{FrameBuffers, FrameData};
-pub(crate) use texts::{collect_texts, ExtractedText, ExtractedTexts};
+pub(crate) use texts::{
+    collect_texts, collect_world_texts, ExtractedText, ExtractedTexts, ExtractedWorldText,
+    SceneText,
+};
 
 /// Data needed to render an entity.
 ///
@@ -399,6 +402,8 @@ pub(crate) struct ExtractedSceneData {
     pub fog: FogSettings,
     /// The texts on the screen, from the back to the front.
     pub texts: ExtractedTexts,
+    /// The texts in the world.
+    pub world_texts: Vec<ExtractedWorldText>,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
 }
@@ -425,7 +430,9 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     };
     named.extend(sky_picture.flatten().map(Named::Sky));
     let texts = collect_texts(world);
-    named.extend(texts.fonts().map(Named::Font));
+    let world_texts = collect_world_texts(world);
+    let fonts = world_texts.iter().filter_map(|text| text.text.font);
+    named.extend(texts.fonts().chain(fonts).map(Named::Font));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -441,6 +448,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         named,
         fog,
         texts,
+        world_texts,
         read_time: start.elapsed(),
     }
 }

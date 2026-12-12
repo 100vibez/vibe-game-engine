@@ -109,7 +109,10 @@ pub mod prelude {
     pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
     // ===== TEXT =====
-    pub use crate::renderer::{ScreenPlace, TextAlign, TextLook, TextOnScreen};
+    pub use crate::renderer::{
+        ScreenPlace, TextAlign, TextFacing, TextInWorld, TextLight, TextLook, TextOnScreen,
+        TextUnits,
+    };
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
@@ -139,7 +142,8 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{
-        AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets, TextOnScreenAssets,
+        AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
+        TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};

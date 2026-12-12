@@ -31,6 +31,7 @@ mod material_textures;
 mod scene_objects;
 mod sky;
 mod targets;
+mod world_text;
 
 use self::targets::{scaled_dimensions, Targets};
 
@@ -451,6 +452,7 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
+        pass_resources.world_text = self.world_text(scene_data, stores);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -582,6 +584,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
     target.objects.clone_from(&source.objects);
+    target.world_text.clone_from(&source.world_text);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
     target.camera_view = source.camera_view;

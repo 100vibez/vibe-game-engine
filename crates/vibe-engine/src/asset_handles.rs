@@ -1,9 +1,9 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture or a font as text, in `Mesh`,
-//! `Material`, `Skybox` and `TextOnScreen`. For each of them the engine keeps a second component on the same
-//! entity, with the handles of the assets that the text names. A game reads it and never
-//! writes it. The pattern is that of `Transform` and `GlobalTransform`.
+//! `Material`, `Skybox`, `TextOnScreen` and `TextInWorld`. For each of them the engine keeps a
+//! second component on the same entity, with the handles of the assets that the text names. A
+//! game reads it and never writes it. The pattern is that of `Transform` and `GlobalTransform`.
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_core::ecs::SystemOrder;
@@ -11,7 +11,7 @@ use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
 };
 use vibe_core::{App, Phase, Plugin};
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextOnScreen};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
 use vibe_text::FontFile;
 
 use crate::asset_holds::{count_holds, AssetHolds};
@@ -121,6 +121,23 @@ impl TextOnScreenAssets {
     }
 }
 
+/// The handle of the font that the `TextInWorld` of an entity names.
+///
+/// A text in the font that comes with the engine has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextInWorldAssets {
+    font: Handle<FontFile>,
+}
+vibe_core::component!(TextInWorldAssets);
+
+impl TextInWorldAssets {
+    /// The font.
+    #[must_use]
+    pub fn font(&self) -> Handle<FontFile> {
+        self.font
+    }
+}
+
 impl AssetHandles for MeshAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Model(self.model.id()));
@@ -149,6 +166,12 @@ impl AssetHandles for SkyboxAssets {
 }
 
 impl AssetHandles for TextOnScreenAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Font(self.font.id()));
+    }
+}
+
+impl AssetHandles for TextInWorldAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Font(self.font.id()));
     }
@@ -229,6 +252,15 @@ impl NamesAssets for TextOnScreen {
     }
 }
 
+impl NamesAssets for TextInWorld {
+    type Handles = TextInWorldAssets;
+
+    fn handles(&self, names: &mut AssetNames) -> Option<TextInWorldAssets> {
+        let font = names.handle(self.look.font.as_deref()?);
+        Some(TextInWorldAssets { font })
+    }
+}
+
 /// Keeps the handle component of every entity in step with the component that names assets.
 ///
 /// It looks only at entities whose component was added, changed or removed, and writes only
@@ -295,10 +327,12 @@ impl Plugin for AssetPlugin {
                 derive_handles::<Material>,
                 derive_handles::<Skybox>,
                 derive_handles::<TextOnScreen>,
+                derive_handles::<TextInWorld>,
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
                 note_changed::<TextOnScreenAssets>,
+                note_changed::<TextInWorldAssets>,
                 count_holds,
                 load_assets,
                 mark_entities,

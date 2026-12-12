@@ -4,7 +4,9 @@ use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
-use crate::asset_handles::{MaterialAssets, MeshAssets, SkyboxAssets, TextOnScreenAssets};
+use crate::asset_handles::{
+    MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
+};
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
 /// Marks an entity that names at least one asset that is not loaded yet.
@@ -33,6 +35,7 @@ type Marked<'a> = (
     Option<&'a MaterialAssets>,
     Option<&'a SkyboxAssets>,
     Option<&'a TextOnScreenAssets>,
+    Option<&'a TextInWorldAssets>,
     Option<&'a WaitingForAssets>,
     Option<&'a FailedAssets>,
 );
@@ -66,8 +69,9 @@ pub(crate) fn mark_entities(
         look_at.extend(waiting.iter());
     }
     if std::mem::take(&mut work.loaded_failed) {
-        let named = |(entity, mesh, material, sky, text, ..): Marked<'_>| {
-            let names = mesh.is_some() || material.is_some() || sky.is_some() || text.is_some();
+        let named = |(entity, mesh, material, sky, text, world_text, ..): Marked<'_>| {
+            let texts = text.is_some() || world_text.is_some();
+            let names = mesh.is_some() || material.is_some() || sky.is_some() || texts;
             names.then_some(entity)
         };
         look_at.extend(entities.iter().filter_map(named));
@@ -78,7 +82,7 @@ pub(crate) fn mark_entities(
         let Some(marked) = entities.get(entity) else {
             continue;
         };
-        let (_, mesh, material, sky, text, is_waiting, is_failed) = marked;
+        let (_, mesh, material, sky, text, world_text, is_waiting, is_failed) = marked;
         let (mut waits, mut failed) = (false, false);
         let mut count = |named| match state_of(&stores, named) {
             LoadState::Loaded => {}
@@ -89,6 +93,7 @@ pub(crate) fn mark_entities(
         material.inspect(|handles| handles.named(&mut count));
         sky.inspect(|handles| handles.named(&mut count));
         text.inspect(|handles| handles.named(&mut count));
+        world_text.inspect(|handles| handles.named(&mut count));
         match (waits, is_waiting.is_some()) {
             (true, false) => commands.insert(entity, WaitingForAssets),
             (false, true) => commands.remove::<WaitingForAssets>(entity),
