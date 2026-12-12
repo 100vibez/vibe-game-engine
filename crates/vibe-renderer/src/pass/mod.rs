@@ -19,6 +19,7 @@
 //! | [`SkyboxPass`] | Procedural/cubemap skybox |
 //! | [`OpaquePass`] | PBR forward rendering for opaque geometry |
 //! | [`TransparentPass`] | Sorted transparent geometry |
+//! | [`WorldTextPass`] | Text in the world |
 //! | [`BloomPass`] | Bloom extraction and blur |
 //! | [`TonemapPass`] | HDR to SDR conversion |
 //! | [`AAPass`] | Anti-aliasing (TAA/FXAA) |
@@ -78,6 +79,7 @@ mod ssr_pass;
 mod temporal_pass;
 mod tonemap_pass;
 mod transparent_pass;
+mod world_text_pass;
 
 // Re-export the Node trait and related types
 pub use frame_buffers::{SceneBuffers, ViewBuffers};
@@ -108,3 +110,4 @@ pub use ssr_pass::SsrPass;
 pub use temporal_pass::TemporalPass;
 pub use tonemap_pass::TonemapPass;
 pub use transparent_pass::TransparentPass;
+pub use world_text_pass::{WorldTextPass, WorldTextSettings};

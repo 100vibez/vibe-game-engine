@@ -14,6 +14,7 @@ use super::frame_settings::FrameSettings;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::objects::{CameraLists, ObjectTable};
+use crate::text::WorldTextFrame;
 
 /// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -105,6 +106,8 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
+    /// The texts in the world, if there are any.
+    pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,
     /// Another number whenever a light or the sky changes.
@@ -158,6 +161,7 @@ impl Default for PassResources {
             delta_time: 0.0,
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
+            world_text: None,
             camera_lists: Arc::default(),
             light_version: 0,
             camera_view: glam::Mat4::IDENTITY,

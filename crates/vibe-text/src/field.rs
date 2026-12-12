@@ -82,10 +82,10 @@ fn field_of(picture: &GlyphImage, reach: f32) -> GlyphField {
             y + top * DETAIL + picture.top,
         );
         let inside = x >= 0 && y >= 0 && x < picture.width as i32 && y < picture.height as i32;
-        match inside {
-            true => picture.coverage[(y * picture.width as i32 + x) as usize],
-            false => 0,
+        if !inside {
+            return 0;
         }
+        picture.coverage[(y * picture.width as i32 + x) as usize]
     };
 
     let mut nearest = Nearest::new(width, height, reach);
@@ -139,8 +139,8 @@ fn edges_in(at: Point, corners: [u8; 4], mut each: impl FnMut(Point, Point)) {
         crossings[count] = [along(0), along(1)];
         count += 1;
     }
-    for pair in crossings[..count].chunks_exact(2) {
-        each(pair[0], pair[1]);
+    for [from, to] in crossings[..count].as_chunks().0 {
+        each(*from, *to);
     }
 }
 

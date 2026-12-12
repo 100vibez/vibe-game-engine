@@ -5,6 +5,7 @@ use cosmic_text::{
     Shaping, Style, Weight, Wrap,
 };
 
+use crate::field::FIELD_SIZE;
 use crate::{Align, Fonts, Text, TextReport, TextStyle, BUILTIN_FAMILY};
 
 /// Names one glyph of one font at one size and sub-pixel offset: the key of its picture.
@@ -29,8 +30,8 @@ pub struct PlacedGlyph {
 /// on the pixels of a screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FreeGlyph {
-    /// Which distance field to draw, see [`Fonts::field`]. It is the same key wherever the
-    /// glyph is in the text.
+    /// Which distance field to draw, see [`Fonts::field`]. A glyph has the same key at every
+    /// place and in every size.
     pub key: GlyphKey,
     /// The point on the baseline where the glyph starts, in pixels of the layout from the top
     /// left corner of the text. The field is placed relative to it, see [`crate::GlyphField`].
@@ -91,7 +92,7 @@ impl TextLayout {
             let size = glyph.font_size;
             let (flags, weight) = (glyph.cache_key_flags, glyph.font_weight);
             let id = (glyph.font_id, glyph.glyph_id);
-            let (key, ..) = CacheKey::new(id.0, id.1, size, (0.0, 0.0), weight, flags);
+            let (key, ..) = CacheKey::new(id.0, id.1, FIELD_SIZE, (0.0, 0.0), weight, flags);
             FreeGlyph {
                 key: GlyphKey(key),
                 x: glyph.x + size * glyph.x_offset,
