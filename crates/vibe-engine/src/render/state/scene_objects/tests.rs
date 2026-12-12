@@ -10,11 +10,12 @@ use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, HdrImage};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::{Material, Mesh, RenderConfig, RenderContext, Skybox};
+use vibe_renderer::{Material, Mesh, RenderConfig, Skybox};
 
 use super::RenderState;
 use crate::asset_loading::Stores;
 use crate::render::extraction::extract_scene_data;
+use crate::render::test_gpu::headless;
 use crate::render::TextureSettings;
 
 fn triangle() -> GltfScene {
@@ -60,7 +61,7 @@ fn update(state: &mut RenderState, world: &mut World) -> usize {
 }
 
 fn state() -> Option<RenderState> {
-    let context = pollster::block_on(RenderContext::new_headless(64, 64)).ok()?;
+    let context = headless(64, 64)?;
     let config = RenderConfig::default();
     let settings = TextureSettings {
         folder: None,
@@ -181,7 +182,7 @@ fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
 /// loaded, and the maps of the sky are drawn again once, in the frame in which it is.
 #[test]
 fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
-    let Some(context) = pollster::block_on(RenderContext::new_headless(64, 64)).ok() else {
+    let Some(context) = headless(64, 64) else {
         return;
     };
     let config = RenderConfig::default();

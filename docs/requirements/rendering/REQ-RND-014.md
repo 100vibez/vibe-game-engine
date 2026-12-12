@@ -5,7 +5,7 @@
 | ID | REQ-RND-014 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Step 1 of the Renderer Design, `docs/rendering/design.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -39,9 +39,7 @@ The rendering feature tests are in `crates/vibe-engine/tests/render_features/pas
 | 3 | `without_gpu_timers_the_gpu_times_are_missing` makes the device without `TIMESTAMP_QUERY`. With only `TIMESTAMP_QUERY` (as on Apple GPUs), `reports_with_timestamps_at_the_start_of_passes_arrive_later` |
 | 4 | `reports_with_timestamps_inside_encoders_arrive_later` and `..._at_the_start_of_passes_...`: no report exists right after its frame, and the next frame after the GPU is done collects it; `many_frames_without_waiting_give_reports_of_earlier_frames`. The timer polls the device only with `PollType::Poll`, which does not wait |
 | 5 | `measuring_is_off_at_first_and_can_be_switched_while_running`, `measuring_does_not_change_the_picture` (equal bytes) |
-| 6 | `DebugOverlay::add_frame_times` makes the lines; its unit tests check them. Not yet verified by running: the viewer of REQ-RND-016 does not exist yet |
-
-The status becomes `Verified` when the times were seen in the overlay of the viewer.
+| 6 | `DebugOverlay::add_frame_times` makes the lines; its unit tests check them. Seen on 2026-12-12 in the viewer of REQ-RND-016 (`examples/sponza-viewer`, key T) on an RTX 2080 Super: the two steps and the 15 passes of the frame, each pass with its CPU and GPU time |
 
 ## Notes
 

@@ -10,9 +10,9 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 69,
+        "buffers": 70,
         "textures": 53,
-        "bind_groups": 77,
+        "bind_groups": 74,
         "pipelines": 34,
         "uploaded_bytes": 38328516
       },
@@ -21,7 +21,7 @@
         "triangles": 36475858,
         "buffers": 0,
         "textures": 0,
-        "bind_groups": 2081,
+        "bind_groups": 0,
         "pipelines": 0,
         "uploaded_bytes": 340336
       }
@@ -31,9 +31,9 @@
       "first_frame": {
         "draw_calls": 33,
         "triangles": 1775056,
-        "buffers": 69,
+        "buffers": 70,
         "textures": 53,
-        "bind_groups": 77,
+        "bind_groups": 74,
         "pipelines": 34,
         "uploaded_bytes": 38370772
       },
@@ -42,7 +42,7 @@
         "triangles": 36475858,
         "buffers": 0,
         "textures": 0,
-        "bind_groups": 2081,
+        "bind_groups": 0,
         "pipelines": 0,
         "uploaded_bytes": 2610268
       }
@@ -52,9 +52,9 @@
       "first_frame": {
         "draw_calls": 271,
         "triangles": 1775056,
-        "buffers": 69,
+        "buffers": 70,
         "textures": 245,
-        "bind_groups": 141,
+        "bind_groups": 138,
         "pipelines": 34,
         "uploaded_bytes": 49513156
       },
@@ -63,7 +63,7 @@
         "triangles": 36475858,
         "buffers": 0,
         "textures": 0,
-        "bind_groups": 2081,
+        "bind_groups": 0,
         "pipelines": 0,
         "uploaded_bytes": 340336
       }

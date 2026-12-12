@@ -111,3 +111,29 @@ fn req_editor_003_the_pane_asks_for_its_size_in_physical_pixels() {
     viewport.draw(harness.state_mut());
     assert_eq!(viewport.target.size(), in_pixels(resized));
 }
+
+#[test]
+fn req_editor_003_a_pane_with_no_area_keeps_the_last_size() {
+    let dir = TempDir::new().expect("temp dir");
+    let session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_fonts)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    let mut viewport = Viewport::new();
+    viewport.draw(harness.state_mut());
+    let size = viewport.target.size();
+    assert!(size[0] > 100 && size[1] > 100, "{size:?}");
+
+    // A window made as small as it gets, as when it is minimized: the pane has no area.
+    harness.set_size(egui::vec2(0.0, 0.0));
+    harness.run();
+    let asked = harness.state().viewport.size_px;
+    assert!(asked.contains(&0), "the pane asks for {asked:?}");
+    viewport.draw(harness.state_mut());
+    assert_eq!(viewport.target.size(), size);
+}

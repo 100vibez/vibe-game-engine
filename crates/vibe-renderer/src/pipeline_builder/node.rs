@@ -13,7 +13,7 @@ use crate::graph::{
     ComputePassCallback, ComputePassExecutionContext, RenderPassCallback,
     RenderPassExecutionContext, TextureHandle, TextureResource,
 };
-use crate::pass::{NodeContext, NodeError, PassResources, TargetViews};
+use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources, TargetViews};
 
 /// The textures that a pass declares, as read or written, with their names.
 pub(crate) type Declared = HashMap<TextureHandle, String>;
@@ -26,6 +26,9 @@ pub(super) struct PassParts<N, R> {
     pub handles: FrameTargets,
     pub declared: Arc<Declared>,
     pub node: KeptNode<N>,
+    /// What the node asks for with `NodeContext::bind_groups`. They are made in the first run,
+    /// and go when the frame is put together again.
+    pub bind_groups: Mutex<Option<KeptBindGroups>>,
     pub run: R,
 }
 
@@ -60,10 +63,13 @@ where
         let Some(node) = node.as_ref() else {
             return;
         };
+        let mut bind_groups = self.bind_groups.lock().expect("bind groups lock poisoned");
+        let bind_groups = bind_groups.get_or_insert_with(|| KeptBindGroups::new(running.device));
         let mut node_ctx = NodeContext {
             device: running.device,
             queue: running.queue,
             encoder: running.encoder,
+            bind_groups,
             frame_index: resources.frame_index,
             delta_time: resources.delta_time,
             surface_format: resources.surface_format,
@@ -71,6 +77,7 @@ where
         if let Err(err) = (self.run)(node, &mut node_ctx, &resources) {
             log::warn!("Render graph pass '{}' failed: {}", name, err);
         }
+        node_ctx.bind_groups.end_run();
     }
 }
 

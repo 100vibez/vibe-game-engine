@@ -6,6 +6,7 @@ use wgpu::{
 };
 
 use super::{SsaoCameraUniform, SsaoParams, SsaoSettings};
+use crate::pass::KeptBindGroups;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Occlusion and distance, at half the resolution.
@@ -123,9 +124,9 @@ impl SsaoPipeline {
     /// Renders SSAO and returns the result, at the resolution of the picture.
     ///
     /// `normal_view` has normals in view space.
-    pub fn render(
+    pub(crate) fn render(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         encoder: &mut CommandEncoder,
         depth_view: &TextureView,
         normal_view: &TextureView,
@@ -135,7 +136,7 @@ impl SsaoPipeline {
         let Targets { work, output, .. } = &self.targets;
         let camera = self.camera_buffer.as_entire_binding();
         self.generate.draw(
-            device,
+            groups,
             encoder,
             &work[0],
             vec![
@@ -149,11 +150,11 @@ impl SsaoPipeline {
             // Rows go from the first texture to the second, and columns go back.
             for (i, direction) in self.blur_directions.iter().enumerate() {
                 let inputs = vec![direction.as_entire_binding(), View(&work[i])];
-                self.blur.draw(device, encoder, &work[1 - i], inputs);
+                self.blur.draw(groups, encoder, &work[1 - i], inputs);
             }
         }
         let inputs = vec![camera, View(&work[0]), View(depth_view)];
-        self.upscale.draw(device, encoder, output, inputs);
+        self.upscale.draw(groups, encoder, output, inputs);
         output
     }
 
@@ -238,7 +239,7 @@ impl Stage {
 
     fn draw(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         encoder: &mut CommandEncoder,
         target: &TextureView,
         inputs: Vec<wgpu::BindingResource<'_>>,
@@ -247,7 +248,7 @@ impl Stage {
             .zip(inputs)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some(self.label),
             layout: &self.layout,
             entries: &entries,

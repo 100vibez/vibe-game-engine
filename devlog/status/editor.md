@@ -40,8 +40,8 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Measure | Value |
 |---|---|
 | Editor requirements | 66: 60 `Verified`, 5 `Implemented` (014, 019, 048, 051, 053), 1 `Superseded` (061) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 329 |
-| Functions marked `#[test]` in the crate | 504 |
+| Tests named after a requirement (`req_editor_NNN_*`) | 330 |
+| Functions marked `#[test]` in the crate | 509 |
 | Picture snapshots | 9 |
 
 Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 are `Implemented` until they are fixed; 048 needs a change of code before a test can see the title (#494).
@@ -50,7 +50,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 
 | Item | Issue | Waits for |
 |---|---|---|
-| Fixes for the bugs that the tests of #474 found, and the window title for a test | #488, #489, #490, #491, #493, #494 | |
+| Fixes for the bugs that the tests of #474 found, and the window title for a test | #488, #489, #490, #491, #494 | |
 | Play mode that runs the scene | none | |
 | File operations in the Assets pane | none | |
 

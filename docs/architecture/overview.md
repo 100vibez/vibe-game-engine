@@ -63,7 +63,7 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 | `PhysicsPlugin` | The physics resources, and the systems of physics in the phase `FixedStep` |
 | `InputPlugin` | The input resources, and the systems that write them in the phase `Input` |
 | `DefaultPlugins` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
-| `FlyCameraPlugin` | Keyboard movement for the first camera |
+| `FlyCameraPlugin` | Moves the camera that is drawn from with the keyboard, and turns it with the mouse |
 
 ## The frame
 

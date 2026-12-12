@@ -4,12 +4,13 @@
 //! enabling efficient hierarchical depth queries for ray marching and culling.
 
 use bytemuck::{Pod, Zeroable};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use wgpu::{
     BindGroupLayout, Buffer, BufferUsages, ComputePipeline, Device, Queue, RenderPipeline, Sampler,
     Texture, TextureView,
 };
 
+use crate::pass::KeptBindGroups;
 use crate::{shader, work::prelude::*};
 
 use super::{HIZ_FORMAT, HIZ_WORKGROUP_SIZE};
@@ -89,16 +90,7 @@ impl HizPyramid {
             ..Default::default()
         });
 
-        let mip_views = (0..mip_count)
-            .map(|level| {
-                texture.create_view(&wgpu::TextureViewDescriptor {
-                    label: Some(&format!("HiZ Mip {level}")),
-                    base_mip_level: level,
-                    mip_level_count: Some(1),
-                    ..Default::default()
-                })
-            })
-            .collect();
+        let mip_views = create_mip_views(&texture, mip_count);
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("HiZ Sampler"),
@@ -165,6 +157,8 @@ pub struct HizPyramidPipeline {
     pub max_mip_levels: u32,
     /// Scratch texture for mip reduction to avoid read/write hazards.
     scratch: Mutex<Option<ScratchTexture>>,
+    /// The pyramid of the last frame, with a view of each level.
+    levels: Mutex<Option<(Texture, Vec<TextureView>)>>,
 }
 
 impl HizPyramidPipeline {
@@ -311,103 +305,48 @@ impl HizPyramidPipeline {
             params_buffers,
             max_mip_levels: Self::MAX_MIP_LEVELS,
             scratch: Mutex::new(None),
+            levels: Mutex::new(None),
         }
     }
 
-    /// Generates all mip levels of the HiZ pyramid from a depth buffer.
-    ///
-    /// # Arguments
-    /// * `encoder` - Command encoder to record commands into
-    /// * `device` - The wgpu device
-    /// * `queue` - The wgpu queue for buffer writes
-    /// * `depth_view` - View of the source depth buffer (Depth32Float or R32Float)
-    /// * `hiz` - The HiZ pyramid to generate into
-    pub fn generate(
+    /// Generates all mip levels of the HiZ pyramid in a texture of the render graph.
+    pub(crate) fn generate_from_texture(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         device: &Device,
         queue: &Queue,
-        depth_view: &TextureView,
-        hiz: &HizPyramid,
-    ) {
-        let scratch = self.ensure_scratch_texture(device, hiz.width, hiz.height, hiz.mip_count);
-        let scratch_view = scratch.create_view(&wgpu::TextureViewDescriptor {
-            label: Some("HiZ Scratch Full View"),
-            ..Default::default()
-        });
-        // First pass: copy/convert depth to mip 0
-        self.copy_depth_to_mip_0(encoder, device, depth_view, &hiz.mip_views[0]);
-
-        // Subsequent passes: generate each mip level from the previous
-        for level in 1..hiz.mip_count {
-            let (src_w, src_h) = hiz.mip_dimensions(level - 1);
-            self.copy_mip_to_scratch(
-                encoder,
-                &hiz.texture,
-                scratch.as_ref(),
-                level - 1,
-                src_w,
-                src_h,
-            );
-            self.generate_mip(
-                encoder,
-                device,
-                queue,
-                &scratch_view,
-                &hiz.mip_views[level as usize],
-                level - 1,
-                level,
-                src_w,
-                src_h,
-            );
-        }
-    }
-
-    /// Generates all mip levels of the HiZ pyramid using a raw texture handle.
-    ///
-    /// This is useful for render-graph transient textures where only the texture
-    /// handle is available (no `HizPyramid` struct).
-    pub fn generate_from_texture(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        device: &Device,
-        queue: &Queue,
+        groups: &mut KeptBindGroups,
         depth_view: &TextureView,
         hiz_texture: &Texture,
         width: u32,
         height: u32,
     ) {
         let mip_count = HizPyramid::mip_count_for_size(width, height);
-        let scratch = self.ensure_scratch_texture(device, width, height, mip_count);
-        let scratch_view = scratch.create_view(&wgpu::TextureViewDescriptor {
-            label: Some("HiZ Scratch Full View"),
-            ..Default::default()
-        });
-        let mip_views: Vec<TextureView> = (0..mip_count)
-            .map(|level| {
-                hiz_texture.create_view(&wgpu::TextureViewDescriptor {
-                    label: Some(&format!("HiZ Mip {level}")),
-                    base_mip_level: level,
-                    mip_level_count: Some(1),
-                    ..Default::default()
-                })
-            })
-            .collect();
+        let scratch_view = self.ensure_scratch_texture(device, width, height, mip_count);
+        let mut kept = self.levels.lock().expect("HiZ levels lock poisoned");
+        // The graph may have given the pyramid another texture than in the frame before.
+        let (_, mip_views) = match kept.take() {
+            Some(levels) if levels.0 == *hiz_texture => kept.insert(levels),
+            _ => kept.insert((
+                hiz_texture.clone(),
+                create_mip_views(hiz_texture, mip_count),
+            )),
+        };
 
-        self.copy_depth_to_mip_0(encoder, device, depth_view, &mip_views[0]);
+        self.copy_depth_to_mip_0(encoder, groups, depth_view, &mip_views[0]);
         for level in 1..mip_views.len() {
             let (src_w, src_h) = mip_dimensions_for_size(width, height, (level - 1) as u32);
             self.copy_mip_to_scratch(
                 encoder,
                 hiz_texture,
-                scratch.as_ref(),
+                scratch_view.texture(),
                 (level - 1) as u32,
                 src_w,
                 src_h,
             );
             self.generate_mip(
                 encoder,
-                device,
+                groups,
                 queue,
                 &scratch_view,
                 &mip_views[level],
@@ -423,11 +362,11 @@ impl HizPyramidPipeline {
     fn copy_depth_to_mip_0(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         depth_view: &TextureView,
         dst_view: &TextureView,
     ) {
-        let bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Copy Bind Group"),
             layout: &self.copy_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -461,7 +400,7 @@ impl HizPyramidPipeline {
     fn generate_mip(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         queue: &Queue,
         src_view: &TextureView,
         dst_view: &TextureView,
@@ -472,7 +411,7 @@ impl HizPyramidPipeline {
     ) {
         self.dispatch_mip_from_float(
             encoder,
-            device,
+            groups,
             queue,
             src_view,
             dst_view,
@@ -487,7 +426,7 @@ impl HizPyramidPipeline {
     fn dispatch_mip_from_float(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         queue: &Queue,
         src_view: &TextureView,
         dst_view: &TextureView,
@@ -499,7 +438,7 @@ impl HizPyramidPipeline {
     ) {
         self.dispatch_mip(
             encoder,
-            device,
+            groups,
             queue,
             &self.reduce_pipeline,
             &self.src_layout,
@@ -516,7 +455,7 @@ impl HizPyramidPipeline {
     fn dispatch_mip(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         queue: &Queue,
         pipeline: &ComputePipeline,
         src_layout: &BindGroupLayout,
@@ -550,7 +489,7 @@ impl HizPyramidPipeline {
             });
         queue.upload_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
 
-        let src_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let src_bind_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Src Bind Group"),
             layout: src_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -559,7 +498,7 @@ impl HizPyramidPipeline {
             }],
         });
 
-        let dst_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let dst_bind_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("HiZ Dst Bind Group"),
             layout: &self.dst_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -568,7 +507,7 @@ impl HizPyramidPipeline {
             }],
         });
 
-        let params_bind_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        let params_bind_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some(&format!("HiZ Params Bind Group Mip {dst_mip_level}")),
             layout: &self.params_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -598,7 +537,7 @@ impl HizPyramidPipeline {
         width: u32,
         height: u32,
         mip_count: u32,
-    ) -> Arc<Texture> {
+    ) -> TextureView {
         let mut scratch_guard = self
             .scratch
             .lock()
@@ -623,7 +562,10 @@ impl HizPyramidPipeline {
                 texture_binding_view_dimension: None,
             });
             *scratch_guard = Some(ScratchTexture {
-                texture: Arc::new(texture),
+                view: texture.create_view(&wgpu::TextureViewDescriptor {
+                    label: Some("HiZ Scratch Full View"),
+                    ..Default::default()
+                }),
                 width,
                 height,
                 mip_count,
@@ -632,7 +574,7 @@ impl HizPyramidPipeline {
         scratch_guard
             .as_ref()
             .expect("HiZ scratch texture must be initialized")
-            .texture
+            .view
             .clone()
     }
 
@@ -668,10 +610,23 @@ impl HizPyramidPipeline {
 }
 
 struct ScratchTexture {
-    texture: Arc<Texture>,
+    view: TextureView,
     width: u32,
     height: u32,
     mip_count: u32,
+}
+
+/// A view of each level of a pyramid.
+fn create_mip_views(pyramid: &Texture, mip_count: u32) -> Vec<TextureView> {
+    let view = |level| {
+        pyramid.create_view(&wgpu::TextureViewDescriptor {
+            label: Some(&format!("HiZ Mip {level}")),
+            base_mip_level: level,
+            mip_level_count: Some(1),
+            ..Default::default()
+        })
+    };
+    (0..mip_count).map(view).collect()
 }
 
 fn mip_dimensions_for_size(width: u32, height: u32, level: u32) -> (u32, u32) {

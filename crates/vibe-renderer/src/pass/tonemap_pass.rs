@@ -319,9 +319,8 @@ impl Node for TonemapPass {
         let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
 
-        // Create bind group
-        let bind_group = self.pipeline.create_bind_group(
-            ctx.device,
+        let bind_group = self.pipeline.bind_group(
+            ctx.bind_groups,
             hdr_view,
             bloom_view,
             &self.uniform_buffer,

@@ -69,3 +69,7 @@ Test: `req_scene_027_the_bytes_name_the_encoding_and_its_version` in `crates/vib
 
 The last open part: a registered type is read from a runtime scene into a world with no other registration (criterion 1). `SceneSpawner::spawn_runtime` puts each encoded component on its entity through the registry. The tests of REQ-SCENE-028 compare the world with that of the text scene, for types of the engine, types of a game, a type that is carried as text (criterion 2), a type with a function of its own (criterion 4), a setting (criterion 5, with `RuntimeEntity::read_setting`) and a field that names an entity (criterion 6). All seven criteria are built, so the status is `Verified`.
 
+### As built (issue #479, an instance from code)
+
+The build step has a second check, for a component whose data has the id of an entity of the scene: the bytes have to give the same component as the text when the scene is spawned as an instance from code (REQ-SCENE-028, criterion 5). A component that does not pass is carried as text, with the reason in `BuiltScene::kept_as_text`. A type whose fields that name an entity are all `EntityRef` passes. A type that holds the id of an entity in a field of another kind does not, and is loaded more slowly.
+
