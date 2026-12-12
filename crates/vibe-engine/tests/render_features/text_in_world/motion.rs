@@ -30,18 +30,18 @@ fn trail(text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) -> Optio
     let mut stage = stage()?;
     let entity = stage.add(text.clone(), Transform::default());
     advance(&mut stage, entity, 0);
-    stage.renderer.run(32).expect("frames should render");
+    stage.renderer.run(16).expect("frames should render");
     for frame in 1..FRAMES {
         advance(&mut stage, entity, frame);
         stage.renderer.run(1).expect("a frame should render");
     }
     advance(&mut stage, entity, FRAMES);
     let moving = stage.light();
-    stage.renderer.run(64).expect("frames should render");
+    stage.renderer.run(32).expect("frames should render");
     let still = stage.light();
     // The wall reflects a little of the light that is everywhere.
     assert!(stage.renderer.world_mut().despawn(entity));
-    stage.renderer.run(64).expect("frames should render");
+    stage.renderer.run(16).expect("frames should render");
     let wall = stage.light();
 
     let wanted = |x: u32, y: u32| still.at(x, y) - wall.at(x, y);

@@ -7,12 +7,12 @@ use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::Smoothing;
 
-/// The pixels of a row or a column that are partly covered, and how often it goes from
-/// covered to not covered or back.
+/// The pixels of a row that are between a tenth and nine tenths covered, and how often the row
+/// goes from covered to not covered or back.
 fn edges(line: impl Iterator<Item = f32>) -> (usize, usize) {
     let (mut partly, mut crossed, mut inside) = (0, 0, false);
     for light in line {
-        partly += usize::from((0.02..0.98).contains(&light));
+        partly += usize::from((0.1..0.9).contains(&light));
         if (light > 0.5) != inside {
             inside = !inside;
             crossed += 1;
@@ -23,11 +23,13 @@ fn edges(line: impl Iterator<Item = f32>) -> (usize, usize) {
 
 #[test]
 fn req_text_006_3_edges_are_sharp_from_near() {
-    for (smoothed, frames, limit) in [(Smoothing::None, 1, 1.2), (Smoothing::Temporal, 32, 2.0)] {
+    for (smoothed, frames, limit) in [(Smoothing::None, 1, 1.2), (Smoothing::Temporal, 32, 1.6)] {
         let mut stage = require_gpu!(Stage::new(&smoothing(smoothed)));
         // The straight strokes of these letters are 40 pixels wide, 8 times as many as the
-        // distance field has texels for them.
-        stage.add(white("HLE", 11.0), Transform::default());
+        // distance field has texels for them. They are tilted a little, so that their edges are
+        // at every place between two pixels.
+        let tilted = Transform::default().with_rotation(Quat::from_rotation_z(0.1));
+        stage.add(white("HLE", 11.0), tilted);
         stage.renderer.run(frames).expect("frames should render");
         stage.save(&format!("near_{}", frames > 1));
         let light = stage.light();
@@ -38,8 +40,8 @@ fn req_text_006_3_edges_are_sharp_from_near() {
         }
         let width = partly as f32 / crossed as f32;
         println!("{width} pixels in each of {crossed} edges");
-        // Between the covered pixels and the others is one that is partly covered, and two when
-        // temporal anti-aliasing mixes the pixels around each.
+        // An edge that goes evenly from covered to not covered over one pixel gives 0.8.
+        // Temporal anti-aliasing mixes the pixels around each.
         assert!(crossed > 1000, "the letters have {crossed} edges");
         assert!(width < limit, "an edge is {width} pixels wide");
     }

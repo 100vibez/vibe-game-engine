@@ -64,7 +64,7 @@ On an RTX 2080 Super, at 480 x 270 pixels, by the tests of the requirement.
 
 | What | Result | Without the solution |
 |---|---|---|
-| Width of an edge, letters as high as the picture | 0.8 pixels; 1.6 with temporal anti-aliasing | |
+| Width of an edge from 10 to 90 percent of the light, letters as high as the picture | 0.7 pixels; 1.1 with temporal anti-aliasing | |
 | Small text (5 to 12 pixels) while the camera moves: change of the light of the letters that has no reason, as a part of the change that has one | 0.01 to 0.07; 0.14 when turned by 69 degrees | 0.33 to 1.9 with one sample for each pixel |
 | The same with temporal anti-aliasing | 0.64 | 0.99 for solid bars one pixel wide |
 | Light that a text loses while it moves 2.3 pixels in each frame, with temporal anti-aliasing | 0.01 to 0.03 | 0.24 to 0.33 without its motion |
