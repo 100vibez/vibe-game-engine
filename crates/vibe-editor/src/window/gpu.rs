@@ -98,6 +98,12 @@ impl Gpu {
         }
     }
 
+    /// The title of the window as the window reports it. Empty where the platform cannot
+    /// report it: X11 and Wayland.
+    pub fn window_title(&self) -> String {
+        self.window.title()
+    }
+
     /// The size of the window's content in logical pixels.
     pub fn logical_size(&self) -> winit::dpi::LogicalSize<u32> {
         self.window
