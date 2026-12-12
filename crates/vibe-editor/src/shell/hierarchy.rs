@@ -9,6 +9,8 @@ use vibe_scene::SceneDocument;
 
 use crate::session::{EditorSession, NewEntity};
 
+use super::actions::copy_entities;
+
 /// Indentation of one tree level, in points.
 const INDENT: f32 = 16.0;
 /// What the Hierarchy pane remembers between frames.
@@ -83,7 +85,7 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut H
         });
 
     for action in actions {
-        apply(action, session, state);
+        apply(action, session, state, ui.ctx());
     }
 }
 
@@ -299,7 +301,12 @@ impl Tree<'_> {
     }
 }
 
-fn apply(action: Action, session: &mut EditorSession, state: &mut HierarchyState) {
+fn apply(
+    action: Action,
+    session: &mut EditorSession,
+    state: &mut HierarchyState,
+    ctx: &egui::Context,
+) {
     match action {
         Action::Select(ids) => session.set_selection(ids),
         Action::Toggle(id) => session.toggle_selection(id),
@@ -319,9 +326,7 @@ fn apply(action: Action, session: &mut EditorSession, state: &mut HierarchyState
         Action::Duplicate => {
             session.duplicate_selected();
         }
-        Action::Copy => {
-            session.copy_selected();
-        }
+        Action::Copy => copy_entities(session, ctx),
         Action::Paste => {
             session.paste();
         }

@@ -39,19 +39,19 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 66: 59 `Verified`, 3 `Implemented` (014, 048, 053), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 310 |
-| Functions marked `#[test]` in the crate | 488 |
+| Editor requirements | 66: 60 `Verified`, 2 `Implemented` (014, 048), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 312 |
+| Functions marked `#[test]` in the crate | 490 |
 | Picture snapshots | 9 |
 
-Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. #488 and #491 are fixed, so 019 and 051 are `Verified` again; 048 needs a change of code before a test can see the title (#494).
+Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. #488, #489 and #491 are fixed, so 019, 051 and 053 are `Verified` again; 048 needs a change of code before a test can see the title (#494).
 
 ## Not done
 
 | Item | Issue | Waits for |
 |---|---|---|
 | The engine renderer in the viewport: meshes, materials, lights; more than 256 entities (REQ-EDITOR-068 to 071). Children are drawn at their world transform since #443 | #321 | #86 |
-| Fixes for the bugs that the tests of #474 found, and the window title for a test | #489, #490, #494 | |
+| Fixes for the bugs that the tests of #474 found, and the window title for a test | #490, #494 | |
 | Play mode that runs the scene | none | the engine renderer in the viewport |
 | File operations in the Assets pane | none | |
 

@@ -111,3 +111,12 @@ pub fn console_has(harness: &mut Shell, text: &str) -> bool {
     harness.run();
     harness.query_by_label_contains(text).is_some()
 }
+
+/// The text that the last frame put on the system clipboard, if any.
+pub fn copied_text(harness: &Shell) -> Option<String> {
+    let commands = &harness.output().platform_output.commands;
+    commands.iter().find_map(|command| match command {
+        egui::OutputCommand::CopyText(text) => Some(text.clone()),
+        _ => None,
+    })
+}
