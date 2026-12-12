@@ -88,19 +88,21 @@ fn req_text_005_8_a_field_that_a_scene_leaves_out_has_its_default() {
 }
 
 /// The build step writes the component as bytes, and not as the text it falls back to when
-/// the bytes do not give the component back (REQ-SCENE-026).
+/// the bytes do not give the component back (REQ-SCENE-026). Checked with every field set, and
+/// with none.
 #[test]
 fn req_text_005_8_a_runtime_scene_has_the_text_as_bytes() {
     let none = SceneSources::new(|_| Err(SceneError::Io(std::io::ErrorKind::NotFound.into())));
+    for scene in [scene(), scene_with(ComponentData::from(json!({})))] {
+        let built = RuntimeScene::build(&scene, &none, &component_registry());
 
-    let built = RuntimeScene::build(&scene(), &none, &component_registry());
-
-    let built = built.expect("the scene is built");
-    assert!(built.warnings.is_empty(), "{:?}", built.warnings);
-    let components = &built.scene.entities[0].components;
-    let text = components.iter().find(|(name, _)| name == NAME);
-    let (_, data) = text.expect("the entity has the text");
-    assert!(matches!(data, EncodedComponent::Binary(_)), "{data:?}");
+        let built = built.expect("the scene is built");
+        assert!(built.warnings.is_empty(), "{:?}", built.warnings);
+        let components = &built.scene.entities[0].components;
+        let text = components.iter().find(|(name, _)| name == NAME);
+        let (_, data) = text.expect("the entity has the text");
+        assert!(matches!(data, EncodedComponent::Binary(_)), "{data:?}");
+    }
 }
 
 #[test]

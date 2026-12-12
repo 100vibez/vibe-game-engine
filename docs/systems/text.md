@@ -1,18 +1,70 @@
 # Text
 
-Text is a part of the engine ([ADR-0004](../decisions/ADR-0004-text-rendering.md)). This page describes the first stage: fonts and layout, drawing on the screen, and the debug overlay drawn with them. Text for games as a component, text in the world and interfaces inside games come later.
+Text is a part of the engine ([ADR-0004](../decisions/ADR-0004-text-rendering.md)). This page describes fonts and layout, text of a game on the screen, and the debug overlay. Text in the world and interfaces inside games come later.
 
 | Part | Crate | Knows the GPU |
 |---|---|---|
 | Fonts, layout, glyph pictures | `vibe-text` | No |
 | Drawing on a render target | `vibe-renderer`, module `text` | Yes |
+| Text of a game on the screen | `vibe-renderer`, `TextOnScreen`; `vibe-engine` draws it | Through the renderer |
 | Debug overlay | `vibe-engine`, `DebugOverlay` | Through the renderer |
+
+## Text on the screen
+
+A game shows text by giving an entity the component `TextOnScreen` ([REQ-TEXT-005](../requirements/text/REQ-TEXT-005.md), [ADR-0019](../decisions/ADR-0019-screen-text.md)).
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let look = TextLook::new(32.0)
+    .with_font("fonts/title.ttf")
+    .with_color(Color::YELLOW)
+    .with_outline(1.5, Color::BLACK);
+let score = TextOnScreen::new("Score 0")
+    .with_look(look)
+    .at(ScreenPlace::TopRight, [-16.0, 16.0]);
+
+let mut scene = SceneDocument::new("Level");
+scene.spawn("Score").component("TextOnScreen", &score).build();
+```
+
+A system changes it as any other component. Hide it with `visible`, or remove the component.
+
+```rust,ignore
+fn show_score(score: Res<Score>, mut texts: Query<&mut TextOnScreen, With<ScoreText>>) {
+    for mut text in &mut texts {
+        text.text = format!("Score {}", score.0);
+    }
+}
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `text` | The text. `\n` starts a new line | Empty |
+| `look.font` | The path of a font file against the [asset root](../rendering/basics.md#where-files-are-read-from) | The built-in font |
+| `look.size` | The size of the font | 20 |
+| `look.color` | Linear RGBA, as the colours of materials | White |
+| `look.align` | `Left`, `Center`, `Right` or `Justified`, inside the width of the text | `Left` |
+| `look.width` | The width at which lines break | None: lines break only at `\n` |
+| `look.outline` | A line around the glyphs: `width` and `color` | None |
+| `look.shadow` | A copy of the text behind it, moved by `width` to the right and down, in `color` | None |
+| `place` | A corner, the middle of an edge, or the centre of the screen. The same point of the text is put there | `TopLeft` |
+| `offset` | How far the text is moved from its place, to the right and down | 0, 0 |
+| `order` | Of two texts that overlap, the one with the higher order is in front | 0 |
+| `visible` | Whether it is drawn | `true` |
+
+- Lengths are in the units of the window size, as for the window itself. The scale of the display multiplies them. The engine keeps that scale in the resource `DisplayScale`; a program without a window, such as one with `HeadlessRenderer`, can insert its own.
+- The text is drawn after exposure and tone mapping, at the resolution of the display, also when `RenderConfig` draws the scene smaller. So its colour on the screen is the one that was asked for.
+- On the screen an outline is at most 8 pixels wide.
+- A font is an asset: the text is not drawn until the font is loaded, and `WaitingForAssets` and `FailedAssets` tell about it ([Whether an asset is loaded](../rendering/basics.md#whether-an-asset-is-loaded)). A font that fails is written to the log, and the text is drawn in the built-in font.
+- A text that does not change is not laid out again, and sends nothing to the GPU while the debug overlay is off.
 
 ## Fonts
 
 `Fonts` holds the fonts that texts can use. It starts with one font, the one that comes with the engine: JetBrains Mono NL, whose characters are all equally wide. The file and its licence (SIL Open Font License 1.1) are in `crates/vibe-text/assets/fonts/`; the editor uses the same file. `vibe_text::BUILTIN_FONT_LICENSE` holds the licence text for programs that must show it.
 
-- A game adds its fonts with `Fonts::load(name, bytes)`, which returns the families in the file. Texts refer to a font by family, weight and style.
+- `Fonts::load(name, bytes)` adds a font file and returns the families in it. A `Text` refers to a font by family, weight and style.
+- `FontFile` is the content of a font file that was read and checked; the engine keeps the fonts of a game as such. `Fonts::add_as(family, &file)` adds one under a family name of the caller, whatever names, weight and style the file states.
 - The fonts of the operating system are used only after `Fonts::load_system_fonts()`. They differ between machines and do not exist on the web.
 - When a font has no glyph for a character, the next font is tried: the family the text asks for, then the built-in font, then the other loaded fonts in the order of loading. The order is the same on every machine, so the same text has the same size everywhere.
 - A font that cannot be loaded, a family that no font has, and a character that no font has are each reported once: to the log as a warning, and to `Fonts::take_reports`. A character that no font has is drawn as the empty box of the font.
@@ -38,7 +90,7 @@ let (width, height) = layout.size();
 layouts.end_frame();
 ```
 
-## Drawing
+## Drawing the glyphs
 
 `vibe_renderer::ScreenText` draws laid out texts on a render target, without `glyphon`. Each frame, `prepare` takes the texts with their positions, colours and an optional outline, and `render` (or `draw` in a render pass of one's own) draws them.
 
@@ -68,3 +120,4 @@ The overlay is drawn without a window too: the tests in `crates/vibe-engine/src/
 | [REQ-TEXT-002](../requirements/text/REQ-TEXT-002.md) | The debug overlay can be read on every display and over every picture |
 | [REQ-TEXT-003](../requirements/text/REQ-TEXT-003.md) | Text is laid out correctly in all supported writing systems |
 | [REQ-TEXT-004](../requirements/text/REQ-TEXT-004.md) | Text that does not change costs no layout |
+| [REQ-TEXT-005](../requirements/text/REQ-TEXT-005.md) | A game can show text on the screen |
