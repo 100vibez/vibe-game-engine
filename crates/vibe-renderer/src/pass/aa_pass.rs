@@ -153,14 +153,19 @@ impl Node for AAPass {
                     self.width,
                     self.height,
                     ctx.queue,
-                    ctx.device,
+                    ctx.bind_groups,
                 );
             }
             AAMode::Off => {
                 // Turned off at runtime: tone mapping still wrote to the
                 // intermediate texture, so copy it to the surface.
-                self.blit_pipeline
-                    .blit(ctx.encoder, ctx.queue, ctx.device, ldr_view, surface_view);
+                self.blit_pipeline.blit(
+                    ctx.encoder,
+                    ctx.queue,
+                    ctx.bind_groups,
+                    ldr_view,
+                    surface_view,
+                );
             }
         }
 

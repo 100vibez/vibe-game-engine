@@ -12,6 +12,7 @@ use wgpu::{
 use crate::pipeline_config::DebugVisualization;
 use crate::shader;
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
@@ -99,8 +100,8 @@ impl ShadowAtlasDebugPipeline {
         }
     }
 
-    fn create_bind_group(&self, device: &Device, shadow_atlas: &TextureView) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn bind_group(&self, groups: &mut KeptBindGroups, shadow_atlas: &TextureView) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -212,15 +213,15 @@ impl ShadowCascadesDebugPipeline {
         }
     }
 
-    fn create_bind_group(
+    fn bind_group(
         &self,
-        device: &Device,
+        groups: &mut KeptBindGroups,
         depth_view: &TextureView,
         depth_sampler: &Sampler,
         csm_uniform: &Buffer,
         params_buffer: &Buffer,
     ) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Shadow Cascades Debug Bind Group"),
             layout: &self.bind_group_layout,
             entries: &[
@@ -336,9 +337,7 @@ impl Node for ShadowDebugPass {
                 }
             };
             let shadow_view: &wgpu::TextureView = &shadow_arc;
-            let bind_group = self
-                .atlas_pipeline
-                .create_bind_group(ctx.device, shadow_view);
+            let bind_group = self.atlas_pipeline.bind_group(ctx.bind_groups, shadow_view);
             pass.set_pipeline(&self.atlas_pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw_counted(0..3, 0..1);
@@ -351,8 +350,8 @@ impl Node for ShadowDebugPass {
             ctx.queue
                 .upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
 
-            let bind_group = self.cascades_pipeline.create_bind_group(
-                ctx.device,
+            let bind_group = self.cascades_pipeline.bind_group(
+                ctx.bind_groups,
                 depth_view,
                 &self.depth_sampler,
                 csm_uniform.as_ref(),
@@ -370,9 +369,7 @@ impl Node for ShadowDebugPass {
                 }
             };
             let shadow_view: &wgpu::TextureView = &shadow_arc;
-            let bind_group = self
-                .atlas_pipeline
-                .create_bind_group(ctx.device, shadow_view);
+            let bind_group = self.atlas_pipeline.bind_group(ctx.bind_groups, shadow_view);
             pass.set_pipeline(&self.atlas_pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw_counted(0..3, 0..1);

@@ -37,6 +37,7 @@ use crate::objects::{create_objects_layout, DrawObject};
 use crate::shader;
 use crate::vertex::Vertex;
 
+use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
 
@@ -138,8 +139,8 @@ impl DepthPrepassPipeline {
         }
     }
 
-    fn create_camera_bind_group(&self, device: &Device, buffer: &wgpu::Buffer) -> BindGroup {
-        device.make_bind_group(&wgpu::BindGroupDescriptor {
+    fn camera_bind_group(&self, groups: &mut KeptBindGroups, buffer: &wgpu::Buffer) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Depth Prepass Camera Bind Group"),
             layout: &self.camera_bind_group_layout,
             entries: &[wgpu::BindGroupEntry {
@@ -264,8 +265,7 @@ impl DepthPrepass {
 
         let camera_buffer = &resources.view()?.camera;
 
-        let camera_bind_group =
-            pipeline.create_camera_bind_group(ctx.device, camera_buffer.as_ref());
+        let camera_bind_group = pipeline.camera_bind_group(ctx.bind_groups, camera_buffer.as_ref());
 
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Depth Prepass"),

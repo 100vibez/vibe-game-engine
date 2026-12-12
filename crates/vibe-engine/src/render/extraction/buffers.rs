@@ -54,12 +54,18 @@ impl FrameBuffers {
     pub(crate) fn new(gpu: (&Device, &Queue), data: &FrameData<'_>) -> Self {
         let contents = Contents::new(data);
         let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
-        let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes);
+        let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes, 0);
         Self {
             camera: make("Camera Uniform Buffer", uniform, contents.camera()),
             sky: make("Skybox Uniform Buffer", uniform, contents.sky()),
             lighting: make("Lighting", uniform, contents.lighting()),
-            lamp_lists: make("Lamp Lists", storage, contents.lists()),
+            lamp_lists: KeptBuffer::new(
+                gpu,
+                "Lamp Lists",
+                storage,
+                contents.lists(),
+                LAMP_LISTS_ROOM,
+            ),
             lamps: make("Lamps", storage, contents.lamps()),
             fog: make("Fog Uniform Buffer", uniform, contents.fog()),
             contact_shadow: make(
@@ -101,6 +107,11 @@ impl FrameBuffers {
         }
     }
 }
+
+/// Bytes that the lists of lamps have room for at first: 64 lamps in each of their 3,456 blocks.
+/// How long the lists are depends on the place of the camera, so a size that follows the first
+/// frame would be outgrown when the camera moves.
+const LAMP_LISTS_ROOM: u64 = 1 << 20;
 
 /// A buffer can not be empty, so a scene without lamps has one lamp of zeros.
 const NO_LAMP: [u8; size_of::<LampUniform>()] = [0; size_of::<LampUniform>()];
@@ -194,14 +205,16 @@ struct KeptBuffer {
 }
 
 impl KeptBuffer {
+    /// Makes a buffer with `data`, and with room for at least `room` bytes.
     fn new(
         (device, queue): (&Device, &Queue),
         label: &'static str,
         usage: BufferUsages,
         data: &[u8],
+        room: u64,
     ) -> Self {
         let usage = usage | BufferUsages::COPY_DST;
-        let buffer = make_buffer(device, label, usage, data.len());
+        let buffer = make_buffer(device, label, usage, data.len(), room);
         queue.upload_buffer(&buffer, 0, data);
         Self {
             buffer,
@@ -220,7 +233,7 @@ impl KeptBuffer {
             return;
         }
         if data.len() as u64 > self.buffer.size() {
-            self.buffer = make_buffer(device, self.label, self.usage, data.len());
+            self.buffer = make_buffer(device, self.label, self.usage, data.len(), 0);
         }
         queue.upload_buffer(&self.buffer, 0, data);
         self.written.clear();
@@ -228,8 +241,15 @@ impl KeptBuffer {
     }
 }
 
-/// Makes a buffer for contents of `len` bytes, with room to grow if it is a storage buffer.
-fn make_buffer(device: &Device, label: &str, usage: BufferUsages, len: usize) -> Arc<Buffer> {
+/// Makes a buffer for contents of `len` bytes, with room to grow if it is a storage buffer, and
+/// with at least `room` bytes.
+fn make_buffer(
+    device: &Device,
+    label: &str,
+    usage: BufferUsages,
+    len: usize,
+    room: u64,
+) -> Arc<Buffer> {
     let len = len as u64;
     let size = if usage.contains(BufferUsages::STORAGE) {
         // At least a quarter more, as a power of two.
@@ -239,7 +259,7 @@ fn make_buffer(device: &Device, label: &str, usage: BufferUsages, len: usize) ->
     };
     Arc::new(device.make_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
-        size,
+        size: size.max(room),
         usage,
         mapped_at_creation: false,
     }))
