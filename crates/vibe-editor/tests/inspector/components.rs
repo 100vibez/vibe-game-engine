@@ -72,6 +72,27 @@ fn req_editor_014_a_text_is_applied_on_enter_and_kept_on_escape() {
 }
 
 #[test]
+fn req_editor_014_a_text_is_applied_when_a_text_field_above_takes_the_focus() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir, &["Crate"]);
+    let kind = |harness: &Shell| entity(harness, "Crate").components["Light"].0["kind"].clone();
+    let steps = undo_count(&harness);
+
+    harness.get_by_label("Light kind").focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run();
+    harness.get_by_label("Light kind").type_text("spot");
+    harness.run();
+    harness.get_by_label("Name").click();
+    harness.run();
+
+    assert_eq!(kind(&harness), json!("spot"));
+    assert_eq!(entity(&harness, "Crate").name, "Crate");
+    assert_eq!(undo_count(&harness), steps + 1);
+}
+
+#[test]
 fn req_editor_014_other_values_are_shown_as_text_that_cannot_be_changed() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell(&dir, &["Crate"]);
