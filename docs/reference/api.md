@@ -40,7 +40,7 @@ brings in what most games need:
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
-| Text | `TextOnScreen`, `TextLook`, `TextAlign`, `ScreenPlace` |
+| Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |

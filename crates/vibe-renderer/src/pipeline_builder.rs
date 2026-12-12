@@ -40,6 +40,7 @@ mod frame;
 mod node;
 mod post;
 mod scene;
+mod text;
 
 pub use features::FrameFeatures;
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
