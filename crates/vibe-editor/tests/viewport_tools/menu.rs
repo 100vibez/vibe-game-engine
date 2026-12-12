@@ -6,6 +6,7 @@ use tempfile::TempDir;
 use vibe_core::Transform;
 
 use super::{harness, id, is_disabled, screen, selection, session, Shell};
+use crate::support::copied_text;
 
 /// A point of the viewport where no entity is drawn.
 const EMPTY_SPACE: Vec3 = Vec3::new(-3.0, 0.0, 3.0);
@@ -189,6 +190,16 @@ fn req_editor_053_create_offers_each_kind_and_copy_copies() {
     let copied = harness.state().session.clipboard().iter();
     let copied: Vec<&str> = copied.map(|entity| entity.name.as_str()).collect();
     assert_eq!(copied, ["Far"]);
+}
+
+#[test]
+fn req_editor_053_copy_puts_the_names_on_the_system_clipboard() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with_box(&dir);
+    right_click_in_scene(&mut harness, Vec3::new(3.0, 0.0, 0.0));
+    harness.get_by_label("Copy").click();
+    harness.step();
+    assert_eq!(copied_text(&harness).as_deref(), Some("Far"));
 }
 
 #[test]
