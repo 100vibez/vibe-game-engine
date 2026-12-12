@@ -197,8 +197,11 @@ fn req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping() {
     config.bloom = Bloom::Glow(BloomSettings::default());
     let mut renderer = scene.renderer(&config).expect("there is a GPU");
     renderer.set_measuring(true);
-    renderer.run(4).expect("frames should render");
-    let times = renderer.frame_times().expect("measuring is on");
+    // Each call waits for the GPU, so the second frame finds the times of the first.
+    for _ in 0..2 {
+        renderer.run(1).expect("a frame should render");
+    }
+    let times = renderer.frame_times().expect("the first frame is done");
     let names: Vec<&str> = times.passes.iter().map(|pass| pass.name.as_str()).collect();
     let place = |name: &str| {
         let place = names.iter().position(|pass| *pass == name);
