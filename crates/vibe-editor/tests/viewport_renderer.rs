@@ -143,7 +143,7 @@ fn req_editor_068_each_operation_is_in_the_next_picture() {
     type Operation = (&'static str, fn(&mut EditorSession));
     let operations: [Operation; 8] = [
         ("Create", |session| {
-            assert!(session.create(NewEntity::Sphere))
+            assert!(session.create(NewEntity::Sphere));
         }),
         ("Inspector", |session| {
             let id = id_of(session, "Cube");

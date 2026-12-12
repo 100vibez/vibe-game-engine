@@ -56,7 +56,8 @@ impl PainterRenderer {
     }
 
     /// Draws the viewport of `shell` as the window does, for the pictures that follow.
-    pub fn draw_viewport(&mut self, shell: &mut EditorShell) {
+    /// Returns its picture.
+    pub fn draw_viewport(&mut self, shell: &mut EditorShell) -> RgbaImage {
         let gpu = (
             self.instance.clone(),
             self.adapter.clone(),
@@ -65,6 +66,8 @@ impl PainterRenderer {
         );
         let mut target = ViewportTarget::new(gpu, &mut self.painter).expect("the renderer");
         target.render(&mut self.painter, shell);
+        let [width, height] = target.size();
+        RgbaImage::from_raw(width, height, target.read_rgba()).expect("a picture of the size")
     }
 
     fn target(&self, size: [u32; 2]) -> wgpu::Texture {

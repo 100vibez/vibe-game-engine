@@ -1,7 +1,6 @@
 //! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030).
 //!
-//! Points of the scene are found on screen with the session's camera, the way the pane
-//! projects them. With the default camera an entity at the origin gets a gizmo 1.5 units
+//! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units
 //! long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
 //!
 //! The drops from the Assets pane (REQ-EDITOR-030) are in [`drop`].
@@ -13,6 +12,7 @@ mod keys;
 mod local_axes;
 mod menu;
 mod no_gizmo;
+mod overlays;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, SnapshotOptions};

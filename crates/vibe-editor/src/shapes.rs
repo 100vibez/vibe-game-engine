@@ -112,7 +112,9 @@ fn part_of(model: &GltfScene, primitive: &GltfPrimitive, place: Mat4) -> Part {
     };
     // A mirrored node turns its triangles inside out, and the engine turns them back.
     if place.determinant() < 0.0 {
-        corners.iter_mut().for_each(|corners| corners.swap(1, 2));
+        for corners in &mut corners {
+            corners.swap(1, 2);
+        }
     }
     let material = primitive.material_index;
     let material = material.and_then(|index| model.materials.get(index));
@@ -237,8 +239,8 @@ mod tests {
         assert_eq!(plane.hit(&below, Mat4::IDENTITY, Some(false)), None);
         assert_at(plane.hit(&below, Mat4::IDENTITY, Some(true)), 5.0);
 
-        // A mirror turns the surface to the other side.
-        let mirrored = Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
+        // A mirror turns the triangles to the other side.
+        let mirrored = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
         assert_eq!(plane.hit(&above, mirrored, Some(false)), None);
         assert_at(plane.hit(&below, mirrored, Some(false)), 5.0);
     }
