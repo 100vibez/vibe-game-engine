@@ -2,13 +2,14 @@
 
 use vibe_core::ecs::SystemOrder;
 use vibe_core::plugin::Plugin;
-use vibe_core::{App, Phase};
+use vibe_core::{App, Phase, StepPoses};
 
 use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped};
 use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
 use crate::step::physics_step;
+use crate::step_poses::{keep_poses_before_step, record_step_poses};
 use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
 use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
 use crate::world::PhysicsWorld;
@@ -17,7 +18,8 @@ use crate::world::PhysicsWorld;
 ///
 /// It adds the systems of physics to the phase `FixedStep`, in this order: remove what
 /// lost its components, make new bodies and colliders, apply forces, step, write the
-/// results to the components. So the simulation advances by the fixed step of the engine
+/// results to the components. It also keeps the poses before and after the step in
+/// [`StepPoses`], which the renderer draws a mix of. So the simulation advances by the fixed step of the engine
 /// (`vibe_core::FixedTime`), whatever the rate of the display.
 ///
 /// A `PhysicsConfig` or a `PhysicsWorld` that the app has already is kept.
@@ -80,6 +82,7 @@ fn add_physics(app: &mut App) {
         return;
     }
     app.world_mut().insert_resource(SystemsAdded);
+    app.world_mut().init_resource::<StepPoses>();
     app.add_event::<CollisionStarted>()
         .add_event::<CollisionStopped>();
     app.add_system_in(
@@ -93,8 +96,10 @@ fn add_physics(app: &mut App) {
             sync_changed_transforms,
             sync_changed_velocities,
             apply_forces,
+            keep_poses_before_step,
             physics_step,
             sync_transforms_to_ecs,
+            record_step_poses,
             sync_velocities_from_rapier,
         )
             .chain(),

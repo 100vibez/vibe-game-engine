@@ -13,7 +13,7 @@ use vibe_engine::renderer::{
     AutoExposure, Bloom, BloomSettings, ContactShadowSettings, ContactShadows, DebugVisualization,
     DirectionalLight, Exposure, FxaaSettings, IndirectLight, LampShadows, Material, Mesh, MeshData,
     Occlusion, PointLight, QualityTier, Reflections, RenderConfig, Smoothing, SpotLight,
-    SunShadows, Surface, Tonemapping,
+    SunShadows, Surface, TextInWorld, TextLook, Tonemapping,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -261,8 +261,9 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
     frames
 }
 
-/// `cubes_and_lamps`, with a pane of glass.
-fn cubes_lamps_and_glass() -> SceneDocument {
+/// `cubes_and_lamps`, with a pane of glass and two texts in the world. One of them is drawn only
+/// in front of the camera, since it has the same size at every distance.
+fn cubes_lamps_glass_and_texts() -> SceneDocument {
     let mut doc = cubes_and_lamps();
     let glass = Material {
         base_color: Vec4::new(0.2, 0.8, 0.3, 0.4),
@@ -272,6 +273,16 @@ fn cubes_lamps_and_glass() -> SceneDocument {
         .position(0.0, 0.5, 2.0)
         .mesh_cube()
         .material(glass)
+        .build();
+    let sign = TextInWorld::new("Glass").with_look(TextLook::new(0.5));
+    doc.spawn("Sign")
+        .position(0.0, 1.5, 2.0)
+        .component("TextInWorld", &sign)
+        .build();
+    let name = TextInWorld::new("Lamp").facing_camera().sized_on_screen();
+    doc.spawn("Name")
+        .position(0.0, 3.0, 0.0)
+        .component("TextInWorld", &name.shining(1.0))
         .build();
     doc
 }
@@ -291,12 +302,12 @@ fn made_in_a_frame(renderer: &mut HeadlessRenderer) -> [u64; 4] {
 const NOTHING: [u64; 4] = [0; 4];
 
 // REQ-RND-035, criterion 3: what the passes need is made in the first frame and kept. The
-// camera sees nothing in the first frame. It turns to the cubes and the glass, stands still,
+// camera sees nothing in the first frame. It turns to the cubes, the glass and the texts, stands still,
 // and then the cubes move.
 #[test]
 fn later_frames_make_no_gpu_objects() {
     for (name, config) in frames_of_all_features() {
-        let Some(mut renderer) = renderer(cubes_lamps_and_glass(), &config) else {
+        let Some(mut renderer) = renderer(cubes_lamps_glass_and_texts(), &config) else {
             return;
         };
         let away = std::f32::consts::PI;

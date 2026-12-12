@@ -333,12 +333,15 @@ fn gbuffer_made(frame: &mut FrameBuilder, t: &FrameTargets) -> bool {
 }
 
 /// The textures of the sun, the lamps and the probes, which surfaces read to be lit.
-fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 3] {
+pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 3] {
     [t.shadow_maps, t.lamp_shadow_maps, t.probes]
 }
 
 /// The buffers that say how the shadow maps are read.
-fn read_light_buffers(mut pass: RenderPassBuilder, t: &FrameTargets) -> RenderPassBuilder {
+pub(super) fn read_light_buffers(
+    mut pass: RenderPassBuilder,
+    t: &FrameTargets,
+) -> RenderPassBuilder {
     for buffer in [t.cascades, t.lamp_shadows].into_iter().flatten() {
         pass = pass.read_buffer(buffer);
     }

@@ -1,7 +1,9 @@
 //! Draws objects into shadow maps.
 
 use glam::Mat4;
-use wgpu::{BindGroup, BindGroupLayout, Device, Queue, RenderPass, RenderPipeline, TextureFormat};
+use wgpu::{
+    BindGroup, BindGroupLayout, Device, Features, Queue, RenderPass, RenderPipeline, TextureFormat,
+};
 
 use crate::objects::{create_objects_layout, DrawList, ObjectTable, SurfaceKind};
 use crate::pass::KeptUniform;
@@ -45,6 +47,18 @@ impl ShadowPipeline {
     /// Creates the pipelines.
     #[must_use]
     pub fn new(device: &Device) -> Self {
+        Self::with_depth(device, false)
+    }
+
+    /// Creates the pipelines for a light without a place, such as the sun. What is in front
+    /// of the depth that the map covers throws its shadow too, as if it was where the depth
+    /// begins. A GPU without [`wgpu::Features::DEPTH_CLIP_CONTROL`] cuts it off.
+    pub(crate) fn for_sun(device: &Device) -> Self {
+        let features = device.features();
+        Self::with_depth(device, features.contains(Features::DEPTH_CLIP_CONTROL))
+    }
+
+    fn with_depth(device: &Device, unclipped_depth: bool) -> Self {
         let light_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Shadow Light Layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -90,6 +104,7 @@ impl ShadowPipeline {
                 }),
                 primitive: wgpu::PrimitiveState {
                     cull_mode: None,
+                    unclipped_depth,
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {

@@ -3,7 +3,7 @@
 use crate::components::{Children, GlobalTransform, Parent, Transform};
 use crate::ecs::{Changed, Entity, Query, RemovedComponents, World};
 use glam::Mat4;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 /// What the walk reads of an entity.
@@ -176,8 +176,11 @@ impl Walk<'_, '_, '_, '_, '_> {
 /// A set of entities. An entity is a number already, so its hash is one multiplication.
 type EntitySet = HashSet<Entity, BuildHasherDefault<EntityHasher>>;
 
+/// A map from entities, with the same hash.
+pub(crate) type EntityMap<V> = HashMap<Entity, V, BuildHasherDefault<EntityHasher>>;
+
 #[derive(Default)]
-struct EntityHasher(u64);
+pub(crate) struct EntityHasher(u64);
 
 impl Hasher for EntityHasher {
     fn finish(&self) -> u64 {

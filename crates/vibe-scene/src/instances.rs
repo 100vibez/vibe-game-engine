@@ -97,6 +97,7 @@ impl SceneDocument {
             scene,
             warnings: work.warnings,
             ways: work.ways,
+            sources: work.read,
         })
     }
 }
@@ -111,6 +112,8 @@ pub(crate) struct PutIn {
     /// ids on the way to it, each as it is written in its own file. The first is the id of
     /// the instance in the document; the rest are the `source_ids` of [`derived_id`].
     pub ways: HashMap<Uuid, Vec<Uuid>>,
+    /// The sources that were read, directly or through other sources, by path.
+    pub sources: HashMap<String, SceneDocument>,
 }
 
 /// The state of putting the instances of one document in.

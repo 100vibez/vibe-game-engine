@@ -313,10 +313,13 @@ impl RenderContext {
         let device_and_queue = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Vibe Render Device"),
-                // Compressed textures are used where the GPU can read them, and GPU timers
-                // where it has them (REQ-RND-014).
+                // Compressed textures are used where the GPU can read them, GPU timers where
+                // it has them (REQ-RND-014), and unclipped depth for what throws a shadow
+                // from far away (REQ-RND-018).
                 required_features: adapter.features()
-                    & (wgpu::Features::TEXTURE_COMPRESSION_BC | crate::timing::GPU_TIMER_FEATURES),
+                    & (wgpu::Features::TEXTURE_COMPRESSION_BC
+                        | wgpu::Features::DEPTH_CLIP_CONTROL
+                        | crate::timing::GPU_TIMER_FEATURES),
                 required_limits,
                 memory_hints: Default::default(),
                 trace: Default::default(),

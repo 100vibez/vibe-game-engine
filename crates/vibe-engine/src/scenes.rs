@@ -6,7 +6,8 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
-use crate::scene::{SceneError, SceneHandle, SceneSpawner};
+use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
+use crate::scene::{RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 
 /// One request to load a scene. [`Scenes::load`] and [`Scenes::change_to`] return it, and
 /// [`Scenes::state`] says what became of it.
@@ -42,6 +43,21 @@ impl SceneState {
     }
 }
 
+/// A scene that was read and found valid, and is not in the world yet.
+enum ReadScene {
+    Text(Box<SceneDocument>),
+    Runtime(RuntimeScene),
+}
+
+impl ReadScene {
+    fn spawn(self, world: &mut World) -> Result<SceneHandle, SceneError> {
+        match self {
+            Self::Text(scene) => spawn_document(world, *scene),
+            Self::Runtime(scene) => spawn_runtime_scene(world, &scene),
+        }
+    }
+}
+
 /// What a system asked for.
 enum Ask {
     Load(SceneSource),
@@ -67,6 +83,10 @@ enum Ask {
 ///
 /// The scene that was given to `Game` is the first request ([`Scenes::initial`]).
 ///
+/// A game that was given a pack of scenes (`Game::scene_pack`) reads every
+/// [`SceneSource::File`] from the pack, by the same path. Nothing else changes: the
+/// requests, their order and their point in the frame are the same.
+///
 /// ```
 /// use vibe_engine::ecs::ResMut;
 /// use vibe_engine::prelude::*;
@@ -85,6 +105,8 @@ pub struct Scenes {
     asked: Vec<(SceneRequest, Ask)>,
     states: HashMap<SceneRequest, SceneState>,
     initial: Option<SceneRequest>,
+    /// The pack that scenes with a path are read from. `None` reads their text files.
+    pack: Option<PackedScenes>,
 }
 vibe_core::resource!(Scenes);
 
@@ -128,6 +150,11 @@ impl Scenes {
         loaded
     }
 
+    /// Makes every scene with a path come from the pack.
+    pub(crate) fn read_from_pack(&mut self, pack: PackedScenes) {
+        self.pack = Some(pack);
+    }
+
     /// Notes the scene of `Game` as the first request.
     pub(crate) fn load_initial(&mut self, scene: SceneSource) {
         self.initial = Some(self.load(scene));
@@ -159,6 +186,20 @@ impl Scenes {
         }
     }
 
+    /// Reads a scene and checks it. A scene with a path comes from the pack of the game,
+    /// when it has one: the text file is then not read, also when the pack does not have
+    /// the scene.
+    fn read(&self, world: &World, from: SceneSource) -> Result<ReadScene, SceneError> {
+        if let (Some(pack), SceneSource::File(path)) = (&self.pack, &from) {
+            let scene = pack.scene(path)?;
+            SceneSpawner::check_runtime(&scene)?;
+            return Ok(ReadScene::Runtime(scene));
+        }
+        let scene = read_scene(from)?;
+        SceneSpawner::check(world, &scene)?;
+        Ok(ReadScene::Text(Box::new(scene)))
+    }
+
     /// Loads a scene. With `alone`, every loaded scene is removed first, once the new one is
     /// read and found valid.
     fn load_now(
@@ -168,13 +209,11 @@ impl Scenes {
         from: SceneSource,
         alone: bool,
     ) {
-        let read =
-            read_scene(from).and_then(|scene| SceneSpawner::check(world, &scene).map(|()| scene));
-        let loaded = read.and_then(|scene| {
+        let loaded = self.read(world, from).and_then(|scene| {
             if alone {
                 self.remove_all(world);
             }
-            spawn_document(world, scene)
+            scene.spawn(world)
         });
         let state = match loaded {
             Ok(handle) => SceneState::Loaded(handle),

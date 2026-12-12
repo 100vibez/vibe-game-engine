@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use vibe_core::ecs::*;
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextOnScreen,
+    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+    TextOnScreen,
 };
 use vibe_scene::{
     ComponentData, ComponentRegistry, EntityIdMap, SceneBuilderExt, SceneDocument, SceneSpawner,
@@ -97,6 +98,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
         ("PointLight", json!({})),
         ("SpotLight", json!({})),
         ("Skybox", json!({})),
+        ("TextInWorld", json!({})),
         ("TextOnScreen", json!({})),
     ]);
     scene.add_entity(lights.entities[0].clone());
@@ -116,6 +118,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert!(world.get::<PointLight>(entity(lamp)).is_some());
     assert!(world.get::<SpotLight>(entity(lamp)).is_some());
     assert!(world.get::<Skybox>(entity(lamp)).is_some());
+    assert!(world.get::<TextInWorld>(entity(lamp)).is_some());
     assert!(world.get::<TextOnScreen>(entity(lamp)).is_some());
     let registry = ComponentRegistry::with_builtins();
     let mut names: Vec<&str> = registry.registered_names().collect();
@@ -130,6 +133,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
             "PointLight",
             "Skybox",
             "SpotLight",
+            "TextInWorld",
             "TextOnScreen"
         ]
     );

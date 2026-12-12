@@ -69,7 +69,6 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-013, counts of every frame | Implemented | The comparison with a capture of a GPU debugger is not recorded |
 | REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the normal maps of the file have the green channel of 3ds Max, so the relief is upside down, and the metal doors are too dark. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
-| REQ-RND-018, kept shadow maps | Implemented | The maps of an object that has stopped are drawn for 30 more frames. Objects more than 100 m above the area of a map throw no shadow |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-021, motion of objects in TAA | Implemented | The study of anti-aliasing finds criterion 1 not met |
 | REQ-RND-024, clustered lamps | Implemented | 1.1 ms for 1,024 lamps, where 1 ms is allowed |
