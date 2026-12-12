@@ -9,7 +9,6 @@
     "crates/vibe-editor/src/entity_renderer.rs": 519,
     "crates/vibe-editor/src/grid.rs": 501,
     "crates/vibe-engine/src/render/state.rs": 674,
-    "crates/vibe-engine/tests/render_features/models.rs": 504,
     "crates/vibe-physics/src/components.rs": 606,
     "crates/vibe-renderer/src/bloom.rs": 703,
     "crates/vibe-renderer/src/brdf_lut.rs": 687,
