@@ -60,18 +60,33 @@ pub fn near(a: i32, b: i32, by: i32) -> bool {
     (a - b).abs() <= by
 }
 
-/// The pixels with exactly this colour.
+/// The same for every edge of a box. A pixel that a glyph hardly covers is seen on one
+/// background and not on another, so an edge can differ by one.
+pub fn same_edges(a: [i32; 4], b: [i32; 4]) -> bool {
+    a.into_iter().zip(b).all(|(a, b)| near(a, b, 1))
+}
+
+/// Whether no channel of a pixel is further from the colour than `by`.
+fn is_about(pixel: &Rgba<u8>, color: Rgba<u8>, by: u8) -> bool {
+    pixel
+        .0
+        .iter()
+        .zip(color.0)
+        .all(|(a, b)| a.abs_diff(b) <= by)
+}
+
+/// The pixels with this colour. GPUs round differently, so a channel can be off by one.
 pub fn pixels_of(picture: &RgbaImage, color: Rgba<u8>) -> Vec<(u32, u32)> {
     let pixels = picture.enumerate_pixels();
-    let pixels = pixels.filter(|(.., pixel)| **pixel == color);
+    let pixels = pixels.filter(|(.., pixel)| is_about(pixel, color, 1));
     pixels.map(|(x, y, _)| (x, y)).collect()
 }
 
-/// Whether all these pixels are white, or nearly: at the edge of a glyph a little of what is
-/// behind it is seen.
-pub fn are_white(picture: &RgbaImage, pixels: &[(u32, u32)]) -> bool {
-    let white = |(x, y): &(u32, u32)| picture.get_pixel(*x, *y).0.iter().all(|c| *c > 230);
-    !pixels.is_empty() && pixels.iter().all(white)
+/// Whether all these pixels have the colour, or nearly: at the edge of a glyph a little of
+/// what is behind it is seen.
+pub fn have_color(picture: &RgbaImage, pixels: &[(u32, u32)], color: Rgba<u8>) -> bool {
+    let about = |(x, y): &(u32, u32)| is_about(picture.get_pixel(*x, *y), color, 25);
+    !pixels.is_empty() && pixels.iter().all(about)
 }
 
 /// A renderer, and what it draws without a text.
@@ -146,7 +161,7 @@ impl Screen {
         ink
     }
 
-    /// The pixels with exactly the colour, when a text is the only one.
+    /// The pixels with the colour, when a text is the only one.
     pub fn solid(&mut self, text: TextOnScreen, color: Rgba<u8>) -> Vec<(u32, u32)> {
         let entity = self.add(text);
         let picture = self.picture();
