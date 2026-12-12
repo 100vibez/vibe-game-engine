@@ -52,7 +52,7 @@ app.add_system(jump);
 app.update();
 ```
 
-`Keyboard` and `Mouse` have `pressed`, `just_pressed` and `just_released`. `Mouse` also has `position`, `delta` and `scroll`. `Touches` has `iter`, `get`, `first`, `is_touching`, `just_started` and `just_ended`. "Just pressed" and "just released" hold for one frame.
+`Keyboard` and `Mouse` have `pressed`, `just_pressed` and `just_released`. `Mouse` also has `position`, `delta` (how far the pointer moved), `raw_delta` (how far the mouse itself moved, also while the pointer is held in place) and `scroll`. `Touches` has `iter`, `get`, `first`, `is_touching`, `just_started` and `just_ended`. "Just pressed" and "just released" hold for one frame; a quick tap is both in the same frame.
 
 ## Documentation
 
