@@ -1,12 +1,12 @@
-//! How long the boxes of the entities of a large scene take (REQ-SCENE-033). A measurement,
-//! not a check.
+//! How long the boxes of the entities of a large scene take (REQ-SCENE-033), and its units
+//! and cells (REQ-SCENE-034). A measurement, not a check.
 
 use serde_json::{json, Value};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_scene::{
-    ComponentData, ComponentRegistry, EntityBoxes, EntityData, ModelBoxes, SceneDocument,
-    SceneSources,
+    ComponentData, ComponentRegistry, EntityBoxes, EntityData, GridSettings, ModelBoxes,
+    SceneDocument, SceneSources, WorldParts,
 };
 
 fn id(number: u128) -> Uuid {
@@ -67,7 +67,24 @@ fn req_scene_033_time_of_the_boxes_of_a_large_scene() {
         let took = start.elapsed().as_millis();
         let boxes = boxes.expect("the boxes");
 
+        let sources = SceneSources::files();
+        let start = std::time::Instant::now();
+        let parts = WorldParts::of(
+            &large,
+            &sources,
+            &registry,
+            &models,
+            GridSettings::default(),
+        );
+        let with_parts = start.elapsed().as_millis();
+        let parts = parts.expect("the parts");
+
         assert_eq!(boxes.len(), 100_000);
-        println!("the boxes of 100000 entities with {kind}: {took} ms");
+        // A street is 980 long, so it fits a cell of the highest level, of 1024.
+        assert_eq!((parts.units.len(), parts.always_loaded.len()), (1_000, 0));
+        println!(
+            "100000 entities with {kind}: the boxes {took} ms, the boxes and the parts \
+             {with_parts} ms"
+        );
     }
 }
