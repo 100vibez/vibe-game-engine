@@ -111,7 +111,7 @@ app.add_system(jump);
 app.update();
 ```
 
-`pressed`, `just_pressed` and `just_released` take the name and the three input resources. They are true when any of the bindings of the action is. A touch binding stands for any finger: pressed while one touches the screen, just pressed when one starts, just released when one ends. An action with a name that was not added is never pressed. `add_action` with a name that exists replaces its bindings; `remove_action` removes it, and `get_bindings` gives them.
+`pressed`, `just_pressed` and `just_released` take the name and the three input resources. They are true when any of the bindings of the action is. A touch binding stands for any finger: pressed while one touches the screen, just pressed when one starts, just released when one ends. An action with a name that was not added is never pressed. `add_action` with a name that exists replaces its bindings; `remove_action` removes it, `get_bindings` gives them, and `is_empty` tells whether there is no action at all.
 
 ## The fly camera
 
