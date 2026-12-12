@@ -67,8 +67,7 @@ All other rendering requirements are verified: every criterion has a test.
 | Requirement | Status | What is missing |
 |---|---|---|
 | REQ-RND-013, counts of every frame | Implemented | The comparison with a capture of a GPU debugger is not recorded |
-| REQ-RND-014, times of every pass | Implemented | Criterion 6 waits for the viewer of REQ-RND-016 |
-| REQ-RND-016, Sponza | Accepted | Fetched and measured. The viewer, one place for sun and sky, and the credits are missing |
+| REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the normal maps of the file have the green channel of 3ds Max, so the relief is upside down, and the metal doors are too dark. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-018, kept shadow maps | Implemented | The maps of an object that has stopped are drawn for 30 more frames. Objects more than 100 m above the area of a map throw no shadow |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
@@ -85,9 +84,9 @@ After the check of every file against the code (#471), on 2026-12-12:
 
 | Status | Count |
 |---|---|
-| Verified | 153 |
+| Verified | 154 |
 | Implemented | 23 |
-| Accepted | 6 |
+| Accepted | 5 |
 | Proposed | 12 |
 | Rejected | 1 |
 
