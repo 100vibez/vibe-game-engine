@@ -10,6 +10,7 @@
 //! of anti-aliasing would look blurred against it.
 
 use image::RgbaImage;
+use sponza_viewer::PATH;
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::{HeadlessRenderer, TextureSettings};
@@ -19,13 +20,6 @@ use crate::engine;
 use crate::flip::{self, Picture};
 use crate::scenes::Scene;
 
-/// The path of `vibe-benchmark sponza`: places and the points they look at.
-const PATH: [([f32; 3], [f32; 3]); 4] = [
-    ([-8.8, 1.6, -0.9], [0.0, 2.5, 0.0]),
-    ([0.0, 1.6, 0.0], [9.0, 3.0, 0.5]),
-    ([8.0, 1.6, 3.5], [0.0, 1.6, 4.0]),
-    ([-6.0, 7.0, 4.5], [6.0, 5.0, -2.0]),
-];
 /// Frames of the whole path in the benchmark, which sets the speed of the camera.
 const PATH_FRAMES: u32 = 300;
 /// Frames at rest first, so that the history of the first measured frame is full.
@@ -119,8 +113,8 @@ fn camera_at(frame: u32) -> (Vec3, Quat) {
     let index = (place as usize).min(PATH.len() - 2);
     let between = place - index as f32;
     let (from, to) = (PATH[index], PATH[index + 1]);
-    let eye = Vec3::from(from.0).lerp(Vec3::from(to.0), between);
-    let target = Vec3::from(from.1).lerp(Vec3::from(to.1), between);
+    let eye = from.0.lerp(to.0, between);
+    let target = from.1.lerp(to.1, between);
     let view = look_at_mat4(eye, target, Vec3::Y);
     (eye, Quat::from_mat4(&view.inverse()))
 }
@@ -154,7 +148,7 @@ mod tests {
     fn the_path_starts_and_ends_at_its_places() {
         let (start, _) = camera_at(0);
         let (end, _) = camera_at(PATH_FRAMES);
-        assert!(start.distance(Vec3::from(PATH[0].0)) < 1e-5);
-        assert!(end.distance(Vec3::from(PATH[3].0)) < 1e-5);
+        assert!(start.distance(PATH[0].0) < 1e-5);
+        assert!(end.distance(PATH[3].0) < 1e-5);
     }
 }

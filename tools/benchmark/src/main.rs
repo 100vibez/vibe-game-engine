@@ -18,14 +18,8 @@ use options::Options;
 use report::{Pass, Report, Run};
 use scenes::Scene;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{
-    AutoExposure, Bloom, BloomSettings, ContactShadowSettings, ContactShadows, Exposure,
-    IndirectLight, LampShadows, Occlusion, QualityTier, Reflections, RenderConfig, Smoothing,
-    SunShadows, Surface,
-};
+use vibe_engine::renderer::{RenderConfig, Surface};
 
-/// Path of the glTF file of Intel Sponza.
-const SPONZA: &str = "VIBE_SPONZA";
 /// Frames that are drawn before the first one that counts.
 const WARM_UP: u32 = 450;
 /// Frames that count.
@@ -55,7 +49,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             return counts::check(Some(expected));
         }
         [command, folder] if command == "pictures" => {
-            return pictures::write(folder, std::env::var(SPONZA).ok());
+            return pictures::write(folder, sponza());
         }
         [command, before, after] if command == "same" => {
             return same::compare(before, after, same::Limit::Equal);
@@ -69,14 +63,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
     if options.first_start {
         options.forget_textures()?;
     }
-    let sponza = std::env::var(SPONZA).ok();
-    if sponza.is_none() {
-        eprintln!(
-            "Sponza is left out. Run `python3 scripts/fetch_sponza.py` and set {SPONZA} as it prints."
-        );
-    }
     let mut report = Report::new(1920, 1080, options.lighting, options.encoder);
-    for scene in scenes::all(sponza)? {
+    for scene in scenes::all(sponza())? {
         if options.scenes.is_empty() || options.scenes.iter().any(|name| name == scene.name) {
             let run = measure(scene, &options, &mut report)?;
             run.print();
@@ -88,22 +76,19 @@ fn run(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Everything is on, as in a game with the default quality: shadows of the high tier, ambient
-/// occlusion and reflections of the medium tier, and the defaults of the rest.
+/// Everything is on, as the viewer of Sponza shows it (`sponza_viewer::config`).
 fn config(surface: Surface) -> RenderConfig {
     RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::High),
-        lamp_shadows: LampShadows::of(QualityTier::High),
-        contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
-        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
-        indirect_light: IndirectLight::Probes,
-        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
-        bloom: Bloom::Glow(BloomSettings::default()),
-        exposure: Exposure::Adapting(AutoExposure::default()),
-        smoothing: Smoothing::Temporal,
         surface,
-        ..Default::default()
+        ..sponza_viewer::config()
     }
+}
+
+/// The path of the glTF file of Sponza. Without the file, says how to fetch it.
+fn sponza() -> Option<String> {
+    sponza_viewer::model()
+        .map_err(|err| eprintln!("The scene `sponza` is left out. {err}"))
+        .ok()
 }
 
 fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, String> {

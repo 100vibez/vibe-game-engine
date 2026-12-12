@@ -19,9 +19,6 @@ use std::process::ExitCode;
 use report::Entry;
 use scenes::Scene;
 
-/// Path of the glTF file of Intel Sponza.
-const SPONZA: &str = "VIBE_SPONZA";
-
 fn main() -> ExitCode {
     match run(&std::env::args().skip(1).collect::<Vec<_>>()) {
         Ok(()) => ExitCode::SUCCESS,
@@ -33,12 +30,9 @@ fn main() -> ExitCode {
 }
 
 fn run(names: &[String]) -> Result<(), String> {
-    let sponza = std::env::var(SPONZA).ok();
-    if sponza.is_none() {
-        eprintln!(
-            "Sponza is left out. Run `python3 scripts/fetch_sponza.py` and set {SPONZA} as it prints."
-        );
-    }
+    let sponza = sponza_viewer::model()
+        .map_err(|err| eprintln!("The scenes with Sponza are left out. {err}"))
+        .ok();
     if let [command, encoders @ ..] = names {
         if command == "textures" {
             return textures::run(sponza, encoders);
