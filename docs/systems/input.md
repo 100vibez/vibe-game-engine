@@ -115,7 +115,7 @@ app.update();
 
 ## The fly camera
 
-`FlyCameraPlugin` moves the camera that the frame is drawn from ([REQ-RND-033](../requirements/rendering/REQ-RND-033.md)) with the keyboard, for moving around a scene while developing. It reads the resource `FlyCameraSettings`:
+`FlyCameraPlugin` moves the camera that the frame is drawn from ([REQ-RND-033](../requirements/rendering/REQ-RND-033.md)) with the keyboard, and turns it with the mouse while the right button is held ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)). It is for moving around a scene while developing. It reads the resource `FlyCameraSettings`:
 
 | Setting | Default |
 |---|---|
@@ -124,11 +124,13 @@ app.update();
 | `key_forward`, `key_backward` | W, S |
 | `key_left`, `key_right` | A, D |
 | `key_up`, `key_down` | E, Q |
+| `turn_button` | The right mouse button |
+| `turn_sensitivity` | 0.003 radians for each pixel that the pointer moves |
 
-`FlyCameraSettings::with_arrow_keys()` uses the arrow keys in place of W, A, S and D. Forward, back, left and right follow the direction of the camera; up and down follow the world. The camera does not turn ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)).
+`FlyCameraSettings::with_arrow_keys()` uses the arrow keys in place of W, A, S and D. Forward, back, left and right follow the direction of the camera; up and down follow the world.
+
+The camera turns left and right about the world's up axis, and up and down to 89 degrees from the horizon. It follows the pointer, which stays free, so a turn ends where the pointer reaches the edge of the screen: let go of the button, move the pointer back and go on. The rotation is that of the camera's own `Transform`, so a camera whose parent is turned does not follow the axes of the world.
 
 ## Known limitations
 
-The fly camera does not turn with the mouse ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)), a requirement that is not met yet.
-
-Other gaps: the engine has no function that grabs or hides the pointer, there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.
+The engine has no function that grabs or hides the pointer, there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.
