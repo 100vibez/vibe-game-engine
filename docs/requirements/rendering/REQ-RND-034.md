@@ -39,6 +39,6 @@ When `WindowConfig::vsync` is false, the window's surface SHALL present frames w
 
 ## Notes
 
-A change of `vsync` while the game runs is not part of this requirement: the value is read when the window's surface is created. The headless renderer has no surface, and the value does not apply to it.
+A change of `vsync` while the game runs is not part of this requirement: the value is read when the window's surface is created. A program can call `RenderContext::set_vsync` on the context of its `RenderState` at any time, as the key V of `examples/sponza-viewer` does. The headless renderer has no surface, and the value does not apply to it.
 
 Accepted by the maintainer on 2026-12-12 (#471).

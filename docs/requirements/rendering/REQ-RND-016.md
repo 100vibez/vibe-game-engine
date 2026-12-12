@@ -5,9 +5,9 @@
 | ID | REQ-RND-016 |
 | Area | Rendering |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Step 2 of the Renderer Design, `docs/rendering/design.md`; analysis in issue #80 |
-| Crates | An example, to be decided in the issue; `scripts/fetch_sponza.py` |
+| Crates | `sponza-viewer` (an example), `vibe-benchmark`; `scripts/fetch_sponza.py` |
 
 ## Requirement
 
@@ -29,7 +29,45 @@ The design measures progress with a real scene. The base scene of Sponza has 405
 
 ## Verification
 
-Criteria 1 to 4, 6 and 7 by running the commands. Criterion 5 by putting our pictures next to the ones of the scene, in the pull request.
+Criteria 1 to 4, 6 and 7 by running the commands, and by tests where neither the scene nor a window is needed. Criterion 5 by putting our pictures next to the ones of the scene. They are not in the repository, so the result is written down here.
+
+| Criterion | How |
+|---|---|
+| 1 | By running `scripts/fetch_sponza.py`, which checks every file against `scripts/fetch_sponza.sha256` (#328) |
+| 2 | `req_rnd_016_without_the_scene_the_message_names_the_command` and `req_rnd_016_the_command_exists` in `examples/sponza-viewer/src/lib.rs`. By running the viewer and the benchmark without `VIBE_SPONZA`, and the viewer with a path that does not exist |
+| 3 | `req_rnd_016_*` in `examples/sponza-viewer/src/viewer/tests.rs`, `effects.rs` and `average.rs`: the keys change the camera, the configuration and the text, and the numbers are averages of half a second. The run in a window is described below |
+| 4 | `examples/sponza-viewer/src/lib.rs` has the table of values and units; `settings.rs` and `cameras.rs` have the values. `req_rnd_016_the_scene_has_the_light_of_the_settings`. The numbers of the cameras were compared with the file, and all 48 are equal. `vibe-benchmark pictures` draws the same 29 pictures as before the move, Sponza among them, equal in every byte |
+| 5 | Met in part, see below |
+| 6 | `req_rnd_016_the_path_goes_through_the_ground_floor_and_the_gallery` in `cameras.rs`, with heights taken from the triangles of the file, and by running the benchmark |
+| 7 | `req_rnd_016_the_credits_are_always_shown`, `req_rnd_016_the_credits_name_the_authors_the_source_and_the_license`. They are in the window, in the [Quick Start](../../getting-started/quick-start.md) and in the README of the viewer |
+
+The status becomes `Verified` when the maintainer accepts the differences of criterion 5 as listed, or they are gone, and when a person has used the keys in the window.
+
+### Criterion 3, the run in a window
+
+On 2026-12-12, on an RTX 2080 Super with Vulkan and Wayland, in a release build and a window of 2530×1378 pixels. A script inside the program sent the key events that the window sends, and the pictures of the window were saved and looked at: the six cameras, each of the eight effects off, moving and turning, the times of the passes, and the text hidden. With `V`, the present mode went from `Fifo` (60 FPS) to `Immediate` (134 FPS) and back. Not checked: real keys under a hand, and how the movement feels.
+
+### Criterion 5, the six cameras
+
+On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_Main_A` to `Render_Main_F` show `PhysCamera001` to `PhysCamera006` in this order.
+
+**What matches.** The cameras: patches of 64×64 pixels were searched in the other picture by their edges. 298 of 324 were found, the others are too dark or too flat. 259 of them lie on the same pixel, and most of the rest within two. The textures are on the right parts, at the right size and in the right direction, and the stone, the plaster, the yellow ceiling and the inscription have the same patterns and similar colours.
+
+**What differs:**
+
+| Difference | Cause |
+|---|---|
+| The relief of the stone is turned around from top to bottom: pits of the sunlit walls look like bumps | The normal maps of the file. Their green channel points down, as 3ds Max uses it, and glTF says up. All 23 maps show it: the slopes that they store fit together as one surface only with green pointing down. With the green channel negated in a copy of the textures, the pits are there, and the correlation of the vertical changes of brightness with the supplied picture rises from 0.16 to 0.74 on the sunlit wall of camera 5, and from -0.19 to 0.70 on that of camera 6. The engine reads the maps as glTF says |
+| Our pictures are 2.0 to 2.6 times as bright on average, and the arcades are light where theirs are nearly black | Our light and exposure. The exposure follows the picture to a middle grey; without it (F7) the arcades are dark here, too. The ambient light of 0.1 reaches closed corners, and the curve of the tone mapping is probably another one |
+| Bluer walls in the upper half | Our sky is a saturated blue gradient. Theirs is the HDR sky, which comes with step 6 |
+| Edges of the sunlight lie a little differently | Our sun. The node `SUN` of the file does not help: its light goes towards +Z, and the supplied pictures show light towards -Z |
+| The roof tiles are pale, the red door is bright | They are brighter in our picture, and the curve of the tone mapping takes colour from bright places |
+| Lanterns have white panes instead of glass, and their bulbs are hidden | The file gives `lamp_glass_01` as opaque, with a grey of 0.61. Render_Main_E itself has blue panes, and `Render_Main_E_Fix` clear ones with a light inside |
+| No daylight through the holes of the shutter at the entrance | Probably the panes behind it: the file gives `glass` as opaque and black. Not checked further |
+| The metal doors are nearly black. Compared with the wall beside them they have a fourteenth of the brightness they have in the supplied picture | Not settled. The file says dark metal (metalness 0.81, reflectance about 4%), which is dark in any renderer that follows glTF. Reflections indoors come only from the coarse probes, and the tone mapping darkens dark places further. A path-traced picture would tell the parts apart |
+| The lamps and the light of the lanterns are off | All 24 lights of the file have an intensity of 0 |
+
+Nothing was tuned for this comparison, and the renderer was not changed for it.
 
 ## Notes
 
@@ -39,10 +77,14 @@ The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3b
 
 `scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. The script prints the value of `VIBE_SPONZA`.
 
-The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. They are loaded while the first frame waits, which stays so until step 6.
+The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. Threads load them while frames go on (REQ-ASSET-009), and the viewer says that it is loading.
 
 Not covered: the curtains, ivy, trees and candles (stage C of the design), and the HDR sky of the scene (step 6).
 
-State on 2026-12-12. Built: the script of criterion 1. The benchmark and `vibe-reference` have a scene `sponza`, and without the scene they say which command fetches it (part of criterion 2). The path of the benchmark goes along the courtyard, into the arcade and up (`tools/benchmark/src/scenes.rs`), which is part of criterion 6. Not built: the viewer (criteria 2 and 3), one place for sun, sky, exposure and cameras (criterion 4), the comparison with the pictures of the scene (criterion 5), and the credits (criterion 7).
+The settings are in the library of the example, so `vibe-benchmark` and `vibe-reference` depend on an example. The two rounded cameras of `tools/reference/src/scenes.rs` stay there, because the measurements of that tool were made with them.
+
+The path of the benchmark did not change. It goes along the courtyard and the arcade on the ground floor for two thirds of its frames, then rises through the vault. About the last 29 of its 300 frames are in the gallery, over 4 m.
+
+A file with normal maps of the other direction is not marked as such, so the engine cannot know it. Reading the maps of this scene the other way needs a setting or a changed copy, and changes the pictures of the benchmark.
 
 Accepted by the maintainer on 2026-12-12 (#471).
