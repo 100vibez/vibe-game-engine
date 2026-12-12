@@ -28,6 +28,7 @@ use crate::runtime::TypeOfBuild;
 use crate::{SpawnProblem, TypeStamp};
 
 mod encoding;
+mod extent;
 
 use encoding::Codec;
 pub use encoding::{Encoded, EncodedComponent};
@@ -56,6 +57,10 @@ struct ComponentInfo {
     /// The names of the fields of the type in their order, when the type is known and is a
     /// struct with named fields (REQ-SCENE-029).
     fields: Option<fn() -> Option<&'static [&'static str]>>,
+    /// Reads the data into the type, when the type is known.
+    read_any: Option<extent::ReadAny>,
+    /// What a component of the type adds to the box of its entity (REQ-SCENE-033).
+    extent: Option<extent::ExtentOf>,
 }
 
 /// Registry for serializable components.
@@ -108,6 +113,7 @@ impl ComponentRegistry {
         self.register::<SpotLight>("SpotLight");
         self.register::<TextInWorld>("TextInWorld");
         self.register::<TextOnScreen>("TextOnScreen");
+        self.register_builtin_extents();
 
         // Resources of the world, which the loader of a game reads from the scene.
         self.register_setting("AmbientLight");
@@ -160,6 +166,8 @@ impl ComponentRegistry {
             unknown_fields: Some(unknown_fields::<T>),
             codec: Some(Codec::of(read::<T>)),
             fields: Some(field_names::<T>),
+            read_any: Some(extent::read_any(read::<T>)),
+            extent: None,
         };
 
         self.components.insert(name_string.clone(), info);
@@ -183,6 +191,7 @@ impl ComponentRegistry {
         if let Some(info) = self.components.get_mut(name) {
             info.spawner = spawner;
             info.codec = Some(Codec::of(read_with_defaults::<T>));
+            info.read_any = Some(extent::read_any(read_with_defaults::<T>));
         }
     }
 
@@ -218,6 +227,8 @@ impl ComponentRegistry {
             unknown_fields: None,
             codec: None,
             fields: None,
+            read_any: None,
+            extent: None,
         };
 
         self.components.insert(name_string.clone(), info);

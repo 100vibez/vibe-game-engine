@@ -71,12 +71,14 @@ mod scene_components;
 mod scene_pack;
 mod scene_settings;
 mod scenes;
+mod world_boxes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 pub use scene_pack::{
     build_scene_pack, build_scene_pack_files, BuiltSceneReport, PackedSceneError, ScenePack,
     ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
 };
+pub use world_boxes::model_boxes;
 
 // Re-export all engine modules
 pub use vibe_assets as assets;

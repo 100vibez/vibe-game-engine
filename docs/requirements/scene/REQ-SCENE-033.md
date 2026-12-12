@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-033 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -44,3 +44,45 @@ How the box of a model is found without decoding the whole file in every build i
 A box and not a ball, because a cell of the grid is a box (REQ-SCENE-034). A turned mesh gets the box around its turned corners, which can be larger than needed.
 
 A mesh that moves by itself in a running game, such as a model with an animation, has the box of its file. Nothing else is known when the world is built.
+
+### As built (issue #544)
+
+Criteria 2 to 11: the boxes. **Open, so the status is `Accepted`:** criterion 1. The build step of a pack is not told yet which scenes are worlds, because nothing of a world is in a pack before REQ-SCENE-034 and REQ-SCENE-036. Until then a caller computes the boxes of a scene with the function below.
+
+**The function** is `EntityBoxes::of(scene, sources, registry, models)` of `vibe-scene`. It puts the entities of every instance in, checks the scene as the spawner does, and gives for each entity that is spawned two boxes, by the id of the entity: `of_entity`, the entity alone, and `with_everything_under`. A box is an `AxisBox`, with its smallest and its largest corner.
+
+**What a component adds** is said by its type, in the registration (criterion 7): `ComponentRegistry::extent::<T>(function)`, for a type that is registered. The function gives an `Extent`:
+
+| `Extent` | What it is | Who gives it |
+|---|---|---|
+| `Local(box)` | A box in the space of the entity. It moves, turns and scales with the entity | A `Mesh` with a shape of the engine; a `Collider` |
+| `Around(radius)` | A ball around the position, in the units of the world. The scale of the entity does not change it | A `PointLight` and a `SpotLight`, with their range |
+| `Model(file)` | The box of a model file, in the space of the entity | A `Mesh` with a model file |
+
+The build step has no list of component names of its own: the built-in types are registered with their function like any other.
+
+**A shape of the engine** has the box of the mesh that the renderer makes for it, so the two cannot differ. **A collider** scales with its entity, as it does in the running game.
+
+**A model file** (criterion 9). The scene crate reads no asset, so the caller gives a `ModelBoxes`, as it gives the sources of scenes. `vibe_engine::model_boxes(root, reader)` is the one of the engine: it reads the file through the reader of assets, against the asset root, decodes it, and takes the box around its meshes where the file places them. A model that cannot be read is `SceneError::Model`, with the name of the scene, the entity and the file.
+
+**A box that is turned** is the box around the eight turned corners of the box of the content, not around the turned content. So it can be larger than needed, and never smaller.
+
+**The position** of an entity with nothing is the position that the engine gives the spawned entity: a test spawns the scene, lets the engine compute the transforms, and compares.
+
+**Limits.**
+
+- A model is read once for each spelling of its name in a build, and it is decoded whole. In every build it is read again: nothing is kept between two builds.
+- The mesh of a shape of the engine is made once for each entity that has it.
+- Data that the type cannot read adds nothing to the box, as the spawner leaves such a component out.
+
+**Measured** (release build, 100 000 entities under 1 000 parents, 3 runs, no model file):
+
+| The entities have | Time |
+|---|---|
+| Nothing | 116 to 119 ms |
+| A cube | 431 to 435 ms |
+| A ball of 16 rings | 1805 to 1807 ms |
+
+So most of the time is the making of the meshes of the shapes: about 3 µs for a cube and 17 µs for a ball. Keeping the box of a shape that was seen would take that away; it is not done. Model files were not measured.
+
+Tests: `crates/vibe-scene/tests/entity_boxes.rs`, the measurement in `crates/vibe-scene/tests/entity_boxes_time.rs`, and for model files and colliders `crates/vibe-engine/tests/world_boxes.rs`.
