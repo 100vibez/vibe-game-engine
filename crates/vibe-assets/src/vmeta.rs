@@ -5,21 +5,23 @@
 //! - Asset type information
 //! - Import settings for the asset pipeline
 //!
-//! The `.vmeta` file uses TOML format for human readability and VCS friendliness.
+//! The `.vmeta` file is JSON (REQ-ASSET-016), indented and with its fields in a fixed
+//! order. No other syntax is read: a file that is not this JSON is an error that names it,
+//! and it is not replaced by a new one, which would give the asset a new GUID.
 //!
 //! # File Format
 //!
-//! ```toml
-//! schema_version = 1
-//! guid = "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1"
-//! source_path = "Content/Textures/wood.png"
-//! type = "texture2d"
-//!
-//! [import]
-//! importer = "texture"
-//! srgb = true
-//! generate_mips = true
-//! compression = "bc7"
+//! ```json
+//! {
+//!   "schema_version": 1,
+//!   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
+//!   "source_path": "Content/Textures/wood.png",
+//!   "type": "texture2d",
+//!   "import": {
+//!     "importer": "texture",
+//!     "srgb": true
+//!   }
+//! }
 //! ```
 //!
 //! # Examples
@@ -35,24 +37,24 @@
 //! // Configure import settings
 //! vmeta.import = ImportSettings::texture();
 //!
-//! // Serialize to TOML
-//! let toml = vmeta.to_toml().expect("serialization should succeed");
-//! assert!(toml.contains("texture2d"));
+//! // Write it as JSON
+//! let json = vmeta.to_json().expect("the metadata is written");
+//! assert!(json.contains("texture2d"));
 //! ```
 //!
-//! Parsing from TOML:
+//! Reading JSON:
 //!
 //! ```
 //! use vibe_assets::{VMeta, AssetTypeId};
 //!
-//! let toml = r#"
-//! schema_version = 1
-//! guid = "550e8400-e29b-41d4-a716-446655440000"
-//! source_path = "models/hero.glb"
-//! type = "mesh"
-//! "#;
+//! let json = r#"{
+//!   "schema_version": 1,
+//!   "guid": "550e8400-e29b-41d4-a716-446655440000",
+//!   "source_path": "models/hero.glb",
+//!   "type": "mesh"
+//! }"#;
 //!
-//! let vmeta = VMeta::from_toml(toml).expect("parsing should succeed");
+//! let vmeta = VMeta::from_json(json).expect("the metadata is read");
 //! assert_eq!(vmeta.source_path, "models/hero.glb");
 //! assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::Mesh);
 //! ```
@@ -104,19 +106,22 @@ pub enum VMetaError {
         source: std::io::Error,
     },
 
-    /// Failed to parse the .vmeta file as TOML.
-    #[error("Failed to parse vmeta file '{path}': {source}")]
+    /// The .vmeta file is not the JSON that the engine writes.
+    #[error(
+        "The vmeta file '{path}' is not the JSON that the engine writes: {source}. \
+         It is left as it is, and its asset gets no new GUID"
+    )]
     ParseFailed {
         /// Path to the file.
         path: PathBuf,
         /// Underlying parse error.
         #[source]
-        source: toml::de::Error,
+        source: serde_json::Error,
     },
 
-    /// Failed to serialize the .vmeta data to TOML.
+    /// Failed to write the .vmeta data as JSON.
     #[error("Failed to serialize vmeta: {0}")]
-    SerializeFailed(#[from] toml::ser::Error),
+    SerializeFailed(#[from] serde_json::Error),
 
     /// The .vmeta file has an unsupported schema version.
     #[error("Unsupported vmeta schema version {version} (expected <= {expected})")]
@@ -228,9 +233,14 @@ impl VMeta {
             source,
         })?;
 
-        let vmeta: Self = toml::from_str(&content).map_err(|source| VMetaError::ParseFailed {
-            path: path.to_path_buf(),
-            source,
+        Self::read(&content, path)
+    }
+
+    /// Reads the JSON of a `.vmeta`. `path` is the file that an error names.
+    fn read(content: &str, path: &Path) -> Result<Self, VMetaError> {
+        let vmeta: Self = serde_json::from_str(content).map_err(|source| {
+            let path = path.to_path_buf();
+            VMetaError::ParseFailed { path, source }
         })?;
 
         if vmeta.schema_version > VMETA_SCHEMA_VERSION {
@@ -250,7 +260,7 @@ impl VMeta {
     /// Returns an error if the file cannot be written or the data cannot be serialized.
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), VMetaError> {
         let path = path.as_ref();
-        let content = toml::to_string_pretty(self)?;
+        let content = self.to_json()?;
 
         fs::write(path, content).map_err(|source| VMetaError::WriteFailed {
             path: path.to_path_buf(),
@@ -260,34 +270,24 @@ impl VMeta {
         Ok(())
     }
 
-    /// Serialize this `VMeta` to a TOML string.
+    /// The JSON of a `.vmeta` file. The same metadata gives the same text.
     ///
     /// # Errors
     ///
     /// Returns an error if serialization fails.
-    pub fn to_toml(&self) -> Result<String, VMetaError> {
-        Ok(toml::to_string_pretty(self)?)
+    pub fn to_json(&self) -> Result<String, VMetaError> {
+        let mut json = serde_json::to_string_pretty(self)?;
+        json.push('\n');
+        Ok(json)
     }
 
-    /// Parse a `VMeta` from a TOML string.
+    /// Reads a `VMeta` from the JSON of a `.vmeta` file.
     ///
     /// # Errors
     ///
-    /// Returns an error if parsing fails or the version is unsupported.
-    pub fn from_toml(content: &str) -> Result<Self, VMetaError> {
-        let vmeta: Self = toml::from_str(content).map_err(|source| VMetaError::ParseFailed {
-            path: PathBuf::from("<string>"),
-            source,
-        })?;
-
-        if vmeta.schema_version > VMETA_SCHEMA_VERSION {
-            return Err(VMetaError::UnsupportedVersion {
-                version: vmeta.schema_version,
-                expected: VMETA_SCHEMA_VERSION,
-            });
-        }
-
-        Ok(vmeta)
+    /// Returns an error if the text is not that JSON or the version is unsupported.
+    pub fn from_json(content: &str) -> Result<Self, VMetaError> {
+        Self::read(content, Path::new("<string>"))
     }
 
     /// Get the parsed asset type ID (precise type).
@@ -560,10 +560,10 @@ mod tests {
     }
 
     #[test]
-    fn test_vmeta_roundtrip_toml() {
+    fn test_vmeta_roundtrip_json() {
         let vmeta = VMeta::generate("Content/Textures/wood.png", AssetTypeId::Texture2D);
-        let toml = vmeta.to_toml().expect("Failed to serialize");
-        let restored = VMeta::from_toml(&toml).expect("Failed to parse");
+        let json = vmeta.to_json().expect("Failed to serialize");
+        let restored = VMeta::from_json(&json).expect("Failed to parse");
 
         assert_eq!(vmeta.guid, restored.guid);
         assert_eq!(vmeta.source_path, restored.source_path);
@@ -599,13 +599,13 @@ mod tests {
 
     #[test]
     fn test_vmeta_unsupported_version() {
-        let content = r#"
-schema_version = 999
-guid = "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1"
-source_path = "Content/test.png"
-type = "texture2d"
-"#;
-        let result = VMeta::from_toml(content);
+        let content = r#"{
+  "schema_version": 999,
+  "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
+  "source_path": "Content/test.png",
+  "type": "texture2d"
+}"#;
+        let result = VMeta::from_json(content);
         assert!(matches!(
             result,
             Err(VMetaError::UnsupportedVersion { version: 999, .. })
@@ -672,34 +672,34 @@ type = "texture2d"
         let mut vmeta = VMeta::generate("Content/Textures/wood.png", AssetTypeId::Texture2D);
         vmeta.import = ImportSettings::texture();
 
-        let toml = vmeta.to_toml().expect("Failed to serialize");
-        assert!(toml.contains("[import]"));
-        assert!(toml.contains("importer = \"texture\""));
-        assert!(toml.contains("srgb = true"));
-        assert!(toml.contains("generate_mips = true"));
+        let json = vmeta.to_json().expect("Failed to serialize");
+        assert!(json.contains("\"import\": {"));
+        assert!(json.contains("\"importer\": \"texture\""));
+        assert!(json.contains("\"srgb\": true"));
+        assert!(json.contains("\"generate_mips\": true"));
 
-        let restored = VMeta::from_toml(&toml).expect("Failed to parse");
+        let restored = VMeta::from_json(&json).expect("Failed to parse");
         assert_eq!(restored.import.srgb, Some(true));
         assert_eq!(restored.import.generate_mips, Some(true));
     }
 
     #[test]
     fn test_vmeta_full_roundtrip() {
-        let content = r#"
-schema_version = 1
-guid = "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1"
-source_path = "Content/Textures/wood.png"
-type = "texture2d"
+        let content = r#"{
+  "schema_version": 1,
+  "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
+  "source_path": "Content/Textures/wood.png",
+  "type": "texture2d",
+  "import": {
+    "importer": "texture",
+    "srgb": true,
+    "generate_mips": true,
+    "compression": "bc7",
+    "max_size": 2048
+  }
+}"#;
 
-[import]
-importer = "texture"
-srgb = true
-generate_mips = true
-compression = "bc7"
-max_size = 2048
-"#;
-
-        let vmeta = VMeta::from_toml(content).expect("Failed to parse");
+        let vmeta = VMeta::from_json(content).expect("Failed to parse");
         assert_eq!(vmeta.source_path, "Content/Textures/wood.png");
         assert_eq!(vmeta.asset_type, "texture2d");
         assert_eq!(vmeta.import.importer, Some("texture".to_string()));
