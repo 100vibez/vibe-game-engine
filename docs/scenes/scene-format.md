@@ -325,7 +325,7 @@ A point or spot light shines from the position of its entity. `direction` is rel
 
 ### AmbientLight and FogSettings
 
-These two are not components. `Game` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
+These two are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
 
 They are read with the rules of a component that the spawner knows ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)). A field that is left out takes its default, the value in the example below. A field that the setting does not have gives a warning, and the setting is read from its other fields. Data that cannot be read gives a warning, and the entry is left out. The entries of every spawned entity are checked, not only the one that is used. A warning names the entity and the setting; the engine writes it to the log, as it does for components.
 
@@ -352,6 +352,29 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 ```
 
 `intensity` is required. See [Image-Based Lighting](../rendering/ibl.md).
+
+### TextOnScreen
+
+```json
+"TextOnScreen": {
+  "text": "Score 0",
+  "look": {
+    "font": "fonts/title.ttf",
+    "size": 32.0,
+    "color": [1.0, 0.8, 0.2, 1.0],
+    "align": "Left",
+    "width": null,
+    "outline": { "width": 1.5, "color": [0.0, 0.0, 0.0, 1.0] },
+    "shadow": null
+  },
+  "place": "TopRight",
+  "offset": [-16.0, 16.0],
+  "order": 0,
+  "visible": true
+}
+```
+
+Every field can be left out, except the two of an `outline` or a `shadow` that is there. `place` is `"TopLeft"`, `"Top"`, `"TopRight"`, `"Left"`, `"Center"`, `"Right"`, `"BottomLeft"`, `"Bottom"` or `"BottomRight"`. [Text](../systems/text.md#text-on-the-screen) says what each field means.
 
 ### Physics
 

@@ -157,7 +157,7 @@ fn req_core_013_touches_are_written_from_reports() {
 fn req_core_013_reports_of_other_kinds_change_no_input_state() {
     let mut app = app();
 
-    report(&mut app, WindowReport::Focused(false));
+    report(&mut app, WindowReport::Focused(true));
     report(
         &mut app,
         WindowReport::Resized {
@@ -173,4 +173,142 @@ fn req_core_013_reports_of_other_kinds_change_no_input_state() {
     );
     assert_eq!(app.world().resource::<Mouse>().position(), (0.0, 0.0));
     assert!(!app.world().resource::<Touches>().is_touching());
+}
+
+/// REQ-INPUT-002: the cursor leaves the window at one edge and comes back at another.
+#[test]
+fn req_input_002_the_first_motion_after_the_cursor_re_enters_gives_no_delta() {
+    let mut app = app();
+    report(&mut app, WindowReport::PointerMoved { x: 10.0, y: 20.0 });
+    app.update();
+
+    report(&mut app, WindowReport::PointerMoved { x: 12.0, y: 20.0 });
+    report(&mut app, WindowReport::PointerLeft);
+    report(&mut app, WindowReport::PointerEntered);
+    report(&mut app, WindowReport::PointerMoved { x: 500.0, y: 9.0 });
+    report(&mut app, WindowReport::PointerMoved { x: 503.0, y: 9.0 });
+    app.update();
+
+    // What moved before and after counts, the way outside the window does not.
+    let mouse = app.world().resource::<Mouse>();
+    assert_eq!(mouse.position(), (503.0, 9.0));
+    assert_eq!(mouse.delta(), (5.0, 0.0));
+}
+
+/// REQ-INPUT-003: the window reports a cursor that stays at the edge, frame after frame,
+/// while the device reports motion to the right.
+#[test]
+fn req_input_003_raw_motion_goes_on_while_the_cursor_stays_in_place() {
+    let mut app = app();
+    let at_the_edge = WindowReport::PointerMoved { x: 799.0, y: 300.0 };
+    report(&mut app, at_the_edge);
+    app.update();
+
+    for _ in 0..5 {
+        report(&mut app, at_the_edge);
+        report(&mut app, WindowReport::RawMotion { x: 3.0, y: 0.0 });
+        report(&mut app, WindowReport::RawMotion { x: 4.0, y: -1.0 });
+        app.update();
+
+        let mouse = app.world().resource::<Mouse>();
+        assert_eq!(mouse.raw_delta(), (7.0, -1.0));
+        assert_eq!(mouse.delta(), (0.0, 0.0));
+        assert_eq!(mouse.position(), (799.0, 300.0));
+    }
+
+    // A frame without motion.
+    app.update();
+    let mouse = app.world().resource::<Mouse>();
+    assert_eq!(mouse.raw_delta(), (0.0, 0.0));
+}
+
+/// An app in which the Space key, the left mouse button and one finger have been down for a
+/// frame.
+fn app_with_all_held() -> App {
+    let mut app = app();
+    report(&mut app, key(true));
+    report(
+        &mut app,
+        WindowReport::MouseButton {
+            button: MouseButton::Left,
+            pressed: true,
+        },
+    );
+    report(
+        &mut app,
+        WindowReport::Touch {
+            id: 7,
+            x: 5.0,
+            y: 6.0,
+            phase: TouchPhase::Started,
+        },
+    );
+    app.update();
+    app.update();
+    app
+}
+
+#[test]
+fn req_input_004_losing_the_focus_releases_what_is_held() {
+    let mut app = app_with_all_held();
+
+    report(&mut app, WindowReport::Focused(false));
+    app.update();
+
+    let world = app.world();
+    assert_eq!(space(world.resource::<Keyboard>()), (false, false, true));
+    let mouse = world.resource::<Mouse>();
+    assert!(!mouse.pressed(MouseButton::Left));
+    assert!(mouse.just_released(MouseButton::Left));
+    let touches = world.resource::<Touches>();
+    assert!(!touches.is_touching());
+    assert_eq!(touches.just_ended().len(), 1);
+
+    // Released in that frame only.
+    app.update();
+    let world = app.world();
+    assert_eq!(space(world.resource::<Keyboard>()), (false, false, false));
+    assert!(!world.resource::<Mouse>().just_released(MouseButton::Left));
+    assert!(world.resource::<Touches>().just_ended().is_empty());
+}
+
+#[test]
+fn req_input_004_a_key_is_down_again_only_after_a_new_press() {
+    let mut app = app_with_all_held();
+    report(&mut app, WindowReport::Focused(false));
+    app.update();
+
+    report(&mut app, WindowReport::Focused(true));
+    app.update();
+    let world = app.world();
+    assert_eq!(space(world.resource::<Keyboard>()), (false, false, false));
+    assert!(!world.resource::<Mouse>().pressed(MouseButton::Left));
+
+    // The key comes up, and goes down again.
+    report(&mut app, key(false));
+    app.update();
+    assert_eq!(
+        space(app.world().resource::<Keyboard>()),
+        (false, false, false)
+    );
+    report(&mut app, key(true));
+    app.update();
+    assert_eq!(
+        space(app.world().resource::<Keyboard>()),
+        (true, true, false)
+    );
+}
+
+#[test]
+fn req_input_005_a_tap_between_two_frames_is_seen_in_one_frame() {
+    let mut app = app();
+    report(&mut app, key(true));
+    report(&mut app, key(false));
+    app.update();
+    app.update();
+
+    assert_eq!(
+        app.world().resource::<Seen>().update,
+        [(false, true, true), (false, false, false)]
+    );
 }

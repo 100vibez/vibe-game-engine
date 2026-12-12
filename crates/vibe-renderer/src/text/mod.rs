@@ -6,6 +6,7 @@
 //! the GPU objects are made once; the counters show both ([`TextCounters`]).
 
 mod atlas;
+mod component;
 mod packer;
 mod pipeline;
 #[cfg(test)]
@@ -13,23 +14,28 @@ mod tests;
 
 use std::collections::HashSet;
 
+use serde::{Deserialize, Serialize};
 use vibe_text::{Fonts, GlyphImage, GlyphKey, PlacedGlyph, TextLayout};
 
 use self::atlas::{AtlasMap, Slot};
 use self::pipeline::{GlyphInstance, TextPipeline};
 use crate::work::prelude::*;
 
+pub use component::{ScreenPlace, TextAlign, TextLook, TextOnScreen, TextShadow};
+
 /// The width and height of the atlas in pixels. With one byte per pixel it is the fixed
 /// amount of memory for glyph pictures: 1 MiB.
 pub const TEXT_ATLAS_SIZE: u32 = 1024;
 
-/// The widest outline, in pixels.
-pub const MAX_TEXT_OUTLINE: f32 = 4.0;
+/// The widest outline, in pixels. The shader looks at every pixel within the width, so the
+/// cost of an outline grows with the square of its width.
+pub const MAX_TEXT_OUTLINE: f32 = 8.0;
 
 /// A line of another colour around the glyphs, so that the text can be read over any picture.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TextOutline {
-    /// The width in pixels, up to [`MAX_TEXT_OUTLINE`].
+    /// The width: in pixels for a [`TextDraw`], and in the units of the window size for a
+    /// [`TextLook`]. On the screen it is at most [`MAX_TEXT_OUTLINE`] pixels.
     pub width: f32,
     /// The colour, linear RGBA.
     pub color: [f32; 4],

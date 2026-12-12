@@ -4306,6 +4306,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sponza-viewer"
+version = "0.1.0"
+dependencies = [
+ "env_logger",
+ "vibe-engine",
+]
+
+[[package]]
 name = "ssr-demo"
 version = "0.1.0"
 dependencies = [
@@ -4885,6 +4893,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "sponza-viewer",
  "vibe-engine",
 ]
 
@@ -4988,6 +4997,7 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "sponza-viewer",
  "vibe-engine",
 ]
 

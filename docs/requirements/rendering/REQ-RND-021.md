@@ -37,7 +37,10 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 3 | `taa_smooths_objects_that_move_and_leaves_no_trail` |
 | 4 | `taa_smooths_while_the_camera_moves` |
 | 3, for holes | `what_is_seen_through_a_moving_hole_does_not_smear` in `changes.rs` |
-| 5, 6 | By inspection of `pass/temporal_pass.rs` and of the order of the passes |
+| 5 | `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`: at the edge of a bar with a light of 20 are values between 1.5 and 18, which only light that is not yet tone mapped can have, and the passes run in this order |
+| 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
+
+Every criterion has a test. The status stays `Implemented`, because criterion 1 is met in the scene of its test, but not in all scenes of `vibe-reference` (see *Notes*).
 
 ## Notes
 

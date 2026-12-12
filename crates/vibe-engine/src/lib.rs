@@ -108,6 +108,9 @@ pub mod prelude {
     // ===== RENDERER (High-level) =====
     pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
+    // ===== TEXT =====
+    pub use crate::renderer::{ScreenPlace, TextAlign, TextLook, TextOnScreen};
+
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
     pub use crate::renderer::{AntiAliasingMode, RenderConfig, Tonemapping};
@@ -135,7 +138,9 @@ pub mod prelude {
     };
 
     // ===== ASSETS =====
-    pub use crate::asset_handles::{AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets};
+    pub use crate::asset_handles::{
+        AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets, TextOnScreenAssets,
+    };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
     pub use crate::asset_marks::{FailedAssets, WaitingForAssets};
@@ -144,6 +149,7 @@ pub mod prelude {
     pub use crate::assets::{
         AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, LoadState,
     };
+    pub use vibe_text::FontFile;
 
     // ===== AUDIO =====
     pub use crate::audio::AudioEngine;
@@ -252,6 +258,8 @@ mod book {
     mod systems_input {}
     #[doc = include_str!("../../../docs/systems/physics.md")]
     mod systems_physics {}
+    #[doc = include_str!("../../../docs/systems/text.md")]
+    mod systems_text {}
     #[doc = include_str!("../../../docs/reference/api.md")]
     mod reference_api {}
 }

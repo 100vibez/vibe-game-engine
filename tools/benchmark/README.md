@@ -21,7 +21,7 @@ The report is `target/benchmark/<commit>-<lighting>-<api>.json`. It names the ma
 
 | Scene | What it shows |
 |---|---|
-| `sponza` | Intel Sponza: a walk along the courtyard, into the arcade, and up |
+| `sponza` | Intel Sponza: a walk along the courtyard, into the arcade, and up into the gallery. Its light, its cameras and this path are in `examples/sponza-viewer`, with their units. That example shows the scene in a window |
 | `objects-2500`, `objects-10000` | A field of cubes and spheres, each with its own material. Most are out of view |
 | `lights-64`, `lights-1024` | 2,500 objects and point lights. The more lights, the less far each reaches |
 | `materials-64`, `materials-1024` | The 2,500 objects of `objects-2500`, sharing 64 or 1,024 materials. Each material has its own three textures: colour, normals, and roughness with metalness. Neighbours have different materials |
