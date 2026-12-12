@@ -73,7 +73,7 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| A binary form that is built from the text form | 🟡&nbsp;Partly | A runtime scene is built from a text scene, written as bytes, and spawned into a world; tests compare that world with the one of the text scene. A runtime scene is also spawned as an instance from code, any number of times. A game loads runtime scenes from a pack | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md), [REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
+| A binary form that is built from the text form | ✅&nbsp;Yes | A runtime scene is built from a text scene, written as bytes, and spawned into a world; tests compare that world with the one of the text scene. A runtime scene is also spawned as an instance from code, any number of times. A game loads runtime scenes from a pack. The pack is built by a function, with the component types of the game, or by the program `vibe-scene-pack`, with those of the engine | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-027](../requirements/scene/REQ-SCENE-027.md), [REQ-SCENE-028](../requirements/scene/REQ-SCENE-028.md)) |
 | Scenes inside asset packs | 🟡&nbsp;Partly | The build step writes runtime scenes into a pack of scenes, and a game that is given the pack loads its first scene and every scene that it asks for from it, by the same paths. Scenes and other assets are two packs | 2 ([REQ-SCENE-026](../requirements/scene/REQ-SCENE-026.md), [REQ-SCENE-031](../requirements/scene/REQ-SCENE-031.md)) |
 | Compressed chunks with an index | 🟡&nbsp;Partly | The pack has them. A runtime scene is one compressed chunk of a pack, and a game loads it from there. It is read and spawned whole on the main thread | 2 |
 | A build that makes again only what changed | ✅&nbsp;Yes | With a folder for what it keeps, the build step builds a scene again only when its text, a source that it uses, a component type that it uses or the build step changed. A test compares the pack with a build from nothing after each change of a list. A change of a type that keeps the names of its fields is not seen | 2 ([REQ-SCENE-030](../requirements/scene/REQ-SCENE-030.md)) |
@@ -85,17 +85,17 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 |
-| Cells of a grid, computed by the build | ❌&nbsp;No | | 3 |
-| A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 |
-| A header of the world that is read alone | ❌&nbsp;No | | 3 |
-| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 |
-| Content that is always loaded | ❌&nbsp;No | | 3 |
-| Named layers that the game turns on and off | ❌&nbsp;No | | 3 |
-| Loading on worker threads | ❌&nbsp;No | | 3 |
-| A budget in each frame for making loaded content active | ❌&nbsp;No | | 3 |
-| A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 |
-| Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 |
+| Bounds for each entity, known without loading it | ❌&nbsp;No | | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Cells of a grid, computed by the build | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A grid with levels, so that large things load from further away | ❌&nbsp;No | | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A header of the world that is read alone | ❌&nbsp;No | | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 ([REQ-SCENE-037](../requirements/scene/REQ-SCENE-037.md)) |
+| Content that is always loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md)) |
+| Named layers that the game turns on and off | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md), [REQ-SCENE-038](../requirements/scene/REQ-SCENE-038.md)) |
+| Loading on worker threads | ❌&nbsp;No | Assets are read and decoded on threads. The entities of a scene are not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
+| A budget in each frame for making loaded content active | ❌&nbsp;No | Assets have one. The entities of a scene do not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
+| A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-040](../requirements/scene/REQ-SCENE-040.md)) |
+| Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 ([REQ-SCENE-041](../requirements/scene/REQ-SCENE-041.md)) |
 | Stand-ins for far cells (merged and simplified meshes, impostors) | ❌&nbsp;No | | Later, with the renderer |
 | Compact buffers of instances for scattered content | ❌&nbsp;No | | Later |
 | Placement by rules and a seed at run time | ❌&nbsp;No | | Later |

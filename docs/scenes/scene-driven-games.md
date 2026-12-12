@@ -119,6 +119,14 @@ Limits:
 
 A shipped game can read its scenes from a pack of runtime scenes in place of text files. The pack is built from the text scenes by `vibe_engine::build_scene_pack_files`, with the component registry of the game.
 
+A game that has only the component types of the engine builds the pack with the program `vibe-scene-pack`, run in the folder in which the game runs:
+
+```text
+cargo run -p vibe-engine --bin vibe-scene-pack -- --pack scenes.vpack levels/one.vscene
+```
+
+`--help` lists its arguments. A game with component types of its own calls the function from a program of its own, because only the game knows its types.
+
 ```rust,ignore
 Game::new()
     .scene_pack("scenes.vpack", "scenes.vidx")

@@ -4,6 +4,8 @@
 //! [`Game`](crate::Game). The caller gives the device, the texture and the camera, so a
 //! program with a window of its own, such as the editor, can show the picture in it.
 
+use std::collections::HashSet;
+
 use glam::{Mat4, Quat, Vec3};
 use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
@@ -11,7 +13,7 @@ use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
-use vibe_renderer::{AmbientLight, Camera, RenderConfig, RenderContext};
+use vibe_renderer::{AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext};
 use vibe_scene::{
     EntityData, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources, SceneSpawner,
     SpawnWarning,
@@ -20,7 +22,7 @@ use vibe_scene::{
 use super::extraction::{camera_data, collect_camera_data, extract_from, ExtractedSceneData};
 use super::state::RenderState;
 use super::TextureSettings;
-use crate::asset_loading::{self, Stores};
+use crate::asset_loading::{self, Named, Stores};
 use crate::scene_settings::insert_scene_settings;
 
 /// The scene that is shown, as it was given, and its spawn.
@@ -57,6 +59,10 @@ pub struct SceneRenderer {
     /// The camera of the caller, and its place in the world. Without one, the picture is
     /// that of the active camera of the scene.
     view: Option<(Mat4, Camera)>,
+    /// The assets that the shown scene names.
+    named: HashSet<Named>,
+    /// Made when the depth of a picture is asked for.
+    depth: Option<ObjectDepth>,
 }
 
 impl SceneRenderer {
@@ -99,6 +105,8 @@ impl SceneRenderer {
             state,
             shown: None,
             view: None,
+            named: HashSet::new(),
+            depth: None,
         })
     }
 
@@ -116,7 +124,13 @@ impl SceneRenderer {
     /// When the scene cannot be spawned, as [`SceneSpawner::spawn`] says. The scene before
     /// is still shown then.
     pub fn show(&mut self, scene: &SceneDocument) -> Result<Vec<SpawnWarning>, SceneError> {
-        show(&mut self.world, &mut self.shown, scene)
+        let spawn = |shown: &Option<Shown>| shown.as_ref().map(|(_, handle)| *handle);
+        let before = spawn(&self.shown);
+        let warnings = show(&mut self.world, &mut self.shown, scene)?;
+        if spawn(&self.shown) != before {
+            self.named.clear();
+        }
+        Ok(warnings)
     }
 
     /// Draws the next pictures from a camera of the caller, at `position` and turned by
@@ -182,6 +196,7 @@ impl SceneRenderer {
         };
         let scene_data = extract_from(&mut self.world, camera);
         asset_loading::load(&mut self.world, &scene_data.named);
+        self.named.extend(&scene_data.named);
         scene_data
     }
 }
@@ -267,5 +282,7 @@ fn move_entity(world: &mut World, data: &EntityData) {
     }
 }
 
+mod depth;
+mod missing;
 #[cfg(test)]
 mod tests;

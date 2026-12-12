@@ -1,124 +1,169 @@
-//! Renders the scene into a texture that the viewport pane shows.
+//! Draws the picture of the Viewport pane: the scene with the engine's renderer, and the grid
+//! and the outline of the selection over it.
 
-use crate::entity_renderer::EntityRenderer;
 use crate::grid::GridRenderer;
 use crate::shell::EditorShell;
-use crate::viewport::OrbitCamera;
 
 use super::egui_painter::EguiPainter;
+use super::outline::OutlineRenderer;
+use super::scene_picture::{GpuHandles, ScenePicture};
 
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// How egui reads the same texture. It mixes colours as they are stored, and the GPU would
+/// turn those of an sRGB texture into linear light, which shows the picture too dark.
+const SHOWN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// How much nearer than it is the grid counts, as a share of the distance, so that it is
+/// seen on a floor that lies in its plane.
+const GRID_LIFT: f32 = 0.002;
 
-/// Offscreen colour and depth targets plus the editor's own scene renderers.
+/// The texture that the pane shows, and what draws into it.
 pub struct ViewportTarget {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    scene: ScenePicture,
     grid: GridRenderer,
-    entities: EntityRenderer,
+    outline: OutlineRenderer,
     size: [u32; 2],
-    color_texture: wgpu::Texture,
-    color: wgpu::TextureView,
-    depth: wgpu::TextureView,
+    textures: Textures,
     texture_id: egui::TextureId,
 }
 
+/// The textures of one size.
+struct Textures {
+    color: wgpu::Texture,
+    color_view: wgpu::TextureView,
+    /// The colour texture as egui reads it.
+    shown: wgpu::TextureView,
+    /// The depth of the scene, or the shape of the selection.
+    depth: wgpu::TextureView,
+}
+
 impl ViewportTarget {
-    /// Creates the targets and registers the colour texture with egui.
-    pub fn new(device: &wgpu::Device, painter: &mut EguiPainter) -> Self {
+    /// Creates the targets and the renderers, and registers the colour texture with egui.
+    ///
+    /// The device is one that [`RenderContext::request_device`] gave: the engine's renderer
+    /// needs more than the default limits.
+    ///
+    /// # Errors
+    ///
+    /// When the engine's renderer cannot be made on this GPU.
+    ///
+    /// [`RenderContext::request_device`]: vibe_engine::renderer::RenderContext::request_device
+    pub fn new(gpu: GpuHandles, painter: &mut EguiPainter) -> Result<Self, String> {
+        let (device, queue) = (gpu.2.clone(), gpu.3.clone());
         let size = [64, 64];
-        let (color_texture, color, depth) = create_views(device, size);
-        let texture_id = painter.register_native_texture(device, &color, wgpu::FilterMode::Linear);
-        Self {
-            grid: GridRenderer::new(device, COLOR_FORMAT),
-            entities: EntityRenderer::new(device, COLOR_FORMAT),
+        let textures = Textures::new(&device, size);
+        let texture_id =
+            painter.register_native_texture(&device, &textures.shown, wgpu::FilterMode::Linear);
+        Ok(Self {
+            scene: ScenePicture::new(gpu, COLOR_FORMAT)?,
+            grid: GridRenderer::new(&device, COLOR_FORMAT),
+            outline: OutlineRenderer::new(&device, COLOR_FORMAT),
+            device,
+            queue,
             size,
-            color_texture,
-            color,
-            depth,
+            textures,
             texture_id,
+        })
+    }
+
+    /// Limits how much the picture can show: at most `room` materials of entities. `None`
+    /// leaves the limit to the GPU. It is there for tests of what the editor says then.
+    pub fn set_room(&mut self, room: Option<usize>) {
+        self.scene.set_room(room);
+    }
+
+    /// Draws the active scene at the size that the viewport pane has.
+    ///
+    /// Returns whether the interface has to be drawn once more, because the picture has
+    /// something to say that the interface did not show yet.
+    pub fn render(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) -> bool {
+        self.follow_size(painter, shell.viewport.size_px);
+        let first = shell.viewport.texture.replace(self.texture_id).is_none();
+
+        let target = &self.textures.color_view;
+        let news = match self.scene.draw(&shell.session, target, self.size) {
+            Ok(report) => {
+                self.draw_over(shell);
+                shell.session.report_picture(report)
+            }
+            Err(error) => {
+                log::error!("The viewport cannot be drawn: {error}");
+                false
+            }
+        };
+        first || news
+    }
+
+    /// Takes textures of another size when the pane has another one. A pane with no area
+    /// keeps the last size.
+    fn follow_size(&mut self, painter: &mut EguiPainter, wanted: [u32; 2]) {
+        if wanted == self.size || wanted.contains(&0) {
+            return;
+        }
+        self.size = wanted;
+        self.textures = Textures::new(&self.device, wanted);
+        painter.update_native_texture(
+            &self.device,
+            &self.textures.shown,
+            wgpu::FilterMode::Linear,
+            self.texture_id,
+        );
+    }
+
+    /// Draws the grid and the outline of the selection over the picture of the scene.
+    fn draw_over(&mut self, shell: &EditorShell) {
+        let session = &shell.session;
+        if session.show_grid {
+            let aspect = self.size[0] as f32 / self.size[1] as f32;
+            let mut view_proj = session.camera.view_projection_matrix(aspect);
+            view_proj.w_axis.z -= session.camera.near * GRID_LIFT;
+            self.grid.update_camera(&self.queue, view_proj);
+            self.scene.renderer().draw_depth(&self.textures.depth);
+            let mut encoder = self.encoder();
+            self.draw_grid(&mut encoder);
+            self.queue.submit([encoder.finish()]);
+        }
+        if !session.selection().is_empty() {
+            let shape = &self.textures.depth;
+            let selection = session.selection();
+            self.scene.renderer().draw_depth_of(shape, selection);
+            let mut encoder = self.encoder();
+            let color = &self.textures.color_view;
+            self.outline.draw(&self.device, &mut encoder, shape, color);
+            self.queue.submit([encoder.finish()]);
         }
     }
 
-    /// Renders the shell's scene at the size its viewport pane asked for.
-    pub fn render(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        painter: &mut EguiPainter,
-        shell: &mut EditorShell,
-    ) {
-        let wanted = shell.viewport.size_px;
-        if wanted != self.size && wanted[0] > 0 && wanted[1] > 0 {
-            self.size = wanted;
-            (self.color_texture, self.color, self.depth) = create_views(device, wanted);
-            painter.update_native_texture(
-                device,
-                &self.color,
-                wgpu::FilterMode::Linear,
-                self.texture_id,
-            );
-        }
-        shell.viewport.texture = Some(self.texture_id);
-
-        let has_scene = self.prepare(queue, shell);
-
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Viewport Encoder"),
-        });
-        self.draw(&mut encoder, has_scene);
-        queue.submit(std::iter::once(encoder.finish()));
+    fn encoder(&self) -> wgpu::CommandEncoder {
+        let label = Some("Viewport Encoder");
+        self.device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label })
     }
 
-    /// Records the pass that clears the targets and draws the grid and, when there is a
-    /// scene, its entities.
-    fn draw(&self, encoder: &mut wgpu::CommandEncoder, has_scene: bool) {
+    fn draw_grid(&self, encoder: &mut wgpu::CommandEncoder) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Viewport Pass"),
+            label: Some("Grid Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.color,
+                view: &self.textures.color_view,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.02,
-                        g: 0.02,
-                        b: 0.03,
-                        a: 1.0,
-                    }),
+                    load: wgpu::LoadOp::Load,
                     store: wgpu::StoreOp::Store,
                 },
                 depth_slice: None,
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.depth,
+                view: &self.textures.depth,
                 depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Discard,
                 }),
                 stencil_ops: None,
             }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
+            ..Default::default()
         });
         self.grid.render(&mut pass);
-        if has_scene {
-            self.entities.render(&mut pass);
-        }
-    }
-
-    /// Uploads the camera and the entities of the active scene. Returns whether there is a
-    /// scene to draw.
-    fn prepare(&mut self, queue: &wgpu::Queue, shell: &EditorShell) -> bool {
-        let aspect = self.size[0] as f32 / self.size[1] as f32;
-        let camera: &OrbitCamera = &shell.session.camera;
-        let view_proj = camera.view_projection_matrix(aspect);
-        self.grid.update_camera(queue, view_proj);
-        self.entities.update_camera(queue, view_proj);
-        let Some(document) = shell.session.active_document() else {
-            return false;
-        };
-        self.entities
-            .prepare(queue, document, shell.session.selection());
-        true
     }
 
     /// Size of the target in pixels.
@@ -133,7 +178,8 @@ impl ViewportTarget {
     ///
     /// Panics if the device is lost while the picture is copied.
     #[must_use]
-    pub fn read_rgba(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<u8> {
+    pub fn read_rgba(&self) -> Vec<u8> {
+        let (device, queue) = (&self.device, &self.queue);
         let [width, height] = self.size;
         let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -142,9 +188,9 @@ impl ViewportTarget {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut encoder = self.encoder();
         encoder.copy_texture_to_buffer(
-            self.color_texture.as_image_copy(),
+            self.textures.color.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
                 buffer: &buffer,
                 layout: wgpu::TexelCopyBufferLayout {
@@ -153,11 +199,7 @@ impl ViewportTarget {
                     rows_per_image: Some(height),
                 },
             },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
+            self.textures.color.size(),
         );
         queue.submit(std::iter::once(encoder.finish()));
         buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
@@ -172,41 +214,47 @@ impl ViewportTarget {
     }
 }
 
-fn create_views(
-    device: &wgpu::Device,
-    size: [u32; 2],
-) -> (wgpu::Texture, wgpu::TextureView, wgpu::TextureView) {
-    let make = |label, format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d {
-                width: size[0],
-                height: size[1],
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let color = make(
-        "Viewport Color",
-        COLOR_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC,
-    );
-    let depth = make(
-        "Viewport Depth",
-        DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT,
-    );
-    let view =
-        |texture: &wgpu::Texture| texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let (color_view, depth_view) = (view(&color), view(&depth));
-    (color, color_view, depth_view)
+impl Textures {
+    fn new(device: &wgpu::Device, [width, height]: [u32; 2]) -> Self {
+        let make = |label, (format, view_formats), usage| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: usage
+                    | wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats,
+                texture_binding_view_dimension: None,
+            })
+        };
+        let copied = wgpu::TextureUsages::COPY_SRC;
+        let color = make(
+            "Viewport Color",
+            (COLOR_FORMAT, &[SHOWN_FORMAT][..]),
+            copied,
+        );
+        let depth = make(
+            "Viewport Depth",
+            (vibe_engine::renderer::OBJECT_DEPTH_FORMAT, &[][..]),
+            wgpu::TextureUsages::empty(),
+        );
+        Self {
+            color_view: color.create_view(&wgpu::TextureViewDescriptor::default()),
+            shown: color.create_view(&wgpu::TextureViewDescriptor {
+                format: Some(SHOWN_FORMAT),
+                usage: Some(wgpu::TextureUsages::TEXTURE_BINDING),
+                ..Default::default()
+            }),
+            depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
+            color,
+        }
+    }
 }

@@ -75,6 +75,8 @@ egui_tiles = "0.19"
 # Internal crates
 vibe-assets = { path = "../vibe-assets" }
 vibe-core = { path = "../vibe-core" }
+# Its `SceneRenderer` draws the viewport (ADR-0018).
+vibe-engine = { path = "../vibe-engine" }
 # The types of `RigidBody` and `Collider`, so that the Inspector writes what a game reads.
 vibe-physics = { path = "../vibe-physics" }
 vibe-renderer = { path = "../vibe-renderer" }

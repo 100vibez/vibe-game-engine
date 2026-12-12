@@ -11,8 +11,6 @@
 //!   viewport pane.
 
 mod commands;
-mod entity_color;
-mod entity_renderer;
 mod gizmo;
 mod grid;
 mod mesh_thumbnails;
@@ -23,6 +21,7 @@ pub mod project;
 pub mod recent_projects;
 pub mod scene;
 pub mod session;
+mod shapes;
 pub mod shell;
 pub mod thumbnails;
 mod viewport;

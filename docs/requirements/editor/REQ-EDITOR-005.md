@@ -30,7 +30,7 @@ Until issue #126 the window asked for a new frame after every frame. An idle edi
 
 ## Verification
 
-`req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` covers criteria 1 and 2; it has a time limit of 60 s, after which it fails and says how many frames were presented. `req_editor_005_idle_window_draws_no_frames` covers criteria 4 and 6: it runs the editor for 3 s with no input and checks that the last frame was presented at least 1 s before the end. The binary has its own `main`, because a window needs the main thread, and starts itself again for each test, because a process can have only one event loop. The tests are reported as ignored when the machine has no display. Criteria 3 and 5 are checked by inspection of `crates/vibe-editor/src/window/`: the set-up returns `WindowError`, and a frame that was not presented sets the next one 100 ms later.
+`req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` covers criteria 1 and 2; it has a time limit of 60 s, after which it fails and says how many frames were presented. `req_editor_005_idle_window_draws_no_frames` covers criteria 4 and 6: it runs the editor for 8 s with no input and checks that the last frame was presented at least 1 s before the end. The binary has its own `main`, because a window needs the main thread, and starts itself again for each test, because a process can have only one event loop. The tests are reported as ignored when the machine has no display. Criteria 3 and 5 are checked by inspection of `crates/vibe-editor/src/window/`: the set-up returns `WindowError`, and a frame that was not presented sets the next one 100 ms later.
 
 ## Notes
 

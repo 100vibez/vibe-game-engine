@@ -1,0 +1,260 @@
+//! What the picture of the viewport shows: the entities with a mesh, those without, and what
+//! the renderer could not draw.
+//!
+//! The session knows no renderer. The code that draws the picture tells it what is missing
+//! ([`EditorSession::report_picture`]), and the rest comes from the scene.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+use glam::{Mat4, Vec3};
+use serde::Deserialize;
+use uuid::Uuid;
+use vibe_assets::AssetPath;
+use vibe_renderer::{Material, Mesh, MeshSource};
+use vibe_scene::{EntityData, SceneDocument};
+
+use crate::picking::Ray;
+use crate::world_transform::{places, world_matrix};
+
+use super::{EditorSession, NoticeLevel};
+
+/// The names of the components that are lights.
+const LIGHTS: [&str; 4] = [
+    "DirectionalLight",
+    "PointLight",
+    "SpotLight",
+    "AmbientLight",
+];
+
+/// What the last picture of the active scene does not show, as its renderer says.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PictureReport {
+    /// The files that the scene names and that could not be read.
+    pub unreadable: Vec<UnreadableFile>,
+    /// The entities that the renderer had no room for.
+    pub left_out: Vec<Uuid>,
+    /// Why the scene cannot be drawn as it is, when it has a mistake that a game refuses.
+    pub problem: Option<String>,
+}
+
+/// A file that a scene names and that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnreadableFile {
+    /// The name that the scene has for it.
+    pub name: String,
+    /// What went wrong.
+    pub reason: String,
+}
+
+/// What the session remembers of the pictures.
+#[derive(Default)]
+pub(super) struct PictureState {
+    report: PictureReport,
+    /// The tab of the scene that the report is about.
+    tab: Option<u64>,
+    /// The messages that the user got already, with the tab of their scene.
+    told: HashSet<(u64, String)>,
+}
+
+/// An entity that the picture shows, or should.
+pub(crate) struct Visible {
+    pub id: Uuid,
+    /// Its world matrix.
+    pub place: Mat4,
+    pub look: Look,
+}
+
+/// How an entity appears in the viewport.
+pub(crate) enum Look {
+    /// The engine draws its mesh. Whether the material of the entity shows both sides of it,
+    /// when it has one.
+    Mesh(MeshSource, Option<bool>),
+    /// The engine draws nothing for it.
+    Marker(MarkerKind),
+}
+
+/// The kinds of entities that have a marker of their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MarkerKind {
+    Light,
+    Camera,
+    Other,
+}
+
+impl EditorSession {
+    /// The folder that the files of a scene are read from: that of the open project, or the
+    /// working directory.
+    #[must_use]
+    pub fn asset_folder(&self) -> PathBuf {
+        let project = self.project.as_ref();
+        project.map_or_else(PathBuf::new, |project| project.root.clone())
+    }
+
+    /// Takes what the renderer says about the last picture of the active scene. What is new
+    /// in it becomes a message for the user, once for each scene.
+    ///
+    /// Returns whether the interface has to be drawn again, because it shows something else
+    /// than before.
+    pub fn report_picture(&mut self, report: PictureReport) -> bool {
+        let tab = self.scenes.active_scene().map(|scene| scene.tab_id());
+        if self.picture.tab == tab && self.picture.report == report {
+            return false;
+        }
+        let had_room = self.picture.tab != tab || self.picture.report.left_out.is_empty();
+        let left_out = report.left_out.len();
+        if let Some(tab) = tab {
+            for file in &report.unreadable {
+                let UnreadableFile { name, reason } = file;
+                self.tell(tab, format!("Cannot read {name}: {reason}"));
+            }
+            if let Some(problem) = &report.problem {
+                self.tell(tab, format!("The scene has a mistake: {problem}"));
+            }
+            if had_room && left_out > 0 {
+                let message = format!(
+                    "{}. The GPU has no room for them, or their model has no mesh",
+                    left_out_text(left_out)
+                );
+                self.notify(NoticeLevel::Warn, message);
+            }
+        }
+        self.picture.report = report;
+        self.picture.tab = tab;
+        true
+    }
+
+    /// Gives the user a message about a scene, unless the same one was given before.
+    fn tell(&mut self, tab: u64, message: String) {
+        if self.picture.told.insert((tab, message.clone())) {
+            self.notify(NoticeLevel::Error, message);
+        }
+    }
+
+    /// The text for the viewport when entities are left out of its picture.
+    pub(crate) fn left_out_text(&self) -> Option<String> {
+        let count = self.report()?.left_out.len();
+        (count > 0).then(|| left_out_text(count))
+    }
+
+    /// The last report, if it is about the active scene.
+    fn report(&self) -> Option<&PictureReport> {
+        let tab = self.scenes.active_scene().map(|scene| scene.tab_id());
+        (self.picture.tab == tab).then_some(&self.picture.report)
+    }
+
+    /// The entities of the active scene that the viewport shows: those that a game draws, and
+    /// those that get a marker because a game draws nothing for them. What is not enabled, or
+    /// under an entity that is not, and what the renderer left out is not in the list.
+    ///
+    /// The drawing of the markers and the hit test take their entities from here.
+    pub(crate) fn visible_entities(&self) -> Vec<Visible> {
+        let Some(document) = self.active_document() else {
+            return Vec::new();
+        };
+        let nothing = PictureReport::default();
+        let report = self.report().unwrap_or(&nothing);
+        let left_out: HashSet<Uuid> = report.left_out.iter().copied().collect();
+        let unreadable: HashSet<&str> = report
+            .unreadable
+            .iter()
+            .map(|file| file.name.as_str())
+            .collect();
+        let places = places(document).by_id;
+        let entities = document.entities.iter();
+        let shown = entities.filter_map(|entity| {
+            let place = places.get(&entity.id)?;
+            (place.enabled && !left_out.contains(&entity.id)).then(|| Visible {
+                id: entity.id,
+                place: place.matrix,
+                look: look_of(entity, &unreadable),
+            })
+        });
+        let markers = self.play_state.is_editing();
+        shown
+            .filter(|entity| markers || matches!(entity.look, Look::Mesh(..)))
+            .collect()
+    }
+
+    /// How far along `ray` it meets what the engine draws of an entity.
+    pub(crate) fn hit_mesh(&mut self, ray: &Ray, entity: &Visible) -> Option<f32> {
+        let Look::Mesh(source, both_sides) = &entity.look else {
+            return None;
+        };
+        let folder = self.asset_folder();
+        let shape = self.shapes.of(source, &folder)?;
+        shape.hit(ray, entity.place, *both_sides)
+    }
+
+    /// The ball around each selected entity, as its centre and its radius in the world:
+    /// around the bounds of its mesh, or around a cube of one unit when it has none.
+    pub(super) fn selected_spheres(&mut self) -> Vec<(Vec3, f32)> {
+        let Some(document) = self.active_document() else {
+            return Vec::new();
+        };
+        let selected: Vec<_> = self
+            .selection()
+            .iter()
+            .filter_map(|&id| mesh_and_place(document, id))
+            .collect();
+        let folder = self.asset_folder();
+        let sphere = |(source, place): (Option<MeshSource>, Mat4)| {
+            let shape = source.and_then(|source| self.shapes.of(&source, &folder));
+            let bounds = shape.map(|shape| shape.bounds()).unwrap_or_default();
+            bounds.sphere(place)
+        };
+        selected.into_iter().map(sphere).collect()
+    }
+}
+
+fn mesh_and_place(document: &SceneDocument, id: Uuid) -> Option<(Option<MeshSource>, Mat4)> {
+    let place = world_matrix(document, id)?;
+    Some((mesh_of(document.get_entity(id)?), place))
+}
+
+fn left_out_text(count: usize) -> String {
+    match count {
+        1 => "1 entity is not drawn".to_string(),
+        _ => format!("{count} entities are not drawn"),
+    }
+}
+
+/// How the engine draws an entity. `unreadable` has the files that could not be read.
+fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
+    let material = entity.components.get("Material");
+    let material = material.and_then(|data| Material::deserialize(data.as_json()).ok());
+    let drawn = mesh_of(entity).filter(|source| match source {
+        MeshSource::Primitive(_) => material.is_some(),
+        MeshSource::Asset(path) => !unreadable.contains(AssetPath::new(path.as_str()).as_str()),
+    });
+    let Some(source) = drawn else {
+        return Look::Marker(marker_of(entity));
+    };
+    // The engine shows both sides of what one can see through.
+    let both_sides = material.map(|material| {
+        let Material {
+            base_color,
+            alpha_cutoff,
+            ..
+        } = material;
+        alpha_cutoff.is_none() && base_color.w < 1.0
+    });
+    Look::Mesh(source, both_sides)
+}
+
+fn mesh_of(entity: &EntityData) -> Option<MeshSource> {
+    let data = entity.components.get("Mesh")?;
+    Mesh::deserialize(data.as_json())
+        .ok()
+        .map(|mesh| mesh.source)
+}
+
+fn marker_of(entity: &EntityData) -> MarkerKind {
+    if LIGHTS.iter().any(|name| entity.has_component(name)) {
+        MarkerKind::Light
+    } else if entity.has_component("Camera") {
+        MarkerKind::Camera
+    } else {
+        MarkerKind::Other
+    }
+}

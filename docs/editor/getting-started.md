@@ -28,8 +28,8 @@ The editor opens a window (1280 × 720 the first time) with one new, empty scene
 
 ## A first scene
 
-1. Choose **Entity > Create Empty**. A grey cube appears at the origin and a row appears in the Hierarchy.
-2. Click the cube in the viewport, or its row in the Hierarchy, to select it.
+1. Choose **Entity > Create Empty**. A marker appears at the origin and a row appears in the Hierarchy.
+2. Click the marker in the viewport, or its row in the Hierarchy, to select it.
 3. Drag the red, green or blue arrow to move it. With the pointer over the viewport, press E for the Rotate tool and R for the Scale tool.
 4. Press Ctrl+S (Cmd+S on macOS). The first save shows a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.vscene`.
 

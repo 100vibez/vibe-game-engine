@@ -51,7 +51,7 @@ Not implemented.
 
 A native application for arranging the entities of a scene: a viewport, a hierarchy, an inspector, an asset browser, move, rotate and scale tools, undo and redo, and several scenes open in tabs.
 
-It is at an early stage. The viewport does not use the engine's renderer, the Play button runs nothing, and the Inspector cannot add physics components yet. See the [Editor Overview](../editor/overview.md).
+It is at an early stage. Its viewport draws a scene as a game does, but the Play button runs nothing yet. See the [Editor Overview](../editor/overview.md).
 
 ## User interface
 

@@ -18,27 +18,27 @@ use crate::common::{cast_shadows, matte, require_gpu, split_texture, sun_light};
 use crate::models;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-const SIZE: (u32, u32) = (256, 144);
+pub(crate) const SIZE: (u32, u32) = (256, 144);
 const STEP: f32 = 1.0 / 60.0;
 /// Enough frames for the temporal effects of the default configuration to have a past.
 const FRAMES: u32 = 12;
 
 /// A program with a device and a texture of its own, as the editor has.
-struct Caller {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+pub(crate) struct Caller {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
     picture: wgpu::Texture,
-    renderer: SceneRenderer,
+    pub renderer: SceneRenderer,
 }
 
 impl Caller {
     /// `None` when there is no GPU to test on.
-    fn new(config: RenderConfig) -> Option<Self> {
+    pub fn new(config: RenderConfig) -> Option<Self> {
         Self::with_root(config, AssetRoot::default())
     }
 
     /// The same, with the folder that the files of a scene are read from.
-    fn with_root(config: RenderConfig, root: AssetRoot) -> Option<Self> {
+    pub fn with_root(config: RenderConfig, root: AssetRoot) -> Option<Self> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -69,12 +69,12 @@ impl Caller {
         })
     }
 
-    fn show(&mut self, scene: &SceneDocument) {
+    pub fn show(&mut self, scene: &SceneDocument) {
         let warnings = self.renderer.show(scene).expect("the scene is spawned");
         assert!(warnings.is_empty(), "{warnings:?}");
     }
 
-    fn draw(&mut self, frames: u32) -> RgbaImage {
+    pub fn draw(&mut self, frames: u32) -> RgbaImage {
         let view = self.picture.create_view(&Default::default());
         for _ in 0..frames {
             self.renderer.draw(&view, STEP).expect("a picture");
@@ -143,11 +143,11 @@ fn read(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> 
 }
 
 /// Where the tests look from.
-fn eye() -> (Vec3, Quat) {
+pub(crate) fn eye() -> (Vec3, Quat) {
     (Vec3::new(0.5, 1.5, 6.0), Quat::from_rotation_x(-0.15))
 }
 
-fn lens() -> Camera {
+pub(crate) fn lens() -> Camera {
     Camera {
         projection: Projection::Perspective {
             fov: 0.9,
@@ -209,7 +209,7 @@ fn with_past() -> RenderConfig {
     config
 }
 
-fn named(scene: &SceneDocument, name: &str) -> Uuid {
+pub(crate) fn named(scene: &SceneDocument, name: &str) -> Uuid {
     let entity = scene.entities.iter().find(|entity| entity.name == name);
     entity.expect("an entity of that name").id
 }

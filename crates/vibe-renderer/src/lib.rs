@@ -51,6 +51,7 @@ mod tonemapping;
 pub mod material;
 pub mod mesh;
 mod mesh_shapes;
+mod object_depth;
 pub mod objects;
 pub mod shader;
 pub mod shadow;
@@ -75,6 +76,7 @@ pub use light_uniform::{
 };
 pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
+pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;

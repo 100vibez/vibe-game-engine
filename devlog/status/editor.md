@@ -2,7 +2,7 @@
 
 The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui was tracked in issue #57, which is closed.
 
-**Status (2026-12-09):** the interface is complete on egui and every feature has automated tests. The viewport still draws with the editor's own small renderer, not the engine renderer.
+**Status (2026-12-12):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does.
 
 This file is a summary. What the editor does is stated by the requirements `REQ-EDITOR-*` in `docs/requirements/editor/`, and described for users in `docs/editor/`.
 
@@ -14,7 +14,7 @@ This file is a summary. What the editor does is stated by the requirements `REQ-
 |---|---|---|
 | `EditorSession` | `src/session/` | State and operations: scenes, selection, undo, project, play mode, autosave, preferences. No window and no GPU |
 | `EditorShell` | `src/shell/` | The egui interface: menus, scene tabs, panes, dialogs, status bar. No GPU of its own |
-| Window | `src/window/` | `winit` and `wgpu`; draws the shell and lends its GPU to the viewport and the model pictures |
+| Window | `src/window/` | `winit` and `wgpu`; draws the shell, draws the viewport with the engine's renderer, and lends its GPU to the model pictures |
 
 The session runs without a window (REQ-EDITOR-001), so the tests call it directly. The shell is tested with `egui_kittest`, which finds widgets through the accessibility tree and compares pictures with stored snapshots.
 
@@ -23,7 +23,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Area | Requirements |
 |---|---|
 | Window, panes that dock, saved layout, layout presets | REQ-EDITOR-002, 005, 037, 038, 066 |
-| Viewport, camera, picking, context menu | 003, 004, 024, 028, 053, 061 |
+| Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Hierarchy | 006 to 010 |
 | Inspector, with adding and removing components | 011 to 015, 067 |
@@ -39,9 +39,9 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 66: 61 `Verified`, 1 `Implemented` (048), 2 `Accepted` (069, 070), 2 `Proposed` (068, 071) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 314 |
-| Functions marked `#[test]` in the crate | 492 |
+| Editor requirements | 66: 64 `Verified`, 1 `Implemented` (048), 1 `Superseded` (061) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 336 |
+| Functions marked `#[test]` in the crate | 515 |
 | Picture snapshots | 9 |
 
 Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. All four are fixed, so 014, 019, 051 and 053 are `Verified` again; 048 needs a change of code before a test can see the title (#494).
@@ -50,16 +50,16 @@ Every requirement names its tests. The check of #471 found criteria without a te
 
 | Item | Issue | Waits for |
 |---|---|---|
-| The engine renderer in the viewport: meshes, materials, lights; more than 256 entities (REQ-EDITOR-068 to 071). Children are drawn at their world transform since #443 | #321 | #86 |
 | The window title for a test | #494 | |
-| Play mode that runs the scene | none | the engine renderer in the viewport |
+| Play mode that runs the scene | none | |
 | File operations in the Assets pane | none | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.
 
 ## Known debts
 
-- Two files of the crate are longer than the limit of 500 lines: `src/entity_renderer.rs` (516) and `src/grid.rs` (501). Both are in the baseline of `scripts/code_standards.py` and may not grow.
+- One file of the crate is longer than the limit of 500 lines: `src/grid.rs` (501). It is in the baseline of `scripts/code_standards.py` and may not grow.
+- A model file is read twice: by the engine for the picture, and by the editor for the hit test. Neither reads it again when it changes on disk.
 - The length of functions is checked by `scripts/code_standards.py` in CI, against its baseline, although the workspace allows the clippy lint `too_many_lines` for normal builds.
 - Line coverage of the crate, first measured on 2026-12-05: 91.6 % of 9225 lines. It is reported nightly and has no gate.
 
