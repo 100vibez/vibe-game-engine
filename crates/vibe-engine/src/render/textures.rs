@@ -213,14 +213,14 @@ impl Textures {
     /// is what messages and the tools of the GPU call it.
     pub fn add(&mut self, id: TextureId, name: &str, texture: &GpuTexture) {
         let key = (id, texture.content);
-        let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let on_gpu = upload(&self.device, &self.queue, name, texture);
-        let error = pollster::block_on(memory.pop());
-        if let Some(message) = does_not_fit(name, texture, error.as_ref()) {
-            log::error!("{message}");
-            self.failed.insert(key);
-            return;
-        }
+        let on_gpu = match upload(&self.device, &self.queue, name, texture) {
+            Ok(on_gpu) => on_gpu,
+            Err(error) => {
+                log::error!("{}", does_not_fit(name, texture, &error));
+                self.failed.insert(key);
+                return;
+            }
+        };
         if texture.content == TextureContent::Color {
             let average = Vec3::from(texture.average_color);
             self.average_colors.insert(id, average);
@@ -260,6 +260,12 @@ impl Textures {
         }
     }
 
+    /// Sends the textures from now on to another GPU, in place of one whose memory is full.
+    #[cfg(test)]
+    pub fn upload_with(&mut self, device: wgpu::Device, queue: wgpu::Queue) {
+        (self.device, self.queue) = (device, queue);
+    }
+
     /// The number of textures on the GPU.
     #[cfg(test)]
     pub fn count(&self) -> usize {
@@ -268,18 +274,17 @@ impl Textures {
 }
 
 /// The message for a texture for which the memory was not enough.
-fn does_not_fit(name: &str, texture: &GpuTexture, error: Option<&wgpu::Error>) -> Option<String> {
-    let error = error?;
-    Some(format!(
+fn does_not_fit(name: &str, texture: &GpuTexture, error: &wgpu::Error) -> String {
+    format!(
         "Texture '{name}' ({}x{}, {:.1} MB) does not fit into the memory of the GPU, and is \
          left out: {error}",
         texture.width,
         texture.height,
         texture.bytes() as f64 / 1e6
-    ))
+    )
 }
 
-fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
+pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
     use wgpu::TextureFormat as Format;
     match (content, is_compressed) {
         (TextureContent::Color, true) => Format::Bc7RgbaUnormSrgb,
@@ -291,18 +296,20 @@ fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
     }
 }
 
+/// Makes a texture and fills it, or returns the error if the memory is not enough for that.
 fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     name: &str,
     source: &GpuTexture,
-) -> wgpu::Texture {
+) -> Result<wgpu::Texture, wgpu::Error> {
     let format = format(source.content, source.is_compressed);
     let size = wgpu::Extent3d {
         width: source.width,
         height: source.height,
         depth_or_array_layers: 1,
     };
+    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some(name),
         size,
@@ -314,10 +321,25 @@ fn upload(
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
+    // Nothing may be written into a texture that was not made: that is an error of another
+    // kind, which ends the program.
+    if let Some(error) = pollster::block_on(memory.pop()) {
+        return Err(error);
+    }
+    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    write_levels(queue, &texture, source);
+    match pollster::block_on(memory.pop()) {
+        Some(error) => Err(error),
+        None => Ok(texture),
+    }
+}
+
+/// Fills a texture with the levels of its source.
+fn write_levels(queue: &wgpu::Queue, texture: &wgpu::Texture, source: &GpuTexture) {
     for (i, data) in source.levels.iter().enumerate() {
         queue.upload_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: &texture,
+                texture,
                 mip_level: i as u32,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -329,11 +351,12 @@ fn upload(
                 rows_per_image: None,
             },
             // The last levels are smaller than a block, but a whole block is copied.
-            size.mip_level_size(i as u32, wgpu::TextureDimension::D2)
-                .physical_size(format),
+            texture
+                .size()
+                .mip_level_size(i as u32, wgpu::TextureDimension::D2)
+                .physical_size(texture.format()),
         );
     }
-    texture
 }
 
 #[cfg(test)]
@@ -351,11 +374,10 @@ mod tests {
             levels: vec![vec![0; 2_000_000]],
             average_color: [1.0; 3],
         };
-        assert_eq!(does_not_fit("wall.png", &texture, None), None);
         let error = wgpu::Error::OutOfMemory {
             source: "full".into(),
         };
-        let message = does_not_fit("wall.png", &texture, Some(&error)).expect("an error");
+        let message = does_not_fit("wall.png", &texture, &error);
         assert!(
             message.contains("'wall.png' (1000x500, 2.0 MB)"),
             "{message}"

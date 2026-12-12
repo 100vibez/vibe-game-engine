@@ -303,4 +303,6 @@ impl RenderState {
 mod copies;
 mod freeing;
 #[cfg(test)]
+mod memory_tests;
+#[cfg(test)]
 mod tests;
