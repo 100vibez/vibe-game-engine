@@ -70,12 +70,11 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-014, times of every pass | Implemented | Criterion 6 waits for the viewer of REQ-RND-016 |
 | REQ-RND-016, Sponza | Accepted | Fetched and measured. The viewer, one place for sun and sky, and the credits are missing |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
-| REQ-RND-018, kept shadow maps | Implemented | No test yet checks with the counters that a still frame draws no shadow map |
+| REQ-RND-018, kept shadow maps | Implemented | The maps of an object that has stopped are drawn for 30 more frames. Objects more than 100 m above the area of a map throw no shadow |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-021, motion of objects in TAA | Implemented | The study of anti-aliasing finds criterion 1 not met |
 | REQ-RND-024, clustered lamps | Implemented | 1.1 ms for 1,024 lamps, where 1 ms is allowed |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
-| REQ-RND-026, compressed textures in memory | Implemented | Criteria 1 and 3 are checked by inspection only |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
 | REQ-RND-031, the same pictures and speed | Implemented | The set of pictures has none without transparent objects |
 | REQ-RND-035, a still frame makes nothing | Accepted | About 69 bind groups per frame (#382) |
