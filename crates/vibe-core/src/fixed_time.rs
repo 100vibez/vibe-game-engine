@@ -1,5 +1,6 @@
 //! The fixed step of the frame (REQ-CORE-002).
 
+use crate::step_poses::{note_end_of_steps, note_start_of_steps};
 use crate::Time;
 use std::time::Duration;
 
@@ -69,7 +70,8 @@ impl FixedTime {
 
     /// How far the frame is between the last step and the next one, from 0 to 1.
     ///
-    /// A system that draws uses it to place a thing between its last two fixed states.
+    /// A system that draws uses it to place a thing between its last two fixed states. The
+    /// renderer does this for what physics moves; see [`StepPoses`](crate::StepPoses).
     #[must_use]
     pub fn interpolation(&self) -> f32 {
         self.waiting.as_secs_f32() / self.step.as_secs_f32()
@@ -104,9 +106,11 @@ pub(crate) fn run_fixed_steps(
         return 0;
     }
     world.resource_mut::<Time>().set_delta(step);
+    note_start_of_steps(world);
     for _ in 0..steps {
         run_step(world);
     }
+    note_end_of_steps(world);
     world.resource_mut::<Time>().set_delta(frame);
     steps
 }
