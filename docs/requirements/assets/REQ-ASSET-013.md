@@ -57,6 +57,6 @@ One pack is enough here. Several packs, and one that replaces assets of another,
 
 **Different from the first text of "Verification".** The existing tests of loading, states and the budget were not run a second time with a pack. New tests cover the same ground with a pack: the states and the data, the events, the marks, a budget of zero, and a model with a picture of its own. That reading is off the main thread was not tested with a pack then: the pack reader cannot be made to wait as the reader of the other tests can. Issue #474 added the test, with the reader of the pack behind a gate of the test.
 
-Not built: a scene file is not read from the pack (REQ-SCENE-031), and nothing tells a game apart from the failed assets that its pack could not be opened.
+Not built: a scene file is not read from this pack; a game reads its scenes from a pack of scenes, which is another pack with a setting of its own (REQ-SCENE-031). Nothing tells a game apart from the failed assets that its pack could not be opened.
 
 Tests: `crates/vibe-engine/tests/asset_pack.rs` and `crates/vibe-assets/tests/pack_read.rs`.

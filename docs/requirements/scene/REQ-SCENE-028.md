@@ -41,7 +41,7 @@ The time to load a scene both ways is measured once, with a stated scene, and th
 
 All seven criteria are built, in two pull requests: criteria 1, 2, 3, 4, 6 and 7 in the first, and criterion 5 in the second (its own heading below). So the status is `Verified`.
 
-Criterion 4 is the reading of a setting. What a game does with a setting that it has read, which is a resource of the world, is not in this requirement: the engine does it for a text scene, and for a runtime scene when a game loads one, which is REQ-SCENE-031.
+Criterion 4 is the reading of a setting. What a game does with a setting that it has read, which is a resource of the world, is not in this requirement: the engine does it for a text scene, and for a runtime scene when a game loads one from a pack (REQ-SCENE-031, built with issue #526).
 
 **The functions** are on `SceneSpawner`, beside those of a text scene: `spawn_runtime` (warnings to the log), `spawn_runtime_reporting` (warnings as values, with the registry of the world) and `spawn_runtime_with` (with a given registry). They return the handle of REQ-SCENE-023.
 

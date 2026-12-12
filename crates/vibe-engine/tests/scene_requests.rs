@@ -14,6 +14,8 @@ use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneError;
 use vibe_engine::InitialSceneError;
 
+mod scenes_from_pack;
+
 const MENU: &str = r#"{
     "id": "00000000-0000-0000-0000-0000000000a0",
     "name": "Menu",

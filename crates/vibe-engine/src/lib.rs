@@ -65,6 +65,7 @@ mod game;
 pub use game::{Game, InitialSceneError, SceneSource};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
+mod packed_scenes;
 mod scene_assets;
 mod scene_components;
 mod scene_pack;
