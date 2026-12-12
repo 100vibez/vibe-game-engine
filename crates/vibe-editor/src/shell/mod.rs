@@ -109,6 +109,7 @@ impl EditorShell {
             self.tree.ui(&mut behavior, ui);
         });
         self.dialogs_ui(&ctx);
+        self.session.remember_open_scenes();
     }
 
     /// The tabs of the open scenes: a click makes a scene the active one, and its close
