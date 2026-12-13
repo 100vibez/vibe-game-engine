@@ -13,6 +13,7 @@
 //! - [`project_file_in`] and [`project_file_name`] - Find and name the project file
 //! - [`ResolvedPaths`] - Resolves relative paths to absolute paths for runtime use
 //! - [`Project`] and [`start_scene_file`] - A project as a game reads it, and its start scene
+//! - [`GameConfig`] - The program of the game, which the editor starts
 //!
 //! # Examples
 //!
@@ -50,10 +51,12 @@
 
 mod descriptor;
 mod file;
+mod game;
 mod open;
 mod paths;
 
 pub use descriptor::*;
 pub use file::*;
+pub use game::*;
 pub use open::*;
 pub use paths::*;

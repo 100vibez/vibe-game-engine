@@ -20,6 +20,10 @@ default_scene = "Scenes/Courtyard.vscene"
 
 [targets]
 
+# The program of the game, which the editor starts for Play (ADR-0033): `cargo run -p vibe-demo`.
+[game]
+package = "vibe-demo"
+
 [editor]
 recent_files = []
 
