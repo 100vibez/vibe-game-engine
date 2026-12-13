@@ -10,7 +10,7 @@ use std::ops::RangeInclusive;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
-use vibe_physics::{Collider, ColliderShape, RigidBodyType};
+use vibe_physics::{Collider, ColliderShape, ModelShape, RigidBodyType};
 
 use super::components::Component;
 use super::kinds::list as choice;
@@ -138,6 +138,9 @@ fn shape_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, shape: &Value) -> Opti
             let (vertices, triangles) = (vertices.len(), indices.len());
             summary(ui, &format!("{vertices} vertices, {triangles} triangles"));
         }
+        (Some(ColliderShape::ModelTriMesh(model) | ColliderShape::ModelConvexHull(model)), _) => {
+            summary(ui, &model_summary(model));
+        }
         (Some(_), Some((name, sizes))) => {
             if let Some((sizes, drag)) = size_rows(fields, ui, sizes) {
                 change = Some((json!({ name: sizes }), drag));
@@ -149,7 +152,8 @@ fn shape_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, shape: &Value) -> Opti
 }
 
 /// The shapes that can be chosen, by name, with the sizes of a new one: one unit wide, like
-/// the cube and the sphere that the editor creates.
+/// the cube and the sphere that the editor creates. A shape made from a model is made from
+/// the model that the entity draws.
 fn new_shapes() -> Vec<(String, Value)> {
     let (half_height, radius) = (0.5, 0.5);
     let shapes = [
@@ -161,11 +165,22 @@ fn new_shapes() -> Vec<(String, Value)> {
             half_height,
             radius,
         },
+        ColliderShape::ModelTriMesh(ModelShape::new()),
+        ColliderShape::ModelConvexHull(ModelShape::new()),
     ];
     shapes
         .iter()
         .filter_map(|shape| data(shape).as_object()?.clone().into_iter().next())
         .collect()
+}
+
+/// The model and the mesh of a shape made from a model (REQ-PHYS-025).
+fn model_summary(shape: &ModelShape) -> String {
+    let model = shape.model.as_deref().unwrap_or("the model of the Mesh");
+    match &shape.mesh {
+        Some(mesh) => format!("{model}, {mesh}"),
+        None => model.to_owned(),
+    }
 }
 
 /// The sizes `new` of another shape, with those that the shape had before under the same

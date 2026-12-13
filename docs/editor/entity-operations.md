@@ -126,10 +126,10 @@ An entity that physics moves and that touches others needs both a `RigidBody` an
 | Component | Values |
 |---|---|
 | RigidBody | `type`, from a list: `Dynamic`, `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
-| Collider | `shape`, from a list: `Box`, `Sphere`, `Capsule`, `Cylinder` or `Cone`, with a field for each size. `half_extents` and `half_height` are measured from the centre |
+| Collider | `shape`, from a list: `Box`, `Sphere`, `Capsule`, `Cylinder` or `Cone`, with a field for each size, or `ModelTriMesh` or `ModelConvexHull`, made from the model that the entity draws. `half_extents` and `half_height` are measured from the centre |
 | | `sensor`, `friction`, `restitution` (from 0 to 1) and `density` |
 
-Another shape keeps the radius and the half height of the one before. A convex hull or a triangle mesh from a scene file is shown with the number of its points or triangles, which cannot be changed here.
+Another shape keeps the radius and the half height of the one before. A convex hull or a triangle mesh from a scene file is shown with the number of its points or triangles, which cannot be changed here. A shape made from a model is shown with its model and its mesh. The Inspector chooses the model that the entity draws; another model file or one mesh of it is written in the scene file ([Scene Format](../scenes/scene-format.md#physics)).
 
 ### Components of the game
 
