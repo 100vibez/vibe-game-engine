@@ -2,7 +2,7 @@
 
 The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui was tracked in issue #57, which is closed.
 
-**Status (2026-12-13):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does. The Inspector adds and edits the components that the game of a project describes in `Components.vtypes` ([ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), #573).
+**Status (2026-12-13):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does. The Inspector adds and edits the components that the game of a project describes in `Components.vtypes` ([ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), #573). Play starts the program of the game that the project file names on the open scene ([ADR-0033](../../docs/decisions/ADR-0033-play-starts-the-program-of-the-game.md), #608).
 
 This file is a summary. What the editor does is stated by the requirements `REQ-EDITOR-*` in `docs/requirements/editor/`, and described for users in `docs/editor/`.
 
@@ -32,7 +32,8 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Console | 021 to 023 |
 | Projects, scene files, dialogs, scene tabs | 031 to 036, 039, 060 |
 | Menus and shortcuts | 040 to 043, 050 |
-| Play mode (keeps and restores the scene; runs nothing) | 029, 044, 045 |
+| Play mode (keeps and restores the scene) | 029, 044, 045 |
+| Play runs the program of the game; Stop ends it; its output in the Console; writing the component types | 078 to 081 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 
@@ -51,8 +52,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 
 | Item | Issue | Waits for |
 |---|---|---|
-| Play mode that runs the scene: it starts the program of the game on the scene (ADR-0028) | none | G8 of the demo plan |
-| Writing `Components.vtypes` again from the editor | none | G8, which names the program of the game |
+| The window of the game shown inside the editor, and the values of the running game seen in it | none | A decision (ADR-0028, ADR-0033) |
 | File operations in the Assets pane | none | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.

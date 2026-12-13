@@ -51,7 +51,9 @@ use vibe_renderer::RenderConfig;
 
 mod component_types;
 mod project;
+mod start_scene;
 pub use component_types::WRITE_COMPONENT_TYPES;
+pub use start_scene::START_SCENE;
 
 /// Source of scene data.
 #[derive(Clone)]
@@ -288,7 +290,8 @@ impl Game {
     ///
     /// This method does not return until the game exits. When the environment variable
     /// [`WRITE_COMPONENT_TYPES`] names a file, the game writes its component types there
-    /// and returns at once, without a window (ADR-0028).
+    /// and returns at once, without a window (ADR-0028). When [`START_SCENE`] names a scene
+    /// file, the game starts on it (ADR-0033).
     pub fn run(self) {
         if self.write_component_types_if_asked() {
             return;
@@ -302,11 +305,15 @@ impl Game {
     /// `App::update` on it: the first update loads the initial scene and runs the startup
     /// systems, and nothing is drawn.
     ///
+    /// When the environment variable [`START_SCENE`] names a scene file, that scene is the
+    /// initial scene, whatever [`Game::project`] or [`Game::scene`] set (ADR-0033).
+    ///
     /// A [`WindowConfig`] that the game gave with [`Game::resource`] is kept as it is, for
     /// example to turn vertical sync off; [`Game::title`] and [`Game::window_size`] then do
     /// not apply. Without one, the window has the title and size of the builder.
     #[must_use]
     pub fn into_app(mut self) -> App {
+        self.start_scene_from(std::env::var_os(START_SCENE));
         // Configure the window, unless the game did
         if self.app.world().get_resource::<WindowConfig>().is_none() {
             self.app.insert_resource(WindowConfig {

@@ -18,6 +18,8 @@ pub(super) enum Action {
     NewProject,
     OpenProject,
     SaveProject,
+    /// Run the program of the game to write the component types of the project.
+    WriteComponentTypes,
     NewScene,
     OpenScene,
     SaveScene,
@@ -126,9 +128,16 @@ impl EditorShell {
                 editing
             }
             Action::SaveProject => session.project.is_some(),
+            Action::WriteComponentTypes => {
+                let named = session.project.as_ref();
+                let named = named.is_some_and(|p| p.descriptor.game.is_some());
+                named && editing && !session.game_running()
+            }
             Action::SaveScene | Action::SaveSceneAs | Action::SelectAll => has_scene,
-            Action::CloseScene | Action::CreateEmpty | Action::Play => has_scene && editing,
-            Action::PauseOrResume | Action::Stop => !editing,
+            Action::CloseScene | Action::CreateEmpty => has_scene && editing,
+            Action::Play => has_scene && editing && !session.game_running(),
+            Action::PauseOrResume => !editing && !session.game_running(),
+            Action::Stop => !editing || session.game_running(),
             Action::Undo => session.can_undo() && editing,
             Action::Redo => session.can_redo() && editing,
             Action::Copy => has_selection,
@@ -153,6 +162,9 @@ impl EditorShell {
             Action::NewProject => self.show_create_project(),
             Action::OpenProject => self.show_project_browser(),
             Action::SaveProject => self.save_project(),
+            Action::WriteComponentTypes => {
+                self.session.write_component_types();
+            }
             Action::NewScene => self.session.new_scene(),
             Action::OpenScene => self.open_scene_file(),
             Action::SaveScene => self.save_active_scene(),

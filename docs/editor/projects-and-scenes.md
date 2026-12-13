@@ -114,13 +114,30 @@ Nothing is autosaved in play mode. A scene that was never saved has no file and 
 
 ## Play, Pause and Stop
 
-These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, do not run the scene. No game systems, physics or scripts are started. The viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
+These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, start and stop the game on the active scene. The game runs as a program of its own, in its own window (ADR-0033); the viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
 
 | Button | What happens |
 |---|---|
-| Play | Takes a copy of the active scene, its selection and the camera. The toolbar says "Playing" |
-| Pause | The toolbar says "Paused" and the button becomes Resume |
-| Stop | Puts the copy back and returns to "Editing" |
+| Play | Takes a copy of the active scene, its selection and the camera. The toolbar says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, runs the program to write `Components.vtypes`, and then runs it on that scene |
+| Pause | The toolbar says "Paused" and the button becomes Resume. Disabled while the program of the game runs: it cannot be paused from the editor |
+| Stop | Ends the program of the game, puts the copy back and returns to "Editing" |
+
+The project file names the program in its section `[game]`, either a Cargo package or a built program:
+
+```toml
+[game]
+package = "vibe-demo"        # run with `cargo run --package vibe-demo`
+# bin = "vibe-demo"          # the program of the package, when it has several
+# manifest = "../Cargo.toml" # when the project is not inside the package's workspace
+# program = "Build/MyGame"   # or a built program, against the folder of the project
+# arguments = ["--windowed"] # given to the game after the folder of the project
+```
+
+The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
+
+**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
+
+Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.
 
 In play mode the scene cannot be changed:
 

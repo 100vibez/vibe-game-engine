@@ -31,6 +31,9 @@ pub use fonts::install_fonts;
 pub use layout::{LayoutPreset, Pane};
 pub(crate) use viewport::SELECTION_COLOUR;
 
+/// How often the shell looks at the program of the game while it runs.
+const GAME_WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// What the viewport pane needs from, and reports to, the code that renders the scene.
 pub struct ViewportLink {
     /// The texture that holds the rendered scene, once a renderer is attached.
@@ -92,6 +95,7 @@ impl EditorShell {
         let ctx = ui.ctx().clone();
         self.shortcuts(&ctx);
         self.autosave(&ctx);
+        self.watch_game(&ctx);
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
         egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
@@ -146,11 +150,23 @@ impl EditorShell {
         ctx.request_repaint_after(wait);
     }
 
-    /// The work of a frame that must not wait for a picture: autosave and the list of the
-    /// open scenes. The window calls it when it cannot draw, for example while it is hidden,
-    /// minimised or covered, and so draws no frame.
+    /// Moves the output of the program of the game to the Console, and asks for frames
+    /// while it runs, so that its lines and its end are shown without input.
+    fn watch_game(&mut self, ctx: &egui::Context) {
+        self.session.update_game();
+        if self.session.game_running() {
+            ctx.request_repaint_after(GAME_WATCH_INTERVAL);
+        }
+    }
+
+    /// The work of a frame that must not wait for a picture: autosave, the program of the
+    /// game and the list of the open scenes. The window calls it when it cannot draw, for
+    /// example while it is hidden, minimised or covered, and so draws no frame.
     pub fn run_without_frame(&mut self, now: std::time::Instant) {
         self.session.autosave_if_due(now);
+        self.session.update_game();
+        // The output of the game would gather in the session while no frame is drawn.
+        self.collect_notices();
         self.session.remember_open_scenes();
     }
 

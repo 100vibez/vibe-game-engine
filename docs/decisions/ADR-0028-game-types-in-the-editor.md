@@ -80,7 +80,7 @@ The public names are for the maintainer to choose: `ComponentType` with `of`, `n
 
 ## Not decided here
 
-- How the editor starts the game, and where the project file names the program (G8). Whether the window of the game is later shown inside the editor, as Godot 4.4 does.
+- How the editor starts the game, and where the project file names the program (G8): decided in [ADR-0033](ADR-0033-play-starts-the-program-of-the-game.md). Whether the window of the game is later shown inside the editor, as Godot 4.4 does.
 - A derive macro that writes the description from the Rust type.
 - Whether the editor sees the values of the running game, as the Remote tab of Godot and the Remote Protocol of Bevy do.
 - Checking the version of the engine that wrote the file.
