@@ -118,6 +118,7 @@ pub use world_text_pass::{WorldTextPass, WorldTextSettings};
 /// A device for a unit test, or `None` without a GPU, unless `VIBE_REQUIRE_GPU` is set.
 #[cfg(test)]
 pub(crate) fn test_device() -> Option<wgpu::Device> {
+    crate::test_gpu::keep_driver_loaded();
     match pollster::block_on(crate::RenderContext::new_headless(8, 8)) {
         Ok(context) => Some(context.device),
         Err(err) => {

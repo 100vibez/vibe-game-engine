@@ -15,6 +15,8 @@ mod common;
 mod debug_views;
 mod exposure;
 mod game_features;
+#[path = "../gpu_driver/mod.rs"]
+mod gpu_driver;
 mod indirect_light;
 mod lamps;
 mod lighting;

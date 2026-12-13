@@ -44,6 +44,18 @@ impl AxisBox {
         }
     }
 
+    /// The lengths of the sides of the box.
+    #[must_use]
+    pub fn size(self) -> Vec3 {
+        self.max - self.min
+    }
+
+    /// The point in the middle of the box.
+    #[must_use]
+    pub fn center(self) -> Vec3 {
+        self.min + self.size() / 2.0
+    }
+
     /// The smallest box that holds the corners of this box after a transform. For a
     /// transform that turns, it is larger than the box around the turned content.
     #[must_use]
@@ -143,6 +155,17 @@ impl EntityBoxes {
         registry: &ComponentRegistry,
         models: &ModelBoxes,
     ) -> Result<Self, SceneError> {
+        Ok(Self::with_scene(scene, sources, registry, models)?.1)
+    }
+
+    /// The boxes, as [`EntityBoxes::of`] gives them, and the scene that they are of: the
+    /// text scene with the entities of every instance put in.
+    pub(crate) fn with_scene(
+        scene: &SceneDocument,
+        sources: &SceneSources,
+        registry: &ComponentRegistry,
+        models: &ModelBoxes,
+    ) -> Result<(SceneDocument, Self), SceneError> {
         let whole = scene.with_instances_put_in(sources)?.scene;
         validate(&whole)?;
         let spawned = spawned_entities(&whole);
@@ -160,7 +183,7 @@ impl EntityBoxes {
             alone.insert(entity.id, found);
         }
         let with_under = with_everything_under(&spawned, &by_id, &alone);
-        Ok(Self { alone, with_under })
+        Ok((whole, Self { alone, with_under }))
     }
 
     /// The box of an entity alone. `None` for an id that is not spawned from the scene.

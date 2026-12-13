@@ -7,11 +7,14 @@ use vibe_editor::window::{EguiPainter, GpuHandles, PainterOptions, ViewportTarge
 use vibe_engine::renderer::RenderContext;
 use vibe_scene::SceneDocument;
 
+use super::gpu_driver::keep_driver_loaded;
+
 /// The size of the pictures.
 pub const SIZE: [u32; 2] = [640, 360];
 
 /// The device that the window of the editor asks for.
 pub fn gpu() -> GpuHandles {
+    keep_driver_loaded();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let options = wgpu::RequestAdapterOptions::default();
     let adapter = pollster::block_on(instance.request_adapter(&options)).expect("an adapter");

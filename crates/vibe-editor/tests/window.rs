@@ -1,5 +1,6 @@
 //! REQ-EDITOR-005: the editor opens a real window and presents frames. REQ-EDITOR-052: with
 //! autosave on, it draws a frame at the end of each interval also when no input arrives.
+//! REQ-EDITOR-048: the window gets the title that names the project and the scene.
 //!
 //! The headless tests cannot find a fault in the creation of the window or its surface, so
 //! these tests open the window. A window needs the main thread, so the binary has its own
@@ -114,9 +115,37 @@ fn idle_window_draws_a_frame_for_autosave() -> Result<(), Failed> {
     Ok(())
 }
 
+/// The title of the window after a run that opened the project `Game` with a new scene.
+const PROJECT_TITLE: &str = "Vibe Editor - Game - Untitled Scene";
+
+fn window_shows_the_title_of_the_project_and_the_scene() -> Result<(), Failed> {
+    let dir = tempfile::TempDir::new()?;
+    let preferences_path = dir.path().join("preferences.json");
+    let mut session = EditorSession::with_preferences_path(preferences_path.clone());
+    session.create_project(dir.path(), "Game")?;
+    session.preferences.project.auto_load_last_project = true;
+    session.save_preferences()?;
+    let report = run(RunOptions {
+        preferences_path: Some(preferences_path),
+        exit_after_frames: Some(FRAMES),
+        exit_after: Some(FRAME_TIME_LIMIT),
+    })?;
+    let Some(title) = report.window_title else {
+        return Err("no window was opened".into());
+    };
+    // X11 and Wayland do not report the title of a window: winit gives an empty one.
+    if title.is_empty() && cfg!(all(unix, not(target_os = "macos"))) {
+        return Ok(());
+    }
+    if title != PROJECT_TITLE {
+        return Err(format!("the window's title is {title:?}, not {PROJECT_TITLE:?}").into());
+    }
+    Ok(())
+}
+
 /// The tests by name. Each opens a window, and a process can have only one event loop, so
 /// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
-const TESTS: [(&str, fn() -> Result<(), Failed>); 3] = [
+const TESTS: [(&str, fn() -> Result<(), Failed>); 4] = [
     (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
@@ -128,6 +157,10 @@ const TESTS: [(&str, fn() -> Result<(), Failed>); 3] = [
     (
         "req_editor_052_idle_window_draws_a_frame_for_autosave",
         idle_window_draws_a_frame_for_autosave,
+    ),
+    (
+        "req_editor_048_the_window_shows_the_title_of_the_project_and_the_scene",
+        window_shows_the_title_of_the_project_and_the_scene,
     ),
 ];
 /// Names the test that this process runs on its main thread.

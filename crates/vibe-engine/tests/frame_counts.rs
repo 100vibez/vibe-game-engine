@@ -3,6 +3,8 @@
 //! The scenes are drawn offscreen and only the counts are compared; no picture is read.
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+mod gpu_driver;
+
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::With;
 use vibe_engine::math::{Quat, Vec3, Vec4};
@@ -56,14 +58,7 @@ fn cubes(count: usize, sun_casts_shadows: bool) -> SceneDocument {
 }
 
 fn renderer(doc: SceneDocument, config: &RenderConfig) -> Option<HeadlessRenderer> {
-    match HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE) {
-        Ok(renderer) => Some(renderer),
-        Err(err) if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() => {
-            eprintln!("skipped: {err}");
-            None
-        }
-        Err(err) => panic!("cannot create renderer: {err}"),
-    }
+    gpu_driver::open(|| HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE))
 }
 
 /// The counts of each of the first frames.
