@@ -65,7 +65,7 @@ All other rendering requirements are verified: every criterion has a test.
 | Requirement | Status | What is missing |
 |---|---|---|
 | REQ-RND-013, counts of every frame | Implemented | The comparison with a capture of a GPU debugger is not recorded |
-| REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the normal maps of the file have the green channel of 3ds Max, so the relief is upside down, and the metal doors are too dark. Nobody has used the keys of the viewer by hand yet |
+| REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the metal doors are too dark, and the maintainer has not accepted the other differences. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-021, motion of objects in TAA | Implemented | Criterion 1 is not met as it is written: the error at rest is up to 0.71 of the one without anti-aliasing, where 0.5 is allowed. Measured, and waits for a decision of the maintainer ([results](../research/plan-still-anti-aliasing.md#results)) |

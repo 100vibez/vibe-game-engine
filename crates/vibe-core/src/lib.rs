@@ -32,10 +32,12 @@
 mod app;
 mod clock;
 mod core_plugin;
+mod cursor_grab;
 pub mod ecs;
 mod events;
 mod fixed_time;
 mod frame;
+mod key_code;
 pub mod plugin;
 mod step_poses;
 pub mod systems;
@@ -54,14 +56,16 @@ pub use components::{
     Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
 };
 pub use core_plugin::CorePlugin;
+pub use cursor_grab::CursorGrab;
 pub use fixed_time::FixedTime;
 pub use frame::{Phase, StartOfFrame, WindowInput};
+pub use key_code::KeyCode;
 pub use plugin::Plugin;
 pub use step_poses::{Pose, StepPoses};
 pub use time::Time;
 pub use window::WindowConfig;
 pub use window_handle::WindowHandle;
-pub use window_report::{KeyCode, MouseButton, TouchPhase, WindowReport};
+pub use window_report::{MouseButton, TouchPhase, WindowReport};
 
 pub use crate::ecs::World;
 

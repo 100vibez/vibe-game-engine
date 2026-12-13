@@ -70,7 +70,7 @@ A frame is six phases, which run in this order ([REQ-CORE-010](../requirements/c
 | `Phase::FixedStep` | Work at a fixed rate. It runs zero or more times in a frame; see below |
 | `Phase::Update` | The logic of the game |
 | `Phase::Derive` | Values computed from others. `propagate_transforms` is here |
-| `Phase::Collect` | The copy of what the renderer needs. No system yet |
+| `Phase::Collect` | The copy of what the renderer needs. The window is told whether it holds the cursor ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)) |
 | `Phase::Draw` | The picture. The renderer of a `Game` draws here |
 
 `add_system` adds a system to `Update`. `add_system_in(Phase::Derive, system)` names the phase. Every system of a phase has finished, and what it asked for through commands is in the world, before the next phase starts. A game cannot add a phase.
@@ -225,7 +225,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 
 The frame time is the measured time, up to `Clock::max_frame` (250 ms by default), as [The clock and the window](#the-clock-and-the-window) says ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)).
 
-Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`. The input resources and their limits are described in [Input](../systems/input.md).
+Key names are short: `KeyCode::W`, `KeyCode::Digit1`, `KeyCode::ArrowUp`, `KeyCode::Space`, `KeyCode::ShiftLeft`, `KeyCode::NumpadAdd`. The input resources and their limits are described in [Input](../systems/input.md).
 
 ## Hierarchy
 

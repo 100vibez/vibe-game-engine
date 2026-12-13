@@ -7,7 +7,8 @@ use std::sync::Arc;
 use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 use super::{ktx2_file, normal_angle, GpuTexture, MipChain, TextureContent, TextureEncoder};
-use crate::texture::{TextureError, TextureLoader};
+use crate::texture::{Texture, TextureError, TextureLoader};
+use crate::NormalGreen;
 
 /// Changes when the same image and encoder give another result than before, for
 /// example because mipmaps are made in another way. Older files are then not used.
@@ -60,7 +61,23 @@ impl TextureImporter {
         source: &[u8],
         contents: &[TextureContent],
     ) -> Result<Vec<GpuTexture>, TextureError> {
-        let files = self.files(source, contents);
+        self.import_with(name, source, contents, NormalGreen::Up)
+    }
+
+    /// Prepares an image as [`Self::import`] does. `green` says where green points when the
+    /// image is used as a normal map. The texture always has green pointing up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the image cannot be decoded.
+    pub fn import_with(
+        &self,
+        name: &str,
+        source: &[u8],
+        contents: &[TextureContent],
+        green: NormalGreen,
+    ) -> Result<Vec<GpuTexture>, TextureError> {
+        let files = self.files(source, contents, green);
         let kept: Vec<_> = files.iter().zip(contents).map(read_kept).collect();
         if !kept.is_empty() && kept.iter().all(Option::is_some) {
             return Ok(kept.into_iter().flatten().collect());
@@ -71,7 +88,7 @@ impl TextureImporter {
         Ok(textures
             .map(|((kept, file), &content)| {
                 kept.unwrap_or_else(|| {
-                    let chain = MipChain::new(image.size(), image.data(), content);
+                    let chain = chain(&image, content, green);
                     let (texture, is_final) = self.compress(name, chain);
                     if let Some(file) = file.as_ref().filter(|_| is_final) {
                         self.keep(file, &texture);
@@ -83,14 +100,21 @@ impl TextureImporter {
     }
 
     /// The file for each content, if files are used.
-    fn files(&self, source: &[u8], contents: &[TextureContent]) -> Vec<Option<PathBuf>> {
+    fn files(
+        &self,
+        source: &[u8],
+        contents: &[TextureContent],
+        green: NormalGreen,
+    ) -> Vec<Option<PathBuf>> {
         let (Some(encoder), Some(folder)) = (&self.encoder, &self.folder) else {
             return vec![None; contents.len()];
         };
         let source = xxh3_128(source);
         let process = xxh3_64(format!("{VERSION} {}", encoder.id()).as_bytes());
         let name = |content: &TextureContent| {
-            format!("{source:032x}-{}-{process:016x}.ktx2", content.name())
+            let turned = is_turned(*content, green).then_some("-green-down");
+            let (content, turned) = (content.name(), turned.unwrap_or_default());
+            format!("{source:032x}-{content}{turned}-{process:016x}.ktx2")
         };
         contents
             .iter()
@@ -145,6 +169,27 @@ impl TextureImporter {
             }
         }
     }
+}
+
+/// All sizes of an image, with green pointing up if it is a normal map.
+fn chain(image: &Texture, content: TextureContent, green: NormalGreen) -> MipChain {
+    if is_turned(content, green) {
+        return MipChain::new(image.size(), &green_turned(image.data()), content);
+    }
+    MipChain::new(image.size(), image.data(), content)
+}
+
+/// Whether green has to be turned around: only in a normal map in which it points down.
+fn is_turned(content: TextureContent, green: NormalGreen) -> bool {
+    content == TextureContent::Normal && green == NormalGreen::Down
+}
+
+/// The pixels, with 8-bit red, green, blue and alpha, with green turned around.
+fn green_turned(rgba: &[u8]) -> Vec<u8> {
+    let pixels = rgba.as_chunks::<4>().0.iter();
+    pixels
+        .flat_map(|&[r, g, b, a]| [r, 255 - g, b, a])
+        .collect()
 }
 
 /// Whether compressed normals are close enough to be used.

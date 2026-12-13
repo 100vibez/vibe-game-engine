@@ -55,7 +55,7 @@ pub(super) fn folder() -> PathBuf {
 ///
 /// Several tests can write and read the same file at once, also in different processes. It is
 /// therefore written under a name of its own and then renamed: a reader never sees a part of it.
-pub(super) fn write_file(name: &str, contents: &[u8]) -> PathBuf {
+pub(crate) fn write_file(name: &str, contents: &[u8]) -> PathBuf {
     static WRITTEN: AtomicU32 = AtomicU32::new(0);
     let number = WRITTEN.fetch_add(1, Ordering::Relaxed);
     let (path, process) = (folder().join(name), std::process::id());
@@ -75,7 +75,7 @@ pub(crate) fn write_gltf(name: &str, content: Value) -> String {
 }
 
 /// Writes a model as `.glb` with one image inside.
-pub(super) fn write_glb(name: &str, mut content: Value, image: &[u8]) -> String {
+pub(crate) fn write_glb(name: &str, mut content: Value, image: &[u8]) -> String {
     content["images"] = json!([{"bufferView": 5, "mimeType": "image/png"}]);
     let (mut file, mut bytes) = two_squares(content);
     let view = json!({"buffer": 0, "byteOffset": bytes.len(), "byteLength": image.len()});
