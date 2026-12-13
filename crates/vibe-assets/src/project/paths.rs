@@ -170,6 +170,13 @@ impl ResolvedPaths {
     pub fn primary_content_dir(&self) -> Option<&PathBuf> {
         self.content_dirs.first()
     }
+
+    /// The file of a path in the first content folder, such as `Scenes/Main.vscene`. An
+    /// absolute path is given as it is. `None` when there is no content folder.
+    #[must_use]
+    pub fn content_file(&self, path: &str) -> Option<PathBuf> {
+        Some(self.primary_content_dir()?.join(path))
+    }
 }
 
 /// Serde-compatible version of `ProjectPaths` for the project descriptor.

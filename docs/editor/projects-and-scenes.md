@@ -136,7 +136,9 @@ The runtime reads the same JSON format, and what the editor adds to a scene is i
 |---|---|---|
 | Create > Cube, Plane or Sphere | `Mesh` with that shape, and a `Material` | The shape is drawn |
 | Create > Empty Entity | None | Nothing is drawn |
-| A dropped model | `Mesh` with the path of the file from the project folder | The model is drawn with the materials of its file, when the game is started in the project folder |
+| A dropped model | `Mesh` with the path of the file from the project folder | The model is drawn with the materials of its file, when the game is started on the project or in the project folder |
+
+A game started on the project with `Game::project` runs the scene that the editor opens first, `startup.default_scene` of the project file in the first content folder, and reads the paths of models against the project folder, as the editor does ([A game on a project](../scenes/scene-driven-games.md#a-game-on-a-project)). The demo game in `demo/project/` is such a project.
 
 A scene saved by an earlier version of the editor can have `"Mesh": {"path": ...}` and `"Material": {"color": ...}`. A game does not read these fields: it draws a cube in place of the model, and the material is white. The viewport of the editor shows such a material white as well.
 

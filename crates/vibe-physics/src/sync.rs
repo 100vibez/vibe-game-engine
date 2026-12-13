@@ -16,6 +16,8 @@ use rapier::pipeline::ActiveEvents;
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
 
 use crate::changes::{with_velocity, Seen};
+#[cfg(feature = "3d")]
+use crate::components::ModelShapeState;
 use crate::components::{Collider, CollisionGroups, RigidBodyType, Velocity};
 use crate::modifiers::{apply_all, interaction_groups, Modifiers};
 use crate::place::{place_of, Nodes, Place};
@@ -40,6 +42,7 @@ pub fn sync_removed_bodies(
         if world.remove_collider(entity) {
             log::debug!("Removed collider for entity {entity:?}");
         }
+        hold_body(&mut world, entity, false);
     }
 }
 
@@ -50,10 +53,19 @@ pub fn sync_removed_bodies(
 /// A `RigidBodyType` that changed changes the kind of the body that exists.
 pub fn sync_new_bodies(
     mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &RigidBodyType, Option<&Velocity>, Modifiers), Changed<RigidBodyType>>,
+    query: Query<
+        (
+            Entity,
+            &RigidBodyType,
+            Option<&Velocity>,
+            Modifiers,
+            Option<&Collider>,
+        ),
+        Changed<RigidBodyType>,
+    >,
     nodes: Nodes,
 ) {
-    for (entity, kind, velocity, modifiers) in query.iter() {
+    for (entity, kind, velocity, modifiers, collider) in query.iter() {
         let kind = match kind {
             RigidBodyType::Dynamic => LibraryBodyType::Dynamic,
             RigidBodyType::Static => LibraryBodyType::Fixed,
@@ -75,6 +87,9 @@ pub fn sync_new_bodies(
         }
         let mut body = builder.build();
         apply_all(&mut body, modifiers);
+        if collider.and_then(model_shape_not_cooked) == Some(true) {
+            body.set_enabled(false);
+        }
         world.add_body(entity, body);
         see(&mut world, entity, &nodes);
         log::debug!("Created rigid body for entity {entity:?}");
@@ -117,6 +132,11 @@ pub(crate) fn bring_collider_in_line(
     (collider, groups): (&Collider, Option<&CollisionGroups>),
     place: &Place,
 ) {
+    if let Some(waits) = model_shape_not_cooked(collider) {
+        world.remove_collider(entity);
+        hold_body(world, entity, waits);
+        return;
+    }
     let Some(shape) = shape::build(&collider.shape, place.scale) else {
         log::warn!(
             "the shape {} of the collider of the entity {entity:?} cannot be built; \
@@ -129,6 +149,33 @@ pub(crate) fn bring_collider_in_line(
     if !update(world, entity, collider, shape.clone()) {
         create(world, entity, (collider, groups), shape, pose(place));
         log::debug!("Created collider for entity {entity:?}");
+    }
+    hold_body(world, entity, false);
+}
+
+/// For a shape made from a model that is not cooked: whether it waits (`true`) or failed
+/// (`false`). `None` for any other collider (REQ-PHYS-027).
+#[cfg(feature = "3d")]
+fn model_shape_not_cooked(collider: &Collider) -> Option<bool> {
+    match collider.shape.model_state()? {
+        ModelShapeState::Waiting => Some(true),
+        ModelShapeState::Failed => Some(false),
+        ModelShapeState::Cooked(_) => None,
+    }
+}
+
+#[cfg(all(feature = "2d", not(feature = "3d")))]
+fn model_shape_not_cooked(_: &Collider) -> Option<bool> {
+    None
+}
+
+/// Keeps the body of an entity still while its collider waits for a model, and lets it go
+/// when the wait is over. A body is not disabled for any other reason.
+fn hold_body(world: &mut PhysicsWorld, entity: Entity, hold: bool) {
+    if let Some(body) = world.body_mut(entity) {
+        if body.is_enabled() == hold {
+            body.set_enabled(!hold);
+        }
     }
 }
 

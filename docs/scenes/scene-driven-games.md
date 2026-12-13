@@ -34,6 +34,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `scene(path)` | Load the scene from a file when the game starts |
 | `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
 | `scene_document(document)` | Use a `SceneDocument` built in code |
+| `project(project)` | Start on a project made in the editor: its start scene, its folder as the asset root, its name as the title. See [A game on a project](#a-game-on-a-project) |
 | `scene_pack(pack, index)` | Read every scene that is named by a path from a pack of runtime scenes. See [Scenes from a pack](#scenes-from-a-pack) |
 | `scene_pack_bytes(pack, index)` | The same, for a pack that is in memory |
 | `render_pipeline_config(config)` | Renderer settings. See [Rendering Overview](../rendering/overview.md) |
@@ -50,6 +51,29 @@ Each method takes and returns the `Game`, so the calls chain. Only the last of `
 A file path is relative to the working directory, not to the executable. The files that the scene names, such as models and textures, are read against the [asset root](../rendering/basics.md#where-files-are-read-from).
 
 `run` adds `DefaultPlugins` after the game's own plugins, then the system that loads the scene, then the renderer. The window is always resizable.
+
+## A game on a project
+
+A project made in the editor is a folder with a project file, `<name>.vproject`. A game starts on it with `Project::open` and `Game::project`:
+
+```rust,no_run
+use std::path::Path;
+use vibe_engine::assets::project::Project;
+use vibe_engine::prelude::*;
+
+fn main() {
+    let project = Project::open(Path::new("demo/project")).expect("the project opens");
+    Game::new().project(project).run();
+}
+```
+
+- `Project::open` takes the folder of the project or its project file. It reads the file and writes nothing ([REQ-ASSET-019](../requirements/assets/REQ-ASSET-019.md)).
+- The initial scene is the start scene of the project: `startup.default_scene` of the project file, in the first content folder. With the content folder `Content` and `default_scene = "Scenes/Grey.vscene"`, that is `Content/Scenes/Grey.vscene`. The editor opens the same file when it opens the project, unless it opens again the scenes that were open in it last ([REQ-ASSET-020](../requirements/assets/REQ-ASSET-020.md)).
+- The asset root is the folder of the project, so the paths that the editor writes, such as `Content/Models/robot.glb`, are read as the editor reads them. The title of the window is the name of the project, and the `Project` is a resource for the systems of the game ([REQ-ASSET-021](../requirements/assets/REQ-ASSET-021.md)).
+- A project without a start scene leaves the initial scene as it was. A start scene that cannot be read is an `InitialSceneError`, as below.
+- Another scene of the project is named in the same way: `project.scene_file("Scenes/Two.vscene")` gives the file for `Scenes::change_to`.
+
+The engine does not look for a project by itself: the game names the folder. The demo game (`demo/game/`) takes it from its first argument, or else runs `demo/project` of the repository. Why, and what shipped engines do, is in [ADR-0023](../decisions/ADR-0023-demo-and-game-projects.md).
 
 ## The scene
 
@@ -142,6 +166,27 @@ Game::new()
 - `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, for a game on the web.
 
 The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.
+
+## A world that is loaded in parts
+
+A scene that is too large to load whole is built as a world: the build step divides it into cells of a grid (`ScenePackSettings::worlds`). A game opens it through the resource `Worlds`, and marks the places that matter with `LoadPoint`:
+
+```rust
+use vibe_engine::ecs::{Commands, ResMut};
+use vibe_engine::prelude::*;
+
+fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
+    worlds.open("worlds/town.vscene");
+    commands.spawn((Name::new("Player"), Transform::from_xyz(0.0, 1.0, 0.0), LoadPoint));
+}
+```
+
+- An open world has its always loaded part in the running world, and the cells that are near a load point. `Worlds::state` says what became of the request, and `Worlds::cells` what is loaded.
+- The resource `WorldLoadSettings` has the two distances: a cell is loaded when a load point is nearer than `load_distance` to the box around its content, on the ground, and removed when none is nearer than `load_distance` and `remove_margin` together. A cell of each level of the grid has twice the distances of the level under it.
+- A cell is read and spawned in one frame, before the systems of the game run.
+- A cell that is removed takes its entities with it. An entity that the game made in code stays. A cell that is loaded again is as the build made it: what the game changed in it is not kept.
+- `Worlds::close` removes all of the world. `Scenes::change_to` does not close a world.
+- A game without a pack of scenes opens the world from its text file. The whole scene is then loaded, and load points have no effect. So a game runs without a build while it is made.
 
 ## Game logic
 

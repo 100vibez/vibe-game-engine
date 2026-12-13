@@ -85,14 +85,14 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| Bounds for each entity, known without loading it | ❌&nbsp;No | The build step computes a box around each entity of a world, and the header of the world has the box around the content of each cell. No game reads it yet | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
-| Cells of a grid, computed by the build | ❌&nbsp;No | The build step divides a world into units that are loaded as one, each in a cell, and writes each cell as an entry of the pack. No game loads a cell yet | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
-| A grid with levels, so that large things load from further away | ❌&nbsp;No | The same function puts a unit into the lowest level whose cells are as long as the unit | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
-| A header of the world that is read alone | ❌&nbsp;No | The pack has it, and the reader of a pack opens a world without reading a cell. No game opens a world yet | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
-| Load points: load near them, remove far from them | ❌&nbsp;No | | 3 ([REQ-SCENE-037](../requirements/scene/REQ-SCENE-037.md)) |
+| Bounds for each entity, known without loading it | ⚠️&nbsp;Partly | The build step computes a box around each entity of a world. The header of the world has the box around the content of each cell, not of each entity, and a game loads cells by it | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Cells of a grid, computed by the build | ✅&nbsp;Yes | The build step divides a world into units that are loaded as one, each in a cell, and writes each cell as an entry of the pack. A game loads a cell as one spawn | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A grid with levels, so that large things load from further away | ✅&nbsp;Yes | The same function puts a unit into the lowest level whose cells are as long as the unit. A cell of each level is loaded from twice the distance of the level under it | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| A header of the world that is read alone | ✅&nbsp;Yes | The pack has it. A game opens a world by reading the header and the always loaded part, and no cell | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Load points: load near them, remove far from them | ✅&nbsp;Yes | A game opens a world (`Worlds`) and marks entities as load points (`LoadPoint`). A cell is loaded inside the load distance and removed outside the remove distance, the nearest first. A cell is read and spawned in one frame | 3 ([REQ-SCENE-037](../requirements/scene/REQ-SCENE-037.md)) |
 | Content that is always loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md)) |
 | Named layers that the game turns on and off | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md), [REQ-SCENE-038](../requirements/scene/REQ-SCENE-038.md)) |
-| Loading on worker threads | ❌&nbsp;No | Assets are read and decoded on threads. The entities of a scene are not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
+| Loading on worker threads | ❌&nbsp;No | Assets are read and decoded on threads. The entities of a scene, and of a cell of a world, are not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
 | A budget in each frame for making loaded content active | ❌&nbsp;No | Assets have one. The entities of a scene do not | 3 ([REQ-SCENE-039](../requirements/scene/REQ-SCENE-039.md)) |
 | A rule for a reference to an entity that is not loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-040](../requirements/scene/REQ-SCENE-040.md)) |
 | Memory that depends on what is loaded, not on the size of the world | ❌&nbsp;No | The document of the whole scene stays in the world as a resource | 3 ([REQ-SCENE-041](../requirements/scene/REQ-SCENE-041.md)) |

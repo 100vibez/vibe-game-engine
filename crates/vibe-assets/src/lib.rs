@@ -136,9 +136,9 @@ pub use pack_build::{
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};
 pub use project::{
-    has_project_file, is_project_file, project_file_in, project_file_name, EditorConfig,
-    EngineRequirements, ProjectDescriptor, ProjectError, ProjectInfo, ProjectPaths,
-    ProjectPathsConfig, ResolvedPaths, StartupConfig, TargetConfig, TargetConfigs,
+    has_project_file, is_project_file, project_file_in, project_file_name, start_scene_file,
+    EditorConfig, EngineRequirements, Project, ProjectDescriptor, ProjectError, ProjectInfo,
+    ProjectPaths, ProjectPathsConfig, ResolvedPaths, StartupConfig, TargetConfig, TargetConfigs,
     CURRENT_SCHEMA_VERSION, PROJECT_FILE_ENDING,
 };
 pub use reader::AssetReader;

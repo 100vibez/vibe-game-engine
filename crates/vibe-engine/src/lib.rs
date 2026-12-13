@@ -53,6 +53,7 @@ mod asset_stores;
 mod asset_uses;
 mod convenience;
 pub use convenience::DefaultPlugins;
+mod model_colliders;
 
 // Render system using render graph pipeline
 pub mod render;
@@ -63,8 +64,10 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 // Game builder for scene-driven development
 mod game;
 pub use game::{Game, InitialSceneError, SceneSource};
+pub use open_worlds::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
+mod open_worlds;
 mod packed_scenes;
 mod scene_assets;
 mod scene_components;
@@ -145,7 +148,7 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{
-        AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
+        AssetPlugin, ColliderAssets, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
         TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
@@ -156,6 +159,7 @@ pub mod prelude {
     pub use crate::assets::{
         AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, LoadState,
     };
+    pub use crate::model_colliders::ModelColliders;
     pub use vibe_text::FontFile;
 
     // ===== AUDIO =====
@@ -165,6 +169,7 @@ pub mod prelude {
     pub use crate::DefaultPlugins;
 
     // ===== GAME BUILDER =====
+    pub use crate::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
     pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
 
     // ===== ECS =====

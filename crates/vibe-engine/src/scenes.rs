@@ -106,7 +106,7 @@ pub struct Scenes {
     states: HashMap<SceneRequest, SceneState>,
     initial: Option<SceneRequest>,
     /// The pack that scenes with a path are read from. `None` reads their text files.
-    pack: Option<PackedScenes>,
+    pack: Option<Arc<PackedScenes>>,
 }
 vibe_core::resource!(Scenes);
 
@@ -151,7 +151,7 @@ impl Scenes {
     }
 
     /// Makes every scene with a path come from the pack.
-    pub(crate) fn read_from_pack(&mut self, pack: PackedScenes) {
+    pub(crate) fn read_from_pack(&mut self, pack: Arc<PackedScenes>) {
         self.pack = Some(pack);
     }
 
