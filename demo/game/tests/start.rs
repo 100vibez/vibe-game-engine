@@ -1,18 +1,42 @@
-//! The demo game starts on its project, without a window (REQ-ASSET-021, criterion 6).
+//! The demo game starts on its project, without a window (REQ-ASSET-021, criterion 6), its
+//! scene has the components of the demo (REQ-SCENE-042), and its scenes spawn without a
+//! warning (REQ-SCENE-015).
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use vibe_demo::{game, project_folder, PROJECT_FOLDER};
+use vibe_demo::PROJECT_FOLDER;
+use vibe_demo::{game, project_folder, Door, LevelExit, Pickup, Player, PressurePlate};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::core::Name;
-use vibe_engine::scene::SceneDocument;
+use vibe_engine::ecs::{Entity, World};
+use vibe_engine::math::Vec3;
+use vibe_engine::scene::{ComponentRegistry, SceneDocument, SceneSpawner};
 use vibe_engine::InitialSceneError;
 
-/// The entities of the grey scene, sorted.
-const GREY: [&str; 8] = [
-    "Box", "Camera", "Crate", "Floor", "Sky", "Step", "Sun", "Wall",
+/// The entities of the courtyard, sorted.
+const COURTYARD: [&str; 19] = [
+    "Box",
+    "Camera",
+    "Exit",
+    "ExitMark",
+    "Floor",
+    "Gate",
+    "GateWallLeft",
+    "GateWallRight",
+    "Ledge",
+    "PassageEnd",
+    "PassageLeft",
+    "PassageRight",
+    "Plate",
+    "Player",
+    "Sky",
+    "Sun",
+    "WallBack",
+    "WallLeft",
+    "WallRight",
 ];
 
 #[test]
@@ -31,9 +55,9 @@ fn req_asset_021_the_demo_runs_the_start_scene_of_its_project() {
         .map(|name| name.as_str().to_owned())
         .collect();
     names.sort();
-    assert_eq!(names, GREY);
+    assert_eq!(names, COURTYARD);
     let scene = world.get_resource::<SceneDocument>().expect("the scene");
-    assert_eq!(scene.name, "Grey");
+    assert_eq!(scene.name, "Courtyard");
     let asset_root = world.get_resource::<AssetRoot>().expect("the asset root");
     assert_eq!(asset_root.folder(), root);
 }
@@ -49,4 +73,68 @@ fn the_project_folder_is_the_argument_or_the_one_of_the_repository() {
         project_folder(given.into_iter()),
         PathBuf::from("/games/other")
     );
+}
+
+#[test]
+fn req_scene_042_the_components_of_the_demo_are_read_from_its_scene() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let mut app = game(project).into_app();
+
+    app.update();
+
+    let world = app.world_mut();
+    let mut named = world.query::<(Entity, &Name)>();
+    let entities: HashMap<String, Entity> = named
+        .iter(world)
+        .map(|(entity, name)| (name.as_str().to_owned(), entity))
+        .collect();
+    let entity = |name: &str| entities[name];
+    assert_eq!(
+        world.get::<Player>(entity("Player")),
+        Some(&Player::default())
+    );
+    let pickup = world
+        .get::<Pickup>(entity("Box"))
+        .expect("the box is a pickup");
+    assert_eq!(pickup.hold_distance, 1.6);
+    let plate = world
+        .get::<PressurePlate>(entity("Plate"))
+        .expect("a plate");
+    assert_eq!(
+        plate.door.entity(),
+        entity("Gate"),
+        "the plate names the gate"
+    );
+    let door = world
+        .get::<Door>(entity("Gate"))
+        .expect("the gate is a door");
+    assert_eq!(door.open_offset, Vec3::new(0.0, -3.05, 0.0));
+    assert_eq!(door.speed, 2.0);
+    let exit = world.get::<LevelExit>(entity("Exit")).expect("an exit");
+    assert_eq!(exit.scene, "Scenes/Room.vscene");
+}
+
+#[test]
+fn req_scene_015_the_scenes_of_the_demo_spawn_as_written() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let folder = project.scene_file("Scenes").expect("a content folder");
+    let mut app = game(project).into_app();
+    let registry = app.world_mut().remove_resource::<ComponentRegistry>();
+    let registry = registry.expect("the game has the registry of its scenes");
+
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&folder)
+        .expect("the folder of the scenes")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|ending| ending == "vscene"))
+        .collect();
+    files.sort();
+
+    assert_eq!(files.len(), 2, "{files:?}");
+    for file in &files {
+        let scene = SceneDocument::load(file).expect("the scene is read");
+        let mut world = World::new();
+        let (_, warnings) =
+            SceneSpawner::spawn_with(&mut world, &scene, &registry).expect("the scene spawns");
+        assert_eq!(warnings, [], "{}", file.display());
+    }
 }
