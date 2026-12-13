@@ -22,6 +22,14 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
             .any(|system| system.contains(name))
     };
     assert!(has(Phase::Derive, "propagate_transforms"), "{systems:?}");
+    // REQ-PHYS-028: colliders made from models get their shapes after the assets are loaded.
+    for system in [
+        "load_assets",
+        "note_model_colliders",
+        "make_model_colliders",
+    ] {
+        assert!(has(Phase::Derive, system), "{system} in {systems:?}");
+    }
     assert!(has(Phase::Update, "fly_camera_system"), "{systems:?}");
     assert!(has(Phase::Draw, "render::setup"), "{systems:?}");
     assert_eq!(systems_of(&systems, Phase::Draw).len(), 1, "{systems:?}");

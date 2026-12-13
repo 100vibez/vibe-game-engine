@@ -11,6 +11,7 @@ use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
 };
 use vibe_core::{App, Phase, Plugin};
+use vibe_physics::Collider;
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
 use vibe_text::FontFile;
 
@@ -24,6 +25,7 @@ use crate::asset_loading::{
 use crate::asset_marks::mark_entities;
 use crate::asset_queue::AssetQueue;
 use crate::asset_uses::{remove_unused, AssetUses};
+use crate::model_colliders::{make_model_colliders, note_model_colliders, ModelColliders};
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -36,6 +38,24 @@ pub struct MeshAssets {
 vibe_core::component!(MeshAssets);
 
 impl MeshAssets {
+    /// The model.
+    #[must_use]
+    pub fn model(&self) -> Handle<GltfScene> {
+        self.model
+    }
+}
+
+/// The handle of the model file that the `Collider` of an entity names (REQ-PHYS-025).
+///
+/// An entity has it while its collider is made from a model file of its own. A collider made
+/// from the model that the `Mesh` of the entity draws has none: [`MeshAssets`] has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColliderAssets {
+    model: Handle<GltfScene>,
+}
+vibe_core::component!(ColliderAssets);
+
+impl ColliderAssets {
     /// The model.
     #[must_use]
     pub fn model(&self) -> Handle<GltfScene> {
@@ -163,6 +183,12 @@ impl AssetHandles for MeshAssets {
     }
 }
 
+impl AssetHandles for ColliderAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Model(self.model.id()));
+    }
+}
+
 impl AssetHandles for MaterialAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         let textures = [
@@ -221,6 +247,16 @@ impl NamesAssets for Mesh {
             }),
             MeshSource::Primitive(_) => None,
         }
+    }
+}
+
+impl NamesAssets for Collider {
+    type Handles = ColliderAssets;
+
+    fn handles(&self, names: &mut AssetNames) -> Option<ColliderAssets> {
+        let (shape, _) = self.shape.model_shape()?;
+        let model = names.handle(shape.model.as_deref()?);
+        Some(ColliderAssets { model })
     }
 }
 
@@ -331,8 +367,9 @@ fn derive_handles<T: NamesAssets>(
 /// loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
-/// marks, removal. So a system in `Collect` or later sees, in the frame in which a name was
-/// written, the handle of the name, the state of its asset and the marks of the entity.
+/// colliders made from models, marks, removal. So a system in `Collect` or later sees, in the
+/// frame in which a name was written, the handle of the name, the state of its asset and the
+/// marks of the entity.
 ///
 /// An asset that nothing has used for the wait of `AssetRemovalWait` is removed. The
 /// resource `AssetHolds` keeps an asset loaded without an entity.
@@ -350,6 +387,7 @@ impl Plugin for AssetPlugin {
         app.insert_resource(AssetQueue::default());
         app.insert_resource(AssetUses::default());
         app.insert_resource(AssetHolds::default());
+        app.insert_resource(ModelColliders::default());
         app.add_event::<AssetLoaded>();
         app.add_event::<AssetFailed>();
         // They write the table of names, the stores and the notes of the frame, so they run
@@ -363,14 +401,18 @@ impl Plugin for AssetPlugin {
                 derive_handles::<TextOnScreen>,
                 derive_handles::<TextInWorld>,
                 derive_handles::<Menu>,
+                derive_handles::<Collider>,
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
                 note_changed::<TextOnScreenAssets>,
                 note_changed::<TextInWorldAssets>,
                 note_changed::<MenuAssets>,
+                note_changed::<ColliderAssets>,
                 count_holds,
                 load_assets,
+                note_model_colliders,
+                make_model_colliders,
                 mark_entities,
                 remove_unused,
             )
