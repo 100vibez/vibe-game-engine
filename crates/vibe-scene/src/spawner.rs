@@ -1,18 +1,18 @@
 //! Scene spawning into ECS world.
 
+mod entities;
+
 use crate::entity_ref::with_entities;
 use crate::id_map::EntityIdMap;
-use crate::parts::EntityParts;
-use crate::spawned::SpawnedScenes;
 use crate::validate::{spawned_entities, validate};
 use crate::{
-    ComponentRegistry, EntityData, InScene, SceneDocument, SceneError, SceneHandle, SceneSources,
+    ComponentRegistry, EntityData, SceneDocument, SceneError, SceneHandle, SceneSources,
     SpawnProblem, SpawnWarning, Tags,
 };
+pub(crate) use entities::{spawn_entities, spawn_entities_of_part};
 use std::borrow::Cow;
-use uuid::Uuid;
 use vibe_core::ecs::{Entity, Mut, World};
-use vibe_core::{ChildrenIds, EntityId, Name, Parent, ParentId};
+use vibe_core::{Name, ParentId};
 
 /// Handles spawning scenes into an ECS world.
 ///
@@ -33,9 +33,9 @@ impl SceneSpawner {
     /// A scene can be spawned into a world that has scenes already. An id that an entity
     /// of the world has is an error too, and nothing is spawned.
     ///
-    /// Returns the handle of the spawn. Every entity carries it in [`InScene`], and
-    /// [`SceneSpawner::despawn`] removes the spawn by it. The entity of an id is in the
-    /// resource [`EntityIdMap`] of the world.
+    /// Returns the handle of the spawn. Every entity carries it in
+    /// [`InScene`](crate::InScene), and [`SceneSpawner::despawn`] removes the spawn by it.
+    /// The entity of an id is in the resource [`EntityIdMap`] of the world.
     /// What the spawner could not use is written to the log as a warning; use
     /// [`SceneSpawner::spawn_reporting`] to get these warnings as values.
     pub fn spawn(world: &mut World, scene: &SceneDocument) -> Result<SceneHandle, SceneError> {
@@ -90,32 +90,6 @@ impl SceneSpawner {
         validate(&without_instances(world, scene)?.0)
     }
 
-    /// Makes the spawned entity `child` a child of the spawned entity `parent`, in the
-    /// components with entity handles and in those with ids.
-    fn link(
-        world: &mut World,
-        id_map: &EntityIdMap,
-        child: Uuid,
-        parent: Uuid,
-    ) -> Result<(), SceneError> {
-        let child_entity = id_map
-            .get_entity(child)
-            .ok_or(SceneError::EntityNotFound(child))?;
-        let parent_entity = id_map
-            .get_entity(parent)
-            .ok_or(SceneError::EntityNotFound(parent))?;
-
-        // The engine puts the child in the `Children` of the parent.
-        world.insert(child_entity, Parent(parent_entity));
-
-        if let Some(mut ids) = world.get_mut::<ChildrenIds>(parent_entity) {
-            ids.0.push(child);
-        } else {
-            world.insert(parent_entity, ChildrenIds(vec![child]));
-        }
-        Ok(())
-    }
-
     /// Updates an existing entity from entity data.
     ///
     /// This is useful for editor operations where you want to update
@@ -152,60 +126,6 @@ impl SceneSpawner {
     }
 }
 
-/// Spawns the entities of a scene that is checked, of a text scene or of a runtime scene,
-/// as one spawn with a new handle. `components` puts the components on one entity.
-///
-/// The steps are those of [`SceneSpawner::spawn`]: every entity without its components,
-/// then the components, so that an [`EntityRef`](crate::EntityRef) can name any entity of
-/// the scene, then the parents, in the order of the entities.
-pub(crate) fn spawn_entities<E: EntityParts>(
-    world: &mut World,
-    spawned: &[&E],
-    mut components: impl FnMut(&mut World, Entity, &E),
-) -> Result<SceneHandle, SceneError> {
-    not_in_world(world, spawned)?;
-    let mut id_map = EntityIdMap::new();
-    let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
-    let handle = scenes.new_handle();
-
-    let mut entities = Vec::with_capacity(spawned.len());
-    for data in spawned {
-        let entity = world.spawn((
-            EntityId::from_uuid(data.id()),
-            Name::new(data.name()),
-            data.transform(),
-            ParentId::new(data.parent()),
-            ChildrenIds::default(),
-            Tags::new(data.tags()),
-            InScene(handle),
-        ));
-        id_map.insert(data.id(), entity);
-        entities.push(entity);
-    }
-    let (id_map, ()) = with_entities(id_map, || {
-        for (data, entity) in spawned.iter().zip(&entities) {
-            components(world, *entity, data);
-        }
-    });
-    let made = spawned.iter().zip(&entities);
-    scenes.insert(
-        handle,
-        made.map(|(data, entity)| (data.id(), *entity)).collect(),
-    );
-    world.insert_resource(scenes);
-
-    for data in spawned {
-        if let Some(parent) = data.parent() {
-            SceneSpawner::link(world, &id_map, data.id(), parent)?;
-        }
-    }
-
-    let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
-    ids.extend(id_map);
-    world.insert_resource(ids);
-    Ok(handle)
-}
-
 /// The scene with its instances put in, from the sources of the world or, when the world
 /// has none, from files. A scene without instances is given back as it is.
 fn without_instances<'a>(
@@ -225,25 +145,6 @@ fn without_instances<'a>(
     };
     let (scene, warnings) = scene.without_instances_reporting(sources)?;
     Ok((Cow::Owned(scene), warnings))
-}
-
-/// Refuses a scene with an id that an entity of the world has (REQ-SCENE-023). An entry of
-/// the map whose entity is gone does not count.
-fn not_in_world<E: EntityParts>(world: &World, spawned: &[&E]) -> Result<(), SceneError> {
-    let Some(ids) = world.get_resource::<EntityIdMap>() else {
-        return Ok(());
-    };
-    let in_world = |entity: &&&E| {
-        let known = ids.get_entity(entity.id());
-        known.is_some_and(|known| world.contains(known))
-    };
-    match spawned.iter().find(in_world) {
-        Some(entity) => Err(SceneError::IdInWorld {
-            entity: entity.id(),
-            name: entity.name().to_owned(),
-        }),
-        None => Ok(()),
-    }
 }
 
 pub(crate) fn with_registry<R>(
@@ -289,6 +190,9 @@ fn spawn_components(
 
 #[cfg(test)]
 mod tests {
+    use uuid::Uuid;
+    use vibe_core::Parent;
+
     use super::*;
     use crate::ComponentData;
 

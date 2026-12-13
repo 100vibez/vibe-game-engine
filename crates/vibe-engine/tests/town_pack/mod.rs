@@ -1,5 +1,9 @@
 //! A small world and a pack of it in memory, for the tests of a built world in a pack
-//! (REQ-SCENE-036). The grid has cells of 10, 20 and 40 units.
+//! (REQ-SCENE-036) and of a game that opens it (REQ-SCENE-037). The grid has cells of 10,
+//! 20 and 40 units.
+
+// Each test program uses a part of this.
+#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -11,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 use vibe_engine::assets::{AssetReader, AssetRoot};
+use vibe_engine::core::App;
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{
     AxisBox, Cell, CellOfWorld, ComponentData, ComponentRegistry, EntityData, GridSettings,
@@ -200,3 +205,81 @@ pub fn names_of(scene: &RuntimeScene) -> Vec<&str> {
         .map(|entity| entity.name.as_str())
         .collect()
 }
+
+/// The distances of the games of the tests: a cell of level 0 is loaded when a load point
+/// is nearer than 10, and removed when none is nearer than 14.
+pub const DISTANCES: WorldLoadSettings = WorldLoadSettings {
+    load_distance: 10.0,
+    remove_margin: 4.0,
+};
+
+/// A game with a pack of scenes and the distances of the tests. It opens no window.
+pub fn game_with(pack: &Pack, distances: WorldLoadSettings) -> App {
+    Game::new()
+        .register_component::<Door>("Door")
+        .resource(distances)
+        .scene_pack_bytes(pack.pack.clone(), pack.index.clone())
+        .into_app()
+}
+
+/// A game whose pack has the town as a world.
+pub fn game() -> App {
+    game_with(&Pack::of_town(), DISTANCES)
+}
+
+/// Asks for a world to be opened, as a system of the game does.
+pub fn open(app: &mut App, world: &str) -> WorldRequest {
+    app.world_mut().resource_mut::<Worlds>().open(world)
+}
+
+/// Makes a load point at a place on the ground.
+pub fn load_point(app: &mut App, x: f32, z: f32) -> Entity {
+    let place = Transform::from_xyz(x, 0.0, z);
+    app.world_mut().spawn((place, LoadPoint))
+}
+
+pub fn move_to(app: &mut App, entity: Entity, x: f32, z: f32) {
+    let mut place = app.world_mut().get_mut::<Transform>(entity);
+    place.as_mut().expect("the entity has a place").position = Vec3::new(x, 0.0, z);
+}
+
+/// The cells of a world that are loaded, in the order of its header.
+pub fn loaded(app: &App, world: WorldRequest) -> Vec<Cell> {
+    let cells = app.world().resource::<Worlds>().cells(world).into_iter();
+    let loaded = cells.filter(|(_, state)| state.is_loaded());
+    loaded.map(|(cell, _)| cell).collect()
+}
+
+/// The names of the entities of the running world, sorted.
+pub fn names(app: &mut App) -> Vec<String> {
+    let world = app.world_mut();
+    let mut named = world.query::<&Name>();
+    let mut names: Vec<String> = named.iter(world).map(|name| name.0.clone()).collect();
+    names.sort();
+    names
+}
+
+/// The entity of the running world with a name.
+pub fn named(app: &mut App, name: &str) -> Entity {
+    let world = app.world_mut();
+    let mut entities = world.query::<(Entity, &Name)>();
+    let mut found = entities.iter(world).filter(|(_, known)| known.0 == name);
+    let (entity, _) = found.next().expect("an entity has the name");
+    entity
+}
+
+pub const TREE_CELL: Cell = Cell {
+    level: 0,
+    x: -2,
+    z: -1,
+};
+pub const HOUSE_CELL: Cell = Cell {
+    level: 0,
+    x: 0,
+    z: 0,
+};
+pub const MILL_CELL: Cell = Cell {
+    level: 1,
+    x: 4,
+    z: 0,
+};

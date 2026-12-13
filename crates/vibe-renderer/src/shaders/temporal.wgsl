@@ -108,9 +108,19 @@ fn read_between(uv: vec2<f32>) -> vec4<f32> {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+/// The 16-bit floats that are closest to some light. WebGPU leaves open how a write into them
+/// rounds, and some GPUs cut the rest off, which makes the picture darker.
+fn round_to_half(light: vec3<f32>) -> vec3<f32> {
+    // A 32-bit float has 13 bits more behind the point. The carry goes into the exponent.
+    let rounded = bitcast<vec3<f32>>((bitcast<vec3<u32>>(light) + 0x1000u) & vec3<u32>(0xffffe000u));
+    // Below 2^-14, the steps of 16-bit floats are all 2^-24.
+    let small = round(light * 16777216.0) / 16777216.0;
+    return select(rounded, small, light < vec3<f32>(0.00006103515625));
+}
+
 fn store(pixel: vec2<i32>, value: vec4<f32>) {
     textureStore(new_history, pixel, value);
-    textureStore(result, pixel, value);
+    textureStore(result, pixel, vec4<f32>(round_to_half(value.rgb), value.a));
 }
 
 @compute @workgroup_size(8, 8)

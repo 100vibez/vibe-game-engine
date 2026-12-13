@@ -64,8 +64,10 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 // Game builder for scene-driven development
 mod game;
 pub use game::{Game, InitialSceneError, SceneSource};
+pub use open_worlds::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
+mod open_worlds;
 mod packed_scenes;
 mod scene_assets;
 mod scene_components;
@@ -168,6 +170,7 @@ pub mod prelude {
     pub use crate::DefaultPlugins;
 
     // ===== GAME BUILDER =====
+    pub use crate::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
     pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
 
     // ===== ECS =====
