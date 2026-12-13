@@ -17,6 +17,7 @@ use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
 use crate::asset_loader::{name_under, used_textures};
+use crate::ui::Menu;
 
 /// Why the assets of scenes could not be listed or written into a pack.
 #[derive(Debug)]
@@ -219,7 +220,8 @@ fn model_of(entity: &EntityData) -> Option<String> {
 }
 
 /// The pictures that the `Material` and the `Skybox` of an entity name, the font that its
-/// `TextOnScreen` and its `TextInWorld` name, and the sound that its `AudioSource` names.
+/// `TextOnScreen`, its `TextInWorld` and its `Menu` name, and the sound that its `AudioSource`
+/// names.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
@@ -238,6 +240,10 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     let text = entity.get_component("TextInWorld");
     if let Some(text) = text.and_then(|data| data.to_value::<TextInWorld>().ok()) {
         files.extend(text.look.font);
+    }
+    let menu = entity.get_component("Menu");
+    if let Some(menu) = menu.and_then(|data| data.to_value::<Menu>().ok()) {
+        files.extend(menu.look.text.font);
     }
     let source = entity.get_component("AudioSource");
     if let Some(source) = source.and_then(|data| data.to_value::<AudioSource>().ok()) {

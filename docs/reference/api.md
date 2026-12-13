@@ -41,6 +41,7 @@ brings in what most games need:
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
+| Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |

@@ -30,8 +30,8 @@ pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
 pub(crate) use texts::{
-    collect_texts, collect_world_texts, ExtractedText, ExtractedTexts, ExtractedWorldText,
-    SceneText,
+    collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
+    ExtractedWorldText, SceneText,
 };
 
 /// Data needed to render an entity.

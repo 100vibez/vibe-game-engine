@@ -50,6 +50,7 @@ mod taa;
 mod test_gpu;
 mod tonemapping;
 
+pub mod boxes;
 pub mod material;
 pub mod mesh;
 mod mesh_shapes;
@@ -117,6 +118,9 @@ pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use tonemapping::{
     ToneMappingMode, ToneMappingPipeline, ToneMappingUniform, TONEMAPPING_SHADER,
 };
+
+// Boxes on the screen: the panels and buttons of menus (ADR-0029)
+pub use boxes::{BoxBorder, BoxCounters, BoxDraw, ScreenBoxes};
 
 // Text on the screen and in the world (ADR-0004)
 pub use text::{

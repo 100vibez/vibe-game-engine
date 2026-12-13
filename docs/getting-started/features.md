@@ -61,7 +61,7 @@ It is at an early stage. Its viewport draws a scene as a game does, but the Play
 
 ## User interface
 
-The editor's interface is drawn with egui. Games have no user interface yet. They can show text at a place on the screen with the component `TextOnScreen` and at an entity in the world with `TextInWorld`, in code and in a scene file; the engine has its own fonts and layout (`vibe-text`). See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
+The editor's interface is drawn with egui. Games have menus of their own: the component `Menu` is a column of buttons and labels on a panel, in code or in a scene file, with a look that the game sets. The mouse and the keyboard move the focus and press the buttons, the game gets the name of the pressed button as an event, and a shown menu keeps the input that it uses from the game. Games can also show text at a place on the screen with `TextOnScreen` and at an entity in the world with `TextInWorld`; the engine has its own fonts and layout (`vibe-text`). Not there yet: gamepads, layouts other than a column, sliders, text fields and scrolling. See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 

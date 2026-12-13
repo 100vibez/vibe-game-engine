@@ -16,6 +16,7 @@ mod world;
 mod world_component;
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use vibe_text::{Fonts, GlyphImage, GlyphKey, PlacedGlyph, TextLayout};
@@ -85,6 +86,8 @@ pub struct ScreenText {
     map: AtlasMap,
     instances: Option<wgpu::Buffer>,
     count: u32,
+    /// The instances of each part, see [`Self::prepare_parts`].
+    parts: Vec<Range<u32>>,
     counters: TextCounters,
     reported_full: bool,
 }
@@ -104,6 +107,7 @@ impl ScreenText {
             map: AtlasMap::new(size),
             instances: None,
             count: 0,
+            parts: Vec::new(),
             counters: TextCounters {
                 gpu_objects_created: TextPipeline::OBJECTS,
                 ..TextCounters::default()
@@ -128,16 +132,36 @@ impl ScreenText {
         target: [u32; 2],
         draws: &[TextDraw<'_>],
     ) {
-        let glyphs: Vec<(PlacedGlyph, &TextDraw<'_>)> = draws
-            .iter()
-            .flat_map(|draw| draw.layout.place(draw.position).map(move |g| (g, draw)))
-            .collect();
-        self.update_atlas(queue, fonts, &glyphs);
+        self.prepare_parts(device, queue, fonts, target, &[draws]);
+    }
 
-        let instances: Vec<GlyphInstance> = glyphs
+    /// The same for texts in parts. [`Self::draw_part`] draws one part, so that something
+    /// else can be drawn between two parts in one render pass.
+    pub fn prepare_parts(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        fonts: &mut Fonts,
+        target: [u32; 2],
+        parts: &[&[TextDraw<'_>]],
+    ) {
+        let glyphs: Vec<Vec<(PlacedGlyph, TextDraw<'_>)>> = parts
             .iter()
-            .filter_map(|(glyph, draw)| Some(instance(glyph, draw, self.map.slot(glyph.key)?)))
+            .map(|draws| draws.iter().flat_map(glyphs_of).collect())
             .collect();
+        let every = glyphs.iter().flatten().map(|(glyph, _)| glyph.key);
+        self.update_atlas(queue, fonts, every);
+
+        self.parts.clear();
+        let mut instances: Vec<GlyphInstance> = Vec::new();
+        for part in &glyphs {
+            let start = instances.len() as u32;
+            let slot = |(glyph, draw): &(PlacedGlyph, TextDraw<'_>)| {
+                Some(instance(glyph, draw, self.map.slot(glyph.key)?))
+            };
+            instances.extend(part.iter().filter_map(slot));
+            self.parts.push(start..instances.len() as u32);
+        }
         self.count = instances.len() as u32;
         self.counters.glyphs_drawn = u64::from(self.count);
         let screen = [target[0].max(1) as f32, target[1].max(1) as f32, 0.0, 0.0];
@@ -165,6 +189,21 @@ impl ScreenText {
         pass.draw_counted(0..6, 0..self.count);
     }
 
+    /// Draws one part of the texts given to [`Self::prepare_parts`]. A part that was not
+    /// prepared draws nothing.
+    pub fn draw_part(&self, pass: &mut wgpu::RenderPass<'_>, part: usize) {
+        let (Some(instances), Some(range)) = (&self.instances, self.parts.get(part)) else {
+            return;
+        };
+        if range.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline.pipeline);
+        pass.set_bind_group(0, &self.pipeline.bind_group, &[]);
+        pass.set_vertex_buffer(0, instances.slice(..));
+        pass.draw_counted(0..6, range.clone());
+    }
+
     /// Draws the prepared texts over what `target` shows, in a render pass of their own.
     pub fn render(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -190,9 +229,8 @@ impl ScreenText {
         &mut self,
         queue: &wgpu::Queue,
         fonts: &mut Fonts,
-        glyphs: &[(PlacedGlyph, &TextDraw<'_>)],
+        keys: impl Iterator<Item = GlyphKey>,
     ) {
-        let keys = glyphs.iter().map(|(glyph, _)| glyph.key);
         let atlas = (&mut self.map, &self.pipeline.atlas);
         let prepared = fill_atlas(queue, fonts, atlas, keys, &mut self.reported_full);
         self.counters.glyphs_rasterized += prepared.rasterized;
@@ -214,6 +252,13 @@ impl ScreenText {
         }
         self.instances.as_ref().expect("made above")
     }
+}
+
+/// The glyphs of a text where they are drawn, each with its text.
+fn glyphs_of<'a>(draw: &TextDraw<'a>) -> impl Iterator<Item = (PlacedGlyph, TextDraw<'a>)> + 'a {
+    let draw = *draw;
+    let layout: &'a TextLayout = draw.layout;
+    layout.place(draw.position).map(move |glyph| (glyph, draw))
 }
 
 fn instance(glyph: &PlacedGlyph, draw: &TextDraw<'_>, slot: Slot) -> GlyphInstance {

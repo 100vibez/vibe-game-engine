@@ -67,6 +67,12 @@ The first place of the pointer after the start, and the first one after it came 
 
 `delta()` follows the pointer, so it is zero while the pointer cannot move: at the edge of the screen, or while the window holds it in place. `raw_delta()` does not depend on the pointer and goes on there ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)). Use `delta()` for what follows the pointer, such as dragging, and `raw_delta()` for a camera that turns with the mouse. The unit of `raw_delta()` is that of the device, not pixels, so a game multiplies it by a sensitivity that the player can set.
 
+## Input that a menu takes
+
+A menu that is shown takes the keys and the mouse buttons that it uses, so that the game does not also act on them ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). `Keyboard::take(key)` and `Mouse::take(button)` keep one key or button, `take_all()` keeps all of them, and for the mouse also the motion and the wheel. Until the end of the frame, a taken key or button reads as up, not pressed and not released, and a taken delta as zero. The position of the pointer is not taken. `is_taken` tells whether something took it. Named actions read these states, so they follow.
+
+The menu system takes input in the phase `Input`, in the group `MenuInput` ([User Interface](ui.md)). A system of that phase that has to see the input under a menu runs `.before(MenuInput)`.
+
 ## Touch
 
 `Touches` holds the fingers that touch the screen. Each is a `Touch` with an `id` that stays the same from start to end, its `position`, its `start_position` and its `phase`.
