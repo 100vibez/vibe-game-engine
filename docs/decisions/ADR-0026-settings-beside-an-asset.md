@@ -1,4 +1,4 @@
-# ADR-0023: The engine reads the import settings beside an asset, the first being where green points in a normal map
+# ADR-0026: The engine reads the import settings beside an asset, the first being where green points in a normal map
 
 | Field | Value |
 |---|---|

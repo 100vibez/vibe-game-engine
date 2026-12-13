@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | REQ-RND-016, criterion 5; issue #557; ADR-0023 |
+| Source | REQ-RND-016, criterion 5; issue #557; ADR-0026 |
 | Crates | `vibe-assets`, `vibe-engine` |
 
 ## Requirement
@@ -43,4 +43,4 @@ glTF says that green points to the top of the picture (REQ-RND-004). Some tools 
 
 How to write the setting is in [Materials](../../rendering/materials.md#normal-maps-with-green-pointing-down).
 
-A model whose pictures are files next to it needs one settings file for each normal map. The setting of the model does not count for them, because a second model can show the same picture (ADR-0023).
+A model whose pictures are files next to it needs one settings file for each normal map. The setting of the model does not count for them, because a second model can show the same picture (ADR-0026).
