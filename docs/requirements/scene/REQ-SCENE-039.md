@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-039 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -35,6 +35,61 @@ A runtime scene of a pack is read, expanded, checked and spawned on the main thr
 Tests named `req_scene_039_*` in `vibe-engine`, with a `vibe_core::App`, no window, and a reader of the pack behind a gate that the test opens, as the tests of REQ-ASSET-013 have: frames while the gate is closed; the units in the world after each frame, with a budget of zero and with a large one; a system that reads the entities twice in a frame; a cell that is dropped while it loads. Criterion 2 is an inspection of the code, together with the test of criterion 1.
 
 A measurement, stated in this file when the requirement is built: a load point that crosses a world of 100 000 entities, with the longest frame while cells load and the longest frame of the same path with everything loaded before.
+
+### As built (issue #591)
+
+The parts of a world of a pack are read on a thread and put into the running world unit by unit, within a budget: criteria 1 to 10, with the one case under "A component that names a later unit" in which criterion 6 does not hold. **Open, so the status is `Accepted`:** that case, which REQ-SCENE-040 ends for cells; and the limit in milliseconds that the notes leave to the maintainer.
+
+**The thread.** `Worlds` of `vibe-engine` has one thread, `vibe-worlds`, which is started with the first read. A read is the header of a world with its always loaded part, or one cell: the bytes are read from the pack, expanded, checked against their hash and decoded there, and a part is divided into its units there. The reads are done in the order in which they were asked for, and the engine asks for the cells of a frame the nearest first. The entities of the always loaded part that carry a setting of the scene are found there too. A read that panics fails its part and not the thread. When the thread cannot be started, a read is done on the main thread, in the frame that asks for it.
+
+**The units of a part** are those of the build step (REQ-SCENE-034): `RuntimeScene::into_units` of `vibe-scene` gives each entity without a parent in the part, with every entity of the part under it, in the order of the part. `SceneSpawner::spawn_runtime_unit_reporting` puts one unit into a world, as a spawn of its own or as more of a spawn that is there. So a cell is one spawn, as before.
+
+**In each frame**, in the phase `Input`, after the requests for scenes and before the systems of the game: the requests for worlds are done; what the thread has read is taken; units are put into the running world; then the cells are compared with the load points, the cells that are no longer wanted are removed or dropped, and the cells that are wanted are given to the thread.
+
+**The budget** is `WorldLoadSettings::budget`, 2 milliseconds by default, as the budget of assets is (REQ-ASSET-009). The engine reads it in every frame. Units are put one after another until the time is used, and at least one in a frame. A unit is not divided, so one unit that takes longer than the budget makes a longer frame. First come the always loaded parts of the worlds that are being opened, in the order of the requests, and then the cells, the nearest to a load point first.
+
+**States.** A world is `Waiting` until the last unit of its always loaded part is in the running world; then it is `Open`. Its cells are asked for from that frame on. A cell is `Loading` from the frame that asks for it until the frame in which its last unit appears; then it is `Loaded`. A part without an entity is a spawn without one. `Worlds::is_ready(request)` says whether the world is open and none of its cells is loading (REQ-SCENE-037, criterion 10).
+
+**A cell that is no longer wanted** before it is loaded, at the remove distance of REQ-SCENE-037, is `NotLoaded` again in that frame: its units that are in the running world are removed, and what the thread reads of it later is passed over. A world that is closed while it loads leaves nothing in the same way.
+
+**A unit that cannot be spawned** fails its part: what is in the running world of the part is removed. A cell is then `Failed`, and an always loaded part fails the world.
+
+**A component that names a later unit.** A component that names an entity (`EntityRef`) is read when its unit is put. When it names an entity of a unit of the same part that is not there yet, the component is left out then, and is read again in the frame in which the last unit of the part appears: `SceneSpawner::spawn_runtime_components_reporting`. So a cell that is `Loaded` and a world that is `Open` have every such component, as a cell had that was spawned in one step. While the part is loading, a system can see the entity without that one component. This is where criterion 6 does not hold. REQ-SCENE-040 puts two such entities of a cell into one unit, and the case is then left for the always loaded part only, while its world is `Waiting`.
+
+**Without a pack**, a world is read from its text scene and spawned in one frame, on the main thread, as before. **A scene that is not a world** (`Scenes`, `Game::scene`) is also read and spawned in one frame.
+
+**The reader of the pack.** `Game::scene_pack_from(reader)` gives the game a pack through an `AssetReader`. The tests put their gate in front of it.
+
+**Limits.**
+
+- Removing a cell is done in one frame, and so is closing a world. The measurement below has what it cost.
+- The always loaded parts are put before any cell. A world with a large always loaded part that is opened while another world is open holds the cells of that world back until it is open.
+- One thread reads. A cell that is slow to read holds back the cells after it.
+- A target without threads has no thread to start: every read is then done on the main thread, whole, in the frame that asks for it. The putting stays within the budget. This was not run.
+- The settings of the scene that the always loaded part carries become resources when the part is read, before its entities appear.
+
+**The measurement.** `crates/vibe-engine/tests/world_crossing.rs`, in a release build, on the machine of the session (Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz, 15 GB of memory), one run of each line. The world has 100 000 entities in 20 000 units: a cube with four entities under it, each with a component of the game. The game has no window and no renderer, so a frame is the systems of a game without them. The load point goes along the middle of the field, 4 units in each frame, and each frame is given 1/60 of a second. The grid and the distances are the default ones.
+
+| Field | Run | Median frame | 99 of 100 frames under | Longest frame | What the longest frame did |
+|---|---|---|---|---|---|
+| 3200 units, 676 cells of 148 entities | Cells load on the way, budget 2 ms | 0.06 ms | 0.47 ms | 1.8 ms | Two cells became loaded |
+| | Cells load on the way, no budget | 0.06 ms | 0.69 ms | 2.1 ms | Nothing of the world |
+| | Everything loaded before | 0.36 ms | 2.8 ms | 7.4 ms | Nothing of the world |
+| 1000 units, 64 cells of 1563 entities | Cells load on the way, budget 2 ms | 0.05 ms | 2.3 ms | 2.3 ms | Two cells were removed; the longest frame that put units was 2.3 ms too |
+| | Cells load on the way, no budget | 0.05 ms | 3.3 ms | 3.8 ms | Two cells became loaded |
+| | Everything loaded before | 0.23 ms | 0.35 ms | 0.38 ms | Nothing of the world |
+
+"No budget" is a budget of 10 seconds: everything that was read is put in one frame, as a cell was before this requirement was built, but still read on the thread.
+
+What the numbers say:
+
+- With cells of about 150 entities the budget is never used up: a cell is in the running world in the frame after the one that asks for it. With cells of about 1500 entities a cell takes at most two frames, and a frame that puts units stays at the budget and a little over it, 2.3 ms.
+- A frame in which nothing of the world happens took 2.1 ms in one run and 7.4 ms in another. So the longest frame of one run says nothing finer than a few milliseconds on this machine, and the column of 99 in 100 is the steadier one.
+- Putting the whole world of 100 000 entities into the running world took 145 to 189 ms from the request, with frames that follow each other at once.
+- Removing a cell was the long frame before a change of this issue: two cells of about 1500 entities each took 28 to 58 ms in one frame. `SceneSpawner::despawn` looked for each entity of the world that has a parent in a list of the entities of the spawn. It now looks in a set, and the same frame takes 2.3 ms. Removing is still done in one frame and is not under the budget; with these cells it costs about what the budget allows for loading.
+- No world with a renderer, with models or with physics was measured, and no other machine.
+
+Tests: `crates/vibe-engine/tests/world_loading.rs` and `crates/vibe-engine/tests/world_parts.rs`, with the world and the gate of `crates/vibe-engine/tests/town_pack/yard.rs`, and `crates/vibe-scene/tests/world_spawn.rs` for the units. The measurement is `crates/vibe-engine/tests/world_crossing.rs`, which is ignored and run by hand.
 
 ## Notes
 

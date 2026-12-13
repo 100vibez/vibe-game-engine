@@ -24,7 +24,7 @@ pub(crate) fn spawn_entities<E: EntityParts>(
     components: impl FnMut(&mut World, Entity, &E),
 ) -> Result<SceneHandle, SceneError> {
     not_in_world(world, spawned)?;
-    let (own, handle) = spawn_among(world, spawned, EntityIdMap::new(), components);
+    let (own, handle) = spawn_among(world, spawned, EntityIdMap::new(), None, components);
     let handle = handle?;
     let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
     ids.extend(own);
@@ -32,36 +32,43 @@ pub(crate) fn spawn_entities<E: EntityParts>(
     Ok(handle)
 }
 
-/// Spawns the entities of a part of a world, as [`spawn_entities`] spawns those of a scene.
-/// The other parts are in the world: the parent of an entity, and an entity that an
+/// Spawns entities of a part of a world, as [`spawn_entities`] spawns those of a scene,
+/// into the spawn `into` or, with `None`, into a new one. The other entities of the world
+/// are known: the parent of an entity, and an entity that an
 /// [`EntityRef`](crate::EntityRef) names, can be an entity that the map of the world has.
 ///
-/// The part is checked ([`check_part`](crate::validate::check_part)), so every such parent
-/// is alive. An entity that an `EntityRef` names is not looked at: it is the entity that
-/// the map has for the id, also when the game removed it since.
+/// The entities are checked ([`check_part`](crate::validate::check_part)), so every such
+/// parent is alive. An entity that an `EntityRef` names is not looked at: it is the entity
+/// that the map has for the id, also when the game removed it since.
 pub(crate) fn spawn_entities_of_part<E: EntityParts>(
     world: &mut World,
+    into: Option<SceneHandle>,
     spawned: &[&E],
     components: impl FnMut(&mut World, Entity, &E),
 ) -> Result<SceneHandle, SceneError> {
+    let spawns = world.get_resource::<SpawnedScenes>();
+    if let Some(removed) = into.filter(|into| !spawns.is_some_and(|all| all.has(*into))) {
+        return Err(SceneError::NotSpawned(removed));
+    }
     not_in_world(world, spawned)?;
     let known = world.remove_resource::<EntityIdMap>().unwrap_or_default();
-    let (ids, handle) = spawn_among(world, spawned, known, components);
+    let (ids, handle) = spawn_among(world, spawned, known, into, components);
     world.insert_resource(ids);
     handle
 }
 
-/// Spawns entities as one spawn with a new handle, and adds them to `id_map`: the entities
-/// that a parent or an [`EntityRef`](crate::EntityRef) of the spawn can be. The map is
-/// given back, also when a parent is not found.
+/// Spawns entities as one spawn, or as more of the spawn `into`, and adds them to
+/// `id_map`: the entities that a parent or an [`EntityRef`](crate::EntityRef) of the spawn
+/// can be. The map is given back, also when a parent is not found.
 fn spawn_among<E: EntityParts>(
     world: &mut World,
     spawned: &[&E],
     mut id_map: EntityIdMap,
+    into: Option<SceneHandle>,
     mut components: impl FnMut(&mut World, Entity, &E),
 ) -> (EntityIdMap, Result<SceneHandle, SceneError>) {
     let mut scenes = world.remove_resource::<SpawnedScenes>().unwrap_or_default();
-    let handle = scenes.new_handle();
+    let handle = into.unwrap_or_else(|| scenes.new_handle());
 
     let mut entities = Vec::with_capacity(spawned.len());
     for data in spawned {
@@ -86,8 +93,11 @@ fn spawn_among<E: EntityParts>(
     });
     let (above, linked) = link_all(world, &id_map, spawned, handle);
     let made = spawned.iter().zip(&entities);
-    let made = made.map(|(data, entity)| (data.id(), *entity));
-    scenes.insert(handle, made.collect(), above);
+    scenes.add(
+        handle,
+        made.map(|(data, entity)| (data.id(), *entity)),
+        above,
+    );
     world.insert_resource(scenes);
     (id_map, linked.map(|()| handle))
 }
@@ -99,7 +109,7 @@ fn link_all<E: EntityParts>(
     id_map: &EntityIdMap,
     spawned: &[&E],
     handle: SceneHandle,
-) -> (Vec<Entity>, Result<(), SceneError>) {
+) -> (HashSet<Entity>, Result<(), SceneError>) {
     let mut above = HashSet::new();
     let mut linked = Ok(());
     let parents = spawned.iter();
@@ -116,7 +126,7 @@ fn link_all<E: EntityParts>(
             }
         }
     }
-    (above.into_iter().collect(), linked)
+    (above, linked)
 }
 
 /// Makes the spawned entity `child` a child of the entity `parent`, in the components with

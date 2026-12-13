@@ -2,14 +2,14 @@
 //! loading and removal (REQ-SCENE-037).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use vibe_core::ecs::{With, World};
 use vibe_core::{GlobalTransform, Parent, Transform};
 
-use super::remove_spawn;
+use super::parts::Part;
 use crate::math::Vec3;
-use crate::packed_scenes::PackedScenes;
-use crate::scene::{AxisBox, Cell, CellOfWorld, SceneError, SceneHandle, SceneSpawner};
+use crate::scene::{AxisBox, CellOfWorld, SceneError, SceneHandle};
 
 /// Marks an entity as a load point: the cells of an open world that are near it are in the
 /// running world ([`Worlds`](super::Worlds)).
@@ -25,7 +25,8 @@ use crate::scene::{AxisBox, Cell, CellOfWorld, SceneError, SceneHandle, SceneSpa
 pub struct LoadPoint;
 vibe_core::component!(LoadPoint);
 
-/// How near a load point has to be to a cell for the cell to be in the running world.
+/// How near a load point has to be to a cell for the cell to be in the running world, and
+/// how much of a frame the engine may use to put loaded content there.
 ///
 /// It is a resource. A game gives it with `Game::resource`, or changes it while it runs;
 /// the engine reads it in every frame.
@@ -44,6 +45,12 @@ pub struct WorldLoadSettings {
     /// does not load and remove a cell each time. Less than zero is taken as zero. The
     /// default is 16.
     pub remove_margin: f32,
+    /// The time that the engine may spend in one frame on putting the units of parts that
+    /// were read into the running world. It puts units, one after another, until this time
+    /// is used, and at least one, so with a budget of zero one unit appears in each frame.
+    /// A unit is not divided: one that takes longer than the budget still appears whole.
+    /// The default is 2 milliseconds.
+    pub budget: Duration,
 }
 vibe_core::resource!(WorldLoadSettings);
 
@@ -52,6 +59,7 @@ impl Default for WorldLoadSettings {
         Self {
             load_distance: 128.0,
             remove_margin: 16.0,
+            budget: Duration::from_millis(2),
         }
     }
 }
@@ -61,11 +69,14 @@ impl Default for WorldLoadSettings {
 pub enum CellState {
     /// The entities of the cell are not in the running world.
     NotLoaded,
+    /// The cell is being read, or its units are being put into the running world. Some of
+    /// its units can be there already.
+    Loading,
     /// The entities of the cell are in the running world. The handle names their spawn
     /// ([`SceneSpawner::entities`]).
     Loaded(SceneHandle),
-    /// The cell could not be read or spawned. It is not tried again while the world is
-    /// open.
+    /// The cell could not be read or spawned. Nothing of it is in the running world, and
+    /// it is not tried again while the world is open.
     Failed(Arc<SceneError>),
 }
 
@@ -86,19 +97,27 @@ impl CellState {
 /// A cell of an open world.
 pub(super) struct OpenCell {
     pub of: CellOfWorld,
-    pub state: CellState,
+    pub part: Part,
+    /// The distance on the ground from the content of the cell to the nearest load point,
+    /// as the last frame found it.
+    pub nearest: f32,
 }
 
 impl OpenCell {
     pub fn new(of: CellOfWorld) -> Self {
-        let state = CellState::NotLoaded;
-        Self { of, state }
+        Self {
+            of,
+            part: Part::NotLoaded,
+            nearest: f32::INFINITY,
+        }
     }
 
-    /// Removes the entities of the cell from the running world, when it is loaded.
-    pub fn remove(self, world: &mut World) {
-        if let CellState::Loaded(spawn) = self.state {
-            remove_spawn(world, spawn);
+    pub fn state(&self) -> CellState {
+        match &self.part {
+            Part::NotLoaded => CellState::NotLoaded,
+            Part::Reading(_) | Part::Putting(_) => CellState::Loading,
+            Part::Loaded(spawn) => CellState::Loaded(*spawn),
+            Part::Failed(error) => CellState::Failed(Arc::clone(error)),
         }
     }
 }
@@ -134,56 +153,30 @@ fn to_the_nearest(points: &[Vec3], bounds: AxisBox) -> f32 {
     distances.fold(f32::INFINITY, f32::min)
 }
 
-/// Removes the loaded cells of a world that no load point is near, and then loads the
-/// cells that a load point is near, the nearest first.
+/// Finds the distance from each cell of a world to the nearest load point. Takes out the
+/// cells that no load point is near: a loaded cell is removed, and one that is on its way
+/// is dropped. Gives the cells that are not loaded and that a load point is near, the
+/// nearest first, by their places among the cells.
 pub(super) fn keep_near(
     world: &mut World,
-    pack: &PackedScenes,
-    name: &str,
     cells: &mut [OpenCell],
     points: &[Vec3],
     settings: WorldLoadSettings,
-) {
+) -> Vec<usize> {
     let load = settings.load_distance;
     let remove = load + settings.remove_margin.max(0.0);
     let mut wanted = Vec::new();
     for (index, cell) in cells.iter_mut().enumerate() {
         let twice = 2f32.powi(cell.of.cell.level as i32);
-        let nearest = to_the_nearest(points, cell.of.bounds);
-        match cell.state {
-            CellState::Loaded(spawn) if nearest >= remove * twice => {
-                remove_spawn(world, spawn);
-                cell.state = CellState::NotLoaded;
-            }
-            CellState::NotLoaded if nearest < load * twice => wanted.push((nearest, index)),
+        cell.nearest = to_the_nearest(points, cell.of.bounds);
+        match cell.part {
+            Part::NotLoaded if cell.nearest < load * twice => wanted.push(index),
+            Part::NotLoaded | Part::Failed(_) => {}
+            _ if cell.nearest >= remove * twice => cell.part.remove(world),
             _ => {}
         }
     }
     // Cells at the same distance keep the order of the header.
-    wanted.sort_by(|one, other| one.0.total_cmp(&other.0));
-    for (_, index) in wanted {
-        cells[index].state = load_cell(world, pack, name, cells[index].of.cell);
-    }
-}
-
-/// Reads a cell from the pack and spawns its entities, as one spawn.
-fn load_cell(world: &mut World, pack: &PackedScenes, name: &str, cell: Cell) -> CellState {
-    let spawned = pack.cell(name, cell).and_then(|part| {
-        let (spawn, warnings) = SceneSpawner::spawn_runtime_part_reporting(world, &part)?;
-        for warning in &warnings {
-            log::warn!("Scene '{}': {warning}", part.name);
-        }
-        Ok(spawn)
-    });
-    match spawned {
-        Ok(spawn) => CellState::Loaded(spawn),
-        Err(error) => {
-            let Cell { level, x, z } = cell;
-            log::error!(
-                "The cell at level {level}, x {x}, z {z} of the world '{name}' is not \
-                 loaded: {error}"
-            );
-            CellState::Failed(Arc::new(error))
-        }
-    }
+    wanted.sort_by(|one, other| cells[*one].nearest.total_cmp(&cells[*other].nearest));
+    wanted
 }

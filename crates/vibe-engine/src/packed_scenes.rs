@@ -4,6 +4,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use vibe_assets::AssetReader;
 use vibe_core::ecs::World;
 use vibe_scene::{Cell, ComponentRegistry, RuntimeScene, SceneError, SceneHandle, SceneSpawner};
 
@@ -16,11 +17,13 @@ pub(crate) enum ScenePackSource {
     Files(PathBuf, PathBuf),
     /// The bytes of the pack and of its index.
     Bytes(Vec<u8>, Vec<u8>),
+    /// A reader that gives each entry of the pack by its name.
+    Reader(AssetReader),
 }
 
 /// The pack of scenes of a game: open, or the reason why it is not.
 pub(crate) struct PackedScenes {
-    /// How an error names the pack: its file, or `in memory`.
+    /// How an error names the pack: its file, `in memory`, or `a reader`.
     label: String,
     opened: Result<ScenePack, Arc<PackedSceneError>>,
 }
@@ -39,6 +42,10 @@ impl PackedScenes {
             ScenePackSource::Bytes(pack, index) => {
                 let label = "in memory".to_owned();
                 (ScenePack::open_bytes(pack, &index, registry), label)
+            }
+            ScenePackSource::Reader(reader) => {
+                let label = "a reader".to_owned();
+                (ScenePack::open(reader, registry), label)
             }
         };
         if let Err(error) = &opened {

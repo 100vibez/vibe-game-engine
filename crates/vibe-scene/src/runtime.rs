@@ -8,6 +8,7 @@ mod build;
 mod instance;
 mod kept;
 mod spawn;
+mod units;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
