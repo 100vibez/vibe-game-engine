@@ -65,7 +65,7 @@ pub use step_poses::{Pose, StepPoses};
 pub use time::Time;
 pub use window::WindowConfig;
 pub use window_handle::WindowHandle;
-pub use window_report::{MouseButton, TouchPhase, WindowReport};
+pub use window_report::{InputSource, MouseButton, TouchPhase, WindowReport};
 
 pub use crate::ecs::World;
 

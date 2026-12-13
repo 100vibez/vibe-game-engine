@@ -11,7 +11,7 @@ use serde_json::Value;
 use uuid::Uuid;
 use vibe_engine::core::{Children, ChildrenIds, EntityId, Name, Parent, ParentId, Transform};
 use vibe_engine::ecs::{Component, Entity, World};
-use vibe_engine::physics::{Collider, RigidBodyType};
+use vibe_engine::physics::{CharacterController, Collider, RigidBodyType};
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
@@ -34,6 +34,7 @@ pub fn text<T: Component + Serialize>(world: &World, entity: Entity) -> Option<V
 pub fn engine_writers() -> Vec<(&'static str, Writer)> {
     vec![
         ("Camera", text::<Camera>),
+        ("CharacterController", text::<CharacterController>),
         ("Collider", text::<Collider>),
         ("DirectionalLight", text::<DirectionalLight>),
         ("Material", text::<Material>),

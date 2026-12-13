@@ -54,6 +54,20 @@ impl Clock {
         self.set = Some(length);
     }
 
+    /// The length of every frame, when it was set with [`Self::set_frame`] or
+    /// [`Self::with_frames_of`]; `None` while the clock of the machine is read.
+    #[must_use]
+    pub fn frame(&self) -> Option<Duration> {
+        self.set
+    }
+
+    /// Reads the clock of the machine again, from the next frame on. That frame has a length
+    /// of zero, as the first frame of an app has.
+    pub fn use_machine(&mut self) {
+        self.set = None;
+        self.last_frame = None;
+    }
+
     /// The longest frame that systems are told about. The default is 250 ms.
     #[must_use]
     pub fn max_frame(&self) -> Duration {

@@ -38,7 +38,7 @@ pub(crate) struct SpawnedScenes {
     scenes: HashMap<SceneHandle, Vec<(Uuid, Entity)>>,
     /// The parents of entities of a spawn that are not of the spawn. A part of a world has
     /// them (REQ-SCENE-037); a spawn without one has no entry.
-    above: HashMap<SceneHandle, Vec<Entity>>,
+    above: HashMap<SceneHandle, HashSet<Entity>>,
 }
 vibe_core::resource!(SpawnedScenes);
 
@@ -49,23 +49,30 @@ impl SpawnedScenes {
         SceneHandle(self.next)
     }
 
-    /// Notes the entities that a spawn made, and the parents of them that are not of the
-    /// spawn.
-    pub fn insert(
+    /// Whether the spawn was made and not removed.
+    pub fn has(&self, handle: SceneHandle) -> bool {
+        self.scenes.contains_key(&handle)
+    }
+
+    /// Notes entities that a spawn made, after those that it made before, and the parents
+    /// of them that are not of the spawn.
+    pub fn add(
         &mut self,
         handle: SceneHandle,
-        entities: Vec<(Uuid, Entity)>,
-        above: Vec<Entity>,
+        entities: impl Iterator<Item = (Uuid, Entity)>,
+        above: HashSet<Entity>,
     ) {
-        self.scenes.insert(handle, entities);
+        self.scenes.entry(handle).or_default().extend(entities);
         if !above.is_empty() {
-            self.above.insert(handle, above);
+            self.above.entry(handle).or_default().extend(above);
         }
     }
 }
 
 impl SceneSpawner {
-    /// The entities of a spawn that are alive, in the order of its scene.
+    /// The entities of a spawn that are alive, in the order of its scene. Those of a spawn
+    /// that was made unit by unit ([`SceneSpawner::spawn_runtime_unit_reporting`]) are in
+    /// the order of the units.
     ///
     /// # Errors
     ///
@@ -115,7 +122,7 @@ impl SceneSpawner {
 /// Takes the ids of the entities of a spawn out of the lists of children of the entities
 /// above the spawn, which stay. An entity of the spawn that the game removed before is
 /// taken out too.
-fn leave_parents(world: &mut World, entities: &[(Uuid, Entity)], above: Vec<Entity>) {
+fn leave_parents(world: &mut World, entities: &[(Uuid, Entity)], above: HashSet<Entity>) {
     if above.is_empty() {
         return;
     }
@@ -153,7 +160,8 @@ fn children_of_others(
     alive: &[(Uuid, Entity)],
     scene: SceneHandle,
 ) -> Vec<Entity> {
-    let is_alive = |entity: Entity| alive.iter().any(|(_, known)| *known == entity);
+    let alive: HashSet<Entity> = alive.iter().map(|(_, entity)| *entity).collect();
+    let is_alive = |entity: Entity| alive.contains(&entity);
     let mut children = world.query::<(Entity, &Parent, Option<&InScene>)>();
     let foreign = children
         .iter(world)

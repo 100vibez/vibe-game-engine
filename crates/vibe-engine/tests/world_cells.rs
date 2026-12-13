@@ -10,7 +10,7 @@ mod town_pack;
 
 use glam::Vec3;
 use town_pack::{
-    cell, game, game_with, id, load_point, loaded, move_to, named, names, open, Door, Pack,
+    cell, game, game_with, id, load_point, loaded, move_to, named, names, open, run, Door, Pack,
     DISTANCES, HOUSE_CELL, MILL_CELL, TOWN, TREE_CELL,
 };
 use vibe_engine::core::{App, Children, ChildrenIds, GlobalTransform, Name, Parent};
@@ -21,14 +21,14 @@ use vibe_engine::scene::Cell;
 fn in_town() -> (App, WorldRequest) {
     let mut app = game();
     let town = open(&mut app, TOWN);
-    app.update();
+    run(&mut app, &[town]);
     (app, town)
 }
 
 /// Moves a load point, runs a frame, and gives the cells that are loaded then.
 fn step(app: &mut App, town: WorldRequest, point: Entity, x: f32, z: f32) -> Vec<Cell> {
     move_to(app, point, x, z);
-    app.update();
+    run(app, &[town]);
     loaded(app, town)
 }
 
@@ -85,13 +85,13 @@ fn req_scene_037_a_load_point_that_moves_loads_and_removes_cells() {
             .expect("a place")
             .position
             .y = 500.0;
-        app.update();
+        run(&mut app, &[town]);
         assert_eq!(loaded(&app, town), wanted, "at {x}, {z}: {why}");
     }
 
     assert_eq!(names(&mut app), ["Region"]);
     move_to(&mut app, point, 5.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(names(&mut app), ["Door", "House", "Region", "Shed"]);
 }
 
@@ -104,27 +104,27 @@ fn req_scene_037_each_load_point_keeps_the_cells_near_it() {
 
     let at_the_tree = load_point(&mut app, -15.0, -5.0);
     let at_the_mill = load_point(&mut app, 95.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [TREE_CELL, MILL_CELL]);
     assert_eq!(names(&mut app), ["Maple", "Mill", "Region", "Trunk"]);
 
     app.world_mut().despawn(at_the_tree);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [MILL_CELL]);
 
     app.world_mut().remove::<LoadPoint>(at_the_mill);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), []);
     assert_eq!(names(&mut app), ["Region"]);
 
     app.world_mut().insert(at_the_mill, LoadPoint);
     let at_the_house = load_point(&mut app, 5.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [HOUSE_CELL, MILL_CELL]);
 
     // A place that is not a number is no load point.
     move_to(&mut app, at_the_house, f32::NAN, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [MILL_CELL]);
 }
 
@@ -144,14 +144,14 @@ fn req_scene_037_a_load_point_under_a_parent_is_where_the_parent_took_it() {
         Parent(cart),
     );
     let seat = app.world_mut().spawn(seat);
-    app.update();
-    app.update();
+    run(&mut app, &[town]);
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), []);
 
     // The cart goes to the tree. The seat itself did not move.
     move_to(&mut app, cart, -17.0, -5.0);
-    app.update();
-    app.update();
+    run(&mut app, &[town]);
+    run(&mut app, &[town]);
 
     assert_eq!(loaded(&app, town), [TREE_CELL]);
     let own = app.world().get::<Transform>(seat).expect("a place");
@@ -165,7 +165,7 @@ fn req_scene_037_a_load_point_under_a_parent_is_where_the_parent_took_it() {
 fn req_scene_037_a_point_that_goes_to_and_fro_loads_a_cell_once() {
     let (mut app, town) = in_town();
     let point = load_point(&mut app, -8.5, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     // 11.5 from the house: farther than the load distance.
     assert_eq!(loaded(&app, town), []);
 
@@ -192,21 +192,22 @@ fn req_scene_037_the_distances_are_a_setting_that_a_game_changes() {
     let (mut app, town) = in_town();
     // 11.5 from the house, and far from the tree and from the mill.
     load_point(&mut app, 19.5, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), []);
 
     app.world_mut()
         .resource_mut::<WorldLoadSettings>()
         .load_distance = 12.0;
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [HOUSE_CELL]);
 
     // 11.5 from the house is now the remove distance: a margin under zero is zero.
     *app.world_mut().resource_mut::<WorldLoadSettings>() = WorldLoadSettings {
         load_distance: 11.5,
         remove_margin: -3.0,
+        ..DISTANCES
     };
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), []);
 
     // Over the box of a cell the distance is zero, however large the box is.
@@ -214,7 +215,7 @@ fn req_scene_037_the_distances_are_a_setting_that_a_game_changes() {
     app.world_mut()
         .resource_mut::<WorldLoadSettings>()
         .load_distance = 0.5;
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [MILL_CELL]);
 }
 
@@ -228,7 +229,7 @@ fn tree_and_house(x: f32, z: f32) -> (SceneHandle, SceneHandle) {
     let mut app = game_with(&Pack::of_town(), far);
     let town = open(&mut app, TOWN);
     load_point(&mut app, x, z);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [TREE_CELL, HOUSE_CELL]);
     (
         handle_of(&app, town, TREE_CELL),
@@ -261,7 +262,7 @@ fn ids_under(app: &App, parent: Entity) -> Vec<u128> {
 fn req_scene_037_a_removed_cell_takes_its_entities_and_leaves_those_of_the_game() {
     let (mut app, town) = in_town();
     let point = load_point(&mut app, 5.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     let handle = handle_of(&app, town, HOUSE_CELL);
     let of_cell = SceneSpawner::entities(app.world(), handle).expect("the spawn");
     let [house, door, shed] = ["House", "Door", "Shed"].map(|name| named(&mut app, name));
@@ -283,7 +284,7 @@ fn req_scene_037_a_removed_cell_takes_its_entities_and_leaves_those_of_the_game(
     move_to(&mut app, shed, 900.0, 900.0);
     app.world_mut().remove_parent(door);
     let cat = app.world_mut().spawn((Name::new("Cat"), Parent(house)));
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(loaded(&app, town), [HOUSE_CELL]);
 
     assert_eq!(step(&mut app, town, point, 50.0, 5.0), []);
@@ -307,7 +308,7 @@ fn req_scene_037_a_removed_cell_takes_its_entities_and_leaves_those_of_the_game(
 fn req_scene_037_a_cell_that_is_loaded_again_is_as_the_build_made_it() {
     let (mut app, town) = in_town();
     let point = load_point(&mut app, 5.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
     let [house, door, shed] = ["House", "Door", "Shed"].map(|name| named(&mut app, name));
     let built = app
         .world()
@@ -347,7 +348,7 @@ fn req_scene_037_a_cell_that_is_loaded_again_is_as_the_build_made_it() {
 fn req_scene_037_a_system_reads_the_state_of_each_cell() {
     let (mut app, town) = in_town();
     load_point(&mut app, 5.0, 5.0);
-    app.update();
+    run(&mut app, &[town]);
 
     let worlds = app.world().resource::<Worlds>();
     let cells = worlds.cells(town);

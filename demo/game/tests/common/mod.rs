@@ -1,0 +1,231 @@
+//! Runs the demo without a window, one fixed step in each frame, with input that a test
+//! gives frame by frame as the window would report it.
+//!
+//! The input is a list of [`Act`]s, as a recording of the player would be (#565): each frame
+//! gets the reports of the keys, buttons and motion of the mouse of that frame, and nothing
+//! reads the clock of the machine.
+
+#![allow(dead_code)] // Each test file uses a part of it.
+
+use vibe_demo::{game, project_folder, Door, Pickup, Player, PlayerState, PressurePlate};
+use vibe_engine::assets::project::Project;
+use vibe_engine::core::{Clock, FixedTime, WindowReport};
+use vibe_engine::prelude::*;
+use vibe_engine::scene::SceneDocument;
+
+/// What the player does, in frames of one fixed step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Act {
+    /// Nothing, for this many frames.
+    Wait(u32),
+    /// Holds a key down for this many frames, then lets it go.
+    Hold(KeyCode, u32),
+    /// Holds two keys down for this many frames, then lets them go.
+    HoldBoth(KeyCode, KeyCode, u32),
+    /// Presses a key in one frame and lets it go in the next.
+    Tap(KeyCode),
+    /// Holds `walk` for `frames` frames and presses `jump` in the frame `at` of them.
+    WalkAndJump {
+        /// The key that walks.
+        walk: KeyCode,
+        /// How many frames it is held.
+        frames: u32,
+        /// The frame, counted from 0, in which the jump key goes down.
+        at: u32,
+    },
+    /// Moves the mouse in one frame, by units of the device: to the right and down.
+    Mouse(f32, f32),
+}
+
+/// A turn of the view to the left by this many degrees, as a motion of the mouse.
+#[must_use]
+pub fn turn_left(degrees: f32) -> Act {
+    Act::Mouse(-units(degrees), 0.0)
+}
+
+/// A turn of the view to the right by this many degrees.
+#[must_use]
+pub fn turn_right(degrees: f32) -> Act {
+    Act::Mouse(units(degrees), 0.0)
+}
+
+/// A tilt of the view down by this many degrees.
+#[must_use]
+pub fn look_down(degrees: f32) -> Act {
+    Act::Mouse(0.0, units(degrees))
+}
+
+/// A tilt of the view up by this many degrees.
+#[must_use]
+pub fn look_up(degrees: f32) -> Act {
+    Act::Mouse(0.0, -units(degrees))
+}
+
+/// The units of the mouse that turn the view by this many degrees.
+fn units(degrees: f32) -> f32 {
+    degrees.to_radians() / vibe_demo::bindings::LOOK_SENSITIVITY
+}
+
+/// The demo, without a window.
+pub struct Run {
+    /// The app of the game.
+    pub app: App,
+}
+
+impl Run {
+    /// The demo on its project, after its first frame: the start scene is loaded.
+    #[must_use]
+    pub fn start() -> Self {
+        let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+        let mut app = game(project).into_app();
+        let step = app.world().resource::<FixedTime>().step();
+        app.insert_resource(Clock::with_frames_of(step));
+        let mut run = Self { app };
+        // The scene, then the state that the demo keeps, which it adds in the first frame.
+        run.frames(2);
+        run
+    }
+
+    /// Runs one frame with these reports.
+    pub fn frame(&mut self, reports: &[WindowReport]) {
+        for report in reports {
+            self.app.world_mut().send_event(report.clone());
+        }
+        self.app.update();
+    }
+
+    /// Runs frames without input.
+    pub fn frames(&mut self, count: u32) {
+        for _ in 0..count {
+            self.frame(&[]);
+        }
+    }
+
+    /// Does what the player does, act after act.
+    pub fn play(&mut self, acts: &[Act]) {
+        for act in acts {
+            self.act(*act);
+        }
+    }
+
+    /// Does one act.
+    pub fn act(&mut self, act: Act) {
+        match act {
+            Act::Wait(frames) => self.frames(frames),
+            Act::Hold(key, frames) => self.hold(&[key], frames, None),
+            Act::HoldBoth(first, second, frames) => self.hold(&[first, second], frames, None),
+            Act::Tap(key) => self.hold(&[key], 1, None),
+            Act::WalkAndJump { walk, frames, at } => self.hold(&[walk], frames, Some(at)),
+            Act::Mouse(x, y) => self.frame(&[WindowReport::RawMotion { x, y }]),
+        }
+    }
+
+    /// Holds keys for some frames, with a jump in one of them.
+    fn hold(&mut self, keys: &[KeyCode], frames: u32, jump_at: Option<u32>) {
+        let down = |key: &KeyCode, pressed| WindowReport::Key { key: *key, pressed };
+        let press: Vec<WindowReport> = keys.iter().map(|key| down(key, true)).collect();
+        let release: Vec<WindowReport> = keys.iter().map(|key| down(key, false)).collect();
+        for frame in 0..frames {
+            let mut reports = if frame == 0 {
+                press.clone()
+            } else {
+                Vec::new()
+            };
+            if jump_at == Some(frame) {
+                reports.push(down(&KeyCode::Space, true));
+            }
+            if jump_at.map(|at| at + 1) == Some(frame) {
+                reports.push(down(&KeyCode::Space, false));
+            }
+            self.frame(&reports);
+        }
+        self.frame(&release);
+    }
+
+    /// The entity named so, in the scenes that are loaded.
+    #[must_use]
+    pub fn entity(&mut self, name: &str) -> Entity {
+        let world = self.app.world_mut();
+        let mut names = world.query::<(Entity, &Name)>();
+        let found = names.iter(world).find(|(_, named)| named.as_str() == name);
+        found
+            .map(|(entity, _)| entity)
+            .expect("the entity is in the scene")
+    }
+
+    /// The position of the entity named so.
+    #[must_use]
+    pub fn position(&mut self, name: &str) -> Vec3 {
+        let entity = self.entity(name);
+        self.app
+            .world()
+            .get::<Transform>(entity)
+            .expect("a transform")
+            .position
+    }
+
+    /// Puts the entity named so at a position, as a game puts a thing somewhere.
+    pub fn put(&mut self, name: &str, position: Vec3) {
+        let entity = self.entity(name);
+        let world = self.app.world_mut();
+        world
+            .get_mut::<Transform>(entity)
+            .expect("a transform")
+            .position = position;
+    }
+
+    /// What the player does and holds.
+    #[must_use]
+    pub fn player(&mut self) -> PlayerState {
+        let player = self.entity("Player");
+        let world = self.app.world();
+        assert!(
+            world.get::<Player>(player).is_some(),
+            "the player is a Player"
+        );
+        world
+            .get::<PlayerState>(player)
+            .cloned()
+            .expect("the demo keeps its state")
+    }
+
+    /// What the player stands on and how it moves.
+    #[must_use]
+    pub fn character(&mut self) -> CharacterState {
+        let player = self.entity("Player");
+        let state = self.app.world().get::<CharacterState>(player).copied();
+        state.expect("the player is a character")
+    }
+
+    /// Whether something is on the plate.
+    #[must_use]
+    pub fn plate_pressed(&mut self) -> bool {
+        let plate = self.entity("Plate");
+        let plate = self.app.world().get::<PressurePlate>(plate);
+        plate.expect("the plate is a PressurePlate").pressed
+    }
+
+    /// How far the gate is open, from 0 to 1.
+    #[must_use]
+    pub fn gate_open(&mut self) -> f32 {
+        let gate = self.entity("Gate");
+        let door = self.app.world().get::<Door>(gate);
+        door.expect("the gate is a Door").open
+    }
+
+    /// Whether the player carries the box.
+    #[must_use]
+    pub fn carries_the_box(&mut self) -> bool {
+        let state = self.player();
+        let the_box = self.entity("Box");
+        assert!(self.app.world().get::<Pickup>(the_box).is_some());
+        state.carrying == Some(the_box)
+    }
+
+    /// The name of the scene that was loaded last.
+    #[must_use]
+    pub fn scene(&self) -> String {
+        let scene = self.app.world().get_resource::<SceneDocument>();
+        scene.expect("a scene is loaded").name.clone()
+    }
+}

@@ -222,6 +222,45 @@ fn click_to_play(mouse: Res<Mouse>, keyboard: Res<Keyboard>, mut cursor: ResMut<
 
 In the phase `Input` the resource follows the focus and the release key from what the window reported, so every later system of the frame sees the same state. In the phase `Collect`, when the state changed, the window is told: it locks the cursor in place where it can (macOS, Wayland, the web), and keeps it inside the window where it cannot (Windows, X11). While it is held, the motion of the mouse is in `Mouse::raw_delta` and in actions of the motion of the mouse; `Mouse::delta` and `Mouse::position` follow the hidden cursor, which may not move. When the window refuses to hold the cursor, the reason goes to the log and the cursor stays visible.
 
+## Recording and playing input
+
+A run of a game can be recorded and played again, so that a test plays a level the same way each time ([ADR-0031](../decisions/ADR-0031-recorded-input.md)). `InputPlugin` adds the resources `InputRecorder` and `InputPlayer`, and their two systems at the very start of the phase `Input`, before the clock.
+
+**Recording** ([REQ-INPUT-013](../requirements/input/REQ-INPUT-013.md)). From the first frame after `InputRecorder::start` until `stop`, each frame keeps the reports of input that its systems see: keys, mouse buttons, the pointer, the motion of the mouse itself, the wheel, touches and the focus, but not a new size of the window. Each recorded frame is one fixed step long (`FixedTime::step`, 1/60 s by default), whatever the clock of the machine says, so the phase `FixedStep` runs once in it. With a window, a frame that took less than a step waits for the rest, so the game runs at its real speed on a fast display; without one, no frame waits. After `stop`, the clock is as it was.
+
+**The file** ([REQ-INPUT-014](../requirements/input/REQ-INPUT-014.md)). `InputRecording::write_file` writes JSON: the step in nanoseconds, the number of frames, and each frame that has input on a line of its own. Every number reads back to the same bits. The game or the test names the file; the engine gives it no ending.
+
+```json
+{
+  "step_nanos": 16666666,
+  "frame_count": 300,
+  "frames": [
+    {"frame":0,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":12,"input":[{"raw_motion":{"x":3.5,"y":-1.0}},{"mouse_button":{"button":"Left","pressed":true}}]}
+  ]
+}
+```
+
+**Playing** ([REQ-INPUT-015](../requirements/input/REQ-INPUT-015.md), [REQ-INPUT-016](../requirements/input/REQ-INPUT-016.md)). `InputPlayer::play` or `play_file` plays a recording from the next frame on: the reports of frame n reach the systems in the n-th frame, and each frame is one step of the recording long. While it plays, the resource `InputSource` is `Recording`, and the window loop holds back what the keyboard, mouse and touch of the window report; a new size still gets through. `has_ended` is true from the frame that plays the last frame. In the frame after that, the window's input comes back, the keys, buttons and touches that the recording left down are released, and the clock and the fixed step are as they were. `stop` ends the playing early.
+
+A playthrough test records nothing by hand: it plays a file that was recorded once, and checks the state at the end ([REQ-INPUT-017](../requirements/input/REQ-INPUT-017.md)):
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut app = Game::new().into_app();
+app.world_mut()
+    .resource_mut::<InputPlayer>()
+    .play_file("tests/courtyard.json")
+    .expect("a recording");
+while !app.world().resource::<InputPlayer>().has_ended() {
+    app.update();
+}
+// Check that the level was finished.
+```
+
+The same recording gives the same run when the game is the same: its levels, its systems and its bindings. A change of the game can make a recording miss, and then it is recorded again. A game that uses random numbers seeds them when the recording starts. Physics gives the same numbers only on processors of the same kind (see ADR-0031, "Not decided here").
+
 ## The fly camera
 
 `FlyCameraPlugin` moves the camera that the frame is drawn from ([REQ-RND-033](../requirements/rendering/REQ-RND-033.md)) with the keyboard, and turns it with the mouse while the right button is held ([REQ-INPUT-007](../requirements/input/REQ-INPUT-007.md)). It is for moving around a scene while developing. It reads the resource `FlyCameraSettings`:
@@ -242,4 +281,4 @@ The camera turns left and right about the world's up axis, and up and down to 89
 
 ## Known limitations
 
-There are no gamepads, no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value beyond the sensitivity and the inverted y of the mouse, such as a dead zone. Whether a real window holds the cursor is checked by hand, not by a test.
+Whether a recorded frame waits for its time with a real window is checked by hand. There are no gamepads, no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value beyond the sensitivity and the inverted y of the mouse, such as a dead zone. Whether a real window holds the cursor is checked by hand, not by a test.

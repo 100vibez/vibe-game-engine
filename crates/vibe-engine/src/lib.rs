@@ -129,7 +129,8 @@ pub mod prelude {
 
     // ===== INPUT =====
     pub use crate::input::{
-        CursorGrab, InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches,
+        CursorGrab, InputActions, InputPlayer, InputRecorder, InputRecording, KeyCode, Keyboard,
+        Mouse, MouseButton, Touches,
     };
 
     // ===== PHYSICS =====
@@ -210,10 +211,26 @@ pub mod advanced {
         pub use glam::*;
     }
 
-    /// Serialization traits for custom components.
-    pub mod serde {
-        pub use ::serde::{Deserialize, Serialize};
-    }
+    /// The serialization library, for the components of a game (REQ-SCENE-042).
+    ///
+    /// A game that depends on `vibe-engine` alone derives `Serialize` and `Deserialize` for
+    /// its components with this path, and needs no `serde` of its own:
+    ///
+    /// ```
+    /// use vibe_engine::advanced::serde::{Deserialize, Serialize};
+    /// use vibe_engine::ecs::component;
+    /// use vibe_engine::Game;
+    ///
+    /// #[derive(Serialize, Deserialize)]
+    /// #[serde(crate = "vibe_engine::advanced::serde")]
+    /// struct Health {
+    ///     current: u32,
+    /// }
+    /// component!(Health);
+    ///
+    /// let game = Game::new().register_component::<Health>("Health");
+    /// ```
+    pub use ::serde;
 
     /// UUID type for entity identification.
     pub use uuid::Uuid;
