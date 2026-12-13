@@ -52,6 +52,7 @@ mod events;
 mod modifiers;
 mod place;
 mod plugin;
+mod query;
 mod shape;
 mod step;
 mod step_poses;
@@ -72,10 +73,11 @@ pub mod prelude {
     pub use crate::events::*;
     pub use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
     pub use crate::plugin::{PhysicsPlugin, PhysicsPluginWithConfig};
+    pub use crate::query::{QueryFilter, RayHit, ShapeHit};
     pub use crate::step::physics_step;
     pub use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
     pub use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
-    pub use crate::world::{PhysicsWorld, RayHit};
+    pub use crate::world::PhysicsWorld;
 }
 
 pub use changes::{sync_changed_transforms, sync_changed_velocities};
@@ -86,6 +88,7 @@ pub use config::*;
 pub use events::*;
 pub use modifiers::{sync_body_modifiers, sync_collision_groups};
 pub use plugin::*;
+pub use query::{QueryFilter, RayHit, ShapeHit};
 pub use step::physics_step;
 pub use sync::*;
 pub use systems::*;
