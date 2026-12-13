@@ -13,6 +13,8 @@ use vibe_editor::shell::EditorShell;
 use vibe_editor::window::{EguiPainter, PainterOptions, Screen, ViewportTarget};
 use vibe_engine::renderer::RenderContext;
 
+use super::gpu_driver::keep_driver_loaded;
+
 /// The format of the picture: a target that is not sRGB, as egui prefers.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -36,6 +38,7 @@ pub struct PainterRenderer {
 
 impl PainterRenderer {
     fn new() -> Self {
+        keep_driver_loaded();
         let backends =
             wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY | wgpu::Backends::GL);
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();

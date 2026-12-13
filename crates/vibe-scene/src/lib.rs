@@ -28,6 +28,7 @@ mod spawner;
 mod stamp;
 mod tags;
 mod validate;
+mod world;
 
 pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
@@ -49,6 +50,7 @@ pub use spawned::{InScene, SceneHandle};
 pub use spawner::SceneSpawner;
 pub use stamp::{SceneStamp, TypeStamp};
 pub use tags::Tags;
+pub use world::{AlwaysLoaded, Cell, GridSettings, Unit, WhyAlwaysLoaded, WorldParts};
 
 /// Version information for the scene crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

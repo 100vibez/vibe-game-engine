@@ -54,6 +54,7 @@ fn the_timer_is_off_at_first_and_forgets_when_switched_off() {
 
 /// A device with the given features, as far as the adapter has them.
 fn device(features: wgpu::Features) -> Option<(Device, Queue)> {
+    crate::test_gpu::keep_driver_loaded();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::all().with_env(),
         ..wgpu::InstanceDescriptor::new_without_display_handle()

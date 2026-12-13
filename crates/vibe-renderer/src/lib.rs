@@ -46,6 +46,8 @@ mod ssao;
 pub mod ssr;
 mod stored;
 mod taa;
+#[cfg(test)]
+mod test_gpu;
 mod tonemapping;
 
 pub mod material;

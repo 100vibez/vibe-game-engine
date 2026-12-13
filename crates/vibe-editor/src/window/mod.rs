@@ -51,7 +51,7 @@ pub struct RunOptions {
 const RETRY_AFTER_NO_FRAME: Duration = Duration::from_millis(100);
 
 /// What a run of the editor window did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunReport {
     /// How many frames were presented to the window.
     pub frames_presented: u64,
@@ -61,6 +61,9 @@ pub struct RunReport {
     /// How many times the window gave no texture to draw into, for example while it was
     /// hidden, minimised or covered by other windows.
     pub frames_skipped: u64,
+    /// The title of the window when the run ended, as the window reports it. `None` when no
+    /// window was opened. Empty where the platform cannot report it: X11 and Wayland.
+    pub window_title: Option<String>,
 }
 
 /// Why the editor window could not run.
@@ -120,6 +123,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         exit_after_frames: options.exit_after_frames,
         deadline: options.exit_after.map(|limit| Instant::now() + limit),
         next_redraw: Some(Instant::now()),
+        window_title: None,
         error: None,
     };
     let event_loop = EventLoop::new()?;
@@ -130,6 +134,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
             frames_presented: app.frames_presented,
             idle_at_end: app.last_frame.map(|at| at.elapsed()),
             frames_skipped: app.frames_skipped,
+            window_title: app.window_title,
         }),
     }
 }
@@ -152,15 +157,18 @@ struct App {
     /// When the next frame is due. `None` waits for input: nothing on the screen changes
     /// until then, so no frame is drawn.
     next_redraw: Option<Instant>,
+    /// The title of the window when the run ended.
+    window_title: Option<String>,
     error: Option<WindowError>,
 }
 
 impl App {
-    /// Saves the window size and the pane layout with the preferences and stops the event
-    /// loop.
+    /// Saves the window size and the pane layout with the preferences, notes the title of
+    /// the window for the report, and stops the event loop.
     fn exit(&mut self, event_loop: &ActiveEventLoop) {
         self.shell.store_layout();
         if let Some(gpu) = &self.gpu {
+            self.window_title = Some(gpu.window_title());
             let size = gpu.logical_size();
             self.shell
                 .session
