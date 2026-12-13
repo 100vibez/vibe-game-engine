@@ -55,7 +55,8 @@ pub struct RuntimeEntity {
     pub source_ids: Vec<Uuid>,
     /// The name of the entity.
     pub name: String,
-    /// The id of the parent, which is an entity of the same runtime scene.
+    /// The id of the parent, which is an entity of the same runtime scene. In a cell of a
+    /// built world it can also be an entity of the always loaded part of the world.
     pub parent: Option<Uuid>,
     /// The transform, relative to the parent.
     pub transform: Transform,
@@ -119,12 +120,7 @@ impl RuntimeScene {
     ///
     /// [`SceneError::RuntimeScene`] when the encoding refuses the scene.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SceneError> {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend(RUNTIME_SCENE_VERSION.to_le_bytes());
-        bytes.push(ENCODING.len() as u8);
-        bytes.extend(ENCODING.as_bytes());
-        bytes.extend(ENCODING_VERSION.to_le_bytes());
-        postcard::to_extend(self, bytes)
+        postcard::to_extend(self, head(MAGIC, RUNTIME_SCENE_VERSION))
             .map_err(|error| unreadable(format!("it cannot be written: {error}")))
     }
 
@@ -136,35 +132,66 @@ impl RuntimeScene {
     /// another version of the form or another encoding than this engine reads, or that are
     /// damaged. A scene with another version is built again from its text.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SceneError> {
-        let mut rest = bytes;
-        if take(&mut rest, MAGIC.len()) != Some(MAGIC) {
-            return Err(unreadable("the bytes are not a runtime scene"));
+        if bytes.starts_with(crate::world::WORLD_MARK) {
+            let world = "the bytes are the header of a world, which is opened as a world";
+            return Err(unreadable(world));
         }
-        let cut = || unreadable("the header is cut short");
-        let version = take_u32(&mut rest).ok_or_else(cut)?;
-        if version != RUNTIME_SCENE_VERSION {
-            return Err(unreadable(format!(
-                "it has the version {version} and this engine reads {RUNTIME_SCENE_VERSION}; \
-                 build it again"
-            )));
-        }
-        let length = take(&mut rest, 1).ok_or_else(cut)?[0];
-        let encoding = take(&mut rest, usize::from(length)).ok_or_else(cut)?;
-        let encoding_version = take_u32(&mut rest).ok_or_else(cut)?;
-        if encoding != ENCODING.as_bytes() || encoding_version != ENCODING_VERSION {
-            let encoding = String::from_utf8_lossy(encoding);
-            return Err(unreadable(format!(
-                "it has the encoding '{encoding}' {encoding_version} and this engine reads \
-                 '{ENCODING}' {ENCODING_VERSION}; build it again"
-            )));
-        }
-        let (scene, left) = postcard::take_from_bytes::<Self>(rest)
-            .map_err(|error| unreadable(format!("it is damaged: {error}")))?;
-        if left.is_empty() {
-            Ok(scene)
-        } else {
-            Err(unreadable(format!("{} bytes are left over", left.len())))
-        }
+        let rest = after_head(bytes, MAGIC, RUNTIME_SCENE_VERSION, "a runtime scene");
+        rest.and_then(body).map_err(unreadable)
+    }
+}
+
+/// The first bytes of a form that the build step writes: its mark, its version, and the
+/// encoding of what follows with the version of the encoding.
+pub(crate) fn head(mark: &[u8; 4], version: u32) -> Vec<u8> {
+    let mut bytes = mark.to_vec();
+    bytes.extend(version.to_le_bytes());
+    bytes.push(ENCODING.len() as u8);
+    bytes.extend(ENCODING.as_bytes());
+    bytes.extend(ENCODING_VERSION.to_le_bytes());
+    bytes
+}
+
+/// Checks the first bytes of a form, as [`head`] writes them, and gives the bytes after
+/// them. `what` names the form in an error: "a runtime scene".
+pub(crate) fn after_head<'a>(
+    bytes: &'a [u8],
+    mark: &[u8; 4],
+    version: u32,
+    what: &str,
+) -> Result<&'a [u8], String> {
+    let mut rest = bytes;
+    if take(&mut rest, mark.len()) != Some(mark) {
+        return Err(format!("the bytes are not {what}"));
+    }
+    let cut = || "the header is cut short".to_owned();
+    let found = take_u32(&mut rest).ok_or_else(cut)?;
+    if found != version {
+        return Err(format!(
+            "it has the version {found} and this engine reads {version}; build it again"
+        ));
+    }
+    let length = take(&mut rest, 1).ok_or_else(cut)?[0];
+    let encoding = take(&mut rest, usize::from(length)).ok_or_else(cut)?;
+    let encoding_version = take_u32(&mut rest).ok_or_else(cut)?;
+    if encoding != ENCODING.as_bytes() || encoding_version != ENCODING_VERSION {
+        let encoding = String::from_utf8_lossy(encoding);
+        return Err(format!(
+            "it has the encoding '{encoding}' {encoding_version} and this engine reads \
+             '{ENCODING}' {ENCODING_VERSION}; build it again"
+        ));
+    }
+    Ok(rest)
+}
+
+/// Reads what follows the first bytes of a form. Nothing is left over.
+pub(crate) fn body<T: serde::de::DeserializeOwned>(rest: &[u8]) -> Result<T, String> {
+    let (value, left) =
+        postcard::take_from_bytes::<T>(rest).map_err(|error| format!("it is damaged: {error}"))?;
+    if left.is_empty() {
+        Ok(value)
+    } else {
+        Err(format!("{} bytes are left over", left.len()))
     }
 }
 
