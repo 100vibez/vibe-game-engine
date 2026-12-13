@@ -172,7 +172,10 @@ pub mod prelude {
     pub use vibe_text::FontFile;
 
     // ===== AUDIO =====
-    pub use crate::audio::AudioEngine;
+    pub use crate::audio::{
+        AudioGroup, AudioListener, AudioOutput, AudioPlugin, AudioSettings, AudioSource,
+        AudioVolumes,
+    };
 
     // ===== CONVENIENCE =====
     pub use crate::DefaultPlugins;
@@ -275,6 +278,8 @@ mod book {
     mod scenes_scene_driven_games {}
     #[doc = include_str!("../../../docs/getting-started/quick-start.md")]
     mod getting_started_quick_start {}
+    #[doc = include_str!("../../../docs/systems/audio.md")]
+    mod systems_audio {}
     #[doc = include_str!("../../../docs/systems/input.md")]
     mod systems_input {}
     #[doc = include_str!("../../../docs/systems/physics.md")]

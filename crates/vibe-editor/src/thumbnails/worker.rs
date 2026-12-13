@@ -1,7 +1,5 @@
 //! The background thread that makes the thumbnails of pictures.
 
-use std::fs;
-use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender};
 
 use image::{DynamicImage, GenericImageView};
@@ -15,7 +13,7 @@ impl ThumbnailCache {
         sender: Sender<ThumbnailMessage>,
     ) {
         while let Ok(request) = receiver.recv() {
-            let result = Self::generate_thumbnail(&request.path, request.size, &request.cache_dir);
+            let result = Self::generate_thumbnail(&request);
 
             let message = match result {
                 Ok(entry) => ThumbnailMessage::Ready {
@@ -36,19 +34,13 @@ impl ThumbnailCache {
     }
 
     /// Generates a thumbnail for the given image file.
-    fn generate_thumbnail(
-        path: &Path,
-        size: u32,
-        cache_dir: &Path,
-    ) -> ThumbnailResult<ThumbnailEntry> {
+    fn generate_thumbnail(request: &ThumbnailRequest) -> ThumbnailResult<ThumbnailEntry> {
+        let (path, version) = (&request.path, request.version);
         // Load the source image
         let img = image::open(path)?;
 
-        // Get source modification time
-        let last_modified = fs::metadata(path)?.modified()?;
-
         // Resize to thumbnail size (maintaining aspect ratio)
-        let thumbnail = Self::resize_image(&img, size);
+        let thumbnail = Self::resize_image(&img, request.size);
         let (width, height) = thumbnail.dimensions();
 
         // Convert to RGBA8
@@ -56,16 +48,11 @@ impl ThumbnailCache {
         let texture_data = rgba.into_raw();
 
         // Save to disk cache
-        if let Err(e) = Self::save_to_disk_cache(path, &texture_data, width, height, cache_dir) {
+        let entry = ThumbnailEntry::new(texture_data, width, height, version.modified);
+        if let Err(e) = Self::save_to_disk_cache(path, version, &entry, &request.cache_dir) {
             log::warn!("Failed to save thumbnail to disk cache: {}", e);
         }
-
-        Ok(ThumbnailEntry::new(
-            texture_data,
-            width,
-            height,
-            last_modified,
-        ))
+        Ok(entry)
     }
 
     /// Resizes an image to fit within the given size while maintaining aspect ratio.

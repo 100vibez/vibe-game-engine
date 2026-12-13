@@ -1,11 +1,10 @@
 //! Thumbnails of 3D models: read on a background thread, drawn with the GPU.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use vibe_assets::gltf_loader::GltfScene;
 
-use super::{ThumbnailCache, ThumbnailEntry, ThumbnailStatus};
+use super::{SourceVersion, ThumbnailCache, ThumbnailEntry, ThumbnailStatus};
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::model_loader::ModelLoader;
 
@@ -34,23 +33,22 @@ impl ThumbnailCache {
         if !Self::is_supported_mesh(path) || self.textures.contains_key(path) {
             return;
         }
-        if self.mesh_queue.iter().any(|p| p == path) {
+        if self.mesh_queue.iter().any(|(p, _)| p == path) {
             return;
         }
 
         // Try to load from disk cache first
-        if let Ok(modified) = fs::metadata(path).and_then(|m| m.modified()) {
-            if let Some(entry) = self.load_from_disk_cache(path, modified) {
-                self.textures.insert(path.to_path_buf(), entry);
-                return;
-            }
+        let version = SourceVersion::of(path).ok();
+        if let Some(entry) = version.and_then(|version| self.load_from_disk_cache(path, version)) {
+            self.textures.insert(path.to_path_buf(), entry);
+            return;
         }
         if self.mesh_renderer.is_none() {
             return;
         }
 
         log::debug!("Reading the model for a thumbnail: {path:?}");
-        self.mesh_queue.push_back(path.to_path_buf());
+        self.mesh_queue.push_back((path.to_path_buf(), version));
         self.mesh_loader
             .get_or_insert_with(ModelLoader::new)
             .request(path);
@@ -88,12 +86,18 @@ impl ThumbnailCache {
                 break;
             };
             // A model that is no longer waited for was asked for before `clear`.
-            let Some(waiting) = self.mesh_queue.iter().position(|p| *p == path) else {
+            let Some(waiting) = self.mesh_queue.iter().position(|(p, _)| *p == path) else {
                 continue;
             };
-            self.mesh_queue.remove(waiting);
-            let entry = scene
-                .and_then(|scene| self.render_model(device, queue, &path, &scene))
+            let version = self
+                .mesh_queue
+                .remove(waiting)
+                .and_then(|(_, version)| version);
+            let entry = version
+                .zip(scene)
+                .and_then(|(version, scene)| {
+                    self.render_model(device, queue, (&path, version), &scene)
+                })
                 .unwrap_or_else(ThumbnailEntry::failed);
             if entry.status == ThumbnailStatus::Ready {
                 completed.push((path.clone(), entry.clone()));
@@ -108,10 +112,9 @@ impl ThumbnailCache {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        path: &Path,
+        (path, version): (&Path, SourceVersion),
         scene: &GltfScene,
     ) -> Option<ThumbnailEntry> {
-        let modified = fs::metadata(path).and_then(|m| m.modified()).ok()?;
         let pixels = self
             .mesh_renderer
             .as_ref()?
@@ -121,10 +124,11 @@ impl ThumbnailCache {
             return None;
         };
         let size = crate::mesh_thumbnails::MESH_THUMBNAIL_SIZE;
-        if let Err(e) = Self::save_to_disk_cache(path, &pixels, size, size, &self.cache_dir) {
+        let entry = ThumbnailEntry::new(pixels, size, size, version.modified);
+        if let Err(e) = Self::save_to_disk_cache(path, version, &entry, &self.cache_dir) {
             log::warn!("Failed to save mesh thumbnail to disk: {e}");
         }
-        Some(ThumbnailEntry::new(pixels, size, size, modified))
+        Some(entry)
     }
 
     /// Returns the number of pending mesh thumbnails.
