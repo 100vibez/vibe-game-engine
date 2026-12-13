@@ -2,7 +2,6 @@
 
 use super::*;
 use image::DynamicImage;
-use std::io::Write;
 use tempfile::TempDir;
 
 // =========================================================================
@@ -269,67 +268,87 @@ fn test_placeholder_thumbnail() {
 // Disk cache tests
 // =========================================================================
 
-#[test]
-fn test_disk_cache_save_and_load() {
-    let temp_dir = TempDir::new().unwrap();
-    let cache_dir = temp_dir.path().join("cache");
-    let image_path = temp_dir.path().join("test.png");
-
-    // Create a test image
-    let img = image::RgbaImage::from_fn(10, 10, |_, _| image::Rgba([255, 0, 0, 255]));
+/// An image of 10 by 10 pixels in `dir`, and a cache that keeps a picture of 2 by 2 pixels
+/// of it.
+fn kept_picture(dir: &TempDir) -> (PathBuf, ThumbnailCache) {
+    let image_path = dir.path().join("test.png");
+    let img = image::RgbaImage::from_pixel(10, 10, image::Rgba([255, 0, 0, 255]));
     img.save(&image_path).unwrap();
+    let cache_dir = dir.path().join("cache");
+    let version = SourceVersion::of(&image_path).unwrap();
+    let picture = ThumbnailEntry::new(vec![255; 16], 2, 2, version.modified);
+    ThumbnailCache::save_to_disk_cache(&image_path, version, &picture, &cache_dir).unwrap();
+    (image_path, ThumbnailCache::with_cache_dir(cache_dir))
+}
 
-    // Save to disk cache - 2x2 red RGBA pixels = 16 bytes
-    let texture_data = vec![
-        255, 0, 0, 255, // pixel 1
-        255, 0, 0, 255, // pixel 2
-        255, 0, 0, 255, // pixel 3
-        255, 0, 0, 255, // pixel 4
-    ];
-    ThumbnailCache::save_to_disk_cache(&image_path, &texture_data, 2, 2, &cache_dir).unwrap();
+/// The kept picture for the file as it is now.
+fn load(cache: &ThumbnailCache, path: &Path) -> Option<ThumbnailEntry> {
+    cache.load_from_disk_cache(path, SourceVersion::of(path).unwrap())
+}
 
-    // Create a cache and try to load
-    let cache = ThumbnailCache::with_cache_dir(cache_dir);
-    let modified = fs::metadata(&image_path).unwrap().modified().unwrap();
-    let loaded = cache.load_from_disk_cache(&image_path, modified);
-
-    assert!(loaded.is_some());
-    let entry = loaded.unwrap();
-    assert_eq!(entry.width, 2);
-    assert_eq!(entry.height, 2);
-    assert_eq!(entry.texture_data.len(), 16);
+fn set_modified(path: &Path, time: SystemTime) {
+    let file = fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
 }
 
 #[test]
+fn test_disk_cache_save_and_load() {
+    let dir = TempDir::new().unwrap();
+    let (path, cache) = kept_picture(&dir);
+    let entry = load(&cache, &path).expect("the picture is kept");
+    assert_eq!((entry.width, entry.height), (2, 2));
+    assert_eq!(entry.texture_data.len(), 16);
+}
+
+/// #592: a newer, an older and an equally old file with other contents are other versions.
+#[test]
 fn test_disk_cache_stale_detection() {
-    let temp_dir = TempDir::new().unwrap();
-    let cache_dir = temp_dir.path().join("cache");
-    let image_path = temp_dir.path().join("test.png");
+    let dir = TempDir::new().unwrap();
+    let (path, cache) = kept_picture(&dir);
+    let time = SourceVersion::of(&path).unwrap().modified;
+    let second = std::time::Duration::from_secs(1);
+    for other in [time + second, time - second] {
+        set_modified(&path, other);
+        assert!(load(&cache, &path).is_none());
+    }
+    set_modified(&path, time);
+    assert!(load(&cache, &path).is_some());
 
-    // Create a test image
-    let img = image::RgbaImage::from_fn(10, 10, |_, _| image::Rgba([255, 0, 0, 255]));
-    img.save(&image_path).unwrap();
+    fs::write(&path, b"modified").unwrap();
+    set_modified(&path, time);
+    assert!(load(&cache, &path).is_none());
+}
 
-    // Save to disk cache - 2x2 red RGBA pixels = 16 bytes
-    let texture_data = vec![
-        255, 0, 0, 255, // pixel 1
-        255, 0, 0, 255, // pixel 2
-        255, 0, 0, 255, // pixel 3
-        255, 0, 0, 255, // pixel 4
-    ];
-    ThumbnailCache::save_to_disk_cache(&image_path, &texture_data, 2, 2, &cache_dir).unwrap();
+/// #592: an image that changes while its picture is made has a picture of the old version.
+#[test]
+fn test_disk_cache_of_an_image_that_changed_while_it_was_read() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("test.png");
+    fs::write(&path, b"old").unwrap();
+    let asked_for = SourceVersion::of(&path).unwrap();
+    fs::write(&path, b"changed").unwrap();
 
-    // Wait a bit and modify the source file
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    let mut file = fs::File::create(&image_path).unwrap();
-    file.write_all(b"modified").unwrap();
+    let cache_dir = dir.path().join("cache");
+    let picture = ThumbnailEntry::new(vec![255; 16], 2, 2, asked_for.modified);
+    ThumbnailCache::save_to_disk_cache(&path, asked_for, &picture, &cache_dir).unwrap();
+    assert!(load(&ThumbnailCache::with_cache_dir(cache_dir), &path).is_none());
+}
 
-    // Cache should be detected as stale
-    let cache = ThumbnailCache::with_cache_dir(cache_dir);
-    let modified = fs::metadata(&image_path).unwrap().modified().unwrap();
-    let loaded = cache.load_from_disk_cache(&image_path, modified);
-
-    assert!(loaded.is_none());
+/// A file from before 1970 has a version too.
+#[test]
+fn test_source_version_before_1970() {
+    let version = |time| {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("old.png");
+        fs::write(&path, b"old").unwrap();
+        set_modified(&path, time);
+        SourceVersion::of(&path).unwrap().to_bytes()
+    };
+    let second = std::time::Duration::from_secs(1);
+    assert_ne!(
+        version(SystemTime::UNIX_EPOCH - second),
+        version(SystemTime::UNIX_EPOCH + second)
+    );
 }
 
 #[test]
