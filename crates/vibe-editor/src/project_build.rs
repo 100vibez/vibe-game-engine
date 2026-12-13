@@ -1,6 +1,6 @@
 //! The parts of a build of a project that do not wait for a program (REQ-EDITOR-082,
 //! ADR-0034): the folder of the build, the command that builds a Cargo package, the program
-//! that Cargo says it built, and the work on the files of the build ([`files`]).
+//! that Cargo says it built, and the work on the files of the build (the module `files`).
 //!
 //! The session runs the programs: `cargo build --release`, and then the program of the game,
 //! which writes the packs with its own component types (`vibe_engine::BUILD_PACKS`).
