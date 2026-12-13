@@ -98,7 +98,7 @@ The engine adds `MenuState` to each menu: the button with the focus and the one 
 
 While a menu is in front, it takes input from the systems after it ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). A modal menu takes all keys, all mouse buttons, the motion and the wheel: the player does not walk or turn under a pause menu. A menu that is not modal takes only arrow up and down, Tab, Enter, Space, Escape when it has a `back`, and the left button over its panel. See [Input](input.md#input-that-a-menu-takes).
 
-The resource `MenuWantsCursor` is true while a menu takes the input. A game that holds the cursor for its camera gives it back then, and takes it again when the menu is gone.
+The resource `MenuWantsCursor` is true while a menu takes the input. Then the engine frees and shows the cursor that a game holds for its camera, and holds it again when the menu is gone, unless the game, the focus or the release key gave it back meanwhile ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). The game does nothing for it.
 
 ## Drawing
 

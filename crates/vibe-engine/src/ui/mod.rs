@@ -49,9 +49,10 @@ pub use menu::{Menu, MenuItem, MenuPressed, MenuState};
 
 /// Whether a menu that takes input is shown, so that the cursor has to be free and seen.
 ///
-/// The engine writes it in the phase `Input`, only when it changes. While it is true, a game
-/// that holds the cursor for a camera gives it back, and it takes the cursor again when the
-/// menu is gone.
+/// The engine writes it in the phase `Input`, only when it changes. While it is true, the
+/// engine suspends the held cursor ([`CursorGrab`](vibe_core::CursorGrab)), so it is shown
+/// and free; when the menu is gone, the cursor is held again if the game still asks for it
+/// (REQ-UI-004).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuWantsCursor(pub bool);
 vibe_core::resource!(MenuWantsCursor);
@@ -64,8 +65,9 @@ pub struct MenuInput;
 vibe_core::system_group!(MenuInput);
 
 /// Adds menus to an app: the event [`MenuPressed`], the resource [`MenuWantsCursor`], and the
-/// system of the phase `Input` that gives the input to the menu in front, after the systems
-/// that write the keyboard and the mouse ([`MenuInput`]).
+/// systems of the phase `Input` that give the input to the menu in front, after the systems
+/// that write the keyboard and the mouse, and free the held cursor while a menu takes the
+/// input ([`MenuInput`]).
 ///
 /// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 pub struct UiPlugin;
@@ -74,8 +76,10 @@ impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.add_event::<MenuPressed>();
         app.insert_resource(MenuWantsCursor::default());
-        let system = input::take_menu_input.after(WindowInput);
-        app.add_system_in(Phase::Input, system.in_group(MenuInput));
+        let systems = (input::take_menu_input, input::free_cursor_for_menu)
+            .chain()
+            .after(WindowInput);
+        app.add_system_in(Phase::Input, systems.in_group(MenuInput));
     }
 
     fn name(&self) -> &'static str {

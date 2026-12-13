@@ -1,6 +1,6 @@
 //! Menus in an app: the keys and the mouse that the window reports reach the menu in front,
-//! which sends the pressed button and takes the input from the game (REQ-UI-003, REQ-UI-004).
-//! No window: the reports are sent by hand, as the window loop sends them.
+//! which sends the pressed button, takes the input from the game and frees the held cursor
+//! (REQ-UI-003, REQ-UI-004). No window: the reports are sent by hand, as the window loop sends them.
 
 use vibe_engine::core::{MouseButton, WindowReport};
 use vibe_engine::ecs::{Entity, EventReader, Res, ResMut};
@@ -25,12 +25,14 @@ struct GameSaw {
     left: bool,
     raw_delta: (f32, f32),
     position: (f32, f32),
+    grabbed: bool,
 }
 
 fn see(
     mut pressed: EventReader<MenuPressed>,
     keyboard: Res<Keyboard>,
     mouse: Res<Mouse>,
+    cursor: Res<CursorGrab>,
     mut seen: ResMut<Seen>,
 ) {
     for event in pressed.read() {
@@ -42,6 +44,7 @@ fn see(
         left: mouse.just_pressed(MouseButton::Left),
         raw_delta: mouse.raw_delta(),
         position: mouse.position(),
+        grabbed: cursor.is_grabbed(),
     });
 }
 
@@ -272,4 +275,29 @@ fn req_ui_004_a_menu_wants_the_cursor_while_it_takes_input() {
     app.world_mut().despawn(prompt);
     frame(&mut app, &[]);
     assert!(!wants(&app));
+}
+
+#[test]
+fn req_ui_004_the_held_cursor_is_free_while_a_menu_takes_input() {
+    let mut app = app();
+    app.world_mut().resource_mut::<CursorGrab>().grab();
+    frame(&mut app, &[]);
+    assert!(last_seen(&app).grabbed);
+
+    // The game sees the cursor free in the first frame of the menu, and held again in the
+    // first frame without it.
+    let menu = app.world_mut().spawn(pause_menu());
+    frame(&mut app, &[]);
+    assert!(!last_seen(&app).grabbed);
+    app.world_mut().despawn(menu);
+    frame(&mut app, &[]);
+    assert!(last_seen(&app).grabbed, "the hold of the game comes back");
+
+    // The focus lost under the menu gives the cursor back for good (REQ-INPUT-011).
+    let menu = app.world_mut().spawn(pause_menu());
+    frame(&mut app, &[WindowReport::Focused(false)]);
+    frame(&mut app, &[WindowReport::Focused(true)]);
+    app.world_mut().despawn(menu);
+    frame(&mut app, &[]);
+    assert!(!last_seen(&app).grabbed, "until the game asks again");
 }
