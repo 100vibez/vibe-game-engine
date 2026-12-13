@@ -290,13 +290,13 @@ requirement work and for maintenance.
 
 ## 5. What is enforced today
 
-As of 2026-12-09:
+As of 2026-12-13:
 
 | Mechanism | State |
 |---|---|
-| CI on pull requests | Runs: format, lint, code limits, tests, doctests, API docs, security, requirements and book, pull request metadata. |
+| CI on pull requests | Runs: format, lint, code limits, tests, doctests, renderer counts, API docs, security, requirements and book, pull request metadata. |
 | Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
-| Required status checks | **On.** Nine checks: format, lint, code limits, tests, doctests, API docs, security, requirements and book, pull request metadata. |
+| Required status checks | **On.** Ten checks: format, lint, code limits, tests, doctests, renderer counts, API docs, security, requirements and book, pull request metadata. |
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |
@@ -386,3 +386,4 @@ Coverage follows the same idea: no fixed target at first, only that it does not 
 | 2026-12-03 | Squash is the only merge method for pull requests into `develop`. |
 | 2026-12-03 | The `CONTRIBUTING.md` limits are enforced by a ratchet against a baseline, not removed. |
 | 2026-12-05 | The job "Code limits (ratchet)" is a required status check of `develop`, after it passed on `develop` (section 8). |
+| 2026-12-13 | The job "Renderer counts" is a required status check of `develop`, after it passed on `develop`. A change that alters the counts on purpose updates `tools/benchmark/counts.json` in the same pull request. |
