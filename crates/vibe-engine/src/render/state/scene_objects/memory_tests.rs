@@ -15,7 +15,7 @@ use crate::asset_loading::Stores;
 use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
-use crate::render::test_gpu::{headless, keep_driver_loaded};
+use crate::render::test_gpu::{headless, limited};
 use crate::render::textures::{TextureId, Textures, MATERIAL_CONTENTS};
 use crate::render::TextureSettings;
 
@@ -26,40 +26,15 @@ const LARGE: [&str; 5] = ["color.png", "metal.png", "normal.png", "glow.png", "a
 /// A GPU with a limit for its memory that textures of the given size do not fit into.
 ///
 /// The limit is a part of the memory that the driver offers, and `wgpu` gives the same error
-/// as when all of it is used. The first limit that leaves room for a device is taken, and
-/// the textures are as large as the GPU allows. `None` if there is no such limit: not every
-/// backend has one.
+/// as when all of it is used. The textures are as large as the GPU allows. `None` if there is
+/// no such limit: not every backend has one.
 ///
 /// The memory that the driver offers changes with the other programs: Mesa's software driver
 /// counts all memory of the computer that is in use. A texture that did not fit a moment ago
 /// can fit now.
 fn full_gpu() -> Option<(wgpu::Device, wgpu::Queue, u32)> {
-    keep_driver_loaded();
-    let (device, queue, side) = (1..=100).find_map(|percent| {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            memory_budget_thresholds: wgpu::MemoryBudgetThresholds {
-                for_resource_creation: Some(percent),
-                for_device_loss: None,
-            },
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
-        let options = wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            ..Default::default()
-        };
-        let adapter = pollster::block_on(instance.request_adapter(&options)).ok()?;
-        let side = adapter.limits().max_texture_dimension_2d;
-        let description = wgpu::DeviceDescriptor {
-            required_limits: wgpu::Limits {
-                max_texture_dimension_2d: side,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let (device, queue) = pollster::block_on(adapter.request_device(&description)).ok()?;
-        Some((device, queue, side))
-    })?;
+    let (device, queue) = limited()?;
+    let side = device.limits().max_texture_dimension_2d;
     MATERIAL_CONTENTS
         .iter()
         .all(|content| {
