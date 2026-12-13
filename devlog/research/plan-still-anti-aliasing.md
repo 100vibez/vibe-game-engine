@@ -144,6 +144,6 @@ Sharper weights alone are not enough for the second way: with 5.0, `point-light`
 ### Recommendation
 
 Keep the softness, and say in criterion 1 that the 16 samples are weighted as TAA weighs them. The
-softness was chosen for motion, where a game spends its time, and against that reference TAA is about
-four times as close as no anti-aliasing. Then repair #575, and give criterion 1 a test on the scenes
-with edges: all but `occlusion-thin`.
+softness was chosen for motion, where a game spends its time, and against that reference TAA is
+three to five times as close as no anti-aliasing in the scenes with edges. Then repair #575, and
+give criterion 1 a test on the scenes with edges: all but `occlusion-thin`.
