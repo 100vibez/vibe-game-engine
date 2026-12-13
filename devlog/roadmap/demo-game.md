@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558, #579)
+**Last updated:** 2026-12-13 (#558, #561, #579)
 
 ---
 
@@ -75,8 +75,8 @@ choice between real alternatives.
 
 | # | Work | Why the demo needs it | ADR |
 |---|---|---|---|
-| G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
-| G2 | **The engine reads the project**: start scene and content folders from the `.vproject` | Today only the editor reads it (`crates/vibe-editor/src/project.rs`) | With G1 |
+| G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it. **Done** (#561, pull request #568): `demo/project/` and the crate `vibe-demo` in `demo/game/`, [ADR-0023](../../docs/decisions/ADR-0023-demo-and-game-projects.md) | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
+| G2 | **The engine reads the project**: start scene and content folders from the `.vproject`. **Done** (#561, pull request #568): `Project::open` and `Game::project`, REQ-ASSET-019 to 021 | Until #561 only the editor read it (`crates/vibe-editor/src/project.rs`) | With G1 |
 | G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: what the engine offers over Rapier's |
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
@@ -148,8 +148,9 @@ All scenes, with real content.
 
 These are answered in the decision records named above, not here:
 
-- Where the demo lives in the repository (a `demo/` folder, or under `examples/`), and whether
-  its project folder is the one the editor opens.
+- ~~Where the demo lives in the repository (a `demo/` folder, or under `examples/`), and whether
+  its project folder is the one the editor opens.~~ In `demo/`: the project that the editor
+  opens is `demo/project/`, the crate is `demo/game/` (ADR-0023).
 - How the editor learns the components of a game: from a description the game writes out, or by
   building the game into the editor.
 - Whether play mode runs inside the editor's process or starts the game.

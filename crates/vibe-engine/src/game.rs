@@ -47,6 +47,8 @@ use vibe_core::ecs::{world_system, Component, Resource, SystemOrder, World};
 use vibe_core::{Phase, WindowInput};
 use vibe_renderer::RenderConfig;
 
+mod project;
+
 /// Source of scene data.
 #[derive(Clone)]
 pub enum SceneSource {
