@@ -53,16 +53,21 @@ impl ProjectPacks {
         }
     }
 
-    /// Whether all four files exist.
+    /// The four files.
     #[must_use]
-    pub fn exist(&self) -> bool {
-        let files = [
+    pub fn files(&self) -> [&Path; 4] {
+        [
             &self.scenes,
             &self.scene_index,
             &self.assets,
             &self.asset_index,
-        ];
-        files.iter().all(|file| file.is_file())
+        ]
+    }
+
+    /// Whether all four files exist.
+    #[must_use]
+    pub fn exist(&self) -> bool {
+        self.files().iter().all(|file| file.is_file())
     }
 }
 
@@ -89,14 +94,20 @@ impl Project {
         for folder in &self.paths().content_dirs {
             scene_files_in(folder, &mut files);
         }
-        let mut names: Vec<String> = files
-            .iter()
-            .filter_map(|file| file.strip_prefix(self.root()).ok())
-            .map(name_of)
-            .collect();
+        let mut names: Vec<String> = files.iter().filter_map(|f| self.name_of(f)).collect();
         names.sort();
         names.dedup();
         names
+    }
+}
+
+impl Project {
+    /// The name of a file of the project as a pack names it: its path against the folder of
+    /// the project with `/` between the parts, as [`Project::scenes`] gives it. `None` for a
+    /// file outside the folder.
+    #[must_use]
+    pub fn name_of(&self, file: &Path) -> Option<String> {
+        file.strip_prefix(self.root()).ok().map(name_of)
     }
 }
 

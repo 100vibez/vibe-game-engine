@@ -171,6 +171,37 @@ fn req_asset_024_a_missing_asset_fails_the_build() {
     assert!(matches!(no_project, Err(BuildPacksError::NoProject)));
 }
 
+/// Criterion 5: a build without scenes, or whose start scene would not be in the pack, is
+/// refused before anything is written.
+#[test]
+fn req_asset_024_the_start_scene_has_to_be_in_the_pack() {
+    let folder = Folder::new("start");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    let out = folder.0.join("Build");
+    let built = |root: &Path| game_on(root).build_packs(&out);
+
+    let mut project = ProjectDescriptor::load(&root.join("Game.vproject")).expect("loads");
+    project.startup.default_scene = Some("Scenes/Gone.vscene".to_owned());
+    project.save(&root.join("Game.vproject")).expect("saved");
+    let error = built(&root).expect_err("a start scene that is not there");
+    assert!(
+        matches!(error, BuildPacksError::StartSceneNotPacked(_)),
+        "{error}"
+    );
+    assert!(error.to_string().contains("Gone.vscene"), "{error}");
+
+    project.startup.default_scene = None;
+    project.save(&root.join("Game.vproject")).expect("saved");
+    let error = built(&root).expect_err("no start scene");
+    assert!(matches!(error, BuildPacksError::NoStartScene), "{error}");
+
+    fs::remove_dir_all(root.join("Content/Scenes")).expect("the scenes are removed");
+    let error = built(&root).expect_err("no scene");
+    assert!(matches!(error, BuildPacksError::NoScenes), "{error}");
+    assert!(!out.exists(), "nothing is written");
+}
+
 /// REQ-ASSET-025, criteria 1 to 3: a game on the build starts on the start scene from the
 /// pack, with the component of the game, reads its assets from the pack, and changes to a
 /// scene that it names by its path in the folder of the project.
