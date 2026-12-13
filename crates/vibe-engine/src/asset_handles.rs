@@ -6,6 +6,10 @@
 //! assets that the text names. A game reads it and never writes it. The pattern is that of
 //! `Transform` and `GlobalTransform`.
 
+mod sound;
+
+pub use sound::AudioSourceAssets;
+
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
 use vibe_core::ecs::SystemOrder;
@@ -179,54 +183,6 @@ impl MenuAssets {
     }
 }
 
-/// The handle of the sound that the `AudioSource` of an entity names (REQ-AUDIO-006).
-///
-/// A source that is not streamed names a [`Sound`], which is decoded whole on a loading
-/// thread. A source that is streamed names a [`StreamedSound`], the bytes of its file, which
-/// it decodes while it plays. One file that sources name both ways is two assets. A source
-/// without a file has none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AudioSourceAssets {
-    sound: SoundHandle,
-}
-vibe_core::component!(AudioSourceAssets);
-
-/// The handle of a sound, of one of its two kinds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SoundHandle {
-    Decoded(Handle<Sound>),
-    Streamed(Handle<StreamedSound>),
-}
-
-impl AudioSourceAssets {
-    /// The sound, for a source that is not streamed.
-    #[must_use]
-    pub fn sound(&self) -> Option<Handle<Sound>> {
-        match self.sound {
-            SoundHandle::Decoded(sound) => Some(sound),
-            SoundHandle::Streamed(_) => None,
-        }
-    }
-
-    /// The file of the sound, for a source that is streamed.
-    #[must_use]
-    pub fn stream(&self) -> Option<Handle<StreamedSound>> {
-        match self.sound {
-            SoundHandle::Decoded(_) => None,
-            SoundHandle::Streamed(stream) => Some(stream),
-        }
-    }
-}
-
-impl AssetHandles for AudioSourceAssets {
-    fn named(&self, each: &mut dyn FnMut(Named)) {
-        each(match self.sound {
-            SoundHandle::Decoded(sound) => Named::Sound(sound.id()),
-            SoundHandle::Streamed(stream) => Named::Stream(stream.id()),
-        });
-    }
-}
-
 impl AssetHandles for MeshAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Model(self.model.id()));
@@ -275,22 +231,6 @@ impl AssetHandles for TextInWorldAssets {
 impl AssetHandles for MenuAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Font(self.font.id()));
-    }
-}
-
-impl NamesAssets for AudioSource {
-    type Handles = AudioSourceAssets;
-
-    fn handles(&self, names: &mut AssetNames) -> Option<AudioSourceAssets> {
-        if self.sound.trim().is_empty() {
-            return None;
-        }
-        let sound = if self.streamed {
-            SoundHandle::Streamed(names.handle(&self.sound))
-        } else {
-            SoundHandle::Decoded(names.handle(&self.sound))
-        };
-        Some(AudioSourceAssets { sound })
     }
 }
 
