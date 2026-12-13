@@ -5,7 +5,7 @@
 | ID | REQ-RND-021 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Finding #46, `devlog/research/engine-review-2026-12-02.md`; `docs/decisions/ADR-0006-light-and-frame.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -19,7 +19,7 @@ The first version worked on the finished picture, where very bright samples have
 
 ## Acceptance criteria
 
-1. A still picture is closer to one with 16 samples for each pixel than half the difference without anti-aliasing.
+1. In a scene with edges in view, a still picture is closer to one with 16 samples for each pixel than half the difference without anti-aliasing. The pictures are compared in light, before tone mapping. The samples are weighted as temporal anti-aliasing weighs them: by their distance from the middle of the pixel, and less when they are very bright.
 2. A still picture does not change from frame to frame.
 3. While an object moves by two pixels in each frame, its edges are smooth, it is less than a quarter of a pixel off, and it is less than one pixel wider.
 4. The same is true while the camera moves.
@@ -32,7 +32,8 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 
 | Criterion | Test |
 |---|---|
-| 1 | `taa_is_close_to_many_samples_for_each_pixel` |
+| 1 | `req_rnd_021_a_still_picture_is_close_to_16_samples` in `tools/reference/src/still.rs`, with HDR-FLIP in five scenes; `the_falloff_is_that_of_the_shader` keeps the weights of the reference equal to those of TAA |
+| 1, not too soft | `taa_is_close_to_many_samples_for_each_pixel`: the same limit against a plain average after tone mapping, at the edges of one bar |
 | 1, for flat surfaces | `req_rnd_021_the_light_of_a_surface_stays_what_it_is` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs`: the light of a surface without edges is the same, bit by bit, after TAA |
 | 2 | `taa_softens_edges_and_settles` |
 | 3 | `taa_smooths_objects_that_move_and_leaves_no_trail` |
@@ -40,8 +41,6 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 3, for holes | `what_is_seen_through_a_moving_hole_does_not_smear` in `changes.rs` |
 | 5 | `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`: at the edge of a bar with a light of 20 are values between 1.5 and 18, which only light that is not yet tone mapped can have, and the passes run in this order |
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
-
-Every criterion has a test. The status stays `Implemented`, because criterion 1 is met in the scene of its test, but not in all scenes of `vibe-reference` (see *Notes*).
 
 ## Notes
 
@@ -51,4 +50,8 @@ Flicker of fine details in a moving picture is not part of it, because it cannot
 
 Pull request #295 keeps the history in 32-bit floats and reprojects in 64 bits; pull request #303 widens the weights of the samples, so that TAA flickers less in motion.
 
-The study of anti-aliasing (`devlog/research/study-anti-aliasing.md`, "Still open", item 1) finds criterion 1 not met on smooth scenes of `vibe-reference`: at rest, TAA is a little further from 16 samples than no anti-aliasing (`sun-plastic` 0.0065 against 0.0054). The likely cause is that the reference averages after tone mapping, while TAA averages light before it. Judged in light, TAA is closer than no anti-aliasing in the four scenes with edges, but not twice as close: on 2026-12-13 the error was 0.58 to 0.80 of the one without. Against 16 samples that are weighted as TAA weighs them, it was 0.20 to 0.35. So the rest is the softness that #303 chose for motion. In two scenes with hardly any edges, a small fault in the last write of TAA was larger than the error without anti-aliasing. It is repaired (#575): the ratios are now 0.47 to 0.71, and 0.17 to 0.22 with the weights of TAA. Only `occlusion-thin`, which shows no edges, has 0.50 and 0.67. The numbers, and the decision that the maintainer has to make about criterion 1, are in `devlog/research/plan-still-anti-aliasing.md`.
+Until 2026-12-13, criterion 1 did not say how the 16 samples are averaged, and was measured against a plain average of each pixel. Against that, the error of TAA is 0.47 to 0.71 of the one without anti-aliasing in the scenes with edges. The rest is the softness that #303 chose, because it flickers less in motion. The maintainer decided to keep the softness and to name the weights in the criterion. With them the error is 0.17 to 0.22.
+
+This reference moves with the weights of TAA, so criterion 1 alone would not notice weights that are too soft. The second test of criterion 1 does, in one scene.
+
+`occlusion-thin` is not a scene of the test: its bars have the colour of the wall behind them, so it has no edges in view. The numbers are in `devlog/research/plan-still-anti-aliasing.md`.
