@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-037 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -37,6 +37,39 @@ A game loads a scene whole (`Scenes::load`), and all of it stays until the game 
 ## Verification
 
 Tests named `req_scene_037_*` in `vibe-engine`, with a `vibe_core::App`, no window, and a world of some cells on two levels: a load point that is moved in steps across the world, with the set of loaded cells after each step; two load points; none; a point that goes to and fro over a border; an entity that the game moved out of its cell and one that it made in code, when the cell is removed; a cell with damaged bytes; every cell loaded, compared with the text scene; the same game with and without a pack.
+
+### As built (issue #584)
+
+A game opens a world and its cells follow the load points: criteria 1 to 9 and 11 to 14, and criterion 10 in part. **Open, so the status is `Accepted`:** the state `loading` of a cell and the value that says whether every wanted cell is loaded (criterion 10). A cell is read and spawned in one step of one frame, so no system sees a cell that is loading, and every wanted cell is loaded or failed when the systems of the game run. Both come with REQ-SCENE-039. Layers (criteria 12 and 14) wait for REQ-SCENE-035: there are none, so every unit counts as on.
+
+**Opening.** The resource `Worlds` of `vibe-engine`: `open(path)` gives a `WorldRequest`, and `state(request)` a `WorldState`, which is `Waiting`, `Open` with the handle of the spawn of the always loaded part, `Failed` with the error, or `Closed`. `close(request)` removes the world. The engine does these once in a frame, in the phase `Input`, after the requests for scenes (REQ-SCENE-025) and before the systems of the game. A world that cannot be opened is written to the log once, and the running world is as it was.
+
+**Load points.** The component `LoadPoint` marks an entity. Its place is that of its `Transform` when it has no parent, and that of its `GlobalTransform` under a parent, which is one frame old. A place that is not a finite number is no load point.
+
+**Distances.** The resource `WorldLoadSettings` has `load_distance` (default 128, the default side of a cell) and `remove_margin` (default 16). The remove distance is the two together. A distance is measured on the ground, from the load point to the box around the content of the cell (REQ-SCENE-036), and is zero over the box. A cell of level *n* has the distances times 2ⁿ. The engine reads the settings in every frame.
+
+**In each frame**, for each open world: first the loaded cells that are at the remove distance or farther from every load point are removed, then the cells that are not loaded and nearer than the load distance are loaded, the nearest first. Cells at the same distance are loaded in the order of the header.
+
+**A cell** is one spawn of `SceneSpawner::spawn_runtime_part_reporting`, in `vibe-scene`. An entity of the cell without a parent in the cell is put under the entity that the map of ids has for its parent, which is of the always loaded part. Removing the cell is `SceneSpawner::despawn`: the entities of the spawn that are alive are removed, an entity of the game under one of them stays without a parent, and the entity above the cell no longer has the entities of the cell in its list of children. `Worlds::cells(request)` and `Worlds::cell(request, cell)` give a `CellState`: `NotLoaded`, `Loaded` with the handle of the spawn, or `Failed` with the error.
+
+**A failed cell** is written to the log once and is not tried again while the world is open.
+
+**Without a pack**, `open(path)` reads the text scene at the path and spawns it whole, as a scene is loaded. The world has no cells then.
+
+**Two worlds** can be open at once. The same world cannot be open twice: the second request fails, because the ids are in the world.
+
+**Limits.**
+
+- The children of one always loaded entity that are in different cells are in the order in which their cells were loaded, not in the order of the text scene. The test of criterion 12 compares the children of an entity as a set, and everything else as REQ-SCENE-028 does.
+- A setting of the scene (`AmbientLight`, `FogSettings`) is read from the always loaded part only. An entity that carries one and is in a cell gives no resource.
+- A component of a cell that names an entity (`EntityRef`) is read with the entities that are in the running world then. It names an entity of the always loaded part, or of a cell that is loaded. One that names an entity of a cell that is not loaded is left out, with a warning. Nothing joins the two cells yet (REQ-SCENE-040).
+- An entity of the always loaded part that the game removed takes the units under it with it. A cell with a unit under such an entity fails when it is loaded later.
+- In each frame, every cell of the header is compared with every load point. Nothing looks the cells up by their place in the grid.
+- `Game` has no world as its first scene: a startup system opens it.
+- `Scenes::change_to` does not close a world.
+- No time was measured.
+
+Tests: `crates/vibe-engine/tests/open_world.rs` and `crates/vibe-engine/tests/world_cells.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`, and `crates/vibe-scene/tests/world_spawn.rs`.
 
 ## Notes
 

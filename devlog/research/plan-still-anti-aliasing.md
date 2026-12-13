@@ -130,6 +130,9 @@ The same experiment in all scenes:
 
 So with #575 repaired, the choice between the two ways is still needed.
 
+**#575 is repaired since.** The shader now rounds to the closest 16-bit float itself. Measured again on
+the same machine, all six scenes have the numbers of the experiment.
+
 ### The first results were those of other weights
 
 The table under "What is known" has 0.44 for `sun-plastic` and 0.50 for `point-light`. With the
@@ -145,5 +148,5 @@ Sharper weights alone are not enough for the second way: with 5.0, `point-light`
 
 Keep the softness, and say in criterion 1 that the 16 samples are weighted as TAA weighs them. The
 softness was chosen for motion, where a game spends its time, and against that reference TAA is
-three to five times as close as no anti-aliasing in the scenes with edges. Then repair #575, and
-give criterion 1 a test on the scenes with edges: all but `occlusion-thin`.
+three to five times as close as no anti-aliasing in the scenes with edges. With #575 repaired, what is
+left is to give criterion 1 a test on the scenes with edges: all but `occlusion-thin`.
