@@ -48,6 +48,7 @@ use vibe_core::{Phase, WindowInput};
 use vibe_renderer::RenderConfig;
 
 mod component_types;
+mod project;
 pub use component_types::WRITE_COMPONENT_TYPES;
 
 /// Source of scene data.
