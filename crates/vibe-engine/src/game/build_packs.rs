@@ -1,0 +1,169 @@
+//! A game writes the packs of its project, with its own component types, for a build
+//! (REQ-ASSET-024, ADR-0034).
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use vibe_assets::project::{Project, ProjectPacks};
+use vibe_assets::{AssetPackReport, AssetReader};
+use vibe_scene::{SceneDocument, SceneSources};
+
+use super::Game;
+use crate::scene_assets::{assets_of_scenes, SceneAssetsError};
+use crate::scene_pack::{
+    build_scene_pack_files, ScenePackError, ScenePackReport, ScenePackSettings,
+};
+
+/// The environment variable that makes [`Game::run`] write the packs of its project into
+/// the folder that it names, and end without a window. The editor sets it for a build.
+pub const BUILD_PACKS: &str = "VIBE_BUILD_PACKS";
+
+/// The folder in the project's `.vibe/Built/` folder where a build keeps the runtime scenes
+/// that it built, so that the next build builds again only the scenes that changed.
+const KEPT_SCENES: &str = "Scenes";
+
+/// What [`Game::build_packs`] wrote.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectPacksReport {
+    /// The files of the packs.
+    pub packs: ProjectPacks,
+    /// The pack of scenes.
+    pub scenes: ScenePackReport,
+    /// The pack of assets.
+    pub assets: AssetPackReport,
+}
+
+/// Why the packs of a project were not written.
+#[derive(Debug)]
+pub enum BuildPacksError {
+    /// The game was not started on a project ([`Game::project`]).
+    NoProject,
+    /// The folder of the packs cannot be made.
+    Folder {
+        /// The folder.
+        folder: PathBuf,
+        /// What the file system said.
+        error: std::io::Error,
+    },
+    /// The pack of scenes cannot be built.
+    Scenes(ScenePackError),
+    /// The assets of the scenes cannot be found, or their pack cannot be built.
+    Assets(SceneAssetsError),
+}
+
+impl fmt::Display for BuildPacksError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoProject => write!(out, "the game was not started on a project"),
+            Self::Folder { folder, error } => {
+                write!(
+                    out,
+                    "the folder {} cannot be made: {error}",
+                    folder.display()
+                )
+            }
+            Self::Scenes(error) => error.fmt(out),
+            Self::Assets(error) => error.fmt(out),
+        }
+    }
+}
+
+impl std::error::Error for BuildPacksError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Folder { error, .. } => Some(error),
+            Self::Scenes(error) => Some(error),
+            Self::Assets(error) => Some(error),
+            Self::NoProject => None,
+        }
+    }
+}
+
+impl Game {
+    /// Writes the packs of the project of the game into `folder`: the files of
+    /// [`ProjectPacks::in_folder`].
+    ///
+    /// - The pack of scenes has every scene of the project ([`Project::scenes`]), built with
+    ///   the component types of this game, under its path against the folder of the
+    ///   project, such as `Content/Scenes/Main.vscene`.
+    /// - The pack of assets has every asset that these scenes name
+    ///   ([`assets_of_scenes`]), under its path against the folder of the project.
+    ///
+    /// A game that runs on a folder with these packs reads its scenes and assets from them
+    /// ([`Game::project`]). The runtime scenes are kept in `.vibe/Built/Scenes` of the
+    /// project, so that the next build builds again only what changed.
+    ///
+    /// # Errors
+    ///
+    /// [`BuildPacksError::NoProject`] when the game was not started on a project, and the
+    /// error of the first scene or asset that cannot be built.
+    pub fn build_packs(&self, folder: &Path) -> Result<ProjectPacksReport, BuildPacksError> {
+        let project = self.app.world().get_resource::<Project>();
+        let project = project.ok_or(BuildPacksError::NoProject)?;
+        std::fs::create_dir_all(folder).map_err(|error| BuildPacksError::Folder {
+            folder: folder.to_owned(),
+            error,
+        })?;
+        let packs = ProjectPacks::in_folder(folder);
+        let names = project.scenes();
+        let root = project.asset_root();
+        let sources = {
+            let root = root.clone();
+            SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
+        };
+        let settings = ScenePackSettings {
+            kept_in: Some(project.paths().built_dir.join(KEPT_SCENES)),
+            ..ScenePackSettings::default()
+        };
+        let (pack, index) = (&packs.scenes, &packs.scene_index);
+        let scenes =
+            build_scene_pack_files(&names, &sources, &self.components, settings, pack, index)
+                .map_err(BuildPacksError::Scenes)?;
+        let reader = AssetReader::default();
+        let assets = assets_of_scenes(&names, &sources, &root, &reader)
+            .and_then(|assets| {
+                let (pack, index) = (&packs.assets, &packs.asset_index);
+                assets.build_pack_files(&root, &reader, &[] as &[&str], pack, index)
+            })
+            .map_err(BuildPacksError::Assets)?;
+        Ok(ProjectPacksReport {
+            packs,
+            scenes,
+            assets,
+        })
+    }
+
+    /// Writes the packs when [`BUILD_PACKS`] names a folder, and says what it wrote on the
+    /// error output, where the editor shows it. Returns whether it was asked to. A build
+    /// that fails ends the process with the exit code 1, so that the editor sees it.
+    pub(super) fn build_packs_if_asked(&self) -> bool {
+        let Some(folder) = std::env::var_os(BUILD_PACKS).filter(|f| !f.is_empty()) else {
+            return false;
+        };
+        let folder = PathBuf::from(folder);
+        match self.build_packs(&folder) {
+            Ok(report) => tell(&report, &folder),
+            Err(error) => {
+                eprintln!("error: Cannot build the packs: {error}");
+                std::process::exit(1);
+            }
+        }
+        true
+    }
+}
+
+/// Writes what a build of the packs found and wrote on the error output: each warning of a
+/// scene, then what is in the packs.
+fn tell(report: &ProjectPacksReport, folder: &Path) {
+    for scene in &report.scenes.scenes {
+        for warning in &scene.warnings {
+            eprintln!("warning: scene '{}': {warning}", scene.name);
+        }
+    }
+    eprintln!(
+        "Built the packs in {}: {} scenes, {} assets",
+        folder.display(),
+        report.scenes.scenes.len(),
+        report.assets.names.len()
+    );
+}

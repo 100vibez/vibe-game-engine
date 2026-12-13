@@ -1,0 +1,235 @@
+//! A game writes the packs of its project (REQ-ASSET-024), and a game started on a build
+//! reads its scenes and assets from the packs (REQ-ASSET-025).
+//!
+//! The games are put together with `Game::into_app`, which opens no window, and run with
+//! `App::update`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use vibe_engine::assets::project::{Project, ProjectPacks};
+use vibe_engine::assets::{AssetReader, AssetRoot, ProjectDescriptor};
+use vibe_engine::core::Name;
+use vibe_engine::ecs::*;
+use vibe_engine::prelude::*;
+use vibe_engine::scene::{ComponentData, EntityData, SceneDocument};
+use vibe_engine::{BuildPacksError, Game, InitialSceneError, SceneAssetsError};
+
+/// A component type of the game, which the engine does not know.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Spinner {
+    speed: f32,
+}
+vibe_engine::component!(Spinner);
+
+const STONE: &str = "Content/Textures/stone.png";
+const STONE_BYTES: &[u8] = b"not a real picture";
+
+/// A folder in the temporary folder that no other test uses, removed when dropped.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(test: &str) -> Self {
+        let name = format!("vibe-packs-{}-{test}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the folder is made");
+        Self(folder)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn with<T: Serialize>(entity: EntityData, name: &str, component: &T) -> EntityData {
+    let data = ComponentData::from_value(component).expect("the component is written");
+    entity.with_component(name, data)
+}
+
+fn write_scene(root: &Path, name: &str, entities: Vec<EntityData>) {
+    let mut scene = SceneDocument::new(name);
+    scene.entities = entities;
+    let file = root.join(format!("Content/Scenes/{name}.vscene"));
+    fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
+    scene.save(&file).expect("the scene is written");
+}
+
+/// A project `Game` in `root` that starts on `Start`, with a floor that shows `picture`
+/// and a crate with the game's `Spinner`, and a second scene `Two`.
+fn make_project(root: &Path, picture: &str) {
+    let material = Material {
+        base_color_texture: Some(picture.to_owned()),
+        ..Material::default()
+    };
+    let floor = with(
+        EntityData::with_id(Uuid::new_v4(), "Floor"),
+        "Material",
+        &material,
+    );
+    let spinner = Spinner { speed: 2.0 };
+    let crate_ = with(
+        EntityData::with_id(Uuid::new_v4(), "Crate"),
+        "Spinner",
+        &spinner,
+    );
+    write_scene(root, "Start", vec![floor, crate_]);
+    write_scene(
+        root,
+        "Two",
+        vec![EntityData::with_id(Uuid::new_v4(), "Tree")],
+    );
+    let stone = root.join(STONE);
+    fs::create_dir_all(stone.parent().expect("a folder")).expect("the folder is made");
+    fs::write(&stone, STONE_BYTES).expect("the picture is written");
+    let mut project = ProjectDescriptor::new("Game");
+    project.startup.default_scene = Some("Scenes/Start.vscene".to_owned());
+    project
+        .save(&root.join("Game.vproject"))
+        .expect("the project file is written");
+}
+
+fn game_on(folder: &Path) -> Game {
+    let project = Project::open(folder).expect("the project opens");
+    Game::new()
+        .register_component::<Spinner>("Spinner")
+        .project(project)
+}
+
+/// A build of the project in `root`, in `build`: the packs and the project file.
+fn build(root: &Path, build: &Path) -> vibe_engine::ProjectPacksReport {
+    let report = game_on(root)
+        .build_packs(build)
+        .expect("the packs are built");
+    fs::copy(root.join("Game.vproject"), build.join("Game.vproject")).expect("copied");
+    report
+}
+
+fn names(world: &mut World) -> Vec<String> {
+    let mut names: Vec<String> = world
+        .query::<&Name>()
+        .iter(world)
+        .map(|name| name.as_str().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Criteria 1, 2 and 3: the packs hold every scene of the project and the assets that
+/// they name, by their paths against the folder of the project.
+#[test]
+fn req_asset_024_the_packs_hold_the_scenes_and_their_assets() {
+    let folder = Folder::new("hold");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    let out = folder.0.join("Build");
+
+    let report = build(&root, &out);
+
+    assert_eq!(report.packs, ProjectPacks::in_folder(&out));
+    let scenes: Vec<&str> = report
+        .scenes
+        .scenes
+        .iter()
+        .map(|s| s.name.as_str())
+        .collect();
+    assert_eq!(
+        scenes,
+        ["Content/Scenes/Start.vscene", "Content/Scenes/Two.vscene"]
+    );
+    assert_eq!(report.assets.names, [STONE]);
+    let build = AssetRoot::new(&out);
+    let reader =
+        AssetReader::of_pack_files(&report.packs.assets, &report.packs.asset_index, &build)
+            .expect("the pack of assets opens");
+    let read = reader
+        .read(build.file_of(STONE))
+        .expect("the picture is in the pack");
+    assert_eq!(read, STONE_BYTES);
+}
+
+/// Criterion 4: a scene that names an asset that is not there stops the build.
+#[test]
+fn req_asset_024_a_missing_asset_fails_the_build() {
+    let folder = Folder::new("missing");
+    let root = folder.0.join("Game");
+    make_project(&root, "Content/Textures/missing.png");
+
+    let built = game_on(&root).build_packs(&folder.0.join("Build"));
+
+    let error = built.expect_err("the build fails");
+    assert!(matches!(
+        error,
+        BuildPacksError::Assets(SceneAssetsError::Asset { .. })
+    ));
+    assert!(error.to_string().contains("missing.png"), "{error}");
+    let no_project = Game::new().build_packs(&folder.0.join("Build"));
+    assert!(matches!(no_project, Err(BuildPacksError::NoProject)));
+}
+
+/// REQ-ASSET-025, criteria 1 to 3: a game on the build starts on the start scene from the
+/// pack, with the component of the game, reads its assets from the pack, and changes to a
+/// scene that it names by its path in the folder of the project.
+#[test]
+fn req_asset_025_a_build_runs_from_its_packs() {
+    let folder = Folder::new("runs");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    let out = folder.0.join("Build");
+    build(&root, &out);
+    // The build has no scene or asset file: only the packs and the project file.
+    assert!(!out.join("Content").exists());
+
+    let mut app = game_on(&out).into_app();
+    app.update();
+
+    let world = app.world_mut();
+    assert!(!world.contains_resource::<InitialSceneError>());
+    assert_eq!(names(world), ["Crate", "Floor"]);
+    let spinners: Vec<Spinner> = world.query::<&Spinner>().iter(world).cloned().collect();
+    assert_eq!(spinners, [Spinner { speed: 2.0 }]);
+    let reader = world
+        .get_resource::<AssetReader>()
+        .expect("a reader")
+        .clone();
+    let read = reader
+        .read(out.join(STONE))
+        .expect("the picture is read from the pack");
+    assert_eq!(read, STONE_BYTES);
+
+    let project = Project::open(&out).expect("the build opens");
+    let two = project
+        .scene_file("Scenes/Two.vscene")
+        .expect("a scene file");
+    let mut scenes = world.get_resource_mut::<Scenes>().expect("scenes");
+    let request = scenes.change_to(SceneSource::File(two));
+    app.update();
+    let world = app.world_mut();
+    let scenes = world.get_resource::<Scenes>().expect("scenes");
+    assert!(
+        scenes.state(request).is_loaded(),
+        "{:?}",
+        scenes.state(request)
+    );
+    assert_eq!(names(world), ["Tree"]);
+}
+
+/// REQ-ASSET-025, criterion 4: the folder of a project without packs is read from its files.
+#[test]
+fn req_asset_025_a_project_without_packs_reads_its_files() {
+    let folder = Folder::new("files");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+
+    let mut app = game_on(&root).into_app();
+    app.update();
+
+    let world = app.world_mut();
+    assert_eq!(names(world), ["Crate", "Floor"]);
+    let scene = world.get_resource::<SceneDocument>().expect("a text scene");
+    assert_eq!(scene.name, "Start");
+}
