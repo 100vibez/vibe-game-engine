@@ -20,13 +20,11 @@ use std::collections::HashMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
-use town_pack::{
-    block, game_reading, id, load_point, loaded, move_to, open, point, scene, sources, with, Pack,
-};
+use town_pack::field::field;
+use town_pack::{game_reading, load_point, loaded, move_to, open, sources, Pack};
 use vibe_engine::core::App;
 use vibe_engine::prelude::*;
-use vibe_engine::scene::{Cell, SceneDocument};
+use vibe_engine::scene::Cell;
 use vibe_engine::ScenePackSettings;
 
 const FIELD: &str = "worlds/field.vscene";
@@ -34,37 +32,12 @@ const UNITS: u128 = 20_000;
 const STEP: f32 = 4.0;
 const FRAME: Duration = Duration::from_micros(16_667);
 
-/// A field with this half of its side.
-fn field(half: f32) -> SceneDocument {
-    let mut seed = 0x2545_F491_4F6C_DD1D_u64;
-    let mut place = || {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        let part = (seed >> 40) as f32 / (1u64 << 24) as f32;
-        part * 2.0 * half - half
-    };
-    let mut entities = Vec::new();
-    for unit in 0..UNITS {
-        let first = unit * 5 + 1;
-        let (x, z) = (place(), place());
-        let name = format!("Block {unit}");
-        entities.push(block(first, &name, x, z, [2.0, 2.0, 2.0]));
-        for part in 1..5 {
-            let door = point(first + part, "Door", 0.1 * part as f32, 0.0);
-            let door = door.with_parent(id(first));
-            entities.push(with(door, "Door", json!({ "open": part % 2 == 0 })));
-        }
-    }
-    scene("Field", entities)
-}
-
 fn pack(half: f32) -> Pack {
     let settings = ScenePackSettings {
         worlds: vec![FIELD.to_owned()],
         ..Default::default()
     };
-    let from = sources(vec![(FIELD, field(half))]);
+    let from = sources(vec![(FIELD, field(UNITS, half))]);
     let pack = Pack::build(&[], settings, &from).expect("the pack is built");
     let header = &pack.report.worlds[0].header;
     let entities: u32 = header.cells.iter().map(|cell| cell.entities).sum();
