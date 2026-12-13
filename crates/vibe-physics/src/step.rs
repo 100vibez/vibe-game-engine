@@ -51,7 +51,8 @@ impl EventHandler for Reported {
 /// each pair of colliders that started or stopped touching.
 ///
 /// `PhysicsPlugin` runs it in the phase `FixedStep`, where [`Time::delta`] is the length of
-/// the fixed step. Nothing happens while `PhysicsConfig::paused` is set.
+/// the fixed step. Nothing moves while `PhysicsConfig::paused` is set; the tree that queries
+/// walk is still brought up to date.
 pub fn physics_step(
     config: Res<PhysicsConfig>,
     time: Res<Time>,
@@ -59,8 +60,13 @@ pub fn physics_step(
     mut started: EventWriter<CollisionStarted>,
     mut stopped: EventWriter<CollisionStopped>,
 ) {
+    if config.paused {
+        // Nothing moves, but queries still find what was added or moved (REQ-PHYS-019).
+        world.refresh_query_tree();
+        return;
+    }
     let step = time.delta_secs();
-    if config.paused || step <= 0.0 {
+    if step <= 0.0 {
         return;
     }
     world.integration_parameters.dt = step;
