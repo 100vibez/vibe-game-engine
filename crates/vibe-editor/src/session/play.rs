@@ -143,9 +143,17 @@ impl EditorSession {
     /// scene, the selection and the camera saved by [`EditorSession::play`]. The scene has
     /// unsaved changes afterwards exactly when it had them before.
     ///
-    /// Returns `true` when the state was restored.
+    /// Outside play mode it ends a program of the game that writes the component types
+    /// ([`EditorSession::write_component_types`]), so that a run that does not end can be
+    /// cancelled.
+    ///
+    /// Returns `true` when the state was restored or a program was ended.
     pub fn stop(&mut self) -> bool {
         if !self.play_state.is_play_mode() {
+            if self.game.is_some() {
+                self.stop_game();
+                return true;
+            }
             log::warn!("Cannot stop: not in play mode");
             return false;
         }

@@ -73,7 +73,8 @@ fn grid(ui: &mut egui::Ui, session: &mut EditorSession) {
 }
 
 /// Play, Pause (Resume while paused) and Stop, each enabled when it can act, and the state.
-/// Play starts the program of the game, which cannot be paused (ADR-0033).
+/// Play starts the program of the game, which cannot be paused, and Stop ends any program
+/// of the game, also one that writes the component types (ADR-0033).
 fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
     let state = session.play_state();
     let running = session.game_running();
@@ -96,7 +97,7 @@ fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
         }
     }
     if ui
-        .add_enabled(state.is_play_mode(), egui::Button::new("Stop"))
+        .add_enabled(state.is_play_mode() || running, egui::Button::new("Stop"))
         .on_hover_text("Shift+F5")
         .clicked()
     {

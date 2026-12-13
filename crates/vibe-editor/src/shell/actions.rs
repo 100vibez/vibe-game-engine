@@ -137,7 +137,7 @@ impl EditorShell {
             Action::CloseScene | Action::CreateEmpty => has_scene && editing,
             Action::Play => has_scene && editing && !session.game_running(),
             Action::PauseOrResume => !editing && !session.game_running(),
-            Action::Stop => !editing,
+            Action::Stop => !editing || session.game_running(),
             Action::Undo => session.can_undo() && editing,
             Action::Redo => session.can_redo() && editing,
             Action::Copy => has_selection,

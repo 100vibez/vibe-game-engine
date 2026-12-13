@@ -19,11 +19,13 @@ use vibe_scene::{ComponentType, ComponentTypes, SceneDocument, COMPONENT_TYPES_F
 
 use crate::support::{click_menu, harness_of, is_disabled, Shell};
 
+mod stop;
+
 /// How long a test waits for the program before it fails.
-const PATIENCE: Duration = Duration::from_secs(60);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The component type that the program of the test describes.
-const GAME_TYPE: &str = "Spinner";
+pub(crate) const GAME_TYPE: &str = "Spinner";
 
 // The programs of the game. Run as tests of their own, they do nothing.
 
@@ -65,6 +67,37 @@ fn program_that_does_not_build() {
     }
 }
 
+/// Writes nothing when asked for the types, and plays and ends.
+#[test]
+fn program_that_ignores_the_types() {
+    if std::env::var_os(WRITE_COMPONENT_TYPES).is_none() {
+        play_if_asked();
+    }
+}
+
+/// Hangs while it is asked for the types, as a long build does; plays and waits.
+#[test]
+fn program_that_hangs_writing_the_types() {
+    if std::env::var_os(WRITE_COMPONENT_TYPES).is_some() || play_if_asked() {
+        std::thread::sleep(PATIENCE);
+    }
+}
+
+/// Starts a program of its own while it is asked for the types, as Cargo starts the
+/// compiler, says its id, and waits.
+#[cfg(unix)]
+#[test]
+fn program_with_a_grandchild() {
+    if std::env::var_os(WRITE_COMPONENT_TYPES).is_none() {
+        return;
+    }
+    let grandchild = std::process::Command::new("sleep").arg("60").spawn();
+    let mut grandchild = grandchild.expect("sleep starts");
+    println!("\ngrandchild id {}", grandchild.id());
+    // Waits as long as the grandchild runs.
+    let _ = grandchild.wait();
+}
+
 /// Writes the types of the game, with [`GAME_TYPE`], into the file that the editor named.
 fn write_types_if_asked() -> bool {
     let Some(file) = std::env::var_os(WRITE_COMPONENT_TYPES) else {
@@ -76,7 +109,7 @@ fn write_types_if_asked() -> bool {
         .write(Path::new(&file))
         .expect("the types are written");
     // On a line of its own: the test harness has written the name of the test.
-    println!("\nwrote the types");
+    println!("\nwrote the types to {}", Path::new(&file).display());
     true
 }
 
@@ -87,7 +120,12 @@ fn play_if_asked() -> bool {
     };
     let scene = SceneDocument::load(&file).expect("the scene of Play reads");
     let folder = std::env::current_dir().expect("a working folder");
-    println!("\nplaying {} in {}", scene.name, folder.display());
+    let file = Path::new(&file).display();
+    println!(
+        "\nplaying {} from {file} in {}",
+        scene.name,
+        folder.display()
+    );
     eprintln!("[WARN game] the game warns");
     true
 }
@@ -96,7 +134,7 @@ fn play_if_asked() -> bool {
 
 /// A session with the project `Game` in `dir`, whose program is this test program run as
 /// the test `program`, and an unsaved scene with an entity.
-fn session_playing_with(dir: &TempDir, program: Option<&str>) -> EditorSession {
+pub(crate) fn session_playing_with(dir: &TempDir, program: Option<&str>) -> EditorSession {
     let root = dir.path().join("Game");
     let mut project = ProjectState::create(&root, "Game").expect("a project");
     project.descriptor.game = program.map(game_of);
@@ -114,7 +152,7 @@ fn session_playing_with(dir: &TempDir, program: Option<&str>) -> EditorSession {
 }
 
 /// The section `[game]` that runs this test program as the test `program`.
-fn game_of(program: &str) -> GameConfig {
+pub(crate) fn game_of(program: &str) -> GameConfig {
     let test = std::env::current_exe().expect("the test program");
     let full_name = format!("play_game::{program}");
     let arguments = ["--exact", &full_name, "--nocapture", "--test-threads=1"];
@@ -124,11 +162,11 @@ fn game_of(program: &str) -> GameConfig {
     }
 }
 
-type Notices = Vec<(NoticeLevel, String)>;
+pub(crate) type Notices = Vec<(NoticeLevel, String)>;
 
 /// Calls [`EditorSession::update_game`] until `done` is true of the session and of the
 /// notices that it gave since the call, and gives those notices.
-fn wait_until(
+pub(crate) fn wait_until(
     session: &mut EditorSession,
     done: impl Fn(&EditorSession, &Notices) -> bool,
 ) -> Notices {
@@ -147,29 +185,29 @@ fn wait_until(
 }
 
 /// Whether one of `notices` has the level and contains the text.
-fn has(notices: &Notices, level: NoticeLevel, text: &str) -> bool {
+pub(crate) fn has(notices: &Notices, level: NoticeLevel, text: &str) -> bool {
     notices.iter().any(|(l, m)| *l == level && m.contains(text))
 }
 
 /// Whether the game has said that it plays.
-fn plays(_: &EditorSession, notices: &Notices) -> bool {
+pub(crate) fn plays(_: &EditorSession, notices: &Notices) -> bool {
     has(notices, NoticeLevel::Info, "game: playing")
 }
 
 /// Whether the session is back to editing.
-fn editing(session: &EditorSession, _: &Notices) -> bool {
+pub(crate) fn editing(session: &EditorSession, _: &Notices) -> bool {
     session.play_state() == PlayState::Editing
 }
 
 /// The project folder of the session.
-fn root_of(session: &EditorSession) -> PathBuf {
+pub(crate) fn root_of(session: &EditorSession) -> PathBuf {
     let project = session.project.as_ref().expect("a project");
     project.root.clone()
 }
 
 /// Whether the process `id` exists. Only Unix can tell without a library.
 #[cfg(unix)]
-fn process_exists(id: u32) -> bool {
+pub(crate) fn process_exists(id: u32) -> bool {
     let mut check = std::process::Command::new("kill");
     let output = check.args(["-0", &id.to_string()]).output();
     output.is_ok_and(|output| output.status.success())
@@ -204,7 +242,12 @@ fn req_editor_078_play_writes_the_open_scene_and_starts_the_game_on_it() {
     assert!(session.component_type(GAME_TYPE).is_some());
     // The game plays the scene of Play, in the folder of the project.
     let folder = root.canonicalize().expect("the folder of the project");
-    let line = format!("game: playing {} in {}", open.name, folder.display());
+    let line = format!(
+        "game: playing {} from {} in {}",
+        open.name,
+        file.display(),
+        folder.display()
+    );
     assert!(has(&notices, NoticeLevel::Info, &line), "{notices:#?}");
     assert!(has(
         &notices,
@@ -301,7 +344,12 @@ fn req_editor_080_a_game_that_crashes_is_reported_and_the_editor_goes_on() {
         "game: error: the game broke"
     ));
     assert!(has(&notices, NoticeLevel::Error, "The game ended with"));
-    assert!(has(&notices, NoticeLevel::Error, "3"));
+    let status = if cfg!(unix) {
+        "exit status: 3"
+    } else {
+        "exit code: 3"
+    };
+    assert!(has(&notices, NoticeLevel::Error, status), "{notices:#?}");
     // The editor goes on: the scene can be changed and played again.
     session.create_entity("After");
     assert!(session.play());
@@ -372,7 +420,7 @@ fn req_editor_081_no_types_are_written_in_play_mode() {
 }
 
 /// Steps the shell until `done`.
-fn step_until(harness: &mut Shell, done: impl Fn(&EditorShell) -> bool) {
+pub(crate) fn step_until(harness: &mut Shell, done: impl Fn(&EditorShell) -> bool) {
     let start = Instant::now();
     while !done(harness.state()) {
         assert!(start.elapsed() < PATIENCE, "waited too long");

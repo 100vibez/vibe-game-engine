@@ -165,6 +165,8 @@ impl EditorShell {
     pub fn run_without_frame(&mut self, now: std::time::Instant) {
         self.session.autosave_if_due(now);
         self.session.update_game();
+        // The output of the game would gather in the session while no frame is drawn.
+        self.collect_notices();
         self.session.remember_open_scenes();
     }
 
