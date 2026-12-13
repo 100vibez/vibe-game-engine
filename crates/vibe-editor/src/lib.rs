@@ -9,8 +9,10 @@
 //!   the dialogs. No window, no GPU, so tests drive it with `egui_kittest`.
 //! - [`window`]: the window that hosts the shell, and the rendering of the scene into the
 //!   viewport pane.
+//! - [`game_process`]: the program of the game, which Play starts (ADR-0033).
 
 mod commands;
+pub mod game_process;
 mod gizmo;
 mod grid;
 mod mesh_thumbnails;

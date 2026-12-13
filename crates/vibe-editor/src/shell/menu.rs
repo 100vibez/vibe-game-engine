@@ -50,6 +50,7 @@ impl EditorShell {
         self.item(ui, Action::NewProject, "New Project...");
         self.item(ui, Action::OpenProject, "Open Project...");
         self.item(ui, Action::SaveProject, "Save Project");
+        self.item(ui, Action::WriteComponentTypes, "Write Component Types");
         ui.separator();
         self.item(ui, Action::NewScene, "New Scene");
         self.item(ui, Action::OpenScene, "Open Scene...");

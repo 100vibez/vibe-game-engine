@@ -1,4 +1,5 @@
-//! Play mode: enter, pause, resume and stop, restoring the scene on stop.
+//! Play mode: enter, pause, resume and stop, restoring the scene on stop. Play starts the
+//! program of the game on the scene, and Stop ends it (`game.rs`, ADR-0033).
 
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
@@ -69,12 +70,23 @@ impl EditorSession {
         self.play_state
     }
 
-    /// Enters play mode, keeping a copy of the active scene, its selection and the camera.
+    /// Enters play mode, keeping a copy of the active scene, its selection and the camera,
+    /// and starts the program of the game on the scene, when the project names one: the
+    /// scene is written into [`EditorSession::play_scene_file`], the program writes the
+    /// component types, and then runs the scene (ADR-0033). See
+    /// [`EditorSession::update_game`].
     ///
-    /// Returns `true` when play mode started: the editor was editing and a scene is active.
+    /// Returns `true` when play mode started: the editor was editing, no program of the
+    /// game ran, a scene is active, and the scene was written and the program started when
+    /// the project names one.
     pub fn play(&mut self) -> bool {
         if !self.play_state.is_editing() {
             log::warn!("Cannot start play mode: already in play mode");
+            return false;
+        }
+        if self.game.is_some() {
+            let message = "Cannot start Play while the program of the game runs";
+            self.notify(super::NoticeLevel::Warn, message);
             return false;
         }
         let (Some(scene_index), Some(scene)) =
@@ -83,22 +95,32 @@ impl EditorSession {
             log::warn!("Cannot start play mode: no scene loaded");
             return false;
         };
-        self.saved_play_state = Some(SavedPlayState {
+        let saved = SavedPlayState {
             scene: scene.document().clone(),
             camera: self.camera.clone(),
             selection: scene.selection().to_vec(),
             scene_index,
             dirty: scene.is_dirty(),
-        });
+        };
+        if !self.start_game_for_play() {
+            return false;
+        }
+        self.saved_play_state = Some(saved);
         self.play_state = PlayState::Playing;
         log::info!("Entered play mode");
         true
     }
 
-    /// Pauses a playing scene. Returns `true` when the state changed.
+    /// Pauses a playing scene. Returns `true` when the state changed. A program of the
+    /// game that runs cannot be paused from the editor.
     pub fn pause(&mut self) -> bool {
         if !self.play_state.is_playing() {
             log::warn!("Cannot pause: not currently playing");
+            return false;
+        }
+        if self.game.is_some() {
+            let message = "Cannot pause the game: it runs in a program of its own";
+            self.notify(super::NoticeLevel::Warn, message);
             return false;
         }
         self.play_state = PlayState::Paused;
@@ -117,9 +139,9 @@ impl EditorSession {
         true
     }
 
-    /// Leaves play mode and restores the scene, the selection and the camera saved by
-    /// [`EditorSession::play`]. The scene has unsaved changes afterwards exactly when it had
-    /// them before.
+    /// Leaves play mode: ends the program of the game, if one runs, and restores the
+    /// scene, the selection and the camera saved by [`EditorSession::play`]. The scene has
+    /// unsaved changes afterwards exactly when it had them before.
     ///
     /// Returns `true` when the state was restored.
     pub fn stop(&mut self) -> bool {
@@ -127,6 +149,7 @@ impl EditorSession {
             log::warn!("Cannot stop: not in play mode");
             return false;
         }
+        self.stop_game();
         self.play_state = PlayState::Editing;
         let Some(saved) = self.saved_play_state.take() else {
             log::error!("No saved state to restore!");

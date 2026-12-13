@@ -1,0 +1,306 @@
+//! Play runs the program of the game on the open scene, and the program writes the
+//! component types (REQ-EDITOR-078 to REQ-EDITOR-081, ADR-0033).
+//!
+//! The program runs while the editor goes on: [`EditorSession::update_game`], called once
+//! a frame, moves its output to the notices and goes on when it has ended.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus};
+
+use vibe_engine::{START_SCENE, WRITE_COMPONENT_TYPES};
+use vibe_scene::COMPONENT_TYPES_FILE;
+
+use crate::game_process::{game_command, GameLine, GameProcess};
+
+use super::{EditorSession, Notice, NoticeLevel};
+
+/// The folder in the project's `.vibe/` folder into which Play writes the open scene.
+pub const PLAY_FOLDER: &str = "Play";
+
+/// The name of the file of a scene that has none yet, in [`PLAY_FOLDER`].
+const UNTITLED_FILE: &str = "Untitled.vscene";
+
+/// What a run of the program of the game is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Purpose {
+    /// Writing the component types; then playing, when Play asked for them.
+    Types { then_play: bool },
+    /// Playing the scene that Play wrote.
+    Play,
+}
+
+/// A program of the game that the session started.
+pub(super) struct GameRun {
+    process: GameProcess,
+    purpose: Purpose,
+}
+
+impl EditorSession {
+    /// Whether a program of the game runs: for Play, or to write the component types.
+    #[must_use]
+    pub fn game_running(&self) -> bool {
+        self.game.is_some()
+    }
+
+    /// The id of the process of the program of the game that runs, if one does.
+    #[must_use]
+    pub fn game_process_id(&self) -> Option<u32> {
+        self.game.as_ref().map(|run| run.process.id())
+    }
+
+    /// The file into which Play writes the active scene: in [`PLAY_FOLDER`] of the
+    /// project's `.vibe/` folder, with the name of the scene's file, or `Untitled.vscene`
+    /// for a scene that has none. `None` without a project or an active scene.
+    #[must_use]
+    pub fn play_scene_file(&self) -> Option<PathBuf> {
+        let project = self.project.as_ref()?;
+        let scene = self.scenes.active_scene()?;
+        let name = scene.path().and_then(Path::file_name);
+        let name = name.map_or_else(|| UNTITLED_FILE.into(), ToOwned::to_owned);
+        Some(project.paths.vibe_dir.join(PLAY_FOLDER).join(name))
+    }
+
+    /// Runs the program of the game to write the component types of the project
+    /// ([`COMPONENT_TYPES_FILE`]), and reads them again when it ends well.
+    ///
+    /// Returns `true` when the program started. It does not while a program of the game
+    /// runs or in play mode, or when the project names no program; each is a notice.
+    pub fn write_component_types(&mut self) -> bool {
+        if !self.play_state.is_editing() || self.game.is_some() {
+            let message = "Cannot write the component types during Play or while the game runs";
+            self.notify(NoticeLevel::Warn, message);
+            return false;
+        }
+        self.start_types_run(false)
+    }
+
+    /// Moves what the program of the game wrote to the notices, and, when it has ended,
+    /// reports how and goes on: after the component types, it reads them and starts the
+    /// game for Play; after the game, it leaves play mode. Never waits for the program.
+    pub fn update_game(&mut self) {
+        let Some(run) = self.game.as_mut() else {
+            return;
+        };
+        let lines = run.process.take_lines();
+        let ended = run.process.ended();
+        self.notices.extend(lines.iter().map(game_line_notice));
+        let status = match ended {
+            Ok(None) => return,
+            Ok(Some(status)) => Ok(status),
+            Err(error) => Err(error),
+        };
+        let Some(run) = self.game.take() else {
+            return;
+        };
+        self.finish_run(run.purpose, status);
+    }
+
+    /// Starts the game for Play: writes the active scene, then runs the program to write
+    /// the component types, which starts the game when it ends well. Returns `false` when
+    /// play mode must not start: the scene or the program failed. A project that names no
+    /// program, or no project, plays without a game, with a warning.
+    pub(super) fn start_game_for_play(&mut self) -> bool {
+        let names_program = self
+            .project
+            .as_ref()
+            .is_some_and(|p| p.descriptor.game.is_some());
+        if !names_program {
+            let message = "Play does not run the game: the project names no program ([game])";
+            self.notify(NoticeLevel::Warn, message);
+            return true;
+        }
+        self.write_play_scene() && self.start_types_run(true)
+    }
+
+    /// Ends the program of the game, if one runs, and reports it.
+    pub(super) fn stop_game(&mut self) {
+        let Some(mut run) = self.game.take() else {
+            return;
+        };
+        let lines = run.process.take_lines();
+        self.notices.extend(lines.iter().map(game_line_notice));
+        match run.process.stop() {
+            Ok(_) => self.notify(NoticeLevel::Info, "Stopped the game"),
+            Err(error) => {
+                let message = format!("Cannot stop the game: {error}");
+                self.notify(NoticeLevel::Error, message);
+            }
+        }
+    }
+
+    /// Writes the active scene, as it is, into [`EditorSession::play_scene_file`].
+    fn write_play_scene(&mut self) -> bool {
+        let (Some(file), Some(scene)) = (self.play_scene_file(), self.active_document()) else {
+            return false;
+        };
+        let written = file
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .map_err(|error| error.to_string())
+            .and_then(|()| scene.save(&file).map_err(|error| error.to_string()));
+        if let Err(error) = written {
+            let message = format!(
+                "Cannot write the scene for Play to {}: {error}",
+                file.display()
+            );
+            self.notify(NoticeLevel::Error, message);
+            return false;
+        }
+        true
+    }
+
+    /// Runs the program with [`WRITE_COMPONENT_TYPES`] set to the file of the project.
+    fn start_types_run(&mut self, then_play: bool) -> bool {
+        let Some((mut command, root)) = self.game_command() else {
+            return false;
+        };
+        command.env(WRITE_COMPONENT_TYPES, root.join(COMPONENT_TYPES_FILE));
+        command.env_remove(START_SCENE);
+        self.start_run(
+            command,
+            Purpose::Types { then_play },
+            "Writing the component types",
+        )
+    }
+
+    /// Runs the program with [`START_SCENE`] set to the scene that Play wrote.
+    fn start_play_run(&mut self) -> bool {
+        let (Some((mut command, _)), Some(scene)) = (self.game_command(), self.play_scene_file())
+        else {
+            return false;
+        };
+        command.env(START_SCENE, scene);
+        command.env_remove(WRITE_COMPONENT_TYPES);
+        self.start_run(command, Purpose::Play, "Starting the game")
+    }
+
+    /// The command of the program that the project names, and the folder of the project.
+    /// A project without a program, or with a section that names none, is a notice.
+    fn game_command(&mut self) -> Option<(Command, PathBuf)> {
+        let project = self.project.as_ref();
+        let Some((root, game)) = project.and_then(|p| Some((&p.root, p.descriptor.game.as_ref()?)))
+        else {
+            let message = "The project names no program of the game ([game])";
+            self.notify(NoticeLevel::Warn, message);
+            return None;
+        };
+        let root = root.clone();
+        match game_command(&root, game) {
+            Ok(command) => Some((command, root)),
+            Err(error) => {
+                self.notify(NoticeLevel::Error, format!("Cannot run the game: {error}"));
+                None
+            }
+        }
+    }
+
+    /// Starts `command` for `purpose`, with a notice that says what it does.
+    fn start_run(&mut self, command: Command, purpose: Purpose, doing: &str) -> bool {
+        let program = command.get_program().to_string_lossy().into_owned();
+        match GameProcess::start(command) {
+            Ok(process) => {
+                self.notify(NoticeLevel::Info, format!("{doing}: {program}"));
+                self.game = Some(GameRun { process, purpose });
+                true
+            }
+            Err(error) => {
+                let message = format!("Cannot start the program of the game {program}: {error}");
+                self.notify(NoticeLevel::Error, message);
+                false
+            }
+        }
+    }
+
+    /// Reports the end of a run, and goes on with what comes after it.
+    fn finish_run(&mut self, purpose: Purpose, status: std::io::Result<ExitStatus>) {
+        let failure = match status {
+            Ok(status) if status.success() => None,
+            Ok(status) => Some(status.to_string()),
+            Err(error) => Some(error.to_string()),
+        };
+        match (purpose, failure) {
+            (Purpose::Types { then_play }, None) => {
+                self.read_game_component_types();
+                self.notify(NoticeLevel::Info, "Wrote the component types of the game");
+                if then_play && self.play_state.is_play_mode() && !self.start_play_run() {
+                    self.stop();
+                }
+            }
+            (Purpose::Types { then_play }, Some(failure)) => {
+                let message = format!(
+                    "Cannot write the component types: the program of the game ended with \
+                     {failure}. It may have failed to build; see the lines above"
+                );
+                self.notify(NoticeLevel::Error, message);
+                if then_play {
+                    self.stop();
+                }
+            }
+            (Purpose::Play, None) => {
+                self.notify(NoticeLevel::Info, "The game ended");
+                self.stop();
+            }
+            (Purpose::Play, Some(failure)) => {
+                let message = format!("The game ended with {failure}");
+                self.notify(NoticeLevel::Error, message);
+                self.stop();
+            }
+        }
+    }
+}
+
+/// The notice of a line of the program, after `game: `. A line that starts with `error` or
+/// has `ERROR` is an error, one that starts with `warning` or has `WARN` a warning, as
+/// Cargo and the log of the engine write them; any other line is information.
+fn game_line_notice(line: &GameLine) -> Notice {
+    let text = line.text.trim_start();
+    let lower = text.to_ascii_lowercase();
+    let level = if lower.starts_with("error") || text.contains("ERROR") {
+        NoticeLevel::Error
+    } else if lower.starts_with("warning") || text.contains("WARN") {
+        NoticeLevel::Warn
+    } else {
+        NoticeLevel::Info
+    };
+    Notice {
+        level,
+        message: format!("game: {}", line.text),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game_process::GameStream;
+
+    fn level_of(text: &str) -> NoticeLevel {
+        let line = GameLine {
+            stream: GameStream::Error,
+            text: text.to_owned(),
+        };
+        game_line_notice(&line).level
+    }
+
+    #[test]
+    fn req_editor_080_lines_have_the_level_that_their_words_give() {
+        assert_eq!(
+            level_of("error[E0425]: cannot find value"),
+            NoticeLevel::Error
+        );
+        assert_eq!(
+            level_of("[2026-12-13T10:00:00Z ERROR vibe] no scene"),
+            NoticeLevel::Error
+        );
+        assert_eq!(level_of("warning: unused variable"), NoticeLevel::Warn);
+        assert_eq!(
+            level_of("[2026-12-13T10:00:00Z WARN vibe] slow"),
+            NoticeLevel::Warn
+        );
+        assert_eq!(level_of("   Compiling vibe-demo v0.1.0"), NoticeLevel::Info);
+        let line = GameLine {
+            stream: GameStream::Output,
+            text: "hello".to_owned(),
+        };
+        assert_eq!(game_line_notice(&line).message, "game: hello");
+    }
+}

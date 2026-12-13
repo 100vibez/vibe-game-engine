@@ -1,8 +1,8 @@
 //! The editor's state and its operations, with no window and no GPU device.
 //!
 //! [`EditorSession`] owns everything the editor knows: the open scenes with their selection
-//! and undo history, the viewport camera, the play state, the loaded project and the
-//! preferences. Every user action that changes that state is a method here.
+//! and undo history, the viewport camera, the play state with the program of the game, the
+//! loaded project and the preferences. Every user action that changes that state is a method here.
 //!
 //! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
@@ -11,6 +11,7 @@ mod autosave;
 mod component_types;
 mod components;
 mod entities;
+mod game;
 mod open_scenes;
 mod picture;
 mod play;
@@ -36,6 +37,7 @@ pub use crate::gizmo::{GizmoMode, GizmoSpace};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
+pub use game::PLAY_FOLDER;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, MarkerKind, Visible};
 pub use picture::{PictureReport, UnreadableFile};
@@ -89,6 +91,8 @@ pub struct EditorSession {
     component_types: ComponentTypes,
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
+    /// The program of the game that runs, for Play or for the component types.
+    game: Option<game::GameRun>,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
     shapes: Shapes,
@@ -132,6 +136,7 @@ impl EditorSession {
             component_types: component_types::engine_types(),
             play_state: PlayState::default(),
             saved_play_state: None,
+            game: None,
             transform_drag: None,
             picture: picture::PictureState::default(),
             shapes: Shapes::default(),
