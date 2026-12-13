@@ -5,6 +5,7 @@
 
 mod inspector;
 mod projects;
+mod start_scene;
 mod viewport;
 
 use std::path::Path;
