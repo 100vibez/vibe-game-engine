@@ -96,6 +96,8 @@ fn add_physics(app: &mut App) {
             sync_changed_transforms,
             sync_changed_velocities,
             apply_forces,
+            #[cfg(feature = "3d")]
+            crate::character::move_characters,
             keep_poses_before_step,
             physics_step,
             sync_transforms_to_ecs,
