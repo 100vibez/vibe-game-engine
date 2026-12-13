@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use glam::{Mat4, Quat, Vec3};
 use vibe_core::ecs::Entity;
+use vibe_renderer::objects::BlendOrder;
 use vibe_renderer::{
     TextFacing, TextInWorld, TextLight, TextUnits, WorldText, WorldTextDraw, WorldTextFrame,
     WorldTextPlace,
@@ -29,6 +30,7 @@ pub(super) struct WorldTexts {
 /// What a text is seen from.
 struct View<'a> {
     camera: &'a CameraData,
+    order: BlendOrder,
     /// The part of the height of the picture that a unit of the window size takes.
     unit: f32,
 }
@@ -38,7 +40,7 @@ struct Placed {
     entity: Entity,
     text: ExtractedText<TextInWorld>,
     to_world: Mat4,
-    /// How far it is from the plane of the camera.
+    /// How far it is along the direction of the camera ([`BlendOrder::depth`]).
     depth: f32,
 }
 
@@ -58,6 +60,7 @@ impl FrameText {
         }
         let view = View {
             camera: &data.camera,
+            order: BlendOrder::of(&data.camera.view),
             unit: data.texts.scale / display_height.max(1) as f32,
         };
         let mut placed = Vec::with_capacity(data.world_texts.len());
@@ -78,8 +81,8 @@ impl FrameText {
         placed.sort_unstable_by(|a, b| {
             let hidden = |text: &Placed| text.text.text.hidden_by_objects;
             let in_front = hidden(b).cmp(&hidden(a));
-            let nearer = b.depth.total_cmp(&a.depth);
-            in_front.then(nearer).then(a.entity.cmp(&b.entity))
+            let key = |text: &Placed| (text.depth, text.entity);
+            in_front.then_with(|| BlendOrder::compare(key(a), key(b)))
         });
 
         let before = std::mem::take(&mut self.world.places);
@@ -151,7 +154,7 @@ fn strength_of(text: &TextInWorld) -> f32 {
 
 impl View<'_> {
     /// From the texels of a distance field to the world, for a text whose entity is at `entity`,
-    /// and how far the text is from the plane of the camera. `None` for a text that cannot be
+    /// and the depth of the text in the order of blended things. `None` for a text that cannot be
     /// seen: one without a size, or with a size on the screen and behind the camera.
     fn place(&self, text: &TextInWorld, entity: Mat4) -> Option<(Mat4, f32)> {
         let (scale, _, position) = entity.to_scale_rotation_translation();
@@ -162,7 +165,7 @@ impl View<'_> {
                 Mat4::from_scale_rotation_translation(scale, upright, position)
             }
         };
-        let depth = -self.camera.view.transform_point3(position).z;
+        let depth = self.order.depth(position);
         let unit = match text.units {
             TextUnits::World => 1.0,
             TextUnits::Screen => self.height_at(position) * self.unit,

@@ -124,6 +124,6 @@ let leaves = Material::default()
     .with_alpha_cutoff(0.5);
 ```
 
-Transparent objects, and the parts of a model, are sorted from back to front by their centres. Large or intersecting ones can be drawn in the wrong order. They cast no shadows, and SSAO and SSR ignore them.
+Transparent objects, and the parts of a model, are drawn from back to front by the depth of their centres along the direction in which the camera looks ([REQ-RND-040](../requirements/rendering/REQ-RND-040.md)). Of two at the same depth, the one whose entity was made later is in front, as long as no entity was removed before; give them different depths when it matters. Large or intersecting objects can be drawn in the wrong order. They cast no shadows, and SSAO and SSR ignore them.
 
 The shadow of a material with an `alpha_cutoff` has the same holes.

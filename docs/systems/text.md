@@ -102,7 +102,7 @@ To let a name follow a character, make its entity a child of the character.
 - A text is a part of the scene: exposure, tone mapping, fog and bloom change it. For a colour that nothing changes, use `TextOnScreen`.
 - Put a text on a wall a little in front of it (0.01 units, more when it is seen from far away), so that the two are not at the same depth.
 - An outline is at most 0.15 times as wide as the size of the font (`MAX_WORLD_TEXT_OUTLINE`).
-- Texts are drawn after transparent objects, from back to front by the places of their entities. A window of glass in front of a text does not tint it, and two texts that cross each other are drawn one over the other.
+- Texts are drawn after transparent objects, from back to front by the places of their entities, in the [same order](../rendering/materials.md#transparency) as those. A window of glass in front of a text does not tint it, and two texts that cross each other are drawn one over the other.
 - A text casts no shadow, and reflections on the screen do not show it.
 - With temporal anti-aliasing, a text that moves stays as clear as an object that moves: the engine knows where each text was in the frame before.
 - Its font is an asset, as on the screen. The handle is in `TextInWorldAssets`.

@@ -8,6 +8,7 @@
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
 
+mod blended;
 mod bounds;
 mod changes;
 
@@ -16,6 +17,7 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 use glam::{Mat4, Vec3};
+use vibe_core::ecs::Entity;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPass, RenderPipeline};
 
 use crate::culling::Frustum;
@@ -24,6 +26,7 @@ use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use changes::{changed_places, surfaces_differ};
 
+pub use blended::BlendOrder;
 pub use bounds::Bounds;
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
@@ -44,6 +47,8 @@ pub enum SurfaceKind {
 /// A part of a mesh that is drawn with one material.
 #[derive(Clone)]
 pub struct DrawObject {
+    /// The entity that it belongs to.
+    pub entity: Entity,
     pub vertex_buffer: Arc<Buffer>,
     pub index_buffer: Arc<Buffer>,
     pub indices: Range<u32>,
@@ -375,40 +380,16 @@ impl ObjectTable {
         }
     }
 
-    /// Lists transparent surfaces that a view sees, from far to near. Each is drawn on
-    /// its own, because their order matters.
-    pub fn list_back_to_front(
-        &self,
-        queue: &Queue,
-        eye: Vec3,
-        sees: impl Fn(&DrawObject) -> bool,
-    ) -> DrawList {
-        let distance = |index: u32| {
-            let center = self.objects[index as usize].bounds.center;
-            center.distance_squared(eye)
-        };
-        let mut seen: Vec<u32> = (0..self.objects.len() as u32)
-            .filter(|index| sees(&self.objects[*index as usize]))
-            .collect();
-        seen.sort_by(|a, b| distance(*b).total_cmp(&distance(*a)));
-        let rows: Vec<u32> = seen
-            .iter()
-            .map(|index| self.objects[*index as usize].row)
-            .collect();
-        let first = self.write_visible(queue, &rows);
-        let batches = (first..).zip(seen).map(|(place, object)| Batch {
-            object,
-            instances: place..place + 1,
-        });
-        DrawList {
-            batches: batches.collect(),
-        }
-    }
-
     /// Lists everything that the camera sees.
     #[must_use]
-    pub fn camera_lists(&self, queue: &Queue, view_proj: &Mat4, eye: Vec3) -> CameraLists {
-        let frustum = Frustum::from_view_proj(view_proj);
+    pub fn camera_lists(
+        &self,
+        queue: &Queue,
+        (view, projection): (&Mat4, &Mat4),
+        eye: Vec3,
+    ) -> CameraLists {
+        let frustum = Frustum::from_view_proj(&(*projection * *view));
+        let order = BlendOrder::of(view);
         let sees = |kind| {
             move |object: &DrawObject| {
                 object.kind == kind
@@ -418,7 +399,7 @@ impl ObjectTable {
         CameraLists {
             opaque: self.list(queue, Some(eye), sees(SurfaceKind::Opaque)),
             masked: self.list(queue, Some(eye), sees(SurfaceKind::Masked)),
-            transparent: self.list_back_to_front(queue, eye, sees(SurfaceKind::Transparent)),
+            transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
         }
     }
 

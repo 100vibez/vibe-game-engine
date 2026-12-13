@@ -21,8 +21,10 @@ fn camera(position: Vec3) -> CameraData {
 
 /// The place of a text at `entity`, for a camera at X = 10.
 fn place(text: &TextInWorld, entity: Mat4) -> Option<(Mat4, f32)> {
+    let camera = camera(Vec3::new(10.0, 0.0, 0.0));
     let view = View {
-        camera: &camera(Vec3::new(10.0, 0.0, 0.0)),
+        camera: &camera,
+        order: BlendOrder::of(&camera.view),
         unit: 1.0 / HEIGHT,
     };
     view.place(text, entity)
@@ -44,7 +46,8 @@ fn req_text_006_1_a_text_has_the_transform_of_its_entity() {
         Vec3::new(4.0, 1.0, 0.0),
     );
     let (to_world, depth) = place(&text(0.5), entity).expect("it is seen");
-    assert!((depth - 6.0).abs() < 1e-4, "{depth}");
+    // The camera looks to -X.
+    assert!((depth + 4.0).abs() < 1e-4, "{depth}");
     // The size of the font is FIELD_SIZE texels, to the right and down.
     let right = to_world.transform_vector3(Vec3::X * FIELD_SIZE);
     let down = to_world.transform_vector3(Vec3::Y * FIELD_SIZE);
