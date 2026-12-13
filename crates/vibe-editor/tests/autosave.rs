@@ -414,3 +414,22 @@ fn req_editor_052_the_editor_asks_for_a_frame_at_the_end_of_the_interval() {
     assert!(delay <= INTERVAL, "{delay:?}");
     assert!(delay + Duration::from_secs(1) > INTERVAL, "{delay:?}");
 }
+
+#[test]
+fn req_editor_052_autosave_runs_when_the_window_cannot_draw() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, file) = session_with_saved_scene(&dir);
+    let mut shell = EditorShell::new(session);
+    shell.session.create_entity("Sphere");
+
+    // A hidden or covered window draws no frame, so it calls this instead of the frame.
+    let start = Instant::now();
+    shell.run_without_frame(start);
+    assert!(!autosave_path(&file).exists(), "the interval starts");
+    shell.run_without_frame(start + INTERVAL);
+    assert!(autosave_path(&file).is_file(), "a copy after one interval");
+    assert!(
+        shell.session.is_active_scene_dirty(),
+        "the file is not saved"
+    );
+}

@@ -38,6 +38,12 @@ pub struct RunOptions {
     pub exit_after_frames: Option<u64>,
     /// Close the window when the run has lasted this long. `None` sets no limit.
     pub exit_after: Option<Duration>,
+    /// Changes the session after the editor has started and before the window opens. A
+    /// window trial uses it to make the state it needs, such as a scene with changes.
+    pub prepare: Option<fn(&mut EditorSession)>,
+    /// Minimises the window once it has presented this many frames and the system has said
+    /// that it is visible, as the user may: then it cannot draw. `None` leaves it as it is.
+    pub minimise_after_frames: Option<u64>,
 }
 
 /// How long the editor waits before it tries again after the window gave no texture to
@@ -52,6 +58,9 @@ pub struct RunReport {
     /// How long before the end of the run the last frame was presented. `None` when no
     /// frame was presented.
     pub idle_at_end: Option<Duration>,
+    /// How many times the window gave no texture to draw into, for example while it was
+    /// hidden, minimised or covered by other windows.
+    pub frames_skipped: u64,
     /// The title of the window when the run ended, as the window reports it. `None` when no
     /// window was opened. Empty where the platform cannot report it: X11 and Wayland.
     pub window_title: Option<String>,
@@ -96,6 +105,9 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
     let mut shell = EditorShell::new(session);
     shell.set_file_picker(Box::new(file_picker::NativeFilePicker));
     shell.start();
+    if let Some(prepare) = options.prepare {
+        prepare(&mut shell.session);
+    }
 
     let ctx = egui::Context::default();
     install_fonts(&ctx);
@@ -104,6 +116,9 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         ctx,
         gpu: None,
         frames_presented: 0,
+        frames_skipped: 0,
+        minimise_after_frames: options.minimise_after_frames,
+        seen_visible: false,
         last_frame: None,
         exit_after_frames: options.exit_after_frames,
         deadline: options.exit_after.map(|limit| Instant::now() + limit),
@@ -118,6 +133,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         None => Ok(RunReport {
             frames_presented: app.frames_presented,
             idle_at_end: app.last_frame.map(|at| at.elapsed()),
+            frames_skipped: app.frames_skipped,
             window_title: app.window_title,
         }),
     }
@@ -128,6 +144,11 @@ struct App {
     ctx: egui::Context,
     gpu: Option<Gpu>,
     frames_presented: u64,
+    frames_skipped: u64,
+    /// Taken when the window is minimised.
+    minimise_after_frames: Option<u64>,
+    /// Whether the system has said that the window can be seen.
+    seen_visible: bool,
     /// When the last frame was presented.
     last_frame: Option<Instant>,
     exit_after_frames: Option<u64>,
@@ -170,6 +191,13 @@ impl App {
             Some(wait) => {
                 self.frames_presented += 1;
                 self.last_frame = Some(now);
+                let frames_done = self
+                    .minimise_after_frames
+                    .is_some_and(|frames| self.frames_presented >= frames);
+                if frames_done && self.seen_visible {
+                    self.minimise_after_frames = None;
+                    gpu.minimise();
+                }
                 // A run that counts frames draws them one after the other.
                 let wait = if self.exit_after_frames.is_some() {
                     Duration::ZERO
@@ -178,7 +206,12 @@ impl App {
                 };
                 now.checked_add(wait)
             }
-            None => Some(now + RETRY_AFTER_NO_FRAME),
+            None => {
+                // No frame runs the shell, so its work that needs no picture runs here.
+                self.frames_skipped += 1;
+                self.shell.run_without_frame(now);
+                Some(now + RETRY_AFTER_NO_FRAME)
+            }
         };
         gpu.set_title(&self.shell.window_title());
         let frames_done = self
@@ -222,6 +255,7 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => self.shell.request_exit(),
             WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
             WindowEvent::RedrawRequested => return self.redraw(event_loop),
+            WindowEvent::Occluded(occluded) => self.seen_visible |= !occluded,
             _ => {}
         }
         // Any other event may change what is shown.
