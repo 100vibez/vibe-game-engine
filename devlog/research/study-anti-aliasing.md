@@ -94,6 +94,8 @@ REQ-RND-021.
      *before* it, weighted by 1/(1+luma) (Karis 2014).
    - The two agree only approximately at edges with high contrast.
    - The next check is to build the reference from `render_hdr` and average before tone mapping.
+   - Done in #305: the cause was right, and it is not all of it. See
+     [the plan](plan-still-anti-aliasing.md).
 2. **There is no mip bias for jittered textures.**
    - Karis 2014 and the FSR 2 manual both bias texture LOD, by −1 + log2(render / display) for
      upscaling.
