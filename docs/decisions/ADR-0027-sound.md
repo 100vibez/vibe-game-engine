@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-13 |
-| Serves | REQ-AUDIO-001 to REQ-AUDIO-005. Issue #574, line G10 of `devlog/roadmap/demo-game.md` |
+| Serves | REQ-AUDIO-001 to REQ-AUDIO-005. Issue #574, line G10 of `devlog/roadmap/demo-game.md`. The addition at the end serves REQ-AUDIO-006 and REQ-AUDIO-007 (issue #578) |
 
 ## Context
 
@@ -64,7 +64,7 @@ Sources: [Unity, Audio Source](https://docs.unity.com/en-us/engine/6000.7/manual
 4. **Groups.** Two groups, `Music` and `Effects`, and a master volume, in the resource `AudioVolumes`. The factor of a sound is the master times its group times its own volume.
 5. **The world.** `AudioSource` and `AudioListener` are components, read from scenes by the registry of the engine. `AudioPlugin` is in `DefaultPlugins`. Its two systems run in the phase `Derive`, after the world transforms of the frame: the gains are values computed from the transforms. `Collect` is left to the copy for the renderer (REQ-CORE-010). Without a listener, sounds placed in the world are silent, as in Unity, and the log says so once.
 6. **The output.** It is opened when the first `AudioSource` appears, so an app without sound never opens the device. `AudioSettings` chooses the device (the default), an offline mixer that the program reads, or none. Without a device the engine runs, plays nothing, and says so once in the log.
-7. **The files** are read through the `AssetReader` and the `AssetRoot` of the world, so a sound comes from the same folder or pack as every other asset. A sound that is not streamed is decoded whole when its source appears, so that playing it costs nothing. A streamed sound keeps the bytes of its file in memory and is decoded while it plays.
+7. **The files** are read through the `AssetReader` and the `AssetRoot` of the world, so a sound comes from the same folder or pack as every other asset. A sound that is not streamed is decoded whole when its source appears, so that playing it costs nothing. A streamed sound keeps the bytes of its file in memory and is decoded while it plays. *Changed by the addition of issue #578 below: the files are read and decoded on the loading threads, into the asset stores.*
 
 ## Consequences
 
@@ -72,7 +72,7 @@ Sources: [Unity, Audio Source](https://docs.unity.com/en-us/engine/6000.7/manual
 - Only WAV and Ogg Vorbis are read. MP3, FLAC and Opus need other decoders; Symphonia's need an exception in `deny.toml`.
 - A streamed sound is decoded on the device thread. The file is in memory, so no disk read can stop the sound, but a slow machine with many streams could miss a buffer. Rodio's player takes locks on that thread every 5 ms. Kira does neither; this is the price of the licence.
 - A sound that is not streamed is decoded in the frame in which its source appears. A long file that is not streamed makes that frame long; music should be streamed.
-- Sounds are not in the asset stores of [ADR-0013](ADR-0013-assets.md): they have no handle, no load state, are not read on the loading threads, and stay in memory until the app ends. Moving them into the stores is its own work, after the demo.
+- Sounds are not in the asset stores of [ADR-0013](ADR-0013-assets.md): they have no handle, no load state, are not read on the loading threads, and stay in memory until the app ends. Moving them into the stores is its own work, after the demo. *Done by the addition of issue #578 below.*
 - A sound straight to one side is silent in the other ear. There is no filter by distance (Godot has one by default), no Doppler, no cone, no reverb, no occlusion and no head-related transfer function.
 - Rodio renamed most of its API in 0.22 and 0.23. An upgrade changes the few files of `vibe-audio` that name it.
 - The tests mix sound in an offline output and measure the samples, so CI checks what is heard without a device.
@@ -80,7 +80,43 @@ Sources: [Unity, Audio Source](https://docs.unity.com/en-us/engine/6000.7/manual
 
 ## Not decided here
 
-- Sound in the asset stores of ADR-0013, with handles and loading on threads.
+- Sound in the asset stores of ADR-0013, with handles and loading on threads. *Decided in the addition of issue #578 below.*
 - Effects on a group (reverb, filters), more groups, and a limit on the number of sounds that play.
 - Doppler, occlusion, head-related transfer functions.
 - How the editor shows and plays the sound components.
+
+## Addition (issue #578): sounds are assets of the stores
+
+Status: proposed with the pull request of issue #578; merging it is the maintainer's acceptance.
+
+### Context
+
+Decision 7 read a sound that is not streamed on the main thread, in the frame in which its source appeared, and kept every sound until the app ended. ADR-0013 names sound as a kind of asset of its stores, and its rules hold for every kind: a handle component derived from the component that names the asset, a store with the states, reading and decoding on the loading threads within the budget of a frame, one asset for one name, removal when nothing uses the asset, and packs. Three questions are left that ADR-0013 does not answer: what a store of sounds holds when sources may stream, how `vibe-audio` finds a sound, and what a source does while its sound loads.
+
+How Unity treats the first and the third question, read on 2026-12-13: the *Load Type* of an audio clip (*Decompress On Load*, *Compressed In Memory*, *Streaming*) is an import setting of the clip, that is of the asset, and not of the `AudioSource`. With *Load In Background*, "Unity defers play requests on AudioClips that are still loading in the background until the clip loads fully", and `AudioClip.loadState` gives the state. Unreal's pages on sound waves and stream caching could not be read (they gave no text to the fetch), so they are not used here.
+
+Source: [Unity, Audio Clip](https://docs.unity.com/en-us/engine/current/manual/audio/reference/class-audio-clip).
+
+### Options considered
+
+| Question | Options | Chosen |
+|---|---|---|
+| What the stores hold | A: one store of the bytes of files; a source decodes them when it plays. B: one store, whose form the first source that names the file decides. C: two kinds of asset, a decoded sound and the file of a streamed sound, each in its store. D: whether a sound is streamed is a setting beside its file (ADR-0026), as Unity's *Load Type* | C. A decodes in the frame or on the device thread when a sound starts, which is what this addition removes. B gives a form that depends on the order of the entities. D moves the field `streamed` out of `AudioSource`, which scene files have used since ADR-0027; it can come later, and C stays its store |
+| How `vibe-audio` finds a sound | A: it reads the handle component. B: it asks the table of names for the handle of the name in the source | B. The handle components are in `vibe-engine`, which `vibe-audio` does not depend on. The table is in `vibe-assets`, and a name is looked up only when a sound starts |
+| What a source does while its sound loads | A: the request is lost. B: it waits, and the sound starts from its beginning when it is loaded. C: it waits, and starts as far into the file as the time that it waited | B, as Unity defers a play request on a clip that loads in the background. C is the choice for music that has to keep time with something, which nothing in the engine needs yet |
+| How a streamed sound is read | A: the whole file into memory on a loading thread, decoded while it plays, as before. B: parts of the file on demand from the device thread | A. B reads a disk or a pack on the thread of the device, where a slow read is a gap in the sound, and the pack reader reads whole assets |
+
+### Decision
+
+1. **Two kinds of sound asset**, both types of `vibe-audio`: `Sound`, the samples of a file decoded whole, and `StreamedSound`, the bytes of a file that a source decodes while it plays. Their stores are `Assets<Sound>` and `Assets<StreamedSound>`, which `AssetPlugin` adds. A file that one source names streamed and another not streamed is two assets, as a picture that a `Material` and a `Skybox` both name.
+2. **The handle component** `AudioSourceAssets` is derived from `AudioSource` by `vibe-engine`, as the other handle components; its use, the marks, the events, holds and removal follow from it as for every asset.
+3. **The loading threads** read the file and decode it whole for a `Sound`, or open a decoder on it for a `StreamedSound`, so a file that is not a sound fails before it is played.
+4. **`vibe-audio` reads no file.** Its systems find the sound of a source in the stores through `AssetNames::find`, and run in the group `AudioSystems`, after the systems of the assets. Without the stores, as in an app with `AudioPlugin` and without `AssetPlugin`, sounds wait and the log says so once.
+5. **A request to play waits** for the sound, and the sound starts from its beginning in the frame in which it is loaded. `stop` ends the wait; a sound that fails is not played.
+
+### Consequences
+
+- No frame reads or decodes a sound. A long file that is not streamed costs memory, as before, and time on a loading thread, no longer in a frame.
+- A sound is heard some frames after its source appears, by the time that its file takes to load. A game that needs a sound at once holds it with `AssetHolds`, or shows its level when `WaitingForAssets` is gone.
+- A voice that plays holds the data of its store without a copy. Removal from the store does not cut a sound that plays.
+- `vibe-audio` alone plays only what is in the stores. Its tests put the sounds there with a system of their own; the loading itself is tested in `vibe-engine`.

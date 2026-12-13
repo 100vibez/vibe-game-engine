@@ -1,11 +1,17 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
-//! A game writes the path of a model, a texture, a sky picture or a font as text, in `Mesh`,
-//! `Material`, `Skybox`, `TextOnScreen`, `TextInWorld` and `Menu`. For each of them the engine keeps a
-//! second component on the same entity, with the handles of the assets that the text names. A
-//! game reads it and never writes it. The pattern is that of `Transform` and `GlobalTransform`.
+//! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
+//! `Mesh`, `Material`, `Skybox`, `TextOnScreen`, `TextInWorld`, `Menu` and `AudioSource`. For
+//! each of them the engine keeps a second component on the same entity, with the handles of the
+//! assets that the text names. A game reads it and never writes it. The pattern is that of
+//! `Transform` and `GlobalTransform`.
+
+mod sound;
+
+pub use sound::AudioSourceAssets;
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
+use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
@@ -362,14 +368,15 @@ fn derive_handles<T: NamesAssets>(
 /// the entities and remove the assets that nothing uses.
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
-/// pictures of materials, `Assets<HdrImage>` for sky pictures and `Assets<FontFile>` for
-/// fonts. Each answers for a handle with the state of the asset, and with its data when it is
-/// loaded.
+/// pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts,
+/// and `Assets<Sound>` and `Assets<StreamedSound>` for sounds. Each answers for a handle with
+/// the state of the asset, and with its data when it is loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
 /// colliders made from models, marks, removal. So a system in `Collect` or later sees, in the
 /// frame in which a name was written, the handle of the name, the state of its asset and the
-/// marks of the entity.
+/// marks of the entity. They run before the systems of sound (`AudioSystems`), so that a
+/// source plays in the frame in which its sound becomes loaded.
 ///
 /// An asset that nothing has used for the wait of `AssetRemovalWait` is removed. The
 /// resource `AssetHolds` keeps an asset loaded without an entity.
@@ -382,6 +389,8 @@ impl Plugin for AssetPlugin {
         app.insert_resource(Assets::<EncodedImage>::default());
         app.insert_resource(Assets::<HdrImage>::default());
         app.insert_resource(Assets::<FontFile>::default());
+        app.insert_resource(Assets::<Sound>::default());
+        app.insert_resource(Assets::<StreamedSound>::default());
         app.insert_resource(ModelImages::default());
         app.insert_resource(AssetWork::default());
         app.insert_resource(AssetQueue::default());
@@ -391,24 +400,33 @@ impl Plugin for AssetPlugin {
         app.add_event::<AssetLoaded>();
         app.add_event::<AssetFailed>();
         // They write the table of names, the stores and the notes of the frame, so they run
-        // in a row.
+        // in a row. The handles and the notes are grouped, because a chain takes at most 20
+        // systems.
         app.add_system_in(
             Phase::Derive,
             (
-                derive_handles::<Mesh>,
-                derive_handles::<Material>,
-                derive_handles::<Skybox>,
-                derive_handles::<TextOnScreen>,
-                derive_handles::<TextInWorld>,
-                derive_handles::<Menu>,
-                derive_handles::<Collider>,
-                note_changed::<MeshAssets>,
-                note_changed::<MaterialAssets>,
-                note_changed::<SkyboxAssets>,
-                note_changed::<TextOnScreenAssets>,
-                note_changed::<TextInWorldAssets>,
-                note_changed::<MenuAssets>,
-                note_changed::<ColliderAssets>,
+                (
+                    derive_handles::<Mesh>,
+                    derive_handles::<Material>,
+                    derive_handles::<Skybox>,
+                    derive_handles::<TextOnScreen>,
+                    derive_handles::<TextInWorld>,
+                    derive_handles::<Menu>,
+                    derive_handles::<Collider>,
+                    derive_handles::<AudioSource>,
+                )
+                    .chain(),
+                (
+                    note_changed::<MeshAssets>,
+                    note_changed::<MaterialAssets>,
+                    note_changed::<SkyboxAssets>,
+                    note_changed::<TextOnScreenAssets>,
+                    note_changed::<TextInWorldAssets>,
+                    note_changed::<MenuAssets>,
+                    note_changed::<ColliderAssets>,
+                    note_changed::<AudioSourceAssets>,
+                )
+                    .chain(),
                 count_holds,
                 load_assets,
                 note_model_colliders,
@@ -416,7 +434,8 @@ impl Plugin for AssetPlugin {
                 mark_entities,
                 remove_unused,
             )
-                .chain(),
+                .chain()
+                .before(AudioSystems),
         );
     }
 

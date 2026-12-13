@@ -118,6 +118,8 @@ fn remove(world: &mut World) {
         images: &mut images,
         skies: &mut Assets::<HdrImage>::default(),
         fonts: &mut Assets::default(),
+        sounds: &mut Assets::default(),
+        streams: &mut Assets::default(),
         model_images: &mut ModelImages::default(),
     };
     assert_eq!(

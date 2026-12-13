@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
+use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::World;
 use vibe_text::FontFile;
 
@@ -26,13 +27,16 @@ pub(crate) struct Stores<'a> {
     images: Option<&'a Assets<EncodedImage>>,
     skies: Option<&'a Assets<HdrImage>>,
     fonts: Option<&'a Assets<FontFile>>,
+    sounds: Option<&'a Assets<Sound>>,
+    streams: Option<&'a Assets<StreamedSound>>,
     model_images: Option<&'a ModelImages>,
     /// See [`AssetUses::removals`].
     removals: u64,
 }
 
 impl<'a> Stores<'a> {
-    /// The stores that a system has in its hands.
+    /// The stores that a system has in its hands. The stores of the sounds are not among
+    /// them: see [`Self::with_sounds`].
     pub fn new(
         models: &'a Assets<GltfScene>,
         images: &'a Assets<EncodedImage>,
@@ -44,9 +48,22 @@ impl<'a> Stores<'a> {
             images: Some(images),
             skies: Some(skies),
             fonts: Some(fonts),
+            sounds: None,
+            streams: None,
             model_images: None,
             removals: 0,
         }
+    }
+
+    /// The same stores, with those of the sounds.
+    pub fn with_sounds(
+        mut self,
+        sounds: &'a Assets<Sound>,
+        streams: &'a Assets<StreamedSound>,
+    ) -> Self {
+        self.sounds = Some(sounds);
+        self.streams = Some(streams);
+        self
     }
 
     /// The stores of a world. A world without them has no asset.
@@ -56,6 +73,8 @@ impl<'a> Stores<'a> {
             images: world.get_resource(),
             skies: world.get_resource(),
             fonts: world.get_resource(),
+            sounds: world.get_resource(),
+            streams: world.get_resource(),
             model_images: world.get_resource(),
             removals: world
                 .get_resource::<AssetUses>()
@@ -83,6 +102,16 @@ impl<'a> Stores<'a> {
         find(self.fonts, id)
     }
 
+    /// A sound.
+    pub fn sound(&self, id: AssetId) -> Found<&'a Sound> {
+        find(self.sounds, id)
+    }
+
+    /// The file of a sound that is streamed.
+    pub fn stream(&self, id: AssetId) -> Found<&'a StreamedSound> {
+        find(self.streams, id)
+    }
+
     /// A loaded model, to give to a thread. Nothing is copied.
     pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
         self.models?.share(id)
@@ -95,6 +124,8 @@ impl<'a> Stores<'a> {
             Named::Image(id) => matches!(self.image(id), Found::Waiting),
             Named::Sky(id) => matches!(self.sky(id), Found::Waiting),
             Named::Font(id) => matches!(self.font(id), Found::Waiting),
+            Named::Sound(id) => matches!(self.sound(id), Found::Waiting),
+            Named::Stream(id) => matches!(self.stream(id), Found::Waiting),
         }
     }
 
@@ -105,6 +136,8 @@ impl<'a> Stores<'a> {
             Named::Image(id) => matches!(self.image(id), Found::Loaded(_)),
             Named::Sky(id) => matches!(self.sky(id), Found::Loaded(_)),
             Named::Font(id) => matches!(self.font(id), Found::Loaded(_)),
+            Named::Sound(id) => matches!(self.sound(id), Found::Loaded(_)),
+            Named::Stream(id) => matches!(self.stream(id), Found::Loaded(_)),
         }
     }
 
@@ -123,6 +156,8 @@ impl<'a> Stores<'a> {
             Named::Image(id) => is_new(self.images, id),
             Named::Sky(id) => is_new(self.skies, id),
             Named::Font(id) => is_new(self.fonts, id),
+            Named::Sound(id) => is_new(self.sounds, id),
+            Named::Stream(id) => is_new(self.streams, id),
         }
     }
 
@@ -139,6 +174,8 @@ impl<'a> Stores<'a> {
             Named::Image(id) => reason(self.images, id),
             Named::Sky(id) => reason(self.skies, id),
             Named::Font(id) => reason(self.fonts, id),
+            Named::Sound(id) => reason(self.sounds, id),
+            Named::Stream(id) => reason(self.streams, id),
         }
     }
 

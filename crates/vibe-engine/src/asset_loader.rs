@@ -9,6 +9,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
     Handle, HdrImage, HdrLoader, ImportSettings, LoadState, NormalGreen,
 };
+use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Resource, World};
 use vibe_text::FontFile;
 
@@ -21,6 +22,8 @@ pub(crate) enum Content {
     Image(EncodedImage),
     Sky(HdrImage),
     Font(FontFile),
+    Sound(Sound),
+    Stream(StreamedSound),
 }
 
 /// Reads and decodes the file of an asset. Any thread can call it.
@@ -45,6 +48,14 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
         Named::Font(_) => {
             let font = FontFile::new(bytes()?).map(Content::Font);
             font.ok_or_else(|| "the file is not a font that can be read".to_string())
+        }
+        Named::Sound(_) => {
+            let sound = Sound::decode(bytes()?).map(Content::Sound);
+            sound.map_err(|err| err.to_string())
+        }
+        Named::Stream(_) => {
+            let sound = StreamedSound::new(bytes()?).map(Content::Stream);
+            sound.map_err(|err| err.to_string())
         }
     }
 }
@@ -78,6 +89,8 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     let mut images: Assets<EncodedImage> = take(world);
     let mut skies: Assets<HdrImage> = take(world);
     let mut fonts: Assets<FontFile> = take(world);
+    let mut sounds: Assets<Sound> = take(world);
+    let mut streams: Assets<StreamedSound> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: reader.unwrap_or_default(),
@@ -87,6 +100,8 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
         images: &mut images,
         skies: &mut skies,
         fonts: &mut fonts,
+        sounds: &mut sounds,
+        streams: &mut streams,
         model_images: &mut model_images,
     };
     for named in wanted {
@@ -97,11 +112,15 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     images.take_changes();
     skies.take_changes();
     fonts.take_changes();
+    sounds.take_changes();
+    streams.take_changes();
     world.insert_resource(names);
     world.insert_resource(models);
     world.insert_resource(images);
     world.insert_resource(skies);
     world.insert_resource(fonts);
+    world.insert_resource(sounds);
+    world.insert_resource(streams);
     world.insert_resource(model_images);
 }
 
@@ -132,6 +151,8 @@ pub(crate) struct Loader<'a> {
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
     pub fonts: &'a mut Assets<FontFile>,
+    pub sounds: &'a mut Assets<Sound>,
+    pub streams: &'a mut Assets<StreamedSound>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -155,7 +176,7 @@ impl Loader<'_> {
     /// `None` for an asset that is not new, and for one without a name, which fails here.
     pub fn begin(&mut self, named: Named) -> Option<String> {
         let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
-        if !stores.is_new(named) {
+        if !stores.with_sounds(self.sounds, self.streams).is_new(named) {
             return None;
         }
         self.set_state(named, LoadState::Loading);
@@ -188,6 +209,12 @@ impl Loader<'_> {
             }
             Ok(Content::Font(font)) => {
                 self.fonts.insert_with_id(named.id(), font);
+            }
+            Ok(Content::Sound(sound)) => {
+                self.sounds.insert_with_id(named.id(), sound);
+            }
+            Ok(Content::Stream(sound)) => {
+                self.streams.insert_with_id(named.id(), sound);
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
@@ -229,6 +256,8 @@ impl Loader<'_> {
             Named::Image(id) => self.images.set_load_state(&Handle::new(id), state),
             Named::Sky(id) => self.skies.set_load_state(&Handle::new(id), state),
             Named::Font(id) => self.fonts.set_load_state(&Handle::new(id), state),
+            Named::Sound(id) => self.sounds.set_load_state(&Handle::new(id), state),
+            Named::Stream(id) => self.streams.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -240,6 +269,7 @@ impl Loader<'_> {
             Named::Image(_) => "texture",
             Named::Sky(_) => "sky picture",
             Named::Font(_) => "font",
+            Named::Sound(_) | Named::Stream(_) => "sound",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));

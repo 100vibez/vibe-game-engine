@@ -1,8 +1,8 @@
 //! Loading the assets that entities name, into the stores of the world (REQ-ASSET-005 to 008).
 //!
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
-//! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`) and
-//! fonts (`FontFile`).
+//! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
+//! (`FontFile`), and sounds, decoded (`Sound`) or for streaming (`StreamedSound`).
 //! The systems here run in the phase `Derive`, after the handle components were written. They
 //! give the file of each asset that is new to threads that read and decode it
 //! (REQ-ASSET-009), take what the threads have finished into the stores, and send an event
@@ -19,6 +19,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene,
     Handle, HandleUntyped, HdrImage, LoadState,
 };
+use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{
     Changed, Component, Entity, EventWriter, OptionalRes, Query, RemovedComponents, Res, ResMut,
 };
@@ -42,13 +43,22 @@ pub(crate) enum Named {
     Sky(AssetId),
     /// The file of a font.
     Font(AssetId),
+    /// A sound that is decoded whole before it plays.
+    Sound(AssetId),
+    /// The file of a sound that is decoded while it plays.
+    Stream(AssetId),
 }
 
 impl Named {
     /// The handle of the asset.
     pub fn id(self) -> AssetId {
         match self {
-            Self::Model(id) | Self::Image(id) | Self::Sky(id) | Self::Font(id) => id,
+            Self::Model(id)
+            | Self::Image(id)
+            | Self::Sky(id)
+            | Self::Font(id)
+            | Self::Sound(id)
+            | Self::Stream(id) => id,
         }
     }
 }
@@ -165,6 +175,9 @@ type StoresMut<'w> = (
     ResMut<'w, AssetUses>,
 );
 
+/// The stores of the sounds.
+type SoundsMut<'w> = (ResMut<'w, Assets<Sound>>, ResMut<'w, Assets<StreamedSound>>);
+
 /// Where the files are read, and how much time taking them may use in a frame.
 type Reading<'w> = (
     ResMut<'w, AssetQueue>,
@@ -183,11 +196,12 @@ pub(crate) fn load_assets(
     mut work: ResMut<AssetWork>,
     mut names: ResMut<AssetNames>,
     (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses): StoresMut<'_>,
+    (mut sounds, mut streams): SoundsMut<'_>,
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
     let wanted = take_wanted(&mut work);
-    let stores = Stores::new(&models, &images, &skies, &fonts);
+    let stores = Stores::new(&models, &images, &skies, &fonts).with_sounds(&sounds, &streams);
     let has_new = wanted.iter().any(|named| stores.is_new(*named));
     let mut spent = Duration::ZERO;
     if has_new || queue.is_loading() {
@@ -199,6 +213,8 @@ pub(crate) fn load_assets(
             images: &mut images,
             skies: &mut skies,
             fonts: &mut fonts,
+            sounds: &mut sounds,
+            streams: &mut streams,
             model_images: &mut model_images,
         };
         let budget = budget.get().copied().unwrap_or_default();
@@ -214,25 +230,35 @@ pub(crate) fn load_assets(
     if queue.spent() != spent {
         queue.set_spent(spent);
     }
-    let mut send = |id: AssetId, state: LoadState| {
-        let (asset, name) = (HandleUntyped::new(id), names.name_of(id).cloned());
-        match state {
-            LoadState::Loaded => loaded.send(AssetLoaded { asset, name }),
-            LoadState::Failed(reason) => failed.send(AssetFailed {
-                asset,
-                name,
-                reason,
-            }),
-            LoadState::NotLoaded | LoadState::Loading => {}
-        }
-    };
+    let mut send = |id, state| send_event(&names, (&mut loaded, &mut failed), id, state);
     let mut changed = false;
     changed |= report(&mut models, &mut send);
     changed |= report(&mut images, &mut send);
     changed |= report(&mut skies, &mut send);
     changed |= report(&mut fonts, &mut send);
+    changed |= report(&mut sounds, &mut send);
+    changed |= report(&mut streams, &mut send);
     if changed {
         work.states_changed = true;
+    }
+}
+
+/// Sends the event of an asset that became loaded or failed.
+fn send_event(
+    names: &AssetNames,
+    (loaded, failed): (&mut EventWriter<AssetLoaded>, &mut EventWriter<AssetFailed>),
+    id: AssetId,
+    state: LoadState,
+) {
+    let (asset, name) = (HandleUntyped::new(id), names.name_of(id).cloned());
+    match state {
+        LoadState::Loaded => loaded.send(AssetLoaded { asset, name }),
+        LoadState::Failed(reason) => failed.send(AssetFailed {
+            asset,
+            name,
+            reason,
+        }),
+        LoadState::NotLoaded | LoadState::Loading => {}
     }
 }
 

@@ -7,6 +7,11 @@
 //! and comes from its side. [`AudioVolumes`] turns all sounds, the music or the effects up
 //! and down.
 //!
+//! The files of the sounds are assets (ADR-0013): the engine reads and decodes them on its
+//! loading threads into the stores `Assets<`[`Sound`]`>` and `Assets<`[`StreamedSound`]`>`,
+//! and a source plays once its sound is there. This crate reads no file; the `AssetPlugin` of
+//! `vibe-engine` loads the sounds.
+//!
 //! The library under it, `rodio`, is private to this crate. Without a sound device the
 //! engine runs, plays nothing and says so once in the log.
 //!
@@ -26,6 +31,7 @@
 mod components;
 mod output;
 mod plugin;
+mod sound;
 mod sounds;
 mod spatial;
 mod systems;
@@ -35,8 +41,9 @@ mod volumes;
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
 pub use output::{AudioOutput, AudioOutputKind, AudioSettings, OutputStatus};
 pub use plugin::AudioPlugin;
+pub use sound::{Sound, SoundError, StreamedSound};
 pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};
-pub use systems::SMALLEST_PITCH;
+pub use systems::{AudioSystems, SMALLEST_PITCH};
 pub use volumes::AudioVolumes;
 
 /// Version information for the audio crate.

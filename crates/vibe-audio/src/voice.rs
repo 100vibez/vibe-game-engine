@@ -11,22 +11,17 @@ use std::time::Duration;
 
 use rodio::{ChannelCount, SampleRate, Source};
 
-/// The samples of a sound that is decoded at once: interleaved, with their channels and rate.
-pub(crate) struct Decoded {
-    pub samples: Vec<f32>,
-    pub channels: ChannelCount,
-    pub rate: SampleRate,
-}
+use crate::sound::Sound;
 
 /// A decoded sound, played once or in a loop.
 pub(crate) struct Samples {
-    sound: Arc<Decoded>,
+    sound: Arc<Sound>,
     next: usize,
     looped: bool,
 }
 
 impl Samples {
-    pub(crate) fn new(sound: Arc<Decoded>, looped: bool) -> Self {
+    pub(crate) fn new(sound: Arc<Sound>, looped: bool) -> Self {
         Self {
             sound,
             next: 0,
@@ -249,8 +244,8 @@ fn rate_at(rate: SampleRate, speed: f32) -> SampleRate {
 mod tests {
     use super::*;
 
-    fn decoded(samples: Vec<f32>, channels: u16) -> Arc<Decoded> {
-        Arc::new(Decoded {
+    fn decoded(samples: Vec<f32>, channels: u16) -> Arc<Sound> {
+        Arc::new(Sound {
             samples,
             channels: NonZero::new(channels).expect("not zero"),
             rate: NonZero::new(1000).expect("not zero"),

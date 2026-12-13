@@ -158,8 +158,8 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{
-        AssetPlugin, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets,
-        TextInWorldAssets, TextOnScreenAssets,
+        AssetPlugin, AudioSourceAssets, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets,
+        SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
@@ -175,7 +175,7 @@ pub mod prelude {
     // ===== AUDIO =====
     pub use crate::audio::{
         AudioGroup, AudioListener, AudioOutput, AudioPlugin, AudioSettings, AudioSource,
-        AudioVolumes,
+        AudioVolumes, Sound, StreamedSound,
     };
 
     // ===== CONVENIENCE =====

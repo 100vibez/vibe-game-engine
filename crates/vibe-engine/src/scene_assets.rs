@@ -11,6 +11,7 @@ use vibe_assets::{
     build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath, AssetReader, AssetRoot,
     GltfLoader,
 };
+use vibe_audio::AudioSource;
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
@@ -147,8 +148,9 @@ impl SceneAssets {
     }
 }
 
-/// Finds the assets that the scenes name: every model, picture, sky picture and font that a
-/// `Mesh`, a `Material`, a `Skybox`, a `TextOnScreen` or a `TextInWorld` of an entity names,
+/// Finds the assets that the scenes name: every model, picture, sky picture, font and sound
+/// that a `Mesh`, a `Material`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or an
+/// `AudioSource` of an entity names,
 /// and every file that such a model names as a file of its own (a buffer, and a picture that one
 /// of its materials shows).
 ///
@@ -217,8 +219,9 @@ fn model_of(entity: &EntityData) -> Option<String> {
     }
 }
 
-/// The pictures that the `Material` and the `Skybox` of an entity name, and the font that
-/// its `TextOnScreen`, its `TextInWorld` and its `Menu` name.
+/// The pictures that the `Material` and the `Skybox` of an entity name, the font that its
+/// `TextOnScreen`, its `TextInWorld` and its `Menu` name, and the sound that its `AudioSource`
+/// names.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
@@ -241,6 +244,10 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     let menu = entity.get_component("Menu");
     if let Some(menu) = menu.and_then(|data| data.to_value::<Menu>().ok()) {
         files.extend(menu.look.text.font);
+    }
+    let source = entity.get_component("AudioSource");
+    if let Some(source) = source.and_then(|data| data.to_value::<AudioSource>().ok()) {
+        files.extend(Some(source.sound).filter(|sound| !sound.trim().is_empty()));
     }
     files
 }

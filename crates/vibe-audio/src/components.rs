@@ -67,6 +67,7 @@ pub(crate) enum Request {
 /// "AudioSource": { "sound": "sounds/hum.ogg", "looped": true, "min_distance": 2.0 }
 /// ```
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AudioSource {
     /// The file: a WAV or Ogg Vorbis file, by its path against the asset root. The format
     /// is told by the content, not by the name.
@@ -235,6 +236,16 @@ vibe_core::component!(AudioListener);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_that_is_left_out_takes_its_default() {
+        let json = r#"{ "sound": "sounds/hum.wav", "looped": true, "min_distance": 2.0 }"#;
+        let source: AudioSource = serde_json::from_str(json).expect("a source");
+        let expected = AudioSource::new("sounds/hum.wav")
+            .looping()
+            .with_distances(2.0, 500.0);
+        assert_eq!(source, expected);
+    }
 
     #[test]
     fn a_request_is_taken_once() {
