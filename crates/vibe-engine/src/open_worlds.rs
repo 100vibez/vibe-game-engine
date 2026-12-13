@@ -35,7 +35,7 @@ pub enum WorldState {
     /// loaded part of the world is being read or put into the running world.
     Waiting,
     /// The world is open: its always loaded part is in the running world. The handle names
-    /// the spawn of that part ([`SceneSpawner::entities`]).
+    /// the spawn of that part ([`SceneSpawner::entities`](crate::scene::SceneSpawner::entities)).
     Open(SceneHandle),
     /// The world could not be read or its always loaded part could not be spawned.
     /// Nothing of it is in the running world.
@@ -95,6 +95,10 @@ struct OpenWorld {
 /// in which its last unit appears, and a world is [`WorldState::Open`] in the frame in
 /// which the last unit of its always loaded part appears. The cells of a world are
 /// loaded once it is open.
+///
+/// One thing of a unit can come later: a component that names an entity of a unit of the
+/// same part that is not there yet. It is put on its entity in the frame in which the
+/// last unit of the part appears. So a loaded cell and an open world have all of it.
 ///
 /// Cells are read in the order of their distance to a load point, the nearest first, and
 /// of the cells that were read the nearest gets its units first.

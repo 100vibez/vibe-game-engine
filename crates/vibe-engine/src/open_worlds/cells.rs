@@ -73,7 +73,7 @@ pub enum CellState {
     /// its units can be there already.
     Loading,
     /// The entities of the cell are in the running world. The handle names their spawn
-    /// ([`SceneSpawner::entities`]).
+    /// ([`SceneSpawner::entities`](crate::scene::SceneSpawner::entities)).
     Loaded(SceneHandle),
     /// The cell could not be read or spawned. Nothing of it is in the running world, and
     /// it is not tried again while the world is open.
