@@ -1,5 +1,5 @@
-//! The command that changes the values of an entity: its Enabled flag, its transform and its
-//! components.
+//! The command that changes the values of an entity: its Enabled flag, its transform, its
+//! tags and its components.
 
 use uuid::Uuid;
 use vibe_core::Transform;
@@ -14,6 +14,8 @@ pub struct EntityValues {
     pub enabled: bool,
     /// The local transform.
     pub transform: Transform,
+    /// The tags, in their order.
+    pub tags: Vec<String>,
     /// The components, keyed by name.
     pub components: Components,
 }
@@ -24,6 +26,7 @@ impl EntityValues {
         Self {
             enabled: entity.enabled,
             transform: entity.transform,
+            tags: entity.tags.clone(),
             components: entity.components.clone(),
         }
     }
@@ -32,6 +35,7 @@ impl EntityValues {
     pub fn same_as(&self, other: &Self) -> bool {
         let (a, b) = (&self.transform, &other.transform);
         self.enabled == other.enabled
+            && self.tags == other.tags
             && a.position == b.position
             && a.rotation == b.rotation
             && a.scale == b.scale
@@ -47,6 +51,7 @@ impl EntityValues {
     fn apply_to(&self, entity: &mut EntityData) {
         entity.enabled = self.enabled;
         entity.transform = self.transform;
+        entity.tags.clone_from(&self.tags);
         entity.components.clone_from(&self.components);
     }
 }

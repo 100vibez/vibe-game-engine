@@ -63,7 +63,7 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 
 // Game builder for scene-driven development
 mod game;
-pub use game::{Game, InitialSceneError, SceneSource};
+pub use game::{Game, InitialSceneError, SceneSource, WRITE_COMPONENT_TYPES};
 pub use open_worlds::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 

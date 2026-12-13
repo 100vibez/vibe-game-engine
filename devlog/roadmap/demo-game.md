@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558, #561, #569, #599)
+**Last updated:** 2026-12-13 (#558, #561, #569, #573, #599)
 
 ---
 
@@ -81,15 +81,15 @@ choice between real alternatives.
 | G4 | **Ray casts with normals and filters**, and shape casts. **Done** (#567). The demo picks up with a ray cast and finds what is on a plate with a shape cast (#599) | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file. Issue #564, pull request #569: REQ-INPUT-008 to 012 | Walking and looking; keys the player can change later | Written: `docs/decisions/ADR-0024-actions-with-a-value.md`, because the public API of `vibe-input` changes (`devlog/process/sdlc.md`, 4.3) |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | Yes: [ADR-0030](../../docs/decisions/ADR-0030-colliders-from-models.md). Built in #583 (issue #582): REQ-PHYS-025 to REQ-PHYS-028 |
-| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
-| G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
+| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: [ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), the game writes `Components.vtypes`. In review: #580 (REQ-EDITOR-073 to 077) |
+| G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Decided in ADR-0028: the editor starts the program of the game on the scene. How it names and starts the program is still open |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
 | G10 | **Audio**: sounds and music, volume, sounds placed in 3D | Done in #577: rodio, [ADR-0027](../../docs/decisions/ADR-0027-sound.md), REQ-AUDIO-001 to 005 | Yes: which library |
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
 | G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
-| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. In review: issue #565, pull request #598, REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
+| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. Done in #598 (issue #565): REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
 saved games. Each may follow later; the demo does not wait for them.
@@ -116,8 +116,14 @@ The courtyard, built from primitives, played with `cargo run`.
   run the game without a window, one fixed step in each frame, with keys and mouse motion
   given frame by frame: each piece alone (`pieces.rs`) and the whole level from the start to
   the exit (`playthrough.rs`).
-- **Left for the check:** the same playthrough from a recorded file, once #565 is merged; and
-  the same run on x86 and ARM (#600).
+- **The recorded playthrough, issue #605.** `playthrough.rs` plays
+  `demo/game/tests/recordings/courtyard.json` with `InputPlayer` and checks that the player
+  reaches the ledge, the box, the plate, the open gate and the room, in that order, and that
+  two runs of the recording in one process end the same. The file is made from the acts
+  written in the test by `InputRecorder`, and made again with
+  `cargo test -p vibe-demo --test playthrough -- --ignored make_the_recording`; a test fails
+  when the file is not the recording of the acts.
+- **Left:** the same run on x86 and ARM (#600).
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 
@@ -163,7 +169,7 @@ These are answered in the decision records named above, not here:
 - ~~Where the demo lives in the repository (a `demo/` folder, or under `examples/`), and whether
   its project folder is the one the editor opens.~~ In `demo/`: the project that the editor
   opens is `demo/project/`, the crate is `demo/game/` (ADR-0023).
-- How the editor learns the components of a game: from a description the game writes out, or by
-  building the game into the editor.
-- Whether play mode runs inside the editor's process or starts the game.
+- How the editor learns the components of a game, and whether play mode runs inside the
+  editor's process: answered by ADR-0028. The game writes a description of its components into
+  its project, and play mode starts the program of the game.
 - Which UI toolkit for games. (The audio library is rodio: ADR-0027.)

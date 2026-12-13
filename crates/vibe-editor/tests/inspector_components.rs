@@ -7,7 +7,10 @@ use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
 use vibe_physics::{Collider, RigidBodyType};
-use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
+use vibe_renderer::{
+    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+    TextOnScreen,
+};
 use vibe_scene::{ComponentData, ComponentRegistry, EntityData, EntityIdMap, SceneSpawner};
 
 use crate::support::*;
@@ -99,6 +102,8 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert!(world.get::<RigidBodyType>(lamp).is_some());
     assert!(world.get::<Skybox>(lamp).is_some());
     assert!(world.get::<SpotLight>(lamp).is_some());
+    assert!(world.get::<TextInWorld>(lamp).is_some());
+    assert!(world.get::<TextOnScreen>(lamp).is_some());
 }
 
 #[test]
@@ -118,6 +123,10 @@ fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
     assert!(!session.add_component(id, NewComponent::Camera), "twice");
     for component in session.addable_components(id) {
         assert!(session.add_component(id, component));
+    }
+    // The described types of the engine are in the menu too (REQ-EDITOR-073).
+    for name in session.addable_game_components(id) {
+        assert!(session.add_game_component(id, &name));
     }
     harness.run();
     assert!(is_disabled(&harness, "Add Component"));

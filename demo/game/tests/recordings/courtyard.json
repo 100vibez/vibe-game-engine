@@ -1,0 +1,31 @@
+{
+  "step_nanos": 16666666,
+  "frame_count": 769,
+  "frames": [
+    {"frame":0,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":135,"input":[{"key":{"key":"W","pressed":false}}]},
+    {"frame":136,"input":[{"raw_motion":{"x":-785.39813,"y":0.0}}]},
+    {"frame":137,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":145,"input":[{"key":{"key":"Space","pressed":true}}]},
+    {"frame":146,"input":[{"key":{"key":"Space","pressed":false}}]},
+    {"frame":205,"input":[{"key":{"key":"W","pressed":false}}]},
+    {"frame":206,"input":[{"raw_motion":{"x":0.0,"y":331.61255}}]},
+    {"frame":207,"input":[{"key":{"key":"E","pressed":true}}]},
+    {"frame":208,"input":[{"key":{"key":"E","pressed":false}}]},
+    {"frame":219,"input":[{"raw_motion":{"x":0.0,"y":-331.61255}}]},
+    {"frame":220,"input":[{"raw_motion":{"x":1570.7963,"y":0.0}}]},
+    {"frame":221,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":334,"input":[{"key":{"key":"W","pressed":false}}]},
+    {"frame":335,"input":[{"raw_motion":{"x":-785.39813,"y":0.0}}]},
+    {"frame":336,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":387,"input":[{"key":{"key":"W","pressed":false}}]},
+    {"frame":408,"input":[{"key":{"key":"E","pressed":true}}]},
+    {"frame":409,"input":[{"key":{"key":"E","pressed":false}}]},
+    {"frame":530,"input":[{"raw_motion":{"x":-785.39813,"y":0.0}}]},
+    {"frame":531,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":576,"input":[{"key":{"key":"W","pressed":false}}]},
+    {"frame":577,"input":[{"raw_motion":{"x":785.39813,"y":0.0}}]},
+    {"frame":578,"input":[{"key":{"key":"W","pressed":true}}]},
+    {"frame":768,"input":[{"key":{"key":"W","pressed":false}}]}
+  ]
+}
