@@ -1,0 +1,355 @@
+{
+  "format_version": 2,
+  "id": "ac7803ce-0219-4334-a83c-82e5e86bfc94",
+  "name": "Grey",
+  "entities": [
+    {
+      "id": "9abe36b9-5b8b-44d3-8c9c-42306610a078",
+      "name": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          40.0,
+          1.0,
+          40.0
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.5,
+            0.5,
+            0.5,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.8999999761581421
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Plane"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "26affe0d-d287-4de9-8d1a-5bd7bf4cb6e5",
+      "name": "Box",
+      "transform": {
+        "position": [
+          2.0,
+          0.5,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.699999988079071,
+            0.699999988079071,
+            0.699999988079071,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.8999999761581421
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4a5747df-dfcf-4935-928e-2b2ee101c70c",
+      "name": "Crate",
+      "transform": {
+        "position": [
+          -3.0,
+          1.0,
+          -6.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.6000000238418579,
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.8999999761581421
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "48c1e3aa-1e6e-4af5-8964-62cd666ec964",
+      "name": "Step",
+      "transform": {
+        "position": [
+          4.0,
+          0.25,
+          -7.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.0,
+          0.5,
+          2.0
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.6499999761581421,
+            0.6499999761581421,
+            0.6499999761581421,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.8999999761581421
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0d07809e-0ce1-4c09-841f-e535af76a45d",
+      "name": "Wall",
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          -12.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          3.0,
+          0.5
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.550000011920929,
+            0.550000011920929,
+            0.550000011920929,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.8999999761581421
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "168dd749-3ceb-4b02-be4a-7b16818d8f0d",
+      "name": "Sun",
+      "transform": {
+        "position": [
+          0.0,
+          10.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "DirectionalLight": {
+          "cast_shadows": true,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "direction": [
+            -0.4000000059604645,
+            -1.0,
+            -0.30000001192092896
+          ],
+          "intensity": 1.2000000476837158,
+          "shadow_bias": 0.0020000000949949026,
+          "shadow_distance": 40.0,
+          "shadow_resolution": 2048
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "550b0d35-f98f-45be-96e4-d57eef0fe135",
+      "name": "Camera",
+      "transform": {
+        "position": [
+          0.0,
+          1.7,
+          4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Camera": {
+          "is_active": true,
+          "projection": {
+            "Perspective": {
+              "aspect": 1.7777777910232544,
+              "far": 500.0,
+              "fov": 70.0,
+              "near": 0.10000000149011612
+            }
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a8f871a8-0c4a-4f20-aa71-604a280c51ea",
+      "name": "Sky",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Skybox": {
+          "intensity": 1.0,
+          "picture": null,
+          "rotation": 0.0
+        }
+      },
+      "enabled": true
+    }
+  ]
+}
