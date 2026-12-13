@@ -82,7 +82,7 @@ Two trials showed that B and C can be built: a game crate with a component, a re
 | 5 | The renderer: the copy step as a phase that reads changes | 1, 3; with the rendering work | Not started |
 | 6 | Assets: handles in components, loading state as data | | Study done (#327). Decided in [ADR-0013](ADR-0013-assets.md); lines 1 to 6 of its order of work are done |
 | 7 | World to document, through the registry | 2b | Not started |
-| 8 | User interface, editor, audio: their own studies | | Not started |
+| 8 | User interface, editor, audio: their own studies | | The menus of games are components and systems ([ADR-0029](ADR-0029-game-ui.md)). The rest not started |
 | Apart | The glossary, and the words "prefab", "cook" and "streaming source" | | Done (#254) |
 | Apart | The upgrade of the library | 2b | Not started |
 

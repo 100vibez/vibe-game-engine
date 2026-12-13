@@ -1,7 +1,7 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture or a font as text, in `Mesh`,
-//! `Material`, `Skybox`, `TextOnScreen` and `TextInWorld`. For each of them the engine keeps a
+//! `Material`, `Skybox`, `TextOnScreen`, `TextInWorld` and `Menu`. For each of them the engine keeps a
 //! second component on the same entity, with the handles of the assets that the text names. A
 //! game reads it and never writes it. The pattern is that of `Transform` and `GlobalTransform`.
 
@@ -14,6 +14,8 @@ use vibe_core::{App, Phase, Plugin};
 use vibe_physics::Collider;
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
 use vibe_text::FontFile;
+
+use crate::ui::Menu;
 
 use crate::asset_holds::{count_holds, AssetHolds};
 use crate::asset_loading::{
@@ -158,6 +160,23 @@ impl TextInWorldAssets {
     }
 }
 
+/// The handle of the font that the `Menu` of an entity names.
+///
+/// A menu in the font that comes with the engine has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuAssets {
+    font: Handle<FontFile>,
+}
+vibe_core::component!(MenuAssets);
+
+impl MenuAssets {
+    /// The font.
+    #[must_use]
+    pub fn font(&self) -> Handle<FontFile> {
+        self.font
+    }
+}
+
 impl AssetHandles for MeshAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Model(self.model.id()));
@@ -198,6 +217,12 @@ impl AssetHandles for TextOnScreenAssets {
 }
 
 impl AssetHandles for TextInWorldAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(Named::Font(self.font.id()));
+    }
+}
+
+impl AssetHandles for MenuAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Font(self.font.id()));
     }
@@ -288,6 +313,15 @@ impl NamesAssets for TextOnScreen {
     }
 }
 
+impl NamesAssets for Menu {
+    type Handles = MenuAssets;
+
+    fn handles(&self, names: &mut AssetNames) -> Option<MenuAssets> {
+        let font = names.handle(self.look.text.font.as_deref()?);
+        Some(MenuAssets { font })
+    }
+}
+
 impl NamesAssets for TextInWorld {
     type Handles = TextInWorldAssets;
 
@@ -366,12 +400,14 @@ impl Plugin for AssetPlugin {
                 derive_handles::<Skybox>,
                 derive_handles::<TextOnScreen>,
                 derive_handles::<TextInWorld>,
+                derive_handles::<Menu>,
                 derive_handles::<Collider>,
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
                 note_changed::<TextOnScreenAssets>,
                 note_changed::<TextInWorldAssets>,
+                note_changed::<MenuAssets>,
                 note_changed::<ColliderAssets>,
                 count_holds,
                 load_assets,

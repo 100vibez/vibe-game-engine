@@ -2,7 +2,7 @@
 //!
 //! This module provides keyboard input state tracking and management.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use vibe_core::KeyCode;
 
 /// Tracks the state of a single key.
@@ -24,6 +24,10 @@ pub struct KeyState {
 pub struct Keyboard {
     /// Map of key codes to their current state.
     key_states: HashMap<KeyCode, KeyState>,
+    /// The keys that something took in this frame, such as a menu that is shown.
+    taken: HashSet<KeyCode>,
+    /// Whether every key is taken in this frame.
+    all_taken: bool,
 }
 vibe_core::resource!(Keyboard);
 
@@ -31,31 +35,53 @@ impl Keyboard {
     /// Creates a new keyboard input tracker.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            key_states: HashMap::new(),
-        }
+        Self::default()
     }
 
     /// Returns true if the specified key is currently pressed.
+    ///
+    /// A key that was taken in this frame ([`Self::take`]) reads as up.
     #[must_use]
     pub fn pressed(&self, key: KeyCode) -> bool {
-        self.key_states.get(&key).is_some_and(|state| state.pressed)
+        self.state(key).is_some_and(|state| state.pressed)
     }
 
     /// Returns true if the specified key was just pressed this frame.
     #[must_use]
     pub fn just_pressed(&self, key: KeyCode) -> bool {
-        self.key_states
-            .get(&key)
-            .is_some_and(|state| state.just_pressed)
+        self.state(key).is_some_and(|state| state.just_pressed)
     }
 
     /// Returns true if the specified key was just released this frame.
     #[must_use]
     pub fn just_released(&self, key: KeyCode) -> bool {
-        self.key_states
-            .get(&key)
-            .is_some_and(|state| state.just_released)
+        self.state(key).is_some_and(|state| state.just_released)
+    }
+
+    /// Takes a key for the rest of this frame: the systems that run after read it as up, not
+    /// pressed and not released. A menu that is shown takes the keys that it uses, so that
+    /// the game does not also act on them (REQ-UI-004). The key is back in the next frame.
+    pub fn take(&mut self, key: KeyCode) {
+        self.taken.insert(key);
+    }
+
+    /// Takes every key for the rest of this frame, as [`Self::take`] does for one.
+    pub fn take_all(&mut self) {
+        self.all_taken = true;
+    }
+
+    /// Whether a key was taken in this frame.
+    #[must_use]
+    pub fn is_taken(&self, key: KeyCode) -> bool {
+        self.all_taken || self.taken.contains(&key)
+    }
+
+    /// The state of a key that was not taken.
+    fn state(&self, key: KeyCode) -> Option<&KeyState> {
+        if self.is_taken(key) {
+            return None;
+        }
+        self.key_states.get(&key)
     }
 
     /// Processes a key event from the windowing system.
@@ -91,7 +117,8 @@ impl Keyboard {
         }
     }
 
-    /// Clears the `just_pressed` and `just_released` states for all keys.
+    /// Clears the `just_pressed` and `just_released` states for all keys, and gives back the
+    /// keys that were taken.
     ///
     /// This should be called at the end of each frame to reset the
     /// single-frame state flags.
@@ -100,6 +127,8 @@ impl Keyboard {
             state.just_pressed = false;
             state.just_released = false;
         }
+        self.taken.clear();
+        self.all_taken = false;
     }
 }
 

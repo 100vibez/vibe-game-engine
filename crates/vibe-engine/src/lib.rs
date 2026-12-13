@@ -58,6 +58,9 @@ mod model_colliders;
 // Render system using render graph pipeline
 pub mod render;
 
+// Menus of a game (ADR-0029)
+pub mod ui;
+
 // Re-export commonly used render types
 pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSettings, RenderState};
 
@@ -120,6 +123,9 @@ pub mod prelude {
         TextUnits,
     };
 
+    // ===== MENUS =====
+    pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};
+
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
     pub use crate::renderer::{AntiAliasingMode, RenderConfig, Tonemapping};
@@ -152,8 +158,8 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{
-        AssetPlugin, ColliderAssets, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
-        TextOnScreenAssets,
+        AssetPlugin, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets,
+        TextInWorldAssets, TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
@@ -297,6 +303,8 @@ mod book {
     mod systems_physics {}
     #[doc = include_str!("../../../docs/systems/text.md")]
     mod systems_text {}
+    #[doc = include_str!("../../../docs/systems/ui.md")]
+    mod systems_ui {}
     #[doc = include_str!("../../../docs/reference/api.md")]
     mod reference_api {}
 }

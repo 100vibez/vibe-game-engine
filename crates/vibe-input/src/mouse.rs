@@ -1,6 +1,6 @@
 //! Mouse input handling.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use vibe_core::MouseButton;
 
 /// Tracks the state of a mouse button.
@@ -32,6 +32,10 @@ pub struct Mouse {
     scroll_delta: (f32, f32),
     /// State of each mouse button.
     buttons: HashMap<MouseButton, ButtonState>,
+    /// The buttons that something took in this frame, such as a menu that is shown.
+    taken: HashSet<MouseButton>,
+    /// Whether every button, the motion and the wheel are taken in this frame.
+    all_taken: bool,
 }
 vibe_core::resource!(Mouse);
 
@@ -52,6 +56,8 @@ impl Mouse {
             raw_delta: (0.0, 0.0),
             scroll_delta: (0.0, 0.0),
             buttons: HashMap::new(),
+            taken: HashSet::new(),
+            all_taken: false,
         }
     }
 
@@ -70,7 +76,7 @@ impl Mouse {
     /// screen, or while the window holds it in place. [`Self::raw_delta`] does not stop there.
     #[must_use]
     pub fn delta(&self) -> (f32, f32) {
-        self.delta
+        self.unless_taken(self.delta)
     }
 
     /// Returns how far the mouse itself moved in this frame, as the device measured it: the
@@ -81,35 +87,69 @@ impl Mouse {
     /// anything that follows the cursor, use [`Self::delta`].
     #[must_use]
     pub fn raw_delta(&self) -> (f32, f32) {
-        self.raw_delta
+        self.unless_taken(self.raw_delta)
     }
 
     /// Returns the scroll wheel delta since the last frame.
     #[must_use]
     pub fn scroll(&self) -> (f32, f32) {
-        self.scroll_delta
+        self.unless_taken(self.scroll_delta)
     }
 
     /// Returns whether the specified button is currently pressed.
+    ///
+    /// A button that was taken in this frame ([`Self::take`]) reads as up.
     #[must_use]
     pub fn pressed(&self, button: MouseButton) -> bool {
-        self.buttons.get(&button).is_some_and(|state| state.pressed)
+        self.state(button).is_some_and(|state| state.pressed)
     }
 
     /// Returns whether the specified button was just pressed this frame.
     #[must_use]
     pub fn just_pressed(&self, button: MouseButton) -> bool {
-        self.buttons
-            .get(&button)
-            .is_some_and(|state| state.just_pressed)
+        self.state(button).is_some_and(|state| state.just_pressed)
     }
 
     /// Returns whether the specified button was just released this frame.
     #[must_use]
     pub fn just_released(&self, button: MouseButton) -> bool {
-        self.buttons
-            .get(&button)
-            .is_some_and(|state| state.just_released)
+        self.state(button).is_some_and(|state| state.just_released)
+    }
+
+    /// Takes a button for the rest of this frame: the systems that run after read it as up,
+    /// not pressed and not released. A menu that is shown takes the buttons that it uses, so
+    /// that the game does not also act on them (REQ-UI-004). The button is back in the next
+    /// frame.
+    pub fn take(&mut self, button: MouseButton) {
+        self.taken.insert(button);
+    }
+
+    /// Takes every button, the motion and the wheel for the rest of this frame: the deltas
+    /// read as zero. The position of the cursor stays as it is.
+    pub fn take_all(&mut self) {
+        self.all_taken = true;
+    }
+
+    /// Whether a button was taken in this frame.
+    #[must_use]
+    pub fn is_taken(&self, button: MouseButton) -> bool {
+        self.all_taken || self.taken.contains(&button)
+    }
+
+    /// The state of a button that was not taken.
+    fn state(&self, button: MouseButton) -> Option<&ButtonState> {
+        if self.is_taken(button) {
+            return None;
+        }
+        self.buttons.get(&button)
+    }
+
+    /// A delta, or zero when everything is taken.
+    fn unless_taken(&self, delta: (f32, f32)) -> (f32, f32) {
+        if self.all_taken {
+            return (0.0, 0.0);
+        }
+        delta
     }
 
     /// Updates the cursor position and adds the movement to the delta of the frame.
@@ -168,7 +208,8 @@ impl Mouse {
         self.scroll_delta.1 += delta_y;
     }
 
-    /// Clears per-frame state (delta, `raw_delta`, `scroll_delta`, `just_pressed`, `just_released`).
+    /// Clears per-frame state (delta, `raw_delta`, `scroll_delta`, `just_pressed`, `just_released`),
+    /// and gives back what was taken.
     ///
     /// This should be called at the end of each frame to prepare for the next frame.
     pub fn clear_frame_state(&mut self) {
@@ -180,6 +221,8 @@ impl Mouse {
             state.just_pressed = false;
             state.just_released = false;
         }
+        self.taken.clear();
+        self.all_taken = false;
     }
 }
 
