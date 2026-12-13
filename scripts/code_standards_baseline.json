@@ -5,7 +5,7 @@
     "crates/vibe-assets/src/project/descriptor.rs": 580,
     "crates/vibe-assets/src/registry.rs": 1043,
     "crates/vibe-assets/src/store.rs": 510,
-    "crates/vibe-assets/src/vmeta.rs": 728,
+    "crates/vibe-assets/src/vmeta.rs": 606,
     "crates/vibe-editor/src/grid.rs": 501,
     "crates/vibe-engine/src/render/state.rs": 674,
     "crates/vibe-physics/src/components.rs": 606,

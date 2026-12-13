@@ -7,7 +7,7 @@ use std::sync::Arc;
 use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 use super::{ktx2_file, normal_angle, GpuTexture, MipChain, TextureContent, TextureEncoder};
-use crate::texture::{TextureError, TextureLoader};
+use crate::texture::{Texture, TextureError, TextureLoader};
 use crate::NormalGreen;
 
 /// Changes when the same image and encoder give another result than before, for
@@ -88,11 +88,7 @@ impl TextureImporter {
         Ok(textures
             .map(|((kept, file), &content)| {
                 kept.unwrap_or_else(|| {
-                    let chain = if is_turned(content, green) {
-                        MipChain::new(image.size(), &green_turned(image.data()), content)
-                    } else {
-                        MipChain::new(image.size(), image.data(), content)
-                    };
+                    let chain = chain(&image, content, green);
                     let (texture, is_final) = self.compress(name, chain);
                     if let Some(file) = file.as_ref().filter(|_| is_final) {
                         self.keep(file, &texture);
@@ -116,12 +112,8 @@ impl TextureImporter {
         let source = xxh3_128(source);
         let process = xxh3_64(format!("{VERSION} {}", encoder.id()).as_bytes());
         let name = |content: &TextureContent| {
-            let turned = if is_turned(*content, green) {
-                "-green-down"
-            } else {
-                ""
-            };
-            let content = content.name();
+            let turned = is_turned(*content, green).then_some("-green-down");
+            let (content, turned) = (content.name(), turned.unwrap_or_default());
             format!("{source:032x}-{content}{turned}-{process:016x}.ktx2")
         };
         contents
@@ -177,6 +169,14 @@ impl TextureImporter {
             }
         }
     }
+}
+
+/// All sizes of an image, with green pointing up if it is a normal map.
+fn chain(image: &Texture, content: TextureContent, green: NormalGreen) -> MipChain {
+    if is_turned(content, green) {
+        return MipChain::new(image.size(), &green_turned(image.data()), content);
+    }
+    MipChain::new(image.size(), image.data(), content)
 }
 
 /// Whether green has to be turned around: only in a normal map in which it points down.
