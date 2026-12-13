@@ -12,13 +12,14 @@ two pull requests that add requirements never conflict in them.
 
 Usage:
   python3 scripts/requirements_index.py           validate, then generate both files
-  python3 scripts/requirements_index.py --check   validate only
+  python3 scripts/requirements_index.py --check   validate only, and print how many have each status
 """
 
 from __future__ import annotations
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -107,6 +108,12 @@ def area_name(items: list[tuple[Path, dict[str, str]]]) -> str:
     return items[0][1]["Area"]
 
 
+def count_statuses(areas: dict[str, list[tuple[Path, dict[str, str]]]]) -> dict[str, int]:
+    """How many requirements have each status, without the statuses that none has."""
+    found = Counter(f["Status"] for items in areas.values() for _, f in items)
+    return {status: found[status] for status in STATUSES if found[status]}
+
+
 def build_index(areas: dict[str, list[tuple[Path, dict[str, str]]]]) -> str:
     total = sum(len(items) for items in areas.values())
     out = [
@@ -119,10 +126,7 @@ def build_index(areas: dict[str, list[tuple[Path, dict[str, str]]]]) -> str:
         "| Status | Count |",
         "|---|---|",
     ]
-    for status in STATUSES:
-        count = sum(1 for items in areas.values() for _, f in items if f["Status"] == status)
-        if count:
-            out.append(f"| {status} | {count} |")
+    out += [f"| {status} | {count} |" for status, count in count_statuses(areas).items()]
     for folder in sorted(areas, key=lambda k: area_name(areas[k])):
         items = areas[folder]
         out += [
@@ -164,6 +168,8 @@ def main() -> int:
     total = sum(len(items) for items in areas.values())
     if check:
         print(f"{total} requirement files are valid")
+        counts = count_statuses(areas).items()
+        print(", ".join(f"{count} {status.lower()}" for status, count in counts))
         return 0
 
     outputs = {
