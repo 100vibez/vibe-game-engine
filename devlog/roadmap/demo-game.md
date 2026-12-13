@@ -89,6 +89,7 @@ choice between real alternatives.
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
 | G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
+| G15 | **Recorded input**: record what the player does and play it back with a fixed time step | The playthrough tests of every milestone | No |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
 saved games. Each may follow later; the demo does not wait for them.
@@ -103,7 +104,8 @@ starts.
 The courtyard, built from primitives, played with `cargo run`.
 
 - G1, G2 (the project and the crate), G3 (character), G4 (ray casts), G5 (input),
-  the demo's pickup, plate, door and exit, and the change to a second grey level.
+  G15 (recorded input), the demo's pickup, plate, door and exit, and the change to a second
+  grey level.
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 
