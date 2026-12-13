@@ -7,7 +7,10 @@ use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
 use vibe_physics::{Collider, RigidBodyType};
-use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
+use vibe_renderer::{
+    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+    TextOnScreen,
+};
 use vibe_scene::{ComponentData, ComponentRegistry, EntityData, EntityIdMap, SceneSpawner};
 
 use crate::support::*;
@@ -99,6 +102,8 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert!(world.get::<RigidBodyType>(lamp).is_some());
     assert!(world.get::<Skybox>(lamp).is_some());
     assert!(world.get::<SpotLight>(lamp).is_some());
+    assert!(world.get::<TextInWorld>(lamp).is_some());
+    assert!(world.get::<TextOnScreen>(lamp).is_some());
 }
 
 #[test]

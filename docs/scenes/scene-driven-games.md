@@ -41,8 +41,10 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `resource(value)` | Insert a resource |
 | `event::<E>()` | Add an event type, as `App::add_event` does |
 | `register_component::<T>(name)` | Let a scene give entities the component `T` under `name` |
+| `describe_component(description)` | Describe a component type for the editor, which then offers it. See [Components of the game](../editor/entity-operations.md#components-of-the-game) |
+| `write_component_types(path)` | Write the described types into a file, such as `Components.vtypes` of the project |
 | `textures(settings)` | How textures are compressed, and where the result is kept |
-| `run()` | Start the game. Returns when the window is closed |
+| `run()` | Start the game. Returns when the window is closed. With the environment variable `VIBE_WRITE_COMPONENT_TYPES`, it writes the described types into the file that the variable names and returns at once ([ADR-0027](../decisions/ADR-0027-game-types-in-the-editor.md)) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
 Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.

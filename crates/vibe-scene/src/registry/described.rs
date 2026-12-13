@@ -1,0 +1,190 @@
+//! The descriptions of registered component types, which a game writes for the editor
+//! (ADR-0027).
+
+use vibe_renderer::{ScreenPlace, TextAlign, TextFacing, TextUnits};
+
+use super::ComponentRegistry;
+use crate::component_types::{ComponentType, ComponentTypes, FieldKind};
+
+/// The endings of the pictures that a material reads.
+const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "webp", "bmp", "tga"];
+
+impl ComponentRegistry {
+    /// Describes a component type for the editor: the data of a new component and the kinds
+    /// of the fields that the editor cannot tell from their values. A later description of
+    /// the same name takes the place of the first.
+    ///
+    /// The name has to be registered too, or [`ComponentRegistry::component_types`] leaves
+    /// the description out. [`ComponentRegistry::register_with_defaults`] describes its type
+    /// from `T::default()` already.
+    ///
+    /// ```
+    /// use serde::{Deserialize, Serialize};
+    /// use vibe_scene::{ComponentRegistry, ComponentType, EntityRef, FieldKind};
+    ///
+    /// #[derive(Default, Serialize, Deserialize)]
+    /// struct Door {
+    ///     opened_by: Option<EntityRef>,
+    ///     speed: f32,
+    /// }
+    /// vibe_core::component!(Door);
+    ///
+    /// let mut registry = ComponentRegistry::new();
+    /// registry.register::<Door>("Door");
+    /// registry.describe(ComponentType::of::<Door>("Door").field("opened_by", FieldKind::Entity));
+    /// assert!(registry.component_types().get("Door").is_some());
+    /// ```
+    pub fn describe(&mut self, description: ComponentType) {
+        self.descriptions
+            .insert(description.name.clone(), description);
+    }
+
+    /// The description of the type registered as `name`, if it has one.
+    #[must_use]
+    pub fn description(&self, name: &str) -> Option<&ComponentType> {
+        self.descriptions.get(name)
+    }
+
+    /// The descriptions of the registered types, which a game writes into the file
+    /// [`COMPONENT_TYPES_FILE`](crate::COMPONENT_TYPES_FILE) of its project.
+    #[must_use]
+    pub fn component_types(&self) -> ComponentTypes {
+        let registered = self
+            .descriptions
+            .values()
+            .filter(|description| self.is_registered(&description.name));
+        ComponentTypes::new(registered.cloned())
+    }
+
+    /// Describes the type `T` from its default, unless it is described already.
+    pub(super) fn describe_default<T: Default + serde::Serialize>(&mut self, name: &str) {
+        if !self.descriptions.contains_key(name) {
+            self.describe(ComponentType::of::<T>(name));
+        }
+    }
+
+    /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
+    pub(super) fn describe_builtins(&mut self) {
+        use vibe_renderer::{
+            Camera, DirectionalLight, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+            TextOnScreen,
+        };
+        let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
+        let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
+        self.describe(ComponentType::of::<Camera>("Camera"));
+        self.describe(aimed(ComponentType::of::<DirectionalLight>(
+            "DirectionalLight",
+        )));
+        self.describe(light(ComponentType::of::<PointLight>("PointLight")));
+        self.describe(aimed(ComponentType::of::<SpotLight>("SpotLight")));
+        self.describe(material());
+        self.describe(ComponentType::of::<Mesh>("Mesh"));
+        let sky = ComponentType::of::<Skybox>("Skybox");
+        self.describe(sky.field("picture", FieldKind::asset(&["hdr"])));
+        let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
+        self.describe(
+            on_screen
+                .field("place", places())
+                .field("offset", FieldKind::Vector),
+        );
+        self.describe(in_world(ComponentType::of::<TextInWorld>("TextInWorld")));
+    }
+}
+
+/// A material: its colours and its pictures.
+fn material() -> ComponentType {
+    let mut material = ComponentType::of::<vibe_renderer::Material>("Material")
+        .field("base_color", FieldKind::Colour)
+        .field("emissive", FieldKind::Colour);
+    for picture in [
+        "base_color_texture",
+        "metallic_roughness_texture",
+        "normal_texture",
+        "emissive_texture",
+        "ao_texture",
+    ] {
+        material = material.field(picture, FieldKind::asset(&PICTURES));
+    }
+    material
+}
+
+/// The fields of the look of a text, which both text components have.
+fn text(kind: ComponentType) -> ComponentType {
+    let aligns = [
+        TextAlign::Left,
+        TextAlign::Center,
+        TextAlign::Right,
+        TextAlign::Justified,
+    ];
+    kind.field("look.color", FieldKind::Colour)
+        .field("look.align", FieldKind::choice_of(&aligns))
+        .field("look.font", FieldKind::asset(&["ttf", "otf"]))
+}
+
+/// A text in the world: the look of a text, and where it is put and how it faces.
+fn in_world(kind: ComponentType) -> ComponentType {
+    let facings = [TextFacing::Entity, TextFacing::Camera];
+    let units = [TextUnits::World, TextUnits::Screen];
+    text(kind)
+        .field("anchor", places())
+        .field("facing", FieldKind::choice_of(&facings))
+        .field("units", FieldKind::choice_of(&units))
+}
+
+/// The places on the screen, or in a box, that a text is put at.
+fn places() -> FieldKind {
+    FieldKind::choice_of(&[
+        ScreenPlace::TopLeft,
+        ScreenPlace::Top,
+        ScreenPlace::TopRight,
+        ScreenPlace::Left,
+        ScreenPlace::Center,
+        ScreenPlace::Right,
+        ScreenPlace::BottomLeft,
+        ScreenPlace::Bottom,
+        ScreenPlace::BottomRight,
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::{Deserialize, Serialize};
+    use serde_json::json;
+
+    use super::*;
+
+    #[derive(Default, Serialize, Deserialize)]
+    struct Speed {
+        metres: f32,
+    }
+    vibe_core::component!(Speed);
+
+    #[test]
+    fn a_type_registered_with_defaults_is_described_by_its_default() {
+        let mut registry = ComponentRegistry::new();
+        registry.register_with_defaults::<Speed>("Speed");
+        let types = registry.component_types();
+        let speed = types.get("Speed").expect("described");
+        assert_eq!(speed.default, json!({ "metres": 0.0 }));
+    }
+
+    #[test]
+    fn a_description_of_a_name_that_is_not_registered_is_not_written() {
+        let mut registry = ComponentRegistry::new();
+        registry.describe(ComponentType::new("Ghost", json!({})));
+        assert!(registry.component_types().components.is_empty());
+        assert!(registry.description("Ghost").is_some());
+    }
+
+    #[test]
+    fn every_built_in_component_is_described() {
+        let registry = ComponentRegistry::with_builtins();
+        let types = registry.component_types();
+        let names: Vec<&str> = types.components.iter().map(|c| c.name.as_str()).collect();
+        let mut registered: Vec<&str> = registry.registered_names().collect();
+        registered.sort_unstable();
+        assert_eq!(names, registered);
+        let text = types.get("TextOnScreen").expect("text");
+        assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
+    }
+}

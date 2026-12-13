@@ -11,6 +11,8 @@ mod assets;
 mod autosave;
 mod console;
 mod dialogs;
+#[path = "game_components/main.rs"]
+mod game_components;
 #[path = "hierarchy/main.rs"]
 mod hierarchy;
 #[path = "inspector/main.rs"]

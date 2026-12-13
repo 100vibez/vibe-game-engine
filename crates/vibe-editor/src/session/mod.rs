@@ -8,6 +8,7 @@
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
 mod autosave;
+mod component_types;
 mod components;
 mod entities;
 mod open_scenes;
@@ -22,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use vibe_assets::AssetRegistry;
-use vibe_scene::EntityData;
+use vibe_scene::{ComponentTypes, EntityData};
 
 use crate::preferences::EditorPreferences;
 use crate::project::ProjectState;
@@ -84,6 +85,8 @@ pub struct EditorSession {
     /// The asset selected in the asset browser. Selecting entities clears it, and
     /// [`EditorSession::select_asset`] clears the entity selection.
     pub selected_asset_path: Option<PathBuf>,
+    /// The component types that the editor knows, see [`EditorSession::component_types`].
+    component_types: ComponentTypes,
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
     transform_drag: Option<viewport::TransformDrag>,
@@ -126,6 +129,7 @@ impl EditorSession {
             asset_registry: None,
             recent_projects,
             selected_asset_path: None,
+            component_types: component_types::engine_types(),
             play_state: PlayState::default(),
             saved_play_state: None,
             transform_drag: None,

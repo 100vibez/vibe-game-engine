@@ -1,6 +1,6 @@
 # Entity Operations
 
-An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, and components stored as JSON.
+An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, tags, and components stored as JSON.
 
 All operations act on the active scene. One must be open: use File > New Scene first. In [play mode](projects-and-scenes.md#play-pause-and-stop) the scene cannot be changed.
 
@@ -40,7 +40,7 @@ Spaces around the name are dropped. An empty name is refused. Two entities may h
 
 ## Changing values
 
-Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, and the values of its components. The [transform tools](#transform-tools) change the transform in the viewport.
+Select one entity. The [Inspector](user-interface.md#inspector) changes its Enabled flag, its position, rotation and scale, its [tags](#tags), and the values of its components. The [transform tools](#transform-tools) change the transform in the viewport.
 
 A disabled entity and the entities below it are not drawn in the viewport.
 
@@ -110,6 +110,10 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 | Material | The colour and surface of the mesh |
 | RigidBody | How physics moves the entity; a new one is `Dynamic` |
 | Collider | The shape that touches other bodies; a new one is a sphere with a radius of 0.5 |
+| TextInWorld | A text at the entity, in the world |
+| TextOnScreen | A text on the screen |
+
+After them, the menu lists the [components of the game](#components-of-the-game) of the project.
 
 A new component has the default values of the engine, and its section appears in the Inspector. **Remove** in a section takes that component away, also one that the editor cannot add. Each is one undo step.
 
@@ -126,6 +130,49 @@ An entity that physics moves and that touches others needs both a `RigidBody` an
 | | `sensor`, `friction`, `restitution` (from 0 to 1) and `density` |
 
 Another shape keeps the radius and the half height of the one before. A convex hull or a triangle mesh from a scene file is shown with the number of its points or triangles, which cannot be changed here.
+
+### Components of the game
+
+A game describes the components that it registers, and writes the descriptions into the file `Components.vtypes` in the folder of its project ([ADR-0027](../decisions/ADR-0027-game-types-in-the-editor.md)). The editor reads the file when it opens the project, and Add Component lists those components after the built-in ones. A new one has the values of a new component of the game.
+
+```rust
+use vibe_engine::scene::{ComponentType, FieldKind};
+
+let plate = ComponentType::of::<PressurePlate>("PressurePlate")
+    .field("opens", FieldKind::Entity);
+let game = Game::new()
+    .register_component::<PressurePlate>("PressurePlate")
+    .describe_component(plate);
+```
+
+The game writes the file when it is started with the variable `VIBE_WRITE_COMPONENT_TYPES`, and then ends at once:
+
+```bash
+VIBE_WRITE_COMPONENT_TYPES=<project>/Components.vtypes cargo run -p <game>
+```
+
+After a change of the types, write the file again and open the project again. Without the file the editor offers the built-in components only; a file that it cannot read is a warning in the Console.
+
+The Inspector shows every field of a described component, also one that the scene leaves out, with its default. A field has the control of its kind:
+
+| Kind | Control |
+|---|---|
+| Number, whole number | A number field; a whole number stays whole |
+| Flag | A checkbox |
+| Text | A text field |
+| Choice | A list of its texts, such as the variants of an enum |
+| Vector | A number field for X, Y, Z and W |
+| Colour | A button that opens a colour picker, and a field from 0 to 1 for R, G, B and A |
+| List of numbers | A field for each number; **+** adds a number at the end, **-** removes the last |
+| Entity | A list of the entities of the scene by name, and `None` |
+| Asset | A list of the files of the content folders with the endings of the field, as `Content/...` |
+| A value with fields | A row for each of its fields |
+
+The built-in components are described in the same way, so a light has a colour, and a text has a list of places.
+
+## Tags
+
+The section Tags of the Inspector shows the tags of the entity as buttons. Type a tag in **New tag** and press Enter to add it; a click on a tag removes it. A tag is added once, without spaces at its ends. A game reads the tags in the component `Tags`.
 
 ## Parents and children
 
@@ -167,13 +214,15 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 | Delete | One for each selected entity |
 | Rename | One |
 | Give entities another parent | One for each entity moved |
-| A change in the Inspector | One for each drag or typed value |
+| A change in the Inspector | One for each drag, typed value, choice or click; one for each opening of a colour picker |
+| Add or remove a tag | One |
 | A gizmo drag | One |
 | Play and Stop | None |
 
 ## Known limitations
 
-- **Some values cannot be changed.** A value of a component that is not a flag, a number, a text or a list of numbers is shown as text, except in the [physics components](#physics). A new `Mesh` is a cube and stays one; use **Create > Plane** or **Sphere** for the other shapes.
+- **Some values cannot be changed.** A value of a component that the editor knows no type of, and that is not a flag, a number, a text or a list of numbers, is shown as text. So is a value of a described component that is `null` and has no kind, or is a list that is not of numbers. The shape of a new `Mesh` is the text `Cube`, which can be changed to `Plane`; use **Create > Sphere** for a sphere.
+- **The types of the game are read when the project opens.** The editor does not run the game to write them.
 - **Colliders are not drawn.** The size of a shape is seen only in its numbers.
 - **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
 - **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.

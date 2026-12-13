@@ -35,6 +35,8 @@ The project file is named after the project. A character that a file name cannot
 
 It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
 
+A project can also have the file `Components.vtypes`, which its game writes: the components that the game describes, which the editor then offers ([Components of the game](entity-operations.md#components-of-the-game)). It is kept with the project, in git.
+
 The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
 
 ## Working without a project

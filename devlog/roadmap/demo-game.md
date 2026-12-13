@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558)
+**Last updated:** 2026-12-13 (#558, #573)
 
 ---
 
@@ -81,8 +81,8 @@ choice between real alternatives.
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | No |
-| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
-| G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
+| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: [ADR-0027](../../docs/decisions/ADR-0027-game-types-in-the-editor.md), the game writes `Components.vtypes`. In review: #573 (REQ-EDITOR-073 to 077) |
+| G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Decided in ADR-0027: the editor starts the program of the game on the scene. How it names and starts the program is still open |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
 | G10 | **Audio**: sounds and music, volume, sounds placed in 3D | `crates/vibe-audio` plays nothing | Yes: which library |
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
@@ -150,7 +150,7 @@ These are answered in the decision records named above, not here:
 
 - Where the demo lives in the repository (a `demo/` folder, or under `examples/`), and whether
   its project folder is the one the editor opens.
-- How the editor learns the components of a game: from a description the game writes out, or by
-  building the game into the editor.
-- Whether play mode runs inside the editor's process or starts the game.
+- How the editor learns the components of a game, and whether play mode runs inside the
+  editor's process: answered by ADR-0027. The game writes a description of its components into
+  its project, and play mode starts the program of the game.
 - Which audio library (for example `kira` or `rodio` on `cpal`), and which UI toolkit for games.
