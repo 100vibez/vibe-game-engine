@@ -45,6 +45,16 @@ cargo run -p vibe-demo -- <project folder>  # runs another project
 cargo run -p vibe-editor                    # then File > Open Project... > demo/project
 ```
 
+Its models, materials, sky and sounds are CC0 content from Poly Haven and OpenGameArt, about 32 MB. They are not in the repository: a script fetches them into `demo/project/Content/Fetched/`, which git ignores, and checks each file against its size and SHA-256 in `scripts/fetch_demo_content.json`. A second run downloads only what is missing or differs.
+
+```bash
+python3 scripts/fetch_demo_content.py                         # fetch and check
+python3 scripts/fetch_demo_content.py --check                 # only check what is there
+cargo test -p vibe-demo --test fetched_content -- --ignored   # the engine reads every file
+```
+
+The author and the licence of each item are in [`demo/project/CREDITS.md`](https://github.com/100vibez/vibe-game-engine/blob/develop/demo/project/CREDITS.md), which the script writes from the same manifest (`--credits`; `--check-credits` compares).
+
 ### Intel Sponza
 
 The base scene of Intel Sponza is not in the repository. A script fetches it from Intel (4 GB), checks it and unpacks it into a folder that git ignores:

@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558, #561, #569, #573, #579, #599)
+**Last updated:** 2026-12-13 (#558, #561, #569, #573, #579, #599, #612)
 
 ---
 
@@ -88,7 +88,7 @@ choice between real alternatives.
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing. Issue #579, in the pull request that closes it: REQ-UI-001 to 007 | The main and pause menus | Written: `docs/decisions/ADR-0029-game-ui.md`, the engine's own menus on `vibe-text` and the renderer |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
-| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
+| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors. Issue #612: `scripts/fetch_demo_content.py` fetches 71 files (about 32 MB), listed with their sizes and SHA-256 in `scripts/fetch_demo_content.json`, into `demo/project/Content/Fetched/`: five Poly Haven models (a crate, an iron gate, a manhole cover for the plates, a power box for the lever, a wall lamp), four Poly Haven materials (two concretes, a metal plate, wooden planks), a Poly Haven sky, and 28 sounds from OpenGameArt (Kenney's RPG sounds, rubberduck's wood and metal sounds, two ambient loops). The authors are in `demo/project/CREDITS.md`, written from the manifest. `cargo test -p vibe-demo --test fetched_content -- --ignored` reads each file with the engine's loaders and plays each sound in the demo game. No level uses them yet | The look of a game | No |
 | G15 | **Recorded input**: record what the player does and play it back with a fixed time step. Done in #598 (issue #565): REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
