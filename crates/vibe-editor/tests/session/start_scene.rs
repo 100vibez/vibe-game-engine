@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 use vibe_assets::project::Project;
 use vibe_editor::project::ProjectState;
+use vibe_scene::SceneDocument;
 
 use super::{entity_names, session};
 
@@ -66,10 +67,20 @@ fn req_asset_020_the_editor_opens_the_demo_with_its_start_scene() {
     let start = Project::open(&root).expect("a game opens it").start_scene();
     let active = session.scenes.active_scene().expect("a scene is open");
     assert_eq!(active.path().map(Path::to_path_buf), start);
+    // The open scene holds the entities of the start scene's file, whatever the demo puts in it.
+    let file = SceneDocument::load(start.expect("the demo names a start scene"));
+    let mut written: Vec<String> = file
+        .expect("the start scene is read")
+        .entities
+        .into_iter()
+        .map(|entity| entity.name)
+        .collect();
     let mut names = entity_names(&session);
+    assert!(
+        !names.is_empty(),
+        "the start scene of the demo has entities"
+    );
     names.sort();
-    let grey = [
-        "Box", "Camera", "Crate", "Floor", "Sky", "Step", "Sun", "Wall",
-    ];
-    assert_eq!(names, grey);
+    written.sort();
+    assert_eq!(names, written);
 }
