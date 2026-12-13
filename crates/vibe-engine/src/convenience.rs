@@ -14,6 +14,7 @@ use vibe_physics::PhysicsPlugin;
 /// - [`InputPlugin`](vibe_input::InputPlugin) - The input resources and the systems that write them
 /// - `AssetPlugin` - The table of asset names and the systems that derive the handles
 /// - [`PhysicsPlugin`] - Physics simulation
+/// - [`UiPlugin`](crate::ui::UiPlugin) - Menus that take the input of the keyboard and the mouse
 /// - [`AudioPlugin`] - Sounds and music; the sound device is opened when the first
 ///   `AudioSource` appears
 ///
@@ -42,6 +43,7 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(vibe_input::InputPlugin);
         app.add_plugin(crate::asset_handles::AssetPlugin);
         app.add_plugin(PhysicsPlugin);
+        app.add_plugin(crate::ui::UiPlugin);
         app.add_plugin(AudioPlugin);
     }
 

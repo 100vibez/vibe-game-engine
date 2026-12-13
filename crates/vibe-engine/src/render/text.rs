@@ -8,14 +8,19 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use vibe_assets::AssetId;
-use vibe_renderer::{ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline, TEXT_ATLAS_SIZE};
+use vibe_renderer::{
+    BoxDraw, ScreenBoxes, ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline,
+    TEXT_ATLAS_SIZE,
+};
 use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout, TextStyle};
 
+use self::menus::{encode_box_colors, MenuPart};
 use self::world::WorldTexts;
-use super::extraction::{ExtractedText, ExtractedTexts, SceneText};
+use super::extraction::{ExtractedMenu, ExtractedText, ExtractedTexts, SceneText};
 use super::RenderState;
 use crate::asset_loading::{Found, Stores};
 
+mod menus;
 mod world;
 
 /// A device and its queue.
@@ -26,6 +31,10 @@ pub(crate) struct FrameText {
     pub(super) fonts: Fonts,
     pub(super) overlay_layouts: LayoutCache,
     screen: ScreenText,
+    /// What draws the boxes of menus, made with the first menu.
+    boxes: Option<ScreenBoxes>,
+    /// The number of menus that are prepared.
+    menu_parts: usize,
     format: wgpu::TextureFormat,
     scene_layouts: LayoutCache,
     world: WorldTexts,
@@ -45,6 +54,8 @@ impl FrameText {
             fonts: Fonts::new(),
             overlay_layouts: LayoutCache::new(),
             screen: ScreenText::new(device, format),
+            boxes: None,
+            menu_parts: 0,
             format,
             scene_layouts: LayoutCache::new(),
             world: WorldTexts::default(),
@@ -54,9 +65,9 @@ impl FrameText {
         }
     }
 
-    /// Draws the texts of the scene over what the target shows, at the size of the target in
-    /// pixels. Texts that are those of the frame before are only drawn: nothing is laid out,
-    /// made or sent to the GPU.
+    /// Draws the texts and the menus of the scene over what the target shows, at the size of
+    /// the target in pixels. Texts and menus that are those of the frame before are only
+    /// drawn: nothing is laid out, made or sent to the GPU.
     fn draw_scene(
         &mut self,
         gpu: Gpu<'_>,
@@ -65,11 +76,11 @@ impl FrameText {
         stores: Stores<'_>,
     ) {
         self.forget_removed_fonts(gpu.0, stores);
-        if texts.texts.is_empty() {
+        if texts.is_empty() {
             return;
         }
         let texts = self.with_fonts(texts, stores);
-        if texts.texts.is_empty() {
+        if texts.is_empty() {
             return;
         }
         let prepared = (texts, target.1);
@@ -97,15 +108,25 @@ impl FrameText {
         }
     }
 
-    /// The texts that can be drawn now, with the font that each is drawn in: without those
-    /// whose font is still loading, and with the built-in font for those whose font failed.
-    /// Fonts that are new are added.
+    /// The texts and menus that can be drawn now, with the font that each is drawn in:
+    /// without those whose font is still loading, and with the built-in font for those whose
+    /// font failed. Fonts that are new are added.
     fn with_fonts(&mut self, texts: &ExtractedTexts, stores: Stores<'_>) -> ExtractedTexts {
         let ready = texts.texts.iter();
+        let ready = ready
+            .filter_map(|text| self.with_font(text, stores))
+            .collect();
+        let menu = |shown: &ExtractedMenu| {
+            let menu = self.with_font(&shown.menu, stores)?;
+            Some(ExtractedMenu {
+                menu,
+                state: shown.state,
+            })
+        };
+        let menus = texts.menus.iter().filter_map(menu).collect();
         ExtractedTexts {
-            texts: ready
-                .filter_map(|text| self.with_font(text, stores))
-                .collect(),
+            texts: ready,
+            menus,
             scale: texts.scale,
         }
     }
@@ -140,7 +161,8 @@ impl FrameText {
         }
     }
 
-    /// Lays out the texts that changed, and sends all glyphs to the GPU.
+    /// Lays out the texts and the menus that changed, and sends all glyphs and boxes to the
+    /// GPU.
     fn prepare_scene(&mut self, gpu: Gpu<'_>, (texts, target): &(ExtractedTexts, [u32; 2])) {
         let scale = texts.scale;
         let mut laid_out = Vec::with_capacity(texts.texts.len());
@@ -150,6 +172,11 @@ impl FrameText {
                 laid_out.push((text, layout));
             }
         }
+        let menus: Vec<MenuPart> = texts
+            .menus
+            .iter()
+            .map(|menu| self.lay_out_menu(menu, *target, scale))
+            .collect();
         self.scene_layouts.end_frame();
         let mut draws = Vec::with_capacity(laid_out.len());
         for (text, layout) in &laid_out {
@@ -159,26 +186,34 @@ impl FrameText {
             let shadow = shadow.round();
             draws.extend(layers(layout, &text.look, position, scale, shadow));
         }
+        let mut menu_draws: Vec<Vec<TextDraw<'_>>> = menus
+            .iter()
+            .map(|menu| {
+                menu.texts
+                    .iter()
+                    .flat_map(|text| text.draws(scale))
+                    .collect()
+            })
+            .collect();
+        let mut boxes: Vec<Vec<BoxDraw>> = menus.iter().map(|menu| menu.boxes.clone()).collect();
         if !self.format.has_srgb_suffix() {
-            draws.iter_mut().for_each(encode_colors);
+            let all_draws = draws.iter_mut().chain(menu_draws.iter_mut().flatten());
+            all_draws.for_each(encode_colors);
+            boxes.iter_mut().flatten().for_each(encode_box_colors);
         }
-        self.prepare(gpu, *target, &draws);
+        let mut parts: Vec<&[TextDraw<'_>]> = vec![&draws];
+        parts.extend(menu_draws.iter().map(Vec::as_slice));
+        self.screen
+            .prepare_parts(gpu.0, gpu.1, &mut self.fonts, *target, &parts);
+        self.prepare_boxes(gpu, *target, &boxes);
     }
 
     /// Sends the glyphs of `draws` to the GPU, in place of those before.
     pub(super) fn prepare(&mut self, gpu: Gpu<'_>, target: [u32; 2], draws: &[TextDraw<'_>]) {
         self.prepared = None;
+        self.menu_parts = 0;
         self.screen
             .prepare(gpu.0, gpu.1, &mut self.fonts, target, draws);
-    }
-
-    /// Draws the prepared glyphs over what `target` shows.
-    pub(super) fn render(&self, gpu: Gpu<'_>, target: &wgpu::TextureView, label: &str) {
-        let mut encoder = gpu
-            .0
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
-        self.screen.render(&mut encoder, target);
-        gpu.1.submit(std::iter::once(encoder.finish()));
     }
 }
 
@@ -272,17 +307,19 @@ fn position_of(text: &TextOnScreen, size: (f32, f32), target: [u32; 2], scale: f
 /// Encodes the colours of a text for a target that does not do it, so that they are on the
 /// screen what they are on a target that does.
 fn encode_colors(draw: &mut TextDraw<'_>) {
-    let encode = |color: &mut [f32; 4]| {
-        for channel in &mut color[..3] {
-            *channel = match *channel {
-                low if low <= 0.003_130_8 => low * 12.92,
-                high => 1.055 * high.powf(1.0 / 2.4) - 0.055,
-            };
-        }
-    };
-    encode(&mut draw.color);
+    encode_color(&mut draw.color);
     if let Some(outline) = &mut draw.outline {
-        encode(&mut outline.color);
+        encode_color(&mut outline.color);
+    }
+}
+
+/// Encodes one linear colour as the display shows it.
+fn encode_color(color: &mut [f32; 4]) {
+    for channel in &mut color[..3] {
+        *channel = match *channel {
+            low if low <= 0.003_130_8 => low * 12.92,
+            high => 1.055 * high.powf(1.0 / 2.4) - 0.055,
+        };
     }
 }
 

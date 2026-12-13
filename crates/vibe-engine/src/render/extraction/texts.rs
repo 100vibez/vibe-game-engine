@@ -11,6 +11,7 @@ use vibe_renderer::{TextInWorld, TextLook, TextOnScreen};
 use super::super::asset_paths;
 use super::super::DisplayScale;
 use super::{with_names, world_transform};
+use crate::ui::{Menu, MenuState};
 
 /// A component with a text to draw.
 pub(crate) trait SceneText: Component + Clone + PartialEq {
@@ -39,6 +40,16 @@ impl SceneText for TextInWorld {
     }
 }
 
+impl SceneText for Menu {
+    fn look(&self) -> &TextLook {
+        &self.look.text
+    }
+
+    fn is_shown(&self) -> bool {
+        self.visible && !self.items.is_empty()
+    }
+}
+
 /// A text to draw.
 ///
 /// The component is shared with the frame before as long as it does not change.
@@ -55,19 +66,27 @@ impl<T: PartialEq> PartialEq for ExtractedText<T> {
     }
 }
 
-/// The texts on the screen in a frame.
+/// The texts and the menus on the screen in a frame.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ExtractedTexts {
     /// The visible texts, from the back to the front.
     pub texts: Vec<ExtractedText>,
+    /// The visible menus, from the back to the front. They are in front of the texts.
+    pub menus: Vec<ExtractedMenu>,
     /// The scale of the display, see [`DisplayScale`].
     pub scale: f32,
 }
 
 impl ExtractedTexts {
-    /// The handles of the fonts that the texts name.
+    /// The handles of the fonts that the texts and the menus name.
     pub fn fonts(&self) -> impl Iterator<Item = AssetId> + '_ {
-        self.texts.iter().filter_map(|text| text.font)
+        let menus = self.menus.iter().filter_map(|menu| menu.menu.font);
+        self.texts.iter().filter_map(|text| text.font).chain(menus)
+    }
+
+    /// Whether there is nothing to draw.
+    pub fn is_empty(&self) -> bool {
+        self.texts.is_empty() && self.menus.is_empty()
     }
 }
 
@@ -122,6 +141,7 @@ pub(crate) fn collect_texts(world: &mut World) -> ExtractedTexts {
     texts.sort_unstable_by_key(|(entity, copy)| (copy.text.order, *entity));
     ExtractedTexts {
         texts: texts.into_iter().map(|(_, copy)| copy).collect(),
+        menus: collect_menus(world),
         scale: DisplayScale::of(world).0,
     }
 }
@@ -135,4 +155,23 @@ pub(crate) fn collect_world_texts(world: &mut World) -> Vec<ExtractedWorldText> 
         text,
     });
     placed.collect()
+}
+
+/// A menu to draw, with its font, and where the focus is.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ExtractedMenu {
+    pub menu: ExtractedText<Menu>,
+    pub state: MenuState,
+}
+
+/// Collects the visible menus, from the back to the front.
+pub(crate) fn collect_menus(world: &mut World) -> Vec<ExtractedMenu> {
+    let mut menus = copies_of::<Menu>(world);
+    menus.sort_unstable_by_key(|(entity, copy)| (copy.text.order, *entity));
+    let state = |entity| world.get::<MenuState>(entity).copied().unwrap_or_default();
+    let menus = menus.into_iter().map(|(entity, menu)| ExtractedMenu {
+        menu,
+        state: state(entity),
+    });
+    menus.collect()
 }

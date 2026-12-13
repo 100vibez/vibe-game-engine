@@ -5,13 +5,14 @@ use vibe_physics::{CharacterController, Collider, RigidBodyType};
 use vibe_scene::ComponentRegistry;
 
 /// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
-/// of the scene crate, the physics components and the sound components.
+/// of the scene crate, the physics components, the sound components and the menus.
 ///
 /// | Name in a scene | Type |
 /// |---|---|
 /// | `RigidBody` | [`RigidBodyType`] |
 /// | `Collider` | [`Collider`]; a field that is left out takes its default |
 /// | `CharacterController` | [`CharacterController`]; a field that is left out takes its default |
+/// | `Menu` | [`Menu`](crate::ui::Menu); a field that is left out takes its default |
 /// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
 /// | `AudioListener` | [`AudioListener`], written `{}` |
 ///
@@ -26,6 +27,7 @@ pub fn component_registry() -> ComponentRegistry {
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
     registry.register_with_defaults::<CharacterController>("CharacterController");
+    registry.register::<crate::ui::Menu>("Menu");
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
     registry.register_with_defaults::<AudioListener>("AudioListener");

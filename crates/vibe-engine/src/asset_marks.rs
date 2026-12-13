@@ -5,7 +5,7 @@ use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
 use crate::asset_handles::{
-    MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
+    MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
 };
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
@@ -36,6 +36,7 @@ type Marked<'a> = (
     Option<&'a SkyboxAssets>,
     Option<&'a TextOnScreenAssets>,
     Option<&'a TextInWorldAssets>,
+    Option<&'a MenuAssets>,
     Option<&'a WaitingForAssets>,
     Option<&'a FailedAssets>,
 );
@@ -69,8 +70,8 @@ pub(crate) fn mark_entities(
         look_at.extend(waiting.iter());
     }
     if std::mem::take(&mut work.loaded_failed) {
-        let named = |(entity, mesh, material, sky, text, world_text, ..): Marked<'_>| {
-            let texts = text.is_some() || world_text.is_some();
+        let named = |(entity, mesh, material, sky, text, world_text, menu, ..): Marked<'_>| {
+            let texts = text.is_some() || world_text.is_some() || menu.is_some();
             let names = mesh.is_some() || material.is_some() || sky.is_some() || texts;
             names.then_some(entity)
         };
@@ -82,7 +83,7 @@ pub(crate) fn mark_entities(
         let Some(marked) = entities.get(entity) else {
             continue;
         };
-        let (_, mesh, material, sky, text, world_text, is_waiting, is_failed) = marked;
+        let (_, mesh, material, sky, text, world_text, menu, is_waiting, is_failed) = marked;
         let (mut waits, mut failed) = (false, false);
         let mut count = |named| match state_of(&stores, named) {
             LoadState::Loaded => {}
@@ -94,6 +95,7 @@ pub(crate) fn mark_entities(
         sky.inspect(|handles| handles.named(&mut count));
         text.inspect(|handles| handles.named(&mut count));
         world_text.inspect(|handles| handles.named(&mut count));
+        menu.inspect(|handles| handles.named(&mut count));
         match (waits, is_waiting.is_some()) {
             (true, false) => commands.insert(entity, WaitingForAssets),
             (false, true) => commands.remove::<WaitingForAssets>(entity),

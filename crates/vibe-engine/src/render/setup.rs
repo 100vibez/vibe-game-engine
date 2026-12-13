@@ -4,7 +4,7 @@
 //! render graph executor with vibe-engine's game loop.
 
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
-use super::{DisplayScale, RenderConfigResource, TextureSettings};
+use super::{DisplayScale, RenderConfigResource, ScreenSize, TextureSettings};
 use vibe_core::ecs::{Mut, World};
 use vibe_core::{PendingResize, Phase};
 
@@ -93,11 +93,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
 
     let window = world.get_resource::<WindowHandle>().cloned();
-    // Read every frame, as the window can move to another display.
-    let scale_factor = window
-        .as_ref()
-        .map_or(1.0, |handle| handle.window().scale_factor() as f32);
-    DisplayScale(scale_factor).put_into(world);
+    note_display(world, window.as_ref());
 
     let scene_data = extract_scene_data(world, aspect);
     let delta_time = world
@@ -155,6 +151,19 @@ fn copy_budget(world: &World) -> std::time::Duration {
     let spent = world.get_resource::<AssetQueue>().map(AssetQueue::spent);
     let budget = budget.unwrap_or_default().0;
     budget.saturating_sub(spent.unwrap_or_default())
+}
+
+/// Writes the scale of the display and the size of the picture of this frame into the world.
+/// Both are read in every frame: the window can move to another display.
+fn note_display(world: &mut World, window: Option<&WindowHandle>) {
+    let scale_factor = window.map_or(1.0, |handle| handle.window().scale_factor() as f32);
+    DisplayScale(scale_factor).put_into(world);
+    let size = world
+        .get_resource::<RenderState>()
+        .map(RenderState::dimensions);
+    if let Some((width, height)) = size {
+        ScreenSize { width, height }.put_into(world);
+    }
 }
 
 /// Tells the game how many copies the renderer is still making (`AssetQueue::copying`).
