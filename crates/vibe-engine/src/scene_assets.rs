@@ -124,11 +124,16 @@ impl SceneAssets {
         let names: Vec<&str> = self.names().chain(more).collect();
         let built = build_asset_pack_files(root, reader, &names, pack, index);
         built.map_err(|error| match error {
-            AssetPackError::Asset { name, error, .. } if self.names.contains_key(&name) => {
-                SceneAssetsError::Asset {
-                    from: self.names[&name].clone(),
-                    name,
-                    error: error.to_string(),
+            AssetPackError::Asset { name, file, error } => {
+                // The settings of an asset come into the pack with the asset.
+                let of = name.strip_suffix(".vmeta").unwrap_or(&name);
+                match self.names.get(&name).or_else(|| self.names.get(of)) {
+                    Some(from) => SceneAssetsError::Asset {
+                        from: from.clone(),
+                        name,
+                        error: error.to_string(),
+                    },
+                    None => SceneAssetsError::Pack(AssetPackError::Asset { name, file, error }),
                 }
             }
             error => SceneAssetsError::Pack(error),

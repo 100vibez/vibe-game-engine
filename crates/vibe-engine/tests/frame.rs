@@ -37,13 +37,17 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
         "advance_time",
         "drop_read_events",
         "note_resize",
+        "follow_window",
         "write_keyboard",
     ] {
         assert!(has(Phase::Input, system), "{system} in {systems:?}");
     }
     // The clock is the first system of the frame.
     assert!(systems_of(&systems, Phase::Input)[0].contains("advance_time"));
-    assert!(systems_of(&systems, Phase::Collect).is_empty());
+    // The window is told about its cursor (REQ-INPUT-011).
+    let collect = systems_of(&systems, Phase::Collect);
+    assert_eq!(collect.len(), 1, "{systems:?}");
+    assert!(collect[0].contains("tell_window"), "{systems:?}");
 }
 
 #[test]

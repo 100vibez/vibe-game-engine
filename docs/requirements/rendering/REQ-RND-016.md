@@ -57,7 +57,6 @@ On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_
 
 | Difference | Cause |
 |---|---|
-| The relief of the stone is turned around from top to bottom: pits of the sunlit walls look like bumps | The normal maps of the file. Their green channel points down, as 3ds Max uses it, and glTF says up. All 23 maps show it: the slopes that they store fit together as one surface only with green pointing down. With the green channel negated in a copy of the textures, the pits are there, and the correlation of the vertical changes of brightness with the supplied picture rises from 0.16 to 0.74 on the sunlit wall of camera 5, and from -0.19 to 0.70 on that of camera 6. The engine reads the maps as glTF says |
 | Our pictures are 2.0 to 2.6 times as bright on average, and the arcades are light where theirs are nearly black | Our light and exposure. The exposure follows the picture to a middle grey; without it (F7) the arcades are dark here, too. The ambient light of 0.1 reaches closed corners, and the curve of the tone mapping is probably another one |
 | Bluer walls in the upper half | Our sky is a saturated blue gradient. Theirs is the HDR sky, which comes with step 6 |
 | Edges of the sunlight lie a little differently | Our sun. The node `SUN` of the file does not help: its light goes towards +Z, and the supplied pictures show light towards -Z |
@@ -69,13 +68,15 @@ On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_
 
 Nothing was tuned for this comparison, and the renderer was not changed for it.
 
+**What differed and does not any more.** The relief of the stone was turned around from top to bottom: pits of the sunlit walls looked like bumps. The green channel of the normal maps of the file points down, as 3ds Max uses it, and glTF says up. All 23 maps show it: the slopes that they store fit together as one surface only with green pointing down. With the green channel negated in a copy of the textures, the correlation of the vertical changes of brightness with the supplied picture rose from 0.16 to 0.74 on the sunlit wall of camera 5, and from -0.19 to 0.70 on that of camera 6. Since #557 the script writes a setting beside each map that says so (REQ-RND-038), and the engine shows the pits. A copy of the scene from before gets the settings by running the script again with the same folder.
+
 ## Notes
 
 Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for measuring.
 
 The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9` on 2026-12-03, from <https://cdrdv2.intel.com/v1/dl/getContent/830833>. Its license file contains CC BY 4.0, and above it the sentence "For personal use and educational use. Limited commercial use for marketing and print purposes." The scene is therefore a test scene only, and is not shipped with the engine or a game.
 
-`scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. The script prints the value of `VIBE_SPONZA`.
+`scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. It writes a `.vmeta` file beside each of the 23 normal maps. The script prints the value of `VIBE_SPONZA`.
 
 The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. Threads load them while frames go on (REQ-ASSET-009), and the viewer says that it is loading.
 
@@ -85,6 +86,6 @@ The settings are in the library of the example, so `vibe-benchmark` and `vibe-re
 
 The path of the benchmark did not change. It goes along the courtyard and the arcade on the ground floor for two thirds of its frames, then rises through the vault. About the last 29 of its 300 frames are in the gallery, over 4 m.
 
-A file with normal maps of the other direction is not marked as such, so the engine cannot know it. Reading the maps of this scene the other way needs a setting or a changed copy, and changes the pictures of the benchmark.
+The settings of the normal maps (#557) changed the pictures of the benchmark that show Sponza. Pictures from before and after cannot be compared.
 
 Accepted by the maintainer on 2026-12-12 (#471).

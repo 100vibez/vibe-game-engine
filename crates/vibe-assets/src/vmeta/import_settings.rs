@@ -1,0 +1,201 @@
+//! The import settings in a `.vmeta` file.
+
+use std::io;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use super::{vmeta_path_for, VMeta, VMetaError};
+use crate::AssetReader;
+
+/// Where the green channel of a normal map points in the picture.
+///
+/// glTF says up, and the engine reads a map so when nothing else is said. Some tools write
+/// maps with green pointing down. A file does not say which way it is made.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NormalGreen {
+    /// Green above its middle value tilts the surface towards the top of the picture.
+    #[default]
+    Up,
+    /// Green above its middle value tilts the surface towards the bottom of the picture.
+    Down,
+}
+
+/// Import settings for the asset pipeline.
+///
+/// This struct contains settings that control how an asset is imported
+/// and processed. Different asset types use different subsets of these settings.
+///
+/// # Examples
+///
+/// ```
+/// use vibe_assets::ImportSettings;
+///
+/// // Use preset for textures
+/// let tex_settings = ImportSettings::texture();
+/// assert_eq!(tex_settings.srgb, Some(true));
+/// assert_eq!(tex_settings.generate_mips, Some(true));
+///
+/// // Use preset for meshes
+/// let mesh_settings = ImportSettings::mesh();
+/// assert_eq!(mesh_settings.generate_lods, Some(true));
+///
+/// // Use preset for audio
+/// let audio_settings = ImportSettings::audio();
+/// assert_eq!(audio_settings.sample_rate, Some(44100));
+/// ```
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ImportSettings {
+    /// Importer to use (e.g., "texture", "mesh", "audio", "scene").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub importer: Option<String>,
+
+    // Texture settings
+    /// Whether the texture uses sRGB color space.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub srgb: Option<bool>,
+
+    /// Whether to generate mipmaps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generate_mips: Option<bool>,
+
+    /// Compression format (e.g., "bc7", "astc", "etc2", "none").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<String>,
+
+    /// Maximum texture dimension.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_size: Option<u32>,
+
+    /// Where green points in a normal map. The engine reads it when it loads the file: that
+    /// of a picture, or that of a model for the pictures inside it. Without it, green points
+    /// up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_green: Option<NormalGreen>,
+
+    // Mesh settings
+    /// Whether to generate LOD levels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generate_lods: Option<bool>,
+
+    /// Number of LOD levels to generate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lod_levels: Option<u32>,
+
+    /// Whether to quantize vertices for compression.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantize_vertices: Option<bool>,
+
+    /// Whether to import embedded materials from mesh files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import_materials: Option<bool>,
+
+    // Audio settings
+    /// Whether to stream audio from disk rather than loading fully.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub streaming: Option<bool>,
+
+    /// Target sample rate for audio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_rate: Option<u32>,
+
+    /// Number of audio channels (1 = mono, 2 = stereo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u32>,
+}
+
+impl ImportSettings {
+    /// Reads the settings in the `.vmeta` file beside the file of an asset, through `reader`.
+    /// `None` when there is no such file.
+    ///
+    /// ```
+    /// use std::io;
+    /// use std::path::Path;
+    /// use vibe_assets::{AssetReader, ImportSettings, NormalGreen};
+    ///
+    /// let reader = AssetReader::new(|file: &Path| match file.to_str() {
+    ///     Some("wall_normal.png.vmeta") => Ok(br#"{
+    ///         "schema_version": 1,
+    ///         "guid": "550e8400-e29b-41d4-a716-446655440000",
+    ///         "source_path": "wall_normal.png",
+    ///         "type": "texture2d",
+    ///         "import": { "normal_green": "down" }
+    ///     }"#.to_vec()),
+    ///     _ => Err(io::ErrorKind::NotFound.into()),
+    /// });
+    /// let settings = ImportSettings::beside(&reader, "wall_normal.png").expect("it is valid");
+    /// let settings = settings.expect("there is a file with settings");
+    /// assert_eq!(settings.normal_green, Some(NormalGreen::Down));
+    /// assert!(ImportSettings::beside(&reader, "wall.png").expect("no file").is_none());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the file is there and cannot be read, or is not a valid `.vmeta`. The error names
+    /// the file.
+    pub fn beside(
+        reader: &AssetReader,
+        file: impl AsRef<Path>,
+    ) -> Result<Option<Self>, VMetaError> {
+        let path = vmeta_path_for(file);
+        let failed = |source| VMetaError::ReadFailed {
+            path: path.clone(),
+            source,
+        };
+        let bytes = match reader.read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(failed(error)),
+        };
+        let text = String::from_utf8(bytes)
+            .map_err(|error| failed(io::Error::new(io::ErrorKind::InvalidData, error)))?;
+        Ok(Some(VMeta::read(&text, &path)?.import))
+    }
+
+    /// Create default texture import settings.
+    #[must_use]
+    pub fn texture() -> Self {
+        Self {
+            importer: Some("texture".to_string()),
+            srgb: Some(true),
+            generate_mips: Some(true),
+            compression: Some("bc7".to_string()),
+            ..Default::default()
+        }
+    }
+
+    /// Create default mesh import settings.
+    #[must_use]
+    pub fn mesh() -> Self {
+        Self {
+            importer: Some("mesh".to_string()),
+            generate_lods: Some(true),
+            lod_levels: Some(4),
+            quantize_vertices: Some(true),
+            import_materials: Some(true),
+            ..Default::default()
+        }
+    }
+
+    /// Create default audio import settings.
+    #[must_use]
+    pub fn audio() -> Self {
+        Self {
+            importer: Some("audio".to_string()),
+            streaming: Some(false),
+            sample_rate: Some(44100),
+            channels: Some(2),
+            ..Default::default()
+        }
+    }
+
+    /// Create default scene import settings.
+    #[must_use]
+    pub fn scene() -> Self {
+        Self {
+            importer: Some("scene".to_string()),
+            ..Default::default()
+        }
+    }
+}

@@ -33,4 +33,4 @@ Before this was implemented, the plane, sphere, cylinder, capsule and imported m
 
 ## Notes
 
-Normal maps made for the opposite convention (`NormalDX`) will look inverted. The engine has no setting to choose between the two.
+Normal maps made for the opposite convention (`NormalDX`) will look inverted. The import settings beside the file can say that its green points down (REQ-RND-038).

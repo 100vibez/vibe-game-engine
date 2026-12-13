@@ -7,7 +7,7 @@ use std::path::Path;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, LoadState,
+    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, NormalGreen,
 };
 use vibe_core::ecs::{Resource, World};
 use vibe_text::FontFile;
@@ -28,12 +28,15 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
     let bytes = || reader.read(file).map_err(|err| err.to_string());
     match named {
         Named::Model(_) => {
-            let scene = GltfLoader::load_with(reader, file);
-            scene.map(Content::Model).map_err(|err| err.to_string())
+            let mut scene = GltfLoader::load_with(reader, file).map_err(|err| err.to_string())?;
+            scene.normal_green = normal_green(reader, file);
+            Ok(Content::Model(scene))
         }
         Named::Image(_) => {
             let image = EncodedImage::new(bytes()?);
-            image.map(Content::Image).map_err(|err| err.to_string())
+            let image = image.map_err(|err| err.to_string())?;
+            let green = normal_green(reader, file);
+            Ok(Content::Image(image.with_normal_green(green)))
         }
         Named::Sky(_) => {
             let picture = HdrLoader::load_from_bytes(&bytes()?);
@@ -44,6 +47,17 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             font.ok_or_else(|| "the file is not a font that can be read".to_string())
         }
     }
+}
+
+/// Where green points in the normal maps of a file, by the settings beside it (REQ-RND-038).
+/// Settings that cannot be read do not keep the asset from being loaded.
+fn normal_green(reader: &AssetReader, file: &str) -> NormalGreen {
+    let settings = ImportSettings::beside(reader, file).unwrap_or_else(|err| {
+        log::error!("The import settings of '{file}' are not used: {err}");
+        None
+    });
+    let green = settings.and_then(|settings| settings.normal_green);
+    green.unwrap_or_default()
 }
 
 /// Loads assets into the stores of a world that has no systems. A world without the stores

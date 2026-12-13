@@ -248,10 +248,10 @@ fn req_asset_013_frames_go_on_while_the_pack_is_read() {
     assert_eq!(image_state(&app, WOOD), LoadState::Loaded);
     assert!(!has::<WaitingForAssets>(&app, entity));
     let readers = gate.readers();
-    assert_eq!(readers.len(), 1);
-    assert_ne!(
-        readers[0],
-        thread::current().id(),
+    // The picture, and the settings beside it, which the pack does not have.
+    assert_eq!(readers.len(), 2);
+    assert!(
+        !readers.contains(&thread::current().id()),
         "the pack was read on the main thread"
     );
 }
