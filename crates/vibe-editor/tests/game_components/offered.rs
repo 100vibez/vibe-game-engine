@@ -81,7 +81,11 @@ fn req_editor_073_without_the_file_only_the_engine_types_are_offered() {
     std::fs::remove_file(root.join(COMPONENT_TYPES_FILE)).expect("removed");
     let mut session = session_on_project(&dir, &root);
     let gate = id_of(&session, "Gate");
-    assert!(session.addable_game_components(gate).is_empty());
+    // The described types of the engine that have no place of their own are offered.
+    assert!(session
+        .addable_game_components(gate)
+        .contains(&"CharacterController".to_owned()));
+    assert!(offered_of_the_game(&session, gate).is_empty());
     assert!(session.component_type("Door").is_none());
     let notices = session.take_notices();
     assert!(
@@ -99,7 +103,7 @@ fn req_editor_073_a_file_that_cannot_be_read_is_reported() {
     let mut session = session_on_project(&dir, &root);
 
     let gate = id_of(&session, "Gate");
-    assert!(session.addable_game_components(gate).is_empty());
+    assert!(offered_of_the_game(&session, gate).is_empty());
     let notices = session.take_notices();
     let warning = notices.iter().find(|n| n.level == NoticeLevel::Warn);
     let warning = warning.unwrap_or_else(|| panic!("a warning: {notices:?}"));
@@ -133,7 +137,7 @@ fn req_editor_073_a_type_of_the_game_does_not_replace_one_of_the_engine() {
     session.set_game_component_types(&ComponentTypes::new([own, door_type()]));
 
     let gate = id_of(&session, "Gate");
-    assert_eq!(session.addable_game_components(gate), ["Door"]);
+    assert_eq!(offered_of_the_game(&session, gate), ["Door"]);
     let light = session.component_type("PointLight").expect("described");
     let engine = serde_json::to_value(PointLight::default()).expect("json");
     assert_eq!(light.default, engine);

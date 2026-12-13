@@ -22,7 +22,7 @@ A game registers its own components (`Game::register_component`), and the levels
 1. `Game::write_component_types` writes the described types of the game into a file: JSON with `version` 1 and, for each type that is registered and described, its name, the data of a new component and the kinds of the fields that the type gives. A type that is registered and not described is not in it; the built-in types of the engine are. `Game::run` writes the file named by the environment variable `VIBE_WRITE_COMPONENT_TYPES` and returns without a window.
 2. When a project with that file is opened, Add Component lists the described types of the game that the entity does not have, after the built-in components.
 3. A click on one adds the component with the data of a new one, as one undo step. A game that spawns the scene reads the component with the values of `Default`, and reports no problem. A type that the entity has is not offered again, and is offered again after Undo.
-4. Without the file, the editor offers the built-in components only, and reports nothing. A file that cannot be read, or that has another version, is a warning in the Console that names the file.
+4. Without the file, the editor offers the components of the engine only: the built-in components, and the described types of the engine that have no place of their own in the menu (`CharacterController`, `AudioSource`, `AudioListener`). It reports nothing. A file that cannot be read, or that has another version, is a warning in the Console that names the file.
 5. The file is read again each time the project is opened.
 6. A type of the file with the name of a type of the engine does not replace the type of the engine.
 

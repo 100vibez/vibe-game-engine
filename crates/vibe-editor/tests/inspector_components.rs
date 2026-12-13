@@ -124,6 +124,10 @@ fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
     for component in session.addable_components(id) {
         assert!(session.add_component(id, component));
     }
+    // The described types of the engine are in the menu too (REQ-EDITOR-073).
+    for name in session.addable_game_components(id) {
+        assert!(session.add_game_component(id, &name));
+    }
     harness.run();
     assert!(is_disabled(&harness, "Add Component"));
 }

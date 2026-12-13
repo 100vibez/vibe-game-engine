@@ -149,6 +149,17 @@ pub fn shell_with_door(dir: &TempDir) -> Shell {
     harness_of(EditorShell::new(session))
 }
 
+/// The types that the editor offers to `id` from the file of the game: those it offers,
+/// without the described types of the engine.
+pub fn offered_of_the_game(session: &EditorSession, id: Uuid) -> Vec<String> {
+    let engine = vibe_engine::component_registry().component_types();
+    session
+        .addable_game_components(id)
+        .into_iter()
+        .filter(|name| engine.get(name).is_none())
+        .collect()
+}
+
 pub fn id_of(session: &EditorSession, name: &str) -> Uuid {
     let document = session.active_document().expect("a scene is active");
     let entity = document.entities.iter().find(|entity| entity.name == name);
