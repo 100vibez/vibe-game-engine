@@ -268,7 +268,7 @@ while !app.world().resource::<InputPlayer>().has_ended() {
 // Check that the level was finished.
 ```
 
-The same recording gives the same run when the game is the same: its levels, its systems and its bindings. A change of the game can make a recording miss, and then it is recorded again. A game that uses random numbers seeds them when the recording starts. Physics gives the same numbers only on processors of the same kind (see ADR-0031, "Not decided here").
+The same recording gives the same run when the game is the same: its levels, its systems and its bindings. A change of the game can make a recording miss, and then it is recorded again. A game that uses random numbers seeds them when the recording starts. Physics gives the same numbers only on processors of the same kind. On another kind a recording reaches the same steps of a level, which is what a playthrough test checks, not the same positions (REQ-INPUT-017, ADR-0031, "Processors of another kind").
 
 ## The fly camera
 
