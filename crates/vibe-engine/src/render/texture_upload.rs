@@ -1,5 +1,5 @@
 //! Sends the levels of a texture to the GPU, without losing the GPU when the memory for
-//! sending them is not enough (ADR-0031).
+//! sending them is not enough (ADR-0032).
 
 use vibe_renderer::work::CountedDevice;
 

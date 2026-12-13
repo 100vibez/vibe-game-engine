@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #163; issue #593; `docs/decisions/ADR-0031-sending-textures.md` |
+| Source | Issue #163; issue #593; `docs/decisions/ADR-0032-sending-textures.md` |
 | Crates | `vibe-engine`, `vibe-renderer` |
 
 ## Requirement

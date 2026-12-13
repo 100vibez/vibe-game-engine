@@ -1,4 +1,4 @@
-# ADR-0031: The engine makes the buffers from which textures are filled
+# ADR-0032: The engine makes the buffers from which textures are filled
 
 | Field | Value |
 |---|---|

@@ -203,7 +203,7 @@ pub trait CountedDevice {
     /// When the memory is not enough for it, the device stays, and an error scope for
     /// [`wgpu::ErrorFilter::OutOfMemory`] gets the error. All other ways to send data take a
     /// buffer that `wgpu` makes itself, and without memory for that one the device is lost
-    /// (ADR-0031).
+    /// (ADR-0032).
     fn make_upload_buffer(&self, label: &str, size: wgpu::BufferAddress) -> wgpu::Buffer;
     /// [`wgpu::Device::create_texture`], counted.
     fn make_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture;
