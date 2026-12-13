@@ -4910,6 +4910,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vibe-demo"
+version = "0.1.0"
+dependencies = [
+ "env_logger",
+ "log",
+ "vibe-engine",
+]
+
+[[package]]
 name = "vibe-editor"
 version = "0.1.0"
 dependencies = [

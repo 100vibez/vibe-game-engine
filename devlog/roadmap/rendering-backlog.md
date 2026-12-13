@@ -77,11 +77,11 @@ All other rendering requirements are verified: every criterion has a test.
 
 ### All requirements of the engine
 
-After the check of every file against the code (#471), with the changes since, on 2026-12-13:
+After the check of every file against the code (#471), with the changes since, on 2026-12-13 (#561):
 
 | Status | Count |
 |---|---|
-| Verified | 189 |
+| Verified | 192 |
 | Implemented | 14 |
 | Accepted | 2 |
 | Proposed | 11 |
