@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-040 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -43,3 +43,33 @@ Two other rules were looked at:
 - A reference forces the other cell to load. Then the header needs what each cell depends on, and one cell can pull in a chain of cells.
 
 Criterion 6 is strict because content of a layer can be off while the entity that refers to it is loaded. It can be made less strict later, for a reference from a layer to content of no layer in the same cell.
+
+### As built (issue #604)
+
+The build step joins the units that a reference goes between, and a joined unit is one unit for a game: criteria 1 to 5 and 7 to 9. **Open, so the status is `Accepted`:** criterion 6. There are no layers before REQ-SCENE-035.
+
+**What a reference is.** A text in the data of a component is a reference when it is the id of another entity that is spawned from the scene, with the entities of every instance put in. An `EntityRef` is written so (REQ-SCENE-022). The data does not say which fields are of that type, so every text is looked at, as the spawner does for the ids of an instance. A text field of another type that holds the id of an entity joins units too. An entity of an instance is named by the id that it has in the world. An id that no entity has, or that an entity has that is not enabled, joins nothing: the build step gives the warning of REQ-SCENE-022 and leaves the component out, as before (criterion 9).
+
+**The joining** is a part of `WorldParts::of` of `vibe-scene`, after the units of REQ-SCENE-034 are made.
+
+- A reference from an entity of one unit to an entity of another makes the two one unit, whichever of the two is written first. This goes on until no reference goes from one unit to another. The joined `Unit` has the root and the name of the first of its units in the order of the scene, the entities of all of them, and a box around all of them. Its level and its cell follow from that box.
+- A joined unit that is longer than a cell of the highest level is always loaded, whole: each of its entities is in `WorldParts::always_loaded`, with the reason `WhyAlwaysLoaded::JoinedTooLarge`.
+- A reference from a unit to an entity that is always loaded joins nothing.
+- A reference from an entity that is always loaded to an entity of a unit makes that unit always loaded, with every unit that is joined to it, whatever its size. The reason is `WhyAlwaysLoaded::NamedByAlwaysLoaded`.
+
+**The report** is `WorldParts::references`, which the report of the build of a pack has in `BuiltWorldReport::parts`. A `UnitReference` has the id and the name of the entity with the component, the name of the component, the id and the name of the entity that is named, and a `ReferenceEffect`: `JoinedUnits` or `MadeAlwaysLoaded`. It has every reference that goes from one unit of REQ-SCENE-034 to another, or from an entity that is always loaded to a unit. So when two references join the same two units, both are in it, and a person who takes one away sees the other. A reference inside one unit and a reference to an entity that is always loaded are not in it. An entity that a component names twice is in it once for that component.
+
+**In the pack.** A part of a world says which of its entities are put into a running world together: `RuntimeScene::together` has the two entities of each reference that joined units. The two are in one part, a cell or the always loaded part. `RuntimeScene::into_units` gives their units as one unit, with its entities in the order of the part. So a joined unit appears whole, in one frame (REQ-SCENE-039, criterion 6), and no component of a cell waits for a later unit. **The form of a runtime scene changed for it: `RUNTIME_SCENE_VERSION` is 4.** Bytes of version 3 are refused, and a pack is built again.
+
+**In a game** nothing of `Worlds` changed. The thread that reads a part divides it with `into_units`, as before.
+
+**Limits.**
+
+- An entity that is always loaded for its size is a unit of its own in the always loaded part. When it names an entity of a later unit of that part, its component is read when the last unit of the part is there, while the world is `Waiting` (REQ-SCENE-039, "A component that names a later unit"). A world that is `Open` has it.
+- One reference to an entity that is far away makes a large unit or an always loaded one. Nothing limits this. The report is there to find it.
+- The build step knows the references that the scene has. A reference that code makes in a running game (`EntityRef::new`) is the business of the game.
+- A world without a pack, read from its text scene, is spawned whole (REQ-SCENE-037, criterion 14), so every reference finds its entity.
+
+**Measured** (release build, the 100 000 entities of `crates/vibe-scene/tests/entity_boxes_time.rs`, which have no reference, 3 runs on the machine of the session): the boxes alone took 90 to 101 ms, and the boxes with the parts 95 to 113 ms. Before this issue REQ-SCENE-034 states 94 to 106 ms and 102 to 103 ms. So looking for references adds no time that this measurement can tell from the rest. A world with many references was not measured.
+
+Tests: `crates/vibe-scene/tests/world_references/` for the joining, the report and the units of a part, and `crates/vibe-engine/tests/world_references.rs` for a game: each cell of a world loaded alone, a joined unit with a budget of zero, and a load point that crosses the world.

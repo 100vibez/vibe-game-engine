@@ -3,6 +3,7 @@
 
 mod built;
 mod header;
+mod references;
 
 use std::collections::HashMap;
 
@@ -12,6 +13,7 @@ use uuid::Uuid;
 pub use built::BuiltWorld;
 pub(crate) use header::WORLD_MARK;
 pub use header::{CellOfWorld, WorldHeader, WORLD_HEADER_VERSION};
+pub use references::{ReferenceEffect, UnitReference};
 
 use crate::validate::spawned_entities;
 use crate::{
@@ -81,15 +83,18 @@ pub struct Cell {
     pub z: i32,
 }
 
-/// Entities of a world that are loaded as one: an entity and every entity under it.
+/// Entities of a world that are loaded as one: an entity and every entity under it. A
+/// unit that references joined (REQ-SCENE-040) is several of these as one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unit {
-    /// The entity that the others are under.
+    /// The entity that the others are under. In a joined unit it is the first such entity,
+    /// in the order of the scene.
     pub root: Uuid,
     /// The name of that entity.
     pub name: String,
     /// The ids of the entities: the root first, and each entity before those under it, in
-    /// the order of the scene.
+    /// the order of the scene. A joined unit has the entities of each of its units in this
+    /// way, one unit after the other.
     pub entities: Vec<Uuid>,
     /// The box that holds all of them.
     pub bounds: AxisBox,
@@ -105,10 +110,20 @@ pub enum WhyAlwaysLoaded {
     TooLarge,
     /// The entity is so far from the origin that the grid has no cell for it.
     OutOfTheGrid,
+    /// The entity is of a unit that references joined with other units (REQ-SCENE-040),
+    /// and the box of the joined unit is longer, on x or on z, than a cell of the highest
+    /// level.
+    JoinedTooLarge,
+    /// A component of an entity that is always loaded names an entity of the unit of this
+    /// entity (REQ-SCENE-040).
+    NamedByAlwaysLoaded,
 }
 
-/// An entity of a world that is always loaded, alone: the entities under it are looked at
-/// one by one.
+/// An entity of a world that is always loaded.
+///
+/// One that is too large or out of the grid is always loaded alone: the entities under it
+/// are looked at one by one. A unit that a reference made always loaded is so whole: each
+/// of its entities is here, with the same reason.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlwaysLoaded {
     /// The id of the entity.
@@ -130,8 +145,13 @@ pub struct WorldParts {
     pub grid: GridSettings,
     /// The units, in the order of the scene.
     pub units: Vec<Unit>,
-    /// The entities that are always loaded, in the order of the scene.
+    /// The entities that are always loaded: first those that are too large or out of the
+    /// grid, in the order of the scene, and then those of the units that a reference made
+    /// always loaded, unit by unit.
     pub always_loaded: Vec<AlwaysLoaded>,
+    /// Each reference that joined two units or made a unit always loaded (REQ-SCENE-040),
+    /// in the order of the scene.
+    pub references: Vec<UnitReference>,
 }
 
 impl WorldParts {
@@ -145,6 +165,17 @@ impl WorldParts {
     ///
     /// The level of a unit is the lowest whose cells are at least as long as the longer
     /// side of its box, on x and z. The height plays no part.
+    ///
+    /// Then references are followed (REQ-SCENE-040). A component names an entity with a
+    /// text of its data that is the id of an entity that is spawned from the scene
+    /// ([`EntityRef`](crate::EntityRef) is written so). When a component of an entity of
+    /// one unit names an entity of another unit, the two become one unit, until no
+    /// reference goes from one unit to another. The joined unit has a box around both, and
+    /// its level and its cell follow from that box. A joined unit that is longer than a
+    /// cell of the highest level is always loaded, whole. A reference to an entity that is
+    /// always loaded joins nothing. A unit that an entity names that is always loaded
+    /// becomes always loaded, whole. [`WorldParts::references`] has each reference that
+    /// did one of these.
     ///
     /// The same scene, sources, registry, model files and grid give the same parts.
     ///
@@ -172,6 +203,7 @@ impl WorldParts {
             grid,
             units: Vec::new(),
             always_loaded: Vec::new(),
+            references: Vec::new(),
         };
         // The entities that are still to be looked at, the next one last.
         let roots = spawned.iter().filter(|entity| entity.parent.is_none());
@@ -193,6 +225,7 @@ impl WorldParts {
                 }
             }
         }
+        references::join(&mut parts, &spawned, &boxes);
         Ok(parts)
     }
 }

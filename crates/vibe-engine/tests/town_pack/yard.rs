@@ -4,7 +4,7 @@
 //! The yard has three walls that are too long for the grid, so they are always loaded,
 //! each a unit of its own. It has five units in one cell, at x and z of 1 to 5; the third
 //! is an entity with two entities under it. The first wall has a lock that names the last
-//! wall, and the first unit of the cell one that names the last unit.
+//! wall.
 
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
@@ -31,11 +31,11 @@ pub fn yard() -> SceneDocument {
     let wall = |number, name, z| block(number, name, 0.0, z, [100.0, 1.0, 1.0]);
     let lock = |entity, key| with(entity, "Lock", json!({ "key": id(key) }));
     let entities = vec![
-        // Each of the two locks names an entity of a later unit of its part.
+        // The lock names an entity of a later unit of its part.
         lock(wall(1, "Wall A", 60.0), 3),
         wall(2, "Wall B", 70.0),
         wall(3, "Wall C", 80.0),
-        lock(point(11, "One", 1.0, 1.0), 15),
+        point(11, "One", 1.0, 1.0),
         point(12, "Two", 2.0, 2.0),
         // Written before the entity that it is under.
         point(16, "Leaf", 0.0, 0.0).with_parent(id(13)),

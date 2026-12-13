@@ -59,7 +59,7 @@ A world in a pack, without layers: criteria 1, 2, 5 to 11, and criterion 3 witho
 
 A scene of the same build cannot have one of these names: the build stops with `ScenePackError::ReservedName`.
 
-**A part** is a runtime scene (REQ-SCENE-026) with the id and the name of the text scene, and with the entities of the part in the order of the scene. The parts together have each entity of the runtime scene of the whole text scene once, unchanged. An entity of a cell that has no parent in the cell has its parent in the part that is always loaded: the entity over a unit is always loaded (REQ-SCENE-034).
+**A part** is a runtime scene (REQ-SCENE-026) with the id and the name of the text scene, and with the entities of the part in the order of the scene. The parts together have each entity of the runtime scene of the whole text scene once, unchanged. Since issue #604 a part also has the pairs of its entities whose units are put into a running world together (`RuntimeScene::together`, REQ-SCENE-040). An entity of a cell that has no parent in the cell has its parent in the part that is always loaded: the entity over a unit is always loaded (REQ-SCENE-034).
 
 **The header** is a `WorldHeader`: the grid, and for each cell with content a `CellOfWorld` with the cell, the box around its units and the number of its entities. The cells are in the order of their level, then x, then z. Its bytes begin with the mark `VWLD`, the version of the form (`WORLD_HEADER_VERSION`, now 1), and the encoding with its version, as the bytes of a runtime scene do. A cell takes about 30 bytes. The number of the entities of a cell is written in one to five bytes, so a header can be a few bytes longer for the same cells with more entities; nothing else in it depends on the entities.
 
@@ -73,7 +73,7 @@ A scene of the same build cannot have one of these names: the build stops with `
 
 - A world is built every time. The folder that keeps built scenes (REQ-SCENE-030) keeps nothing of a world. The pack still takes from the old pack each entry whose bytes did not change (REQ-ASSET-012).
 - The text scene of a world is read and its instances are put in twice in a build: once for the boxes and once for the runtime scene.
-- A component of an entity in one cell can refer to an entity in another cell. Nothing joins the two yet (REQ-SCENE-040).
+- A component of an entity in one cell could refer to an entity in another cell. Since issue #604 the build step joins the units of the two (REQ-SCENE-040).
 - The program `vibe-scene-pack` builds no world. A game opens one since issue #584 (REQ-SCENE-037).
 
 Tests: `crates/vibe-engine/tests/world_pack.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`.
