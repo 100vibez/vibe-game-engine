@@ -1,11 +1,12 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
-//! A game writes the path of a model, a texture, a sky picture or a font as text, in `Mesh`,
-//! `Material`, `Skybox`, `TextOnScreen` and `TextInWorld`. For each of them the engine keeps a
+//! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
+//! `Mesh`, `Material`, `Skybox`, `TextOnScreen`, `TextInWorld` and `AudioSource`. For each of them the engine keeps a
 //! second component on the same entity, with the handles of the assets that the text names. A
 //! game reads it and never writes it. The pattern is that of `Transform` and `GlobalTransform`.
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
+use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
@@ -158,6 +159,54 @@ impl TextInWorldAssets {
     }
 }
 
+/// The handle of the sound that the `AudioSource` of an entity names (REQ-AUDIO-006).
+///
+/// A source that is not streamed names a [`Sound`], which is decoded whole on a loading
+/// thread. A source that is streamed names a [`StreamedSound`], the bytes of its file, which
+/// it decodes while it plays. One file that sources name both ways is two assets. A source
+/// without a file has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AudioSourceAssets {
+    sound: SoundHandle,
+}
+vibe_core::component!(AudioSourceAssets);
+
+/// The handle of a sound, of one of its two kinds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SoundHandle {
+    Decoded(Handle<Sound>),
+    Streamed(Handle<StreamedSound>),
+}
+
+impl AudioSourceAssets {
+    /// The sound, for a source that is not streamed.
+    #[must_use]
+    pub fn sound(&self) -> Option<Handle<Sound>> {
+        match self.sound {
+            SoundHandle::Decoded(sound) => Some(sound),
+            SoundHandle::Streamed(_) => None,
+        }
+    }
+
+    /// The file of the sound, for a source that is streamed.
+    #[must_use]
+    pub fn stream(&self) -> Option<Handle<StreamedSound>> {
+        match self.sound {
+            SoundHandle::Decoded(_) => None,
+            SoundHandle::Streamed(stream) => Some(stream),
+        }
+    }
+}
+
+impl AssetHandles for AudioSourceAssets {
+    fn named(&self, each: &mut dyn FnMut(Named)) {
+        each(match self.sound {
+            SoundHandle::Decoded(sound) => Named::Sound(sound.id()),
+            SoundHandle::Streamed(stream) => Named::Stream(stream.id()),
+        });
+    }
+}
+
 impl AssetHandles for MeshAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Model(self.model.id()));
@@ -200,6 +249,22 @@ impl AssetHandles for TextOnScreenAssets {
 impl AssetHandles for TextInWorldAssets {
     fn named(&self, each: &mut dyn FnMut(Named)) {
         each(Named::Font(self.font.id()));
+    }
+}
+
+impl NamesAssets for AudioSource {
+    type Handles = AudioSourceAssets;
+
+    fn handles(&self, names: &mut AssetNames) -> Option<AudioSourceAssets> {
+        if self.sound.trim().is_empty() {
+            return None;
+        }
+        let sound = if self.streamed {
+            SoundHandle::Streamed(names.handle(&self.sound))
+        } else {
+            SoundHandle::Decoded(names.handle(&self.sound))
+        };
+        Some(AudioSourceAssets { sound })
     }
 }
 
@@ -328,14 +393,15 @@ fn derive_handles<T: NamesAssets>(
 /// the entities and remove the assets that nothing uses.
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
-/// pictures of materials, `Assets<HdrImage>` for sky pictures and `Assets<FontFile>` for
-/// fonts. Each answers for a handle with the state of the asset, and with its data when it is
+/// pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts,
+/// and `Assets<Sound>` and `Assets<StreamedSound>` for sounds. Each answers for a handle with the state of the asset, and with its data when it is
 /// loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
 /// colliders made from models, marks, removal. So a system in `Collect` or later sees, in the
 /// frame in which a name was written, the handle of the name, the state of its asset and the
-/// marks of the entity.
+/// marks of the entity. They run before the systems of sound (`AudioSystems`), so that a
+/// source plays in the frame in which its sound becomes loaded.
 ///
 /// An asset that nothing has used for the wait of `AssetRemovalWait` is removed. The
 /// resource `AssetHolds` keeps an asset loaded without an entity.
@@ -348,6 +414,8 @@ impl Plugin for AssetPlugin {
         app.insert_resource(Assets::<EncodedImage>::default());
         app.insert_resource(Assets::<HdrImage>::default());
         app.insert_resource(Assets::<FontFile>::default());
+        app.insert_resource(Assets::<Sound>::default());
+        app.insert_resource(Assets::<StreamedSound>::default());
         app.insert_resource(ModelImages::default());
         app.insert_resource(AssetWork::default());
         app.insert_resource(AssetQueue::default());
@@ -367,12 +435,14 @@ impl Plugin for AssetPlugin {
                 derive_handles::<TextOnScreen>,
                 derive_handles::<TextInWorld>,
                 derive_handles::<Collider>,
+                derive_handles::<AudioSource>,
                 note_changed::<MeshAssets>,
                 note_changed::<MaterialAssets>,
                 note_changed::<SkyboxAssets>,
                 note_changed::<TextOnScreenAssets>,
                 note_changed::<TextInWorldAssets>,
                 note_changed::<ColliderAssets>,
+                note_changed::<AudioSourceAssets>,
                 count_holds,
                 load_assets,
                 note_model_colliders,
@@ -380,7 +450,8 @@ impl Plugin for AssetPlugin {
                 mark_entities,
                 remove_unused,
             )
-                .chain(),
+                .chain()
+                .before(AudioSystems),
         );
     }
 

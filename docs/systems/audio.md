@@ -44,7 +44,29 @@ fn main() {
 
 A file is named by its path against the asset root, and read through the `AssetReader` of the world, as every other asset: from the disk or from the asset pack. Its format is told by its content, not by its name ([REQ-AUDIO-001](../requirements/audio/REQ-AUDIO-001.md)).
 
-A sound that is not streamed is decoded whole when its source appears, so playing it again costs nothing; footsteps, doors and levers are such sounds. A streamed sound keeps the bytes of its file in memory and is decoded while it plays; music and other long sounds should be streamed, or the frame in which their source appears is long.
+## Sounds are assets
+
+The file of a sound is an asset of the stores, as models, pictures and fonts are ([REQ-AUDIO-006](../requirements/audio/REQ-AUDIO-006.md)). The engine starts to load it in the frame in which a source names it; other threads read and decode it, and frames go on.
+
+| Source | Store | What the store holds |
+|---|---|---|
+| Not streamed | `Assets<Sound>` | The samples of the whole file, decoded on a loading thread. Playing it, and playing it again, costs nothing; footsteps, doors and levers are such sounds |
+| `streamed` | `Assets<StreamedSound>` | The bytes of the file, read whole into memory on a loading thread. A source decodes them while it plays; music and other long sounds should be streamed, as a decoded sound takes 4 bytes for each sample of each channel: a minute of stereo at 48 kHz is 23 MB |
+
+- **The handle** of the sound of a source is in the component `AudioSourceAssets`, which the engine keeps beside `AudioSource`: `sound()` for a source that is not streamed, `stream()` for one that is.
+- **One file, one asset.** Sources that name the same file share its data, and the file is read once. A file that one source streams and another does not is two assets, one in each store.
+- **The state** is in the store, with the events `AssetLoaded` and `AssetFailed` and the marks `WaitingForAssets` and `FailedAssets`, as for every asset. A file that is missing or is not a sound fails once, with a line in the log, and is not read again.
+- **Removal.** A sound that no source names is removed after `AssetRemovalWait`. `AssetHolds` keeps one loaded without a source, for example the sounds of the next level.
+- **Packs.** `assets_of_scenes` finds the files that the `AudioSource` components of scenes name, and a game with a pack reads its sounds from it.
+
+**A source plays once its sound is loaded** ([REQ-AUDIO-007](../requirements/audio/REQ-AUDIO-007.md)). Until then a request to play, of `autoplay` or of `play`, waits, and `AudioOutput::is_waiting` says so; in the frame in which the sound is loaded, it starts from its beginning. `stop` ends the wait, and a sound that fails is not played. So a sound starts some frames after its source appears. A game that needs it at once holds it before, or shows the level when no entity has `WaitingForAssets`:
+
+```rust,ignore
+fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {
+    let door: Handle<Sound> = holds.hold(&mut names, "sounds/door.wav");
+    let music: Handle<StreamedSound> = holds.hold(&mut names, "music/level.ogg");
+}
+```
 
 ## The fields of `AudioSource`
 
@@ -126,11 +148,12 @@ The output is opened when the first `AudioSource` appears, so an app without sou
 
 **Without a sound device**, as in CI, the engine runs, plays nothing, and the log says once: "No sound is played: there is no sound output" ([REQ-AUDIO-005](../requirements/audio/REQ-AUDIO-005.md)). `AudioOutput::status` is then `None`.
 
-The two systems of the plugin run in the phase `Derive`, after `propagate_transforms` has computed the world transforms of the frame:
+The systems of the plugin run in the phase `Derive`, after `propagate_transforms` has computed the world transforms of the frame, in the group `AudioSystems`. The systems of the assets run before that group, so a sound that becomes loaded in a frame plays in that frame. The plugin reads no file: `AssetPlugin`, also in `DefaultPlugins`, loads the sounds.
 
 | System | What it does |
 |---|---|
-| `start_sources` | Opens the output for the first source, reads the files of new sources, and does what the game asked of each source: play, stop, pause, resume |
+| `start_sources` | Opens the output for the first source, and does what the game asked of each source: play, stop, pause, resume. A request to play waits for the sound |
+| `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning |
 | `play_voices` | Forgets the sounds that ended or lost their source, and gives every other one its gains and speed for this frame |
 
 ## From a scene file
@@ -150,7 +173,7 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ## Not working yet
 
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
-- Sounds are not in the asset stores: they have no handle and no load state, are read in the frame and not on the loading threads, and stay in memory until the app ends.
+- A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.
 - The editor does not offer the sound components in its Inspector.

@@ -5,15 +5,20 @@ use vibe_core::systems::propagate_transforms;
 use vibe_core::{App, Phase, Plugin};
 
 use crate::output::AudioOutput;
-use crate::systems::{play_voices, start_sources};
+use crate::systems::{play_voices, start_sources, start_waiting, AudioSystems};
 use crate::volumes::AudioVolumes;
 
 /// Adds sound to an app: the resources [`AudioOutput`] and [`AudioVolumes`], and the systems
 /// that play the [`AudioSource`](crate::AudioSource) of each entity.
 ///
 /// The systems run in the phase `Derive`, after the world transforms of the frame are
-/// computed. The output is opened when the first source appears, so an app without sound
-/// never opens the sound device. An `AudioVolumes` that the app has already is kept.
+/// computed, in the group [`AudioSystems`]. The output is opened when the first source
+/// appears, so an app without sound never opens the sound device. An `AudioVolumes` that the
+/// app has already is kept.
+///
+/// The plugin reads no file. A source plays once its sound is in the asset stores
+/// `Assets<Sound>` or `Assets<StreamedSound>`, which the `AssetPlugin` of `vibe-engine` fills
+/// on its loading threads; `DefaultPlugins` has both plugins.
 ///
 /// ```
 /// use vibe_audio::AudioPlugin;
@@ -35,9 +40,10 @@ impl Plugin for AudioPlugin {
         }
         app.add_system_in(
             Phase::Derive,
-            (start_sources, play_voices)
+            (start_sources, start_waiting, play_voices)
                 .chain()
-                .after(propagate_transforms),
+                .after(propagate_transforms)
+                .in_group(AudioSystems),
         );
     }
 

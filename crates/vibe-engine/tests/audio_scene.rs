@@ -10,6 +10,7 @@ use vibe_engine::audio::{
     OutputStatus, Rolloff,
 };
 use vibe_engine::core::World;
+use vibe_engine::prelude::AssetQueue;
 use vibe_engine::scene::{EncodedComponent, EntityIdMap, SceneDocument, SceneSpawner};
 use vibe_engine::{component_registry, Game};
 
@@ -152,7 +153,15 @@ fn req_audio_004_the_default_plugins_play_the_sources_of_a_scene() {
         .resource(output)
         .into_app();
 
-    app.update();
+    // The sounds are read on the loading threads; a source plays from the frame in which its
+    // sound is loaded (REQ-AUDIO-007).
+    for _ in 0..5000 {
+        app.update();
+        if app.world().resource::<AssetQueue>().is_idle() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
 
     let machine = entity(app.world(), &scene, 1);
     let music = entity(app.world(), &scene, 2);

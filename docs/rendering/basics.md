@@ -140,7 +140,7 @@ Game::new()
 - The game names its assets as before, by their paths against the asset root. No component and no scene changes.
 - No file under the root is opened. A name that the pack does not have is an asset that failed; the file is not read in its place.
 - A file that a model names as a file of its own has to be in the list too.
-- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture, sky picture and font that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
+- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture, sky picture, font and sound that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
 - `Game::asset_pack_bytes` takes the pack and its index from memory.
 - A scene file is not read from the pack.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
@@ -153,7 +153,7 @@ The engine starts to load an asset in the frame in which an entity names it. Oth
 
 The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
 
-- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures and `Assets<FontFile>` for fonts. `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
+- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts, and `Assets<Sound>` and `Assets<StreamedSound>` for sounds ([Audio](../systems/audio.md#sounds-are-assets)). `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
 - **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
 - **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
 

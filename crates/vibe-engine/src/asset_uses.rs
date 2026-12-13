@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
+use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
 use vibe_text::FontFile;
@@ -62,6 +63,8 @@ pub(crate) struct StoresMut<'a> {
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
     pub fonts: &'a mut Assets<FontFile>,
+    pub sounds: &'a mut Assets<Sound>,
+    pub streams: &'a mut Assets<StreamedSound>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -72,6 +75,8 @@ impl StoresMut<'_> {
             Named::Image(id) => self.images.load_state(&Handle::new(id)),
             Named::Sky(id) => self.skies.load_state(&Handle::new(id)),
             Named::Font(id) => self.fonts.load_state(&Handle::new(id)),
+            Named::Sound(id) => self.sounds.load_state(&Handle::new(id)),
+            Named::Stream(id) => self.streams.load_state(&Handle::new(id)),
         }
     }
 
@@ -81,6 +86,8 @@ impl StoresMut<'_> {
             Named::Image(id) => self.images.discard(id),
             Named::Sky(id) => self.skies.discard(id),
             Named::Font(id) => self.fonts.discard(id),
+            Named::Sound(id) => self.sounds.discard(id),
+            Named::Stream(id) => self.streams.discard(id),
         };
     }
 }
@@ -227,6 +234,8 @@ type Stores<'w> = (
     ResMut<'w, Assets<HdrImage>>,
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
+    ResMut<'w, Assets<Sound>>,
+    ResMut<'w, Assets<StreamedSound>>,
 );
 
 /// Removes the assets that nothing has used for the wait of [`AssetRemovalWait`].
@@ -237,8 +246,10 @@ pub(crate) fn remove_unused(
     mut uses: ResMut<AssetUses>,
     time: Res<Time>,
     wait: OptionalRes<AssetRemovalWait>,
-    (mut models, mut images, mut skies, mut fonts, mut model_images): Stores<'_>,
+    stores: Stores<'_>,
 ) {
+    let (mut models, mut images, mut skies, mut fonts, mut model_images, mut sounds, mut streams) =
+        stores;
     if !uses.has_unused() {
         return;
     }
@@ -249,6 +260,8 @@ pub(crate) fn remove_unused(
         Named::Image(id) => images.load_state(&Handle::new(id)),
         Named::Sky(id) => skies.load_state(&Handle::new(id)),
         Named::Font(id) => fonts.load_state(&Handle::new(id)),
+        Named::Sound(id) => sounds.load_state(&Handle::new(id)),
+        Named::Stream(id) => streams.load_state(&Handle::new(id)),
     };
     if !uses.has_due(now, wait, state) {
         return;
@@ -258,6 +271,8 @@ pub(crate) fn remove_unused(
         images: &mut images,
         skies: &mut skies,
         fonts: &mut fonts,
+        sounds: &mut sounds,
+        streams: &mut streams,
         model_images: &mut model_images,
     };
     uses.remove_unused(now, wait, &mut stores);

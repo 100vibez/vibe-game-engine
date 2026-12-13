@@ -1,145 +1,78 @@
-//! Reading and decoding the files of sounds, and keeping them for the next play.
+//! The sounds of the sources, found in the asset stores of the world (ADR-0013).
 //!
-//! A file is read through the [`AssetReader`] of the world, against its [`AssetRoot`], as
-//! every other asset. A sound that is played at once is decoded whole when its source
-//! appears, so that playing it later costs nothing; a streamed sound keeps the bytes of its
-//! file and is decoded while it plays.
+//! The engine reads and decodes the file of a sound on its loading threads and puts it into
+//! `Assets<Sound>`, or into `Assets<StreamedSound>` for a source that is streamed. The
+//! systems of sound find it there by the name in the source, and read no file.
 
-use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet};
-use std::io::Cursor;
-use std::sync::Arc;
-
-use rodio::{Decoder, Source};
-use vibe_assets::{AssetReader, AssetRoot};
+use rodio::Source;
+use vibe_assets::{AssetNames, Assets, LoadState};
 
 use crate::components::AudioSource;
-use crate::voice::{Decoded, Samples};
+use crate::sound::{stream, Sound, StreamedSound};
+use crate::voice::Samples;
 
-/// Where the files of sounds come from: the reader and the root of the world, or the disk
-/// and the working directory when the world has none.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Files<'a> {
-    pub reader: Option<&'a AssetReader>,
-    pub root: Option<&'a AssetRoot>,
+/// What the stores hold for the sound of a source.
+pub(crate) enum Found {
+    /// The samples of the sound, from its beginning.
+    Ready(Box<dyn Source + Send>),
+    /// The sound is not loaded yet, and can still become loaded.
+    Waiting,
+    /// The sound failed: it is never played.
+    Failed,
 }
 
-impl Files<'_> {
-    fn read(&self, name: &str) -> Result<Vec<u8>, String> {
-        let file = match self.root {
-            Some(root) => root.file_of(name),
-            None => AssetRoot::default().file_of(name),
-        };
-        let bytes = match self.reader {
-            Some(reader) => reader.read(&file),
-            None => std::fs::read(&file),
-        };
-        bytes.map_err(|err| format!("the file {file} cannot be read: {err}"))
-    }
-}
-
-/// The bytes of a file, which a decoder reads as a file.
-type Bytes = Cursor<Arc<[u8]>>;
-
-/// The sounds that were read, by the name of their file, and the names that failed.
-#[derive(Default)]
-pub(crate) struct Sounds {
-    decoded: HashMap<String, Arc<Decoded>>,
-    files: HashMap<String, Arc<[u8]>>,
-    failed: HashSet<String>,
-}
-
-impl Sounds {
-    /// Reads, and for a sound that is not streamed decodes, the file of a source. A file that
-    /// fails is reported once and not read again.
-    pub(crate) fn load(&mut self, source: &AudioSource, files: Files) {
-        let name = source.sound.as_str();
-        if self.failed.contains(name) {
-            return;
-        }
-        let loaded = if source.streamed {
-            self.bytes(name, files).map(drop)
+impl Found {
+    /// What the state of a sound without data says.
+    fn of(state: &LoadState) -> Self {
+        if state.is_failed() {
+            Self::Failed
         } else {
-            self.decoded(name, files).map(drop)
+            Self::Waiting
+        }
+    }
+}
+
+/// The table of names and the two stores of sounds, as the systems of sound read them.
+#[derive(Clone, Copy)]
+pub(crate) struct SoundStores<'a> {
+    pub names: Option<&'a AssetNames>,
+    pub sounds: Option<&'a Assets<Sound>>,
+    pub streams: Option<&'a Assets<StreamedSound>>,
+}
+
+impl SoundStores<'_> {
+    /// Whether the world has the stores. Without them no sound is ever loaded.
+    pub(crate) fn exist(&self) -> bool {
+        self.names.is_some() && self.sounds.is_some() && self.streams.is_some()
+    }
+
+    /// The samples of the sound of a source, from its beginning, if it is loaded.
+    pub(crate) fn find(&self, source: &AudioSource) -> Found {
+        let Some(names) = self.names else {
+            return Found::Waiting;
         };
-        if let Err(problem) = loaded {
-            log::warn!("The sound \"{name}\" cannot be played: {problem}");
-            self.failed.insert(name.to_owned());
-        }
-    }
-
-    /// The samples of a source, from its beginning, or `None` when its file fails.
-    pub(crate) fn samples(
-        &mut self,
-        source: &AudioSource,
-        files: Files,
-    ) -> Option<Box<dyn Source + Send>> {
-        self.load(source, files);
         let name = source.sound.as_str();
-        if self.failed.contains(name) {
-            return None;
+        if source.streamed {
+            let (Some(streams), Some(handle)) = (self.streams, names.find(name)) else {
+                return Found::Waiting;
+            };
+            let Some(sound) = streams.get(&handle) else {
+                return Found::of(&streams.load_state(&handle));
+            };
+            return match stream(sound.bytes.clone(), source.looped) {
+                Ok(samples) => Found::Ready(samples),
+                Err(problem) => {
+                    log::warn!("The sound \"{name}\" cannot be played: {problem}");
+                    Found::Failed
+                }
+            };
         }
-        if !source.streamed {
-            let decoded = self.decoded.get(name)?.clone();
-            return Some(Box::new(Samples::new(decoded, source.looped)));
-        }
-        let bytes = Cursor::new(self.files.get(name)?.clone());
-        match stream(bytes, source.looped) {
-            Ok(samples) => Some(samples),
-            Err(problem) => {
-                log::warn!("The sound \"{name}\" cannot be played: {problem}");
-                self.failed.insert(name.to_owned());
-                None
-            }
-        }
-    }
-
-    fn bytes(&mut self, name: &str, files: Files) -> Result<&Arc<[u8]>, String> {
-        match self.files.entry(name.to_owned()) {
-            Entry::Occupied(known) => Ok(known.into_mut()),
-            Entry::Vacant(new) => {
-                let bytes: Arc<[u8]> = files.read(name)?.into();
-                // A file that no decoder knows fails now, and not when it is played.
-                stream(Cursor::new(bytes.clone()), false)?;
-                Ok(new.insert(bytes))
-            }
+        let (Some(sounds), Some(handle)) = (self.sounds, names.find(name)) else {
+            return Found::Waiting;
+        };
+        match sounds.share(handle.id()) {
+            Some(sound) => Found::Ready(Box::new(Samples::new(sound, source.looped))),
+            None => Found::of(&sounds.load_state(&handle)),
         }
     }
-
-    fn decoded(&mut self, name: &str, files: Files) -> Result<&Arc<Decoded>, String> {
-        match self.decoded.entry(name.to_owned()) {
-            Entry::Occupied(known) => Ok(known.into_mut()),
-            Entry::Vacant(new) => Ok(new.insert(Arc::new(decode(files.read(name)?)?))),
-        }
-    }
-}
-
-/// A decoder of the bytes of a file, played once or in a loop.
-fn stream(bytes: Bytes, looped: bool) -> Result<Box<dyn Source + Send>, String> {
-    if looped {
-        let decoder = Decoder::new_looped(bytes).map_err(|err| not_a_sound(&err))?;
-        return Ok(Box::new(decoder));
-    }
-    let decoder = Decoder::new(bytes).map_err(|err| not_a_sound(&err))?;
-    Ok(Box::new(decoder))
-}
-
-/// Decodes the whole of a WAV or Ogg Vorbis file. The format is told by the content.
-pub(crate) fn decode(bytes: Vec<u8>) -> Result<Decoded, String> {
-    let decoder = Decoder::new(Cursor::new(bytes)).map_err(|err| not_a_sound(&err))?;
-    let channels = decoder.channels();
-    let rate = decoder.sample_rate();
-    let samples: Vec<f32> = decoder.collect();
-    if samples.is_empty() {
-        return Err("the file has no samples".to_owned());
-    }
-    Ok(Decoded {
-        samples,
-        channels,
-        rate,
-    })
-}
-
-fn not_a_sound(err: &dyn std::fmt::Display) -> String {
-    format!("it is not a WAV or Ogg Vorbis file that can be read ({err})")
 }

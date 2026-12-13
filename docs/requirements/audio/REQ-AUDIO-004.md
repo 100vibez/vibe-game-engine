@@ -36,3 +36,5 @@ Tests named `req_audio_004_*` in `crates/vibe-engine/tests/audio_scene.rs`.
 ## Notes
 
 The editor does not offer the sound components in its Inspector yet.
+
+Since issue #578 the test of criterion 3 runs frames until the loading threads have read the sounds (REQ-AUDIO-006); before, the sources played in the first frame.

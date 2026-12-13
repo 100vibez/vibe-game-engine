@@ -1,16 +1,23 @@
 //! What the tests of sound share: an app with an offline output, files in memory, and
 //! measures of the mixed samples. No test needs a sound device.
+//!
+//! The engine loads sounds on its loading threads (the `AssetPlugin` of `vibe-engine`), and
+//! its tests check that loading (REQ-AUDIO-006). These tests are about playing: a system of
+//! the test puts the sound of each new source into the stores before the systems of sound
+//! run, so a sound is loaded in the frame in which its source appears.
 #![allow(dead_code)]
 
 use std::collections::HashMap;
-use std::io;
 use std::sync::Arc;
 
 use glam::Vec3;
-use vibe_assets::AssetReader;
-use vibe_audio::{AudioOutput, AudioOutputKind, AudioPlugin, AudioSettings, AudioSource};
-use vibe_core::ecs::Entity;
-use vibe_core::{App, CorePlugin, GlobalTransform, Transform};
+use vibe_assets::{AssetNames, Assets, LoadState};
+use vibe_audio::{
+    AudioOutput, AudioOutputKind, AudioPlugin, AudioSettings, AudioSource, AudioSystems, Sound,
+    StreamedSound,
+};
+use vibe_core::ecs::{Changed, Entity, Query, Res, ResMut, SystemOrder};
+use vibe_core::{App, CorePlugin, GlobalTransform, Phase, Transform};
 
 /// The samples per second of the offline output, and of the WAV files of the tests, so that
 /// the mixer does not convert them.
@@ -50,26 +57,64 @@ pub fn level_wav(level: f32, seconds: f32) -> Vec<u8> {
     wav(RATE, &vec![level; frames])
 }
 
+/// The files of a test, by name.
+#[derive(Default)]
+pub struct TestFiles(HashMap<String, Arc<Vec<u8>>>);
+vibe_core::resource!(TestFiles);
+
+/// Puts the sound of each source that changed into its store, decoded or for streaming,
+/// as the engine does on its loading threads. A file that is missing or not a sound fails.
+fn load_sounds(
+    files: Res<TestFiles>,
+    sources: Query<&AudioSource, Changed<AudioSource>>,
+    mut names: ResMut<AssetNames>,
+    mut sounds: ResMut<Assets<Sound>>,
+    mut streams: ResMut<Assets<StreamedSound>>,
+) {
+    for source in &sources {
+        let bytes = files
+            .0
+            .get(&source.sound)
+            .map(|bytes| bytes.as_ref().clone());
+        let bytes = bytes.ok_or_else(|| "no such file".to_owned());
+        if source.streamed {
+            let handle = names.handle(&source.sound);
+            if streams.load_state(&handle).is_not_loaded() {
+                match bytes.and_then(|bytes| StreamedSound::new(bytes).map_err(|e| e.to_string())) {
+                    Ok(sound) => drop(streams.insert_with_id(handle.id(), sound)),
+                    Err(reason) => streams.set_load_state(&handle, LoadState::Failed(reason)),
+                }
+            }
+            continue;
+        }
+        let handle = names.handle(&source.sound);
+        if sounds.load_state(&handle).is_not_loaded() {
+            match bytes.and_then(|bytes| Sound::decode(bytes).map_err(|e| e.to_string())) {
+                Ok(sound) => drop(sounds.insert_with_id(handle.id(), sound)),
+                Err(reason) => sounds.set_load_state(&handle, LoadState::Failed(reason)),
+            }
+        }
+    }
+}
+
 /// An app with the core plugin, sound to an offline output, and the given files.
 pub fn app(files: &[(&str, Vec<u8>)]) -> App {
-    let files: HashMap<String, Arc<Vec<u8>>> = files
+    let files = files
         .iter()
         .map(|(name, bytes)| ((*name).to_owned(), Arc::new(bytes.clone())))
         .collect();
-    let reader = AssetReader::new(move |path| {
-        let name = path.to_string_lossy();
-        let bytes = files.get(name.as_ref());
-        bytes
-            .map(|bytes| bytes.as_ref().clone())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such file"))
-    });
     let mut app = App::new();
-    app.world_mut().insert_resource(reader);
-    app.world_mut().insert_resource(AudioSettings {
+    let world = app.world_mut();
+    world.insert_resource(TestFiles(files));
+    world.insert_resource(AssetNames::default());
+    world.insert_resource(Assets::<Sound>::default());
+    world.insert_resource(Assets::<StreamedSound>::default());
+    world.insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
     });
     app.add_plugin(CorePlugin);
     app.add_plugin(AudioPlugin);
+    app.add_system_in(Phase::Derive, load_sounds.before(AudioSystems));
     app
 }
 

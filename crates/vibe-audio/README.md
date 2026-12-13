@@ -4,6 +4,8 @@ Sound for the Vibe game engine: sounds and music from WAV and Ogg Vorbis files, 
 
 A game puts an `AudioSource` on an entity that makes a sound and an `AudioListener` on the camera. `AudioPlugin`, which `DefaultPlugins` of `vibe-engine` includes, plays them. Without a sound device the engine runs, plays nothing and says so once in the log.
 
+The files of the sounds are assets ([ADR-0013](../../docs/decisions/ADR-0013-assets.md)): the `AssetPlugin` of `vibe-engine` reads and decodes them on its loading threads into the stores `Assets<Sound>` and `Assets<StreamedSound>`, and a source plays once its sound is there. This crate reads no file; an app with `AudioPlugin` and without `AssetPlugin` puts the sounds into the stores itself.
+
 ```rust
 use vibe_audio::{AudioGroup, AudioListener, AudioPlugin, AudioSource};
 use vibe_core::{App, GlobalTransform, Transform};

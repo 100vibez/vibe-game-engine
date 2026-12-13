@@ -2,7 +2,7 @@
 //! its gains from the world in each frame.
 
 use glam::{Quat, Vec3};
-use vibe_assets::{AssetReader, AssetRoot};
+use vibe_assets::{AssetNames, Assets};
 use vibe_core::ecs::{
     Changed, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut, With,
 };
@@ -10,7 +10,8 @@ use vibe_core::GlobalTransform;
 
 use crate::components::{AudioListener, AudioSource, Request};
 use crate::output::{AudioOutput, AudioSettings, Said};
-use crate::sounds::Files;
+use crate::sound::{Sound, StreamedSound};
+use crate::sounds::{Found, SoundStores};
 use crate::spatial::{channel_gains, heard, Heard};
 use crate::volumes::{non_negative, AudioVolumes};
 
@@ -20,56 +21,46 @@ pub const SMALLEST_PITCH: f32 = 0.01;
 /// The place and the rotation of the listener.
 type Ear = (Vec3, Quat);
 
-/// Opens the output when the first source appears, reads the files of new sources, and
-/// does what the game asked of each source that changed.
+/// The systems of sound, in the phase `Derive`. The engine's systems of the assets run
+/// before them, so that a sound that becomes loaded in a frame plays in that frame.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AudioSystems;
+vibe_core::system_group!(AudioSystems);
+
+/// Opens the output when the first source appears, and does what the game asked of each
+/// source that changed. A request to play waits for the sound ([`start_waiting`]).
 pub(crate) fn start_sources(
     mut output: ResMut<AudioOutput>,
     settings: OptionalRes<AudioSettings>,
-    reader: OptionalRes<AssetReader>,
-    root: OptionalRes<AssetRoot>,
-    volumes: Res<AudioVolumes>,
-    listeners: Query<&GlobalTransform, With<AudioListener>>,
-    mut sources: Query<(Entity, &mut AudioSource, Option<&GlobalTransform>), Changed<AudioSource>>,
+    mut sources: Query<(Entity, &mut AudioSource), Changed<AudioSource>>,
 ) {
-    let files = Files {
-        reader: reader.get(),
-        root: root.get(),
-    };
     let kind = settings
         .get()
         .map(|settings| settings.output)
         .unwrap_or_default();
-    let ear = ear_of(&listeners, &mut output.said);
-    for (entity, mut source, transform) in &mut sources {
+    for (entity, mut source) in &mut sources {
         let mut request = source.bypass_change_detection().take_request();
         if source.is_added() {
             output.open(kind);
-            if output.is_open() {
-                output.sounds.load(&source, files);
-            }
             if source.autoplay && request.is_none() {
                 request = Some(Request::Play);
             }
         }
-        let Some(request) = request else {
-            continue;
-        };
-        let gains = gains_of(&source, transform, ear, &volumes);
-        act(&mut output, entity, &source, request, files, gains);
+        if let Some(request) = request {
+            act(&mut output, entity, request);
+        }
     }
 }
 
 /// Does one request of a source.
-fn act(
-    output: &mut AudioOutput,
-    entity: Entity,
-    source: &AudioSource,
-    request: Request,
-    files: Files,
-    gains: (f32, f32),
-) {
+fn act(output: &mut AudioOutput, entity: Entity, request: Request) {
     match request {
-        Request::Play => output.start(entity, source, files, gains),
+        Request::Play => {
+            output.stop(entity);
+            if output.is_open() {
+                output.waiting.insert(entity);
+            }
+        }
         Request::Stop => output.stop(entity),
         Request::Pause => {
             if let Some(voice) = output.voices.get(&entity) {
@@ -80,6 +71,55 @@ fn act(
             if let Some(voice) = output.voices.get(&entity) {
                 voice.player.play();
             }
+        }
+    }
+}
+
+/// The stores of the sounds, as a system reads them.
+type Stores<'w> = (
+    OptionalRes<'w, AssetNames>,
+    OptionalRes<'w, Assets<Sound>>,
+    OptionalRes<'w, Assets<StreamedSound>>,
+);
+
+/// Starts each sound that was asked to play and whose sound is loaded now, from its
+/// beginning. A sound that failed, and one whose entity lost its source, no longer waits.
+pub(crate) fn start_waiting(
+    mut output: ResMut<AudioOutput>,
+    (names, sounds, streams): Stores<'_>,
+    volumes: Res<AudioVolumes>,
+    listeners: Query<&GlobalTransform, With<AudioListener>>,
+    sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
+) {
+    if output.waiting.is_empty() {
+        return;
+    }
+    let stores = SoundStores {
+        names: names.get(),
+        sounds: sounds.get(),
+        streams: streams.get(),
+    };
+    let output = &mut *output;
+    if !stores.exist() && !std::mem::replace(&mut output.said.no_stores, true) {
+        log::warn!(
+            "Sounds wait to be loaded, and the world has no asset stores: \
+             the AssetPlugin of vibe-engine loads them"
+        );
+    }
+    let ear = ear_of(&listeners, &mut output.said);
+    for entity in std::mem::take(&mut output.waiting) {
+        let Some((source, transform)) = sources.get(entity) else {
+            continue;
+        };
+        match stores.find(source) {
+            Found::Ready(samples) => {
+                let gains = gains_of(source, transform, ear, &volumes);
+                output.start(entity, source, samples, gains);
+            }
+            Found::Waiting => {
+                output.waiting.insert(entity);
+            }
+            Found::Failed => {}
         }
     }
 }

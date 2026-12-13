@@ -1,15 +1,14 @@
 //! The sound output of the engine: the device or an offline mixer, and the voices that play.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
 use std::sync::{Arc, Mutex};
 
 use rodio::mixer::{Mixer, MixerSource};
-use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
-use crate::sounds::{Files, Sounds};
 use crate::systems::speed_of;
 use crate::voice::{Controls, Voice, STEREO};
 
@@ -83,7 +82,8 @@ pub struct AudioOutput {
     status: OutputStatus,
     mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
-    pub(crate) sounds: Sounds,
+    /// The entities whose sound was asked to play and is not loaded yet.
+    pub(crate) waiting: HashSet<Entity>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
 }
@@ -95,6 +95,7 @@ pub(crate) struct Said {
     pub no_output: bool,
     pub no_listener: bool,
     pub listeners: bool,
+    pub no_stores: bool,
 }
 
 impl Default for AudioOutput {
@@ -103,7 +104,7 @@ impl Default for AudioOutput {
             status: OutputStatus::NotOpen,
             mixing: None,
             voices: HashMap::new(),
-            sounds: Sounds::default(),
+            waiting: HashSet::new(),
             said: Said::default(),
         }
     }
@@ -129,6 +130,13 @@ impl AudioOutput {
     #[must_use]
     pub fn voices(&self) -> usize {
         self.voices.len()
+    }
+
+    /// Whether the sound of an entity was asked to play and waits for its sound to be
+    /// loaded. It starts, from its beginning, in the frame in which the sound is loaded.
+    #[must_use]
+    pub fn is_waiting(&self, entity: Entity) -> bool {
+        self.waiting.contains(&entity)
     }
 
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
@@ -166,20 +174,17 @@ impl AudioOutput {
         }
     }
 
-    /// Starts the sound of a source for an entity, from its beginning. A sound of the entity
-    /// that plays is stopped.
+    /// Starts `samples`, the sound of a source, for an entity. A sound of the entity that
+    /// plays is stopped.
     pub(crate) fn start(
         &mut self,
         entity: Entity,
         source: &AudioSource,
-        files: Files,
+        samples: Box<dyn Source + Send>,
         gains: (f32, f32),
     ) {
         self.stop(entity);
         let Some(mixing) = &self.mixing else {
-            return;
-        };
-        let Some(samples) = self.sounds.samples(source, files) else {
             return;
         };
         let controls = Arc::new(Controls::new(gains, speed_of(source.pitch)));
@@ -192,8 +197,9 @@ impl AudioOutput {
         self.voices.insert(entity, Playing { player, controls });
     }
 
-    /// Stops the sound of an entity.
+    /// Stops the sound of an entity, or forgets that it waits to play.
     pub(crate) fn stop(&mut self, entity: Entity) {
+        self.waiting.remove(&entity);
         if let Some(voice) = self.voices.remove(&entity) {
             voice.player.stop();
         }

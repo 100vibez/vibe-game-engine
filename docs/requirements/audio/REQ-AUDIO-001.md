@@ -46,3 +46,9 @@ Tests named `req_audio_001_*` in `crates/vibe-audio/tests/playback.rs`. They mix
 ## Notes
 
 The Ogg Vorbis file of the tests, `crates/vibe-audio/tests/files/tone.ogg`, is 3.8 KB; `crates/vibe-audio/tests/files/README.md` says how it was made. The WAV files are written by the tests. The decoder gives the last block of a Vorbis stream whole, so an Ogg file may play up to 1,024 frames of the file longer than its length, with a quiet tail.
+
+### Changed by issue #578
+
+The files of sounds are assets of the stores now (REQ-AUDIO-006): the loading threads of `vibe-engine` read and decode them, and a source plays once its sound is loaded (REQ-AUDIO-007). `vibe-audio` reads no file. Its tests of this requirement put the sound of each new source into the stores with a system of the test, before the systems of sound run, so that they still measure what is played in the frame in which the source appears; the loading itself is tested by REQ-AUDIO-006.
+
+Criterion 5: the line in the log for a file that is missing or is not a sound is now the one of the loading code for every asset (REQ-ASSET-008), "Failed to load the sound '...'", an error and no longer a warning of `vibe-audio`. The criteria do not change.
