@@ -19,7 +19,7 @@ A first-person game turns its camera with the mouse. The cursor has to stay in t
 
 ## Acceptance criteria
 
-1. The cursor is not held until the game asks. After the game asks, it is held until the game gives it back.
+1. The cursor is not held until the game asks. After the game asks, it is held until the game gives it back. While a menu takes the input, it is free, and held again after the menu (REQ-UI-004, criterion 6).
 2. When the window loses the focus, the cursor is given back. While the window does not have the focus, asking does nothing. When the focus returns, the cursor stays free until the game asks again.
 3. With a release key set, the press of that key gives the cursor back. Without one, no key does. The release of the key, and other keys, do not.
 4. A system of the phase `Update` sees the state that follows from what the window reported for its frame.
@@ -45,4 +45,4 @@ Criterion 6 needs a person and a real window, so the status is `Implemented` and
 
 **As built (#564).** The state is the resource `CursorGrab` of `vibe-core`, which `App::new` inserts and `vibe-input` and the prelude of `vibe-engine` give too: `grab`, `release`, `is_grabbed`, `set_release_key`, `release_key`. A system of the phase `Input` follows the focus and the release key from `WindowReport`. A system of the phase `Collect` tells the window when the state changed, through `Window::set_cursor_grab` and `Window::set_cursor_visible`: `Locked` first, then `Confined`. The window library has only `Locked` on macOS and the web, only `Confined` on Windows and X11, and both on Wayland. When the window refuses both, the reason is written to the log.
 
-The state stays the same when the window refuses: `is_grabbed` says what the game asked for and the rules allow. The motion of the mouse while the cursor is held is `Mouse::raw_delta`, or an action of REQ-INPUT-010.
+The state stays the same when the window refuses: `is_grabbed` says what the game asked for and the rules allow. Since #615, the menus of `vibe-engine` suspend the grab while one takes the input (`set_suspended`, `is_suspended`); what the game asked for is kept, and the focus and the release key still give it back meanwhile. The motion of the mouse while the cursor is held is `Mouse::raw_delta`, or an action of REQ-INPUT-010.

@@ -206,8 +206,11 @@ A first-person game holds the cursor in the window and hides it, so that the mou
 | `release()` | Frees and shows the cursor |
 | `is_grabbed()` | Whether the cursor is held |
 | `set_release_key(Some(key))` | A key whose press frees the cursor, such as `KeyCode::Escape`. There is none by default |
+| `set_suspended(true)`, `is_suspended()` | Frees and shows the cursor for a while, and holds it again after if the game still asks. The engine does it while a menu takes the input |
 
 The cursor is also freed when the window loses the focus, for example on Alt+Tab or Cmd+Tab. It is not held again by itself when the focus comes back: the game calls `grab` again, usually when the player clicks into the window.
+
+While a menu takes the input, the cursor is free and `is_grabbed` is false, but what the game asked for is kept: when the menu is gone, the cursor is held again ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). A release key frees the cursor for good, so a game whose pause menu should give the hold back when it closes needs none.
 
 ```rust
 use vibe_engine::prelude::*;

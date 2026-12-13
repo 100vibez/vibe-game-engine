@@ -17,13 +17,21 @@ use winit::window::{CursorGrabMode, Window};
 /// It is not taken again by itself: the game calls `grab` again, for example when the player
 /// clicks into the window. A call while the window does not have the focus does nothing.
 ///
+/// While the grab is suspended ([`Self::set_suspended`]), the cursor is shown and free, but
+/// what the game asked for is kept: the cursor is grabbed again when the suspension ends,
+/// unless one of the three above gave it back in between. The menus of `vibe-engine` suspend
+/// it while a menu takes the input.
+///
 /// [`App`](crate::App) adds the resource, a system of the phase `Input` that reads the focus
 /// and the keys from what the window reported, and a system of the phase `Collect` that tells
 /// the window. Without a window, only the state changes. While the cursor is grabbed, the
 /// motion of the mouse is in `Mouse::raw_delta` of `vibe-input`.
 #[derive(Debug, Clone)]
 pub struct CursorGrab {
-    grabbed: bool,
+    /// The game asked for the grab, and nothing gave the cursor back since.
+    asked: bool,
+    /// The grab is suspended: the cursor is free whatever the game asked for.
+    suspended: bool,
     focused: bool,
     release_key: Option<KeyCode>,
 }
@@ -32,7 +40,8 @@ crate::resource!(CursorGrab);
 impl Default for CursorGrab {
     fn default() -> Self {
         Self {
-            grabbed: false,
+            asked: false,
+            suspended: false,
             focused: true,
             release_key: None,
         }
@@ -41,25 +50,40 @@ impl Default for CursorGrab {
 
 impl CursorGrab {
     /// Asks for the cursor to be grabbed. Returns whether it is: not while the window does
-    /// not have the focus.
+    /// not have the focus, and not while the grab is suspended, after which it is.
     pub fn grab(&mut self) -> bool {
-        self.grabbed = self.focused;
-        self.grabbed
+        self.asked = self.focused;
+        self.is_grabbed()
     }
 
     /// Gives the cursor back: shown, and free to leave the window.
     pub fn release(&mut self) {
-        self.grabbed = false;
+        self.asked = false;
     }
 
-    /// Whether the cursor is grabbed.
+    /// Whether the cursor is grabbed: the game asked for it, nothing gave it back since, and
+    /// the grab is not suspended.
     #[must_use]
     pub fn is_grabbed(&self) -> bool {
-        self.grabbed
+        self.asked && !self.suspended
     }
 
-    /// Sets the key whose press gives the cursor back, or none. There is none by default; a
-    /// game that shows a menu on Escape can set `KeyCode::Escape`.
+    /// Suspends the grab, or ends the suspension. While it is suspended, the cursor is shown
+    /// and free, and what the game asked for is kept for when it ends. The focus and the
+    /// release key still give the cursor back meanwhile.
+    pub fn set_suspended(&mut self, suspended: bool) {
+        self.suspended = suspended;
+    }
+
+    /// Whether the grab is suspended.
+    #[must_use]
+    pub fn is_suspended(&self) -> bool {
+        self.suspended
+    }
+
+    /// Sets the key whose press gives the cursor back, or none. There is none by default. A
+    /// menu frees the cursor by itself, and the cursor is held again after it; the release
+    /// key gives the cursor back until the game asks again.
     pub fn set_release_key(&mut self, key: Option<KeyCode>) {
         self.release_key = key;
     }
@@ -76,11 +100,11 @@ impl CursorGrab {
             WindowReport::Focused(focused) => {
                 self.focused = focused;
                 if !focused {
-                    self.grabbed = false;
+                    self.asked = false;
                 }
             }
             WindowReport::Key { key, pressed: true } if Some(key) == self.release_key => {
-                self.grabbed = false;
+                self.asked = false;
             }
             _ => {}
         }
@@ -216,6 +240,38 @@ mod tests {
         assert!(cursor.is_grabbed());
         cursor.note(&key(KeyCode::Escape, true));
         assert!(!cursor.is_grabbed());
+    }
+
+    #[test]
+    fn req_ui_004_a_suspended_grab_frees_the_cursor_and_comes_back_after() {
+        let mut cursor = CursorGrab::default();
+        cursor.grab();
+        cursor.set_suspended(true);
+        assert!(cursor.is_suspended());
+        assert!(!cursor.is_grabbed());
+        cursor.set_suspended(false);
+        assert!(cursor.is_grabbed(), "what the game asked for is kept");
+
+        // Asking while suspended holds the cursor when the suspension ends.
+        cursor.release();
+        cursor.set_suspended(true);
+        assert!(!cursor.grab());
+        cursor.set_suspended(false);
+        assert!(cursor.is_grabbed());
+    }
+
+    #[test]
+    fn req_ui_004_the_focus_and_the_release_key_win_over_a_suspension() {
+        let mut cursor = CursorGrab::default();
+        cursor.set_release_key(Some(KeyCode::Escape));
+        for given_back in [WindowReport::Focused(false), key(KeyCode::Escape, true)] {
+            cursor.note(&WindowReport::Focused(true));
+            cursor.grab();
+            cursor.set_suspended(true);
+            cursor.note(&given_back);
+            cursor.set_suspended(false);
+            assert!(!cursor.is_grabbed(), "{given_back:?} gave it back");
+        }
     }
 
     /// A window that takes the grab modes of a list, and records what it was told.

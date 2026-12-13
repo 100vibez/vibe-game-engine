@@ -1,6 +1,7 @@
 //! The system that gives the input of a frame to the menu in front (REQ-UI-003, REQ-UI-004).
 
-use vibe_core::ecs::{Commands, Entity, EventWriter, OptionalRes, Query, ResMut};
+use vibe_core::ecs::{Commands, Entity, EventWriter, OptionalRes, Query, Res, ResMut};
+use vibe_core::CursorGrab;
 use vibe_input::{KeyCode, Keyboard, Mouse, MouseButton};
 
 use super::react::{react, rest, Keys, Pointer};
@@ -77,6 +78,15 @@ pub(crate) fn take_menu_input(
     let wants = in_front.is_some();
     if cursor.0 != wants {
         cursor.0 = wants;
+    }
+}
+
+/// Suspends the held cursor while a menu takes the input, so that it is shown and free, and
+/// ends the suspension when no menu does. Runs right after [`take_menu_input`], so the
+/// systems of the phase `Update` see the cursor as the window shows it in the frame.
+pub(crate) fn free_cursor_for_menu(wants: Res<MenuWantsCursor>, mut grab: ResMut<CursorGrab>) {
+    if grab.is_suspended() != wants.0 {
+        grab.set_suspended(wants.0);
     }
 }
 
