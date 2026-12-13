@@ -5,6 +5,11 @@
 //! [`GameProcess`] runs it. Its output is read on two threads, one per stream, and handed
 //! over through a channel; nothing here waits for the program, except
 //! [`GameProcess::stop`], which ends it first.
+//!
+//! On Unix the program runs in a process group of its own, and Stop ends the whole group:
+//! `cargo run` replaces itself with the game, but while it builds, Cargo's compilers and
+//! build scripts are its children, and ending Cargo alone would leave them running. On
+//! Windows Cargo puts its children in a job object that ends with it.
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
@@ -14,6 +19,10 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use vibe_assets::project::{GameConfig, GameConfigError, GameProgram};
+
+/// How long Stop lets the program end after it was asked to, before it is killed.
+#[cfg(unix)]
+const STOP_GRACE: Duration = Duration::from_millis(250);
 
 /// How long the output of a program that has ended is waited for. A program that leaves
 /// another one behind with its output open would keep it open for longer.
@@ -96,6 +105,10 @@ impl GameProcess {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // A group of its own, whose id is the id of the program, so that Stop ends the
+        // programs that it started too.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
         let (send, lines) = mpsc::channel();
         if let Some(output) = child.stdout.take() {
@@ -154,24 +167,59 @@ impl GameProcess {
         Ok(self.status.filter(|_| done))
     }
 
-    /// Ends the program, unless it has ended, and gives its exit status.
+    /// Ends the program, unless it has ended, and the programs that it started, and
+    /// gives its exit status. On Unix the process group of the program is asked to end,
+    /// and killed when it has not ended after a quarter of a second.
     ///
     /// # Errors
     ///
     /// When the process cannot be ended or its state cannot be read.
     pub fn stop(&mut self) -> std::io::Result<ExitStatus> {
+        if self.status.is_none() {
+            self.status = self.child.try_wait()?;
+        }
+        #[cfg(unix)]
+        self.end_group();
         if let Some(status) = self.status {
             return Ok(status);
         }
-        if let Some(status) = self.child.try_wait()? {
-            self.status = Some(status);
-            return Ok(status);
-        }
-        self.child.kill()?;
+        // Without a group, or when signalling it failed.
+        let _ = self.child.kill();
         let status = self.child.wait()?;
         self.status = Some(status);
         Ok(status)
     }
+
+    /// Sends the process group of the program `TERM`, waits a little for the program, and
+    /// then sends the group `KILL`, so that no program of the group is left. The signals go
+    /// through the program `kill`, so that the editor needs no library for them.
+    #[cfg(unix)]
+    fn end_group(&mut self) {
+        let group = self.child.id();
+        if !signal_group(group, "TERM") {
+            return;
+        }
+        let asked = Instant::now();
+        while self.status.is_none() && asked.elapsed() < STOP_GRACE {
+            std::thread::sleep(Duration::from_millis(10));
+            self.status = self.child.try_wait().ok().flatten();
+        }
+        signal_group(group, "KILL");
+    }
+}
+
+/// Sends `signal` to every process of the process group `group`. Returns whether the group
+/// had a process.
+#[cfg(unix)]
+fn signal_group(group: u32, signal: &str) -> bool {
+    let target = format!("-{group}");
+    let sent = Command::new("kill")
+        .args(["-s", signal, "--", &target])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    sent.is_ok_and(|status| status.success())
 }
 
 impl Drop for GameProcess {
@@ -219,44 +267,61 @@ mod tests {
             .collect()
     }
 
+    /// The folder of a project, absolute on every system.
+    fn root() -> std::path::PathBuf {
+        std::path::absolute("games/one").expect("an absolute path")
+    }
+
+    fn text(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
     #[test]
     fn req_editor_078_a_package_is_run_by_cargo_in_the_project() {
-        let root = Path::new("/games/one");
+        let root = root();
         let game = GameConfig {
             bin: Some("play".to_owned()),
             manifest: Some("../Cargo.toml".to_owned()),
             arguments: vec!["--fast".to_owned()],
             ..GameConfig::cargo("one")
         };
-        let command = game_command(root, &game).expect("a command");
+        let command = game_command(&root, &game).expect("a command");
         let expected = [
-            "run",
-            "--package",
-            "one",
-            "--bin",
-            "play",
-            "--manifest-path",
-            "/games/one/../Cargo.toml",
-            "--",
-            "/games/one",
-            "--fast",
+            "run".to_owned(),
+            "--package".to_owned(),
+            "one".to_owned(),
+            "--bin".to_owned(),
+            "play".to_owned(),
+            "--manifest-path".to_owned(),
+            text(&root.join("../Cargo.toml")),
+            "--".to_owned(),
+            text(&root),
+            "--fast".to_owned(),
         ];
         assert_eq!(arguments(&command), expected);
-        assert_eq!(command.get_current_dir(), Some(root));
+        assert_eq!(command.get_current_dir(), Some(root.as_path()));
         let program = command.get_program().to_string_lossy();
         assert!(program.contains("cargo"), "{program}");
     }
 
     #[test]
     fn req_editor_078_a_built_program_is_run_with_the_project_folder_first() {
-        let root = Path::new("/games/one");
+        let root = root();
         let game = GameConfig {
             arguments: vec!["--fast".to_owned()],
             ..GameConfig::built("Build/one")
         };
-        let command = game_command(root, &game).expect("a command");
-        assert_eq!(command.get_program(), "/games/one/Build/one");
-        assert_eq!(arguments(&command), ["/games/one", "--fast"]);
-        assert!(game_command(root, &GameConfig::default()).is_err());
+        let command = game_command(&root, &game).expect("a command");
+        assert_eq!(command.get_program(), root.join("Build/one").as_os_str());
+        assert_eq!(arguments(&command), [text(&root), "--fast".to_owned()]);
+        assert!(game_command(&root, &GameConfig::default()).is_err());
+    }
+
+    #[test]
+    fn req_editor_078_a_relative_project_folder_is_made_absolute() {
+        let command = game_command(Path::new("games/one"), &GameConfig::built("one"));
+        let command = command.expect("a command");
+        assert_eq!(command.get_current_dir(), Some(root().as_path()));
+        assert_eq!(arguments(&command), [text(&root())]);
     }
 }
