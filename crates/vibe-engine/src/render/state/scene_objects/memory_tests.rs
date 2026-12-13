@@ -4,8 +4,8 @@ use std::io::Cursor;
 
 use glam::{Vec3, Vec4};
 use image::RgbaImage;
-use vibe_assets::gpu_texture::GpuTexture;
-use vibe_assets::{AssetNames, Assets, EncodedImage};
+use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
+use vibe_assets::{AssetId, AssetNames, Assets, EncodedImage};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
@@ -16,7 +16,7 @@ use crate::render::capture::read_texture;
 use crate::render::extraction::extract_scene_data;
 use crate::render::state::RenderState;
 use crate::render::test_gpu::{headless, keep_driver_loaded};
-use crate::render::textures::{TextureId, MATERIAL_CONTENTS};
+use crate::render::textures::{TextureId, Textures, MATERIAL_CONTENTS};
 use crate::render::TextureSettings;
 
 const SIZE: u32 = 64;
@@ -29,6 +29,10 @@ const LARGE: [&str; 5] = ["color.png", "metal.png", "normal.png", "glow.png", "a
 /// as when all of it is used. The first limit that leaves room for a device is taken, and
 /// the textures are as large as the GPU allows. `None` if there is no such limit: not every
 /// backend has one.
+///
+/// The memory that the driver offers changes with the other programs: Mesa's software driver
+/// counts all memory of the computer that is in use. A texture that did not fit a moment ago
+/// can fit now.
 fn full_gpu() -> Option<(wgpu::Device, wgpu::Queue, u32)> {
     keep_driver_loaded();
     let (device, queue, side) = (1..=100).find_map(|percent| {
@@ -78,6 +82,21 @@ fn full_gpu() -> Option<(wgpu::Device, wgpu::Queue, u32)> {
             pollster::block_on(memory.pop()).is_some()
         })
         .then_some((device, queue, side))
+}
+
+/// A texture of a kind with `side` × `side` pixels, all of them zero.
+fn texture(content: TextureContent, side: u32) -> GpuTexture {
+    let mut texture = GpuTexture {
+        content,
+        is_compressed: false,
+        width: side,
+        height: side,
+        levels: Vec::new(),
+        average_color: [1.0; 3],
+    };
+    // Memory that is zero is not taken from the computer before it is written.
+    texture.levels.push(vec![0; texture.level_bytes(0)]);
+    texture
 }
 
 fn state() -> Option<RenderState> {
@@ -190,13 +209,14 @@ fn difference(a: &RgbaImage, b: &RgbaImage, columns: std::ops::Range<u32>) -> u8
 }
 
 // REQ-RND-026, criteria 1 and 3
+//
+// The memory of the GPU is full for the textures from the moment the small one is loaded, so
+// that each large one is refused whatever the other programs on the computer use.
+// `the_gpu_refuses_a_texture_with_the_error_that_the_engine_handles` shows that a real GPU
+// refuses a texture with the same error.
 #[test]
 fn req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay() {
     let Some(mut state) = state() else {
-        return;
-    };
-    let Some((device, queue, side)) = full_gpu() else {
-        eprintln!("skipped: the memory of this GPU cannot be limited");
         return;
     };
     let mut world = world();
@@ -207,21 +227,11 @@ fn req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay() 
     // The cube on the right names a picture of each kind, and none of them fits.
     world.spawn(right_cube(LARGE.map(Some)));
     load_pictures(&mut world, &[&[SMALL], &LARGE[..]].concat());
-    state.textures.upload_with(device, queue);
+    state.textures.fill_memory();
     for (name, content) in LARGE.into_iter().zip(MATERIAL_CONTENTS) {
-        let texture = GpuTexture {
-            content,
-            is_compressed: false,
-            width: side,
-            height: side,
-            // The data is never read, because there is no texture for it.
-            levels: vec![Vec::new()],
-            average_color: [1.0; 3],
-        };
         let id = texture_id(&world, name);
-        let taken = state
-            .textures
-            .take((id, name), &[content], Ok(vec![texture]));
+        let made = Ok(vec![texture(content, 512)]);
+        let taken = state.textures.take((id, name), &[content], made);
         assert_eq!(taken, Ok(()));
         assert!(state.textures.view(id, content).is_none(), "{name} fits");
         assert!(state.textures.knows(id, content), "{name} is tried again");
@@ -251,4 +261,34 @@ fn req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay() 
         wrong <= 6,
         "{wrong}: the cube does not show the default textures"
     );
+}
+
+// REQ-RND-026, criterion 1: what a GPU whose memory is full does with a texture
+#[test]
+fn the_gpu_refuses_a_texture_with_the_error_that_the_engine_handles() {
+    let Some((device, queue, side)) = full_gpu() else {
+        eprintln!("skipped: the memory of this GPU cannot be limited");
+        return;
+    };
+    let settings = TextureSettings {
+        folder: None,
+        ..Default::default()
+    };
+    let mut textures = Textures::new(&device, &queue, &settings);
+    let id = TextureId::File(AssetId::new(1));
+    // The data is as large as the texture, so that nothing goes wrong if it fits after all.
+    let large = texture(TextureContent::Color, side);
+    let other_errors = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    textures.add(id, "large.png", &large);
+    assert!(pollster::block_on(other_errors.pop()).is_none());
+    if textures.view(id, TextureContent::Color).is_some() {
+        // Only the driver decides, and its memory changed since `full_gpu` looked at it.
+        eprintln!("skipped: the GPU had memory for the texture after all");
+        return;
+    }
+    assert!(
+        textures.knows(id, TextureContent::Color),
+        "it is tried again"
+    );
+    assert_eq!(textures.count(), 0);
 }

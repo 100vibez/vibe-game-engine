@@ -52,6 +52,7 @@ The plugin runs these systems in this order, in every fixed step:
 | `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
 | `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
+| `move_characters` | Moves each character by its `CharacterMotion`, and writes its `CharacterState`. See [Characters](#characters) |
 | `keep_poses_before_step` | Keeps where each body is before the step |
 | `physics_step` | Advances the Rapier world by one step |
 | `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
@@ -254,6 +255,66 @@ fn jump(keyboard: Res<Keyboard>, mut bodies: Query<&mut ExternalImpulse>) {
 
 The entity needs an `ExternalImpulse` component, for example `ExternalImpulse::default()`.
 
+## Characters
+
+A character is a capsule that walks, climbs steps and slopes, falls and jumps, and pushes the dynamic bodies that it walks into. It is kinematic: forces and other bodies do not move it ([ADR-0025](../decisions/ADR-0025-character-controller.md)). The system `move_characters` moves it in each fixed step, with Rapier's `KinematicCharacterController` for the slide along walls.
+
+A character has three components of physics, and two that the system gives it if it lacks them:
+
+| Component | Who writes it | What it is |
+|---|---|---|
+| `RigidBodyType::KinematicPositionBased` | The game or the scene | The body. Another kind of body is not moved, and a warning is logged |
+| `Collider` | The game or the scene | The shape, best `Collider::capsule`. Its collision groups count |
+| `CharacterController` | The game or the scene | The settings, below |
+| `CharacterMotion` | The game | `walk`: the velocity in the world with which it walks; the part along Y is not used. `jump`: asks for a jump; the next step jumps when the character stands on the ground and sets it back to `false` |
+| `CharacterState` | The system | `grounded`, `sliding` (on ground too steep to stand on), `ground` (the entity under it), `velocity` (of the last step) and `vertical_speed`, which the game can set to throw the character up |
+
+| `CharacterController` field | Default | Meaning |
+|---|---|---|
+| `max_step_height` | `0.3` | The highest step, in metres, that it climbs while it walks ([REQ-PHYS-021](../requirements/physics/REQ-PHYS-021.md)) |
+| `max_slope_degrees` | `45` | The steepest slope that it walks up and stands on. On a steeper one it slides down |
+| `snap_to_ground` | `0.3` | How far down, in metres, it follows the ground in a step while it stands on it, as down a slope or a stair ([REQ-PHYS-022](../requirements/physics/REQ-PHYS-022.md)) |
+| `skin` | `0.02` | The gap, in metres, that it keeps to what it touches |
+| `jump_height` | `1.0` | How high a jump lifts it, in metres |
+| `gravity_scale` | `1.0` | Multiplies the gravity of `PhysicsConfig`. Up is +Y |
+| `mass` | `100` | The mass, in kilograms, with which it pushes dynamic bodies. `0` pushes nothing ([REQ-PHYS-023](../requirements/physics/REQ-PHYS-023.md)) |
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+struct Player;
+component!(Player);
+
+fn spawn_player(world: &mut World) {
+    // A capsule 1.8 m tall, with its centre 0.92 m over a floor at height zero.
+    world.spawn((
+        Player,
+        Transform::from_xyz(0.0, 0.92, 0.0),
+        RigidBodyType::KinematicPositionBased,
+        Collider::capsule(0.6, 0.3),
+        CharacterController::default(),
+    ));
+}
+
+fn steer(keyboard: Res<Keyboard>, mut players: Query<&mut CharacterMotion, With<Player>>) {
+    for mut motion in &mut players {
+        let ahead = if keyboard.pressed(KeyCode::W) { -4.0 } else { 0.0 };
+        motion.walk = Vec3::new(0.0, 0.0, ahead);
+        if keyboard.just_pressed(KeyCode::Space) {
+            motion.jump = true;
+        }
+    }
+}
+```
+
+A game sets `CharacterMotion` in any phase; the steps read it until it changes. It writes no system in the fixed step, and acceleration, braking and control in the air are its own: the character walks at the wanted velocity at once.
+
+**Turn the camera, not the character.** The character is drawn between two steps as any body. When the game changes the `Transform` of the character outside the fixed step, the character is drawn there at once, and not between its steps, in that frame ([The drawn pose](#the-drawn-pose)). So a first-person game puts the camera under the character and turns the camera; the capsule does not need to turn. The game turns `walk` by the direction of the camera.
+
+**What it touches.** A sensor notices a character, also a sensor without a body: the collider of a character takes part in pairs with every kind of body. A character passes through sensors. A collider made in the same step as the character is seen by it from the next step. A character in a scene file has the entries `RigidBody`, `Collider` and `CharacterController` ([REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)).
+
+Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. The 2D build has no characters.
+
 ## Configuration
 
 `PhysicsConfig` is a resource. Systems can change it, and the next step uses the new values.
@@ -357,5 +418,5 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
-- **There are no joints or character controller.**
+- **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.
