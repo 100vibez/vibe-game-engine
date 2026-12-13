@@ -1,0 +1,589 @@
+{
+  "schema_version": 1,
+  "about": "The CC0 content of the demo game, fetched by scripts/fetch_demo_content.py into demo/project/Content/Fetched. Each path is relative to that folder. A file of an item with an archive is unpacked from it by the name in 'member'.",
+  "licences": {
+    "CC0-1.0": {
+      "name": "CC0 1.0 Universal (public domain)",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  },
+  "items": [
+    {
+      "name": "Wooden Crate 01",
+      "kind": "model",
+      "use": "The box that the player carries",
+      "author": "James Ray Cock",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/wooden_crate_01",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_crate_01/wooden_crate_01_1k.gltf",
+          "path": "Models/wooden_crate_01/wooden_crate_01_1k.gltf",
+          "size": 5612,
+          "sha256": "fd9c6073acfc671e12b64666053f2805ae33aff5d3dbbcfe5c97c08c06644927"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_arm_1k.jpg",
+          "path": "Models/wooden_crate_01/textures/wooden_crate_01_arm_1k.jpg",
+          "size": 776699,
+          "sha256": "cd0b031c3924905e16ffd78ead062c2cc274148c4104d09635310097738b4679"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_diff_1k.jpg",
+          "path": "Models/wooden_crate_01/textures/wooden_crate_01_diff_1k.jpg",
+          "size": 711292,
+          "sha256": "16653f4abaf4c1d9bca94bde3bd8c54d0ea9a5298d1648abcf57de1f7ecc34cc"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_nor_gl_1k.jpg",
+          "path": "Models/wooden_crate_01/textures/wooden_crate_01_nor_gl_1k.jpg",
+          "size": 594076,
+          "sha256": "f4ea44c7dc1686123d337039cb713d74e8a2dbc6d1bd2beeac276d06f5df3fab"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_crate_01/wooden_crate_01.bin",
+          "path": "Models/wooden_crate_01/wooden_crate_01.bin",
+          "size": 189408,
+          "sha256": "85f381f8035f7a6f2f3b848640894c6d3333b261946dd8a338c0fe19e0bea21e"
+        }
+      ]
+    },
+    {
+      "name": "Large Iron Gate",
+      "kind": "model",
+      "use": "The gate of the courtyard",
+      "author": "Josh Dean",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/large_iron_gate",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/large_iron_gate/large_iron_gate_1k.gltf",
+          "path": "Models/large_iron_gate/large_iron_gate_1k.gltf",
+          "size": 7101,
+          "sha256": "fd46dd0fc634c0529656dca3d275e4eb81fbfbb5105228dc9d4e215b0b4bec77"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/large_iron_gate/large_iron_gate.bin",
+          "path": "Models/large_iron_gate/large_iron_gate.bin",
+          "size": 971848,
+          "sha256": "973f9f7b7e968a5b22bcf07aac03312af5b74bac125750c887934ee30d986c8f"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/large_iron_gate/large_iron_gate_arm_1k.jpg",
+          "path": "Models/large_iron_gate/textures/large_iron_gate_arm_1k.jpg",
+          "size": 840287,
+          "sha256": "f528b46396e097324af2c14cc2f15b855b5f9b909bf6a8da9819f528e6ebde4a"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/large_iron_gate/large_iron_gate_diff_1k.jpg",
+          "path": "Models/large_iron_gate/textures/large_iron_gate_diff_1k.jpg",
+          "size": 610309,
+          "sha256": "422b17616829c7a48805211fcca9699c0aec63dee40a8d851f5ba81fcf329575"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/large_iron_gate/large_iron_gate_nor_gl_1k.jpg",
+          "path": "Models/large_iron_gate/textures/large_iron_gate_nor_gl_1k.jpg",
+          "size": 698636,
+          "sha256": "c46a14086705f0d4bc2858c461aa8dfdd3bf7a09955c370591511612429d60fb"
+        }
+      ]
+    },
+    {
+      "name": "Water Manhole Cover",
+      "kind": "model",
+      "use": "A pressure plate",
+      "author": "Raunox",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/water_manhole_cover",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/water_manhole_cover/water_manhole_cover_1k.gltf",
+          "path": "Models/water_manhole_cover/water_manhole_cover_1k.gltf",
+          "size": 4253,
+          "sha256": "9d692740cb6e70cee977a6ccb54a270271b81250b47468e9ef6387bd58215cf9"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/water_manhole_cover/water_manhole_cover_arm_1k.jpg",
+          "path": "Models/water_manhole_cover/textures/water_manhole_cover_arm_1k.jpg",
+          "size": 669586,
+          "sha256": "6d5856a467c9286fc993f2bd80bb5c30464fd8a127c8418fc8fc6c34bc54231d"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/water_manhole_cover/water_manhole_cover_diff_1k.jpg",
+          "path": "Models/water_manhole_cover/textures/water_manhole_cover_diff_1k.jpg",
+          "size": 448420,
+          "sha256": "cb78919f60c929125317f19f9ecbba9f21089b7c0d6e0428c68f6fa401e6e720"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/water_manhole_cover/water_manhole_cover_nor_gl_1k.jpg",
+          "path": "Models/water_manhole_cover/textures/water_manhole_cover_nor_gl_1k.jpg",
+          "size": 1008913,
+          "sha256": "e2c1eac759b8c7430ffc8c59a45f4db98f890f9a22c3d968605a81e99e92bf43"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/water_manhole_cover/water_manhole_cover.bin",
+          "path": "Models/water_manhole_cover/water_manhole_cover.bin",
+          "size": 202320,
+          "sha256": "ada713d1f6f879164d3475e2ee18d69b4c4ecc8f100126e3921b7b3ea42c9267"
+        }
+      ]
+    },
+    {
+      "name": "Power Box 01",
+      "kind": "model",
+      "use": "The lever that turns the power on, in the archive",
+      "author": "Rico Cilliers, Yann Kervran",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/power_box_01",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/power_box_01/power_box_01_1k.gltf",
+          "path": "Models/power_box_01/power_box_01_1k.gltf",
+          "size": 4417,
+          "sha256": "edb54e68fb1229e9f59906459d782c2ddc576f6bd1141cf09ad864f48d7cb93b"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/power_box_01/power_box_01.bin",
+          "path": "Models/power_box_01/power_box_01.bin",
+          "size": 782096,
+          "sha256": "b46efdf668ec2d4e04ff51604b5f1486caf20df632f442aab62601718058db05"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/power_box_01/power_box_01_arm_1k.jpg",
+          "path": "Models/power_box_01/textures/power_box_01_arm_1k.jpg",
+          "size": 801803,
+          "sha256": "4601e901e2f7c1584ab5ecf65e0e192a99a4be86da505527f1622658e1b1e527"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/power_box_01/power_box_01_diff_1k.jpg",
+          "path": "Models/power_box_01/textures/power_box_01_diff_1k.jpg",
+          "size": 490782,
+          "sha256": "845c425ebc0ded263a7d49909e2c26710dd6160da11c0ca44aebd723f4f6f168"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/power_box_01/power_box_01_nor_gl_1k.jpg",
+          "path": "Models/power_box_01/textures/power_box_01_nor_gl_1k.jpg",
+          "size": 646545,
+          "sha256": "199b6fe93776aa0934f7bc36d8c82f1b4db9be9243e82e0cb3727bbcf25d85f1"
+        }
+      ]
+    },
+    {
+      "name": "Industrial Wall Lamp",
+      "kind": "model",
+      "use": "The lamps of the archive",
+      "author": "Kuutti Siitonen",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/industrial_wall_lamp",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_wall_lamp/industrial_wall_lamp_1k.gltf",
+          "path": "Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf",
+          "size": 5800,
+          "sha256": "5a2c0d8bdb52fe168727f4200818ac0c2adbded32f0b9dc09cfe224249f9e266"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/industrial_wall_lamp/industrial_wall_lamp.bin",
+          "path": "Models/industrial_wall_lamp/industrial_wall_lamp.bin",
+          "size": 141492,
+          "sha256": "d0a6a08b5e2e83ff8d6eb61bb5daa74654b4ff8d9c634348c87f83dbda4837a2"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_arm_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_arm_1k.jpg",
+          "size": 753080,
+          "sha256": "70adef2921bfcf985f951f9f85fca8dbfb63dc84535613c3872684fea65ab025"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_diff_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_diff_1k.jpg",
+          "size": 669629,
+          "sha256": "e0f824b7e639fceb7ca5b7b7f67a8168bc53db184b818770126167d16d424b2e"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_emissive_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_emissive_1k.jpg",
+          "size": 62349,
+          "sha256": "cf80eeeb6fec87499fb8444f554eae62e471ad79f8906d6fd693d7fde53b012f"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_glass_arm_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_glass_arm_1k.jpg",
+          "size": 570850,
+          "sha256": "a3ba7f76ff395ada04a804b94f4f2f506bc994336189916d2a414173e2360069"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_glass_diff_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_glass_diff_1k.jpg",
+          "size": 316099,
+          "sha256": "215457a5d41ae5d999e94f4ea0f424ff769940e71e1449ce712f35687e33af67"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_glass_nor_gl_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_glass_nor_gl_1k.jpg",
+          "size": 585913,
+          "sha256": "73ce4f34d90aee29db9a5e301934c0642bf89136353d7e400f63db1c2f99f345"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_wall_lamp/industrial_wall_lamp_nor_gl_1k.jpg",
+          "path": "Models/industrial_wall_lamp/textures/industrial_wall_lamp_nor_gl_1k.jpg",
+          "size": 673018,
+          "sha256": "427bafa2f14d9f81a5949507d5d6915bfb4b70a8e5e5076a3a18c7de49b3d78b"
+        }
+      ]
+    },
+    {
+      "name": "Concrete Floor Worn 001",
+      "kind": "material",
+      "use": "Floors",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "path": "Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "size": 118806,
+          "sha256": "6e40c0fc908f4d66431836f5abe203f3a4eb064e88824378a91a46a26e2f464c"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "path": "Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "size": 110906,
+          "sha256": "523bd94a1be5dd2f11c2ae2b7d7c77445cf5bd9e41604db515a7c8364dcba067"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "path": "Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "size": 152919,
+          "sha256": "b21e63637d04b969894bd40a45df185d77671ed74b8955cd6e403c34ed465043"
+        }
+      ]
+    },
+    {
+      "name": "Cracked Concrete Wall",
+      "kind": "material",
+      "use": "Walls",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/cracked_concrete_wall",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
+          "path": "Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
+          "size": 1073985,
+          "sha256": "f910cbaff5a0fbd778a8c41947ac826f2313e70e9b4077bc39221a417fa8d5b4"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "path": "Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "size": 950747,
+          "sha256": "d247bdc21f3d37eb514d058aaa3c2193a6955d12191d1190cedf5285985f8604"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "path": "Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "size": 677204,
+          "sha256": "7f0fb8ffd9bd4cba8bae0ae168fa78b0ead2902a0ed51bf0a831113d61b8f8ca"
+        }
+      ]
+    },
+    {
+      "name": "Metal Plate",
+      "kind": "material",
+      "use": "Plates, platforms and the tower",
+      "author": "Rob Tuytel",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/metal_plate",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg",
+          "path": "Materials/metal_plate/metal_plate_diff_1k.jpg",
+          "size": 692234,
+          "sha256": "c6b6739eac2c75ccc898e753d7833df24eafbdb9aa92fb6eabfb92abd1a680a5"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_nor_gl_1k.jpg",
+          "path": "Materials/metal_plate/metal_plate_nor_gl_1k.jpg",
+          "size": 770307,
+          "sha256": "994f851a84d52b51e97906021a1b7070ee6eac9a789fef041132268de47d8e6b"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_arm_1k.jpg",
+          "path": "Materials/metal_plate/metal_plate_arm_1k.jpg",
+          "size": 1004043,
+          "sha256": "fc4708b6700a2cc387654b693091dd0ac0cd1797ae803d75c894e62554fbef07"
+        }
+      ]
+    },
+    {
+      "name": "Weathered Brown Planks",
+      "kind": "material",
+      "use": "Wooden floors and ledges",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/weathered_brown_planks",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "path": "Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "size": 226049,
+          "sha256": "94833feda44e025a9139f7b5723ea84e4f0258d3b54939a79e1013c133085e29"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "path": "Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "size": 223250,
+          "sha256": "8d38f02f121c0e58eaedc19cd668faea21381ae3ff4d5332cd90de75e6683393"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "path": "Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "size": 204214,
+          "sha256": "a428a3a6f89f7bb5c945c9668f2ac6ec268736fda7a4a421fd3ec80d3946929c"
+        }
+      ]
+    },
+    {
+      "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+      "kind": "sky",
+      "use": "The sky and its light, by day",
+      "author": "Greg Zaal, Jarod Guest",
+      "licence": "CC0-1.0",
+      "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "path": "Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "size": 5451493,
+          "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198"
+        }
+      ]
+    },
+    {
+      "name": "50 RPG sound effects",
+      "kind": "sounds",
+      "use": "Footsteps, picking up, the click of a plate, doors",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "source": "https://opengameart.org/content/50-rpg-sound-effects",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+        "size": 690952,
+        "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231"
+      },
+      "files": [
+        {
+          "member": "license.txt",
+          "path": "Sounds/Kenney_RPG/license.txt",
+          "size": 477,
+          "sha256": "6f12f89bf8d1cc417b25afd1f8e6d9560b2b1d1ac2b175cf4ee9c377e180783d"
+        },
+        {
+          "member": "OGG/footstep00.ogg",
+          "path": "Sounds/Kenney_RPG/footstep00.ogg",
+          "size": 9475,
+          "sha256": "6fe61ef1fc3bcf0e253bf2eb64759db6cb69e2fe452f4d88cc597ecf78a3d601"
+        },
+        {
+          "member": "OGG/footstep01.ogg",
+          "path": "Sounds/Kenney_RPG/footstep01.ogg",
+          "size": 9900,
+          "sha256": "313472dba31fd0c855376069fa368bb5a198c27251cc8398ef464578b7047a4c"
+        },
+        {
+          "member": "OGG/footstep02.ogg",
+          "path": "Sounds/Kenney_RPG/footstep02.ogg",
+          "size": 9528,
+          "sha256": "2d9575b7dead6e1217ca113991fc5229e9b6d998ea0726ebbb277e7398ab888f"
+        },
+        {
+          "member": "OGG/footstep03.ogg",
+          "path": "Sounds/Kenney_RPG/footstep03.ogg",
+          "size": 10559,
+          "sha256": "a86756b9af9f370455ab47844239bb07fd1bee7a113068c91f0fcd9b72703fae"
+        },
+        {
+          "member": "OGG/footstep04.ogg",
+          "path": "Sounds/Kenney_RPG/footstep04.ogg",
+          "size": 11303,
+          "sha256": "fd264d72a7cd622b82abde202f4ed09fa7de95d34c36473ee938ce66cdf39830"
+        },
+        {
+          "member": "OGG/footstep05.ogg",
+          "path": "Sounds/Kenney_RPG/footstep05.ogg",
+          "size": 10288,
+          "sha256": "817957e1f95d97fd36870064c41673895575cde17bccb245f50364c86ed10198"
+        },
+        {
+          "member": "OGG/footstep06.ogg",
+          "path": "Sounds/Kenney_RPG/footstep06.ogg",
+          "size": 9885,
+          "sha256": "6cabfe7ae95d227a84066c6e17014ac31cc7c89b14ef51d7877e98352d4a64fb"
+        },
+        {
+          "member": "OGG/footstep07.ogg",
+          "path": "Sounds/Kenney_RPG/footstep07.ogg",
+          "size": 10264,
+          "sha256": "42924cdbf998d5b3db180a339fd74afc94c570d594a536687e337ef1bdfdb346"
+        },
+        {
+          "member": "OGG/footstep08.ogg",
+          "path": "Sounds/Kenney_RPG/footstep08.ogg",
+          "size": 9242,
+          "sha256": "668f14dc1254d0d0f33025e9c7dbcdf2c2f00462ed0e07fb8f099c1d711c1337"
+        },
+        {
+          "member": "OGG/footstep09.ogg",
+          "path": "Sounds/Kenney_RPG/footstep09.ogg",
+          "size": 9356,
+          "sha256": "9324ebb9b2c5bcd078dcb523c6518d38a9f34081069d511602c2efb14ce06ce2"
+        },
+        {
+          "member": "OGG/handleSmallLeather.ogg",
+          "path": "Sounds/Kenney_RPG/handleSmallLeather.ogg",
+          "size": 10492,
+          "sha256": "ae3cbf695aa0a8b98b5a80a835be5a3ccbd5446a24db2235cd4c3cd6fc92ed96"
+        },
+        {
+          "member": "OGG/dropLeather.ogg",
+          "path": "Sounds/Kenney_RPG/dropLeather.ogg",
+          "size": 11695,
+          "sha256": "097e1d3b74949b0145fda0519d40b7e0773ab82ec4858727f95be830927e1a45"
+        },
+        {
+          "member": "OGG/metalClick.ogg",
+          "path": "Sounds/Kenney_RPG/metalClick.ogg",
+          "size": 13615,
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3"
+        },
+        {
+          "member": "OGG/metalLatch.ogg",
+          "path": "Sounds/Kenney_RPG/metalLatch.ogg",
+          "size": 10208,
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708"
+        },
+        {
+          "member": "OGG/doorOpen_1.ogg",
+          "path": "Sounds/Kenney_RPG/doorOpen_1.ogg",
+          "size": 22848,
+          "sha256": "4ab93bab96522d8eb109ff96dc57cb6765deb02448fe14c10472084be5bb2a0b"
+        },
+        {
+          "member": "OGG/doorClose_1.ogg",
+          "path": "Sounds/Kenney_RPG/doorClose_1.ogg",
+          "size": 18564,
+          "sha256": "834d29c60a8a8bfb50b158cdb6b7dfa8f02812a408a1ee9703d038dfab0b1aeb"
+        },
+        {
+          "member": "OGG/creak1.ogg",
+          "path": "Sounds/Kenney_RPG/creak1.ogg",
+          "size": 15761,
+          "sha256": "8a346186fd297254248cab8e8117060a52a5cf2a84f603153a762108550ea95e"
+        }
+      ]
+    },
+    {
+      "name": "100 CC0 metal and wood SFX",
+      "kind": "sounds",
+      "use": "Boxes that fall and hit, the gate that moves",
+      "author": "rubberduck",
+      "licence": "CC0-1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+        "size": 1990361,
+        "sha256": "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878"
+      },
+      "files": [
+        {
+          "member": "wood_falling_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/wood_falling_01.ogg",
+          "size": 27848,
+          "sha256": "38c5307455f35c3b61e06fbd01cae41f245cd45b12807747bd5830b2ff7448d1"
+        },
+        {
+          "member": "wood_falling_02.ogg",
+          "path": "Sounds/rubberduck_wood_metal/wood_falling_02.ogg",
+          "size": 23581,
+          "sha256": "b5f8794539fb13d73444d1b955877dbf5e5bf4ad37723dc08e7d3eb1d75273f5"
+        },
+        {
+          "member": "wood_falling_03.ogg",
+          "path": "Sounds/rubberduck_wood_metal/wood_falling_03.ogg",
+          "size": 22906,
+          "sha256": "e844780ce472459cf1ee90e0cf8f49f05a0e0be5566ada20db42523f67fd0233"
+        },
+        {
+          "member": "wood_hit_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/wood_hit_01.ogg",
+          "size": 13573,
+          "sha256": "cf3211d80094cd363e8e56906ad42a8baf10f31ef9e197f3f63464a957bade3a"
+        },
+        {
+          "member": "wood_hit_02.ogg",
+          "path": "Sounds/rubberduck_wood_metal/wood_hit_02.ogg",
+          "size": 16082,
+          "sha256": "533144d0633e756d91a7ee6d3a1f00bed81ad85d221232c5e4812e4fd7b14177"
+        },
+        {
+          "member": "metal_open_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/metal_open_01.ogg",
+          "size": 47159,
+          "sha256": "b68844e779fd0d4234bd2511d91db1c72cbf10fa9bc0bbd49f3be6bdb311eb6d"
+        },
+        {
+          "member": "metal_close_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/metal_close_01.ogg",
+          "size": 29099,
+          "sha256": "f504b912782760ff3ec25814db6c27bd2d884a94cda2a94d0ffbec921ab478b6"
+        },
+        {
+          "member": "metal_slam_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/metal_slam_01.ogg",
+          "size": 24256,
+          "sha256": "a335ccf202578bd740f930f0648a4dcbbbce3ebb2519335be023532578f56176"
+        },
+        {
+          "member": "lock_open_01.ogg",
+          "path": "Sounds/rubberduck_wood_metal/lock_open_01.ogg",
+          "size": 33021,
+          "sha256": "f37728690c9559d32527b55e25102a1acb7beafdfab7ad12e099285d13d29e01"
+        }
+      ]
+    },
+    {
+      "name": "Birds and Wind - Ambient",
+      "kind": "sound",
+      "use": "The loop of the courtyard",
+      "author": "Spring Spring",
+      "licence": "CC0-1.0",
+      "source": "https://opengameart.org/content/birds-and-wind-ambient-birds-wind-and-synth",
+      "files": [
+        {
+          "url": "https://opengameart.org/sites/default/files/Birds%20and%20Wind%20-%20Ambient_1.ogg",
+          "path": "Sounds/Ambient/birds_and_wind.ogg",
+          "size": 1883864,
+          "sha256": "28f99f536a0772d80052f03bcb22c9ed8fd7c6e4db7f2e8356efcf26a8e24f01"
+        }
+      ],
+      "notice": "With bird sounds in the public domain by isaiah658, syncopika and pauliuw"
+    },
+    {
+      "name": "Loopable Dungeon Ambience",
+      "kind": "sound",
+      "use": "The loop of the archive",
+      "author": "JaggedStone",
+      "licence": "CC0-1.0",
+      "source": "https://opengameart.org/content/loopable-dungeon-ambience",
+      "files": [
+        {
+          "url": "https://opengameart.org/sites/default/files/dungeon_ambient_1_0.ogg",
+          "path": "Sounds/Ambient/dungeon_ambience.ogg",
+          "size": 1626352,
+          "sha256": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e"
+        }
+      ]
+    }
+  ]
+}
