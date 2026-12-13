@@ -1,11 +1,11 @@
 //! The scenes that were spawned into a world, and the removal of one of them
 //! (REQ-SCENE-023).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, World};
-use vibe_core::Parent;
+use vibe_core::{ChildrenIds, Parent};
 
 use crate::{EntityIdMap, SceneError, SceneSpawner};
 
@@ -36,6 +36,9 @@ vibe_core::component!(InScene);
 pub(crate) struct SpawnedScenes {
     next: u64,
     scenes: HashMap<SceneHandle, Vec<(Uuid, Entity)>>,
+    /// The parents of entities of a spawn that are not of the spawn. A part of a world has
+    /// them (REQ-SCENE-037); a spawn without one has no entry.
+    above: HashMap<SceneHandle, Vec<Entity>>,
 }
 vibe_core::resource!(SpawnedScenes);
 
@@ -46,9 +49,18 @@ impl SpawnedScenes {
         SceneHandle(self.next)
     }
 
-    /// Notes the entities that a spawn made.
-    pub fn insert(&mut self, handle: SceneHandle, entities: Vec<(Uuid, Entity)>) {
+    /// Notes the entities that a spawn made, and the parents of them that are not of the
+    /// spawn.
+    pub fn insert(
+        &mut self,
+        handle: SceneHandle,
+        entities: Vec<(Uuid, Entity)>,
+        above: Vec<Entity>,
+    ) {
         self.scenes.insert(handle, entities);
+        if !above.is_empty() {
+            self.above.insert(handle, above);
+        }
     }
 }
 
@@ -73,27 +85,45 @@ impl SceneSpawner {
     ///
     /// No other entity is removed. An entity of another spawn, or one that the game made
     /// in code, that is a child of a removed entity stays, without a parent. An entity of
-    /// the spawn that was removed before is passed over.
+    /// the spawn that was removed before is passed over. An entity of another spawn that is
+    /// the parent of a removed entity stays, and no longer has it in its list of children.
     ///
     /// # Errors
     ///
     /// [`SceneError::NotSpawned`] when the spawn was removed before, or is of another
     /// world. Nothing is removed then.
     pub fn despawn(world: &mut World, scene: SceneHandle) -> Result<(), SceneError> {
-        let spawned = world.get_resource_mut::<SpawnedScenes>();
-        let entities = spawned.and_then(|mut spawned| spawned.scenes.remove(&scene));
+        let mut spawned = world.get_resource_mut::<SpawnedScenes>();
+        let entities = spawned.as_mut().and_then(|all| all.scenes.remove(&scene));
         let entities = entities.ok_or(SceneError::NotSpawned(scene))?;
+        let above = spawned.and_then(|mut all| all.above.remove(&scene));
         let is_alive = |(_, entity): &&(Uuid, Entity)| is_of(world, *entity, scene);
         let alive: Vec<(Uuid, Entity)> = entities.iter().filter(is_alive).copied().collect();
         // `World::despawn` takes every entity under an entity with it.
         for foreign in children_of_others(world, &alive, scene) {
             world.remove_parent(foreign);
         }
+        leave_parents(world, &entities, above.unwrap_or_default());
         for (_, entity) in alive {
             world.despawn(entity);
         }
         forget(world, &entities);
         Ok(())
+    }
+}
+
+/// Takes the ids of the entities of a spawn out of the lists of children of the entities
+/// above the spawn, which stay. An entity of the spawn that the game removed before is
+/// taken out too.
+fn leave_parents(world: &mut World, entities: &[(Uuid, Entity)], above: Vec<Entity>) {
+    if above.is_empty() {
+        return;
+    }
+    let own: HashSet<Uuid> = entities.iter().map(|(id, _)| *id).collect();
+    for parent in above {
+        if let Some(mut children) = world.get_mut::<ChildrenIds>(parent) {
+            children.0.retain(|child| !own.contains(child));
+        }
     }
 }
 

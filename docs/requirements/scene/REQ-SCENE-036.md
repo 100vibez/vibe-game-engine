@@ -74,6 +74,6 @@ A scene of the same build cannot have one of these names: the build stops with `
 - A world is built every time. The folder that keeps built scenes (REQ-SCENE-030) keeps nothing of a world. The pack still takes from the old pack each entry whose bytes did not change (REQ-ASSET-012).
 - The text scene of a world is read and its instances are put in twice in a build: once for the boxes and once for the runtime scene.
 - A component of an entity in one cell can refer to an entity in another cell. Nothing joins the two yet (REQ-SCENE-040).
-- No game opens a world yet (REQ-SCENE-037), and the program `vibe-scene-pack` builds none.
+- The program `vibe-scene-pack` builds no world. A game opens one since issue #584 (REQ-SCENE-037).
 
 Tests: `crates/vibe-engine/tests/world_pack.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`.
