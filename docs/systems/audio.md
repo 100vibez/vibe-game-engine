@@ -59,7 +59,7 @@ The file of a sound is an asset of the stores, as models, pictures and fonts are
 - **Removal.** A sound that no source names is removed after `AssetRemovalWait`. `AssetHolds` keeps one loaded without a source, for example the sounds of the next level.
 - **Packs.** `assets_of_scenes` finds the files that the `AudioSource` components of scenes name, and a game with a pack reads its sounds from it.
 
-**A source plays once its sound is loaded** ([REQ-AUDIO-007](../requirements/audio/REQ-AUDIO-007.md)). Until then a request to play, of `autoplay` or of `play`, waits, and `AudioOutput::is_waiting` says so; in the frame in which the sound is loaded, it starts from its beginning. `stop` ends the wait, and a sound that fails is not played. So a sound starts some frames after its source appears. A game that needs it at once holds it before, or shows the level when no entity has `WaitingForAssets`:
+**A source plays once its sound is loaded** ([REQ-AUDIO-007](../requirements/audio/REQ-AUDIO-007.md)). Until then a request to play, of `autoplay` or of `play`, waits, and `AudioOutput::is_waiting` says so; in the frame in which the sound is loaded, it starts from its beginning. `stop` ends the wait, and `pause` makes the sound start paused. A sound that fails is not played, nor is a source that names no file; the log says so once. So a sound starts some frames after its source appears. A game that needs it at once holds it before, or shows the level when no entity has `WaitingForAssets`:
 
 ```rust,ignore
 fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {

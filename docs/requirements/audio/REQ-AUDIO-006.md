@@ -38,7 +38,7 @@ Tests named `req_audio_006_*` in `crates/vibe-engine/tests/audio_assets.rs` and 
 | 3 | `req_audio_006_frames_go_on_while_a_sound_is_read`, `req_audio_006_a_budget_of_zero_takes_one_sound_in_each_frame` |
 | 4 | `req_audio_006_sources_that_name_one_file_share_one_sound` |
 | 6 | `req_audio_006_a_sound_that_no_source_uses_is_removed_and_read_again`, `req_audio_006_a_held_sound_stays_and_plays_at_once` |
-| 7 | `req_audio_006_the_sounds_of_scenes_go_into_a_pack_and_play_from_it` |
+| 7 | `req_audio_006_the_sounds_of_scenes_go_into_a_pack_and_play_from_it`, `req_audio_006_a_source_with_fields_left_out_is_found_for_the_pack` |
 
 ## Notes
 
@@ -48,4 +48,5 @@ Tests named `req_audio_006_*` in `crates/vibe-engine/tests/audio_assets.rs` and 
 - **Streaming** stays as ADR-0027 made it: the whole file is read into memory on a loading thread, and decoded on the thread of the sound device while it plays. The loading thread opens a decoder on the bytes, so a file that is not a sound fails before it is played. The addition to ADR-0027 says why streaming does not read the file in parts.
 - **Sharing.** A playing sound holds the data of its store without a copy. A sound that is removed from its store while a voice plays it stays in memory until the voice ends; the use of the source keeps it in the store before that anyway.
 - **The log.** A sound that fails is written to the log once, by the loading code, as for every asset (REQ-ASSET-008): "Failed to load the sound '...'".
+- **Fields left out.** `AudioSource` takes the default of each field that its data leaves out (`#[serde(default)]`), as `Material`, `Skybox`, `TextOnScreen` and `TextInWorld` do, so the build step reads a scene entry as the spawner does.
 - **Holds.** `Sound` and `StreamedSound` are kinds of `HeldAsset`, so a game can load the sounds of the next level before their sources exist.

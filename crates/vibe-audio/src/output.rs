@@ -82,8 +82,11 @@ pub struct AudioOutput {
     status: OutputStatus,
     mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
-    /// The entities whose sound was asked to play and is not loaded yet.
-    pub(crate) waiting: HashSet<Entity>,
+    /// The entities whose sound was asked to play and is not loaded yet, each with whether
+    /// the game paused it while it waited.
+    pub(crate) waiting: HashMap<Entity, bool>,
+    /// The sounds that cannot be played and were said in the log, by name.
+    pub(crate) unplayable: HashSet<String>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
 }
@@ -104,7 +107,8 @@ impl Default for AudioOutput {
             status: OutputStatus::NotOpen,
             mixing: None,
             voices: HashMap::new(),
-            waiting: HashSet::new(),
+            waiting: HashMap::new(),
+            unplayable: HashSet::new(),
             said: Said::default(),
         }
     }
@@ -136,7 +140,7 @@ impl AudioOutput {
     /// loaded. It starts, from its beginning, in the frame in which the sound is loaded.
     #[must_use]
     pub fn is_waiting(&self, entity: Entity) -> bool {
-        self.waiting.contains(&entity)
+        self.waiting.contains_key(&entity)
     }
 
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
@@ -174,13 +178,13 @@ impl AudioOutput {
         }
     }
 
-    /// Starts `samples`, the sound of a source, for an entity. A sound of the entity that
-    /// plays is stopped.
+    /// Starts `samples`, the sound of a source, for an entity, or holds it paused. A sound of
+    /// the entity that plays is stopped.
     pub(crate) fn start(
         &mut self,
         entity: Entity,
         source: &AudioSource,
-        samples: Box<dyn Source + Send>,
+        (samples, paused): (Box<dyn Source + Send>, bool),
         gains: (f32, f32),
     ) {
         self.stop(entity);
@@ -192,6 +196,9 @@ impl AudioOutput {
         // The voice goes into the queue of the player before the queue goes to the mixer:
         // the mixer reads the channels and the rate of the queue when it gets it.
         let (player, queue) = Player::new();
+        if paused {
+            player.pause();
+        }
         player.append(voice);
         mixing.mixer().add(queue);
         self.voices.insert(entity, Playing { player, controls });

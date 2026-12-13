@@ -2,6 +2,7 @@
 //! its gains from the world in each frame.
 
 use glam::{Quat, Vec3};
+use rodio::Source;
 use vibe_assets::{AssetNames, Assets};
 use vibe_core::ecs::{
     Changed, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut, With,
@@ -52,23 +53,28 @@ pub(crate) fn start_sources(
     }
 }
 
-/// Does one request of a source.
+/// Does one request of a source. A source that waits for its sound keeps whether it was
+/// paused, and starts so.
 fn act(output: &mut AudioOutput, entity: Entity, request: Request) {
     match request {
         Request::Play => {
             output.stop(entity);
             if output.is_open() {
-                output.waiting.insert(entity);
+                output.waiting.insert(entity, false);
             }
         }
         Request::Stop => output.stop(entity),
-        Request::Pause => {
-            if let Some(voice) = output.voices.get(&entity) {
-                voice.player.pause();
+        Request::Pause | Request::Resume => {
+            let paused = request == Request::Pause;
+            if let Some(waits_paused) = output.waiting.get_mut(&entity) {
+                *waits_paused = paused;
             }
-        }
-        Request::Resume => {
-            if let Some(voice) = output.voices.get(&entity) {
+            let Some(voice) = output.voices.get(&entity) else {
+                return;
+            };
+            if paused {
+                voice.player.pause();
+            } else {
                 voice.player.play();
             }
         }
@@ -82,8 +88,12 @@ type Stores<'w> = (
     OptionalRes<'w, Assets<StreamedSound>>,
 );
 
+/// A sound that waited and is loaded now: its entity, its samples and whether it was paused.
+type Ready = (Entity, Box<dyn Source + Send>, bool);
+
 /// Starts each sound that was asked to play and whose sound is loaded now, from its
-/// beginning. A sound that failed, and one whose entity lost its source, no longer waits.
+/// beginning, paused if the game paused it while it waited. A sound that failed or cannot be
+/// loaded, and one whose entity lost its source, no longer waits.
 pub(crate) fn start_waiting(
     mut output: ResMut<AudioOutput>,
     (names, sounds, streams): Stores<'_>,
@@ -106,21 +116,36 @@ pub(crate) fn start_waiting(
              the AssetPlugin of vibe-engine loads them"
         );
     }
+    // A vector allocates only when a sound is ready, which is not in every frame.
+    let mut ready: Vec<Ready> = Vec::new();
+    let unplayable = &mut output.unplayable;
+    output.waiting.retain(|entity, paused| {
+        let Some((source, _)) = sources.get(*entity) else {
+            return false;
+        };
+        match stores.find(source) {
+            Found::Ready(samples) => ready.push((*entity, samples, *paused)),
+            Found::Waiting => return true,
+            Found::Failed => {}
+            Found::Unplayable(reason) => {
+                if unplayable.insert(source.sound.clone()) {
+                    let name = &source.sound;
+                    log::warn!("The sound \"{name}\" cannot be played: {reason}");
+                }
+            }
+        }
+        false
+    });
+    if ready.is_empty() {
+        return;
+    }
     let ear = ear_of(&listeners, &mut output.said);
-    for entity in std::mem::take(&mut output.waiting) {
+    for (entity, samples, paused) in ready {
         let Some((source, transform)) = sources.get(entity) else {
             continue;
         };
-        match stores.find(source) {
-            Found::Ready(samples) => {
-                let gains = gains_of(source, transform, ear, &volumes);
-                output.start(entity, source, samples, gains);
-            }
-            Found::Waiting => {
-                output.waiting.insert(entity);
-            }
-            Found::Failed => {}
-        }
+        let gains = gains_of(source, transform, ear, &volumes);
+        output.start(entity, source, (samples, paused), gains);
     }
 }
 

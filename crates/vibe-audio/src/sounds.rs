@@ -17,8 +17,11 @@ pub(crate) enum Found {
     Ready(Box<dyn Source + Send>),
     /// The sound is not loaded yet, and can still become loaded.
     Waiting,
-    /// The sound failed: it is never played.
+    /// The sound failed: it is never played. The loading code has said why in the log.
     Failed,
+    /// Nothing can ever load the sound of the source, for the reason given: it names no
+    /// file, or no system of the assets knows its name.
+    Unplayable(&'static str),
 }
 
 impl Found {
@@ -48,10 +51,18 @@ impl SoundStores<'_> {
 
     /// The samples of the sound of a source, from its beginning, if it is loaded.
     pub(crate) fn find(&self, source: &AudioSource) -> Found {
+        let name = source.sound.as_str();
+        if name.trim().is_empty() {
+            return Found::Unplayable("the source names no file");
+        }
         let Some(names) = self.names else {
             return Found::Waiting;
         };
-        let name = source.sound.as_str();
+        if self.exist() && names.find::<Sound>(name).is_none() {
+            // The systems of the assets run before those of sound and give every name of a
+            // source a handle; a name without one is loaded by nothing.
+            return Found::Unplayable("no system of the assets loads its file");
+        }
         if source.streamed {
             let (Some(streams), Some(handle)) = (self.streams, names.find(name)) else {
                 return Found::Waiting;

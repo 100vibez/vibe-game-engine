@@ -198,3 +198,39 @@ fn req_audio_006_the_sounds_of_scenes_go_into_a_pack_and_play_from_it() {
         .filter(|entity| output(&app).is_playing(**entity));
     assert_eq!(playing.count(), 2);
 }
+
+/// Criterion 7 of REQ-AUDIO-006: the build step reads an `AudioSource` of a scene file as the
+/// spawner does, with the defaults of the fields that the file leaves out, and finds its
+/// sound.
+#[test]
+fn req_audio_006_a_source_with_fields_left_out_is_found_for_the_pack() {
+    const ROOM: &str = r#"{
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "Room",
+        "entities": [
+            {
+                "id": "00000000-0000-0000-0000-000000000002",
+                "name": "Machine",
+                "components": {
+                    "AudioSource": {
+                        "sound": "sounds/step.wav", "looped": true, "min_distance": 2.0
+                    }
+                }
+            },
+            {
+                "id": "00000000-0000-0000-0000-000000000003",
+                "name": "Music",
+                "components": { "AudioSource": { "sound": "music/theme.wav", "streamed": true } }
+            }
+        ]
+    }"#;
+    let scene = SceneDocument::from_json(ROOM).expect("the scene is read");
+    let sources = SceneSources::new(move |path| match path {
+        "room.vscene" => Ok(scene.clone()),
+        _ => Err(SceneError::Io(std::io::ErrorKind::NotFound.into())),
+    });
+    let root = AssetRoot::default();
+    let found = assets_of_scenes(&["room.vscene"], &sources, &root, &sound_files().reader())
+        .expect("the assets of the scene");
+    assert_eq!(found.names().collect::<Vec<_>>(), [MUSIC, STEP]);
+}

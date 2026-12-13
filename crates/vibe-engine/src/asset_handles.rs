@@ -1,9 +1,10 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
-//! `Mesh`, `Material`, `Skybox`, `TextOnScreen`, `TextInWorld` and `AudioSource`. For each of them the engine keeps a
-//! second component on the same entity, with the handles of the assets that the text names. A
-//! game reads it and never writes it. The pattern is that of `Transform` and `GlobalTransform`.
+//! `Mesh`, `Material`, `Skybox`, `TextOnScreen`, `TextInWorld` and `AudioSource`. For each of
+//! them the engine keeps a second component on the same entity, with the handles of the assets
+//! that the text names. A game reads it and never writes it. The pattern is that of
+//! `Transform` and `GlobalTransform`.
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
@@ -394,8 +395,8 @@ fn derive_handles<T: NamesAssets>(
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
 /// pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts,
-/// and `Assets<Sound>` and `Assets<StreamedSound>` for sounds. Each answers for a handle with the state of the asset, and with its data when it is
-/// loaded.
+/// and `Assets<Sound>` and `Assets<StreamedSound>` for sounds. Each answers for a handle with
+/// the state of the asset, and with its data when it is loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
 /// colliders made from models, marks, removal. So a system in `Collect` or later sees, in the
