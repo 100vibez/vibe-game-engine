@@ -20,7 +20,7 @@ A game reads both components from a scene (REQ-SCENE-003). The general fields of
 ## Acceptance criteria
 
 1. The section of `RigidBody` has a list with `Dynamic`, `Static`, `KinematicPositionBased` and `KinematicVelocityBased`, which shows the current one. A click on another sets it.
-2. The section of `Collider` has a list with the shapes `Box`, `Sphere`, `Capsule`, `Cylinder` and `Cone`, which shows the current one, and a number field for each size of that shape. A click on another shape sets it. The sizes that both shapes have under the same name stay; the others are 0.5.
+2. The section of `Collider` has a list with the shapes `Box`, `Sphere`, `Capsule`, `Cylinder` and `Cone`, which shows the current one, and a number field for each size of that shape. The list also has the shapes made from a model, `ModelTriMesh` and `ModelConvexHull`, which have no size (REQ-PHYS-025). A click on another shape sets it. The sizes that both shapes have under the same name stay; the others are 0.5.
 3. The section of `Collider` has a checkbox for `sensor` and number fields for `friction`, `restitution` and `density`. A field that the scene leaves out shows the default of `vibe_physics::Collider`.
 4. A size can be set to 0.001 or more, `friction` and `density` to 0 or more, and `restitution` to a value from 0 to 1. A value outside of these that the scene already has is shown, and stays until the user changes it.
 5. A game that spawns the scene after any of these changes reads the component with the value that was set, and reports no problem.
