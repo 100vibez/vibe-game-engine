@@ -35,7 +35,9 @@ impl EventLists {
     }
 }
 
-/// The system of the phase `Input` that drops the events that every reader has had.
+/// The system of the phase `Input` that drops the events that every reader has had, and
+/// with them the records of removed components (REQ-CORE-009), which are read in the same
+/// way and kept for the same two rounds.
 pub(crate) fn drop_read_events(world: &mut World) {
     let mut lists = world.resource_mut::<EventLists>();
     if !lists.fixed_step_ran {
@@ -46,7 +48,11 @@ pub(crate) fn drop_read_events(world: &mut World) {
     for end in end_round {
         end(world);
     }
+    world.end_round_of_removals();
 }
+
+#[cfg(test)]
+mod tests;
 
 impl App {
     /// Adds an event type to the app, so that systems can send it with an `EventWriter`

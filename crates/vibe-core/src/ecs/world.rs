@@ -51,6 +51,17 @@ impl World {
         &mut self.0
     }
 
+    /// Ends a round of the records of removed components: the records of the round before
+    /// the last one are dropped (REQ-CORE-009). What counts as changed for code that reads
+    /// the world outside a system stays as it was.
+    pub(crate) fn end_round_of_removals(&mut self) {
+        // The library drops the records only together with a new start for the changes
+        // that the world itself sees, so the old start is put back.
+        let start = self.0.last_change_tick();
+        self.0
+            .last_change_tick_scope(start, LibraryWorld::clear_trackers);
+    }
+
     /// Makes an entity with the given components: one, or a tuple of several.
     pub fn spawn<B: Bundle>(&mut self, components: B) -> Entity {
         let entity = self.0.spawn(components).id();

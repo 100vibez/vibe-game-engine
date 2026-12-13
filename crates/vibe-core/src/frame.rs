@@ -39,8 +39,9 @@ impl Phase {
 }
 
 /// The systems of the engine that start a frame, in the phase [`Phase::Input`]: the clock,
-/// and the dropping of old events. A system of that phase that reads the time or what the
-/// window reported states that it runs `.after(StartOfFrame)`.
+/// and the dropping of old events and of old records of removed components. A system of
+/// that phase that reads the time or what the window reported states that it runs
+/// `.after(StartOfFrame)`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StartOfFrame;
 crate::system_group!(StartOfFrame);
