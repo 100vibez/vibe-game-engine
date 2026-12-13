@@ -1,6 +1,7 @@
 //! The build step that writes the files of assets into a pack (REQ-ASSET-012).
 
 mod old;
+mod settings;
 
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, Write};
@@ -14,6 +15,7 @@ use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
 use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter};
 
 use old::OldPack;
+use settings::names_of_settings;
 
 /// The version of the build step. It is raised when the build step gives other bytes for
 /// the same files, for example with another compression. It is part of the id of a build,
@@ -117,13 +119,18 @@ impl Entry {
 /// spellings, is written once. The order of the names does not change the result: the same
 /// names and the same content give the same bytes.
 ///
+/// An asset whose `.vmeta` file has an import setting that the engine reads when it loads the
+/// asset ([`ImportSettings::normal_green`](crate::ImportSettings::normal_green)) brings that
+/// file into the pack, under the name of the asset with `.vmeta` after it. So a game draws the
+/// asset from the pack as it does from the folder.
+///
 /// Every file is read once before anything is written, so a missing file leaves `pack` and
 /// `index` empty. Nothing under the root is changed.
 ///
 /// # Errors
 ///
-/// [`AssetPackError::Asset`] for the first name whose file cannot be read, and
-/// [`AssetPackError::Pack`] when writing fails.
+/// [`AssetPackError::Asset`] for the first name whose file cannot be read, and for a `.vmeta`
+/// file that is there and is not valid, and [`AssetPackError::Pack`] when writing fails.
 pub fn build_asset_pack<N: AsRef<str>>(
     root: &AssetRoot,
     reader: &AssetReader,
@@ -270,6 +277,8 @@ fn entries<N: AsRef<str>>(
         .iter()
         .map(|name| AssetPath::new(name.as_ref()))
         .collect();
+    let settings = names_of_settings(root, reader, &paths)?;
+    paths.extend(settings);
     paths.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     paths.dedup_by(|a, b| a.as_str() == b.as_str());
     let mut entries = Vec::with_capacity(paths.len());

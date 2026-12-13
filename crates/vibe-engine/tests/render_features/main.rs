@@ -20,6 +20,7 @@ mod lamps;
 mod lighting;
 mod materials;
 mod models;
+mod normal_green;
 mod pass_times;
 mod pipeline;
 mod post_processing;
