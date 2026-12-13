@@ -11,7 +11,10 @@ use serde_json::Value;
 use uuid::Uuid;
 use vibe_engine::core::{Children, ChildrenIds, EntityId, Name, Parent, ParentId, Transform};
 use vibe_engine::ecs::{Component, Entity, World};
-use vibe_engine::physics::{CharacterController, Collider, RigidBodyType};
+use vibe_engine::physics::{
+    Ccd, CharacterController, Collider, CollisionGroups, Damping, ExternalForce, GravityScale,
+    LockedAxes, RigidBodyType, Velocity,
+};
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
@@ -43,6 +46,14 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("RigidBody", text::<RigidBodyType>),
         ("Skybox", text::<Skybox>),
         ("SpotLight", text::<SpotLight>),
+        // REQ-SCENE-043.
+        ("Ccd", text::<Ccd>),
+        ("CollisionGroups", text::<CollisionGroups>),
+        ("Damping", text::<Damping>),
+        ("ExternalForce", text::<ExternalForce>),
+        ("GravityScale", text::<GravityScale>),
+        ("LockedAxes", text::<LockedAxes>),
+        ("Velocity", text::<Velocity>),
     ]
 }
 

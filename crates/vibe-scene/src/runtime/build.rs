@@ -120,6 +120,7 @@ pub(super) fn build_noting(
             id: whole.id,
             name: whole.name.clone(),
             entities: Vec::with_capacity(spawned.len()),
+            together: Vec::new(),
         },
         warnings,
         kept_as_text: Vec::new(),
