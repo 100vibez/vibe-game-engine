@@ -46,7 +46,7 @@ fn box_of_model(model: &GltfScene) -> AxisBox {
 }
 
 /// What a collider adds to the box of its entity: the box of its shape, which moves, turns
-/// and scales with the entity as the collider does.
+/// and scales with the entity as the collider does. A shape made from a model adds nothing.
 pub(crate) fn extent_of_collider(collider: &Collider) -> Option<Extent> {
     let upright = |radius: f32, half_height: f32| {
         let corner = Vec3::new(radius, half_height, radius);
@@ -75,6 +75,8 @@ pub(crate) fn extent_of_collider(collider: &Collider) -> Option<Extent> {
         } => upright(*radius, *half_height),
         ColliderShape::ConvexHull { points } => AxisBox::around(points.iter().copied()),
         ColliderShape::TriMesh { vertices, .. } => AxisBox::around(vertices.iter().copied()),
+        // The points are in the model, which the box of its `Mesh` covers.
+        ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => None,
     };
     found.map(Extent::Local)
 }

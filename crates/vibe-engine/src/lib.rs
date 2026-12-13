@@ -53,6 +53,7 @@ mod asset_stores;
 mod asset_uses;
 mod convenience;
 pub use convenience::DefaultPlugins;
+mod model_colliders;
 
 // Render system using render graph pipeline
 pub mod render;
@@ -146,7 +147,7 @@ pub mod prelude {
 
     // ===== ASSETS =====
     pub use crate::asset_handles::{
-        AssetPlugin, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
+        AssetPlugin, ColliderAssets, MaterialAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
         TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
@@ -157,6 +158,7 @@ pub mod prelude {
     pub use crate::assets::{
         AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, LoadState,
     };
+    pub use crate::model_colliders::ModelColliders;
     pub use vibe_text::FontFile;
 
     // ===== AUDIO =====

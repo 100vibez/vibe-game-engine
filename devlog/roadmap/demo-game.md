@@ -80,7 +80,7 @@ choice between real alternatives.
 | G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: [ADR-0025](../../docs/decisions/ADR-0025-character-controller.md). Built in #570 (issue #563): REQ-PHYS-020 to REQ-PHYS-024 |
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
-| G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | No |
+| G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | Yes: [ADR-0030](../../docs/decisions/ADR-0030-colliders-from-models.md). Built in #583 (issue #582): REQ-PHYS-025 to REQ-PHYS-028 |
 | G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |

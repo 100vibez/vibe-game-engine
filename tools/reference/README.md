@@ -12,6 +12,7 @@ cargo run --release -p vibe-reference -- list      # names and purposes
 cargo run --release -p vibe-reference -- sun-metal # some scenes
 cargo run --release -p vibe-reference -- picture sponza-sun shot.raw  # a picture made by another program
 cargo run --release -p vibe-reference -- motion sponza-full           # anti-aliasing with a moving camera
+cargo run --release -p vibe-reference -- still sun-plastic            # anti-aliasing at rest
 ```
 
 The scenes with Intel Sponza need its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it, unpacks it into `external/sponza/` and prints the value to set `VIBE_SPONZA` to: the path of the `.gltf` file. The sun of these scenes and the path of `motion` are those of `examples/sponza-viewer`.
@@ -30,6 +31,8 @@ First result, RTX 2080 Super, 960×540:
 | `sponza-sun` | 0.0036 (worst 0.0064) | 0.0040 (worst 0.0066) |
 
 In motion at this speed TAA blurs as much as it removes jagged edges.
+
+`still` compares a still picture with the same view drawn 4×4 larger and averaged in light, before tone mapping. It prints HDR-FLIP for TAA after 64 frames and for no anti-aliasing, against three averages of the 16 samples: a plain one, one with the weights of TAA for the distance from the middle of the pixel, and one that also counts very bright samples less, as TAA does. It is for scenes without textures. The results are in `devlog/research/plan-still-anti-aliasing.md`.
 
 ## How to read the report
 
