@@ -1,7 +1,10 @@
 //! The component types that a scene of a game can have.
 
 use vibe_audio::{AudioListener, AudioSource};
-use vibe_physics::{CharacterController, Collider, RigidBodyType};
+use vibe_physics::{
+    Ccd, CharacterController, Collider, CollisionGroups, Damping, ExternalForce, GravityScale,
+    LockedAxes, RigidBodyType, Velocity,
+};
 use vibe_scene::ComponentRegistry;
 
 /// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
@@ -14,6 +17,16 @@ use vibe_scene::ComponentRegistry;
 /// | `CharacterController` | [`CharacterController`]; a field that is left out takes its default |
 /// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
 /// | `AudioListener` | [`AudioListener`], written `{}` |
+/// | `Velocity` | [`Velocity`]; a field that is left out takes its default |
+/// | `GravityScale` | [`GravityScale`], written as a number |
+/// | `Damping` | [`Damping`]; a field that is left out takes its default |
+/// | `LockedAxes` | [`LockedAxes`]; a field that is left out takes its default |
+/// | `Ccd` | [`Ccd`], `"Disabled"` or `"Enabled"` |
+/// | `CollisionGroups` | [`CollisionGroups`]; a field that is left out takes its default |
+/// | `ExternalForce` | [`ExternalForce`]; a field that is left out takes its default |
+///
+/// `ExternalImpulse` is not in a scene: it is applied in one step and then cleared, and a
+/// body that starts moving has a `Velocity` (REQ-SCENE-043).
 ///
 /// A `Collider` adds the box of its shape to the box of its entity, when the boxes of a
 /// world are computed ([`EntityBoxes`](vibe_scene::EntityBoxes)).
@@ -29,5 +42,17 @@ pub fn component_registry() -> ComponentRegistry {
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
     registry.register_with_defaults::<AudioListener>("AudioListener");
+    register_body_settings(&mut registry);
     registry
+}
+
+/// The physics components that set how a body moves and what it touches (REQ-SCENE-043).
+fn register_body_settings(registry: &mut ComponentRegistry) {
+    registry.register_with_defaults::<Velocity>("Velocity");
+    registry.register::<GravityScale>("GravityScale");
+    registry.register_with_defaults::<Damping>("Damping");
+    registry.register_with_defaults::<LockedAxes>("LockedAxes");
+    registry.register::<Ccd>("Ccd");
+    registry.register_with_defaults::<CollisionGroups>("CollisionGroups");
+    registry.register_with_defaults::<ExternalForce>("ExternalForce");
 }
