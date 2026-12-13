@@ -5,9 +5,16 @@ edition = "2021"
 license = "MIT"
 description = "Audio playback for Vibe game engine"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "0.3", features = ["AudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioDestinationNode"] }
-wasm-bindgen = "0.2"
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+vibe-assets = { path = "../vibe-assets", default-features = false }
+glam.workspace = true
+log.workspace = true
+serde.workspace = true
+rodio.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

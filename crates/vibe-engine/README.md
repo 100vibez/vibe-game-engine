@@ -89,7 +89,7 @@ fn main() {
 | `assets` | `vibe-assets`: loading and packing meshes and textures |
 | `scene` | `vibe-scene`: scenes and their files |
 | `physics` | `vibe-physics`: rigid bodies and colliders |
-| `audio` | `vibe-audio`: empty, plays no sound yet |
+| `audio` | `vibe-audio`: sounds and music, volumes, sound placed in the world |
 | `advanced` | Low-level types that may change between versions |
 
 `DefaultPlugins` adds the core, input, asset and physics plugins to an `App`. `Game` adds them itself.

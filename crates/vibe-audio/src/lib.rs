@@ -1,34 +1,46 @@
-//! Audio for Vibe. Nothing is implemented yet: the crate holds the empty [`AudioEngine`]
-//! type and plays no sound.
+//! Sound for Vibe: sounds and music from WAV and Ogg Vorbis files, played once or in a loop,
+//! with volume, pitch and groups, and sounds placed in the world (ADR-0027).
 //!
-//! Planned: playback of sound effects, streamed music, volume and pitch, and sound placed
-//! in 3D.
+//! A game puts an [`AudioSource`] on an entity that makes a sound, and an [`AudioListener`]
+//! on the camera. [`AudioPlugin`], which `DefaultPlugins` of `vibe-engine` includes, plays
+//! the sources: a sound placed in the world gets quieter with its distance to the listener
+//! and comes from its side. [`AudioVolumes`] turns all sounds, the music or the effects up
+//! and down.
+//!
+//! The library under it, `rodio`, is private to this crate. Without a sound device the
+//! engine runs, plays nothing and says so once in the log.
+//!
+//! ```
+//! use vibe_audio::{AudioListener, AudioPlugin, AudioSettings, AudioOutputKind, AudioSource};
+//! use vibe_core::{App, GlobalTransform, Transform};
+//!
+//! let mut app = App::new();
+//! app.world_mut().insert_resource(AudioSettings { output: AudioOutputKind::Off });
+//! app.add_plugin(AudioPlugin);
+//! let world = app.world_mut();
+//! world.spawn((AudioListener::default(), Transform::default(), GlobalTransform::default()));
+//! world.spawn((AudioSource::new("sounds/hum.ogg").looping(), Transform::default()));
+//! app.update();
+//! ```
 
-// Placeholder module declarations (to be implemented)
-// mod context;
-// mod source;
-// mod emitter;
-// mod listener;
+mod components;
+mod output;
+mod plugin;
+mod sounds;
+mod spatial;
+mod systems;
+mod voice;
+mod volumes;
+
+pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
+pub use output::{AudioOutput, AudioOutputKind, AudioSettings, OutputStatus};
+pub use plugin::AudioPlugin;
+pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};
+pub use systems::SMALLEST_PITCH;
+pub use volumes::AudioVolumes;
 
 /// Version information for the audio crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Placeholder struct to ensure the crate compiles.
-pub struct AudioEngine;
-
-impl AudioEngine {
-    /// Creates a new audio engine instance.
-    #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl Default for AudioEngine {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 /// Compiles the code samples of the README.
 #[cfg(doctest)]

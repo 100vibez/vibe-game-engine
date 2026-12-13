@@ -46,7 +46,9 @@ Not there yet: no event reports the force of a contact, and there are no joints.
 
 ## Audio
 
-Not implemented.
+Sounds and music from WAV and Ogg Vorbis files, played once or in a loop, decoded at once or while they play, by `AudioPlugin`, which is part of `DefaultPlugins`: volume and pitch for each sound, volumes for music, effects and all sounds, and sounds placed in the world, quieter with distance and from the left or the right of the listener on the camera. The components `AudioSource` and `AudioListener` can come from a scene file. Without a sound device a game runs and plays nothing.
+
+Not there yet: no MP3, FLAC or Opus, no effects such as reverb or Doppler, and sounds are not in the asset stores. See [Audio](../systems/audio.md).
 
 ## Editor
 

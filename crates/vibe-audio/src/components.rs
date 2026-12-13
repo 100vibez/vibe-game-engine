@@ -1,0 +1,246 @@
+//! The components of sound: [`AudioSource`] on an entity that makes a sound, and
+//! [`AudioListener`] on the entity that hears, usually the camera.
+
+use serde::{Deserialize, Serialize};
+
+/// The group of a sound. A game turns each group up or down on its own, with
+/// [`AudioVolumes`](crate::AudioVolumes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AudioGroup {
+    /// Footsteps, doors, levers, hums: what happens in the world. The default.
+    #[default]
+    Effects,
+    /// Music.
+    Music,
+}
+
+/// How a sound placed in the world gets quieter with distance (ADR-0027).
+///
+/// Both keep full loudness up to [`AudioSource::min_distance`], and both are silent from
+/// [`AudioSource::max_distance`] on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Rolloff {
+    /// `min_distance / distance`: the loudness halves (6 dB less) each time the distance
+    /// doubles. This is how sound behaves in the open, and the default of Unity, Godot,
+    /// OpenAL and the Web Audio API.
+    #[default]
+    Inverse,
+    /// From full loudness at `min_distance` down to silence at `max_distance`, in a straight
+    /// line. The default of Unreal.
+    Linear,
+}
+
+/// What a game asked a source to do, taken by the engine in the next frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Request {
+    Play,
+    Stop,
+    Pause,
+    Resume,
+}
+
+/// A sound that an entity makes: a file, how loud, how fast, and whether it is placed in
+/// the world.
+///
+/// The sound starts when the component appears, unless `autoplay` is off; a game starts it
+/// later with [`play`](Self::play). A sound placed in the world (`spatial`, the default) is
+/// heard from the place of the entity, by the entity with the [`AudioListener`].
+///
+/// ```
+/// use vibe_audio::{AudioGroup, AudioSource};
+///
+/// // The hum of a machine, from the place of its entity.
+/// let hum = AudioSource::new("sounds/hum.ogg").looping();
+/// // The music of the menu: not placed, read from the file while it plays.
+/// let music = AudioSource::new("music/menu.ogg")
+///     .in_group(AudioGroup::Music)
+///     .looping()
+///     .streaming()
+///     .not_spatial();
+/// assert!(hum.spatial && !music.spatial);
+/// ```
+///
+/// In a scene file it is written with the names of the fields; a field that is left out
+/// takes its default:
+///
+/// ```json
+/// "AudioSource": { "sound": "sounds/hum.ogg", "looped": true, "min_distance": 2.0 }
+/// ```
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AudioSource {
+    /// The file: a WAV or Ogg Vorbis file, by its path against the asset root. The format
+    /// is told by the content, not by the name.
+    pub sound: String,
+    /// The group whose volume applies. Default: `Effects`.
+    pub group: AudioGroup,
+    /// The factor on the amplitude: 1 plays the file as it is, 0.5 is 6 dB quieter, 0 is
+    /// silent. Default: 1.
+    pub volume: f32,
+    /// The factor on the speed, which changes the pitch with it: 2 plays an octave higher
+    /// in half the time. Default: 1.
+    pub pitch: f32,
+    /// Whether the sound starts again at its end, until it is stopped. Default: no.
+    pub looped: bool,
+    /// Whether the sound starts when the component appears. Default: yes, as Unity's
+    /// "Play On Awake".
+    pub autoplay: bool,
+    /// Whether the file is decoded while it plays, instead of all at once before. For
+    /// music and other long sounds. Default: no.
+    pub streamed: bool,
+    /// Whether the sound is placed at the entity and heard from the listener: quieter with
+    /// distance, and to the left or the right. A sound that is not placed plays as the
+    /// file is, as music does. Default: yes.
+    pub spatial: bool,
+    /// How the sound gets quieter with distance. Default: `Inverse`.
+    pub rolloff: Rolloff,
+    /// The distance in metres up to which the sound keeps its full loudness. Values below
+    /// 0.01 count as 0.01. Default: 1.
+    pub min_distance: f32,
+    /// The distance in metres from which the sound is not heard. Default: 500.
+    pub max_distance: f32,
+    #[serde(skip)]
+    request: Option<Request>,
+}
+vibe_core::component!(AudioSource);
+
+impl Default for AudioSource {
+    fn default() -> Self {
+        Self {
+            sound: String::new(),
+            group: AudioGroup::Effects,
+            volume: 1.0,
+            pitch: 1.0,
+            looped: false,
+            autoplay: true,
+            streamed: false,
+            spatial: true,
+            rolloff: Rolloff::Inverse,
+            min_distance: 1.0,
+            max_distance: 500.0,
+            request: None,
+        }
+    }
+}
+
+impl AudioSource {
+    /// A source of the file `sound`, with the defaults of every other field.
+    #[must_use]
+    pub fn new(sound: impl Into<String>) -> Self {
+        Self {
+            sound: sound.into(),
+            ..Self::default()
+        }
+    }
+
+    /// The same source in another group.
+    #[must_use]
+    pub fn in_group(mut self, group: AudioGroup) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// The same source with another volume.
+    #[must_use]
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// The same source with another pitch.
+    #[must_use]
+    pub fn with_pitch(mut self, pitch: f32) -> Self {
+        self.pitch = pitch;
+        self
+    }
+
+    /// The same source, played in a loop.
+    #[must_use]
+    pub fn looping(mut self) -> Self {
+        self.looped = true;
+        self
+    }
+
+    /// The same source, decoded while it plays.
+    #[must_use]
+    pub fn streaming(mut self) -> Self {
+        self.streamed = true;
+        self
+    }
+
+    /// The same source, not placed in the world.
+    #[must_use]
+    pub fn not_spatial(mut self) -> Self {
+        self.spatial = false;
+        self
+    }
+
+    /// The same source, which waits for [`play`](Self::play).
+    #[must_use]
+    pub fn without_autoplay(mut self) -> Self {
+        self.autoplay = false;
+        self
+    }
+
+    /// The same source with other distances of full loudness and of silence.
+    #[must_use]
+    pub fn with_distances(mut self, min_distance: f32, max_distance: f32) -> Self {
+        self.min_distance = min_distance;
+        self.max_distance = max_distance;
+        self
+    }
+
+    /// The same source with another rolloff.
+    #[must_use]
+    pub fn with_rolloff(mut self, rolloff: Rolloff) -> Self {
+        self.rolloff = rolloff;
+        self
+    }
+
+    /// Starts the sound from its beginning in the next frame. A sound that plays already
+    /// starts again.
+    pub fn play(&mut self) {
+        self.request = Some(Request::Play);
+    }
+
+    /// Stops the sound in the next frame.
+    pub fn stop(&mut self) {
+        self.request = Some(Request::Stop);
+    }
+
+    /// Pauses the sound in the next frame.
+    pub fn pause(&mut self) {
+        self.request = Some(Request::Pause);
+    }
+
+    /// Goes on with a paused sound in the next frame.
+    pub fn resume(&mut self) {
+        self.request = Some(Request::Resume);
+    }
+
+    /// The request of the game, which the engine takes once.
+    pub(crate) fn take_request(&mut self) -> Option<Request> {
+        self.request.take()
+    }
+}
+
+/// The entity that hears the sounds placed in the world: its position gives the distance
+/// to each sound, and its rotation gives left and right. It belongs on the camera.
+///
+/// Without a listener, sounds placed in the world are silent. With more than one, the
+/// engine uses one of them and says so once in the log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioListener {}
+vibe_core::component!(AudioListener);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_is_taken_once() {
+        let mut source = AudioSource::new("a.wav");
+        source.play();
+        assert_eq!(source.take_request(), Some(Request::Play));
+        assert_eq!(source.take_request(), None);
+    }
+}

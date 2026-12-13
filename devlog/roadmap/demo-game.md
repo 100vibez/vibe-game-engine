@@ -84,7 +84,7 @@ choice between real alternatives.
 | G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
-| G10 | **Audio**: sounds and music, volume, sounds placed in 3D | `crates/vibe-audio` plays nothing | Yes: which library |
+| G10 | **Audio**: sounds and music, volume, sounds placed in 3D | Done in #577: rodio, [ADR-0027](../../docs/decisions/ADR-0027-sound.md), REQ-AUDIO-001 to 005 | Yes: which library |
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
@@ -154,4 +154,4 @@ These are answered in the decision records named above, not here:
 - How the editor learns the components of a game: from a description the game writes out, or by
   building the game into the editor.
 - Whether play mode runs inside the editor's process or starts the game.
-- Which audio library (for example `kira` or `rodio` on `cpal`), and which UI toolkit for games.
+- Which UI toolkit for games. (The audio library is rodio: ADR-0027.)

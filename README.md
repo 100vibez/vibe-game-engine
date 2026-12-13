@@ -26,7 +26,7 @@ Each of these is covered by an [automated rendering test](devlog/status/renderin
 | Math | `glam` |
 | Windowing | `winit` |
 | Physics | `rapier3d` |
-| Audio | None yet: `vibe-audio` is a placeholder |
+| Audio | `rodio`, with `lewton` and `hound` |
 | Assets | `gltf`, `image` |
 
 ## Quick Start
@@ -71,7 +71,7 @@ vibe-game-engine/
 │   ├── vibe-core/          # ECS, game loop, transforms, time
 │   ├── vibe-renderer/      # WebGPU rendering, PBR, post-processing
 │   ├── vibe-physics/       # Rapier3D physics integration
-│   ├── vibe-audio/         # Placeholder; no audio yet
+│   ├── vibe-audio/         # Sounds, music, sound placed in 3D
 │   ├── vibe-input/         # Keyboard, mouse, touch
 │   ├── vibe-assets/        # GLTF loading, texture management
 │   ├── vibe-scene/         # Scene serialization and loading
