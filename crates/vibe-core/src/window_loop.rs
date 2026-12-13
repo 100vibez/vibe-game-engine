@@ -249,7 +249,7 @@ impl ApplicationHandler for AppRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use winit::keyboard::KeyCode as WindowKey;
+    use winit::keyboard::{KeyCode as WindowKey, NativeKeyCode};
 
     /// A key that a person pressed or released.
     fn change(key: WindowKey, state: ElementState) -> KeyChange {
@@ -268,14 +268,38 @@ mod tests {
         })
     }
 
-    /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key.
+    /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key. Every
+    /// key code has a key (REQ-INPUT-008); a key that the system does not identify has none.
     #[test]
     fn req_input_001_a_key_without_a_mapping_is_not_reported() {
-        for key in [WindowKey::Home, WindowKey::Numpad0, WindowKey::CapsLock] {
-            for state in [ElementState::Pressed, ElementState::Released] {
-                let report = KeyReports::default().report_of(change(key, state));
-                assert_eq!(report, None, "{key:?}");
-            }
+        let unknown = [
+            NativeKeyCode::Unidentified,
+            NativeKeyCode::MacOS(0x7f),
+            NativeKeyCode::Windows(0xff),
+            NativeKeyCode::Xkb(0x1ff),
+        ];
+        let states = [ElementState::Pressed, ElementState::Released];
+        for (native, state) in unknown.into_iter().flat_map(|n| states.map(|s| (n, s))) {
+            let change = KeyChange {
+                key: PhysicalKey::Unidentified(native),
+                ..change(WindowKey::Space, state)
+            };
+            assert_eq!(KeyReports::default().report_of(change), None, "{native:?}");
+        }
+    }
+
+    #[test]
+    fn req_input_008_a_key_of_the_number_pad_and_one_of_navigation_are_reported() {
+        let cases = [
+            (WindowKey::Numpad0, KeyCode::Numpad0, ElementState::Pressed),
+            (WindowKey::Numpad0, KeyCode::Numpad0, ElementState::Released),
+            (WindowKey::Home, KeyCode::Home, ElementState::Pressed),
+            (WindowKey::Home, KeyCode::Home, ElementState::Released),
+        ];
+        for (window_key, key, state) in cases {
+            let pressed = state == ElementState::Pressed;
+            let report = KeyReports::default().report_of(change(window_key, state));
+            assert_eq!(report, Some(WindowReport::Key { key, pressed }));
         }
     }
 

@@ -1,13 +1,21 @@
 //! Input action mapping system.
 //!
-//! Allows binding multiple input sources (keys, mouse buttons, touch) to named actions.
+//! Allows binding multiple input sources (keys, mouse buttons, touch, the motion of the
+//! mouse) to named actions. An action is pressed or not, and has a value (REQ-INPUT-009).
 
 use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
 
 use crate::{KeyCode, Keyboard, Mouse, MouseButton, Touches};
 
 /// An input binding that can trigger an action.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// The first three are buttons: they make the action pressed, and give the value 1 while
+/// they are down. The others give a value only (REQ-INPUT-009, REQ-INPUT-010). In a file of
+/// bindings each is written by its name in snake case (REQ-INPUT-012).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum InputBinding {
     /// A keyboard key.
     Key(KeyCode),
@@ -15,13 +23,52 @@ pub enum InputBinding {
     MouseButton(MouseButton),
     /// Any touch input.
     Touch,
+    /// Two keys that give a value from -1 to 1: -1 while the negative key is down, 1 while
+    /// the positive one is, 0 while both or neither are.
+    Axis {
+        /// The key for -1, such as A or S.
+        negative: KeyCode,
+        /// The key for 1, such as D or W.
+        positive: KeyCode,
+    },
+    /// Four keys that give a value in two dimensions, x to the right and y up. Two keys at
+    /// right angles give a diagonal of length 1, not 1.41.
+    Vector {
+        /// The key for y = 1, such as W.
+        up: KeyCode,
+        /// The key for y = -1, such as S.
+        down: KeyCode,
+        /// The key for x = -1, such as A.
+        left: KeyCode,
+        /// The key for x = 1, such as D.
+        right: KeyCode,
+    },
+    /// The motion of the mouse itself in this frame, `Mouse::raw_delta`, times a sensitivity,
+    /// with x to the right and y up. It does not stop at the edge of the window or of the
+    /// screen.
+    MouseMotion {
+        /// The factor for each unit of the device. For a camera: radians for each unit.
+        sensitivity: f32,
+        /// Whether a motion up gives a negative y.
+        #[serde(default)]
+        invert_y: bool,
+    },
+}
+
+impl InputBinding {
+    /// Whether the binding is a button: a key, a mouse button or touch.
+    #[must_use]
+    pub fn is_button(&self) -> bool {
+        matches!(self, Self::Key(_) | Self::MouseButton(_) | Self::Touch)
+    }
 }
 
 /// Configuration for a named action with multiple possible bindings.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct ActionBindings {
     /// List of inputs that can trigger this action.
-    bindings: Vec<InputBinding>,
+    pub(crate) bindings: Vec<InputBinding>,
 }
 
 impl ActionBindings {
@@ -51,6 +98,42 @@ impl ActionBindings {
     #[must_use]
     pub fn with_touch(mut self) -> Self {
         self.bindings.push(InputBinding::Touch);
+        self
+    }
+
+    /// Add two keys that give a value from -1 to 1.
+    #[must_use]
+    pub fn with_axis(mut self, negative: KeyCode, positive: KeyCode) -> Self {
+        self.bindings
+            .push(InputBinding::Axis { negative, positive });
+        self
+    }
+
+    /// Add four keys that give a value in two dimensions, x to the right and y up.
+    #[must_use]
+    pub fn with_vector(
+        mut self,
+        up: KeyCode,
+        down: KeyCode,
+        left: KeyCode,
+        right: KeyCode,
+    ) -> Self {
+        self.bindings.push(InputBinding::Vector {
+            up,
+            down,
+            left,
+            right,
+        });
+        self
+    }
+
+    /// Add the motion of the mouse times a sensitivity, with y up.
+    #[must_use]
+    pub fn with_mouse_motion(mut self, sensitivity: f32) -> Self {
+        self.bindings.push(InputBinding::MouseMotion {
+            sensitivity,
+            invert_y: false,
+        });
         self
     }
 
@@ -88,9 +171,9 @@ impl ActionBindings {
 /// keyboard.process_key_event(KeyCode::Space, true);
 /// assert!(actions.pressed("Jump", &keyboard, &mouse, &touches));
 /// ```
-#[derive(Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct InputActions {
-    actions: HashMap<String, ActionBindings>,
+    pub(crate) actions: HashMap<String, ActionBindings>,
 }
 vibe_core::resource!(InputActions);
 
@@ -125,7 +208,8 @@ impl InputActions {
         self.actions.get(name)
     }
 
-    /// Check if an action is currently pressed (any binding is active).
+    /// Check if an action is currently pressed (any binding is active). Only the buttons of
+    /// an action count here; see [`InputBinding::is_button`].
     #[must_use]
     pub fn pressed(
         &self,
@@ -155,13 +239,16 @@ impl InputActions {
                         return true;
                     }
                 }
+                InputBinding::Axis { .. }
+                | InputBinding::Vector { .. }
+                | InputBinding::MouseMotion { .. } => {}
             }
         }
 
         false
     }
 
-    /// Check if an action was just pressed this frame.
+    /// Check if an action was just pressed this frame. Only the buttons of an action count.
     #[must_use]
     pub fn just_pressed(
         &self,
@@ -191,13 +278,16 @@ impl InputActions {
                         return true;
                     }
                 }
+                InputBinding::Axis { .. }
+                | InputBinding::Vector { .. }
+                | InputBinding::MouseMotion { .. } => {}
             }
         }
 
         false
     }
 
-    /// Check if an action was just released this frame.
+    /// Check if an action was just released this frame. Only the buttons of an action count.
     #[must_use]
     pub fn just_released(
         &self,
@@ -227,6 +317,9 @@ impl InputActions {
                         return true;
                     }
                 }
+                InputBinding::Axis { .. }
+                | InputBinding::Vector { .. }
+                | InputBinding::MouseMotion { .. } => {}
             }
         }
 

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use asset_files::*;
 use uuid::Uuid;
-use vibe_engine::assets::{AssetRoot, AssetStore};
+use vibe_engine::assets::{AssetRoot, AssetStore, AssetTypeId, NormalGreen, VMeta};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{
     derived_id, ComponentData, EntityData, OverrideData, SceneDocument, SceneError, SceneSources,
@@ -267,6 +267,44 @@ fn req_asset_012_a_missing_picture_names_the_scene_and_the_entity() {
         "{failed:?}"
     );
     assert!(!pack.exists() && !index.exists());
+    fs::remove_dir_all(out).expect("the folder is removed");
+}
+
+/// REQ-RND-038, criterion 6: the settings of a picture come into the pack of a scene. When
+/// they are not valid, the error names the entity that names the picture.
+#[test]
+fn req_rnd_038_the_settings_of_a_picture_come_into_the_pack_of_its_scene() {
+    let out = folder("settings_of_a_picture");
+    let (pack, index) = (out.join("game.vpack"), out.join("game.vidx"));
+    let settings = format!("{STONE}.vmeta");
+    let files = Files::good();
+    let wall = with(entity(8, "Wall"), "Material", &textured(WOOD, Some(STONE)));
+    let level = scene("Level", vec![wall]);
+    let assets = found(&files, vec![(LEVEL, level)]).expect("the assets are found");
+    let build = || {
+        let no_more: &[&str] = &[];
+        assets.build_pack_files(
+            &AssetRoot::default(),
+            &files.reader(),
+            no_more,
+            &pack,
+            &index,
+        )
+    };
+
+    let mut vmeta = VMeta::generate(STONE, AssetTypeId::Texture2D);
+    vmeta.import.normal_green = Some(NormalGreen::Down);
+    let json = vmeta.to_json().expect("the metadata is written");
+    files.write(&settings, json.into_bytes());
+    let report = build().expect("the pack is built");
+    assert_eq!(report.names, [STONE, settings.as_str(), WOOD]);
+
+    files.write(&settings, b"not JSON".to_vec());
+    let failed = build();
+    let Err(SceneAssetsError::Asset { name, from, .. }) = failed else {
+        panic!("{failed:?}");
+    };
+    assert_eq!((name, from.entity), (settings, id(8)));
     fs::remove_dir_all(out).expect("the folder is removed");
 }
 
