@@ -187,7 +187,7 @@ let player = CollisionGroups::new(0b001, 0b100);
 let shot_of_player = CollisionGroups::new(0b010, 0b100);
 ```
 
-A pair that does not touch has no contact and sends no collision event. `ray_cast` and `point_intersections` do not look at the groups.
+A pair that does not touch has no contact and sends no collision event. `ray_cast` and `point_intersections` do not look at the groups; a [query with a filter](#queries) can.
 
 ### Impulses
 
@@ -246,31 +246,51 @@ No event is sent for a collider whose entity is gone.
 
 ## Queries
 
-`PhysicsWorld` is a resource. It is exported as `vibe_engine::advanced::PhysicsWorld`.
+`PhysicsWorld` is a resource. It is exported as `vibe_engine::advanced::PhysicsWorld`, and a system reads it with `Res<PhysicsWorld>`.
 
 ```rust,no_run
 use vibe_engine::advanced::PhysicsWorld;
+use vibe_engine::physics::QueryFilter;
 use vibe_engine::prelude::*;
 
-fn look_down(physics: Res<PhysicsWorld>) {
-    let origin = Vec3::new(0.0, 10.0, 0.0);
-    if let Some(hit) = physics.ray_cast(origin, Vec3::NEG_Y, 100.0, true) {
-        println!("{:?} is {} below, at {:?}", hit.entity, hit.distance, hit.point);
+struct Player;
+component!(Player);
+
+fn ground_under_player(physics: Res<PhysicsWorld>, players: Query<(Entity, &Transform), With<Player>>) {
+    for (player, transform) in &players {
+        // Not the player itself, and not the trigger of a door.
+        let filter = QueryFilter::new().excluding(player).without_sensors();
+        let origin = transform.position;
+        if let Some(hit) = physics.ray_cast_filtered(origin, Vec3::NEG_Y, 2.0, true, &filter) {
+            println!("{:?} is {} below, facing {:?}", hit.entity, hit.distance, hit.normal);
+        }
     }
 }
 ```
 
 | Method | Returns |
 |---|---|
-| `ray_cast(origin, direction, max_distance, solid)` | The nearest `RayHit`, with `entity`, `distance` and `point`. With `solid` set, a ray that starts inside a shape hits it at distance 0 |
+| `ray_cast(origin, direction, max_distance, solid)` | The first `RayHit` on the ray, of any collider ([REQ-PHYS-016](../requirements/physics/REQ-PHYS-016.md)) |
+| `ray_cast_filtered(origin, direction, max_distance, solid, &filter)` | The same, among the colliders that the filter lets the ray meet ([REQ-PHYS-017](../requirements/physics/REQ-PHYS-017.md)) |
+| `shape_cast(&shape, position, rotation, direction, max_distance, &filter)` | The first `ShapeHit` of a `ColliderShape` moved in a straight line ([REQ-PHYS-018](../requirements/physics/REQ-PHYS-018.md)) |
 | `point_intersections(point)` | Every entity whose collider contains the point |
 | `body_handle(entity)`, `collider_handle(entity)` | The Rapier handle of an entity |
 | `body_entity(handle)`, `collider_entity(handle)` | The entity of a Rapier handle |
 | `bodies()`, `bodies_mut()`, `colliders()`, `colliders_mut()` | The Rapier sets, for direct access |
 
-Pass a `direction` of length 1, so that `distance` and `max_distance` are in world units.
+A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the `normal` of the surface, pointing out of the collider. A `ShapeHit` has the `entity`, the `distance` that the shape moved before it touched (the time of impact at a speed of one), and the `point` and `normal` on the collider it touched.
 
-`RayHit::normal` is always zero. Both queries test every collider in the world, one by one, and have no filter.
+Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
+
+A `QueryFilter` says what a query passes through. The default passes through nothing, so `ray_cast` is `ray_cast_filtered` with `QueryFilter::default()`.
+
+| Filter | Like | Passes through |
+|---|---|---|
+| `with_mask(mask)` | Unity's layer mask, Godot's `collision_mask` | Colliders whose `CollisionGroups::memberships` has no bit of the mask. An entity without `CollisionGroups` is in every group |
+| `excluding(entity)` | Godot's `exclude`, Unreal's ignored actors | The collider of the entity. Call it once for each entity |
+| `without_sensors()` | Unity's `QueryTriggerInteraction.Ignore`, Godot's `collide_with_areas = false` | Sensors |
+
+The queries walk the tree of bounding boxes that Rapier keeps for its broad phase, so they test only the colliders near their path. Among 10 000 colliders a ray cast tests the one under it and takes about 0.1 µs on an Apple M5; the loop over every collider that it used before took 42 µs ([REQ-PHYS-019](../requirements/physics/REQ-PHYS-019.md)). A query sees the colliders as the physics systems last wrote them in `FixedStep`. While `paused` is set, `physics_step` still brings the tree up to date, so a query finds what was added or moved during the pause.
 
 The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, for what the components do not cover. To set a velocity or move a kinematic body, change `Velocity` or `Transform` ([Changes by the game](#changes-by-the-game)).
 
@@ -288,5 +308,5 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
-- **Ray casts return no surface normal**, cannot be filtered, and slow down in proportion to the number of colliders.
-- **There are no joints, shape casts or character controller.**
+- **There are no joints or character controller.**
+- **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.

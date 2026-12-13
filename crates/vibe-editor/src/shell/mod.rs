@@ -146,6 +146,14 @@ impl EditorShell {
         ctx.request_repaint_after(wait);
     }
 
+    /// The work of a frame that must not wait for a picture: autosave and the list of the
+    /// open scenes. The window calls it when it cannot draw, for example while it is hidden,
+    /// minimised or covered, and so draws no frame.
+    pub fn run_without_frame(&mut self, now: std::time::Instant) {
+        self.session.autosave_if_due(now);
+        self.session.remember_open_scenes();
+    }
+
     /// Puts the panes back in the default layout.
     pub fn reset_layout(&mut self) {
         self.tree = layout::default_tree();
