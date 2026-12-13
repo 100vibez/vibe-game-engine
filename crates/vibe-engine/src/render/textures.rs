@@ -315,7 +315,10 @@ impl Textures {
         self.bytes -= freed;
         self.failed.retain(|(id, _)| is_kept(*id));
         self.average_colors.retain(|id, _| is_kept(*id));
-        self.samplings.retain(|id, _| is_kept(*id));
+        // A picture that is loaded again before its textures are made is not asked for again.
+        let making: HashSet<TextureId> = self.making.iter().map(|(id, _)| *id).collect();
+        self.samplings
+            .retain(|id, _| is_kept(*id) || making.contains(id));
     }
 
     /// Forgets textures that a thread made and that are not taken.
@@ -438,5 +441,37 @@ mod tests {
             message.contains("'wall.png' (1000x500, 2.0 MB)"),
             "{message}"
         );
+    }
+    /// The picture is removed while a thread makes its texture, and is loaded again, under the
+    /// same name and so with the same id, before the thread is done. The texture that arrives
+    /// is the one of the picture, so nothing asks for it again.
+    #[test]
+    fn req_rnd_041_a_picture_that_comes_back_while_it_is_made_keeps_its_sampler() {
+        let Some((device, queue)) = crate::render::test_gpu::limited() else {
+            return;
+        };
+        let mut textures = Textures::new(&device, &queue, &TextureSettings::default());
+        let id = TextureId::File(AssetId::new(1));
+        let key = (id, TextureContent::Color);
+        let pixel = GpuTexture {
+            content: TextureContent::Color,
+            is_compressed: false,
+            width: 1,
+            height: 1,
+            levels: vec![vec![255; 4]],
+            average_color: [1.0; 3],
+        };
+        textures.making.insert(key);
+        textures.set_sampling(id, PictureSettings::default());
+
+        textures.keep_only(|_| false);
+        let taken = textures.take((id, "art.png"), &[TextureContent::Color], Ok(vec![pixel]));
+
+        assert_eq!(taken, Ok(()));
+        assert!(textures.sampled(id, TextureContent::Color).is_some());
+
+        // With nothing that is made, the next removal forgets all of it.
+        textures.keep_only(|_| false);
+        assert!(textures.samplings.is_empty());
     }
 }

@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | ADR-0014, rule 5 and capability "Assets"; issue #627; ADR-0026; ADR-0034 |
+| Source | ADR-0014, rule 5 and capability "Assets"; issue #627; ADR-0026; ADR-0035 |
 | Crates | `vibe-assets`, `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -47,7 +47,7 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/texture_setti
 
 ## Notes
 
-How to write the settings is in [Materials](../../rendering/materials.md#how-a-picture-is-read-and-kept). Why each texture has a sampler of its own, and what that costs, is in [ADR-0034](../../decisions/ADR-0034-a-sampler-for-each-texture.md).
+How to write the settings is in [Materials](../../rendering/materials.md#how-a-picture-is-read-and-kept). Why each texture has a sampler of its own, and what that costs, is in [ADR-0035](../../decisions/ADR-0035-a-sampler-for-each-texture.md).
 
 The file of a model can name a filter and what is outside the edges for each texture (`samplers` in glTF). The loader does not read it, as before (REQ-RND-010). The settings beside the model are the way to say it, for all pictures inside the file together.
 

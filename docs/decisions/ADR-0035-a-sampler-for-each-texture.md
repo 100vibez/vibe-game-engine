@@ -1,4 +1,4 @@
-# ADR-0034: Each texture of a material has a sampler of its own
+# ADR-0035: Each texture of a material has a sampler of its own
 
 | Field | Value |
 |---|---|

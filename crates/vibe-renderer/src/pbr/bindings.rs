@@ -76,7 +76,7 @@ pub fn create_shadow_bind_group_layout(
 const MATERIAL_BINDINGS: [(u32, u32); 5] = [(0, 3), (1, 6), (2, 7), (4, 8), (5, 9)];
 
 /// Creates the bind group layout for the textures of a material. Each texture has a sampler of
-/// its own (ADR-0034).
+/// its own (ADR-0035).
 ///
 /// Layout: Group 4
 /// - Binding 0: Base color texture, sampled with binding 3
