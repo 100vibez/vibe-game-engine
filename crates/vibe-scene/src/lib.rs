@@ -17,6 +17,7 @@ mod entity_ref;
 mod error;
 mod fields;
 mod from_code;
+mod groups;
 mod id_map;
 mod instances;
 mod overrides;
@@ -56,8 +57,8 @@ pub use spawner::SceneSpawner;
 pub use stamp::{SceneStamp, TypeStamp};
 pub use tags::Tags;
 pub use world::{
-    AlwaysLoaded, BuiltWorld, Cell, CellOfWorld, GridSettings, Unit, WhyAlwaysLoaded, WorldHeader,
-    WorldParts, WORLD_HEADER_VERSION,
+    AlwaysLoaded, BuiltWorld, Cell, CellOfWorld, GridSettings, ReferenceEffect, Unit,
+    UnitReference, WhyAlwaysLoaded, WorldHeader, WorldParts, WORLD_HEADER_VERSION,
 };
 
 /// Version information for the scene crate.

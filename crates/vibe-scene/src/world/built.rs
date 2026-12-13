@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use uuid::Uuid;
 
-use super::{Cell, CellOfWorld, GridSettings, WorldHeader, WorldParts};
+use super::{Cell, CellOfWorld, GridSettings, ReferenceEffect, WorldHeader, WorldParts};
 use crate::{
     AxisBox, ComponentRegistry, KeptAsText, ModelBoxes, RuntimeEntity, RuntimeScene, SceneDocument,
     SceneError, SceneSources, SpawnWarning,
@@ -37,7 +37,9 @@ impl BuiltWorld {
     /// The scene is divided as [`WorldParts::of`] divides it, and built as
     /// [`RuntimeScene::build`] builds it. Every entity of the runtime scene is in exactly
     /// one part: the part of the cell of its unit, or the always loaded part. Each part has
-    /// its entities in the order of the scene.
+    /// its entities in the order of the scene. A part with a unit that references joined
+    /// (REQ-SCENE-040) says which of its entities are put into a world together
+    /// ([`RuntimeScene::together`]), so such a unit is one unit for the game too.
     ///
     /// The same scene, sources, registry, model files and grid give the same world.
     ///
@@ -69,10 +71,12 @@ impl BuiltWorld {
                 None => always_loaded.push(entity),
             }
         }
-        let part = |entities: Vec<RuntimeEntity>| RuntimeScene {
+        let mut together = together(&parts, &cell_of);
+        let mut part = |cell: Option<Cell>, entities: Vec<RuntimeEntity>| RuntimeScene {
             id,
             name: name.clone(),
             entities,
+            together: together.remove(&cell).unwrap_or_default(),
         };
         let mut header = WorldHeader {
             grid: parts.grid,
@@ -85,15 +89,33 @@ impl BuiltWorld {
                 bounds,
                 entities: entities.len() as u32,
             });
-            scenes.push(part(entities));
+            scenes.push(part(Some(cell), entities));
         }
         Ok(Self {
             header,
-            always_loaded: part(always_loaded),
+            always_loaded: part(None, always_loaded),
             cells: scenes,
             parts,
             warnings: built.warnings,
             kept_as_text: built.kept_as_text,
         })
     }
+}
+
+/// The entities whose units are put into a world together, for each part: by its cell,
+/// and under `None` for the always loaded part. They are the two entities of each
+/// reference that joined units, which are in one part.
+fn together(
+    parts: &WorldParts,
+    cell_of: &HashMap<Uuid, Cell>,
+) -> HashMap<Option<Cell>, Vec<(Uuid, Uuid)>> {
+    let mut together: HashMap<Option<Cell>, Vec<(Uuid, Uuid)>> = HashMap::new();
+    for reference in &parts.references {
+        if reference.effect == ReferenceEffect::JoinedUnits {
+            let part = cell_of.get(&reference.entity_id).copied();
+            let pair = (reference.entity_id, reference.named_id);
+            together.entry(part).or_default().push(pair);
+        }
+    }
+    together
 }
