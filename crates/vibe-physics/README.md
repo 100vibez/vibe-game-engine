@@ -13,6 +13,7 @@ Rigid bodies and colliders for the Vibe game engine, simulated by [Rapier](https
 | `ExternalForce`, `ExternalImpulse` | Components: a force in every step, and a push that is applied once |
 | `GravityScale`, `Damping`, `LockedAxes`, `Ccd` | Components: how a body moves |
 | `CollisionGroups` | Component: which colliders this collider touches |
+| `CharacterController`, `CharacterMotion`, `CharacterState` | Components: a kinematic character that walks, climbs, falls, jumps and pushes; what the game asks of it; what it did. 3D only |
 | `CollisionStarted`, `CollisionStopped` | Events: two colliders began or stopped touching |
 | `PhysicsConfig` | Resource: gravity, solver iterations, pause |
 | `PhysicsWorld` | Resource: ray casts, the colliders at a point, and the Rapier sets |
@@ -72,7 +73,7 @@ assert!((place.position.y - 0.5).abs() < 0.01);
 
 - A body or a collider does not follow a change of the parent of its entity.
 - Ray casts return no surface normal and cannot be filtered.
-- There are no joints, shape casts or character controller.
+- There are no joints or shape casts.
 
 ## Documentation
 

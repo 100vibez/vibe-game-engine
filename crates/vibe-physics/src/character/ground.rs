@@ -1,0 +1,101 @@
+//! The ground under a character (REQ-PHYS-021, REQ-PHYS-022).
+
+use glam::Vec3;
+use rapier3d::geometry::{ColliderHandle, Shape, SharedShape};
+use rapier3d::math::Pose;
+use rapier3d::parry::query::{Ray, ShapeCastHit, ShapeCastOptions};
+use rapier3d::pipeline::QueryPipeline;
+
+/// How far to the side of the point of contact, in metres, the normal of the ground is
+/// read: onto the surface that holds the character, and not on its edge.
+const PROBE_SIDE: f32 = 0.01;
+/// How high over the point of contact, in metres, the ray that reads the normal starts.
+const PROBE_HEIGHT: f32 = 0.05;
+
+/// Ground found under a character.
+pub(super) struct Ground {
+    /// The collider of the ground.
+    pub collider: ColliderHandle,
+    /// How far the character can go down before it keeps only its skin to the ground.
+    pub distance: f32,
+    /// The normal of the surface that holds the character, out of it.
+    pub normal: Vec3,
+    /// Where the character touches the ground, in the world.
+    pub point: Vec3,
+}
+
+/// The ground under a shape at `pose`, within `reach` straight down, when the shape keeps
+/// `skin` to it.
+///
+/// The cast starts higher by the skin. Colliders that are closer than the skin where a cast
+/// starts can be missed by it, and the ground under a character is that close.
+pub(super) fn ground_under(
+    queries: &QueryPipeline,
+    (shape, pose): (&dyn Shape, &Pose),
+    skin: f32,
+    reach: f32,
+) -> Option<Ground> {
+    let lifted = Pose::from_parts(pose.translation + Vec3::Y * skin, pose.rotation);
+    let cast = |shape: &dyn Shape| {
+        let options = ShapeCastOptions {
+            target_distance: skin,
+            stop_at_penetration: false,
+            max_time_of_impact: reach + skin,
+            compute_impact_geometry_on_penetration: true,
+        };
+        queries.cast_shape(&lifted, Vec3::NEG_Y, shape, options)
+    };
+    let (mut collider, mut hit) = cast(shape)?;
+    if beside(shape, pose, &hit, skin) {
+        // The edge of something that the character stands next to, as a step higher than
+        // it climbs, is not under it. A thinner shape passes it and finds what is.
+        (collider, hit) = cast(thinner(shape, skin)?.as_ref())?;
+    }
+    let normal = surface_normal(queries, collider, &hit, pose.translation);
+    Some(Ground {
+        collider,
+        distance: hit.time_of_impact - skin,
+        normal: normal.unwrap_or(hit.normal1),
+        point: hit.witness1,
+    })
+}
+
+/// Whether a contact of the lifted cast is beside the shape rather than under it: not lower
+/// than the centre of its round bottom.
+fn beside(shape: &dyn Shape, pose: &Pose, hit: &ShapeCastHit, skin: f32) -> bool {
+    let half = shape.compute_local_aabb().half_extents();
+    let width = half.x.max(half.z);
+    let centre = pose.translation.y - (half.y - width).max(0.0);
+    hit.witness1.y > centre - 0.5 * skin
+}
+
+/// A capsule as high as the shape and thinner by two skins, with the same bottom.
+fn thinner(shape: &dyn Shape, skin: f32) -> Option<SharedShape> {
+    let half = shape.compute_local_aabb().half_extents();
+    let radius = half.x.max(half.z) - 2.0 * skin;
+    if radius <= 0.0 {
+        return None;
+    }
+    Some(SharedShape::capsule_y((half.y - radius).max(0.0), radius))
+}
+
+/// The normal of the surface at a contact, read by a short ray straight down next to it.
+///
+/// The normal of a contact with the edge of a step points from the edge to the round
+/// bottom of the character, so it is steep while the step is flat. The ray finds the top of
+/// the step. It starts a little away from the axis of the character, on the side of the
+/// contact: on the step, when the character is still over the floor before it.
+fn surface_normal(
+    queries: &QueryPipeline,
+    collider: ColliderHandle,
+    hit: &ShapeCastHit,
+    axis: Vec3,
+) -> Option<Vec3> {
+    let contact = hit.witness1;
+    let side = Vec3::new(contact.x - axis.x, 0.0, contact.z - axis.z).normalize_or_zero();
+    let origin = contact + side * PROBE_SIDE + Vec3::Y * PROBE_HEIGHT;
+    let ray = Ray::new(origin, Vec3::NEG_Y);
+    let (found, hit) = queries.cast_ray_and_get_normal(&ray, 2.0 * PROBE_HEIGHT, true)?;
+    let usable = found == collider && hit.time_of_impact > 0.0;
+    usable.then_some(hit.normal)
+}

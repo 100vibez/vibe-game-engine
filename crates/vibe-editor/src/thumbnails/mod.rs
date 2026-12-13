@@ -4,7 +4,7 @@
 //! thumbnails for various asset types in the editor. Thumbnails are stored
 //! both in memory and on disk for faster loading across sessions.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -19,7 +19,10 @@ use image::GenericImageView;
 mod disk_cache;
 mod mesh;
 mod types;
+mod version;
 mod worker;
+
+use version::SourceVersion;
 
 pub use types::{ThumbnailEntry, ThumbnailError, ThumbnailResult, ThumbnailStatus};
 
@@ -49,6 +52,8 @@ enum ThumbnailMessage {
 struct ThumbnailRequest {
     /// Path to the source asset file.
     path: PathBuf,
+    /// The file when the picture was asked for.
+    version: SourceVersion,
     /// Desired thumbnail size.
     size: u32,
     /// Path to the cache directory.
@@ -67,7 +72,7 @@ pub struct ThumbnailCache {
     /// In-memory cache of thumbnails, keyed by file path.
     textures: HashMap<PathBuf, ThumbnailEntry>,
     /// Paths that are currently being generated (pending).
-    pending: HashMap<PathBuf, SystemTime>,
+    pending: HashSet<PathBuf>,
     /// Directory for storing cached thumbnails on disk.
     cache_dir: PathBuf,
     /// Default thumbnail size.
@@ -78,8 +83,9 @@ pub struct ThumbnailCache {
     result_receiver: Option<Receiver<ThumbnailMessage>>,
     /// Mesh thumbnail renderer (GPU-based, requires wgpu device).
     mesh_renderer: Option<MeshThumbnailRenderer>,
-    /// Mesh files waiting for their picture: being read, or read and not drawn yet.
-    mesh_queue: VecDeque<PathBuf>,
+    /// Mesh files waiting for their picture: being read, or read and not drawn yet. With the
+    /// file when it was asked for, unless it could not be found.
+    mesh_queue: VecDeque<(PathBuf, Option<SourceVersion>)>,
     /// The background thread that reads mesh files; started with the first request.
     mesh_loader: Option<ModelLoader>,
 }
@@ -114,7 +120,7 @@ impl ThumbnailCache {
 
         Self {
             textures: HashMap::new(),
-            pending: HashMap::new(),
+            pending: HashSet::new(),
             cache_dir,
             thumbnail_size: DEFAULT_THUMBNAIL_SIZE,
             request_sender: Some(request_sender),
@@ -190,7 +196,7 @@ impl ThumbnailCache {
             // In the cache: a request is needed only when the entry is stale
             Some(entry) => !Self::is_cache_valid(path, entry),
             // Not in the cache: a request is needed unless one is already pending
-            None => !self.pending.contains_key(path),
+            None => !self.pending.contains(path),
         };
 
         // Request generation if needed (mutable borrow)
@@ -218,7 +224,7 @@ impl ThumbnailCache {
     pub fn status(&self, path: &Path) -> ThumbnailStatus {
         if let Some(entry) = self.textures.get(path) {
             entry.status
-        } else if self.pending.contains_key(path) {
+        } else if self.pending.contains(path) {
             ThumbnailStatus::Loading
         } else {
             ThumbnailStatus::NotLoaded
@@ -234,9 +240,8 @@ impl ThumbnailCache {
             return;
         }
 
-        // Get file modification time
-        let modified = match fs::metadata(path).and_then(|m| m.modified()) {
-            Ok(t) => t,
+        let version = match SourceVersion::of(path) {
+            Ok(version) => version,
             Err(e) => {
                 log::warn!("Failed to get file metadata for {:?}: {}", path, e);
                 return;
@@ -244,22 +249,23 @@ impl ThumbnailCache {
         };
 
         // Check if already pending
-        if self.pending.contains_key(path) {
+        if self.pending.contains(path) {
             return;
         }
 
         // Try to load from disk cache first
-        if let Some(entry) = self.load_from_disk_cache(path, modified) {
+        if let Some(entry) = self.load_from_disk_cache(path, version) {
             self.textures.insert(path.to_path_buf(), entry);
             return;
         }
 
         // Mark as pending and request generation
-        self.pending.insert(path.to_path_buf(), modified);
+        self.pending.insert(path.to_path_buf());
 
         if let Some(ref sender) = self.request_sender {
             let request = ThumbnailRequest {
                 path: path.to_path_buf(),
+                version,
                 size: self.thumbnail_size,
                 cache_dir: self.cache_dir.clone(),
             };
@@ -325,7 +331,7 @@ impl ThumbnailCache {
         }
 
         match fs::metadata(path).and_then(|m| m.modified()) {
-            Ok(modified) => entry.last_modified >= modified,
+            Ok(modified) => entry.last_modified == modified,
             Err(_) => false,
         }
     }
