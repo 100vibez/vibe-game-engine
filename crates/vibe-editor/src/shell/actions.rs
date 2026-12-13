@@ -128,9 +128,9 @@ impl EditorShell {
         // In play mode the scene cannot be changed, and the active scene stays.
         let editing = session.play_state().is_editing();
         match action {
-            Action::NewProject | Action::OpenProject | Action::NewScene | Action::OpenScene => {
-                editing
-            }
+            // A program of the game belongs to the project that is open.
+            Action::NewProject | Action::OpenProject => editing && !session.game_running(),
+            Action::NewScene | Action::OpenScene => editing,
             Action::SaveProject => session.project.is_some(),
             Action::WriteComponentTypes => {
                 let named = session.project.as_ref();

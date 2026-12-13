@@ -20,6 +20,7 @@ mod project;
 mod scenes;
 mod values;
 mod viewport;
+mod work;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;

@@ -78,6 +78,22 @@ fn program_that_fails_to_build() {
     }
 }
 
+/// Waits while it is asked for the packs, as a long build does.
+#[test]
+fn program_that_hangs_writing_packs() {
+    if std::env::var_os(BUILD_PACKS).is_some() {
+        std::thread::sleep(crate::play_game::PATIENCE);
+    }
+}
+
+/// Ends well when it is asked for the packs, without writing them.
+#[test]
+fn program_that_writes_no_packs() {
+    if std::env::var_os(BUILD_PACKS).is_some() {
+        println!("\nwrote nothing");
+    }
+}
+
 fn game_on(project: Project) -> Game {
     Game::new()
         .register_component::<Spinner>("Spinner")
@@ -93,7 +109,7 @@ fn with<T: Serialize>(entity: EntityData, name: &str, component: &T) -> EntityDa
 
 /// A session with the project `Game` in `dir`, whose start scene `Start` has a floor that
 /// shows a picture and a crate with the game's `Spinner`, and whose program is `game`.
-fn session_building(dir: &TempDir, game: GameConfig) -> EditorSession {
+pub(crate) fn session_building(dir: &TempDir, game: GameConfig) -> EditorSession {
     let root = dir.path().join("Game");
     let mut project = ProjectState::create(&root, "Game").expect("a project");
     project.descriptor.game = Some(game);
@@ -133,7 +149,7 @@ fn session_building(dir: &TempDir, game: GameConfig) -> EditorSession {
 }
 
 /// The section `[game]` that runs this test program as the test `program`.
-fn game_of(program: &str) -> GameConfig {
+pub(crate) fn game_of(program: &str) -> GameConfig {
     let test = std::env::current_exe().expect("the test program");
     let full_name = format!("build_game::{program}");
     let arguments = ["--exact", &full_name, "--nocapture", "--test-threads=1"];
@@ -144,14 +160,14 @@ fn game_of(program: &str) -> GameConfig {
 }
 
 /// Builds the project of the session and waits for the end of the build.
-fn build(session: &mut EditorSession) -> Notices {
+pub(crate) fn build(session: &mut EditorSession) -> Notices {
     assert!(session.build_project());
     // The editor goes on while the program runs.
     assert!(session.game_running());
     wait_until(session, |s, _| !s.game_running())
 }
 
-fn build_folder(session: &EditorSession) -> PathBuf {
+pub(crate) fn build_folder(session: &EditorSession) -> PathBuf {
     session.build_folder().expect("a build folder")
 }
 
@@ -316,7 +332,7 @@ fn req_editor_082_the_file_menu_builds_and_runs() {
 }
 
 /// Whether the session gave a notice with the level that contains the text.
-fn has_notice(session: &mut EditorSession, level: NoticeLevel, text: &str) -> bool {
+pub(crate) fn has_notice(session: &mut EditorSession, level: NoticeLevel, text: &str) -> bool {
     let notices = session.take_notices();
     notices
         .iter()

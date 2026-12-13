@@ -1,39 +1,108 @@
 //! Build makes a folder that runs the game from packs, and Run starts it (REQ-EDITOR-082,
 //! REQ-EDITOR-083, ADR-0034).
 //!
-//! A build is two runs of programs, each a [`GameProcess`](crate::game_process::GameProcess)
-//! as for Play, so the editor goes on while they run and [`EditorSession::update_game`]
-//! moves their output to the notices: Cargo builds the program, when the project names a
-//! package, and then the copy of the program in the folder of the build writes the packs.
+//! A build is a row of steps, each a program of the game or work on files on a thread, as
+//! for Play, so the editor goes on while they run and [`EditorSession::update_game`] moves
+//! their output to the notices:
+//!
+//! 1. the build that is there is removed, and an empty folder is made in `.vibe/`;
+//! 2. Cargo builds the program, when the project names a package;
+//! 3. the program is copied into that folder;
+//! 4. the copy writes the packs;
+//! 5. the project file and the configuration are written, and the folder takes the place
+//!    of `Build/`.
+//!
+//! What the build works on is read once, when it starts ([`BuildPlan`]), so that a project
+//! opened in the meantime does not change it. A step that fails, and Stop, remove the folder
+//! in `.vibe/`, so `Build/` is a whole build or not there.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use vibe_assets::project::{GameConfig, GameProgram, Project, ProjectPacks};
 use vibe_engine::{BUILD_PACKS, START_SCENE, WRITE_COMPONENT_TYPES};
 
 use crate::game_process::{game_command, GameLine, GameStream};
 use crate::project_build::{
-    build_folder, built_program, cargo_build_command, copy_program, program_of,
-    write_build_project, BuiltProgram,
+    build_folder, built_program, cargo_build_command, copy_program, is_inside, prepare_staging,
+    program_of, staging_folder, swap_in, write_build_project, BuiltProgram,
 };
 
 use super::game::Purpose;
 use super::{EditorSession, NoticeLevel};
 
-/// The step of a build that a program of the session runs.
+/// What a build works on, read from the project when the build starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct BuildPlan {
+    /// The folder of the project, absolute.
+    root: PathBuf,
+    /// The project file.
+    project_file: PathBuf,
+    /// The folder of the configuration of the project.
+    config: PathBuf,
+    /// The section `[game]`.
+    game: GameConfig,
+    /// The folder of the build, `Build/`.
+    build: PathBuf,
+    /// The folder in `.vibe/` where the build is made.
+    staging: PathBuf,
+}
+
+impl BuildPlan {
+    /// Removes what the build made so far, after it failed or was stopped.
+    fn abandon(&self) {
+        if self.staging.exists() {
+            if let Err(error) = std::fs::remove_dir_all(&self.staging) {
+                log::warn!("Cannot remove {}: {error}", self.staging.display());
+            }
+        }
+    }
+}
+
+/// Where the program of the build comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Source {
+    /// A package that Cargo builds.
+    Cargo {
+        package: String,
+        bin: Option<String>,
+        manifest: Option<PathBuf>,
+    },
+    /// A built program.
+    Built(PathBuf),
+}
+
+/// The step of a build that runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum BuildStep {
+    /// The build that is there is removed; then the program comes from `source`.
+    Prepare { plan: BuildPlan, source: Source },
     /// Cargo builds the package; the programs that it said it built.
     Program {
+        plan: BuildPlan,
         package: String,
         bin: Option<String>,
         built: Vec<BuiltProgram>,
     },
-    /// The copy of the program writes the packs. The name of its file in the build.
-    Packs { program: String },
+    /// The program is copied; the name of its file in the build.
+    Copy { plan: BuildPlan, program: String },
+    /// The copy of the program writes the packs.
+    Packs { plan: BuildPlan, program: String },
+    /// The project file and the configuration are written, and the build is put in place.
+    Finish { plan: BuildPlan },
 }
 
 impl BuildStep {
+    fn plan(&self) -> &BuildPlan {
+        match self {
+            Self::Prepare { plan, .. }
+            | Self::Program { plan, .. }
+            | Self::Copy { plan, .. }
+            | Self::Packs { plan, .. }
+            | Self::Finish { plan } => plan,
+        }
+    }
+
     /// Takes the messages of Cargo out of `lines`, and gives the lines that are shown.
     pub(super) fn take_messages(&mut self, lines: Vec<GameLine>) -> Vec<GameLine> {
         let Self::Program { built, .. } = self else {
@@ -41,14 +110,19 @@ impl BuildStep {
         };
         let mut shown = Vec::with_capacity(lines.len());
         for line in lines {
-            let message = line.stream == GameStream::Output && line.text.starts_with('{');
-            if !message {
+            if line.stream == GameStream::Output && line.text.starts_with('{') {
+                built.extend(built_program(&line.text));
+            } else {
                 shown.push(line);
-                continue;
             }
-            built.extend(built_program(&line.text));
         }
         shown
+    }
+
+    /// Removes what the build made so far, after it was stopped. The work of the step has
+    /// ended.
+    pub(super) fn abandon(&self) {
+        self.plan().abandon();
     }
 }
 
@@ -57,9 +131,8 @@ impl EditorSession {
     #[must_use]
     pub fn build_folder(&self) -> Option<PathBuf> {
         let root = &self.project.as_ref()?.root;
-        Some(build_folder(
-            &std::path::absolute(root).unwrap_or_else(|_| root.clone()),
-        ))
+        let root = std::path::absolute(root).unwrap_or_else(|_| root.clone());
+        Some(build_folder(&root))
     }
 
     /// Whether the folder of the build has a project file, so that Run has something to run.
@@ -72,42 +145,46 @@ impl EditorSession {
             .is_some_and(|(folder, file)| folder.join(file).is_file())
     }
 
-    /// Builds the project into [`EditorSession::build_folder`]: builds the program of the
-    /// game with `cargo build --release`, or takes the built program that the project names,
-    /// copies it into the folder, runs the copy to write the packs, and writes the project
-    /// file of the build. Never waits: [`EditorSession::update_game`] goes on with each
-    /// step, and says in a notice when the build is done or failed.
+    /// Builds the project into [`EditorSession::build_folder`]: removes the build that is
+    /// there, builds the program of the game with `cargo build --release` or takes the built
+    /// program that the project names, copies it, runs the copy to write the packs, writes
+    /// the project file of the build, and puts the build in place. Never waits:
+    /// [`EditorSession::update_game`] goes on with each step, and says in a notice when the
+    /// build is done or failed.
     ///
     /// Returns `true` when the build started. It does not in play mode, while a program of
     /// the game runs, or when the project names no program; each is a notice.
     pub fn build_project(&mut self) -> bool {
-        let Some((root, game)) = self.idle_game("build the project") else {
+        let Some(plan) = self.build_plan() else {
             return false;
         };
-        let folder = build_folder(&root);
-        let message = format!("Building the project into {}", folder.display());
+        let message = format!("Building the project into {}", plan.build.display());
         self.notify(NoticeLevel::Info, message);
-        match game.program_in(&root) {
+        let source = match plan.game.program_in(&plan.root) {
             Ok(GameProgram::Cargo {
                 package,
                 bin,
                 manifest,
-            }) => {
-                let command =
-                    cargo_build_command(&root, &package, bin.as_deref(), manifest.as_deref());
-                let step = BuildStep::Program {
-                    package,
-                    bin,
-                    built: Vec::new(),
-                };
-                self.start_run(command, Purpose::Build(step), "Building the program")
-            }
-            Ok(GameProgram::Built(program)) => self.build_packs_with(&program),
-            Err(error) => {
-                self.build_failed(&error.to_string());
-                false
+            }) => Source::Cargo {
+                package,
+                bin,
+                manifest,
+            },
+            Ok(GameProgram::Built(program)) => Source::Built(program),
+            Err(error) => return self.build_failed(&plan, &error.to_string()),
+        };
+        if let Source::Built(program) = &source {
+            if is_inside(program, &plan.build) || is_inside(program, &plan.staging) {
+                let reason = format!(
+                    "the program {} is in the folder of the build; name one outside it",
+                    program.display()
+                );
+                return self.build_failed(&plan, &reason);
             }
         }
+        let (build, staging) = (plan.build.clone(), plan.staging.clone());
+        let step = BuildStep::Prepare { plan, source };
+        self.start_build_files(move || prepare_staging(&build, &staging), step)
     }
 
     /// Runs the game of the build in [`EditorSession::build_folder`]: the program that its
@@ -123,9 +200,7 @@ impl EditorSession {
         let Some(folder) = self.build_folder() else {
             return false;
         };
-        let build = Project::open(&folder)
-            .ok()
-            .filter(|build| build.packs().is_some());
+        let build = Project::open(&folder).ok().filter(|b| b.packs().is_some());
         let game = build
             .as_ref()
             .and_then(|b| Some((b, b.descriptor().game.clone()?)));
@@ -151,32 +226,42 @@ impl EditorSession {
         }
     }
 
-    /// Goes on with a build after the program of `step` ended, with `failure` when it did
-    /// not end well.
+    /// Goes on with a build after the work of `step` ended, with `failure` when it did not
+    /// end well.
     pub(super) fn finish_build_step(&mut self, step: BuildStep, failure: Option<String>) {
-        match (step, failure) {
-            (BuildStep::Program { .. }, Some(failure)) => {
-                self.build_failed(&format!("Cargo ended with {failure}; see the lines above"));
-            }
-            (
-                BuildStep::Program {
-                    package,
-                    bin,
-                    built,
-                },
-                None,
-            ) => match program_of(&built, &package, bin.as_deref()) {
-                Ok(program) => {
-                    self.build_packs_with(&program);
+        if let Some(failure) = failure {
+            let reason = match &step {
+                BuildStep::Program { .. } => {
+                    format!("Cargo ended with {failure}; see the lines above")
                 }
-                Err(error) => self.build_failed(&error),
-            },
-            (BuildStep::Packs { .. }, Some(failure)) => self.build_failed(&format!(
-                "the program of the game ended with {failure} while it wrote the packs; see \
-                 the lines above"
-            )),
-            (BuildStep::Packs { program }, None) => self.finish_build(&program),
+                BuildStep::Packs { .. } => format!(
+                    "the program of the game ended with {failure} while it wrote the packs; \
+                     see the lines above"
+                ),
+                _ => failure,
+            };
+            self.build_failed(step.plan(), &reason);
+            return;
         }
+        match step {
+            BuildStep::Prepare { plan, source } => self.start_program(plan, source),
+            BuildStep::Program {
+                plan,
+                package,
+                bin,
+                built,
+            } => match program_of(&built, &package, bin.as_deref()) {
+                Ok(program) => self.start_copy(plan, &program),
+                Err(error) => self.build_failed(&plan, &error),
+            },
+            BuildStep::Copy { plan, program } => self.start_packs(plan, program),
+            BuildStep::Packs { plan, program } => self.start_finish(plan, program),
+            BuildStep::Finish { plan } => {
+                let message = format!("Built the project into {}", plan.build.display());
+                self.notify(NoticeLevel::Info, message);
+                true
+            }
+        };
     }
 
     /// Reports the end of the game of the build.
@@ -190,6 +275,22 @@ impl EditorSession {
         }
     }
 
+    /// What a build of the open project works on, when a build can start now. Otherwise a
+    /// notice says why not.
+    fn build_plan(&mut self) -> Option<BuildPlan> {
+        let (root, game) = self.idle_game("build the project")?;
+        let project = self.project.as_ref()?;
+        let absolute = |path: &Path| std::path::absolute(path).unwrap_or_else(|_| path.into());
+        Some(BuildPlan {
+            build: build_folder(&root),
+            staging: staging_folder(&absolute(&project.paths.vibe_dir)),
+            project_file: absolute(&project.file),
+            config: absolute(&project.paths.config_dir),
+            root,
+            game,
+        })
+    }
+
     /// The folder of the project, absolute, and its section `[game]`, when a program of the
     /// game can be started now to `doing`. Otherwise a notice says why not.
     fn idle_game(&mut self, doing: &str) -> Option<(PathBuf, GameConfig)> {
@@ -198,86 +299,121 @@ impl EditorSession {
             self.notify(NoticeLevel::Warn, message);
             return None;
         }
-        let found = self.root_and_game();
-        if found.is_none() {
+        let project = self.project.as_ref();
+        let found = project.and_then(|p| Some((p.root.clone(), p.descriptor.game.clone()?)));
+        let Some((root, game)) = found else {
             let message =
                 format!("Cannot {doing}: the project names no program of the game ([game])");
             self.notify(NoticeLevel::Warn, message);
-        }
-        found
+            return None;
+        };
+        Some((std::path::absolute(&root).unwrap_or(root), game))
     }
 
-    /// The folder of the project, absolute, and its section `[game]`.
-    fn root_and_game(&self) -> Option<(PathBuf, GameConfig)> {
-        let project = self.project.as_ref()?;
-        let game = project.descriptor.game.clone()?;
-        let root = &project.root;
-        Some((
-            std::path::absolute(root).unwrap_or_else(|_| root.clone()),
-            game,
-        ))
+    /// Step 2: Cargo builds the package, or the built program is copied.
+    fn start_program(&mut self, plan: BuildPlan, source: Source) -> bool {
+        let (package, bin, manifest) = match source {
+            Source::Built(program) => return self.start_copy(plan, &program),
+            Source::Cargo {
+                package,
+                bin,
+                manifest,
+            } => (package, bin, manifest),
+        };
+        let command =
+            cargo_build_command(&plan.root, &package, bin.as_deref(), manifest.as_deref());
+        let step = BuildStep::Program {
+            plan,
+            package,
+            bin,
+            built: Vec::new(),
+        };
+        self.start_build_run(command, step, "Building the program")
     }
 
-    /// Copies `program` into the folder of the build and runs the copy to write the packs.
-    fn build_packs_with(&mut self, program: &Path) -> bool {
-        let Some((root, game)) = self.root_and_game() else {
-            return false;
+    /// Step 3: the program is copied into the folder of the build, on a thread.
+    fn start_copy(&mut self, plan: BuildPlan, program: &Path) -> bool {
+        let Some(name) = program.file_name() else {
+            let reason = format!("the program {} has no name", program.display());
+            return self.build_failed(&plan, &reason);
         };
-        let folder = build_folder(&root);
-        let copy = match copy_program(program, &folder) {
-            Ok(copy) => copy,
-            Err(error) => {
-                let reason = format!(
-                    "the program {} cannot be copied: {error}",
-                    program.display()
-                );
-                self.build_failed(&reason);
-                return false;
-            }
+        let name = name.to_string_lossy().into_owned();
+        let (from, into) = (program.to_path_buf(), plan.staging.clone());
+        let copy = move || {
+            let copied = copy_program(&from, &into);
+            copied
+                .map(|_| ())
+                .map_err(|e| format!("the program {} cannot be copied: {e}", from.display()))
         };
-        let name = copy
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        let step = BuildStep::Copy {
+            plan,
+            program: name,
+        };
+        self.start_build_files(copy, step)
+    }
+
+    /// Step 4: the copy of the program writes the packs.
+    fn start_packs(&mut self, plan: BuildPlan, program: String) -> bool {
+        let copy = plan.staging.join(&program);
         let config = GameConfig {
-            arguments: game.arguments,
+            arguments: plan.game.arguments.clone(),
             ..GameConfig::built(copy.to_string_lossy())
         };
-        let Ok(mut command) = game_command(&root, &config) else {
-            return false;
+        let mut command = match game_command(&plan.root, &config) {
+            Ok(command) => command,
+            Err(error) => return self.build_failed(&plan, &error.to_string()),
         };
-        command.env(BUILD_PACKS, &folder);
+        command.env(BUILD_PACKS, &plan.staging);
         command.env_remove(START_SCENE);
         command.env_remove(WRITE_COMPONENT_TYPES);
-        let step = BuildStep::Packs { program: name };
-        self.start_run(command, Purpose::Build(step), "Writing the packs")
+        let step = BuildStep::Packs { plan, program };
+        self.start_build_run(command, step, "Writing the packs")
     }
 
-    /// Writes the project file of the build, which names `program`, and says that the build
-    /// is done.
-    fn finish_build(&mut self, program: &str) {
-        let (Some(folder), Some(project)) = (self.build_folder(), self.project.as_ref()) else {
-            return;
-        };
-        if !ProjectPacks::in_folder(&folder).exist() {
-            let reason =
-                "the program of the game ended without writing the packs: does it run Game::run?";
-            self.build_failed(reason);
-            return;
-        }
-        let game = project.descriptor.game.clone().unwrap_or_default();
-        let config = &project.paths.config_dir;
-        match write_build_project(&project.file, config, &folder, program, &game) {
-            Ok(_) => {
-                let message = format!("Built the project into {}", folder.display());
-                self.notify(NoticeLevel::Info, message);
+    /// Step 5: the project file and the configuration are written, on a thread, and the
+    /// build takes the place of `Build/`.
+    fn start_finish(&mut self, plan: BuildPlan, program: String) -> bool {
+        let at = plan.clone();
+        let finish = move || {
+            if !ProjectPacks::in_folder(&at.staging).exist() {
+                let reason = "the program of the game ended without writing the packs: does \
+                              it run Game::run?";
+                return Err(reason.to_owned());
             }
-            Err(error) => self.build_failed(&error),
-        }
+            let (file, config, staging) = (&at.project_file, &at.config, &at.staging);
+            write_build_project(file, config, staging, &program, &at.game)?;
+            swap_in(staging, &at.build)
+        };
+        self.start_build_files(finish, BuildStep::Finish { plan })
     }
 
-    fn build_failed(&mut self, reason: &str) {
+    /// Starts a program for a step of the build; when it does not start, the build failed.
+    fn start_build_run(&mut self, command: Command, step: BuildStep, doing: &str) -> bool {
+        let plan = step.plan().clone();
+        if self.start_run(command, Purpose::Build(Box::new(step)), doing) {
+            return true;
+        }
+        self.build_failed(&plan, "the program did not start")
+    }
+
+    /// Starts work on files for a step of the build; when it does not start, the build
+    /// failed.
+    fn start_build_files(
+        &mut self,
+        work: impl FnOnce() -> Result<(), String> + Send + 'static,
+        step: BuildStep,
+    ) -> bool {
+        let plan = step.plan().clone();
+        if self.start_files(work, Purpose::Build(Box::new(step))) {
+            return true;
+        }
+        self.build_failed(&plan, "the work on the files did not start")
+    }
+
+    /// Removes what the build made, and says why it failed. Returns `false`.
+    fn build_failed(&mut self, plan: &BuildPlan, reason: &str) -> bool {
+        plan.abandon();
         self.notify(NoticeLevel::Error, format!("The build failed: {reason}"));
+        false
     }
 }

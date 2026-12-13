@@ -1,15 +1,19 @@
 //! The parts of a build of a project that do not wait for a program (REQ-EDITOR-082,
 //! ADR-0034): the folder of the build, the command that builds a Cargo package, the program
-//! that Cargo says it built, the copy of the program, and the project file of the build.
+//! that Cargo says it built, and the work on the files of the build ([`files`]).
 //!
 //! The session runs the programs: `cargo build --release`, and then the program of the game,
 //! which writes the packs with its own component types (`vibe_engine::BUILD_PACKS`).
+
+mod files;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vibe_assets::project::{GameConfig, ProjectDescriptor};
+pub use files::{
+    copy_program, is_inside, prepare_staging, staging_folder, swap_in, write_build_project,
+};
 
 /// The folder of the build in the folder of the project.
 pub const BUILD_FOLDER: &str = "Build";
@@ -103,82 +107,6 @@ pub fn program_of(
             ),
         }
     })
-}
-
-/// Copies `program` into `folder`, which is made when it is not there, under the name of
-/// its file, and gives the copy. A program of an earlier build is replaced.
-///
-/// # Errors
-///
-/// When the folder cannot be made or the program cannot be copied.
-pub fn copy_program(program: &Path, folder: &Path) -> std::io::Result<PathBuf> {
-    let name = program.file_name().ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, "the program has no name")
-    })?;
-    std::fs::create_dir_all(folder)?;
-    let copy = folder.join(name);
-    if copy.exists() {
-        std::fs::remove_file(&copy)?;
-    }
-    std::fs::copy(program, &copy)?;
-    Ok(copy)
-}
-
-/// Writes the project file of the build into `folder`: the project file `project`, with the
-/// section `[game]` naming the program `program` in the folder of the build and the
-/// arguments of `game`, so that the build can be run as a project. Copies the folder of the
-/// configuration `config` too, when it exists. Gives the project file of the build.
-///
-/// # Errors
-///
-/// A text that says what could not be read or written.
-pub fn write_build_project(
-    project: &Path,
-    config: &Path,
-    folder: &Path,
-    program: &str,
-    game: &GameConfig,
-) -> Result<PathBuf, String> {
-    let mut descriptor = ProjectDescriptor::load(project).map_err(|error| {
-        format!(
-            "the project file {} cannot be read: {error}",
-            project.display()
-        )
-    })?;
-    descriptor.game = Some(GameConfig {
-        arguments: game.arguments.clone(),
-        ..GameConfig::built(program)
-    });
-    let name = project.file_name().unwrap_or_default();
-    let file = folder.join(name);
-    descriptor
-        .save(&file)
-        .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
-    if config.is_dir() {
-        let into = config.file_name().map(|name| folder.join(name));
-        let into = into.ok_or_else(|| format!("{} has no name", config.display()))?;
-        copy_folder(config, &into).map_err(|error| {
-            format!("the folder {} cannot be copied: {error}", config.display())
-        })?;
-    }
-    Ok(file)
-}
-
-/// Copies the folder `from` with everything in it into `to`, over what is there.
-fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let path = entry?.path();
-        let Some(name) = path.file_name() else {
-            continue;
-        };
-        if path.is_dir() {
-            copy_folder(&path, &to.join(name))?;
-        } else {
-            std::fs::copy(&path, to.join(name))?;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
