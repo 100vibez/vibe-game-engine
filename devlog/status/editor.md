@@ -2,7 +2,7 @@
 
 The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui was tracked in issue #57, which is closed.
 
-**Status (2026-12-12):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does.
+**Status (2026-12-13):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does. The Inspector adds and edits the components that the game of a project describes in `Components.vtypes` ([ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), #573).
 
 This file is a summary. What the editor does is stated by the requirements `REQ-EDITOR-*` in `docs/requirements/editor/`, and described for users in `docs/editor/`.
 
@@ -27,6 +27,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Hierarchy | 006 to 010 |
 | Inspector, with adding and removing components | 011 to 015, 067 |
+| Components of the game, fields by their kind, entities, assets, tags | 073 to 077 |
 | Assets pane, with pictures of images and models | 016 to 020, 030, 064 |
 | Console | 021 to 023 |
 | Projects, scene files, dialogs, scene tabs | 031 to 036, 039, 060 |
@@ -35,13 +36,13 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 
-## Measures (2026-12-12)
+## Measures (2026-12-13)
 
 | Measure | Value |
 |---|---|
-| Editor requirements | 66: 65 `Verified`, 1 `Superseded` (061) |
-| Tests named after a requirement (`req_editor_NNN_*`) | 340 |
-| Functions marked `#[test]` in the crate | 519 |
+| Editor requirements | 71: 70 `Verified`, 1 `Superseded` (061) |
+| Tests named after a requirement (`req_editor_NNN_*`) | 367, and one in `vibe-engine` |
+| Functions marked `#[test]` in the crate | 547 |
 | Picture snapshots | 9 |
 
 Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them. Those tests found four bugs (#488, #489, #490, #491), so 014, 019, 051 and 053 were `Implemented` until they are fixed. All four are fixed, so 014, 019, 051 and 053 are `Verified` again. 048 is `Verified` since the window reports its title to a window trial (#494).
@@ -50,7 +51,8 @@ Every requirement names its tests. The check of #471 found criteria without a te
 
 | Item | Issue | Waits for |
 |---|---|---|
-| Play mode that runs the scene | none | |
+| Play mode that runs the scene: it starts the program of the game on the scene (ADR-0028) | none | G8 of the demo plan |
+| Writing `Components.vtypes` again from the editor | none | G8, which names the program of the game |
 | File operations in the Assets pane | none | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.
@@ -64,4 +66,4 @@ The known limitations of each area are listed at the end of its page in `docs/ed
 
 ---
 
-*Last updated: 2026-12-12.*
+*Last updated: 2026-12-13.*

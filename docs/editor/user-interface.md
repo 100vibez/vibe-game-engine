@@ -154,11 +154,13 @@ The Inspector shows the selected entity, and its values can be changed there:
 |---|---|
 | | Name, Enabled |
 | Transform | Position, Rotation as X, Y and Z angles in degrees, Scale |
-| One section for each component, in alphabetical order | The values stored in that component, and a **Remove** button that takes the component away |
+| Tags | A button for each tag, which removes it, and **New tag**. See [Tags](entity-operations.md#tags) |
+| One section for each component, in alphabetical order | The values of that component, and a **Remove** button that takes the component away |
 | **Add Component** | A menu of the components that the entity does not have. See [Components](entity-operations.md#components) |
 
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
-- A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. Any other value of a component is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
+- A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. A component whose type the engine or the game describes has a control for the kind of each field, such as a list of choices, a colour or an entity of the scene ([Components of the game](entity-operations.md#components-of-the-game)). Any other value is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
+- A long name of a field is cut short; the whole name is shown when the pointer is over it.
 - Each change is one undo step. One drag is one step, however long it lasts.
 
 With nothing selected the pane says "Nothing is selected". With several entities selected it says how many. With a file selected in the Assets pane it shows the path of the file.

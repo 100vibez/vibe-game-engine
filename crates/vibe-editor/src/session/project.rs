@@ -165,6 +165,7 @@ impl EditorSession {
         self.project = Some(project);
         self.remembered_scenes = None;
         self.initialize_asset_registry();
+        self.read_game_component_types();
         self.notify(NoticeLevel::Info, format!("Opened project: {name}"));
 
         if self.reopen_scenes() > 0 {

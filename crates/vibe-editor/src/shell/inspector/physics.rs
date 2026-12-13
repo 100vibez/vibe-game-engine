@@ -13,6 +13,7 @@ use uuid::Uuid;
 use vibe_physics::{Collider, ColliderShape, ModelShape, RigidBodyType};
 
 use super::components::Component;
+use super::kinds::list as choice;
 use super::Fields;
 
 /// The name of the component with the kind of a body in a scene.
@@ -248,28 +249,6 @@ fn real(
     let mut number = value.as_f64()?;
     let change = fields.number_in(ui, &mut number, speed, range, name)?;
     Some((Value::from(number), change.drag))
-}
-
-/// A list to choose one of `items` from, which shows `current`. Returns the place of the
-/// item that was clicked, unless it is the current one.
-fn choice(ui: &mut egui::Ui, name: &str, current: &str, items: &[String]) -> Option<usize> {
-    let list = egui::ComboBox::from_id_salt(name)
-        .selected_text(current)
-        .show_ui(ui, |ui| clicked(ui, current, items));
-    list.response.accessible_name(name);
-    let chosen = list.inner.flatten()?;
-    (items[chosen] != current).then_some(chosen)
-}
-
-/// Draws the items of an open list and returns the place of the one that was clicked.
-fn clicked(ui: &mut egui::Ui, current: &str, items: &[String]) -> Option<usize> {
-    let mut chosen = None;
-    for (index, item) in items.iter().enumerate() {
-        if ui.selectable_label(item == current, item).clicked() {
-            chosen = Some(index);
-        }
-    }
-    chosen
 }
 
 /// A row with a text and no field.
