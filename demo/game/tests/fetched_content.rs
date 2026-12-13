@@ -13,6 +13,7 @@
 //! in place; these tests read what is there.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use vibe_demo::{game, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
@@ -189,11 +190,14 @@ fn wait_until_all_play(app: &mut App, sources: &[(String, Entity)]) -> Vec<Strin
             .filter(|(_, entity)| !output.is_playing(*entity));
         waiting.map(|(name, _)| name.clone()).collect()
     };
-    for _ in 0..300 {
+    // Sounds load on the loading threads (REQ-AUDIO-006), so the wait is in time, not in frames.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < deadline {
         app.update();
         if silent(app).is_empty() {
             break;
         }
+        std::thread::sleep(Duration::from_millis(5));
     }
     silent(app)
 }
