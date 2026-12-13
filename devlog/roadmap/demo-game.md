@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558, #561, #569, #573, #579, #599, #608, #612)
+**Last updated:** 2026-12-14 (#558, #561, #569, #573, #579, #599, #600, #608, #612)
 
 ---
 
@@ -123,7 +123,9 @@ The courtyard, built from primitives, played with `cargo run`.
   written in the test by `InputRecorder`, and made again with
   `cargo test -p vibe-demo --test playthrough -- --ignored make_the_recording`; a test fails
   when the file is not the recording of the acts.
-- **Left:** the same run on x86 and ARM (#600).
+- **Processors of another kind, issue #600.** Rapier's `enhanced-determinism` stays off. The
+  recording gives the same run to the bit on the same kind of processor, and on x86 it
+  reaches the same steps; the test checks the steps (REQ-INPUT-017, criterion 4).
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 

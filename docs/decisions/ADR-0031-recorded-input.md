@@ -80,9 +80,15 @@ The public names are for the maintainer to choose: in `vibe-input`, `InputRecord
 - A recording that plays from the start of a game gives the run of the recording only if the game also started the recording at its start. A recording started in the middle of a run plays from a state that the playing app has to reach some other way.
 - A mouse that reports at 1000 Hz on Windows gives about 16 motions in each frame, and a file of five minutes of about 10 MB. Adding the motions of a frame into one would keep the state the same, but not the reports that a game reads; it is not done until a file is too large.
 
+## Processors of another kind (issue #600)
+
+The input and the time of a recording are the same everywhere. Physics gives the same numbers only between machines with the same kind of processor: Rapier's feature `enhanced-determinism`, which would make x86 and ARM agree, makes physics slower and changes the root `Cargo.toml`.
+
+Decided by the maintainer: the feature stays off. A recording gives the same run to the bit on the same kind of processor (REQ-INPUT-017, criteria 1 to 3). On another kind it reaches the same steps of a level (criterion 4), because playthrough tests check what a run reaches and leave room for a run that differs in the last bits. The recording of the courtyard, made on the M5, passes on the x86 runners of CI. A test that needs the same numbers across kinds, such as a replay of a networked game, would reopen this, with a measurement of the cost of the feature on both machines.
+
 ## Not decided here
 
-- **The same numbers on every kind of processor.** The input and the time of a recording are the same everywhere. Physics gives the same numbers only between machines with the same kind of processor: Rapier's feature `enhanced-determinism`, which would make x86 and ARM agree, is not turned on, and turning it on changes the root `Cargo.toml` and the speed of physics. A recording made on the M5 and played in CI on x86 can therefore part from its run where physics decides it. This needs its own issue, with a measurement of the cost.
+
 - A recording of the gamepad, which the engine does not have yet.
 - A seed for chance: the engine has no source of random numbers. A game that uses one has to seed it when the recording starts.
 - A command line of the demo that records or plays a file; the demo adds it when it has levels.
