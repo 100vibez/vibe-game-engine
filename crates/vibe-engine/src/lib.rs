@@ -273,6 +273,8 @@ mod book {
     mod systems_physics {}
     #[doc = include_str!("../../../docs/systems/text.md")]
     mod systems_text {}
+    #[doc = include_str!("../../../docs/systems/ui.md")]
+    mod systems_ui {}
     #[doc = include_str!("../../../docs/reference/api.md")]
     mod reference_api {}
 }

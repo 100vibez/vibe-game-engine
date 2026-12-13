@@ -105,7 +105,7 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 
 | Phase | Systems of the engine |
 |---|---|
-| `Input` | The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches` |
+| `Input` | The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches`. Then the system of `UiPlugin` gives the keys and the mouse to the menu in front, which takes what it uses ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)) |
 | `FixedStep` | Physics. The phase runs zero or more times, once for each fixed step of time that has passed ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
 | `Update` | None, unless `FlyCameraPlugin` is added. A system of the game that names no phase is here |
 | `Derive` | `propagate_transforms` writes `GlobalTransform` ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). The systems of `AssetPlugin` write the asset handles |

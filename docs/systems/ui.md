@@ -1,17 +1,125 @@
 # User Interface
 
-The engine has no toolkit for user interfaces in games. What exists today:
-
 | Part | Where | Page |
 |---|---|---|
+| Menus of a game: buttons and labels, focus, input | `vibe_engine::ui`, the component `Menu` | This page, [ADR-0029](../decisions/ADR-0029-game-ui.md) |
 | The editor's interface | `vibe-editor`, drawn with egui and docked with `egui_tiles` | [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md), [Editor](../editor/user-interface.md) |
 | Text: fonts, layout, drawing on the screen | `vibe-text` and the `text` module of `vibe-renderer` | [Text](text.md) |
 | Text of a game on the screen | `TextOnScreen`, a component | [Text](text.md#text-on-the-screen) |
 | Text of a game in the world | `TextInWorld`, a component | [Text](text.md#text-in-the-world) |
 | The debug overlay of games | `vibe-engine`, `DebugOverlay` | [Text](text.md#debug-overlay) |
 
-egui is used by the editor only. Games do not depend on it, and a game cannot draw egui widgets.
+egui is used by the editor only. Games do not depend on it. Why games have menus of the engine's own, and what Unity, Godot and Unreal do, is in [ADR-0029](../decisions/ADR-0029-game-ui.md).
 
-An interface inside games, laid out by artists and saved in scenes, is not decided yet ([ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md#not-decided-here)). Until then a game can show text at a place on the screen and in the world, which does not react to input.
+## A menu
+
+A menu is the component `Menu` on an entity: a column of buttons and labels on a panel. The engine lays it out, draws it over the finished picture, moves the focus with the keyboard and the mouse, and sends the event `MenuPressed` with the name of the button that was pressed.
+
+```rust
+use vibe_engine::ecs::{Commands, EventReader};
+use vibe_engine::prelude::*;
+
+fn show_main_menu(mut commands: Commands) {
+    let menu = Menu::new()
+        .label("Vibe Puzzle")
+        .button("start", "Start")
+        .button("quit", "Quit");
+    commands.spawn(menu);
+}
+
+fn on_pressed(mut pressed: EventReader<MenuPressed>) {
+    for event in pressed.read() {
+        match event.button.as_str() {
+            "start" => { /* load the first level */ }
+            "quit" => { /* end the program */ }
+            _ => {}
+        }
+    }
+}
+```
+
+A pause menu names the button that Escape presses:
+
+```rust
+use vibe_engine::prelude::*;
+
+let pause = Menu::new()
+    .label("Paused")
+    .button("resume", "Resume")
+    .button("restart", "Restart level")
+    .button("main_menu", "Main menu")
+    .button("quit", "Quit")
+    .with_back("resume");
+```
+
+A game shows and hides it with `visible`, or spawns and removes the entity. A scene file names the component `Menu`; a field that it leaves out has its default ([REQ-UI-001](../requirements/ui/REQ-UI-001.md)).
+
+| Field | What it is | Default |
+|---|---|---|
+| `items` | `MenuItem::Button { name, label }` or `MenuItem::Label { text }`, from the top. The name of a button is what the event gives; the label is what is shown | None |
+| `look` | Font, colours and sizes, see below | `MenuLook::default()` |
+| `place`, `offset` | Where the panel is: one of the nine places of `ScreenPlace`, moved by the offset to the right and down | `Center`, 0, 0 |
+| `order` | Of the menus that are shown, the one with the higher order is in front and takes the input | 0 |
+| `visible` | Whether it is shown. A hidden menu costs nothing and takes no input | `true` |
+| `back` | The name of the button that Escape presses | None |
+| `modal` | Whether it takes all input while it is in front, see below | `true` |
+
+## Layout
+
+The items are in one column, each as wide as a button. A button is as high as the look says, a label as high as its lines. The panel is around them with the padding. Lengths are in the units of the window size, and the scale of the display (`DisplayScale`) multiplies them, as for texts. Every edge is on a whole pixel ([REQ-UI-002](../requirements/ui/REQ-UI-002.md)).
+
+## Look
+
+| Field of `MenuLook` | What it is |
+|---|---|
+| `text` | The `TextLook` of all texts: font file, size, colour, outline, shadow. A text is centred in its row |
+| `label_size` | The size of the font of a label |
+| `button` | The width and height of a button |
+| `gap`, `padding` | The space between two items, and between the items and the edge of the panel |
+| `panel`, `normal`, `focused`, `pressed` | A `BoxLook` for the panel, and for a button that is normal, has the focus, or is held down with the mouse |
+
+A `BoxLook` has a `color`, a `border` with a `border_color`, a `corner` radius, and a `text_color` for the text on it, or none for that of `text`. Colours are linear RGBA. `Menu::without_panel()` leaves the panel out. The font is an asset, loaded and waited for as that of a text ([REQ-UI-006](../requirements/ui/REQ-UI-006.md)).
+
+## Focus and input
+
+Of the menus that are shown and have a button, the one with the highest order is in front. It alone reacts ([REQ-UI-003](../requirements/ui/REQ-UI-003.md)):
+
+| Input | What happens |
+|---|---|
+| The menu starts to take the input | Its first button has the focus, unless the game gave it to another with `MenuState::focus` |
+| Arrow down, Tab | The focus goes to the next button; after the last comes the first |
+| Arrow up, Shift+Tab | The focus goes to the button before |
+| Enter, Space | The button with the focus is pressed |
+| Escape | The button that `back` names is pressed |
+| The pointer moves over a button | That button has the focus |
+| The left button goes down and up over the same button | That button is pressed |
+
+The engine adds `MenuState` to each menu: the button with the focus and the one that is held down. The pointer is found against the layout at the size of the last picture, the resource `ScreenSize`, so a click lands on what the player saw.
+
+While a menu is in front, it takes input from the systems after it ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). A modal menu takes all keys, all mouse buttons, the motion and the wheel: the player does not walk or turn under a pause menu. A menu that is not modal takes only arrow up and down, Tab, Enter, Space, Escape when it has a `back`, and the left button over its panel. See [Input](input.md#input-that-a-menu-takes).
+
+The resource `MenuWantsCursor` is true while a menu takes the input. A game that holds the cursor for its camera gives it back then, and takes it again when the menu is gone.
+
+## Drawing
+
+Menus are drawn over the finished picture, in the render pass of the texts on the screen: first every `TextOnScreen`, then each menu from the back, its boxes and then its texts. The debug overlay is in front of all. A box is one quad, with round corners and a border ([REQ-UI-005](../requirements/ui/REQ-UI-005.md)).
+
+A menu that does not change is not laid out again, and nothing of it is sent to the GPU. When the focus moves, only its boxes are sent again. A game without menus makes no GPU object for them.
+
+## HUD and prompts
+
+A HUD is a `TextOnScreen` that a game writes in every frame ([Text](text.md#text-on-the-screen)). A prompt such as "E: pick up" is a `TextOnScreen`, or a `Menu` with a label when it needs a panel behind it. A menu without buttons takes no input. Writing the same text again costs no layout and no upload ([REQ-UI-007](../requirements/ui/REQ-UI-007.md)).
+
+```rust
+use vibe_engine::prelude::*;
+
+let prompt = Menu::new()
+    .label("E: pick up")
+    .at(ScreenPlace::Bottom, [0.0, -48.0]);
+```
+
+## Not there yet
+
+Gamepads, touch, layouts other than a column, focus to the left and right, sliders, toggles, text fields, scrolling, images on buttons, sounds, and transitions of the look. Menus laid out by artists in the editor are not decided ([ADR-0029](../decisions/ADR-0029-game-ui.md#not-decided-here)).
 
 The widget toolkit that the editor used before egui, `vibe-ui`, was removed from the workspace (issue #77).

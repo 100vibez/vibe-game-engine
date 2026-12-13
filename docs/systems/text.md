@@ -51,7 +51,7 @@ fn show_score(score: Res<Score>, mut texts: Query<&mut TextOnScreen, With<ScoreT
 | `look.shadow` | A copy of the text behind it, moved by `width` to the right and down, in `color` | None |
 | `place` | A corner, the middle of an edge, or the centre of the screen. The same point of the text is put there | `TopLeft` |
 | `offset` | How far the text is moved from its place, to the right and down | 0, 0 |
-| `order` | Of two texts that overlap, the one with the higher order is in front | 0 |
+| `order` | Of two texts that overlap, the one with the higher order is in front. Menus are in front of every text ([User Interface](ui.md)) | 0 |
 | `visible` | Whether it is drawn | `true` |
 
 - Lengths are in the units of the window size, as for the window itself. The scale of the display multiplies them. The engine keeps that scale in the resource `DisplayScale`; a program without a window, such as one with `HeadlessRenderer`, can insert its own.

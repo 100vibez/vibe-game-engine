@@ -196,3 +196,42 @@ fn begin_pass<'a>(
         multiview_mask: None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_ui_006_the_text_of_an_item_has_the_look_of_the_menu_and_of_its_box() {
+        let mut menu = Menu::new().label("Paused").button("resume", "Resume");
+        menu.look.text = TextLook::new(20.0).with_color([0.5, 0.5, 0.5, 1.0]);
+        menu.look.label_size = 40.0;
+        let lit = BoxLook::new([1.0; 4]).with_text_color([0.0, 0.0, 0.0, 1.0]);
+
+        let label = text_look(&menu, &menu.items[0], None);
+        assert_eq!((label.size, label.color), (40.0, [0.5, 0.5, 0.5, 1.0]));
+        let button = text_look(&menu, &menu.items[1], Some(&menu.look.normal));
+        assert_eq!((button.size, button.color), (20.0, [0.5, 0.5, 0.5, 1.0]));
+        let on_lit = text_look(&menu, &menu.items[1], Some(&lit));
+        assert_eq!(on_lit.color, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn req_ui_006_a_box_has_the_look_at_the_scale_of_the_display() {
+        let look = BoxLook::new([1.0; 4])
+            .with_border(1.5, [0.0, 0.0, 0.0, 1.0])
+            .with_corner(6.0);
+        let rect = Rect {
+            x: 10.0,
+            y: 20.0,
+            width: 30.0,
+            height: 40.0,
+        };
+        let drawn = box_of(rect, &look, 2.0);
+        assert_eq!(drawn.rect, [10.0, 20.0, 30.0, 40.0]);
+        assert_eq!(drawn.corner, 12.0);
+        let border = drawn.border.expect("a border");
+        assert_eq!((border.width, border.color), (3.0, [0.0, 0.0, 0.0, 1.0]));
+        assert_eq!(box_of(rect, &BoxLook::new([1.0; 4]), 2.0).border, None);
+    }
+}

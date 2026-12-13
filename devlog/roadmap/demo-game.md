@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558)
+**Last updated:** 2026-12-13 (#558, #579)
 
 ---
 
@@ -85,7 +85,7 @@ choice between real alternatives.
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
 | G10 | **Audio**: sounds and music, volume, sounds placed in 3D | `crates/vibe-audio` plays nothing | Yes: which library |
-| G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
+| G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing. Issue #579, in the pull request that closes it: REQ-UI-001 to 007 | The main and pause menus | Written: `docs/decisions/ADR-0029-game-ui.md`, the engine's own menus on `vibe-text` and the renderer |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
 | G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
