@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::gpu_driver;
 use vibe_engine::advanced::math::camera::rh::proj::directx;
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Mat4, Vec3, Vec4};
@@ -104,16 +105,7 @@ impl TestScene {
             folder: None,
         };
         let (doc, config) = (self.doc.clone(), config.clone());
-        match HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT) {
-            Ok(renderer) => Some(renderer),
-            Err(err)
-                if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() =>
-            {
-                eprintln!("skipped: {err}");
-                None
-            }
-            Err(err) => panic!("cannot create renderer: {err}"),
-        }
+        gpu_driver::open(|| HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT))
     }
 
     /// Returns the pixel of a world position in a picture of any size.

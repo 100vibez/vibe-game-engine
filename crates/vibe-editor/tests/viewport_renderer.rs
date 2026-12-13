@@ -59,6 +59,7 @@ fn picture_of_a_game(session: &EditorSession) -> RgbaImage {
     let place = scene.spawn("Editor").position_vec(view.position());
     place.looking_at(view.target).camera(camera).build();
     let [width, height] = SIZE;
+    crate::support::gpu_driver::keep_driver_loaded();
     HeadlessRenderer::new(scene, RenderConfig::default(), width, height)
         .expect("a renderer")
         .render(1)

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 pub mod demo;
+pub mod gpu_driver;
 pub mod painter;
 pub mod viewport;
 

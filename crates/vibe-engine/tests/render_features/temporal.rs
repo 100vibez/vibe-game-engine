@@ -23,6 +23,7 @@ fn config(taa: bool) -> RenderConfig {
 fn many_samples(scene: &TestScene) -> Option<image::RgbaImage> {
     const TIMES: u32 = 4;
     let size = (WIDTH * TIMES, HEIGHT * TIMES);
+    crate::gpu_driver::keep_driver_loaded();
     let renderer = HeadlessRenderer::new(scene.doc.clone(), config(false), size.0, size.1);
     let large = renderer.ok()?.render(1).expect("frame should render");
     let linear = |v: u8| (f32::from(v) / 255.0).powf(2.2);
