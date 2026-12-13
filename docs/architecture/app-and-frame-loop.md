@@ -105,11 +105,11 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 
 | Phase | Systems of the engine |
 |---|---|
-| `Input` | The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches` |
+| `Input` | The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. `CursorGrab` follows the focus and its release key ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)). The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches` |
 | `FixedStep` | Physics. The phase runs zero or more times, once for each fixed step of time that has passed ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
 | `Update` | None, unless `FlyCameraPlugin` is added. A system of the game that names no phase is here |
 | `Derive` | `propagate_transforms` writes `GlobalTransform` ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). The systems of `AssetPlugin` write the asset handles |
-| `Collect` | None yet |
+| `Collect` | When `CursorGrab` changed, the window is told to hold and hide the cursor, or to free and show it |
 | `Draw` | The system that `setup_renderer` adds |
 
 The system of `Draw` does this:

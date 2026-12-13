@@ -150,3 +150,8 @@ Keep the softness, and say in criterion 1 that the 16 samples are weighted as TA
 softness was chosen for motion, where a game spends its time, and against that reference TAA is
 three to five times as close as no anti-aliasing in the scenes with edges. With #575 repaired, what is
 left is to give criterion 1 a test on the scenes with edges: all but `occlusion-thin`.
+
+### Decision
+
+The maintainer took the recommendation on 2026-12-13. Criterion 1 names the weights, has its test in
+`tools/reference/src/still.rs`, and REQ-RND-021 is `Verified`.

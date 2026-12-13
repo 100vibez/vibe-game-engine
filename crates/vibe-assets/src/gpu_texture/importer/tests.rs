@@ -163,3 +163,51 @@ fn small_images_are_not_kept() {
     feature = "encoder-texture-compressor"
 ))]
 mod quality;
+
+// REQ-RND-038, criteria 2 and 5
+#[test]
+fn green_that_points_down_is_turned_around_in_normal_maps_only() {
+    let encode = |green: u8| {
+        let image = image::RgbaImage::from_pixel(256, 256, image::Rgba([128, green, 220, 255]));
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .expect("a picture can be encoded");
+        bytes.into_inner()
+    };
+    let contents = [TextureContent::Normal, TextureContent::Color];
+    let pixels = TextureImporter::new(None, None);
+    let import = |green: u8, points: NormalGreen| {
+        let textures = pixels.import_with("test", &encode(green), &contents, points);
+        textures.expect("a png")
+    };
+
+    let down = import(90, NormalGreen::Down);
+
+    assert_eq!(down[0], import(165, NormalGreen::Up)[0]);
+    assert_eq!(down[1], import(90, NormalGreen::Up)[1]);
+}
+
+// REQ-RND-038, criterion 5
+#[test]
+fn a_normal_map_is_kept_once_for_each_way_that_green_points() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+    let source = png(256, 256, 10);
+    let contents = [TextureContent::Normal, TextureContent::Color];
+    let import = |points| {
+        let textures = importer.import_with("test", &source, &contents, points);
+        textures.expect("a png")
+    };
+
+    import(NormalGreen::Up);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
+    // The colours are the ones that are kept.
+    import(NormalGreen::Down);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 3);
+    import(NormalGreen::Down);
+    import(NormalGreen::Up);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 3);
+    assert_eq!(files(folder.path()), 3);
+}

@@ -61,6 +61,26 @@ Paths are read against the [asset root](basics.md#where-files-are-read-from). Te
 
 If a texture pack has two versions of a normal map, use the one marked `NormalGL`. With `NormalDX`, bumps are lit from the wrong side.
 
+### Normal maps with green pointing down
+
+When only the other version exists, say so in the `.vmeta` file beside the picture. It has the name of the picture with `.vmeta` after it, for example `wall_normal.png.vmeta`:
+
+```json
+{
+  "schema_version": 1,
+  "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
+  "source_path": "textures/wall_normal.png",
+  "type": "texture2d",
+  "import": {
+    "normal_green": "down"
+  }
+}
+```
+
+The editor makes this file for every asset of a project; add the line `normal_green` to the one that is there, and keep its GUID. For pictures inside a model (`.glb`), the setting goes into the file beside the model. A picture next to a model has its own.
+
+The setting is read when the asset is loaded. A file that is not valid is reported in the log, and the picture is drawn as if green pointed up. A pack gets the file together with the picture.
+
 Mipmaps are created when a texture is loaded, so detailed textures blend smoothly in the distance.
 
 Textures are compressed by default: colour and emissive textures to BC7, normal and metallic-roughness textures to BC5, and occlusion to BC4. They need up to four times less memory. Each image is compressed once, and the result is kept in `.vibe/Cache/textures` in the folder in which the game runs. That folder can be deleted at any time. On a GPU that cannot read these formats, textures stay uncompressed.

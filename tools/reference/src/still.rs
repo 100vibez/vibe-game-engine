@@ -160,6 +160,58 @@ fn average(image: &Rgba32FImage, scale: u32) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scenes;
+
+    /// The scenes without textures that have edges in view. In `furnace-*` nothing can be seen
+    /// by design, and the bars of `occlusion-thin` have the colour of the wall behind them.
+    const WITH_EDGES: [&str; 5] = [
+        "sun-metal",
+        "sun-plastic",
+        "point-light",
+        "occlusion-corner",
+        "occlusion-objects",
+    ];
+
+    // REQ-RND-021, criterion 1. At half the size of each scene, for the software driver of CI.
+    #[test]
+    fn req_rnd_021_a_still_picture_is_close_to_16_samples() {
+        let mut scenes = scenes::all(None);
+        scenes.retain(|scene| WITH_EDGES.contains(&scene.name));
+        assert_eq!(scenes.len(), WITH_EDGES.len());
+        // Open until the end, so that the GPU driver is not unloaded between the pictures.
+        let _open = match renderer(&scenes[0], false, 1) {
+            Ok(renderer) => renderer,
+            Err(err)
+                if err.contains("adapter") && std::env::var_os("VIBE_REQUIRE_GPU").is_none() =>
+            {
+                eprintln!("skipped: {err}");
+                return;
+            }
+            Err(err) => panic!("cannot create renderer: {err}"),
+        };
+        for scene in &mut scenes {
+            scene.size = scene.size.map(|side| side / 2);
+            let errors = run(scene).expect("the scene is drawn");
+            let errors = errors
+                .last()
+                .expect("the weights of TAA are the last reference");
+            let ratio = errors.temporal / errors.none;
+            println!("{}: {ratio:.2} of the error without", scene.name);
+            assert!(
+                ratio < 0.5,
+                "{}: {ratio:.2} of the error without",
+                scene.name
+            );
+        }
+    }
+
+    /// The reference has to follow the shader.
+    #[test]
+    fn the_falloff_is_that_of_the_shader() {
+        let shader = include_str!("../../../crates/vibe-renderer/src/shaders/temporal.wgsl");
+        let line = format!("const SAMPLE_FALLOFF: f32 = {SAMPLE_FALLOFF:.1};");
+        assert!(shader.contains(&line), "the shader has no line '{line}'");
+    }
 
     /// A picture of 3x3 pixels with 4x4 samples each, with the light of `at`.
     fn picture(at: impl Fn(u32, u32) -> f32) -> Rgba32FImage {

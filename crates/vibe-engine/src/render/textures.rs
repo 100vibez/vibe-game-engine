@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::{AssetId, EncodedImage, GltfScene};
+use vibe_assets::{AssetId, EncodedImage, GltfScene, NormalGreen};
 use vibe_renderer::work::{CountedDevice, CountedQueue, WorkCounter};
 
 use super::copies::{Made, Makers};
@@ -35,6 +35,14 @@ impl PictureSource {
         match self {
             Self::File(picture) => picture.bytes(),
             Self::InModel(scene, texture) => &scene.textures[*texture].data,
+        }
+    }
+
+    /// Where green points if the picture is a normal map.
+    fn normal_green(&self) -> NormalGreen {
+        match self {
+            Self::File(picture) => picture.normal_green(),
+            Self::InModel(scene, _) => scene.normal_green,
         }
     }
 }
@@ -82,6 +90,12 @@ pub(super) struct Textures {
     bytes: usize,
     /// Time that loading has taken.
     time: Duration,
+    /// Memory of the GPU that textures may use, in bytes, in place of what the GPU has: a
+    /// texture that needs more is refused with the error that `wgpu` gives for a full memory.
+    /// The memory of a real GPU also depends on the other programs, so a test cannot be sure
+    /// of what it refuses.
+    #[cfg(test)]
+    memory: Option<usize>,
 }
 
 impl Textures {
@@ -96,6 +110,8 @@ impl Textures {
             average_colors: HashMap::new(),
             bytes: 0,
             time: Duration::ZERO,
+            #[cfg(test)]
+            memory: None,
         }
     }
 
@@ -179,7 +195,8 @@ impl Textures {
         let name = name.to_owned();
         let work = move || {
             let _work = counter.as_ref().map(WorkCounter::enter);
-            let textures = importer.import(&name, source.bytes(), &contents);
+            let green = source.normal_green();
+            let textures = importer.import_with(&name, source.bytes(), &contents, green);
             made(textures.map_err(|err| err.to_string()), &name, &contents)
         };
         makers.make(work, lost);
@@ -213,7 +230,7 @@ impl Textures {
     /// is what messages and the tools of the GPU call it.
     pub fn add(&mut self, id: TextureId, name: &str, texture: &GpuTexture) {
         let key = (id, texture.content);
-        let on_gpu = match upload(&self.device, &self.queue, name, texture) {
+        let on_gpu = match self.upload(name, texture) {
             Ok(on_gpu) => on_gpu,
             Err(error) => {
                 log::error!("{}", does_not_fit(name, texture, &error));
@@ -235,6 +252,15 @@ impl Textures {
         if let Some(before) = self.loaded.insert(key, on_gpu) {
             self.bytes -= before.bytes;
         }
+    }
+
+    /// Makes a texture and fills it, or returns the error if the memory is not enough.
+    fn upload(&self, name: &str, texture: &GpuTexture) -> Result<wgpu::Texture, wgpu::Error> {
+        #[cfg(test)]
+        if let Some(error) = self.refusal(texture) {
+            return Err(error);
+        }
+        upload(&self.device, &self.queue, name, texture)
     }
 
     /// Frees the textures of every picture for which `is_kept` says no, and forgets what is
@@ -260,10 +286,20 @@ impl Textures {
         }
     }
 
-    /// Sends the textures from now on to another GPU, in place of one whose memory is full.
+    /// Lets the textures from now on use only as much memory of the GPU as they use now.
     #[cfg(test)]
-    pub fn upload_with(&mut self, device: wgpu::Device, queue: wgpu::Queue) {
-        (self.device, self.queue) = (device, queue);
+    pub fn fill_memory(&mut self) {
+        self.memory = Some(self.bytes);
+    }
+
+    /// The error of `wgpu` for a full memory, if a texture does not fit into the memory that
+    /// [`Self::fill_memory`] left.
+    #[cfg(test)]
+    fn refusal(&self, texture: &GpuTexture) -> Option<wgpu::Error> {
+        let memory = self.memory?;
+        (self.bytes + texture.bytes() > memory).then(|| wgpu::Error::OutOfMemory {
+            source: "the memory for textures is full".into(),
+        })
     }
 
     /// The number of textures on the GPU.
