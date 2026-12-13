@@ -51,7 +51,8 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
 | #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except that `objects-10000` is 4.4% slower on an RTX 2080 Super. Find the cause, or measure on another GPU |
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | Open |
-| #373 | What the engine needs for 2D games | A decision record, not started |
+| #624 to #627 | Step 1 of 2D games: the orthographic camera, the order of blended objects, window points to world points, settings for each texture | In progress. ADR-0014 is accepted (#373) |
+| #628 to #632 | Steps 2 to 6 of 2D games: sprites and a first example game, a fixed size in pixels, tile maps, the editor, many sprites | After step 1, when the maintainer says so |
 | #488 to #498 | Bugs, and gaps that need a change of code before a test can see them, found by the tests of #474 | One fix each |
 
 Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI).
