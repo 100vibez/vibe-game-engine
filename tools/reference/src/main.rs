@@ -93,9 +93,10 @@ fn command(names: &[String], scenes: &[Scene]) -> Option<Result<(), String>> {
             }
         })),
         ("still", None) => Some(still::run(scene).map(|results| {
-            println!("| Way | HDR-FLIP |\n|---|---|");
-            for (name, error) in results {
-                println!("| {name} | {error:.4} |");
+            println!("| Reference | TAA | No anti-aliasing | TAA / none |\n|---|---|---|---|");
+            for errors in results {
+                let (name, taa, none) = (errors.reference, errors.temporal, errors.none);
+                println!("| {name} | {taa:.6} | {none:.6} | {:.2} |", taa / none);
             }
         })),
         ("picture", Some(file)) => Some(
