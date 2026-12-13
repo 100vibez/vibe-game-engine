@@ -100,11 +100,13 @@ fn req_core_010_a_system_with_no_phase_runs_in_update() {
     let update = &systems[2];
     assert_eq!(update.0, Phase::Update);
     assert_eq!(update.1.len(), 2);
-    // The only other systems are those of the engine that start a frame.
-    assert_eq!(systems[0].1.len(), 3);
+    // The only other systems are those of the engine that start a frame, and the one that
+    // tells the window about its cursor (REQ-INPUT-011).
+    assert_eq!(systems[0].1.len(), 4);
+    assert_eq!(systems[4].1.len(), 1);
     assert!(systems[1..]
         .iter()
-        .all(|(phase, names)| *phase == Phase::Update || names.is_empty()));
+        .all(|(phase, names)| matches!(phase, Phase::Update | Phase::Collect) || names.is_empty()));
 }
 
 #[test]
@@ -143,11 +145,12 @@ fn req_core_010_the_app_lists_its_phases_and_the_systems_of_each_in_the_order_th
     };
     assert_eq!(short(&systems[3].1), ["first", "second", "third"]);
     assert_eq!(short(&systems[5].1), ["of_world"]);
-    assert_eq!(
-        short(&systems[0].1),
-        ["advance_time", "drop_read_events", "note_resize"]
-    );
-    assert!(systems[4].1.is_empty());
+    let mut input = short(&systems[0].1);
+    assert_eq!(input[..2], ["advance_time", "drop_read_events"]);
+    // These two have no order between them.
+    input[2..].sort();
+    assert_eq!(input[2..], ["follow_window", "note_resize"]);
+    assert_eq!(short(&systems[4].1), ["tell_window"]);
 
     // The list is the same after a frame has run.
     app.update();
