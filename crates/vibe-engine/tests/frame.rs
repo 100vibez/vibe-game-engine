@@ -30,6 +30,7 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
         "drop_read_events",
         "note_resize",
         "write_keyboard",
+        "take_menu_input",
     ] {
         assert!(has(Phase::Input, system), "{system} in {systems:?}");
     }

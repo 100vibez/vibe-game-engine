@@ -21,6 +21,7 @@ mod indirect_light;
 mod lamps;
 mod lighting;
 mod materials;
+mod menus;
 mod models;
 mod pass_times;
 mod pipeline;

@@ -1,0 +1,125 @@
+//! The system that gives the input of a frame to the menu in front (REQ-UI-003, REQ-UI-004).
+
+use vibe_core::ecs::{Commands, Entity, EventWriter, OptionalRes, Query, ResMut};
+use vibe_input::{KeyCode, Keyboard, Mouse, MouseButton};
+
+use super::react::{react, rest, Keys, Pointer};
+use super::{Menu, MenuLayout, MenuPressed, MenuState, MenuWantsCursor, ScreenArea};
+use crate::render::{DisplayScale, ScreenSize};
+
+/// The keys that a menu that is not modal takes while it is in front, besides Escape when it
+/// has a button for it.
+const MENU_KEYS: [KeyCode; 5] = [
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
+    KeyCode::Tab,
+    KeyCode::Enter,
+    KeyCode::Space,
+];
+
+/// The menus, with their state if they have one yet.
+type Menus<'w, 's> = Query<'w, 's, (Entity, &'static Menu, Option<&'static mut MenuState>)>;
+
+/// The input of a frame.
+type Input<'w> = (ResMut<'w, Keyboard>, ResMut<'w, Mouse>);
+
+/// Gives the keys and the mouse of the frame to the menu in front, sends [`MenuPressed`] for
+/// a pressed button, and takes the input that the menu used from the game.
+///
+/// The menu in front is the one with the highest order of those that are shown and have a
+/// button. The others do not react. The mouse is found against the layout of the menus at
+/// the size of the last picture ([`ScreenSize`]), which is what the player saw.
+pub(crate) fn take_menu_input(
+    (mut keyboard, mut mouse): Input<'_>,
+    (screen, scale): (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
+    mut menus: Menus<'_, '_>,
+    mut pressed: EventWriter<MenuPressed>,
+    mut cursor: ResMut<MenuWantsCursor>,
+    mut commands: Commands,
+) {
+    let in_front = menus
+        .iter()
+        .filter(|(_, menu, _)| menu.takes_input())
+        .max_by_key(|(entity, menu, _)| (menu.order, *entity))
+        .map(|(entity, ..)| entity);
+    let area = screen.get().map(|size| ScreenArea {
+        size: [size.width, size.height],
+        scale: scale.get().copied().unwrap_or_default().0,
+    });
+    let keys = keys_of(&keyboard);
+    let pointer = pointer_of(&mouse, area.is_some());
+    for (entity, menu, state) in menus.iter_mut() {
+        let before = state.as_deref().copied().unwrap_or_default();
+        let after = if Some(entity) == in_front {
+            let layout = area.map(|area| MenuLayout::of(menu, area));
+            let reaction = react(menu, before, layout.as_ref(), keys, pointer);
+            if let Some(button) = reaction.pressed {
+                pressed.send(MenuPressed {
+                    menu: entity,
+                    button,
+                });
+            }
+            let over = layout
+                .zip(pointer.at)
+                .is_some_and(|(l, at)| l.panel.contains(at));
+            let holds = before.pressed.is_some() || reaction.state.pressed.is_some();
+            take_input(menu, (&mut keyboard, &mut mouse), over || holds);
+            reaction.state
+        } else {
+            rest(before)
+        };
+        match state {
+            Some(mut state) if *state != after => *state = after,
+            Some(_) => {}
+            None => commands.insert(entity, after),
+        }
+    }
+    let wants = in_front.is_some();
+    if cursor.0 != wants {
+        cursor.0 = wants;
+    }
+}
+
+/// The keys of the frame that a menu acts on.
+fn keys_of(keyboard: &Keyboard) -> Keys {
+    let shift = keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
+    let tab = keyboard.just_pressed(KeyCode::Tab);
+    Keys {
+        up: keyboard.just_pressed(KeyCode::ArrowUp),
+        down: keyboard.just_pressed(KeyCode::ArrowDown),
+        next: tab && !shift,
+        previous: tab && shift,
+        accept: keyboard.just_pressed(KeyCode::Enter) || keyboard.just_pressed(KeyCode::Space),
+        back: keyboard.just_pressed(KeyCode::Escape),
+    }
+}
+
+/// The mouse of the frame. The place of the cursor is not known without the screen size.
+fn pointer_of(mouse: &Mouse, screen_known: bool) -> Pointer {
+    let (x, y) = mouse.position();
+    Pointer {
+        at: screen_known.then_some([x, y]),
+        moved: mouse.delta() != (0.0, 0.0),
+        went_down: mouse.just_pressed(MouseButton::Left),
+        went_up: mouse.just_released(MouseButton::Left),
+    }
+}
+
+/// Takes from the game what the menu in front uses: everything for a modal menu, otherwise
+/// its keys, and the left button while the cursor is over the panel or holds a button.
+fn take_input(menu: &Menu, (keyboard, mouse): (&mut Keyboard, &mut Mouse), mouse_used: bool) {
+    if menu.modal {
+        keyboard.take_all();
+        mouse.take_all();
+        return;
+    }
+    for key in MENU_KEYS {
+        keyboard.take(key);
+    }
+    if menu.back.is_some() {
+        keyboard.take(KeyCode::Escape);
+    }
+    if mouse_used {
+        mouse.take(MouseButton::Left);
+    }
+}

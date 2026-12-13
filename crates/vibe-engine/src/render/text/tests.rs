@@ -14,6 +14,7 @@ use crate::render::capture::read_texture;
 use crate::render::extraction::collect_texts;
 use crate::render::test_gpu::headless;
 use crate::render::DisplayScale;
+use crate::ui::{BoxLook, Menu, MenuItem, MenuState};
 
 const SIZE: u32 = 128;
 
@@ -187,4 +188,132 @@ fn texts_are_the_same_when_their_components_are() {
     };
     assert_eq!(text(1), text(1));
     assert_ne!(text(1), text(2));
+}
+
+/// How often the boxes of menus were sent to the GPU, if a menu was ever drawn.
+fn box_uploads(target: &Target) -> Option<u64> {
+    let boxes = target.text.boxes.as_ref()?;
+    Some(boxes.counters().uploads)
+}
+
+fn pause_menu() -> Menu {
+    Menu::new()
+        .label("Paused")
+        .button("resume", "Resume")
+        .button("quit", "Quit")
+}
+
+#[test]
+fn req_ui_005_a_menu_that_did_not_change_is_not_laid_out_or_sent_again() {
+    let Some(mut target) = target() else { return };
+    let menu = target.world.spawn(pause_menu());
+    assert!(is_seen(&target.draw()));
+    target.draw();
+    target.draw();
+    assert_eq!(target.layouts(), 3, "one for each item");
+    assert_eq!(box_uploads(&target), Some(1));
+
+    // The focus moves: the boxes are sent again, and no text is laid out.
+    let mut state = MenuState::default();
+    state.focus(2);
+    target.world.insert(menu, state);
+    target.draw();
+    target.draw();
+    assert_eq!(target.layouts(), 3);
+    assert_eq!(box_uploads(&target), Some(2));
+
+    // A new label: only that text is laid out.
+    let mut menu = target.world.get_mut::<Menu>(menu).expect("a menu");
+    menu.items[0] = MenuItem::Label {
+        text: "Paused!".to_string(),
+    };
+    target.draw();
+    assert_eq!(target.layouts(), 4);
+}
+
+#[test]
+fn req_ui_007_a_prompt_written_in_each_frame_with_the_same_text_costs_nothing() {
+    let Some(mut target) = target() else { return };
+    let prompt = target.world.spawn(Menu::new().label("E: pick up"));
+    let score = target.world.spawn(TextOnScreen::new("Score 10"));
+    target.draw();
+    let glyphs = target.text.screen.counters().glyphs_rasterized;
+    for _ in 0..3 {
+        // What a system of the game does in each frame: it writes the text, which marks the
+        // components as changed.
+        let mut menu = target.world.get_mut::<Menu>(prompt).expect("a prompt");
+        menu.items[0] = MenuItem::Label {
+            text: "E: pick up".to_string(),
+        };
+        let mut text = target.world.get_mut::<TextOnScreen>(score).expect("a text");
+        text.text = "Score 10".to_string();
+        target.draw();
+    }
+    assert_eq!(target.layouts(), 2);
+    assert_eq!(box_uploads(&target), Some(1));
+    assert_eq!(target.text.screen.counters().glyphs_rasterized, glyphs);
+
+    let mut text = target.world.get_mut::<TextOnScreen>(score).expect("a text");
+    text.text = "Score 11".to_string();
+    target.draw();
+    assert_eq!(target.layouts(), 3, "only the text that changed");
+}
+
+#[test]
+fn req_ui_005_a_frame_without_a_menu_makes_nothing_for_boxes() {
+    let Some(mut target) = target() else { return };
+    target.world.spawn(TextOnScreen::new("Score"));
+    target.world.spawn(pause_menu().with_visible(false));
+    target.draw();
+    assert_eq!(box_uploads(&target), None);
+}
+
+#[test]
+fn req_ui_006_a_menu_waits_for_its_font() {
+    let Some(mut target) = target() else { return };
+    let mut menu = pause_menu();
+    menu.look.text = menu.look.text.with_font("menu.ttf");
+    target.world.spawn(menu);
+    assert!(!is_seen(&target.draw()), "the font is not loaded");
+
+    let font = collect_texts(&mut target.world).fonts().next();
+    let font = font.expect("the menu names a font");
+    let file = FontFile::new(BUILTIN_FONT.to_vec()).expect("a font");
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font, file);
+    assert!(is_seen(&target.draw()));
+}
+
+#[test]
+fn req_ui_005_the_focused_and_the_pressed_button_have_their_looks() {
+    let Some(mut target) = target() else { return };
+    let mut menu = pause_menu().without_panel();
+    menu.look.button = [100.0, 20.0];
+    menu.look.normal = BoxLook::new([0.0, 1.0, 0.0, 1.0]);
+    menu.look.focused = BoxLook::new([0.0, 0.0, 1.0, 1.0]);
+    menu.look.pressed = BoxLook::new([1.0, 0.0, 0.0, 1.0]);
+    let colours = |picture: &image::RgbaImage| {
+        let has = |rgb: [u8; 3]| picture.pixels().any(|pixel| pixel.0[..3] == rgb);
+        [has([0, 255, 0]), has([0, 0, 255]), has([255, 0, 0])]
+    };
+    let entity = target.world.spawn(menu);
+    assert_eq!(
+        colours(&target.draw()),
+        [true, false, false],
+        "no state yet"
+    );
+
+    let focused = MenuState {
+        focused: Some(1),
+        ..MenuState::default()
+    };
+    target.world.insert(entity, focused);
+    assert_eq!(colours(&target.draw()), [true, true, false]);
+
+    let pressed = MenuState {
+        pressed: Some(1),
+        ..focused
+    };
+    target.world.insert(entity, pressed);
+    assert_eq!(colours(&target.draw()), [true, false, true]);
 }

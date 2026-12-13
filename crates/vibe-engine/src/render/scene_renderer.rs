@@ -21,7 +21,7 @@ use vibe_scene::{
 
 use super::extraction::{camera_data, collect_camera_data, extract_from, ExtractedSceneData};
 use super::state::RenderState;
-use super::TextureSettings;
+use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
 use crate::scene_settings::insert_scene_settings;
 
@@ -180,6 +180,8 @@ impl SceneRenderer {
             .run_graph(target, (&scene_data, stores), seconds, measure)
             .map_err(|err| err.to_string())?;
         asset_loading::fail_pictures(&mut self.world, self.state.take_undecoded());
+        let (width, height) = self.state.dimensions();
+        ScreenSize { width, height }.put_into(&mut self.world);
         self.state.next_frame();
         Ok(times)
     }
