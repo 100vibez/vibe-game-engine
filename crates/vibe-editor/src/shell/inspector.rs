@@ -4,8 +4,11 @@
 //! change goes through an operation of the session, so that it can be undone. Between frames
 //! the pane keeps only what a field needs while the user is working in it.
 
+mod apply;
 mod components;
+mod kinds;
 mod physics;
+mod tags;
 
 use std::ops::RangeInclusive;
 use std::path::Path;
@@ -14,6 +17,8 @@ use glam::{EulerRot, Quat, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_scene::{ComponentData, EntityData};
+
+use apply::apply;
 
 use crate::session::{EditorSession, NewComponent};
 
@@ -36,6 +41,8 @@ pub(super) struct InspectorState {
     drag: Option<Uuid>,
     /// The rotation last set here, with the angles the user gave it.
     rotation: Option<ShownRotation>,
+    /// The colour picker opened last. Its changes are one undo step.
+    picker: Option<Uuid>,
 }
 
 /// A text field being edited: its text is applied when the field loses the focus.
@@ -49,11 +56,14 @@ struct TextBuffer {
 #[derive(Clone)]
 enum TextTarget {
     Name(Uuid),
+    /// A text of a component, at the path of its field: see [`vibe_scene::ComponentType`].
     Component {
         entity: Uuid,
         component: String,
-        key: String,
+        path: Vec<String>,
     },
+    /// The field for a new tag of an entity.
+    NewTag(Uuid),
 }
 
 /// A rotation and the Euler angles, in degrees, that the user set it with.
@@ -69,7 +79,9 @@ enum Action {
     SetTransform(Uuid, Transform, Option<Uuid>),
     SetComponent(Uuid, String, ComponentData, Option<Uuid>),
     AddComponent(Uuid, NewComponent),
+    AddGameComponent(Uuid, String),
     RemoveComponent(Uuid, String),
+    RemoveTag(Uuid, String),
     CommitText(TextTarget, String),
 }
 
@@ -98,13 +110,17 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
         Shown::Several(count) => message(ui, &format!("{count} entities selected")),
         Shown::Asset(path) => asset(ui, &path),
         Shown::Entity(entity) => {
-            let addable = session.addable_components(entity.id);
+            let addable = Addable {
+                built_in: session.addable_components(entity.id),
+                game: session.addable_game_components(entity.id),
+            };
             egui::ScrollArea::vertical()
                 .auto_shrink(false)
                 .show(ui, |ui| {
                     let mut fields = Fields {
                         state: &mut *state,
                         actions: &mut actions,
+                        session: &*session,
                     };
                     // In play mode the session refuses every change, so the fields are
                     // shown disabled.
@@ -169,14 +185,24 @@ fn asset(ui: &mut egui::Ui, path: &Path) {
     });
 }
 
+/// The components that can be added to the entity shown: those of the engine that the
+/// editor knows, and those that the game describes.
+struct Addable {
+    built_in: Vec<NewComponent>,
+    game: Vec<String>,
+}
+
 /// The fields of one entity, and the changes made in them this frame.
 struct Fields<'a> {
     state: &'a mut InspectorState,
     actions: &'a mut Vec<Action>,
+    /// What the fields read besides the entity: the component types, the other entities
+    /// of the scene and the assets of the project. Changes go through `actions`.
+    session: &'a EditorSession,
 }
 
 impl Fields<'_> {
-    fn entity(&mut self, ui: &mut egui::Ui, entity: &EntityData, addable: &[NewComponent]) {
+    fn entity(&mut self, ui: &mut egui::Ui, entity: &EntityData, addable: &Addable) {
         // The name field keeps one id for every entity, so that a name being typed is
         // still applied to its entity when a click selects another one.
         let name_id = ui.make_persistent_id("inspector_name");
@@ -195,6 +221,7 @@ impl Fields<'_> {
             egui::CollapsingHeader::new("Transform")
                 .default_open(true)
                 .show(ui, |ui| self.transform(ui, entity));
+            tags::show(self, ui, entity);
             components::show(self, ui, entity);
         });
         components::add_menu(self, ui, entity.id, addable);
@@ -369,54 +396,4 @@ fn rotation_from_degrees([x, y, z]: [f32; 3]) -> Quat {
         y.to_radians(),
         z.to_radians(),
     )
-}
-
-fn apply(action: Action, session: &mut EditorSession) {
-    match action {
-        Action::SetEnabled(entity, enabled) => {
-            session.set_entity_enabled(entity, enabled);
-        }
-        Action::SetTransform(entity, transform, drag) => {
-            session.set_entity_transform(entity, transform, drag);
-        }
-        Action::SetComponent(entity, component, data, drag) => {
-            session.set_component(entity, &component, data, drag);
-        }
-        Action::AddComponent(entity, component) => {
-            session.add_component(entity, component);
-        }
-        Action::RemoveComponent(entity, component) => {
-            session.remove_component(entity, &component);
-        }
-        Action::CommitText(target, text) => commit_text(session, target, text),
-    }
-}
-
-fn commit_text(session: &mut EditorSession, target: TextTarget, text: String) {
-    let Some(document) = session.active_document() else {
-        return;
-    };
-    match target {
-        TextTarget::Name(entity) => {
-            let Some(old_name) = document.get_entity(entity).map(|e| e.name.clone()) else {
-                return;
-            };
-            session.rename_entity(entity, old_name, text);
-        }
-        TextTarget::Component {
-            entity,
-            component,
-            key,
-        } => {
-            let Some(mut data) = document
-                .get_entity(entity)
-                .and_then(|e| e.components.get(&component))
-                .cloned()
-            else {
-                return;
-            };
-            data.set(&key, serde_json::Value::String(text));
-            session.set_component(entity, &component, data, None);
-        }
-    }
 }

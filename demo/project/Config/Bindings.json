@@ -1,0 +1,51 @@
+{
+  "actions": {
+    "Jump": [
+      {
+        "key": "Space"
+      }
+    ],
+    "Look": [
+      {
+        "mouse_motion": {
+          "sensitivity": 0.002,
+          "invert_y": false
+        }
+      }
+    ],
+    "Move": [
+      {
+        "vector": {
+          "up": "W",
+          "down": "S",
+          "left": "A",
+          "right": "D"
+        }
+      },
+      {
+        "vector": {
+          "up": "ArrowUp",
+          "down": "ArrowDown",
+          "left": "ArrowLeft",
+          "right": "ArrowRight"
+        }
+      }
+    ],
+    "Throw": [
+      {
+        "key": "F"
+      },
+      {
+        "mouse_button": "Right"
+      }
+    ],
+    "Use": [
+      {
+        "key": "E"
+      },
+      {
+        "mouse_button": "Left"
+      }
+    ]
+  }
+}

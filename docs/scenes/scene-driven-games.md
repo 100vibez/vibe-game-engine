@@ -43,8 +43,10 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `resource(value)` | Insert a resource |
 | `event::<E>()` | Add an event type, as `App::add_event` does |
 | `register_component::<T>(name)` | Let a scene give entities the component `T` under `name` |
+| `describe_component(description)` | Describe a component type for the editor, which then offers it. See [Components of the game](../editor/entity-operations.md#components-of-the-game) |
+| `write_component_types(path)` | Write the described types into a file, such as `Components.vtypes` of the project |
 | `textures(settings)` | How textures are compressed, and where the result is kept |
-| `run()` | Start the game. Returns when the window is closed |
+| `run()` | Start the game. Returns when the window is closed. With the environment variable `VIBE_WRITE_COMPONENT_TYPES`, it writes the described types into the file that the variable names and returns at once ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
 Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
@@ -69,7 +71,7 @@ fn main() {
 ```
 
 - `Project::open` takes the folder of the project or its project file. It reads the file and writes nothing ([REQ-ASSET-019](../requirements/assets/REQ-ASSET-019.md)).
-- The initial scene is the start scene of the project: `startup.default_scene` of the project file, in the first content folder. With the content folder `Content` and `default_scene = "Scenes/Grey.vscene"`, that is `Content/Scenes/Grey.vscene`. The editor opens the same file when it opens the project, unless it opens again the scenes that were open in it last ([REQ-ASSET-020](../requirements/assets/REQ-ASSET-020.md)).
+- The initial scene is the start scene of the project: `startup.default_scene` of the project file, in the first content folder. With the content folder `Content` and `default_scene = "Scenes/Courtyard.vscene"`, that is `Content/Scenes/Courtyard.vscene`. The editor opens the same file when it opens the project, unless it opens again the scenes that were open in it last ([REQ-ASSET-020](../requirements/assets/REQ-ASSET-020.md)).
 - The asset root is the folder of the project, so the paths that the editor writes, such as `Content/Models/robot.glb`, are read as the editor reads them. The title of the window is the name of the project, and the `Project` is a resource for the systems of the game ([REQ-ASSET-021](../requirements/assets/REQ-ASSET-021.md)).
 - A project without a start scene leaves the initial scene as it was. A start scene that cannot be read is an `InitialSceneError`, as below.
 - Another scene of the project is named in the same way: `project.scene_file("Scenes/Two.vscene")` gives the file for `Scenes::change_to`.

@@ -10,6 +10,7 @@
 
 mod boxes;
 mod builder;
+mod component_types;
 mod document;
 mod entity;
 mod entity_ref;
@@ -33,6 +34,10 @@ mod world;
 
 pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
+pub use component_types::{
+    ComponentType, ComponentTypes, ComponentTypesError, FieldKind, COMPONENT_TYPES_FILE,
+    COMPONENT_TYPES_VERSION,
+};
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
 pub use entity::{ComponentData, Components, EntityData, InstanceData};
 pub use entity_ref::EntityRef;

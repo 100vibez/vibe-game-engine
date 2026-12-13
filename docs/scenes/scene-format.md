@@ -206,6 +206,8 @@ The spawner finds the type of a component by its name in a `ComponentRegistry` (
 | `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components `RigidBody`, `Collider` and `CharacterController` |
 | A game | Its own types, with `Game::register_component::<Health>("Health")` |
 
+A type of a game derives `Serialize` and `Deserialize`. A game whose only dependency is `vibe-engine` takes them from `vibe_engine::advanced::serde`, which is the whole library, and names it with `#[serde(crate = "vibe_engine::advanced::serde")]` on the type, as the demo does in `demo/game/src/components.rs` ([REQ-SCENE-042](../requirements/scene/REQ-SCENE-042.md)).
+
 The spawner uses the registry that is a resource of the world, and the built-in one when the world has none. A program that spawns scenes without `Game` and wants the physics components inserts `vibe_engine::component_registry()` as a resource.
 
 Each of these gives one warning that names the entity and the component, and the rest of the entity is spawned:

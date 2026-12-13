@@ -23,10 +23,12 @@ use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use vibe_core::ecs::{Component, Entity, World};
 
+use crate::component_types::ComponentType;
 use crate::fields::{field_names, unknown_fields};
 use crate::runtime::TypeOfBuild;
 use crate::{SpawnProblem, TypeStamp};
 
+mod described;
 mod encoding;
 mod extent;
 
@@ -75,6 +77,8 @@ pub struct ComponentRegistry {
     type_names: HashMap<TypeId, String>,
     /// Names that are settings of the whole scene, not components.
     settings: HashSet<String>,
+    /// What the editor is told about the types, by name (ADR-0028).
+    descriptions: HashMap<String, ComponentType>,
 }
 vibe_core::resource!(ComponentRegistry);
 
@@ -114,6 +118,7 @@ impl ComponentRegistry {
         self.register::<TextInWorld>("TextInWorld");
         self.register::<TextOnScreen>("TextOnScreen");
         self.register_builtin_extents();
+        self.describe_builtins();
 
         // Resources of the world, which the loader of a game reads from the scene.
         self.register_setting("AmbientLight");
@@ -193,6 +198,7 @@ impl ComponentRegistry {
             info.codec = Some(Codec::of(read_with_defaults::<T>));
             info.read_any = Some(extent::read_any(read_with_defaults::<T>));
         }
+        self.describe_default::<T>(name);
     }
 
     /// Registers a name that a scene entity may carry and that is not a component: data of

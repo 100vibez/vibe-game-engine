@@ -6,12 +6,12 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #207; issue #335 |
+| Source | Issue #207; issue #335; issue #573 |
 | Crates | `vibe-editor` |
 
 ## Requirement
 
-The Inspector pane SHALL let the user add to the selected entity each of the components Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox and SpotLight that the entity does not have, with the default values of the engine, and remove any component of the entity, each as one step that can be undone.
+The Inspector pane SHALL let the user add to the selected entity each of the components Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox, SpotLight, TextInWorld and TextOnScreen that the entity does not have, with the default values of the engine, and remove any component of the entity, each as one step that can be undone.
 
 ## Rationale
 
@@ -19,7 +19,7 @@ The Inspector changes the values of components that exist (REQ-EDITOR-014), but 
 
 ## Acceptance criteria
 
-1. Under the component sections the Inspector has an Add Component menu. Its items are, of Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox and SpotLight, those that the entity does not have. When it has all of them the menu is disabled.
+1. Under the component sections the Inspector has an Add Component menu. Its items are, of Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox, SpotLight, TextInWorld and TextOnScreen, those that the entity does not have. When it has all of them, and the game describes no other component that it lacks (REQ-EDITOR-073), the menu is disabled.
 2. A click on an item adds that component to the entity with the default values of the engine's type of the same name, and the section of the component is shown.
 3. A game that spawns the scene gives the entity each added component and reports no field that it does not know.
 4. Each component section has a Remove button, with the accessible name "Remove" and the name of the component. A click removes the component. A component that the editor cannot add can be removed too.
@@ -32,6 +32,6 @@ Tests in `crates/vibe-editor/tests/inspector_components.rs`, named `req_editor_0
 
 ## Notes
 
-The session operations are `EditorSession::addable_components`, `add_component` and `remove_component`. `RigidBody` and `Collider` were added to the list with issue #335; their values are changed as REQ-EDITOR-072 says. `AmbientLight` and `FogSettings` are settings of a scene and not components of an entity.
+The session operations are `EditorSession::addable_components`, `add_component` and `remove_component`. `RigidBody` and `Collider` were added to the list with issue #335; their values are changed as REQ-EDITOR-072 says. `TextInWorld` and `TextOnScreen` were added with issue #573. `AmbientLight` and `FogSettings` are settings of a scene and not components of an entity.
 
-A value of a component that is not a flag, a number, a text or a list of numbers is shown as text and cannot be changed (REQ-EDITOR-014). That holds for the shape of a new `Mesh`, which is a cube, and for the projection of a new `Camera`. The viewport draws the scene with an added light, mesh, material or sky as a game does (REQ-EDITOR-068), and a marker for a light or a camera (REQ-EDITOR-071). It does not draw colliders.
+The engine describes its components (ADR-0028), so their colours, directions, pictures and choices have fields of their kind (REQ-EDITOR-074). The shape of a new `Mesh`, which is a cube, and the projection of a new `Camera` are variants of an enum with data, and are shown as their fields: the name of the shape is a text. The viewport draws the scene with an added light, mesh, material or sky as a game does (REQ-EDITOR-068), and a marker for a light or a camera (REQ-EDITOR-071). It does not draw colliders.
